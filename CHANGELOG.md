@@ -31,6 +31,7 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 - The mass audit writes a stage it refuses to weigh, a frame without its ground or a record without a duration, into its report as `{"refused": reason}` and exits 1, and `check-picture` names the reason beside the report; the reason reached only standard error. Such a stage now ends `check-picture` refused, exit 1 with the run record's outcome `refuse`, where the audit's exit 2 made it fail, exit 2 with the outcome `error`.
 - The one table of withdrawn keys, `filmkit.withdrawn`, holds the renamed key `documents_folder` and the list form of `[picture.wrapping] lead_words`, which stood apart from it; the loader refuses both beside every other withdrawn key, the list form as "picture.wrapping declares lead_words as a list".
 - The film layout page lists every place the engine derives for an edition, the readings, the identity and reference recordings and the cover among them, and the languages the engine holds, English and Chinese. `AGENTS.md`, the package's description, two docstrings and the Purposes of `review-rounds` and `spoken-readings` state an edition in each declared language.
+- A run takes a folder member's digest over from the node's last record only where that record states the same folder. 0.36.0 took it from a member of the same name, size and time in whatever folder the record stated under that input's name, so a member could be stated by another file's digest (OpenSpec Change `bind-the-part-each-node-reads`).
 
 ## [0.36.0] - 2026-11-28
 

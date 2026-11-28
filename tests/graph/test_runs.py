@@ -3,6 +3,7 @@ of a node, each recorded with its seconds, load, phases and settings in the node
 no other record of its duration (design decision 10)."""
 
 import contextlib
+import json
 import os
 import threading
 from pathlib import Path
@@ -10,7 +11,10 @@ from pathlib import Path
 import pytest
 import stand_ins
 
-from filmkit.graph import opens, records, runs
+import filmkit.released as released
+import filmkit.repository as repository
+from filmkit.graph import nodes, opens, records, runs
+from filmkit.narration import pronunciation
 
 
 def loads(monkeypatch, *readings):
@@ -120,3 +124,38 @@ def test_a_command_that_names_no_node_is_measured_and_writes_nothing(one_node):
         pass
     assert [*run.phases] == ["media"]
     assert not (one_node / "build").exists()
+
+
+def test_a_run_takes_a_part_s_digest_over_only_from_a_record_of_the_running_engine(
+    tmp_path, monkeypatch
+):
+    # The run states its inputs from its last record through `records.held_over`: under the
+    # running engine a part at the same place, size and time keeps the record's digest (here a
+    # planted one, so taking it over shows), under another version it is hashed anew.
+    root = tmp_path.resolve()
+    monkeypatch.setattr(repository, "ROOT", root)
+    script = root / "content/zh/film-script.json"
+    script.parent.mkdir(parents=True)
+    segment = {"id": "01", "text": "字", "anchored_groups": ["{a}字{/a}"]}
+    script.write_text(json.dumps({"segments": [segment]}))
+    part = records.Part(script, pronunciation.SPOKEN)
+    node = nodes.Node(
+        "stand",
+        {"default": lambda e: {"spoken": part}},
+        lambda e: {"out": root / "out.txt"},
+        "light",
+    )
+    table = {name: other for name, other in runs.table().items() if name != "stand"}
+    monkeypatch.setattr(runs, "table", lambda: {**table, "stand": node})
+    monkeypatch.delenv(opens.NODE, raising=False)
+    stand_ins.run_stand(root)
+    first = read()
+    hashed = first.inputs["spoken"].sha256
+    planted = first.inputs["spoken"].model_copy(update={"sha256": "0" * 64})
+    records.write(first.model_copy(update={"inputs": {"spoken": planted}}))
+    stand_ins.run_stand(root)
+    assert read().inputs["spoken"].sha256 == "0" * 64
+    records.write(first.model_copy(update={"inputs": {"spoken": planted}}))
+    monkeypatch.setattr(released, "version", lambda: "9.9.9")
+    stand_ins.run_stand(root)
+    assert read().inputs["spoken"].sha256 == hashed != "0" * 64
