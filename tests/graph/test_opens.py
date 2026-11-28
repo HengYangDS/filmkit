@@ -14,6 +14,7 @@ import filmkit.tools as tools
 from filmkit.declared_sources import named_files
 from filmkit.film import FILM, Film
 from filmkit.graph import bindings, chain, nodes, opens, records
+from filmkit.narration import pronunciation
 
 # A Node child that reads a declared and an undeclared file, writes in the temporary folder,
 # opens a socket to a closed port and runs to its end.
@@ -336,6 +337,22 @@ def test_a_tree_removed_is_one_removal_and_a_rename_s_source_is_judged(film):
     assert "removed in.txt, which its outputs do not name" in finding
 
 
+def test_a_read_of_a_source_a_part_of_which_the_node_declares_is_a_read_of_the_part(film):
+    # The narration declares a script's spoken part and reads the script through the part's
+    # function, which the recorder cannot see: a read of the file is a read of the part, and no
+    # part outside the declaration is a table its run left unread.
+    root, log, _ = film
+    script = root / "content/zh/film-script.json"
+    script.parent.mkdir(parents=True)
+    script.write_text('{"segments": []}')
+    places = {"script": records.Part(script, pronunciation.SPOKEN)}
+    reader = nodes.Node("reader", {"default": lambda e: places}, lambda e: {}, "light")
+    code = "(repository.ROOT / 'content/zh/film-script.json').read_text()\n"
+    python_child(root, log, code, "reader:zh")
+    report = opens.check(log, nodes.load([reader], {}, ("zh",)))
+    assert (report.ok, report.seen, report.unread) == (True, {"reader:zh"}, {})
+
+
 @pytest.mark.ffmpeg
 def test_a_read_in_a_module_body_passes_only_for_a_file_the_engine_reads_at_start_up(
     built, tmp_path, monkeypatch
@@ -365,7 +382,7 @@ def declared_film(tmp_path, monkeypatch):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(repository.ROOT / path, root / path)
     monkeypatch.setattr(repository, "ROOT", root)
-    picture = records.DeclarationTable(root / repository.DECLARATION, "picture")
+    picture = records.Part(root / repository.DECLARATION, "picture")
     reader = nodes.Node(
         "reader", {"default": lambda e: {"declaration.picture": picture}}, lambda e: {}, "light"
     )
@@ -410,7 +427,11 @@ def bound_tables(table, key) -> set[str]:
     """The declaration's tables a node of the table binds."""
     node, edition = table.node(key)
     places = node.inputs(edition).values()
-    return {place.name for place in places if isinstance(place, records.DeclarationTable)}
+    return {
+        place.name
+        for place in places
+        if isinstance(place, records.Part) and records.is_table(place)
+    }
 
 
 def test_no_node_binds_the_release_s_sources_and_every_one_its_identity_and_editions():

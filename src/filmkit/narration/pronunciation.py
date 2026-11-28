@@ -20,6 +20,10 @@ from filmkit.narration.thought_groups import authored_groups
 
 # One Han character, as a regular expression (`filmkit.languages`).
 HAN = f"[{languages.pattern('han')}]"
+# The part of a script that the narration, its convergence and the selection read (design
+# decision 1 of bind-the-part-each-node-reads), and the fields of a segment it holds.
+SPOKEN = "spoken"
+SPOKEN_SEGMENT = ("id", "text", "spoken_text", "utterance_groups")
 
 
 class PronunciationError(ValueError):
@@ -163,6 +167,21 @@ def _arpabets(value: object):
     for key, member in value.items():
         if key != "arpabet":
             yield from _arpabets(member)
+
+
+def spoken(script: dict) -> dict:
+    """What the narration, its convergence and the selection read of a script: its pause policy,
+    `voice_performance`, and its segments in their order, each by the fields `SPOKEN_SEGMENT`
+    names, its id, text, spoken text and thoughts; a field the script does not hold is left out."""
+    found = {key: script[key] for key in ("voice_performance", "segments") if key in script}
+    if isinstance(found.get("segments"), list):
+        found["segments"] = [
+            {key: item[key] for key in SPOKEN_SEGMENT if key in item}
+            if isinstance(item, dict)
+            else item
+            for item in found["segments"]
+        ]
+    return found
 
 
 def pronunciation_text(section: dict, contract: dict) -> str:

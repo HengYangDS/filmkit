@@ -2,14 +2,14 @@
 
 A run record states one run of one build node, for one edition or for the film: each input and
 output by its path below the film's root, its size, its modification time (`mtime_ns`) and its
-SHA-256, a folder by the digest of the members its pattern names, a top-level table of the
-film's declaration by the digest of its canonical JSON (`DeclarationTable`); the engine that
-ran, its `released.json` digest and the node's pins (model snapshots and encoders); the outcome
-and the line the command ended with; the run's start, seconds, phases, settings and 1-minute
-load at both ends, as the seam measured them (`filmkit.graph.runs.Run`); and the host class as
-measured (`filmkit.graph.host`). A partial record states a run of part of a node: its outputs as
-they stand after it, its outcome and its time, and no inputs, so it accounts for what it wrote
-and never makes its node fresh.
+SHA-256, a folder by the digest of the members its pattern names, a named part of a source, a
+top-level table of the film's declaration among them, by the digest of its canonical JSON
+(`Part`); the engine that ran, its `released.json` digest and the node's pins (model snapshots
+and encoders); the outcome and the line the command ended with; the run's start, seconds,
+phases, settings and 1-minute load at both ends, as the seam measured them
+(`filmkit.graph.runs.Run`); and the host class as measured (`filmkit.graph.host`). A partial
+record states a run of part of a node: its outputs as they stand after it, its outcome and its
+time, and no inputs, so it accounts for what it wrote and never makes its node fresh.
 
 A record is written whole through `repository.write`, an edition's node's at
 build/evidence/records/editions/<code>/<node>.json and a film-wide node's, whose record names no
@@ -35,7 +35,7 @@ import filmkit.repository as repository
 
 if TYPE_CHECKING:
     import os
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 # The schema this engine writes and reads; a record of any other is unreadable.
 SCHEMA = 1
@@ -150,14 +150,35 @@ class Folder(NamedTuple):
     pattern: str
 
 
-class DeclarationTable(NamedTuple):
-    """A top-level table of the film's declaration as an input: the declaration's file and the
-    table's name as the file names it, `identity` for the declaration's own values (design
-    decision 12 of build-a-film-by-its-verbs). A record states it at `<file>#<table>`, with the
-    file's size and time and the digest of the table's canonical JSON."""
+class Part(NamedTuple):
+    """A named part of a source as an input: the source's file and the part's name (design
+    decision 1 of bind-the-part-each-node-reads). A part of the film's declaration is one of its
+    top-level tables, by the name the file gives it, `identity` for the declaration's own values
+    (design decision 12 of build-a-film-by-its-verbs); a part of a JSON source is one that `parts`
+    names, which its owner reads through the part's one function. A record states a part at
+    `<file>#<name>`, with the file's size and time and the digest of the part's canonical JSON."""
 
     path: Path
     name: str
+
+
+def parts() -> dict[str, Callable[[dict], object]]:
+    """Each named part of a JSON source, by the function of its owner that reads it: of a cast,
+    what the loader reads (`declared_sources.cast_loaded`); of a script, what the narration and
+    the selection read (`narration.pronunciation.spoken`). A part of any other name is a table of
+    the declaration."""
+    import filmkit.declared_sources as declared_sources
+    from filmkit.narration import pronunciation
+
+    return {
+        declared_sources.CAST_LOADED: declared_sources.cast_loaded,
+        pronunciation.SPOKEN: pronunciation.spoken,
+    }
+
+
+def is_table(part: Part) -> bool:
+    """Whether a part is a table of the declaration: one that `parts` does not name."""
+    return part.name not in parts()
 
 
 # The table of the declaration's own values, which no table of the file holds.
@@ -218,22 +239,38 @@ def tables_of(path: Path, found: os.stat_result) -> dict[str, str]:
     return _TABLES[named]
 
 
-def table_state(table: DeclarationTable, known: FileState | None = None) -> FileState:
-    """A table of the declaration as it stands: the file's size and time, the table's digest
-    taken from `known` where they are the ones `known` states."""
-    found = table.path.stat()
+def part_digest(part: Part, found: os.stat_result) -> str:
+    """The digest of a part as its file stands at the size and time `found` gives: a table's from
+    the declaration's tables (`tables_of`); any other part's, the SHA-256 of the canonical JSON
+    that its function reads of the file, or the file's own where it holds no JSON object, so
+    that every change of such a file shows."""
+    read = parts().get(part.name)
+    if read is None:
+        return tables_of(part.path, found).get(part.name, "")
+    data = part.path.read_bytes()
+    try:
+        value = json.loads(data)
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        value = None
+    return canonical(read(value)) if isinstance(value, dict) else hashlib.sha256(data).hexdigest()
+
+
+def part_state(part: Part, known: FileState | None = None) -> FileState:
+    """A part of a source as it stands: the file's size and time, the part's digest taken from
+    `known` where they are the ones `known` states."""
+    found = part.path.stat()
     same = known is not None and (known.size, known.mtime_ns) == (found.st_size, found.st_mtime_ns)
     return FileState(
-        path=f"{below_root(table.path)}#{table.name}",
+        path=f"{below_root(part.path)}#{part.name}",
         size=found.st_size,
         mtime_ns=found.st_mtime_ns,
-        sha256=known.sha256 if same and known else tables_of(table.path, found).get(table.name, ""),
+        sha256=known.sha256 if same and known else part_digest(part, found),
     )
 
 
-def file_of(place: Path | Folder | DeclarationTable) -> Path:
-    """The file or folder a declared place names, a table's declaration for a table."""
-    return Path(place.path if isinstance(place, (Folder, DeclarationTable)) else place)
+def file_of(place: Path | Folder | Part) -> Path:
+    """The file or folder a declared place names, a part's source for a part."""
+    return Path(place.path if isinstance(place, (Folder, Part)) else place)
 
 
 def digest(path: Path) -> str:
@@ -312,13 +349,13 @@ def folder_state(folder: Folder, known: FolderState | None = None) -> FolderStat
     )
 
 
-def stated(path: Path | Folder | DeclarationTable, known: State | None = None) -> State:
-    """A file, a folder or a table as it stands, digests taken from `known` where they still
+def stated(path: Path | Folder | Part, known: State | None = None) -> State:
+    """A file, a folder or a part as it stands, digests taken from `known` where they still
     hold."""
     if isinstance(path, Folder):
         return folder_state(path, known if isinstance(known, FolderState) else None)
-    if isinstance(path, DeclarationTable):
-        return table_state(path, known if isinstance(known, FileState) else None)
+    if isinstance(path, Part):
+        return part_state(path, known if isinstance(known, FileState) else None)
     return state(path, known if isinstance(known, FileState) else None)
 
 
@@ -388,18 +425,17 @@ SAYS = {
 
 
 def at(recorded: State) -> Path:
-    """The file or folder a record states, below the film's root; a table's declaration for a
-    table."""
+    """The file or folder a record states, below the film's root; a part's source for a part."""
     return Path(repository.ROOT) / recorded.path.partition("#")[0]
 
 
-def placed(recorded: State) -> Path | Folder | DeclarationTable:
+def placed(recorded: State) -> Path | Folder | Part:
     """What a record states, as a place to state again."""
     path = at(recorded)
     if isinstance(recorded, FolderState):
         return Folder(path, recorded.pattern)
     _, mark, name = recorded.path.partition("#")
-    return DeclarationTable(path, name) if mark else path
+    return Part(path, name) if mark else path
 
 
 def standing(recorded: State) -> tuple[tuple[int, int], ...] | None:

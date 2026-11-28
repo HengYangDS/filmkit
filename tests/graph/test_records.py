@@ -10,6 +10,7 @@ import filmkit.declared_sources as declared_sources
 import filmkit.film as film
 import filmkit.repository as repository
 from filmkit.graph import nodes, opens, plan, records, runs
+from filmkit.narration import pronunciation
 
 
 @pytest.fixture
@@ -102,6 +103,80 @@ def test_a_folder_digest_follows_its_members_bytes_alone(root):
     assert records.folder_state(folder).sha256 == first.sha256
     member.write_bytes(b"<html>changed</html>")
     assert records.folder_state(folder).sha256 != first.sha256
+
+
+# A script and a cast as their owners read them: the narration a script's spoken part, the loader
+# a cast's derivation and withdrawn keys (design decision 1 of bind-the-part-each-node-reads).
+SCRIPT = {
+    "title": "A film",
+    "chapters": [{"id": "one", "title": "One"}],
+    "voice_performance": {"assembly_mode": "native-speech-designed-pauses"},
+    "segments": [
+        {
+            "id": "01",
+            "chapter": "one",
+            "text": "一。二。",
+            "spoken_text": "一。二。",
+            "utterance_groups": ["一。", "二。"],
+            "anchored_groups": ["{a}一{/a}。", "二。"],
+        }
+    ],
+}
+CAST = {"derivation": {"scope": "made from the identity"}, "retakes": {}, "reference_text": "一"}
+# For each part, edits of what its owner does not read, and of what it reads, a field removed
+# among them; a source that does not parse is stated by its whole digest.
+PARTS = [
+    (
+        "content/zh/film-script.json",
+        pronunciation.SPOKEN,
+        SCRIPT,
+        [
+            lambda s: s["segments"][0].update(anchored_groups=["一。", "{b}二{/b}。"]),
+            lambda s: s["chapters"][0].update(title="One, retitled"),
+        ],
+        [
+            lambda s: s["segments"][0].update(text="一。三。"),
+            lambda s: s.pop("voice_performance"),
+            lambda s: s["segments"][0].pop("utterance_groups"),
+        ],
+    ),
+    (
+        "content/zh/voice-reference.json",
+        declared_sources.CAST_LOADED,
+        CAST,
+        [
+            lambda c: c["retakes"].update({"01": {"seed": 7}}),
+            lambda c: c.update(reference_text="二"),
+        ],
+        [
+            lambda c: c["derivation"].update(scope="made otherwise"),
+            lambda c: c.update(reference_audio="assets/audio/old.wav"),
+            lambda c: c.pop("derivation"),
+        ],
+    ),
+]
+
+
+@pytest.mark.parametrize(("path", "name", "source", "outside", "inside"), PARTS)
+def test_a_part_of_a_json_source_changes_only_with_what_its_owner_reads(
+    root, path, name, source, outside, inside
+):
+    file = write(root / path, json.dumps(source).encode())
+    stated = records.stated(records.Part(file, name))
+    assert stated.path == f"{path}#{name}"
+    assert records.placed(stated) == records.Part(file, name)
+
+    def compared(change):
+        edited = json.loads(json.dumps(source))
+        change(edited)
+        write(file, json.dumps(edited).encode())
+        return records.compare("input", "source", stated, full=False).result
+
+    assert [compared(change) for change in outside] == ["touched"] * len(outside)
+    assert [compared(change) for change in inside] == ["changed"] * len(inside)
+    write(file, b"{not json")
+    assert records.compare("input", "source", stated, full=False).result == "changed"
+    assert records.stated(records.Part(file, name)).sha256 == records.digest(file)
 
 
 def test_a_record_of_another_schema_is_unreadable(root):
@@ -215,7 +290,7 @@ def declared(tmp_path, monkeypatch):
     declaration = root / repository.DECLARATION
 
     def reader(name):
-        table = records.DeclarationTable(declaration, name)
+        table = records.Part(declaration, name)
         places = {f"declaration.{name}": table}
         return nodes.Node(name, {"default": lambda e: places}, lambda e: {}, "light")
 

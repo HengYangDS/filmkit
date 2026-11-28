@@ -198,6 +198,18 @@ REMOVED = {
 NARRATION_COPY = "narration.md"
 
 
+# The part of a cast that the loader reads (design decision 1 of bind-the-part-each-node-reads).
+CAST_LOADED = "cast-loaded"
+
+
+def cast_loaded(cast: dict) -> dict:
+    """What the loader reads of a cast: its `derivation`, whose recordings it places, and each key
+    the engine has withdrawn from a cast (`filmkit.withdrawn`), `reference_audio` among them,
+    whose place it names; a key the cast does not hold is left out."""
+    read = ("derivation", *withdrawn.keys("cast"))
+    return {key: cast[key] for key in read if key in cast}
+
+
 def cited_recordings(cast: dict) -> set[str]:
     """Each recording a cast's derivation cites, by its path below the film's root."""
     return set(RECORDING.findall(json.dumps(cast.get("derivation", ""))))

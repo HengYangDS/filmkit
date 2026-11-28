@@ -19,7 +19,7 @@ import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.graph.nodes import Places, stands
-from filmkit.graph.records import DeclarationTable, Folder
+from filmkit.graph.records import Folder, Part
 from filmkit.narration import alignment_records, readings, transcript_records
 from filmkit.narration.narrate import evidence_paths
 from filmkit.production import CODES, Edition
@@ -74,7 +74,7 @@ def declared(edition: Edition | None, tables: tuple[str, ...]) -> Places:
     reads."""
     del edition
     path = root(repository.DECLARATION)
-    return Places({f"declaration.{t}": DeclarationTable(path, t) for t in tables})
+    return Places({f"declaration.{t}": Part(path, t) for t in tables})
 
 
 def gated(edition: Edition) -> Places:

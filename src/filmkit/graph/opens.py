@@ -23,13 +23,14 @@ with the hook quiet (`quiet`). Node records each file access outside its allowan
 outside the root are judged by nothing.
 
 `check` compares a log with the table: it fails a read outside the inputs and outputs of the way
-a node's run took, a read of a table of the declaration that the node does not declare (or the
-whole declaration), a probe of a path that the node would not declare were it to stand, and a
-write outside its outputs, names each node whose tools are seen only through their arguments,
-reports each table a node declares that its run did not read, beyond those every run reads as
-the engine loads (`Report.unread`), and reports each exemption with its reason and the nodes it
-covered. It fails closed: nothing below the root is let through without a declaration or a named
-exemption: a read at start-up is let through only for a file the engine reads as it starts
+a node's run took (a read of a source a part of which the node declares is a read of that part),
+a read of a table of the declaration that the node does not declare (or the whole declaration),
+a probe of a path that the node would not declare were it to stand, and a write outside its
+outputs, names each node whose tools are seen only through their arguments, reports each table a
+node declares that its run did not read, beyond those every run reads as the engine loads
+(`Report.unread`), and reports each exemption with its reason and the nodes it covered. It fails
+closed: nothing below the root is let through without a declaration or a named exemption: a read
+at start-up is let through only for a file the engine reads as it starts
 (`filmkit.declared_sources.start_up_files`), and by another path than the two the recorder knows
 it is judged as a read.
 """
@@ -422,7 +423,11 @@ class _Judged:
         outputs = list(self.node.outputs(self.edition).values())
         self.reads, self.writes = real([*inputs, *outputs]), real(outputs)
         # The declaration's tables it declares, and those its run read.
-        self.tables = {item.name for item in inputs if isinstance(item, records.DeclarationTable)}
+        self.tables = {
+            item.name
+            for item in inputs
+            if isinstance(item, records.Part) and records.is_table(item)
+        }
         self.read: set[str] = set()
         with nodes.as_if_standing():
             self.probes = real(self.node.inputs(self.edition, way).values())
@@ -439,14 +444,17 @@ class _Judged:
 
 
 def real(places: Iterable[object]) -> list[tuple[Path, str | None]]:
-    """Each declared place by its real path and, for a folder, its pattern; a table of the
-    declaration as `<declaration>#<table>`."""
+    """Each declared place by its real path and, for a folder, its pattern: a table of the
+    declaration as `<declaration>#<table>`, as the recorder names a read of it, and any other
+    part of a source as the source, every read of which is a read of the part, since its owner
+    reads the source only through the part's function (design decision 1 of
+    bind-the-part-each-node-reads)."""
     from filmkit.graph import records
 
     return [
         (
             Path(os.path.realpath(f"{item.path}#{item.name}"))
-            if isinstance(item, records.DeclarationTable)
+            if isinstance(item, records.Part) and records.is_table(item)
             else Path(os.path.realpath(place(item))),
             getattr(item, "pattern", None),
         )
