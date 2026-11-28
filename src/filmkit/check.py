@@ -23,7 +23,9 @@ It asks, in one run and whatever an earlier question found:
 
 The verdict is `build/evidence/check/verdict.json`: the outcome, each question's findings and what
 the picture reads did not judge, with no digest and no time, so that a passing run after an edit
-elsewhere writes the same bytes. Each edition's occurrence plan is the readings check's. With
+elsewhere writes the same bytes. The line that says the check passes names each question's part
+that was not judged or not compared (`passed`), so that a pass with gaps never reads as a clean
+pass (engine finding 2 of 0.34.0). Each edition's occurrence plan is the readings check's. With
 `write` false nothing is written below the film's root, the tools that draw the pictures copied
 outside it (`filmkit.tools.outside_the_film`): the findings go to the caller alone. It needs no
 model, no browser, no dictionary, no FFmpeg and no build.
@@ -354,6 +356,27 @@ def asked(root: Path, *, write: bool = True) -> dict:
         "picture_reads": reads,
         "not_read": not_read,
     }
+
+
+def not_judged(verdict: dict) -> list[str]:
+    """What a verdict records as not judged or not compared, each with its question: for each
+    edition, its picture where it does not load and each scene that threw; then each comparison
+    of the pins and locks that was not made."""
+    reads, found = verdict["picture_reads"], []
+    if isinstance(reads, dict):
+        for code, scenes in reads["not_judged"].items():
+            if code in reads["not_loaded"]:
+                found.append(f"picture_reads: {code}: {reads['not_loaded'][code]}")
+            found += [f"picture_reads: {code} scene {s['scene']}: {s['error']}" for s in scenes]
+    return [*found, *verdict["not_read"]]
+
+
+def passed(verdict: dict) -> str:
+    """A passing verdict in one line, naming what it did not judge (`not_judged`)."""
+    gaps = not_judged(verdict)
+    if not gaps:
+        return "filmkit check passes: no question of the film's sources found anything"
+    return "filmkit check passes the questions it judged; not judged: " + " | ".join(gaps)
 
 
 def summary(verdict: dict) -> str:

@@ -136,6 +136,30 @@ def test_a_picture_that_does_not_load_is_not_judged_and_refuses_nothing(copied):
     assert verdict["findings"]["picture_reads"] == []
 
 
+def test_a_pass_with_a_picture_not_judged_names_it_on_the_verdict_s_line(copied, capsys):
+    # A film mid-migration passes while its picture does not load (engine finding 2): the line
+    # that says it passes names each edition whose picture reads were not judged, with the reason.
+    (copied / "picture/film.js").write_text('throw Error("broken\\nwhile it loads");')
+    cli.main(["check", "--read-only"])
+    (line,) = capsys.readouterr().out.splitlines()
+    loaded = "The composition does not load: broken"
+    assert line == (
+        "filmkit check passes the questions it judged; not judged: "
+        f"picture_reads: zh: {loaded} | picture_reads: en: {loaded}"
+    )
+    # A scene that throws and a pin not compared are named the same way; a clean pass says so.
+    scene = {"scene": "03", "segment": "03", "error": "Missing spoken cue", "from": 0, "reads": []}
+    reads = {"verdict": "not judged", "not_judged": {"zh": [scene], "en": []}, "not_loaded": {}}
+    note = "python_lock: pyproject.toml pins filmkit by something other than one tag"
+    gaps = {"picture_reads": reads, "not_read": [note]}
+    assert check.passed(gaps) == (
+        "filmkit check passes the questions it judged; not judged: "
+        f"picture_reads: zh scene 03: Missing spoken cue | {note}"
+    )
+    clean = {**reads, "verdict": "pass", "not_judged": {"zh": [], "en": []}}
+    assert check.passed({"picture_reads": clean, "not_read": []}).endswith("found anything")
+
+
 def test_a_passing_run_writes_the_same_verdict_after_an_edit_of_one_script(copied):
     assert check.run()["outcome"] == "pass"
     written = (copied / check.VERDICT).read_bytes()

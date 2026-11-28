@@ -176,7 +176,8 @@ def timed(entries: list[plan.Entry]) -> str:
 
 def checked(read_only: bool) -> int:
     """`filmkit check`: the node's run, which records it, or with `read_only` the findings
-    printed and no file written; the exit status, 1 where a question found anything. The
+    printed and no file written; the exit status, 1 where a question found anything. A pass is
+    one line that names what was not judged (`filmkit.check.passed`). The
     declaration is read before the node table loads: where the loader finds a problem in it, the
     check refuses as the read-only mode does and writes nothing, since no node table loads."""
     import filmkit.check as source_check
@@ -195,8 +196,8 @@ def checked(read_only: bool) -> int:
         from filmkit.graph import runs
 
         with runs.run(None, "check"):
-            source_check.run()
-    print("filmkit check passes: no question of the film's sources found anything")
+            verdict = source_check.run()
+    print(source_check.passed(verdict))
     return 0
 
 
