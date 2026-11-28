@@ -1,9 +1,11 @@
 # The films' formal register
 
-The standard that the films' owner made final on 20 November 2026 (「照此定稿」, 19:42:52 CST), as approved, with
-the citations of 信, 达 and 雅 and the heading of its rules that he approved on 28 November 2026. The register
-check (`filmkit.register`) takes its forms from these rules and the review round gives them to the reviewers;
-neither restates them.
+The standard that the films' owner made final on 20 November 2026 (item C-4 of the owner's record), as approved.
+On 28 November 2026 its order came to cite the shared rules' one definition of 信、达、雅, and the heading of its
+rules to name the formal register, by rows S1 to S5 of a sheet put to the owner: the engine's maintainer read the
+owner's go-ahead to the sheet's recommendation as approval of the five rows as put (item C-6). The register check
+(`filmkit.register`) takes its forms from these rules and the review round gives them to the reviewers; neither
+restates them.
 
 ## Scope
 
