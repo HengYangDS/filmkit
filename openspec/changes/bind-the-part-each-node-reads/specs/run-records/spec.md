@@ -46,7 +46,7 @@ A node SHALL bind a named part of a JSON source whose owner reads it through the
 
 ### Requirement: A wait on the source check holds through what the node reads
 
-A node that waits for the film-wide `check` SHALL be held by it while a reason of the check's own is other than a changed input, or while the check is stale by an input that the node reads anew: one that overlaps a place the node binds, where its last whole run did not pass, stated that place otherwise than the node declares it now, or where a reason of the node's own names it. A check stale by other inputs alone SHALL leave the node as its own record states it.
+A node that waits for the film-wide `check` SHALL be held by it while a reason of the check's own is other than a changed input, or the check is stale by an input no other node binds, or by one the node reads anew: one overlapping a place the node binds, where its last whole run did not pass, stated that place otherwise than the node declares it now, or a reason of its own names it. A check stale by other inputs alone SHALL leave the node as its own record states it.
 
 #### Scenario: The picture edited before a narration
 
@@ -60,8 +60,18 @@ A node that waits for the film-wide `check` SHALL be held by it while a reason o
 
 #### Scenario: The script edited before a narration
 
-- **WHEN** the check is stale by the Chinese script alone
-- **THEN** `narrate:zh` waits for the check, and `narrate:en` is fresh and ready
+- **WHEN** the words of the Chinese script change after the source check and both narrations ran
+- **THEN** the check is stale by the script and holds `narrate:zh`, which is not ready, and `narrate:en` is fresh and ready
+
+#### Scenario: A pin of the film changed
+
+- **WHEN** the check is stale by `uv.lock` alone, or by the film's `pyproject.toml`, `package.json` or `package-lock.json`, which no other node binds
+- **THEN** every node that waits for the check waits and is not ready, the narrations, the picture gates, the renders and the packages among them
+
+#### Scenario: A record that states the place otherwise
+
+- **WHEN** the Chinese narration's record states the script whole, as 0.36.0 records it, and the check is stale by an edit of the marks that the narration ran after
+- **THEN** the check holds `narrate:zh` until it has judged the edit
 
 #### Scenario: A check that refused
 
