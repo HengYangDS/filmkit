@@ -216,7 +216,7 @@ def cast_loaded(cast: dict) -> dict:
     whose place it names; a key the cast does not hold is left out. The loader reads a cast
     through this function alone, so the source check is stale by a change of these and fresh
     after any other, a retake that the narration binds among them."""
-    read = ("derivation", *withdrawn.keys("cast"))
+    read = ("derivation", *(row.key for row in withdrawn.rows("cast")))
     return {key: cast[key] for key in read if key in cast}
 
 

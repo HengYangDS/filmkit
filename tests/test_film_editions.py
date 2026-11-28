@@ -16,6 +16,12 @@ import filmkit.withdrawn as withdrawn
 from filmkit.film import FilmError
 
 
+def instead(kind: str, key: str) -> str:
+    """What the one table of withdrawn keys says to write instead of a key of a kind of place."""
+    (row,) = [row for row in withdrawn.rows(kind) if row.key == key]
+    return row.instead
+
+
 def table(root: Path, name: str) -> str:
     """One table of the declaration, from its header to the next blank line before a header."""
     text = (root / film.DECLARATION).read_text()
@@ -105,11 +111,11 @@ def test_a_flat_list_of_lead_words_is_refused_with_what_to_write_instead(declare
     # The list form is a row of the one table of withdrawn keys (organization audit finding 12
     # of 28 November 2026): refused at load in one line, and set aside so it hides no other field.
     rewrite(declared, "[review]\n", '[picture.wrapping]\nlead_words = ["versus"]\n\n[review]\n')
-    instead = withdrawn.keys("wrapping")["lead_words"]
+    said = instead("wrapping", "lead_words")
     assert film.problems(declared) == [
-        f"content/film.toml picture.wrapping declares lead_words as a list; {instead}"
+        f"content/film.toml picture.wrapping declares lead_words as a list; {said}"
     ]
-    assert instead.startswith("key it by the code of the language its words lead in")
+    assert said.startswith("key it by the code of the language its words lead in")
     # A table keyed by language is the current form.
     rewrite(declared, 'lead_words = ["versus"]', 'lead_words = { en = ["versus"] }')
     assert film.problems(declared) == []
@@ -173,7 +179,7 @@ def declare(path: Path, **fields) -> None:
 
 
 # What the loader says of a script's withdrawn runtime, at whichever place the script stands.
-DURATION = "declares duration; " + withdrawn.keys("script")["duration"]
+DURATION = "declares duration; " + instead("script", "duration")
 
 
 def test_a_withdrawn_key_is_refused_where_the_declaration_still_names_the_files(declared):
@@ -207,7 +213,7 @@ def test_a_withdrawn_key_is_refused_at_the_place_its_code_derives(declared):
 
 
 # What the loader says of each key an edition's table may no longer declare.
-WITHDRAWN = withdrawn.keys("edition")
+WITHDRAWN = {row.key: row.instead for row in withdrawn.rows("edition")}
 
 
 @pytest.mark.parametrize(("key", "value"), [("sources", '"content/en"'), ("cover", '"c.png"')])
@@ -279,11 +285,11 @@ def test_a_script_that_declares_its_language_is_refused_at_load(declared, place)
     ]
 
 
-@pytest.mark.parametrize("key", withdrawn.keys("cast"))
+@pytest.mark.parametrize("key", [row.key for row in withdrawn.rows("cast")])
 def test_a_cast_that_declares_a_withdrawn_key_is_refused_at_load(declared, key):
     declare(declared / "content/en" / film.CAST, **{key: "a value"})
     assert film.problems(declared) == [
-        f"content/en/voice-reference.json declares {key}; {withdrawn.keys('cast')[key]}"
+        f"content/en/voice-reference.json declares {key}; {instead('cast', key)}"
     ]
 
 
@@ -302,16 +308,15 @@ def test_a_pronunciation_not_split_by_edition_is_refused_at_load(declared, kind,
     if not path.exists():
         path.write_text("{}")
     declare(path, **{key: value})
-    assert film.problems(declared) == [f"{file} declares {key}; {withdrawn.keys(kind)[key]}"]
+    assert film.problems(declared) == [f"{file} declares {key}; {instead(kind, key)}"]
 
 
 def test_the_review_tables_readings_are_refused_beside_other_problems(declared):
     rewrite(declared, "[review]\n", '[review]\nreadings = "content/review/readings.json"\n')
     rewrite(declared, 'slug = "sample-reel"', 'slug = "Two Words"')
     first, other = film.problems(declared)
-    assert first == (
-        f"content/film.toml review declares readings; {withdrawn.keys('review')['readings']}"
-    )
+    said = instead("review", "readings")
+    assert first == f"content/film.toml review declares readings; {said}"
     # The key is set aside: pydantic names the file prefix alone, and not the withdrawn key.
     assert "\nslug\n" in other and "review.readings" not in other
 
@@ -384,7 +389,7 @@ def test_a_value_every_timeline_derives_is_refused_where_a_script_states_it(decl
     if kind == "segment":
         where += f" segment {held['id']}"
     path.write_text(json.dumps(script, ensure_ascii=False))
-    assert film.problems(declared) == [f"{where} declares {key}; {withdrawn.keys(kind)[key]}"]
+    assert film.problems(declared) == [f"{where} declares {key}; {instead(kind, key)}"]
 
 
 @pytest.mark.parametrize("key", ["model", "revision", "reference_mode", "scope"])

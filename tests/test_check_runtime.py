@@ -47,7 +47,7 @@ def test_each_withdrawn_runtime_key_is_named_by_the_declaration_question_alone(p
     # The loader reads the files whatever else the declaration holds: one that does not load is
     # no obstacle, and its problem stands beside them.
     rewrite(project / film.DECLARATION, 'slug = "sample-reel"', 'slug = "Two Words"')
-    script, cast = withdrawn.keys("script"), withdrawn.keys("cast")
+    script, cast = ({row.key: row.instead for row in withdrawn.rows(k)} for k in ("script", "cast"))
     findings = found(project)
     assert findings["declaration"][:4] == [
         f"content/zh/film-script.json declares duration; {script['duration']}",

@@ -179,8 +179,3 @@ WITHDRAWN = (
 def rows(kind: str) -> list[Withdrawn]:
     """The rows of a kind of place."""
     return [entry for entry in WITHDRAWN if entry.kind == kind]
-
-
-def keys(kind: str) -> dict[str, str]:
-    """The keys a kind of place may no longer declare, each with what to do instead."""
-    return {entry.key: entry.instead for entry in rows(kind)}
