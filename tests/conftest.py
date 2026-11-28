@@ -99,6 +99,11 @@ class HostTool(NamedTuple):
     present: bool
     missing: str = "is not on PATH"
 
+    @property
+    def reason(self) -> str:
+        """Why a test marked with the tool's marker is skipped where the host does not have it."""
+        return f"the {self.name} {self.missing}"
+
 
 def rsync_3() -> bool:
     """Whether the rsync on PATH is the rsync 3 that delivery requires."""
@@ -120,9 +125,11 @@ def cmudict_supplied() -> bool:
 # FFmpeg with libx264, ExifTool for the films' QuickTime keys, and rsync 3 for delivery, since
 # macOS's own rsync is openrsync. Tests
 # marked with a tool's marker run it and are skipped where it is not on PATH; the header and the
-# summary of every run name the tests it skips. A test that evaluates on the host's Metal device
-# is marked and skipped the same way where the device evaluates nothing, and one that reads the
-# pinned CMUdict where the supply step has not placed it below the sample film's root.
+# summary of every run name the tests it skips, the summary by the tests' reports, which the
+# process that prints it reads, those of two workers among them. A test that evaluates on the
+# host's Metal device is marked and skipped the same way where the device evaluates nothing, and
+# one that reads the pinned CMUdict where the supply step has not placed it below the sample
+# film's root.
 HOST_TOOLS = {
     "ffmpeg": HostTool(
         "host FFmpeg",
@@ -211,11 +218,21 @@ def pytest_collection_modifyitems(items) -> None:
     for marker, tool in HOST_TOOLS.items():
         if tool.present:
             continue
-        skip = pytest.mark.skip(reason=f"the {tool.name} {tool.missing}")
+        skip = pytest.mark.skip(reason=tool.reason)
         for item in items:
             if item.get_closest_marker(marker):
                 item.add_marker(skip)
-                host_skipped[marker].append(item.nodeid)
+
+
+def pytest_runtest_logreport(report) -> None:
+    """Name each test that a host tool's absence skipped, by the reason its report gives: the
+    process that prints the summary reads every report, those of two workers among them."""
+    if not (report.skipped and isinstance(report.longrepr, tuple | list)):
+        return
+    said = report.longrepr[-1].removeprefix("Skipped: ")
+    for marker, tool in HOST_TOOLS.items():
+        if not tool.present and said == tool.reason:
+            host_skipped[marker].append(report.nodeid)
 
 
 @pytest.fixture(autouse=True)
