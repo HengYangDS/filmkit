@@ -47,10 +47,6 @@ CHAPTER_VALUES = ("chapter_index", "chapter_title")
 EDITION_FILES = (SCRIPT, CAST)
 
 
-# The key that named the delivery folder through 0.22.3, refused with the key that names it now.
-RENAMED_FOLDER = "documents_folder"
-
-
 # A lowercase name of words joined by hyphens.
 Name = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
 Floor = Annotated[int, Field(ge=0, le=100)]
@@ -126,18 +122,6 @@ class Wrapping(Declared):
     last_share: Share = 0.6
     lead_words: dict[Code, tuple[LeadWord, ...]] = Field(default_factory=dict)
     exceptions: tuple[WrappingException, ...] = ()
-
-    @field_validator("lead_words", mode="before")
-    @classmethod
-    def keyed_by_language(cls, words: object) -> object:
-        """Refuse the former flat list, which named no language its words are lead words of."""
-        if isinstance(words, list | tuple):
-            message = (
-                "picture.wrapping.lead_words is a list; key it by the language its words lead "
-                f"in, as lead_words = {{ en = {list(words)!r} }}"
-            )
-            raise ValueError(message)
-        return words
 
     @field_validator("exceptions")
     @classmethod
@@ -751,9 +735,9 @@ def read(root: Path) -> tuple[Film | None, list[str]]:
     """The declaration below a root and every problem it holds, the film None unless its fields
     load.
 
-    A key renamed since 0.22.3 is a problem, and the fields are then judged as if it carried its
-    new name, so the rename hides no other field; a withdrawn key of the declaration or of an
-    edition's table is a problem, and the fields are judged as if it were absent. A declaration
+    A withdrawn key of the declaration or of one of its tables is a problem, and the fields are
+    judged as if it were absent, or, for a key renamed, as if it carried its new name, so that
+    neither hides another field (`filmkit.withdrawn`). A declaration
     that states no `credits_duration` is refused in one line that says to declare it there; its
     other fields are judged as if it stated one, so that absence hides no other field, and the
     film is not loaded: the credits are never defaulted. The files the declaration names or its
@@ -765,13 +749,6 @@ def read(root: Path) -> tuple[Film | None, list[str]]:
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         return None, [f"{DECLARATION} is not a film declaration: {error}"]
     found = []
-    if RENAMED_FOLDER in declared:
-        found.append(
-            f"{DECLARATION} declares {RENAMED_FOLDER}; the key is delivery_folder, the name "
-            "of the film's folder below the delivery root, which is no longer ~/Documents"
-        )
-        renamed = declared.pop(RENAMED_FOLDER)
-        declared.setdefault("delivery_folder", renamed)
     # An edition whose language the engine does not declare is named, and set aside so that its
     # absence hides no other field; the film is then not loaded.
     editions = declared.get("editions")

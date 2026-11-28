@@ -102,12 +102,22 @@ def test_floors_for_an_undeclared_edition_or_without_a_declared_one_are_refused(
 
 
 def test_a_flat_list_of_lead_words_is_refused_with_what_to_write_instead(declared):
+    # The list form is a row of the one table of withdrawn keys (organization audit finding 12
+    # of 28 November 2026): refused at load in one line, and set aside so it hides no other field.
     rewrite(declared, "[review]\n", '[picture.wrapping]\nlead_words = ["versus"]\n\n[review]\n')
-    with pytest.raises(FilmError) as refusal:
-        film.load(declared)
-    said = "picture.wrapping.lead_words is a list; key it by the language its words lead in"
-    assert said in str(refusal.value)
-    assert "lead_words = { en = ['versus'] }" in str(refusal.value)
+    instead = withdrawn.keys("wrapping")["lead_words"]
+    assert film.problems(declared) == [
+        f"content/film.toml picture.wrapping declares lead_words as a list; {instead}"
+    ]
+    assert instead.startswith("key it by the code of the language its words lead in")
+    # A table keyed by language is the current form.
+    rewrite(declared, 'lead_words = ["versus"]', 'lead_words = { en = ["versus"] }')
+    assert film.problems(declared) == []
+
+
+def test_the_renamed_key_of_the_delivery_folder_is_a_row_of_the_withdrawn_table():
+    (row,) = [row for row in withdrawn.WITHDRAWN if row.key == "documents_folder"]
+    assert (row.kind, row.renamed) == ("declaration", "delivery_folder")
 
 
 def test_a_prompt_that_cites_the_former_fields_or_names_an_editions_files_is_refused(declared):
@@ -228,8 +238,8 @@ def test_a_cast_that_declares_runtime_fit_is_refused_whatever_it_holds(declared,
 
 
 def test_every_kind_of_place_is_read_for_its_withdrawn_keys(declared, monkeypatch):
-    # The table names no key of a declaration or a segment yet; each later withdrawal adds its
-    # row, and the loader reads every kind of place for it.
+    # The table names no key of a segment yet; each later withdrawal adds its row, and the loader
+    # reads every kind of place for it.
     rows = [
         withdrawn.Withdrawn(kind, "held", "remove it")
         for kind in ("declaration", "review", "edition", "segment", "part")

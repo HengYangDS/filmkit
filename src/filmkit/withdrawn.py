@@ -4,7 +4,9 @@ The loader refuses each where it finds it, all at once and beside the declaratio
 problems (`filmkit.declared_sources.withdrawn_problems`), and `filmkit check`'s
 `declaration` question names them so. A key leaves when the engine derives its value from one
 source, as decision 10 of treat-languages-as-equals lists: an edition's code, the layout, the
-engine's own pins, or the declaration.
+engine's own pins, or the declaration. A key renamed is refused under its former name and read
+under its new one, so that the rename hides no other field; a form withdrawn is refused only
+in that form, the key standing in its current one.
 """
 
 from __future__ import annotations
@@ -17,13 +19,25 @@ from filmkit.repository import DECLARATION, EVIDENCE
 
 class Withdrawn(NamedTuple):
     """A key a film may no longer declare: the kind of place that held it (`declaration`, an
-    `edition`'s table there or its `review` table, its `script`, a script's `performance` table
-    `voice_performance`, a `segment` of it, its `cast` or its pronunciation `part`), the key, and
-    what to do instead."""
+    `edition`'s table there, its `review` or `wrapping` table, its `script`, a script's
+    `performance` table `voice_performance`, a `segment` of it, its `cast` or its pronunciation
+    `part`), the key, and what to do instead; the name the loader reads its value under where it
+    was `renamed`, and the `shape` of a value withdrawn in one form alone."""
 
     kind: str
     key: str
     instead: str
+    renamed: str | None = None
+    shape: type | None = None
+
+    def held(self, value: dict) -> bool:
+        """Whether a table holds the key in its withdrawn form."""
+        return self.key in value and (self.shape is None or isinstance(value[self.key], self.shape))
+
+    @property
+    def said(self) -> str:
+        """The key as a refusal names it, with the withdrawn form."""
+        return self.key if self.shape is None else f"{self.key} as a {self.shape.__name__}"
 
 
 # Every edition's places, as the place rule gives them, by the code and file prefix they take.
@@ -32,6 +46,19 @@ PLACE = places("<code>", "<slug>")
 BY_CODE = "remove it: the engine takes the edition's language from its code"
 
 WITHDRAWN = (
+    Withdrawn(
+        "declaration",
+        "documents_folder",
+        "the key is delivery_folder, the name of the film's folder below the delivery root, which "
+        "is no longer ~/Documents",
+        renamed="delivery_folder",
+    ),
+    Withdrawn(
+        "wrapping",
+        "lead_words",
+        "key it by the code of the language its words lead in, as lead_words = { <code> = [...] }",
+        shape=list,
+    ),
     Withdrawn(
         "script",
         "duration",
@@ -149,6 +176,11 @@ WITHDRAWN = (
 )
 
 
+def rows(kind: str) -> list[Withdrawn]:
+    """The rows of a kind of place."""
+    return [entry for entry in WITHDRAWN if entry.kind == kind]
+
+
 def keys(kind: str) -> dict[str, str]:
     """The keys a kind of place may no longer declare, each with what to do instead."""
-    return {entry.key: entry.instead for entry in WITHDRAWN if entry.kind == kind}
+    return {entry.key: entry.instead for entry in rows(kind)}

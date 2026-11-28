@@ -133,29 +133,31 @@ def _json(path: Path) -> object:
 
 
 def _held(where: str, value: object, kind: str) -> list[str]:
-    """Each withdrawn key of a kind (`filmkit.withdrawn`) that a value holds, named where."""
+    """Each withdrawn key of a kind (`filmkit.withdrawn`) that a value holds in its withdrawn
+    form, named where."""
     if not isinstance(value, dict):
         return []
-    return [
-        f"{where} declares {key}; {instead}"
-        for key, instead in withdrawn.keys(kind).items()
-        if key in value
-    ]
+    rows = withdrawn.rows(kind)
+    return [f"{where} declares {row.said}; {row.instead}" for row in rows if row.held(value)]
 
 
 def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> list[str]:
     """Each key of the one table of withdrawn keys (`filmkit.withdrawn`) that the declaration,
-    its review table, an edition's table, script, its voice performance, segments, cast or
-    pronunciation part declares,
+    its review or wrapping table, an edition's table, script, its voice performance, segments,
+    cast or pronunciation part declares,
     each in one line with what to do instead. An edition's files are read in the folder its
     declaration still names, and in the folder its code derives where it names none
     (`filmkit.places.places`), so a film that has not moved them and one that has are read alike.
-    With `withdraw`, the declaration's, its review table's and the edition tables' withdrawn keys
-    are then set aside, so that they hide none of its other fields' problems."""
+    With `withdraw`, the declaration's and its tables' withdrawn keys are then set aside, and a
+    renamed key's value read under its new name where that is not declared too, so that they hide
+    none of its other fields' problems."""
     from filmkit.film import CAST, SCRIPT
 
+    picture = declared.get("picture")
+    wrapping = picture.get("wrapping") if isinstance(picture, dict) else None
     found = _held(DECLARATION, declared, "declaration")
     found += _held(f"{DECLARATION} review", declared.get("review"), "review")
+    found += _held(f"{DECLARATION} picture.wrapping", wrapping, "wrapping")
     editions = declared.get("editions")
     for code, table in (editions if isinstance(editions, dict) else {}).items():
         found += _held(f"{DECLARATION} editions.{code}", table, "edition")
@@ -175,11 +177,16 @@ def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> li
         found += _held(f"{folder}/{part}", _json(root / folder / part), "part")
     if withdraw:
         tables = [(declared, "declaration"), (declared.get("review"), "review")]
+        tables.append((wrapping, "wrapping"))
         if isinstance(editions, dict):
             tables += [(table, "edition") for table in editions.values()]
         for value, kind in tables:
-            for key in withdrawn.keys(kind) if isinstance(value, dict) else ():
-                value.pop(key, None)
+            for row in withdrawn.rows(kind) if isinstance(value, dict) else ():
+                if not row.held(value):
+                    continue
+                held = value.pop(row.key)
+                if row.renamed is not None:
+                    value.setdefault(row.renamed, held)
     return found
 
 
