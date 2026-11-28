@@ -24,5 +24,5 @@ Every test run named here is light and runs at nice 15 under the host rules, one
 
 ## 5. Acceptance
 
-- [ ] 5.1 The repository's full check on the landed head, through its host ticket. Done when it passes.
+- [x] 5.1 The repository's full check on the landed head, through its host ticket. Done when it passes. Verified by the release's whole check of `2426eb2` under its ticket, the host's FFmpeg present (check-full passed head 2426eb2 05:20:04).
 - [x] 5.2 One independent review of the whole change by a reader that has not seen it; its findings answered in the code or the design. Done when the review's verdict is recorded. Verdict of the review of 29 November 2026 on the fourteen commits: it can land as it stands, with nine findings, none blocking. The design's decisions 2, 3, 6, 7 and 8 and its Migration Plan record how each was answered, and the film-engine delta finding 6's.
