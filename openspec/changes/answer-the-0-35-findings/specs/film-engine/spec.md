@@ -26,7 +26,7 @@
 
 ### Requirement: The loader refuses every withdrawn key wherever a source stands
 
-As it loads the declaration, the engine SHALL read each edition's script, cast and pronunciation where the declaration still names them, else at their derived places, and SHALL refuse each key, renamed key or withdrawn form of a key that its one table of withdrawn keys names in any of them, all in one refusal beside the declaration's other problems, each in one line saying what to write instead; a renamed key is judged under its new name. No later step SHALL refuse a fact the loader refuses.
+As it loads the declaration, the engine SHALL read each edition's script, cast and pronunciation where the declaration still names them, else at their derived places, and SHALL refuse each key, renamed key or withdrawn form that its one table of withdrawn keys names there, in one refusal with the declaration's other problems, each in a line saying what to write instead; a renamed key is judged under its new name where that is not declared too. No later step SHALL refuse what the loader refuses.
 
 #### Scenario: A withdrawn key in a script not yet moved
 
