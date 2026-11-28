@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Give every ambiguous Chinese character in a film's narration one declared reading at each occurrence, and every name one declared spoken form, before any speech is synthesized.
+Give each word of a film's narration the reading its language's checks hold it to, as each ambiguous Chinese character one declared reading at each occurrence and each stressed English word its CMUdict stress, and every name one declared spoken form, before any speech is synthesized.
 
 ## Requirements
 

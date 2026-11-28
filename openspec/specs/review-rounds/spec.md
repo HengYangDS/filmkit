@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Prepare each independent review round of a film's two editions: set the packages of the previous build aside before the next render, and write each edition's reviewer prompt.
+Prepare each independent review round of a film's editions, one in each language it declares: set the packages of the previous build aside before the next render, and write each edition's reviewer prompt.
 
 ## Requirements
 

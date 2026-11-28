@@ -7,8 +7,9 @@ mutation authority.
 
 ## Engine Contract
 
-This repository holds `filmkit`, the engine that rebuilds narrated bilingual
-explainer films from a film's tracked sources. The engine carries no film's
+This repository holds `filmkit`, the engine that rebuilds narrated explainer
+films, an edition in each language a film declares, from a film's tracked
+sources. The engine carries no film's
 content: each film's title, identity, scripts, voices, sources, pages, review
 policy and picture composition stay in that film's repository, and the engine
 reads them from the film it builds. An engine change keeps every existing film's

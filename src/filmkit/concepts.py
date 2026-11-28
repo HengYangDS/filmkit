@@ -16,11 +16,13 @@ With a local clone of the source repository, named by `FILM_SOURCE_CHECKOUT`, ea
 must be in its document at the pinned commit; without one the quotations are reported as not
 checked. Every failure is reported at once, and thoughts are numbered from 1 within their segment.
 
-A Latin-script word keeps its base form in Chinese, so Chinese words must carry its number. Each
-Chinese thought pairs with the English thought of its segment and index when the segment has as
-many thoughts in each, and otherwise with the whole English segment. Where that
-counterpart names such a word only by its plural, each Chinese clause that says the word holds a
-number word, or a numeral with its classifier before the word, other than a lone 一 (`counted`).
+A Latin-script word keeps its base form in a language that counts by words, as Chinese does, so
+its words must carry the number (`filmkit.languages`, each language's `number`). Each thought of
+an edition in such a language pairs with the thought of its segment and index in an edition whose
+language marks number by a plural suffix, as English does, when the segment has as many thoughts
+in each, and otherwise with that edition's whole segment. Where that counterpart names such a
+word only by its plural, each clause that says the word holds a number word, or a numeral with
+its classifier before the word, other than the language's singular, as 一 (`counted`).
 The contract's optional [number] table declares more number words and reasoned exceptions, each
 a thought and term; an exception that excuses nothing is stale.
 

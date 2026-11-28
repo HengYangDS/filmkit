@@ -12,15 +12,25 @@ Each film's repository holds its scripts, casts, pronunciations, pages, review p
 
 A film is the folder that holds `content/film.toml`. The engine builds the film that `FILMKIT_ROOT` names or, when it is unset, the nearest film at or above the working directory.
 
+Each edition's files stand where its language's code and the film's file prefix (`slug`) place them, by the one place rule of `filmkit.places`; the film declares none of these paths.
+
 | Path                                                        | What it holds                                                                            |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `content/film.toml`                                         | The declaration: file prefix, editions, fonts, player colours, review policy and release |
 | `content/<code>/film-script.json`                           | An edition's script                                                                      |
 | `content/<code>/voice-reference.json`                       | The edition's cast: its reference recording, seeds and retakes                           |
 | `content/<code>/pronunciation.json`                         | The edition's pronunciation                                                              |
+| `content/<code>/readings.json`                              | The edition's analyst readings, where the film records any                               |
+| `assets/audio/narrator-identity.wav`                        | The recording every edition's reference recording derives from, one for the film         |
+| `assets/audio/<code>/narration-reference.wav`               | The edition's reference recording                                                        |
+| `assets/cover/<slug>-cover-<code>.png`                      | The edition's cover, which the engine paints from the staged picture                     |
 | `picture/index.html`, `picture/film.js`, `picture/film.css` | The picture composition                                                                  |
 | `release.json`                                              | The release record, which `filmkit release` writes                                       |
 | `build/`                                                    | Everything the engine writes; keep it out of version control                             |
+
+## The languages
+
+The engine holds a declaration for each language a film may declare an edition in, at `src/filmkit/languages/<code>.toml`: English (`en`) and Chinese (`zh`). The loader refuses an edition in any other code and names the codes the engine holds; a further language joins the engine in a release that adds its declaration.
 
 ## The declaration
 
