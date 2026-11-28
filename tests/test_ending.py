@@ -89,28 +89,20 @@ if __name__ == "__main__":
     with child_processes.ending("render-picture: stopped by {request}"):
         render()
 """
-# `filmkit build` itself, the engine's table held to one node whose run is `run`, which reads
-# nothing and starts no host program (the prelude of BUILD and CHECKING).
+# `filmkit build` itself of one node, the engine's table held to that node, whose run is `run`,
+# which reads nothing and starts no host program (the prelude of BUILD and CHECKING).
 HOLD = """
 import dataclasses
 from filmkit.graph import chain, cli, nodes, runs
-def hold(name, run):
+def build(name, run):
     named = next(node for node in chain.TABLE if node.name == name)
     reads = {"default": lambda edition: nodes.Places({})}
     held = dataclasses.replace(named, ways=reads, waits=(), run=run, tools=())
-    table = nodes.load([held], {}, ("zh",))
-    chain.table = lambda: table
-    runs.table = lambda: {held.name: held}
+    chain.table, runs.table = lambda: nodes.load([held], {}, ("zh",)), lambda: {name: held}
+    cli.main(["build", f"{name}:zh"])
 """
 # `filmkit build` itself, its one node the render, the same run.
-BUILD = (
-    HOLD
-    + """
-import render
-hold("render-picture", render.render)
-cli.main(["build", "render-picture:zh"])
-"""
-)
+BUILD = HOLD + 'import render\nbuild("render-picture", render.render)\n'
 # `filmkit build` itself running a node that holds no child, as a check that runs tools.
 CHECKING = (
     HOLD
@@ -121,8 +113,7 @@ repository.ROOT = pathlib.Path(sys.argv[1])
 def checking(edition):
     note("checking")
     time.sleep(30)
-hold("check-picture", checking)
-cli.main(["build", "check-picture:zh"])
+build("check-picture", checking)
 """
 )
 # What the build says when a request ends it.
