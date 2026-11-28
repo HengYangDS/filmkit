@@ -326,6 +326,12 @@ def test_only_english_cues_are_held_to_the_reading_rate():
         ('"Deduplicate by date" fails, ', "“Deduplicate by date” fails, "),
         ('kept ("just in case")—"or not".', "kept (“just in case”)—“or not”."),
         ("the reviewer's notes", "the reviewer’s notes"),
+        # A single quotation opens with a left single quote, also inside a double one, and an
+        # apostrophe and its close stay right single quotes (engine finding 10 of 0.34.0).
+        ("'Finish this for me' is a task.", "‘Finish this for me’ is a task."),
+        ("It reads 'the reviewer's notes'.", "It reads ‘the reviewer’s notes’."),
+        ("\"'Done,' it said.\"", "“‘Done,’ it said.”"),
+        ("('kept')—'or not'", "(‘kept’)—‘or not’"),
     ],
 )
 def test_the_display_copy_sets_typographic_quotes(text, display):

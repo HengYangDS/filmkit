@@ -39,8 +39,9 @@ SENTENCE_END = re.compile(rf"[{re.escape(SENTENCE_ENDS)}][{re.escape(CLOSING_MAR
 # A cue that ends a line: at a sentence end or a semicolon, after any closing marks.
 _LINE_END = re.compile(rf"[{re.escape(LINE_ENDS)}][{re.escape(CLOSING_MARKS)}]*[ \t]*$")
 # A straight double quote opens a quotation at the start of the text or after a space, an
-# opening bracket or a dash.
+# opening bracket or a dash; a straight single quote there too, or after an opening double quote.
 _OPENING_QUOTE = re.compile(r'(?:^|(?<=[\s(\[{\u2013\u2014]))"')
+_OPENING_SINGLE = re.compile(r"(?:^|(?<=[\s(\[{\u2013\u2014\u201c]))'")
 # A cue shown for less than this is brief.
 BRIEF_CUE_SECONDS = 1.0
 # A brief cue joins its neighbour only across less quiet than this.
@@ -58,11 +59,13 @@ def typeset(text: str) -> str:
     """Display copy: typographic quotation marks in place of straight ones.
 
     A straight double quote is set as a left double quote where it opens a quotation and
-    as a right one elsewhere, and an apostrophe as a right single quote. Each mark becomes
-    one character, so every cue keeps its offsets in the copy.
+    as a right one elsewhere; a straight single quote as a left single quote where it opens a
+    quotation, also inside a double one, and as a right one elsewhere, where it closes a
+    quotation or is an apostrophe. Each mark becomes one character, so every cue keeps its
+    offsets in the copy.
     """
-    opened = _OPENING_QUOTE.sub("\u201c", text)
-    return opened.replace('"', "\u201d").replace("'", "\u2019")
+    doubled = _OPENING_QUOTE.sub("\u201c", text).replace('"', "\u201d")
+    return _OPENING_SINGLE.sub("\u2018", doubled).replace("'", "\u2019")
 
 
 def shown_text(cue: dict) -> str:
