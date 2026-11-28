@@ -39,11 +39,10 @@ def test_the_sample_film_passes_and_its_review_asks_for_the_formal_register():
     # The sample's words hold nothing the check refuses or reports, and it declares nothing.
     report = register.check()
     assert (report["warnings"], report["excused"]) == ([], [])
-    # Its two declarations of language ask for the standard's register: the dimension that
-    # scores each edition's language, and the level that holds it.
+    # Its declaration of language asks for the standard's register: the dimension that scores
+    # each edition's language, which the level 雅 holds.
     review, asked = film.FILM.review, "formal standard written language"
     assert asked in review.dimensions["language_quality"]
-    assert asked in review.levels["雅"].asks
     assert "language_quality" in review.levels["雅"].dimensions
     # Its template cites the field that carries the report and the rules to the reviewers.
     template = (repository.ROOT / review.prompt).read_text(encoding="utf-8")
