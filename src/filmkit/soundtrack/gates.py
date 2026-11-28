@@ -11,7 +11,9 @@ soundtrack and the timeline it judged, and refuses a gated finding.
 It also holds what a render waits for (design decision 7 of build-a-film-by-its-verbs): each
 thought under the floor to the film's thought line, where the owner's hearing of its selected
 take, which the soundtrack holds, settles it (`thought_findings`), and each caption cue to its
-edition's reading rate, unless the film declares the cue by its text (`rate_findings`).
+edition's reading rate, unless the film declares the cue by its text (`rate_findings`). And it
+holds each sentence's first word to its voice, so that its caption and the labels on it appear
+as it is heard (`sentence_onsets`, decision 18 of decide-before-heavy-work).
 
 The gate judges only the lines whose measures agree with the reviewers' on delivered films. A
 measure that is recorded but not yet calibrated against them, such as the pace or level step
@@ -24,13 +26,16 @@ import json
 from typing import TYPE_CHECKING
 
 import filmkit.narration.hearings as hearings
+import filmkit.narration.spoken_units as spoken_units
 import filmkit.released as released
 import filmkit.repository as repository
 import filmkit.review.clarity as clarity
 import filmkit.review.endings as endings
+import filmkit.soundtrack.quiet as quiet
 from filmkit.captions.timing import captions_above_rate, reading_rate
 from filmkit.film import FILM
 from filmkit.graph import target
+from filmkit.review.support import wav_frames
 from filmkit.soundtrack.assembly import AssemblyError
 
 if TYPE_CHECKING:
@@ -166,6 +171,68 @@ def rate_findings(edition: Edition, cues: list[dict]) -> list[str]:
     return found
 
 
+# A sentence's voice begins within this of its first word's aligned start (decision 18 of
+# decide-before-heavy-work): in the ETHOS film's review round 21 every sentence's voice began
+# within 0.14 s of its aligned start but four, which began 0.40 to 0.45 s after it.
+ONSET_SECONDS = 0.15
+
+
+def sentence_starts(segment: dict) -> list[tuple[str, dict]]:
+    """Each sentence's first aligned word in a timeline segment, with its thought's name: each
+    thought's first word and each word after a sentence end inside a thought."""
+    words, text, groups = segment["words"], segment["text"], segment["utterance_groups"]
+    spans = spoken_units.thought_spans(text, words, groups)
+    firsts = {span.first: thought for thought, span in enumerate(spans, 1)}
+    for join in spoken_units.item_joins(text, words, groups):
+        if not join.ends_thought and set(join.marks) & set(spoken_units.SENTENCE_ENDS):
+            firsts[join.right] = join.thought + 1
+    name = segment["id"]
+    return [(f"{name}.{thought}", words[index]) for index, thought in sorted(firsts.items())]
+
+
+def sentence_onsets(soundtrack: Path, timeline: dict, assembly: dict) -> dict:
+    """Where each sentence's voice begins on the soundtrack against its first word's aligned
+    start (`sentence_starts`): the first 10 ms from that start heard above the heard-quiet level
+    on the takes' scale, the assembly's program gain taken out (`quiet.heard_before`), sought to
+    the word's end. Returns the sentences counted and each one whose voice begins more than
+    `ONSET_SECONDS` after the start, or is not heard within the word, with both times; a
+    timeline of no sentence reads no soundtrack."""
+    starts = [start for segment in timeline["segments"] for start in sentence_starts(segment)]
+    if not starts:
+        return {"sentences": 0, "late": []}
+    pcm, rate = wav_frames(soundtrack)
+    scaled = pcm * 10 ** (-assembly["program_level"]["gain_db"] / 20)
+    frame, late = round(quiet.FRAME_SECONDS * rate), []
+    for thought, word in starts:
+        first, last = round(word["start"] * rate), round(word["end"] * rate)
+        frames = range(first, max(first, last - frame) + 1, frame)
+        onset = next((at for at in frames if quiet.heard_before(scaled, at + frame, rate)), None)
+        if onset is not None and onset - first <= ONSET_SECONDS * rate:
+            continue
+        heard = None if onset is None else round(onset / rate, 3)
+        start = round(word["start"], 3)
+        late.append({"thought": thought, "word": word["text"], "start": start, "onset": heard})
+    return {"sentences": len(starts), "late": late}
+
+
+def onset_findings(measured: dict) -> list[str]:
+    """Each sentence whose voice begins after its first word by more than `ONSET_SECONDS`, or
+    is not heard within it."""
+    found = []
+    for late in measured["late"]:
+        word = f"{late['word']!r} ({late['start']} s)"
+        begins = f"thought {late['thought']} begins a sentence at {word}"
+        if late["onset"] is None:
+            found.append(f"{begins}, and no voice is heard within that word")
+            continue
+        after = round(late["onset"] - late["start"], 2)
+        found.append(
+            f"{begins}, and its voice begins at {late['onset']} s, {after} s after it, beyond "
+            f"{ONSET_SECONDS} s"
+        )
+    return found
+
+
 def sound_findings(clarity_measured: dict, endings_measured: dict) -> list[str]:
     """Every gated finding of a soundtrack's measures, clarity first, in the film's order."""
     return clarity_findings(clarity_measured) + ending_findings(endings_measured)
@@ -197,13 +264,16 @@ def check_sound(edition: Edition) -> dict:
     bound = bindings(edition)
     clarity_measured = clarity.voice_clarity(edition.code, edition.soundtrack, timeline)
     endings_measured = endings.endings(edition, timeline, assembly)
+    onsets = sentence_onsets(edition.soundtrack, timeline, assembly)
     findings = sound_findings(clarity_measured, endings_measured)
     findings += thought_findings(edition, clarity_measured)
     findings += rate_findings(edition, timeline["captions"])
+    findings += onset_findings(onsets)
     record = {
         **bound,
         "clarity": clarity_measured,
         "endings": endings_measured,
+        "sentence_onsets": onsets,
         "gated_findings": findings,
         "verdict": "refuse" if findings else "pass",
     }

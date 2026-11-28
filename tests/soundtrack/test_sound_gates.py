@@ -1,7 +1,9 @@
 """The sound gate: the lines a soundtrack must hold before the picture follows it."""
 
 import json
+import wave
 
+import numpy as np
 import pytest
 
 import filmkit.repository as repository
@@ -25,6 +27,9 @@ NATURAL = {
     },
     "phrase_endings": {"heard": 3, "stopped": []},
 }
+
+
+ON_TIME = {"sentences": 2, "late": []}
 
 
 def test_a_soundtrack_that_holds_every_line_has_no_finding():
@@ -86,9 +91,10 @@ def measured(tmp_path, monkeypatch):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
     edition.soundtrack.write_bytes(b"RIFF")
-    measures = {"clarity": CLEAR, "endings": NATURAL}
+    measures = {"clarity": CLEAR, "endings": NATURAL, "onsets": ON_TIME}
     monkeypatch.setattr(sound_gates.clarity, "voice_clarity", lambda *_: measures["clarity"])
     monkeypatch.setattr(sound_gates.endings, "endings", lambda *_: measures["endings"])
+    monkeypatch.setattr(sound_gates, "sentence_onsets", lambda *_: measures["onsets"])
     return edition, measures
 
 
@@ -158,3 +164,64 @@ def test_a_segment_whose_thoughts_were_heard_clear_is_still_refused_under_the_fl
     with pytest.raises(AssemblyError, match=message):
         sound_gates.check_sound(edition)
     assert repository.read(edition.sound_gates)["verdict"] == "refuse"
+
+
+def soundtrack(path, voiced: list[tuple[float, float]], seconds: float, rate: int = 8000):
+    """A mono soundtrack of `seconds`, voiced at full level in each span and digital quiet else."""
+    pcm = np.zeros(round(seconds * rate), dtype="<i2")
+    for start, end in voiced:
+        pcm[round(start * rate) : round(end * rate)] = 8000
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(pcm.tobytes())
+    return path
+
+
+# The assembly record's program gain, which the onset measure takes out.
+LEVEL = {"program_level": {"gain_db": -1.5}}
+
+
+def test_a_sentence_whose_voice_begins_after_its_first_word_is_refused(tmp_path):
+    # Decision 18 of decide-before-heavy-work: the second sentence's first word is aligned at
+    # 0.50 s, its voice begins at 0.95 s; the thought's first sentence begins on its voice.
+    words = [
+        {"text": "One", "start": 0.0, "end": 0.3},
+        {"text": "Two", "start": 0.5, "end": 1.1},
+        {"text": "three", "start": 1.1, "end": 1.4},
+    ]
+    text = "One. Two three."
+    timeline = {
+        "segments": [{"id": "05", "text": text, "utterance_groups": [text], "words": words}]
+    }
+    late = soundtrack(tmp_path / "late.wav", [(0.0, 0.3), (0.95, 1.4)], 1.5)
+    measured = sound_gates.sentence_onsets(late, timeline, LEVEL)
+    assert measured == {
+        "sentences": 2,
+        "late": [{"thought": "05.1", "word": "Two", "start": 0.5, "onset": 0.95}],
+    }
+    assert sound_gates.onset_findings(measured) == [
+        "thought 05.1 begins a sentence at 'Two' (0.5 s), and its voice begins at 0.95 s, 0.45 s"
+        " after it, beyond 0.15 s"
+    ]
+    # A voice that begins 0.1 s after its word passes; one not heard within its word is named.
+    prompt = soundtrack(tmp_path / "prompt.wav", [(0.0, 0.3), (0.6, 1.4)], 1.5)
+    assert sound_gates.sentence_onsets(prompt, timeline, LEVEL)["late"] == []
+    unheard = soundtrack(tmp_path / "unheard.wav", [(0.0, 0.3), (1.2, 1.4)], 1.5)
+    (missing,) = sound_gates.sentence_onsets(unheard, timeline, LEVEL)["late"]
+    assert missing == {"thought": "05.1", "word": "Two", "start": 0.5, "onset": None}
+    assert sound_gates.onset_findings({"sentences": 2, "late": [missing]}) == [
+        "thought 05.1 begins a sentence at 'Two' (0.5 s), and no voice is heard within that word"
+    ]
+
+
+def test_a_late_sentence_is_recorded_and_refused_by_the_check(measured):
+    edition, measures = measured
+    late = {"thought": "05.1", "word": "Two", "start": 0.5, "onset": 0.95}
+    measures["onsets"] = {"sentences": 2, "late": [late]}
+    with pytest.raises(AssemblyError, match="thought 05.1 begins a sentence at 'Two'"):
+        sound_gates.check_sound(edition)
+    record = repository.read(edition.sound_gates)
+    assert record["sentence_onsets"] == measures["onsets"]
+    assert record["verdict"] == "refuse"
