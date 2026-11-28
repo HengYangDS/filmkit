@@ -41,7 +41,7 @@ Every change is an OpenSpec Change, worked in its own ETHOS Work Lane:
 mise run check
 ```
 
-The check confirms that the locks are current, runs the Node and Python suites and checks the Markdown format without writing; `mise run fix` applies the Markdown formatter. A committed head must then pass the full proof, which runs every gate the repository declares in [`system/gates.toml`](system/gates.toml):
+The check confirms that the locks are current, runs the Node suite, runs the Python suite in two workers as [`.config/checks/pytest/pytest.toml`](.config/checks/pytest/pytest.toml) declares for the check and the proof alike, and checks the Markdown format without writing; `mise run fix` applies the Markdown formatter. A committed head must then pass the full proof, which runs every gate the repository declares in [`system/gates.toml`](system/gates.toml):
 
 ```sh
 ethos prove --host --execute --full --json
