@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
-### Requirement: Heavy work finds its host tools before its first node
+### Requirement: Heavy work's host programs are found before any ticket
 
-Before the first node of heavy work that will run, `filmkit build` SHALL find on the host each program that those nodes start, and where one is missing SHALL run no node and exit 2, naming each missing program in one line with its Homebrew install. A build with no heavy work that will run SHALL ask for none.
+Where heavy work will run, `filmkit plan` SHALL name, and `filmkit build` SHALL name before any node runs, each program that the heavy work starts and the host lacks, in one line with its Homebrew install; the build then runs no node and exits 2, beside any refusal of its closure, so a build of all names them outside any ticket. Where no heavy work will run, neither SHALL ask for one.
 
 #### Scenario: A host without FFmpeg and ExifTool
 
-- **WHEN** heavy work that will run starts FFmpeg, ffprobe and ExifTool and the host has none of them
-- **THEN** the build runs no node, exits 2 and names `brew install ffmpeg` for FFmpeg and for ffprobe and `brew install exiftool` for ExifTool, one line each
+- **WHEN** heavy work that will run starts FFmpeg, ffprobe and ExifTool, the host has none of them, and light work can run first
+- **THEN** `filmkit plan` names `brew install ffmpeg` for FFmpeg and for ffprobe and `brew install exiftool` for ExifTool, one line each, in its text and under `missing_tools` in its JSON, and `filmkit build all` names the same lines beside the light invocation to run first, runs no node and exits 2
 
 #### Scenario: Light work on the same host
 
-- **WHEN** the build's stale nodes are light
-- **THEN** the build runs them as before
+- **WHEN** the light invocation that the build named runs
+- **THEN** it runs its nodes as before, and the build of all that follows names the same lines again

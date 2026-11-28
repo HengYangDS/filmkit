@@ -1,29 +1,39 @@
-## ADDED Requirements
+## MODIFIED Requirements
 
-### Requirement: The source check's pass names what it did not judge
+### Requirement: One command checks a film's sources at once
 
-Where `filmkit check` passes, its one line SHALL name each part of a question that it did not judge or compare, each with its question and reason: an edition's picture that does not load, a scene that threw, and a pin that was not compared. A pass with no such part SHALL say that no question of the film's sources found anything. A part not judged SHALL refuse nothing.
+`filmkit check` SHALL report at once every problem of the declaration as the loader reads it and, for every edition, every finding of the concept contract, the register, the readings, the anchors and what the picture reads over the edition's derived timeline. It SHALL refuse while one stands, and a pass SHALL name what it did not judge. It SHALL need no model, browser, dictionary, FFmpeg or build, and write only its record, verdict and occurrence plans below `build/`, none with `--read-only`.
 
-#### Scenario: A pass over a picture that does not load
+#### Scenario: Every finding at once
 
-- **WHEN** the English composition throws as it loads and no question finds anything
-- **THEN** the check exits 0, and its line names the English picture reads as not judged with the error
+- **WHEN** the declaration names a missing cover and a thought holds 你们
+- **THEN** one run names both and exits 1
+
+#### Scenario: A picture that does not load
+
+- **WHEN** an edition's composition throws as it loads and no question finds anything
+- **THEN** the check reports that edition's picture reads as not judged and refuses nothing for them, exits 0, and its passing line names that edition's picture reads with the error
+
+#### Scenario: Where no model is supplied
+
+- **WHEN** `filmkit check --read-only` runs where no speech model, browser or dictionary is supplied and no FFmpeg is installed
+- **THEN** it runs to its verdict and writes no file
 
 #### Scenario: A pass that judged everything
 
 - **WHEN** every question judges and none finds anything
-- **THEN** the line says that no question of the film's sources found anything
+- **THEN** the passing line says that no question of the film's sources found anything
 
-### Requirement: The table of withdrawn keys holds renamed keys and withdrawn forms
+### Requirement: The loader refuses every withdrawn key wherever a source stands
 
-The engine's one table of withdrawn keys SHALL hold each key that was renamed, whose value the loader reads under its new name where that is not declared too, and each form of a key that was withdrawn while the key stands in another, so that the loader refuses each beside every other withdrawn key, in one line that says what to write instead.
+As it loads the declaration, the engine SHALL read each edition's script, cast and pronunciation where the declaration still names them, else at their derived places, and SHALL refuse each key, renamed key or withdrawn form of a key that its one table of withdrawn keys names in any of them, all in one refusal beside the declaration's other problems, each in one line saying what to write instead; a renamed key is judged under its new name. No later step SHALL refuse a fact the loader refuses.
+
+#### Scenario: A withdrawn key in a script not yet moved
+
+- **WHEN** the declaration still names `content` as the Chinese edition's folder and `content/film-script.json` declares `duration`
+- **THEN** the refusal names `content/film-script.json` and `duration` with what to do instead, beside `editions.zh.sources`
 
 #### Scenario: A withdrawn form
 
 - **WHEN** `[picture.wrapping]` declares `lead_words` as a list
 - **THEN** the loader refuses it, naming `picture.wrapping` and `lead_words` as a list, and says to key the words by the code of the language they lead in; the same key keyed by code loads
-
-#### Scenario: A renamed key
-
-- **WHEN** a declaration names `documents_folder` and no `delivery_folder`
-- **THEN** the loader refuses it, naming `delivery_folder`, and judges the declaration's other fields as if it named `delivery_folder`

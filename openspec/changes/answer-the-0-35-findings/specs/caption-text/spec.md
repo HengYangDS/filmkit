@@ -2,7 +2,7 @@
 
 ### Requirement: The display copy sets typographic quotation marks
 
-The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set each straight quotation mark as a left one where it begins the text or follows a space, an opening bracket or a dash, a single one also after a left double one, and as a right one elsewhere, an apostrophe among them. It SHALL change no other character, so a cue's timing and the waveform stay as they are.
+The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set a straight quotation mark as a left one where it begins the text or follows a space, an opening bracket or a dash, a single one also after a left one, and a word follows it, a single one only where its close follows; else as a right one. It SHALL change no other character, so a cue's timing and the waveform stay as they are.
 
 #### Scenario: A quoted sentence in English
 
@@ -18,6 +18,16 @@ The display copy of captions, subtitles, transcripts and their headings, chapter
 
 - **WHEN** a segment reads 'Finish this for me' is a task.
 - **THEN** its display copy reads ‘Finish this for me’ is a task.
+
+#### Scenario: A leading elision
+
+- **WHEN** a segment reads 'tis rock 'n' roll from the '90s
+- **THEN** its display copy reads ’tis rock ’n’ roll from the ’90s
+
+#### Scenario: A quotation that ends on a dash
+
+- **WHEN** a segment reads 'I was—' he began
+- **THEN** its display copy reads ‘I was—’ he began
 
 #### Scenario: A part title and the release synopsis
 
