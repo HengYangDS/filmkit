@@ -55,13 +55,13 @@ A node that waits for the film-wide `check` SHALL be held by it while a reason o
 
 #### Scenario: The gates and renders that read what the check is stale by
 
-- **WHEN** the check is stale by the picture's sources alone
+- **WHEN** the check is stale by `picture/film.js` alone, which `check-picture:zh` and `render-picture:en` bind and which changed after their last whole runs
 - **THEN** `narrate:zh` and `narrate:en` are fresh and ready, and `check-picture:zh` and `render-picture:en` wait for the check
 
-#### Scenario: The script edited before a narration
+#### Scenario: A source that the check alone reads changed
 
-- **WHEN** the words of the Chinese script change after the source check and both narrations ran
-- **THEN** the check is stale by the script and holds `narrate:zh`, which is not ready, and `narrate:en` is fresh and ready
+- **WHEN** the check is stale by the film's concepts or its review prompt alone, which no other node binds
+- **THEN** every node that waits for the check waits and is not ready, the narrations among them
 
 #### Scenario: A pin of the film changed
 
