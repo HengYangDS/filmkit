@@ -2,20 +2,21 @@
 
 - **How ETHOS runs the suite.** ETHOS 0.2.0-beta.12's behaviour gate
   (`ethos/adapters/gates/python_quality.py` of the installed runtime) builds pytest's argv itself:
-  `uv run --no-sync --offline … python -m pytest -q -W error -o cache_dir=… --basetemp=…
---junitxml=… --report-log=…`, then the repository's paradigm carriers, then `--cov-branch`, an XML
-  coverage report and `tests`. It reads the carriers by their paradigm locations
-  (`_native_configuration`): when `.config/checks/pytest/pytest.toml` exists it passes
+  `uv run --no-sync --offline … python -m pytest -q -W error` with its own cache folder, base
+  temporary folder, JUnit report and report log, then the repository's paradigm carriers, then
+  `--cov-branch`, an XML coverage report and `tests`. It reads the carriers by their paradigm
+  locations (`_native_configuration`): when `.config/checks/pytest/pytest.toml` exists it passes
   `-c <that file> --rootdir=<root>`, and with no `.config/checks/coverage/coverage.toml` it passes
-  `--cov=.`. It removes `PYTEST_ADDOPTS` from the gate's environment, and its paradigm report names
-  a `[tool.pytest]` table in `pyproject.toml` as `embedded-policy` (`repository/paradigm/report.py`).
-  The carrier is therefore the one place a repository's pytest options reach the gate; the triage of
-  28 November 2026 had named `pyproject.toml`'s pytest options. ETHOS's artifact contract asks a
+  `--cov=.`. It removes `PYTEST_ADDOPTS` from the gate's environment, and its paradigm report
+  names a `[tool.pytest]` table in `pyproject.toml` as `embedded-policy`
+  (`repository/paradigm/report.py`). The carrier is therefore the one place a repository's pytest
+  options reach the gate; the triage of 28 November 2026 had named `pyproject.toml`'s pytest
+  options. ETHOS's artifact contract asks a
   pytest carrier to route `cache_dir` to `build/runtime/tool-cache/pytest`
   (`repository/policy/artifact_entrypoints.py`).
-- **The gate reads two workers as one run.** Its report-log reader keys each test by node ID, worker
-  ID and item index (`repository/policy/quality/pytest.py`); a two-worker run's JUnit report, report
-  log and coverage report passed its readers on four test files in the clone.
+- **The gate reads two workers as one run.** Its report-log reader keys each test by node ID,
+  worker ID and item index (`repository/policy/quality/pytest.py`). The builder's runs of this
+  Change are kept in `build/evidence/run-the-suite-in-two-workers/runs.md`.
 - **ETHOS's own suite** runs in workers from the same location: `.config/checks/pytest/pytest.toml`
   with `--numprocesses=auto --maxprocesses=12 --dist=load --maxschedchunk=1`,
   `filterwarnings = ["error"]` and that `cache_dir`; its `tests/conftest.py` sets the process-wide
@@ -39,8 +40,8 @@
   run in one process.
 - Every fixture and test that a second worker could disturb is safe in either worker, and named
   here.
-- Each real-time wait of `tests/test_ending.py` is read: one that places an order rests on the test's
-  own signal, and one that measures a duration keeps it.
+- Each real-time wait of `tests/test_ending.py` is read: one that places an order rests on the
+  test's own signal, and one that measures a duration keeps it.
 
 **Non-Goals:**
 
@@ -60,31 +61,33 @@ owner's (item C-1 of the maintainer's record of the owner's words, `build/eviden
 1. **One carrier for the check and the proof.** `.config/checks/pytest/pytest.toml` holds a
    `[pytest]` table, the form pytest 9 reads from a TOML file; the behaviour gate passes it, and the
    check task's pytest line passes it with `-c` and `--rootdir=.`, since pytest roots a run at the
-   folder of the file `-c` names and its node IDs and cache follow that root. The hosted runs run the
-   same gate, so `system/gates.toml` and both CI files stay as they are. Taken from ETHOS's suite:
-   the location, the table, `cache_dir` and `filterwarnings = ["error"]`; the check thereby runs
-   warnings as errors as the proof does.
+   folder of the file `-c` names and its node IDs and cache follow that root. The hosted runs run
+   the same gate, so `system/gates.toml` and both CI files stay as they are. Taken from ETHOS's
+   suite: the location, the table, `cache_dir` and `filterwarnings = ["error"]`; the check thereby
+   runs warnings as errors as the proof does.
 2. **Two workers, fixed.** `--numprocesses=2`. Host admission (rule 3 of the shared rules) holds
-   light work to two cores and measures a capped suite by its CPU over wall time and by
-   its process tree's sampled CPU; two workers give the same reading on every host. The whole suite
-   starts small renders and stays heavy, so it keeps its host ticket.
+   light work to two cores and measures a capped suite by its CPU over wall time and by its process
+   tree's sampled CPU; a fixed count gives every host the same schedule of tests, so a measure on
+   one host reads the same suite as on another. The tests start renders, FFmpeg and Node beside the
+   workers, so the whole suite stays heavy and keeps its host ticket; task 4.2 measures its tree.
 3. **Each file's tests in one worker.** `--dist=loadfile`. On 0.35.0's JUnit times a two-worker
    schedule ends in 122.7 s with `loadfile`, 122.7 s with `load` and `--maxschedchunk=1`, and
-   131.4 s with `load` alone, against 232.0 s in one process; these are estimates that leave out
-   each worker's start and the second build of the sound chain. `loadfile` builds each module
-   fixture once (`pair`, `moved_too_late`, `table`) and runs a file's tests in their written order.
-   The largest file, `tests/test_ending.py`, is about a third of one worker's share.
+   131.4 s with `load` alone, against 232.0 s in one process; these estimates leave out each
+   worker's start and the second builds of the run-wide fixtures (decision 7). `loadfile` builds
+   each module fixture once (`pair`, `moved_too_late`, `table`) and runs a file's tests in their
+   written order. The largest file, `tests/test_ending.py`, is under a third of one worker's share.
 4. **pytest-xdist 3.8.0, pinned exactly.** It is the newest stable release, uploaded to PyPI on 1
    July 2025, under the MIT licence, published by the pytest-dev project; its one new requirement,
    execnet 2.1.2 (uploaded 12 November 2025, MIT), comes with it. Both are older than the 24 hours
    that `exclude-newer = "24 hours"` holds `uv lock` to. pytest-cov 7.1.0 combines the workers'
-   data: on `tests/test_child_processes.py` and `tests/test_ending.py`, two workers and one process
-   gave the same executed lines and branches.
+   data into one report; task 3.1 compares it with one process's.
 5. **The summary of host-skipped tests reads the reports.** The process that prints the summary,
    xdist's controller, collects no test, so `pytest_collection_modifyitems` runs in the workers
-   alone. Each skip mark carries its tool's reason (`HostTool.reason` in `tests/conftest.py`), and
-   `pytest_runtest_logreport`, which the controller runs for every report of either worker,
-   records each test skipped with that reason; the header still names each absent tool.
+   alone. It adds to each test it skips one report property for each absent tool the test runs
+   (`ABSENT` in `tests/conftest.py`), and `pytest_runtest_logreport`, which the controller runs for
+   every report of either worker, lists the test under each of them, as one process listed it
+   before; the header still names each absent tool. The JUnit report carries the property with
+   the test, and ETHOS's readers read that report as before.
 6. **One build of the sound chain follows pytest-xdist's next release.** The run-wide fixture
    `built` is built once per worker, so twice. `--dist=loadgroup` with one `xdist_group` for its
    tests would build it once, but pytest-xdist 3.8.0 groups nothing under pytest 9.2: it sets an
@@ -109,7 +112,10 @@ owner's (item C-1 of the maintainer's record of the owner's words, `build/eviden
    - _Processes looked up by name_ are looked up by the test's own temporary folder.
    - _The network._ No test listens on a port, and the suite's guard refuses a connection beyond
      the host.
-   - _Host probes_ run once in each worker at collection, about 0.05 s each.
+   - _Host probes_ run at each import of `tests/conftest.py`, in the controller and in each
+     worker, three times a run; each probe that starts a child process took about 0.05 s.
+   - _Run-wide fixtures_ are built once in each worker that takes them: `built`, 12.3 s in 0.35.0's
+     whole check, and `films`, at most 0.16 s there.
 8. **The waits of `tests/test_ending.py`, one by one.** A wait that places one event before another
    rests on the test's own signal: the child or the tool holds its end until the test writes a file
    (`UNTIL`), the command's handler notes each request it is handed (`TAKEN`, `took-1` and on), and
@@ -133,12 +139,12 @@ owner's (item C-1 of the maintainer's record of the owner's words, `build/eviden
 
 ## Risks / Trade-offs
 
-- [A test that leans on another file's leftovers in one process] → Each file keeps its order in one
-  worker. The landing runs the whole suite in two workers first, inside its ticket (task 4.2); a
+- [A test that leans on another file's leftovers in one process] → Each file keeps its order in
+  one worker. The landing runs the whole suite in two workers first, inside its ticket (task 4.2); a
   failure that one process does not show is fixed in the test that holds the state, before the
   Change lands.
-- [The sound chain is built twice] → About 12 s of the second worker's time, inside the estimate of
-  decision 3; decision 6 states where one build joins.
+- [The run-wide fixtures are built twice] → About 12 s of the second worker's time, which the
+  estimate of decision 3 leaves out; decision 6 states where one build of `built` joins.
 - [Hosted runners have other core counts] → The count is fixed; a runner's cores change its speed
   and leave the schedule as it is.
 - [pytest-xdist's grouping under pytest 9.2] → Grouping stays out of the carrier until its fix is

@@ -1,9 +1,9 @@
 ## Why
 
 The engine's Python suite runs in one process, in the whole check (`mise run check`) and in the
-proof's behaviour gate alike. In the local proof of 0.35.0's commit `8ef48f3` the suite took 204 s of
-the gate's 228 s, and the gate was three quarters of the proof's path; the suite keeps 69 to 83 % of
-one core busy, so it waits about as long as it computes. Two pytest workers run the same tests on
+proof's behaviour gate alike. In the local proof of 0.35.0's commit `8ef48f3` the suite took 204 s
+of the gate's 228 s, and the gate was three quarters of the proof's path; the suite keeps 69 to 83 %
+of one core busy, one core of a host that has many. Two pytest workers share the same tests over
 two cores. The slowest file, `tests/test_ending.py` (36.3 s in 0.35.0's whole check), spends part of
 its time waiting out set seconds to place one event before another, an order that the test itself
 can set.
@@ -25,8 +25,8 @@ maintainer placed two workers second in the engine's queue for 0.37.0 on 28 Nove
   `uv.lock` is written again by the pinned uv. pytest-cov 7.1.0, already in the group, combines the
   two workers' coverage into the one report the gate reads.
 - **The summary of host-skipped tests reads each test's report.** The suite's summary names each
-  test that a host's missing tool skipped; it now takes the names from the tests' reports, which
-  reach the process that prints the summary from both workers.
+  test that a host's missing tool skipped, under each absent tool it runs; it now takes the names
+  from the tests' reports, which reach the process that prints the summary from both workers.
 - **The ending tests set their order themselves.** Seven tests of `tests/test_ending.py` that waited
   out set seconds before the event they test now hold the child, the tool or the command's line
   until the test lets it go, and read the engine's own receipt of each request; the waits that
@@ -56,9 +56,9 @@ None.
 - **Kept as they are:** every file below `src/`, the engine's record `src/filmkit/released.json`,
   which lists runtime packages alone, `system/gates.toml`, both CI files, and every film's file and
   delivered byte.
-- **Host:** the whole suite starts small renders and stays heavy at two workers, so the whole check
-  and the full proof run as the child of a host ticket, as they do now; two workers hold its CPU at
-  two cores on every host. The landing measures the whole suite once inside its ticket (task 4.2).
+- **Host:** the whole suite starts small renders, FFmpeg and Node, which run beside the two
+  workers, so it stays heavy: the whole check and the full proof run as the child of a host ticket,
+  as they do now. The landing measures the whole suite's process tree inside its ticket (task 4.2).
 - **Release:** filmkit 0.37.0, with `bind-the-part-each-node-reads`.
 - **Films:** none; each film's own suite is its own.
 
