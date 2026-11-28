@@ -55,6 +55,21 @@ os.execvp(sys.argv[1], sys.argv[1:])
 """
 # The facts of a note that name a process: the script's own number, and a child's that it notes.
 PROCESS_FACTS = ("pid", "own")
+# What a script that runs the engine's handling of requests to end may put first: with TAKEN, the
+# engine's own handler (`child_processes.receive`) notes each request it is handed, in their
+# order, `took-1` and on, and then handles it as before; a test reads from it that a request
+# reached the command before the test lets the command's children end.
+TAKEN = """
+import os
+import filmkit.child_processes as child_processes
+if os.environ.get("TAKEN"):
+    taken, receive = [], child_processes.receive
+    def took(number, frame=None):
+        taken.append(number)
+        note(f"took-{len(taken)}", number=number)
+        return receive(number, frame)
+    child_processes.receive = took
+"""
 
 
 @contextlib.contextmanager
@@ -182,6 +197,13 @@ class Processes:
     def kill(self, pid: int) -> None:
         """Kill a process a note named."""
         os.kill(pid, signal.SIGKILL)
+
+    def ended(self, process: subprocess.Popen, seconds: float = 30) -> tuple[int, list[str]]:
+        """A process's exit status and the lines it wrote to standard error, once it has ended;
+        the notes of its run are set aside for the next one."""
+        _, said = process.communicate(timeout=seconds)
+        self.forget()
+        return process.returncode, said.splitlines()
 
     def forget(self) -> None:
         """Set the notes aside, for a next run under the same names; what they named is still

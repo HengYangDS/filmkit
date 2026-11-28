@@ -19,20 +19,23 @@ import time
 from pathlib import Path
 
 import pytest
-from real_processes import alive, gone, twice
+from real_processes import TAKEN, alive, gone, twice
 
 # Every test here has the deadline of a test that starts real processes, and their end.
 pytestmark = pytest.mark.usefixtures("processes")
 
 # A stand-in for a narration process or a renderer: it notes that it runs and waits to be ended.
-# With LINGER it takes that many seconds to end once it is asked to, and notes that it was asked.
+# With UNTIL it notes that it was asked to end, holds its end until the file UNTIL names exists,
+# as the test decides, and notes its end with the process whose child it was then.
 STANDIN = """
-import os, signal, sys, time
+import os, pathlib, signal, sys, time
 def asked(number, frame):
     note(sys.argv[1] + "-asked")
-    time.sleep(float(os.environ["LINGER"]))
+    while not pathlib.Path(os.environ["UNTIL"]).exists():
+        time.sleep(0.01)
+    note(sys.argv[1] + "-ended", parent=os.getppid())
     raise SystemExit(0)
-if os.environ.get("LINGER"):
+if os.environ.get("UNTIL"):
     signal.signal(signal.SIGTERM, asked)
 note(sys.argv[1])
 time.sleep(30)
@@ -142,6 +145,10 @@ with child_processes.ending("holding: stopped by {request}"):
         note("holding")
         time.sleep(30)
 """
+# What a command offers a stream that takes no write before it drops its line, cut from the
+# engine's second (`child_processes.SAY_SECONDS`) to a twentieth: the test of a full pipe asks
+# that the line is dropped and the command ends, an order, and the cut keeps that order.
+BRIEF_OFFER = "import filmkit.child_processes as offer\noffer.SAY_SECONDS = 0.05\n"
 # A check that runs one audit as `check-picture` runs its three, in a pool's thread, by the
 # engine's own `run_audits` over the same stand-in tool.
 AUDITS = """
@@ -176,9 +183,10 @@ with child_processes.ending("between: stopped by {request}"):
 """
 # A check that runs a tool by the engine's own run of one (`tools.run`) under `ending`, the tool a
 # stand-in script that Python runs where the engine runs Node; and the tool, which ends what it
-# started by its own handling of a request, taking CLOSING seconds over it, as a tool that
-# drives a browser closes it. With DEAF it notes the request to end and goes on. Either way it
-# notes the signals that asked it, in their order.
+# started by its own handling of a request, as a tool that drives a browser closes it: over
+# CLOSING seconds, then, with UNTIL, until the file UNTIL names exists, and it notes the process
+# whose child it was as it closed. With DEAF it notes the request to end and goes on. Either way
+# it notes the signals that asked it, in their order.
 CHECK = """
 import pathlib, sys
 import filmkit.child_processes as child_processes
@@ -196,13 +204,15 @@ with child_processes.ending("check: stopped by {request}"):
     tools.run("standin", [])
 """
 TOOL = """
-import os, signal, sys, time
+import os, pathlib, signal, sys, time
 got = []
 def closing(number, frame):
     got.append(number)
     note("tool-asked", signals=got)
     time.sleep(float(os.environ.get("CLOSING", "0")))
-    note("tool-closed-its-browser")
+    while os.environ.get("UNTIL") and not pathlib.Path(os.environ["UNTIL"]).exists():
+        time.sleep(0.01)
+    note("tool-closed-its-browser", parent=os.getppid())
     raise SystemExit(0)
 def deaf(number, frame):
     got.append(number)
@@ -237,26 +247,18 @@ def exit_of(number: int) -> int:
 def narration(processes, command="narration", **variables):
     """The narration, or the synthesis command over it, with two stand-in processes running."""
     standin = processes.script("standin", STANDIN)
-    for name, text in (("narration", NARRATION), ("synthesis", SYNTHESIS)):
+    for name, text in (("narration", TAKEN + NARRATION), ("synthesis", SYNTHESIS)):
         processes.script(name, text)
     arguments = (str(processes.folder), str(standin), json.dumps(SHARES))
     started = processes.python(processes.folder / f"{command}.py", *arguments, **variables)
     return started, [processes.noted(name)["pid"] for name in CHILDREN]
 
 
-def ended(processes, command, seconds: float = 30) -> tuple[int, list[str]]:
-    """A command's exit status and the lines it wrote to standard error, once it has ended; the
-    notes of its run are set aside for the next one."""
-    _, said = command.communicate(timeout=seconds)
-    processes.forget()
-    return command.returncode, said.splitlines()
-
-
 @pytest.mark.parametrize("number", list(REQUESTS))
 def test_a_request_to_end_ends_the_children_and_the_command_with_one_line(processes, number):
     command, children = narration(processes)
     command.send_signal(number)
-    status, said = ended(processes, command)
+    status, said = processes.ended(command)
     assert said == [STOPPED.format(request=REQUESTS[number])]
     assert status == exit_of(number)
     assert gone(children)
@@ -266,7 +268,7 @@ def test_a_request_to_end_ends_the_children_and_the_command_with_one_line(proces
 def test_the_synthesis_command_itself_ends_the_same_way(processes):
     command, children = narration(processes, "synthesis")
     command.send_signal(signal.SIGTERM)
-    status, said = ended(processes, command)
+    status, said = processes.ended(command)
     assert (status, said) == (143, [STOPPED.format(request=REQUESTS[signal.SIGTERM])])
     assert gone(children)
 
@@ -277,7 +279,7 @@ def test_where_a_command_holds_no_child_a_request_to_end_has_its_usual_effect(pr
     processes.noted("idle")
     command.send_signal(number)
     # The command ended by the signal's default action, as one that takes no request does.
-    assert ended(processes, command) == (-number, [])
+    assert processes.ended(command) == (-number, [])
 
 
 def test_an_action_that_a_signal_ends_where_it_holds_no_child_writes_no_run_record(
@@ -290,14 +292,14 @@ def test_an_action_that_a_signal_ends_where_it_holds_no_child_writes_no_run_reco
     processes.noted("checking")
     command.send_signal(signal.SIGINT)
     stopped = BUILT.format(request="an interrupt")
-    assert ended(processes, command) == (-signal.SIGINT, [stopped])
+    assert processes.ended(command) == (-signal.SIGINT, [stopped])
     earlier = record.read_bytes()
     assert json.loads(earlier)["outcome"] != "pass"
     # SIGTERM ends the command where it stands: no record is written, and the earlier one stands.
     command = processes.python(script, str(processes.folder))
     processes.noted("checking")
     command.send_signal(signal.SIGTERM)
-    assert ended(processes, command) == (-signal.SIGTERM, [])
+    assert processes.ended(command) == (-signal.SIGTERM, [])
     assert record.read_bytes() == earlier
 
 
@@ -305,7 +307,7 @@ def test_an_interrupt_anywhere_ends_the_command_with_its_line_and_by_the_interru
     command = processes.python(processes.script("idle", IDLE))
     processes.noted("idle")
     command.send_signal(signal.SIGINT)
-    assert ended(processes, command) == (-signal.SIGINT, ["idle: stopped by an interrupt"])
+    assert processes.ended(command) == (-signal.SIGINT, ["idle: stopped by an interrupt"])
     assert not (processes.notes / "idle-went-on.json").exists()
 
 
@@ -346,7 +348,7 @@ def test_an_interrupted_check_lets_its_tool_end_what_the_tool_started(processes)
     # command's own request to end reaches the tool later and is noted after the interrupt.
     assert processes.noted("tool-asked")["signals"][0] == signal.SIGINT
     processes.noted("tool-closed-its-browser", 10)
-    assert ended(processes, command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
+    assert processes.ended(command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
 
 
 def test_an_interrupt_of_the_command_alone_has_its_tool_asked_to_end_and_waited_for(processes):
@@ -358,27 +360,32 @@ def test_an_interrupt_of_the_command_alone_has_its_tool_asked_to_end_and_waited_
     # The command asked the tool to end; the tool ran its own ending and was not killed.
     assert processes.noted("tool-asked")["signals"][0] == signal.SIGTERM
     processes.noted("tool-closed-its-browser", 10)
-    assert ended(processes, command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
+    assert processes.ended(command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
     assert gone([asked])
 
 
 @pytest.mark.parametrize("further", list(REQUESTS))
 def test_a_further_request_while_a_tool_is_being_ended_waits_for_the_tool(processes, further):
-    tool = processes.script("tool", TOOL)
-    command = processes.python(processes.script("check", CHECK), str(tool), CLOSING="1")
+    tool, go = processes.script("tool", TOOL), processes.folder / "go"
+    check = processes.script("check", TAKEN + CHECK)
+    command = processes.python(check, str(tool), UNTIL=str(go), TAKEN="1")
     asked = processes.noted("tool")["pid"]
     command.send_signal(signal.SIGINT)
-    # The tool has been asked to end and is closing what it started: the command waits for it.
+    # The tool has been asked to end and is closing what it started, until the test lets it.
     processes.noted("tool-asked")
     command.send_signal(further)
+    # The command's handler had the further request while its tool was still closing.
+    assert processes.noted("took-1")["number"] == further
+    go.write_text("go on\n")
     command.wait(timeout=30)
-    # The further request did not end the command before its tool had closed what it started.
-    processes.noted("tool-closed-its-browser", 0)
+    # The tool closed what it started while the command still ran: the command, and no process
+    # that took the tool over at the command's end, was its parent then.
+    assert processes.noted("tool-closed-its-browser", 0)["parent"] == command.pid
     assert gone([asked])
     # It was acted on then: SIGTERM and a hang-up by the signal itself, with no line, and a
     # second interrupt as the first would have been.
     said = ["check: stopped by an interrupt"] if further == signal.SIGINT else []
-    assert ended(processes, command) == (-further, said)
+    assert processes.ended(command) == (-further, said)
 
 
 def test_an_interrupt_of_the_command_alone_leaves_audits_that_run_side_by_side(processes):
@@ -394,7 +401,7 @@ def test_an_interrupt_of_the_command_alone_leaves_audits_that_run_side_by_side(p
     assert alive(audit)
     assert not (processes.notes / "tool-asked.json").exists()
     processes.kill(audit)
-    assert ended(processes, command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
+    assert processes.ended(command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
 
 
 def test_a_tool_that_does_not_end_when_asked_is_killed_after_the_grace(processes):
@@ -414,7 +421,7 @@ def test_a_tool_that_does_not_end_when_asked_is_killed_after_the_grace(processes
     assert grace <= lasted < 10
     assert gone([deaf])
     assert not (processes.notes / "tool-closed-its-browser.json").exists()
-    assert ended(processes, command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
+    assert processes.ended(command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
 
 
 def test_a_hang_up_whose_terminal_is_gone_still_exits_with_its_status(processes):
@@ -459,7 +466,7 @@ def test_a_line_that_a_full_pipe_does_not_take_is_dropped_and_the_command_ends(p
                 pass
         os.set_blocking(write, True)
         command = processes.start(
-            [sys.executable, "-B", str(processes.script("holding", HOLDING))],
+            [sys.executable, "-B", str(processes.script("holding", BRIEF_OFFER + HOLDING))],
             env={**os.environ, "NOTES": str(processes.notes)},
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
@@ -497,7 +504,7 @@ def test_a_command_started_without_a_standard_stream_still_ends_as_a_shell_expec
     )
     processes.noted("holding")
     command.send_signal(number)
-    status, said = ended(processes, command)
+    status, said = processes.ended(command)
     assert status == exit_of(number)
     # The line is written where standard error is left, and nothing else in either case.
     assert said == ([] if closed == "2>&-" else [f"holding: stopped by {REQUESTS[number]}"])
@@ -514,7 +521,7 @@ def test_requests_between_the_block_and_the_exit_do_not_end_the_command_early(pr
         command.send_signal(number)
     assert command.poll() is None
     go.write_text("go on\n")
-    assert ended(processes, command) == (143, ["between: stopped by a request to end (SIGTERM)"])
+    assert processes.ended(command) == (143, ["between: stopped by a request to end (SIGTERM)"])
 
 
 @pytest.mark.deadline(240)
@@ -523,7 +530,7 @@ def test_a_second_request_at_any_interval_changes_nothing_for_a_narration(proces
     for trial, delay in enumerate(DELAYS * 3):
         command, children = narration(processes)
         twice(command.pid, signal.SIGTERM, signal.SIGTERM, delay)
-        status, said = ended(processes, command)
+        status, said = processes.ended(command)
         left = not gone(children, 5)
         if left or status != 143 or said != [STOPPED.format(request=REQUESTS[signal.SIGTERM])]:
             failed.append({"trial": trial, "microseconds": delay, "status": status, "left": left})
@@ -534,16 +541,22 @@ def test_a_second_request_at_any_interval_changes_nothing_for_a_narration(proces
 def test_a_request_while_the_children_are_being_ended_does_not_cut_their_end_short(
     processes, second
 ):
-    command, children = narration(processes, LINGER="0.5")
+    go = processes.folder / "go"
+    command, children = narration(processes, UNTIL=str(go), TAKEN="1")
     command.send_signal(signal.SIGTERM)
-    # Both children have been asked to end and take their time: the command is waiting for them.
+    # Both children have been asked to end and hold their end: the command is waiting for them.
     for name in CHILDREN:
         processes.noted(f"{name}-asked")
     command.send_signal(second)
+    # The command's handler had the second request while its children were still ending.
+    assert processes.noted("took-2")["number"] == second
+    go.write_text("go on\n")
     command.wait(timeout=30)
-    # The command exited only once both had ended, by the request it had acted on.
+    # Each child ended while the command still ran, as its child, and the command exited once
+    # both had ended, by the request it had acted on.
+    assert [processes.noted(f"{name}-ended")["parent"] for name in CHILDREN] == [command.pid] * 2
     assert not any(alive(child) for child in children)
-    assert ended(processes, command) == (143, [STOPPED.format(request=REQUESTS[signal.SIGTERM])])
+    assert processes.ended(command) == (143, [STOPPED.format(request=REQUESTS[signal.SIGTERM])])
 
 
 def test_two_different_requests_end_the_command_once_by_the_one_it_acted_on(processes):
@@ -554,7 +567,7 @@ def test_two_different_requests_end_the_command_once_by_the_one_it_acted_on(proc
     for delay in (0, 100, 200, 1000):
         command, children = narration(processes)
         twice(command.pid, signal.SIGTERM, signal.SIGINT, delay)
-        status, said = ended(processes, command)
+        status, said = processes.ended(command)
         acted = {exit_of(number): number for number in (signal.SIGINT, signal.SIGTERM)}[status]
         assert said == [STOPPED.format(request=REQUESTS[acted])]
         assert gone(children, 5)
@@ -580,7 +593,7 @@ def test_a_request_to_the_narrations_group_which_the_narration_relays_leaves_no_
         )
         children = [processes.noted(name)["pid"] for name in CHILDREN]
         os.killpg(command.pid, signal.SIGTERM)
-        status, said = ended(processes, command)
+        status, said = processes.ended(command)
         left = not gone(children, 5)
         if left or status != 143 or said != expected:
             failed.append({"trial": trial, "status": status, "left": left, "said": said})
@@ -603,7 +616,7 @@ def render(processes, command="render"):
 def test_a_request_to_end_ends_the_renderer_and_the_render_with_one_line(processes, number):
     command, renderer = render(processes, "build")
     command.send_signal(number)
-    status, said = ended(processes, command)
+    status, said = processes.ended(command)
     assert said == [BUILT.format(request=REQUESTS[number])]
     assert status == exit_of(number)
     assert gone([renderer])
@@ -617,7 +630,7 @@ def test_a_second_request_at_any_interval_changes_nothing_for_a_render(processes
     for trial, delay in enumerate(DELAYS * 2):
         command, renderer = render(processes)
         twice(command.pid, signal.SIGTERM, signal.SIGTERM, delay)
-        status, said = ended(processes, command)
+        status, said = processes.ended(command)
         left = not gone([renderer], 5)
         expected = ["render-picture: stopped by a request to end (SIGTERM)"]
         if left or status != 143 or said != expected:
