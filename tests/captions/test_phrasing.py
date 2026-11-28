@@ -214,10 +214,12 @@ def test_chinese_captions_keep_closing_quotes_on_the_line_they_close():
 
 def test_english_captions_keep_complements_and_rebalance_short_tails():
     passages = [
+        # The third sentence of the Clarity item of the shared rules' definition of 信、达、雅
+        # (section 「信、达、雅与外部状态核验」), word for word.
         (
-            "Fidelity preserves meaning, facts, and relationships without distortion, "
-            "keeping sources, contrary evidence, uncertainty, "
-            "failure, and limits clear. "
+            "The meaning arrives whole, in fluent, natural, idiomatic language, "
+            "without word-for-word rendering of another language, piled jargon, "
+            "or stock and templated phrasing. "
         ),
         "Writing applies these aims: titles name subject, purpose, and status. ",
         (

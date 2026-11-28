@@ -152,19 +152,25 @@ def test_a_brief_caption_holds_into_the_quiet_without_moving_the_next_one():
     def cue(start, end, text):
         return {"start": start, "end": end, "text": text, "segment": "25"}
 
+    # Cues that quote the shared rules' definition of 信、达、雅 (section
+    # 「信、达、雅与外部状态核验」), word for word.
     held = captions_timing.steady_short_cues(
         [
-            cue(0, 2.0, "信达雅要分开看。"),
-            cue(2.0, 2.6, "也能行动。"),
-            cue(3.4, 5.0, "雅，是用审美和修养。"),
+            cue(0, 2.0, "以信为根，达而后雅。"),
+            cue(2.0, 2.6, "达是信得以实现的途径。"),
+            cue(3.4, 5.0, "雅，是有文采：在信和达之上，让文字得体而有美感。"),
         ],
         33,
     )
-    assert [c["text"] for c in held][1] == "也能行动。"
+    assert [c["text"] for c in held][1] == "达是信得以实现的途径。"
     assert abs(held[1]["end"] - 3.0) < 1e-9
     assert held[2]["start"] == 3.4
     lent = captions_timing.steady_short_cues(
-        [cue(2.0, 2.6, "也能行动。"), cue(2.75, 5.0, "雅，是用审美和修养。")], 33
+        [
+            cue(2.0, 2.6, "达是信得以实现的途径。"),
+            cue(2.75, 5.0, "雅，是有文采：在信和达之上，让文字得体而有美感。"),
+        ],
+        33,
     )
     # The next cue still starts on its first word: a brief cue only takes the quiet.
     assert lent[0]["end"] == 2.75
