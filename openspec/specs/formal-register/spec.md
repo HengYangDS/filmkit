@@ -10,13 +10,22 @@ before narration and before a render the forms a word can show, and gives the re
 ### Requirement: The engine carries the formal register as approved
 
 The engine SHALL carry the films' formal register, its scope, its order of 信, 达 and 雅 and its rules R1 to R6, as
-the films' owner approved it on 20 November 2026, in one tracked document; the register check's forms and the
-reviewers' prompt SHALL take the rules from that document alone.
+the films' owner approved it on 20 November 2026, with the citations in its order and the heading of its rules that it
+gained on 28 November 2026, in one tracked document; the order SHALL rest on the shared rules' definition of 信、达、雅 (section
+「信、达、雅与外部状态核验」), and the register check's forms and the reviewers' prompt SHALL take the rules from that
+document alone.
 
 #### Scenario: The standard reaches the reviewers
 
 - **WHEN** a review round is prepared
 - **THEN** each prompt carries the rules R1 to R6 from the engine's document and the round's register report
+
+#### Scenario: The order cites the definition
+
+- **WHEN** the document's order is read beside the English text of the shared rules' definition
+- **THEN** it states the definition's precedence word for word, each of 信, 达 and 雅 opens with the first
+  sentence of its item there, word for word, before the film's application of it, and the heading of the rules
+  names the formal register
 
 #### Scenario: The checked part and the judged part
 
