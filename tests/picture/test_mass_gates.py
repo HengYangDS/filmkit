@@ -68,6 +68,27 @@ def test_a_role_error_is_refused_where_the_frame_audit_ends_with_it(monkeypatch)
     assert not Edition("zh").picture_gates.exists()
 
 
+@pytest.mark.usefixtures("film")
+def test_a_mass_audit_that_refuses_the_stage_is_refused_with_the_reason_its_report_states(
+    monkeypatch,
+):
+    # Engine finding 9a of 0.34.0: the refusal names the reason the report holds, and no gate
+    # record is written.
+    reason = "The frame at 0 s of stage lays no ground over the whole canvas with fillRect"
+    stub = audits(monkeypatch, {**CLEAN, "mass": {"refused": reason}})
+    stub = gates.tools.run
+
+    def run(tool, arguments, **options):
+        status = stub(tool, arguments, **options)
+        return 1 if tool == "mass-audit" else status
+
+    monkeypatch.setattr(gates.tools, "run", run)
+    words = f"The mass-audit exited with status 1; its report is .*mass.json: {reason}"
+    with pytest.raises(PictureError, match=words):
+        gates.check_picture(Edition("zh"))
+    assert not Edition("zh").picture_gates.exists()
+
+
 def test_summaries_and_declared_frames_alone_pass_and_the_record_binds_the_stage(film, monkeypatch):
     edition = Edition("zh")
     summary = {"frames": 30, "faint": 2, "declared": 60, "median_dx": -60.0, "median_dy": 12.0}

@@ -23,7 +23,9 @@
  * largest signed offset in px; `mass_balance`, per scene, the frames with a mass, the frames too faint to weigh, the
  * declared frame strokes left out, the median offsets from the content centre and the share of frames within 90 px;
  * and `outside_scenes`, the frames that draw no scene. It exits 0 whatever it finds: the picture gate refuses by the
- * report (filmkit.picture.gates). */
+ * report (filmkit.picture.gates). A stage it refuses to weigh, a frame without its ground or a record without a
+ * duration (`Refusal`), it reports as `{"refused": reason}` and exits 1, so that a reader of the run reads why in the
+ * report, as in the gate's refusal (engine finding 9a of 0.34.0). */
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -37,6 +39,9 @@ const SELF = fileURLToPath(import.meta.url);
 // The frames drawn between two turns of the event loop, which frees the readbacks of the frames before.
 const YIELD_EVERY = 50;
 const USAGE = "Usage: node mass-audit.mjs <stage> --text-renderer <name>";
+
+/** The audit's refusal of a stage it cannot weigh: the stage's fault, which the report states, never the tool's. */
+export class Refusal extends Error {}
 
 const median = (values) => {
   if (!values.length) return null;
@@ -105,7 +110,7 @@ export async function measureMass(stage, textRenderer) {
     { canvas, record, window } = picture;
   // A record without a duration would give no frame and so no finding.
   if (!(Number(record.duration) > 0))
-    throw Error(`The record of ${stage} names no duration; stage the picture again`);
+    throw new Refusal(`The record of ${stage} names no duration; stage the picture again`);
   const weighed = weighOnly(canvas.getContext("2d", { alpha: false }), window);
   const [cx, cy] = CONTENT_CENTRE,
     runs = massRuns(MASS.step),
@@ -118,7 +123,7 @@ export async function measureMass(stage, textRenderer) {
     picture.renderFrame(t);
     const { scene, declared, ungrounded } = weighed.take();
     if (ungrounded)
-      throw Error(
+      throw new Refusal(
         `The frame at ${rounded(t, 3)} s of ${stage} lays no ground over the whole canvas with fillRect before it ` +
           `paints (${ungrounded}); the mass audit cannot clear the frame before it`,
       );
@@ -191,5 +196,11 @@ if (process.argv[1] && realpathSync(process.argv[1]) === SELF) {
     console.error(USAGE);
     process.exit(2);
   }
-  console.log(JSON.stringify(await measureMass(positionals[0], values["text-renderer"])));
+  try {
+    console.log(JSON.stringify(await measureMass(positionals[0], values["text-renderer"])));
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+    console.log(JSON.stringify({ refused: error.message }));
+    process.exitCode = 1;
+  }
 }

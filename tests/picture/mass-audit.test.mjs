@@ -2,11 +2,17 @@
  * runs of the mass off x 960 and each scene's summary, on stages the renderer would draw. */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 
 import { measureMass } from "../../src/filmkit/picture/mass-audit.mjs";
 import { SAMPLE, stage } from "./sample-film.mjs";
+
+const TOOL = fileURLToPath(new URL("../../src/filmkit/picture/mass-audit.mjs", import.meta.url));
+// The module `filmkit.tools.run` imports before every tool, which ends a crash with status 2.
+const ENDING = new URL("../../src/filmkit/unfinished.mjs", import.meta.url).href;
 
 /* A composition that lays the sample's ground, by `ground`, and draws, at each t, what `body` draws: `body` is JavaScript
  * run with `t`, the context `ctx`, the helpers `box(x0, y0, x1, y1, colour)` and `rail(x, declared)`, and the scene
@@ -222,6 +228,36 @@ test("a frame that lays no ground over the whole canvas is refused, never weighe
     }),
     /lays no ground/,
   );
+});
+
+test("the tool writes a refusal's reason into its report and exits 1, as the gate reads a finding", async () => {
+  // Engine finding 9a of 0.34.0: the reason stood only on standard error, beside an empty report. Run as
+  // filmkit.tools.run runs it, a frame without its ground and a record without a duration are refusals of the stage.
+  const grounded = (ground, record = {}) =>
+    stage("en", {
+      script: composition("box(200, 400, 600, 600);", ground),
+      record: { duration: 1, ...record },
+    });
+  const cases = [
+    [
+      await grounded(""),
+      /^The frame at 0 s of .* lays no ground over the whole canvas with fillRect before it paints/,
+    ],
+    [await grounded(FILL_RECT, { duration: null }), /names no duration; stage the picture again$/],
+  ];
+  for (const [folder, reason] of cases) {
+    const ran = spawnSync(
+      process.execPath,
+      [`--import=${ENDING}`, TOOL, folder, "--text-renderer", "system"],
+      {
+        encoding: "utf8",
+      },
+    );
+    assert.equal(ran.status, 1, ran.stderr);
+    const report = JSON.parse(ran.stdout);
+    assert.deepEqual(Object.keys(report), ["refused"]);
+    assert.match(report.refused, reason);
+  }
 });
 
 test("a frame that paints only declared frame strokes is the scene's, and a fillRect outside a scene is not weighed", async () => {

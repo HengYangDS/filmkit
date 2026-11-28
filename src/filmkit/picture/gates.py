@@ -476,12 +476,24 @@ def run_audits(audits: list[tuple[str, list[str], Path, dict | None]]) -> None:
 
 
 def run_audit(tool: str, arguments: list[str], out: Path, environment: dict | None = None) -> None:
-    """Run one of the engine's Node audits, its standard output written to `out`."""
+    """Run one of the engine's Node audits, its standard output written to `out`; an audit that
+    refuses names its report and the reason the report states (`refused`), where it states one."""
     with seam.phase(tool):
         status = tools.run(tool, arguments, environment=environment, stdout=out)
     if status != 0:
         msg = f"The {tool} exited with status {status}; its report is {repository.relative(out)}"
-        raise PictureError(msg)
+        raise PictureError(msg + "".join(f": {reason}" for reason in refused(out)))
+
+
+def refused(report: Path) -> list[str]:
+    """The reason an audit's report states for refusing what it was given, none where the report
+    states none or cannot be read as one."""
+    try:
+        stated = json.loads(report.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    reason = stated.get("refused") if isinstance(stated, dict) else None
+    return [reason] if isinstance(reason, str) else []
 
 
 def check_picture(edition: Edition) -> dict:
