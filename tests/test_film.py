@@ -137,17 +137,17 @@ def test_both_editions_are_declared(declared):
         film.load(declared)
 
 
-# Review levels that hold the sample film's six dimensions.
+# Review levels that hold the sample film's six dimensions, each asking a stand-in text.
 LEVELS = """[review.levels."信"]
-asks = "true to the source, to the other edition and to the words"
+asks = "what this film asks under 信"
 dimensions = ["subject_and_faithfulness", "concept_fidelity"]
 
 [review.levels."达"]
-asks = "understood on first hearing and first sight"
+asks = "what this film asks under 达"
 dimensions = ["narration_and_language", "picture_and_sync"]
 
 [review.levels."雅"]
-asks = "natural, restrained and finished"
+asks = "what this film asks under 雅"
 dimensions = ["language_quality", "deliverable_craft"]
 
 """
@@ -166,7 +166,7 @@ def test_review_levels_hold_each_declared_dimension_once(declared):
     levels = film.load(declared).review.levels
     assert list(levels) == ["信", "达", "雅"]
     assert levels["达"] == film.Level(
-        asks="understood on first hearing and first sight",
+        asks="what this film asks under 达",
         dimensions=("narration_and_language", "picture_and_sync"),
     )
 
@@ -189,7 +189,7 @@ def test_review_levels_are_the_three_and_ask_something(declared):
     leveled(declared, LEVELS.replace('[review.levels."雅"]', '[review.levels."美"]'))
     with pytest.raises(FilmError, match="review.levels"):
         film.load(declared)
-    leveled(declared, LEVELS.replace('asks = "natural, restrained and finished"', 'asks = " "'))
+    leveled(declared, LEVELS.replace('asks = "what this film asks under 雅"', 'asks = " "'))
     with pytest.raises(FilmError, match="asks"):
         film.load(declared)
 
