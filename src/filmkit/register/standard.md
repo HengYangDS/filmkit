@@ -1,8 +1,9 @@
 # The films' formal register
 
-The standard that the films' owner made final on 20 November 2026 (「照此定稿」, 19:42:52 CST), as approved. The
-register check (`filmkit.register`) takes its forms from these rules and the review round gives them to the
-reviewers; neither restates them.
+The standard that the films' owner made final on 20 November 2026 (「照此定稿」, 19:42:52 CST), as approved, with
+the citations of 信, 达 and 雅 and the heading of its rules that he approved on 28 November 2026. The register
+check (`filmkit.register`) takes its forms from these rules and the review round gives them to the reviewers;
+neither restates them.
 
 ## Scope
 
@@ -12,14 +13,22 @@ synopsis and comment.
 
 ## The order
 
-1. **信** first, unchanged: every statement keeps its source's scope, subject, modality and qualifiers, and each
-   concept keeps its approved rendering (`content/concepts.toml`). No register repair may narrow or widen a claim.
-2. **达**: a first-time listener understands each sentence at one hearing, at the narration's pace: a clear
-   subject, familiar collocations, no double negation, no abstract noun standing for a mechanism.
-3. **雅**: formal standard written language (规范书面语), concise and exact. Plain does not mean colloquial: a
+信, 达 and 雅 are the three of the shared rules' one definition (section 「信、达、雅与外部状态核验」); each item
+below opens with the first sentence of its item there, and their order is that definition's precedence: "When
+they conflict, fidelity prevails over clarity and clarity over elegance."
+
+1. **信**: "Fidelity (信): meaning, facts, conditions and limits, who does the work and who is responsible, and
+   what is uncertain all stay intact." In a film, every statement keeps its source's scope, subject, modality and
+   qualifiers, and each concept keeps its approved rendering (`content/concepts.toml`). No register repair may
+   narrow or widen a claim.
+2. **达**: "Clarity (达): the reader understands the text and can judge and act on it." In a film, a first-time
+   listener understands each sentence at one hearing, at the narration's pace: a clear subject, familiar
+   collocations, no double negation, no abstract noun standing for a mechanism.
+3. **雅**: "Elegance (雅): on top of fidelity and clarity, the writing is fitting and beautiful." In a film, the
+   words are formal standard written language (规范书面语), concise and exact. Plain does not mean colloquial: a
    sentence is plain when it is clear, not when it sounds like conversation.
 
-## Rules of 雅 (formal register)
+## Rules of the formal register
 
 - **R1. The film does not address its audience.** No 你、你们、您、大家、咱们; in English no "you" or "your"
   addressing the viewer, the generic "you" included. Name the actual subject (调用智能体的人, 提交者, 验收人, the
