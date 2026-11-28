@@ -172,11 +172,7 @@ def judging(monkeypatch, stale: set[str]) -> nodes.Table:
     """The engine's table over the sample, each node judged by a stand-in record: stale where
     `stale` names it, fresh otherwise; every input standing."""
     reason = [plan.Reason("record", "a stand-in record")]
-    monkeypatch.setattr(
-        plan, "judged", lambda s, settled, key, running, full: reason if key in stale else []
-    )
-    monkeypatch.setattr(plan, "exists", lambda path: True)
-    return engine_chain.table()
+    return stand_ins.judging(monkeypatch, lambda key: reason if key in stale else [])
 
 
 def test_the_sample_after_its_narration_names_its_light_work_before_its_heavy_work(monkeypatch):

@@ -5,12 +5,13 @@ import os
 from dataclasses import replace
 
 import pytest
+import sample_sound
 import stand_ins
 from stand_ins import CODES, chain, ran, selecting
 
 import filmkit.graph.chain as engine_chain
 import filmkit.repository as repository
-from filmkit.graph import nodes, plan, records, runs, verify
+from filmkit.graph import nodes, opens, plan, records, runs, verify
 
 
 def judged(table, *targets, full=False):
@@ -259,13 +260,17 @@ def judging(monkeypatch):
     """The engine's table over the sample, each node judged by a stand-in record: fresh, or stale
     where the test names it; every input standing. The table and the stale keys to fill."""
     stale: set[str] = set()
+    record = [plan.Reason("record", "a stand-in record")]
+    return stand_ins.judging(monkeypatch, lambda key: record if key in stale else []), stale
 
-    def judged(s, settled, key, running, full):
-        return [plan.Reason("record", "a stand-in record")] if key in stale else []
 
-    monkeypatch.setattr(plan, "judged", judged)
-    monkeypatch.setattr(plan, "exists", lambda path: True)
-    return engine_chain.table(), stale
+@pytest.fixture
+def stating(monkeypatch):
+    """The engine's table over the sample, each node judged by the reasons the test states for
+    it, fresh where it states none, with no record; every input standing. The table and the
+    reasons to fill, by key."""
+    said: dict[str, list[plan.Reason]] = {}
+    return stand_ins.judging(monkeypatch, lambda key: said.get(key, [])), said
 
 
 def entries(table, *targets):
@@ -337,6 +342,66 @@ def test_a_render_is_fresh_once_its_gates_ran_again_and_passed(judging):
     stale.clear()
     render = entries(table, "render-picture:zh")["render-picture:zh"]
     assert (render.state, render.ready, render.held) == ("fresh", True, {})
+
+
+# The source check stale by one input: the picture's sources, or the Chinese script.
+PICTURE = plan.Reason("input", "input composition_sources changed: picture", "picture")
+SCRIPT = "content/zh/film-script.json"
+WORDS = plan.Reason("input", f"input script_zh changed: {SCRIPT}", SCRIPT)
+
+
+def test_the_source_check_holds_through_what_each_node_reads(stating):
+    # Design decision 3 of bind-the-part-each-node-reads: the picture's gate and renders read the
+    # picture, the narration does not; the Chinese narration reads the Chinese script, the
+    # English one does not.
+    table, said = stating
+    said["check"] = [PICTURE]
+    found = entries(table)
+    for key in ("narrate:zh", "narrate:en"):
+        assert (found[key].state, found[key].ready) == ("fresh", True), key
+    assert (found["check-picture:zh"].state, found["check-picture:zh"].held) == (
+        "waiting",
+        {"check": "stale"},
+    )
+    assert (found["render-picture:en"].state, found["render-picture:en"].held["check"]) == (
+        "waiting",
+        "stale",
+    )
+    said["check"] = [WORDS]
+    found = entries(table)
+    assert (found["narrate:zh"].state, found["narrate:zh"].held) == ("waiting", {"check": "stale"})
+    assert (found["narrate:en"].state, found["narrate:en"].ready) == ("fresh", True)
+
+
+def test_a_source_check_that_refused_holds_every_node_that_waits_for_it(stating):
+    table, said = stating
+    said["check"] = [plan.Reason("record", "its run ended with the outcome refuse"), PICTURE]
+    found = entries(table)
+    for key in ("narrate:zh", "narrate:en", "check-picture:zh", "render-picture:en"):
+        assert (found[key].state, found[key].ready) == ("waiting", False), key
+
+
+@pytest.fixture
+def recorded(tmp_path, monkeypatch):
+    """A copy of the sample whose source check passed and whose narrations ran after it, each run
+    recorded as the sources stand and writing nothing; the engine's table over it."""
+    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    monkeypatch.setattr(repository, "ROOT", root)
+    monkeypatch.delenv(opens.NODE, raising=False)
+    for key in ("check", *(nodes.key("narrate", code) for code in CODES)):
+        with runs.run(nodes.split(key)[1], nodes.split(key)[0]):
+            pass
+    return engine_chain.table()
+
+
+def test_an_edit_of_the_picture_leaves_the_recorded_narration_fresh_and_ready(recorded):
+    film = repository.ROOT / "picture/film.js"
+    film.write_text(film.read_text() + "\n// edited")
+    found = entries(recorded, "narrate:zh")
+    assert [reason.text for reason in found["check"].reasons] == [
+        "input composition_sources changed: picture"
+    ]
+    assert (found["narrate:zh"].state, found["narrate:zh"].ready) == ("fresh", True)
 
 
 def test_a_film_without_drafts_loads_with_no_wait_on_a_draft(monkeypatch):

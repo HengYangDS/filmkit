@@ -7,8 +7,11 @@ A node is `stale` when its own record judges stale (`records.judge`: size and ti
 digest where either differs), with each reason; `behind` when it is fresh by its own record and a
 node upstream of it by a path is stale or behind, so that it will likely run when that node has;
 `waiting` when it is fresh by its own record, nothing upstream of it by a path is stale or
-behind, and a gate it waits for, directly or through a node upstream of it by a path, is not
-fresh (design decision 4 of build-a-film-by-its-verbs); and `fresh` otherwise. A node that the
+behind, and a gate it waits for holds it, directly or through a node upstream of it by a path
+(design decision 4 of build-a-film-by-its-verbs); and `fresh` otherwise. A gate that is not
+fresh holds every node that waits for it, but the film-wide gate, the source check, which holds
+a node through what the node reads (`holds`, design decision 3 of
+bind-the-part-each-node-reads). A node that the
 table declares a gate whose verdict depends only on what its record states (`Node.judges`),
 stale only because its last run refused with nothing it reads changed since, and with every node
 upstream of it by a path fresh, so that nothing will change what it reads before its turn, is
@@ -16,7 +19,7 @@ stale and not ready, and states that run's line (`Entry.standing`): run again, i
 the same. The four are
 judged in one pass over the order derived over paths and waits together, so every gate is judged
 before every node that waits for it. A node is ready when every node upstream of it by a path is
-fresh, every gate it waits for is fresh, and every input of its way exists; a waiting node names
+fresh, no gate it waits for holds it, and every input of its way exists; a waiting node names
 each gate that holds it with that gate's state. A node without a record is `unmeasured`, beside
 the class the table expects of it.
 
@@ -48,6 +51,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import filmkit.repository as repository
 from filmkit.graph import chain, nodes, records, runs
 from filmkit.production import Edition
 
@@ -418,6 +422,59 @@ def wanted(table: nodes.Table, targets: Iterable[str]) -> set[str]:
     return asked | {up for key in asked for up in table.closure(key)}
 
 
+def resolved(path: str | Path) -> Path:
+    """The file or folder a path below the root names, as a record states it, resolved: a part's
+    source for a part."""
+    return (Path(repository.ROOT) / str(path).partition("#")[0]).resolve()
+
+
+def reads_anew(s: Standing, reasons: list[Reason], path: str) -> bool:
+    """Whether a node reads anew a gate's changed input, which the gate's record states at
+    `path`: the node binds a place at that file, within it or holding it, and its last whole run
+    did not pass, or did not state that place as the node declares it, or a reason of the node's
+    own concerns such a place. A node whose last passing run read each such place as it stands
+    now reads what the gate last judged."""
+    changed = resolved(path)
+    bound = {
+        name: records.below_root(nodes.place(place))
+        for name, place in s.node.inputs(s.edition, s.way).items()
+        if nodes.overlaps(records.file_of(place).resolve(), changed)
+    }
+    if not bound:
+        return False
+    whole = s.whole
+    if whole is None or whole.outcome != "pass":
+        return True
+    if any(getattr(whole.inputs.get(name), "path", None) != at for name, at in bound.items()):
+        return True
+    return any(r.path is not None and nodes.overlaps(resolved(r.path), changed) for r in reasons)
+
+
+def holds(
+    table: nodes.Table,
+    gate: str,
+    state: str,
+    said: list[Reason],
+    s: Standing,
+    reasons: list[Reason],
+) -> bool:
+    """Whether a gate in a state, stale for the reasons `said`, holds a node that waits for it
+    (design decision 3 of bind-the-part-each-node-reads). A fresh gate holds no node, and a gate of
+    an edition that is not fresh holds every node that waits for it. The film-wide gate holds a
+    node while a reason of its own is no changed input, as a refusal, a missing record or another
+    engine is not, since which question that bears on is its verdict's to say; and otherwise while
+    the node reads anew an input it is stale by (`reads_anew`), so an edit of the picture holds the
+    picture's gates and renders and leaves the narration ready."""
+    if state == FRESH:
+        return False
+    if table.nodes[nodes.split(gate)[0]].per != nodes.FILM:
+        return True
+    changed = [reason.path for reason in said if reason.kind == "input" and reason.path]
+    if not said or len(changed) < len(said):
+        return True
+    return any(reads_anew(s, reasons, path) for path in changed)
+
+
 def exists(path: object) -> bool:
     return os.path.lexists(records.file_of(path))
 
@@ -439,21 +496,27 @@ def judge_all(table: nodes.Table, keys: set[str], full: bool) -> list[Entry]:
     stand = {key: standing(table, key) for key in table.order}
     settled = settle(bound(table, stand), full)
     states: dict[str, str] = {}
+    said: dict[str, list[Reason]] = {}
     engines = {name: records.engine(runs.pins(node)) for name, node in table.nodes.items()}
     entries, held = [], {}
     for key in (k for k in table.order if k in keys):
         s = stand[key]
-        reasons = judged(s, settled, key, engines[s.node.name], full)
+        reasons = said[key] = judged(s, settled, key, engines[s.node.name], full)
         upstream = table.upstream(key)
         behind = any(states[up] in (STALE, BEHIND) for up in table.edges[key])
-        # The gates that hold the node: its own that are not fresh, and those holding a node
+        # The gates that hold the node: its own that hold it (`holds`), and those holding a node
         # upstream of it by a path.
-        held[key] = {g: states[g] for g in sorted(table.waits.get(key, ())) if states[g] != FRESH}
+        own = {
+            g: states[g]
+            for g in sorted(table.waits.get(key, ()))
+            if holds(table, g, states[g], said[g], s, reasons)
+        }
+        held[key] = dict(own)
         for up in table.edges[key]:
             held[key] |= held[up]
         states[key] = STALE if reasons else BEHIND if behind else WAITING if held[key] else FRESH
         inputs = s.node.inputs(s.edition, s.way).values()
-        gates = all(states[g] == FRESH for g in table.waits.get(key, ()))
+        gates = not own
         whole = s.whole
         # A refused run's own reason is its outcome, which no other reason joins while nothing
         # it reads has changed; its refusal stands where the table says the node's does and no node

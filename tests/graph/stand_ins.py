@@ -5,8 +5,9 @@ seam as the film's chain runs its commands."""
 import os
 import time
 
+import filmkit.graph.chain as engine_chain
 import filmkit.repository as repository
-from filmkit.graph import nodes, opens, runs
+from filmkit.graph import nodes, opens, plan, runs
 from filmkit.production import Edition
 
 CODES = ("zh", "en")
@@ -133,6 +134,14 @@ def chain(*codes):
     for code in codes or ("zh",):
         for name in ("assemble", "refresh-captions", "check-sound"):
             ran(name, code)
+
+
+def judging(monkeypatch, reasons):
+    """The engine's table over the sample, each node judged by the stand-in reasons
+    `reasons(key)` gives it, fresh where it gives none, with every input standing."""
+    monkeypatch.setattr(plan, "judged", lambda s, settled, key, running, full: reasons(key))
+    monkeypatch.setattr(plan, "exists", lambda path: True)
+    return engine_chain.table()
 
 
 def selecting(monkeypatch):
