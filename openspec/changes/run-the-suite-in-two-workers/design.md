@@ -153,6 +153,8 @@ owner's (item C-1 of the maintainer's record of the owner's words, `build/eviden
 ## Migration Plan
 
 The supply first, then the summary of skipped tests and the waits of `tests/test_ending.py`, then
-the carrier and the check task; at landing, the measured whole suite, the whole check and the full
-proof, each inside a host ticket. To roll back, delete the carrier and restore the check task's
-pytest line; the locked pytest-xdist then stays unused until a later Change removes it.
+the carrier and the check task; at landing, the measured whole suite and the proof's behaviour gate,
+each inside a host ticket of its own, before the archive, since a release ticks a task from its
+whole check alone; the release's whole check and its full proof of the archived head then run the
+suite again. To roll back, delete the carrier and restore the check task's pytest line; the locked
+pytest-xdist then stays unused until a later Change removes it.
