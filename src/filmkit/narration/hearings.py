@@ -11,8 +11,9 @@ take's request, so a record narrates nothing again.
 A record is refused when the declaration loads where it names an edition the film does not
 declare, a take that is no SHA-256, no line or another, a line twice, a listener other than the
 film's author, or a take that another record names; the selection refuses one whose take is not
-its thought's selected take (`stale`). The sound gate counts a thought's selected take as heard
-only where the soundtrack was assembled from that selection
+its thought's selected take (`stale`), and binding an audition names, before any narration, each
+record whose thought it gives another take (`replaced`). The sound gate counts a thought's
+selected take as heard only where the soundtrack was assembled from that selection
 (`filmkit.soundtrack.gates.thought_findings`).
 """
 
@@ -104,3 +105,28 @@ def stale(heard: Sequence[Heard], records: Sequence[dict]) -> list[str]:
             "record or record the hearing of the selected take"
         )
     return found
+
+
+def replaced(heard: Sequence[Heard], rows: Sequence[dict]) -> list[str]:
+    """Each record of an edition's hearings that binding an audition's proposals `rows` makes
+    stale, in one line each: a record of a thought the binding gives the take of its proposed
+    seed, naming another take than that one's audio (engine finding 14 of 0.34.0). A record of
+    the bound take, and one of a thought the binding leaves, stands."""
+    bound = {
+        f"{row['segment']}.{row['index']}": (
+            row["proposed_seed"],
+            next(
+                (t.get("wav_sha256") for t in row["takes"] if t["seed"] == row["proposed_seed"]),
+                None,
+            ),
+        )
+        for row in rows
+        if row["proposed_seed"] is not None
+    }
+    return [
+        f"narration.heard {record.edition} {record.thought} {record.take}: the binding gives the "
+        f"thought the take of seed {bound[record.thought][0]}; remove the record or record the "
+        "hearing of that take"
+        for record in heard
+        if record.thought in bound and record.take != bound[record.thought][1]
+    ]

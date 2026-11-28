@@ -113,6 +113,7 @@ def test_apply_binds_current_thoughts_and_skips_rows_without_a_proposal(tmp_path
         "applied": ["06.2=99711"],
         "skipped": ["06.1"],
         "dry_run": False,
+        "stale_hearings": [],
     }
     assert repository.read(cast)["retakes"] == {
         "06": {
@@ -153,6 +154,49 @@ def test_apply_dry_run_leaves_the_cast_unchanged(tmp_path, cast, capsys):
     assert report["applied"] == ["06.2=99711"]
     assert report["dry_run"] is True
     assert cast.read_bytes() == before
+
+
+def heard_of(thought: str, take: str, edition: str = "zh") -> film.Heard:
+    """The owner's hearing of one take."""
+    return film.Heard(
+        edition=edition,
+        thought=thought,
+        take=take,
+        lines=("units",),
+        listener=film.FILM.author,
+        date="2026-11-27",
+        note="Heard on the clip.",
+    )
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_apply_names_the_hearings_its_binding_makes_stale(
+    tmp_path, cast, capsys, monkeypatch, dry_run
+):
+    # Engine finding 14 of 0.34.0: binding 06.2's audition replaces the take its record of
+    # hearing names, which the selection then refuses; the binding names it, in a dry run too.
+    # A record of the bound take, of a thought left unbound and of another edition stand.
+    bound = proposal("06", 2, THOUGHTS[1], 99711)
+    bound["takes"] = [{"seed": 99711, "wav_sha256": "b" * 64}, {"seed": 7, "wav_sha256": "c" * 64}]
+    rows = [bound, proposal("06", 1, THOUGHTS[0], None)]
+    records = (
+        heard_of("06.2", "a" * 64),
+        heard_of("06.2", "b" * 64),
+        heard_of("06.1", "d" * 64),
+        heard_of("06.2", "e" * 64, edition="en"),
+    )
+    narration = film.FILM.narration.model_copy(update={"heard": records})
+    declared = film.FILM.model_copy(update={"narration": narration})
+    monkeypatch.setattr(narration_audition, "FILM", declared)
+    repository.write(tmp_path / "proposals.json", rows)
+    options = ["--dry-run"] if dry_run else []
+    narration_audition.main(
+        ["apply", "--language", "zh", "--proposals", "proposals.json", *options]
+    )
+    assert json.loads(capsys.readouterr().out)["stale_hearings"] == [
+        f"narration.heard zh 06.2 {'a' * 64}: the binding gives the thought the take of seed 99711;"
+        " remove the record or record the hearing of that take"
+    ]
 
 
 @pytest.fixture

@@ -28,7 +28,10 @@ does not qualify. Its proposal records the run-on that a retake binds with its s
 
 apply binds each proposed seed into the cast's group retakes while the thought's
 current text is still the auditioned text. The retake records that text's SHA-256, so
-a later script edit releases it. Rows without a proposal are reported and left alone.
+a later script edit releases it. Rows without a proposal are reported and left alone. It
+names, in a dry run too, each record of the owner's hearing that the binding makes stale,
+which the selection would refuse after the narration (`hearings.replaced`): the film removes
+the record, or records the hearing of the bound take, before the narration's ticket.
 
 Usage: python -m filmkit.narration.audition audition
     --language <code> --targets FILE [--takes 8] [--first 11]
@@ -45,6 +48,7 @@ import json
 
 import filmkit.narration.candidates as candidates
 import filmkit.narration.group_generation as group_generation
+import filmkit.narration.hearings as hearings
 import filmkit.narration.judgment as judgment
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
@@ -216,10 +220,14 @@ def _targets(targets_file: str) -> dict[tuple[str, int], tuple[str, bool]]:
 
 
 def apply(code: str, proposals_file: str, *, dry_run: bool = False) -> dict:
-    """Bind a proposals file into the edition's cast, writing it unless a dry run."""
+    """Bind a proposals file into the edition's cast, writing it unless a dry run, and name the
+    records of hearing the binding makes stale."""
     rows = json.loads((repository.ROOT / proposals_file).read_text())
     bound, skipped = bind(code, rows, dry_run=dry_run)
-    return {"language": code, "applied": bound, "skipped": skipped, "dry_run": dry_run}
+    heard = [record for record in FILM.narration.heard if record.edition == code]
+    stale = hearings.replaced(heard, rows)
+    said = {"language": code, "applied": bound, "skipped": skipped, "dry_run": dry_run}
+    return {**said, "stale_hearings": stale}
 
 
 def main(argv: list[str] | None = None) -> None:
