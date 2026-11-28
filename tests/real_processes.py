@@ -139,6 +139,8 @@ class Processes:
         self.folder = folder
         self.notes = folder / "notes"
         self.notes.mkdir(parents=True, exist_ok=True)
+        # The file a script that holds its end until the test lets it waits for (`UNTIL`).
+        self.go = folder / "go"
         self.started: list[subprocess.Popen] = []
         # Each process a note named, with when it started as first seen.
         self.named: dict[int, str] = {}

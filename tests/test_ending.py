@@ -366,17 +366,18 @@ def test_an_interrupt_of_the_command_alone_has_its_tool_asked_to_end_and_waited_
 
 @pytest.mark.parametrize("further", list(REQUESTS))
 def test_a_further_request_while_a_tool_is_being_ended_waits_for_the_tool(processes, further):
-    tool, go = processes.script("tool", TOOL), processes.folder / "go"
-    check = processes.script("check", TAKEN + CHECK)
-    command = processes.python(check, str(tool), UNTIL=str(go), TAKEN="1")
+    tool, check = processes.script("tool", TOOL), processes.script("check", TAKEN + CHECK)
+    command = processes.python(check, str(tool), UNTIL=str(processes.go), TAKEN="1")
     asked = processes.noted("tool")["pid"]
     command.send_signal(signal.SIGINT)
     # The tool has been asked to end and is closing what it started, until the test lets it.
     processes.noted("tool-asked")
+    # The command's handler had the further request while its tool was still closing; an
+    # interrupt that came while the command started its tool went through the handler first.
+    taken = len(list(processes.notes.glob("took-*.json")))
     command.send_signal(further)
-    # The command's handler had the further request while its tool was still closing.
-    assert processes.noted("took-1")["number"] == further
-    go.write_text("go on\n")
+    assert processes.noted(f"took-{taken + 1}")["number"] == further
+    processes.go.write_text("go on\n")
     command.wait(timeout=30)
     # The tool closed what it started while the command still ran: the command, and no process
     # that took the tool over at the command's end, was its parent then.
@@ -511,8 +512,7 @@ def test_a_command_started_without_a_standard_stream_still_ends_as_a_shell_expec
 
 
 def test_requests_between_the_block_and_the_exit_do_not_end_the_command_early(processes):
-    go = processes.folder / "go"
-    command = processes.python(processes.script("between", BETWEEN), str(go))
+    command = processes.python(processes.script("between", BETWEEN), str(processes.go))
     processes.noted("inside")
     command.send_signal(signal.SIGTERM)
     # The block that took the request has ended, and the command is still unwinding.
@@ -520,7 +520,7 @@ def test_requests_between_the_block_and_the_exit_do_not_end_the_command_early(pr
     for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         command.send_signal(number)
     assert command.poll() is None
-    go.write_text("go on\n")
+    processes.go.write_text("go on\n")
     assert processes.ended(command) == (143, ["between: stopped by a request to end (SIGTERM)"])
 
 
@@ -541,8 +541,7 @@ def test_a_second_request_at_any_interval_changes_nothing_for_a_narration(proces
 def test_a_request_while_the_children_are_being_ended_does_not_cut_their_end_short(
     processes, second
 ):
-    go = processes.folder / "go"
-    command, children = narration(processes, UNTIL=str(go), TAKEN="1")
+    command, children = narration(processes, UNTIL=str(processes.go), TAKEN="1")
     command.send_signal(signal.SIGTERM)
     # Both children have been asked to end and hold their end: the command is waiting for them.
     for name in CHILDREN:
@@ -550,7 +549,7 @@ def test_a_request_while_the_children_are_being_ended_does_not_cut_their_end_sho
     command.send_signal(second)
     # The command's handler had the second request while its children were still ending.
     assert processes.noted("took-2")["number"] == second
-    go.write_text("go on\n")
+    processes.go.write_text("go on\n")
     command.wait(timeout=30)
     # Each child ended while the command still ran, as its child, and the command exited once
     # both had ended, by the request it had acted on.
