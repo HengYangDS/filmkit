@@ -38,10 +38,14 @@ CAPTION_TIMING = (
 SENTENCE_END = re.compile(rf"[{re.escape(SENTENCE_ENDS)}][{re.escape(CLOSING_MARKS)}]*\s*$")
 # A cue that ends a line: at a sentence end or a semicolon, after any closing marks.
 _LINE_END = re.compile(rf"[{re.escape(LINE_ENDS)}][{re.escape(CLOSING_MARKS)}]*[ \t]*$")
-# A straight double quote opens a quotation at the start of the text or after a space, an
-# opening bracket or a dash; a straight single quote there too, or after an opening double quote.
-_OPENING_QUOTE = re.compile(r'(?:^|(?<=[\s(\[{\u2013\u2014]))"')
-_OPENING_SINGLE = re.compile(r"(?:^|(?<=[\s(\[{\u2013\u2014\u201c]))'")
+# A straight quote may open a quotation at the start of the text or after a space, an opening
+# bracket or a dash, a single one also after an opening double quote, where a word or an opening
+# mark follows it; a single one may close one after any other character than a space, where no
+# word follows it. Two digits and an s after a single quote make it a decade's apostrophe.
+_OPENING_QUOTE = re.compile(r'(?:^|(?<=[\s(\[{\u2013\u2014]))"(?=[\w(\[{\'])')
+_OPENING_SINGLE = re.compile(r"(?:^|(?<=[\s(\[{\u2013\u2014\u201c]))'(?=[\w(\[{\u201c])")
+_CLOSING_SINGLE = re.compile(r"(?<=\S)'(?!\w)")
+_DECADE = re.compile(r"\d\ds\b")
 # A cue shown for less than this is brief.
 BRIEF_CUE_SECONDS = 1.0
 # A brief cue joins its neighbour only across less quiet than this.
@@ -61,11 +65,19 @@ def typeset(text: str) -> str:
     A straight double quote is set as a left double quote where it opens a quotation and
     as a right one elsewhere; a straight single quote as a left single quote where it opens a
     quotation, also inside a double one, and as a right one elsewhere, where it closes a
-    quotation or is an apostrophe. Each mark becomes one character, so every cue keeps its
-    offsets in the copy.
+    quotation or is an apostrophe. A single quote that may open one opens it only where the next
+    single quote after it that may open or close one closes, more than one character on, and no
+    decade follows it, so a leading elision, as in 'tis, rock 'n' roll or the '90s, is an
+    apostrophe. Each mark becomes one character, so every cue keeps its offsets in the copy.
     """
-    doubled = _OPENING_QUOTE.sub("\u201c", text).replace('"', "\u201d")
-    return _OPENING_SINGLE.sub("\u2018", doubled).replace("'", "\u2019")
+    copy = _OPENING_QUOTE.sub("\u201c", text).replace('"', "\u201d")
+    opens = {m.start() for m in _OPENING_SINGLE.finditer(copy) if not _DECADE.match(copy, m.end())}
+    closes = {m.start() for m in _CLOSING_SINGLE.finditer(copy)} - opens
+    marks = list(copy)
+    for at, after in pairwise(sorted(opens | closes)):
+        if at in opens and after in closes and after - at > 2:
+            marks[at] = "\u2018"
+    return "".join(marks).replace("'", "\u2019")
 
 
 def shown_text(cue: dict) -> str:

@@ -332,6 +332,12 @@ def test_only_english_cues_are_held_to_the_reading_rate():
         ("It reads 'the reviewer's notes'.", "It reads ‘the reviewer’s notes’."),
         ("\"'Done,' it said.\"", "“‘Done,’ it said.”"),
         ("('kept')—'or not'", "(‘kept’)—‘or not’"),
+        # A leading elision is an apostrophe: no quotation of two characters or more closes after
+        # it before another opens, or two digits and an s follow it; and a quote that ends on a
+        # dash closes, single or double (review findings of 29 November 2026).
+        ("'tis the season for 'notes'", "’tis the season for ‘notes’"),
+        ("'tis rock 'n' roll from the '90s", "’tis rock ’n’ roll from the ’90s"),
+        ("'I was—' he began; \"Wait—\" she said", "‘I was—’ he began; “Wait—” she said"),
     ],
 )
 def test_the_display_copy_sets_typographic_quotes(text, display):
