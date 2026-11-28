@@ -370,6 +370,7 @@ def test_the_source_check_holds_through_what_each_node_reads(stating):
         "waiting",
         "stale",
     )
+    # A narration with no record of its own reads the changed script anew.
     said["check"] = [WORDS]
     found = entries(table)
     assert (found["narrate:zh"].state, found["narrate:zh"].held) == ("waiting", {"check": "stale"})
@@ -474,12 +475,36 @@ def test_an_edit_of_a_script_the_narration_does_not_read_leaves_it_and_its_selec
 def test_an_edit_of_what_the_narration_reads_of_a_script_makes_it_stale_and_not_ready(
     recorded, edit
 ):
+    # The source check, stale by the words, holds the narration that reads them anew.
     edited(SCRIPT, edit)
     found = entries(recorded, "select:zh", "narrate:en")
+    assert texts(found["check"]) == [f"input script_zh changed: {SCRIPT}"]
     for key in ("narrate:zh", "select:zh"):
         assert texts(found[key])[0] == f"input script changed: {SCRIPT}#spoken", key
     assert found["narrate:zh"].ready is False
     assert (found["narrate:en"].state, found["narrate:en"].ready) == ("fresh", True)
+
+
+def test_a_narration_recorded_with_the_whole_script_reads_a_change_of_it_anew(recorded):
+    # A record of 0.36.0 states the script whole, where the narration now declares its spoken
+    # part. Narrated as 0.36.0 after an edit of the marks that the check has not judged, it is
+    # stale by its way's inputs alone and held by the check until the check has judged the edit.
+    edited(SCRIPT, lambda script: script["segments"][0].pop("anchored_groups"))
+    with runs.run("zh", "narrate"):
+        pass
+    place, script = records.place("narrate", "zh"), repository.ROOT / SCRIPT
+    held, found = json.loads(place.read_text()), script.stat()
+    held["inputs"]["script"] = {
+        "path": SCRIPT,
+        "size": found.st_size,
+        "mtime_ns": found.st_mtime_ns,
+        "sha256": records.digest(script),
+    }
+    place.write_text(json.dumps(held))
+    found = entries(recorded, "narrate:zh")
+    assert texts(found["check"]) == [f"input script_zh changed: {SCRIPT}"]
+    declared = "the inputs its way declares differ from those it recorded: script"
+    assert (texts(found["narrate:zh"]), found["narrate:zh"].ready) == ([declared], False)
 
 
 def test_a_seed_bound_into_one_cast_leaves_the_check_and_the_other_narration_fresh_and_ready(
