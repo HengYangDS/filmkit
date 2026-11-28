@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-11-29
+
 ### Added
 
 - `filmkit plan` names, and `filmkit build` names before any node runs, each host program that the heavy work that will run starts (FFmpeg, ffprobe, ExifTool) and the host lacks, in one line with its Homebrew install, the plan also under `missing_tools` in its JSON (OpenSpec Change `answer-the-0-35-findings`). The build then runs no node and exits 2, beside any refusal of its closure, so `filmkit build all`, which runs outside any ticket, names them before a ticket is taken. Where no heavy work will run, neither asks.
@@ -807,7 +809,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/HengYangDS/filmkit/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/HengYangDS/filmkit/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/HengYangDS/filmkit/compare/v0.34.2...v0.35.0
 [0.34.2]: https://github.com/HengYangDS/filmkit/compare/v0.34.1...v0.34.2
