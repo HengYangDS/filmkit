@@ -8,6 +8,7 @@ import pytest
 import stand_ins
 from stand_ins import CODES
 
+import filmkit.child_processes as child_processes
 import filmkit.graph.chain as engine_chain
 import filmkit.repository as repository
 from filmkit.graph import build, nodes, plan, records, runs
@@ -74,6 +75,29 @@ def test_a_light_build_runs_the_named_nodes_and_then_the_heavy_work_runs_in_one_
     heavy = build.build(table, ["all"])
     assert {"render:zh", "render:en", "compare:zh"} <= set(heavy.ran) and heavy.status == 0
     assert records.read(records.place("stage", "zh")).host_class == "light"
+
+
+def test_heavy_work_whose_host_tools_are_missing_fails_before_any_node_runs(
+    table, monkeypatch, tmp_path
+):
+    # Item 6b of the triage of 28 November 2026: the render starts FFmpeg, ffprobe and ExifTool.
+    # Where the host has none, the heavy invocation names each with its Homebrew install, one
+    # line each, and exits 2 before its first node, not at the render's turn.
+    media = ("FFmpeg", "ffprobe", "ExifTool")
+    held = {**table.nodes, "render": replace(table.nodes["render"], tools=media)}
+    monkeypatch.setattr(runs, "table", lambda: held)
+    table = nodes.load(held.values(), stand_ins.SHARED, CODES)
+    (line,) = build.build(table, ["all"]).refused
+    named = line.removeprefix("light work can run now and runs first, outside any ticket: ")
+    assert build.build(table, named.removeprefix("filmkit build ").split()).status == 0
+    monkeypatch.setenv("PATH", str(tmp_path / "no-tools"))
+    failed = build.build(table, ["all"])
+    assert failed.ran == [] and failed.status == child_processes.UNFINISHED
+    assert failed.failed == [
+        "No ffmpeg on the path; install it as Homebrew does: brew install ffmpeg",
+        "No ffprobe on the path; install it as Homebrew does: brew install ffmpeg",
+        "No exiftool on the path; install it as Homebrew does: brew install exiftool",
+    ]
 
 
 def test_unmeasured_heavy_work_of_two_kinds_is_printed_as_two_invocations(table):

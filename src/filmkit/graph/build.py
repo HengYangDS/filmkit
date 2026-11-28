@@ -23,7 +23,10 @@ has more than one name, unless every such node is measured and their last second
 `host.SHARED_TICKET_SECONDS`, printing the invocations to run in order, one ticket each. Heavy
 work that will run is a heavy or GPU node, by its measured class or else the class the table
 expects, that is stale or behind; a waiting node is never counted. A closure with no heavy work
-that will run is a light invocation, which runs outside any ticket.
+that will run is a light invocation, which runs outside any ticket. Before the first node of
+heavy work runs, the host's programs that its nodes start are found, and each the host lacks is
+named in one line with its Homebrew install (`missing_tools`): the build then fails, as a node
+that cannot start one would, and runs nothing, so that no ticket is spent before it.
 
 The build ends with one line for each node that refused or failed. It returns 2 where a node
 failed, an exception of its owner that is no refusal, whose traceback it prints, or a tool the
@@ -35,6 +38,7 @@ takes no host ticket.
 
 from __future__ import annotations
 
+import shutil
 import sys
 import traceback
 from dataclasses import dataclass, field
@@ -195,6 +199,16 @@ def refusals(table: nodes.Table, entries: list[plan.Entry]) -> list[str]:
     ]
 
 
+def missing_tools(table: nodes.Table, entries: list[plan.Entry]) -> list[str]:
+    """Each host program that the heavy work among the nodes that will run starts by name
+    (`Node.tools`, through `runs.ENCODERS`) and that the host lacks, in one line with its
+    Homebrew install (`child_processes.absent`); none for a light invocation."""
+    weighty = [entry for entry in will_run(table, entries) if heavy(entry)]
+    named = (tool for entry in weighty for tool in table.node(entry.key)[0].tools)
+    programs = dict.fromkeys(runs.ENCODERS[tool][0] for tool in named if tool in runs.ENCODERS)
+    return [str(child_processes.absent(p)) for p in programs if shutil.which(p) is None]
+
+
 def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
     """Make the targets fresh: each stale node of their closure run in the derived order, a node
     downstream of one that refused or failed, or held by a gate that did not pass, left as it
@@ -202,9 +216,13 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
     (`refusals`)."""
     closure = plan.wanted(table, list(targets))
     with records.once():
-        refused = refusals(table, plan.judge_all(table, closure, False))
+        judged = plan.judge_all(table, closure, False)
+        refused = refusals(table, judged)
     if refused:
         return Built(refused=refused)
+    missing = missing_tools(table, judged)
+    if missing:
+        return Built(failed=missing)
     built, stopped = Built(), set()
     for key in (k for k in table.order if k in closure):
         node, _ = table.node(key)

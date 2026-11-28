@@ -86,15 +86,15 @@ if __name__ == "__main__":
     with child_processes.ending("render-picture: stopped by {request}"):
         render()
 """
-# `filmkit build` itself, the engine's table held to one node whose run is `run` and which
-# reads nothing (the prelude of BUILD and CHECKING).
+# `filmkit build` itself, the engine's table held to one node whose run is `run`, which reads
+# nothing and starts no host program (the prelude of BUILD and CHECKING).
 HOLD = """
 import dataclasses
 from filmkit.graph import chain, cli, nodes, runs
 def hold(name, run):
     named = next(node for node in chain.TABLE if node.name == name)
     reads = {"default": lambda edition: nodes.Places({})}
-    held = dataclasses.replace(named, ways=reads, waits=(), run=run)
+    held = dataclasses.replace(named, ways=reads, waits=(), run=run, tools=())
     table = nodes.load([held], {}, ("zh",))
     chain.table = lambda: table
     runs.table = lambda: {held.name: held}
