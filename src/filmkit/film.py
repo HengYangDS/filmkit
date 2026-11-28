@@ -294,8 +294,9 @@ class Level(Declared):
     dimensions: tuple[Stated, ...] = Field(min_length=1)
 
 
-# The levels a film's review may declare, in the order a viewer meets them: faithful, conveyed,
-# graceful.
+# The levels a film's review may declare: 信, 达 and 雅 as the shared rules define them (section
+# 「信、达、雅与外部状态核验」), in the order of their precedence there: "When they conflict,
+# fidelity prevails over clarity and clarity over elegance."
 LEVELS = ("信", "达", "雅")
 LevelName = Literal["信", "达", "雅"]
 # The severity of a finding that no review may hold, the one severity the engine names.
