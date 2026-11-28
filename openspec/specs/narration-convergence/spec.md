@@ -611,8 +611,13 @@ A thought for the ear SHALL get no candidate and SHALL wait for the owner's hear
 
 #### Scenario: A retake before the source check
 
-- **WHEN** the Chinese cast is edited for a retake and `python -m filmkit.narration.narrate --language zh --ids 24` runs before the source check has run again
+- **WHEN** the words of a thought of the Chinese script are edited for a retake and `python -m filmkit.narration.narrate --language zh --ids 24` runs before the source check has run again
 - **THEN** it exits 1 before any step, in one line that names `check` and `filmkit build check`
+
+#### Scenario: A seed bound into one edition leaves the others ready
+
+- **WHEN** a seed is bound into the Chinese cast's retakes after the source check and both narrations ran, and the plan is asked whether the English narration is ready
+- **THEN** it answers ready and fresh, so `filmkit narrate --edition en` is not refused on the source check's account
 
 ### Requirement: The verb narrates a stale narration though no take is due
 
@@ -626,4 +631,9 @@ Where the plan calls `narrate:<code>` stale, `filmkit narrate` SHALL narrate the
 #### Scenario: A chapter's title
 
 - **WHEN** the title of a chapter of the Chinese script is edited after a whole build
+- **THEN** the plan calls the Chinese narration fresh, since a chapter's title is outside the part of the script that the narration reads
+
+#### Scenario: A pause policy
+
+- **WHEN** the pause policy of the Chinese script is edited after a whole build
 - **THEN** the plan calls the Chinese narration stale, no take's request has changed, and once `filmkit narrate` has narrated with every take reused, the narration is fresh
