@@ -165,12 +165,10 @@ def test_a_brief_caption_holds_into_the_quiet_without_moving_the_next_one():
     assert [c["text"] for c in held][1] == "达是信得以实现的途径。"
     assert abs(held[1]["end"] - 3.0) < 1e-9
     assert held[2]["start"] == 3.4
+    # Together the two cues fit the limit, so only the sentence end that closes the first keeps
+    # them apart.
     lent = captions_timing.steady_short_cues(
-        [
-            cue(2.0, 2.6, "达是信得以实现的途径。"),
-            cue(2.75, 5.0, "雅，是有文采：在信和达之上，让文字得体而有美感。"),
-        ],
-        33,
+        [cue(2.0, 2.6, "达是信得以实现的途径。"), cue(2.75, 5.0, "以信为根，达而后雅。")], 33
     )
     # The next cue still starts on its first word: a brief cue only takes the quiet.
     assert lent[0]["end"] == 2.75
