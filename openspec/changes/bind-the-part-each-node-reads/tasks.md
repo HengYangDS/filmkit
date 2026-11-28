@@ -22,4 +22,4 @@ Every command named here is light and runs at nice 15, but where a task says hea
 
 ## 5. The words
 
-- [ ] 5.1 Add the release's entries under `Unreleased` in `CHANGELOG.md`, under `Changed`: an edit of anchor marks or of a chapter's title asks for no narration; a seed bound into one edition's cast and an edit of the picture leave every other narration ready; the graph tests read an unbuilt sample; and a film's first plan on this release calls `check`, `narrate` and `select` stale once, its next narration reusing every take. Done when the Markdown format check passes on the Changelog.
+- [x] 5.1 Add the release's entries under `Unreleased` in `CHANGELOG.md`, under `Changed`: an edit of anchor marks or of a chapter's title asks for no narration; a seed bound into one edition's cast and an edit of the picture leave every other narration ready; the graph tests read an unbuilt sample; and a film's first plan on this release calls `check`, `narrate` and `select` stale once, its next narration reusing every take. Done when the Markdown format check passes on the Changelog.
