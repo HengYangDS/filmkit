@@ -309,7 +309,7 @@ class NodeRun:
             self.before = previous(node.name, code)
             if len(node.ways) > 1:
                 run.settings["way"] = node.way(edition, way)
-            known = self.before.inputs if self.before else {}
+            known = records.held_over(self.before, records.engine({}))
             chosen = run.settings.get("way")
             self.inputs = stated(node.inputs(edition, chosen), known) if whole else {}
             self.carried = carried(node, edition, chosen, self.inputs, self.before)

@@ -46,12 +46,22 @@ A node SHALL bind a named part of a JSON source whose owner reads it through the
 
 ### Requirement: A record takes a digest over only for the same place
 
-A record SHALL take a file's or a part's digest from the record before it only where that record states the same place, a file whole or the same part of it, at the same size and time; elsewhere it SHALL hash what stands.
+A record SHALL take a digest from the record before it only where that record states the same place at the same size and time: a file whole, the same part of it, or a member of the same folder; and a part's digest only where the running engine, by its version and its `released.json`, wrote that record. Elsewhere it SHALL hash what stands.
 
 #### Scenario: A narration after a record of the whole script
 
 - **WHEN** a narration recorded by 0.36.0, which states the Chinese script whole, is followed by a narration under this release at the same size and time of the script, and then the anchor marks of a segment change and no word, thought or spoken text changes
 - **THEN** the second narration's record states the script's spoken part by the part's own digest, and the plan calls `narrate:zh` fresh and ready
+
+#### Scenario: A part after a record of another engine
+
+- **WHEN** a narration's record of one release states the script's spoken part, and the next narration runs under a release with another version or another `released.json`, at the same size and time of the script
+- **THEN** its record states the spoken part by a digest it takes anew, and still takes over the digests of the files and folders it states at the same place, size and time
+
+#### Scenario: A folder's member
+
+- **WHEN** a record states a folder and the next record states another folder with a member of the same name, size and time
+- **THEN** the member's digest is taken anew from its own bytes
 
 ### Requirement: A wait on the source check holds through what the node reads
 

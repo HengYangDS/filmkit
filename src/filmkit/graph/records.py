@@ -269,8 +269,9 @@ def part_state(part: Part, known: FileState | None = None) -> FileState:
 
 def held(known: FileState | Member, path: str, found: os.stat_result) -> bool:
     """Whether an earlier state's digest still holds for a place: it states the same place, a
-    folder's member by its name below the folder, at the size and time the place has. A record
-    that stated a file whole holds another digest than one of its parts, and the reverse."""
+    folder's member by its name below the same folder (`folder_state`), at the size and time the
+    place has. A record that stated a file whole holds another digest than one of its parts, and
+    the reverse."""
     same_place = isinstance(known, Member) or known.path == path
     return same_place and (known.size, known.mtime_ns) == (found.st_size, found.st_mtime_ns)
 
@@ -340,7 +341,8 @@ def members(folder: Folder) -> list[Path]:
 def folder_state(folder: Folder, known: FolderState | None = None) -> FolderState:
     """A folder as it stands: each member as `state` states it, and their digest, the SHA-256 of
     their sorted relative paths, sizes and digests, which no time enters."""
-    was = {member.path: member for member in (known.members if known else ())}
+    same = known is not None and known.path == below_root(folder.path)
+    was = {member.path: member for member in (known.members if same else ())}
     stated = []
     for path in members(folder):
         name = path.relative_to(folder.path).as_posix()
@@ -363,6 +365,23 @@ def stated(path: Path | Folder | Part, known: State | None = None) -> State:
     if isinstance(path, Part):
         return part_state(path, known if isinstance(known, FileState) else None)
     return state(path, known if isinstance(known, FileState) else None)
+
+
+def held_over(record: RunRecord | None, running: Engine) -> dict[str, State]:
+    """The input states of a node's last record whose digests may still hold, by name: each one
+    where the running engine, by its version and its `released.json`, wrote that record; else
+    each file's and each folder's. A part's digest is taken by the engine's reader of the part
+    (`parts`), which another engine may read otherwise; a file's and a folder's by their bytes
+    alone."""
+    if record is None:
+        return {}
+    wrote, now = record.engine, running
+    same = (wrote.version, wrote.released_sha256) == (now.version, now.released_sha256)
+    return {
+        name: state
+        for name, state in record.inputs.items()
+        if same or not isinstance(placed(state), Part)
+    }
 
 
 def engine(pins: dict[str, str]) -> Engine:

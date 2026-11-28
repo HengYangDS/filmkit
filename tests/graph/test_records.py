@@ -230,6 +230,36 @@ def test_a_digest_is_taken_from_a_record_only_where_it_states_the_same_place(roo
     assert records.compare("input", "script", stated, full=False).result == "touched"
 
 
+def test_a_part_s_digest_is_taken_over_only_from_a_record_of_the_running_engine(root):
+    # A part's digest is taken by the engine's reader of the part, which another engine may read
+    # otherwise; a file's and a folder's by their bytes alone. So a record of another version or
+    # another `released.json` lends no part its digest, and still lends a file and a folder
+    # theirs; another pin, a model's or an encoder's, reads no part.
+    record = run_record(root)
+    script = root / "content/zh/film-script.json"
+    spoken = records.part_state(records.Part(script, pronunciation.SPOKEN))
+    record = record.model_copy(update={"inputs": {**record.inputs, "spoken": spoken}})
+    assert set(records.held_over(record, record.engine)) == {"script", "stage", "spoken"}
+    for other in ({"version": "0.33.0"}, {"released_sha256": "1" * 64}):
+        held = records.held_over(record, record.engine.model_copy(update=other))
+        assert held == {"script": record.inputs["script"], "stage": record.inputs["stage"]}
+    pinned = record.engine.model_copy(update={"pins": {"ffmpeg": "9.1"}})
+    assert set(records.held_over(record, pinned)) == {"script", "stage", "spoken"}
+    assert records.held_over(None, record.engine) == {}
+
+
+def test_a_folder_member_takes_a_digest_over_only_from_a_record_of_the_same_folder(root, counted):
+    first = write(root / "a/x.wav", b"AAAA")
+    second = write(root / "b/x.wav", b"BBBB")
+    os.utime(second, ns=(first.stat().st_atime_ns, first.stat().st_mtime_ns))
+    known = records.folder_state(records.Folder(root / "a", "*.wav"))
+    found = records.folder_state(records.Folder(root / "b", "*.wav"), known)
+    assert found.members[0].sha256 == records.digest(second) != known.members[0].sha256
+    counted.clear()
+    assert records.folder_state(records.Folder(root / "a", "*.wav"), known) == known
+    assert counted == []
+
+
 def test_unchanged_files_are_not_hashed_and_a_touch_is_hashed_once(root, counted):
     record = run_record(root).model_copy(update={"outcome": "pass", "refusal": None})
     assert judged(record, counted).reasons == ()
