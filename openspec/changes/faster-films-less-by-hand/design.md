@@ -7,7 +7,7 @@ What a film's build does today, read in the engine at `v0.23.0` and measured on 
 - Composing is not the cost: 25.1 to 28.4 paints and 0.29 to 0.32 ms a frame, so the 90,000 frames of the DDWG film compose in 34.6 s in one process. Held frames are no lever either: 84 to 91 % of a film's frames are new pictures. [S5]
 - 6,206 of the engine's 31,903 lines of Python and JavaScript stand in the twenty modules of that capture path and its proofs. [S4]
 
-Spike N1 (18 November 2026, 01:37 to 02:18, the essentials film's English edition, whole film, as one host ticket of 730 s): `@napi-rs/canvas` 1.1.1 (MIT, a Skia canvas for Node with a prebuilt binary for Apple silicon, published 12 November 2026) drew the unchanged composition. [S2] [S7]
+Spike N1 (18 November 2026, the essentials film's English edition, whole film, as one host ticket of 730 s): `@napi-rs/canvas` 1.1.1 (MIT, a Skia canvas for Node with a prebuilt binary for Apple silicon, published 12 November 2026) drew the unchanged composition. [S2] [S7]
 
 | What                                     | Today                            | Native canvas, measured                                           |
 | ---------------------------------------- | -------------------------------- | ----------------------------------------------------------------- |
@@ -19,7 +19,7 @@ Spike N1 (18 November 2026, 01:37 to 02:18, the essentials film's English editio
 
 Text agreed with the released picture to under 0.1 px in place and 0.4 % in ink, with the canvas's text renderer set to `system`. Its default, `portable`, drew the same labels 11 to 13 % lighter. The three lowest frames, looked at, differ in the antialiasing of long horizontal edges and in nothing else.
 
-Spike N2 (18 November 2026, 06:39 to 06:54, two host tickets of 432 s and 471 s): three more whole editions, their compositions unchanged, each UHD captioned picture drawn in four spans and compared with the released picture at every frame. [S3]
+Spike N2 (18 November 2026, two host tickets of 432 s and 471 s): three more whole editions, their compositions unchanged, each UHD captioned picture drawn in four spans and compared with the released picture at every frame. [S3]
 
 | Edition                  | Frames | Drawn in | 1-minute load | Mean     | Lowest   | Frames under 48 dB | Under 45 dB |
 | ------------------------ | ------ | -------- | ------------- | -------- | -------- | ------------------ | ----------- |
@@ -125,13 +125,13 @@ Each decision states what it rests on, what was considered, why the option taken
 
 Read or measured on 18 November 2026 unless a date is given. Paths under `build/evidence/` are the canonical checkout's local evidence.
 
-- **[S1] The owner, first-hand in the films' session, 18 November 2026:** at about 01:10 CST asked for a better design, 「更快更好，更少手撸」, with breaking changes allowed, and at about 01:43 agreed to the direction; at about 07:58 asked that a decision name its sources (「来源出处」); at about 08:26 and 09:17 asked for the voice's systematic solution, 「系统性解决方案，而不是手工调」.
+- **[S1] The owner, 18 November 2026:** asked for a better design, faster and better with less written by hand, breaking changes allowed, and agreed to the direction; asked that a decision name its sources; asked for the voice's systematic solution rather than tuning by hand.
 - **[S14] Where the engine starts a browser:** at `v0.23.0`, `src/filmkit/picture/headless-browser.mjs` and its three importers, `picture/geometry-check.mjs`, `picture/whole-turns.mjs` and `delivery/player-check.mjs`, beside the renderer that `picture/rendering.py` starts.
-- **[S2] Spike N1:** `build/evidence/faster-films-less-by-hand/n1/report.md` with `render.mjs`, `ticket.sh`, `spans.sh`, `tickets.txt`, `timeline.txt`, `out/members.json`, `out/psnr-*.txt`, `out/hash-sys-*.txt`, `frames/` and the lock of the canvas package. Subject: `ddwg-essentials-film` at `v1.0.2`. One host ticket, 01:51:28 to 02:03:38, the 1-minute load from 6.7 to 35.8.
-- **[S3] Spike N2:** `build/evidence/faster-films-less-by-hand/n2/report.md` with `ticket.sh`, `spans.sh`, `tickets.txt`, `timeline.txt`, `out/psnr-*.txt`, `probe-*.txt`, `low/`. Subjects: `ddwg-essentials-film` at `v1.0.2`, `ethos-film` at `v2.0.1`, `ddwg-film` at `v1.3.1`. Two host tickets, 06:39:23 to 06:54:28, the 1-minute load from 3.4 to 16.4.
+- **[S2] Spike N1:** `build/evidence/faster-films-less-by-hand/n1/report.md` with `render.mjs`, `ticket.sh`, `spans.sh`, `tickets.txt`, `timeline.txt`, `out/members.json`, `out/psnr-*.txt`, `out/hash-sys-*.txt`, `frames/` and the lock of the canvas package. Subject: `ddwg-essentials-film` at `v1.0.2`. One host ticket of 730 s, the 1-minute load from 6.7 to 35.8.
+- **[S3] Spike N2:** `build/evidence/faster-films-less-by-hand/n2/report.md` with `ticket.sh`, `spans.sh`, `tickets.txt`, `timeline.txt`, `out/psnr-*.txt`, `probe-*.txt`, `low/`. Subjects: `ddwg-essentials-film` at `v1.0.2`, `ethos-film` at `v2.0.1`, `ddwg-film` at `v1.3.1`. Two host tickets of 432 s and 471 s, the 1-minute load from 3.4 to 16.4.
 - **[S4] Counts of code:** `build/evidence/faster-films-less-by-hand/figures/figures.py` with its output `figures.json` and `figures.txt`, run on `filmkit` at `v0.23.0` and the three films at the tags above; `kit-scripts.txt` beside them, with its command.
 - **[S5] What composing costs:** `build/evidence/faster-films-less-by-hand/unique-frames.mjs` and `unique-frames.txt`: each film's English timeline composed in one Node process.
-- **[S6] Today's render and derivation times:** the archived Change `2026-11-17-shorten-the-build`, `design.md`: Context (the film trial, the essentials film at 1.0.2) and decision 2 (bench5: 354.9 s with 8 workers, 17 November 2026, 13:47 to 14:13 CST, other processes using 3.1 to 3.7 cores).
+- **[S6] Today's render and derivation times:** the archived Change `2026-11-17-shorten-the-build`, `design.md`: Context (the film trial, the essentials film at 1.0.2) and decision 2 (bench5: 354.9 s with 8 workers, 17 November 2026, other processes using 3.1 to 3.7 cores).
 - **[S7] `@napi-rs/canvas`:** [its npm registry entry](https://registry.npmjs.org/@napi-rs/canvas) (latest 1.1.1, MIT) and [its README](https://github.com/Brooooooklyn/canvas) (the text renderers `portable` and `system`; the Skia badge reads `chrome/m157`).
 - **[S8] Remotion:** [License and pricing](https://www.remotion.dev/docs/license/pricing) ("For individuals and companies of up to 3 people.") and [Chrome Headless Shell](https://www.remotion.dev/docs/miscellaneous/chrome-headless-shell) ("Remotion downloads "Chrome Headless Shell" into your `node_modules` to render videos.").
 - **[S9] Motion Canvas:** [the npm registry entry of `@motion-canvas/core`](https://registry.npmjs.org/@motion-canvas/core) (latest 3.17.2, published 14 December 2024).
