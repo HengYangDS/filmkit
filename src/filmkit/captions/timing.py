@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -39,15 +40,25 @@ CAPTION_TIMING = (
 SENTENCE_END = re.compile(rf"[{re.escape(SENTENCE_ENDS)}][{re.escape(CLOSING_MARKS)}]*\s*$")
 # A cue that ends a line: at a sentence end or a semicolon, after any closing marks.
 _LINE_END = re.compile(rf"[{re.escape(LINE_ENDS)}][{re.escape(CLOSING_MARKS)}]*[ \t]*$")
-# A straight quote may open a quotation at the start of the text or after a space, an opening
-# bracket or a dash, a single one also after an opening double quote, where an ellipsis or a
-# character follows it that is no space, no mark that ends a phrase and no closing mark other than
-# a straight quote; a single one may close one after any other character than a space, where no
-# word follows it. Two digits and an s after a single quote make it a decade's apostrophe.
+# A straight quote may open a quotation at the start of the text or after a space or a mark that
+# leads into one (an opening bracket or mark or a dash, `filmkit.languages`), where an ellipsis
+# or a character follows it that is no space, no mark that ends a phrase and no closing mark other
+# than a straight quote, nor, after a dash, a dash (the marks that Unicode counts as dashes); a
+# single one may close one after any other character than a space, where no word follows it. Two
+# digits and an s after a single quote make it a decade's apostrophe.
+_LEADS = languages.characters("quotation-leads")
+_DASH = "[" + re.escape("".join(m for m in _LEADS if unicodedata.category(m) == "Pd")) + "]"
 _UNOPENED = re.escape("".join(sorted(PHRASE_END_MARKS | (set(CLOSING_MARKS) - set("\"'")))))
 _OPENS = rf"(?=\.\.\.|[^\s{_UNOPENED}])"
-_OPENING_QUOTE = re.compile(r'(?:^|(?<=[\s(\[{\u2013\u2014]))"' + _OPENS)
-_OPENING_SINGLE = re.compile(r"(?:^|(?<=[\s(\[{\u2013\u2014\u201c]))'" + _OPENS)
+
+
+def _opening(quote: str) -> re.Pattern[str]:
+    """A straight quote that may open a quotation, unless it stands between two dashes."""
+    after = rf"(?:^|(?<=[\s{languages.pattern('quotation-leads')}]))"
+    return re.compile(rf"{after}{quote}(?!(?<={_DASH}{quote}){_DASH}){_OPENS}")
+
+
+_OPENING_QUOTE, _OPENING_SINGLE = _opening('"'), _opening("'")
 _CLOSING_SINGLE = re.compile(r"(?<=\S)'(?!\w)")
 _DECADE = re.compile(r"\d\ds\b")
 # A cue shown for less than this is brief.
@@ -71,9 +82,10 @@ def typeset(text: str) -> str:
     quotation, also inside a double one, and as a right one elsewhere, where it closes a
     quotation or is an apostrophe. Two single quotes around one character, as in rock 'n' roll,
     are apostrophes; past them, a single quote that may open one opens it only where the next
-    single quote after it that may open or close one closes, and no decade follows it, so a
-    leading elision, as in 'tis or the '90s, is an apostrophe. Each mark becomes one character,
-    so every cue keeps its offsets in the copy.
+    single quote after it that may open or close one closes, and no decade follows it: a leading
+    elision, as in 'tis or the '90s, is an apostrophe where the next such quote opens or none
+    follows, and 'tis the students' is set as a quotation. Each mark becomes one character, so
+    every cue keeps its offsets in the copy.
     """
     copy = _OPENING_QUOTE.sub("\u201c", text).replace('"', "\u201d")
     opens = {m.start() for m in _OPENING_SINGLE.finditer(copy) if not _DECADE.match(copy, m.end())}

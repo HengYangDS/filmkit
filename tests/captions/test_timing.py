@@ -338,11 +338,20 @@ def test_only_english_cues_are_held_to_the_reading_rate():
         ("'tis the season for 'notes'", "’tis the season for ‘notes’"),
         ("'tis rock 'n' roll from the '90s", "’tis rock ’n’ roll from the ’90s"),
         ("'I was—' he began; \"Wait—\" she said", "‘I was—’ he began; “Wait—” she said"),
+        # Where a quotation closes after it first, a leading elision opens that quotation.
+        ("'tis the students'", "‘tis the students’"),
         # A quotation opens on a symbol or an ellipsis, and around a pair of elisions.
         ('"$5 a month," it said', "“$5 a month,” it said"),
         ('"...and so on," she said', "“...and so on,” she said"),
         ("'...and so on,' she said", "‘...and so on,’ she said"),
         ("'rock 'n' roll'", "‘rock ’n’ roll’"),
+        # A quote that ends on a dash closes before a dash too, and a quotation opens after a
+        # full-width opening mark as after a Latin bracket, each a mark of the engine's data file
+        # (findings 2 and 3 of the second review of 29 November 2026).
+        ('"I was—"—and then she stopped', "“I was—”—and then she stopped"),
+        ("'I was—'—and then", "‘I was—’—and then"),
+        ('（"你好"）', "（“你好”）"),
+        ("[\"Done\"] or {'kept'}", "[“Done”] or {‘kept’}"),
     ],
 )
 def test_the_display_copy_sets_typographic_quotes(text, display):

@@ -120,6 +120,10 @@
       "purpose": "marks that close a quotation",
       "characters": "”’」』"
     },
+    "quotation-leads": {
+      "purpose": "opening brackets, line-opening marks and dashes, after which a straight quotation mark may open a quotation",
+      "characters": "([{（「『“《【–—"
+    },
     "question-marks": {
       "purpose": "marks that end a question",
       "characters": "？?"
