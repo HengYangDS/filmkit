@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import math
 import re
-import unicodedata
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -23,6 +22,7 @@ from filmkit.captions import CaptionError
 from filmkit.captions.phrasing import segment_caption_phrases
 from filmkit.narration.spoken_units import (
     CLOSING_MARKS,
+    CLOSING_QUOTES,
     LINE_ENDS,
     PHRASE_END_MARKS,
     SENTENCE_ENDS,
@@ -40,22 +40,24 @@ CAPTION_TIMING = (
 SENTENCE_END = re.compile(rf"[{re.escape(SENTENCE_ENDS)}][{re.escape(CLOSING_MARKS)}]*\s*$")
 # A cue that ends a line: at a sentence end or a semicolon, after any closing marks.
 _LINE_END = re.compile(rf"[{re.escape(LINE_ENDS)}][{re.escape(CLOSING_MARKS)}]*[ \t]*$")
-# A straight quote may open a quotation at the start of the text or after a space or a mark that
-# leads into one (an opening bracket or mark or a dash, `filmkit.languages`), where an ellipsis
-# or a character follows it that is no space, no mark that ends a phrase and no closing mark other
-# than a straight quote, nor, after a dash, a dash (the marks that Unicode counts as dashes); a
-# single one may close one after any other character than a space, where no word follows it. Two
-# digits and an s after a single quote make it a decade's apostrophe.
-_LEADS = languages.characters("quotation-leads")
-_DASH = "[" + re.escape("".join(m for m in _LEADS if unicodedata.category(m) == "Pd")) + "]"
-_UNOPENED = re.escape("".join(sorted(PHRASE_END_MARKS | (set(CLOSING_MARKS) - set("\"'")))))
-_OPENS = rf"(?=\.\.\.|[^\s{_UNOPENED}])"
+# A straight quote may open a quotation at the start of the text or after a space or an opening
+# mark, where an ellipsis or a character follows it that is no space, no mark that ends a phrase
+# and no closing mark other than a straight quote, and after a dash, where a letter, a digit, an
+# opening mark or a straight quote follows it; a single one may close one after any other
+# character than a space, where no word follows it. Two digits and an s after a single quote make
+# it a decade's apostrophe. Each class of marks is the engine's (`filmkit.languages`).
+_LEADS = languages.pattern("quotation-leads")
+_DASHES = languages.pattern("dashes")
+_CLOSERS = set(CLOSING_MARKS + CLOSING_QUOTES + languages.characters("line-closing")) - set("\"'")
+_UNOPENED = re.escape("".join(sorted(PHRASE_END_MARKS | _CLOSERS)))
+_OPENS = rf"(?=\.\.\.|\u2026|[^\s{_UNOPENED}])"
 
 
 def _opening(quote: str) -> re.Pattern[str]:
-    """A straight quote that may open a quotation, unless it stands between two dashes."""
-    after = rf"(?:^|(?<=[\s{languages.pattern('quotation-leads')}]))"
-    return re.compile(rf"{after}{quote}(?!(?<={_DASH}{quote}){_DASH}){_OPENS}")
+    """A straight quote that may open a quotation."""
+    return re.compile(
+        rf"(?:^|(?<=[\s{_LEADS}])){quote}{_OPENS}|(?<=[{_DASHES}]){quote}(?=[\w{_LEADS}\"'])"
+    )
 
 
 _OPENING_QUOTE, _OPENING_SINGLE = _opening('"'), _opening("'")

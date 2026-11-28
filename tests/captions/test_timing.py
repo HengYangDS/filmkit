@@ -343,6 +343,7 @@ def test_only_english_cues_are_held_to_the_reading_rate():
         # A quotation opens on a symbol or an ellipsis, and around a pair of elisions.
         ('"$5 a month," it said', "“$5 a month,” it said"),
         ('"...and so on," she said', "“...and so on,” she said"),
+        ('"…and so on," she said', "“…and so on,” she said"),
         ("'...and so on,' she said", "‘...and so on,’ she said"),
         ("'rock 'n' roll'", "‘rock ’n’ roll’"),
         # A quote that ends on a dash closes before a dash too, and a quotation opens after a
@@ -352,6 +353,15 @@ def test_only_english_cues_are_held_to_the_reading_rate():
         ("'I was—'—and then", "‘I was—’—and then"),
         ('（"你好"）', "（“你好”）"),
         ("[\"Done\"] or {'kept'}", "[“Done”] or {‘kept’}"),
+        # After a dash a quote opens only before a letter, a digit or an opening mark, and none
+        # opens before a closing mark, a full-width one among them (finding 1 of the check of
+        # the answers, 29 November 2026).
+        ('"I was—"*', "“I was—”*"),
+        ('"Stop—"→', "“Stop—”→"),
+        ('"等等——"……他说', "“等等——”……他说"),
+        ('「"等等——"」【"等等——"】《"等等——"》', "「“等等——”」【“等等——”】《“等等——”》"),
+        ("'I was—'…and then", "‘I was—’…and then"),
+        ('（"）《"》【"】', "（”）《”》【”】"),
     ],
 )
 def test_the_display_copy_sets_typographic_quotes(text, display):

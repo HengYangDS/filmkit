@@ -80,3 +80,10 @@ test("the wide class is its three classes, named once", () => {
   const three = ["han", "cjk-punctuation", "full-width"].map(characterClass).join("");
   assert.equal(characterClass("wide"), three);
 });
+
+test("the quotation leads are the Latin opening brackets and the line-opening marks, named once", () => {
+  const both = ["latin-opening", "line-opening"].map(characterClass).join("");
+  assert.equal(characterClass("quotation-leads"), both);
+  for (const mark of `${CLASSES["line-opening"].characters}([{`)
+    assert.ok(classTest("quotation-leads")(mark), mark);
+});

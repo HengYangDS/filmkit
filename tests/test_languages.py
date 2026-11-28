@@ -155,24 +155,22 @@ def test_a_folder_whose_language_reads_a_script_in_an_undeclared_one_is_refused(
 
 def edges() -> list[tuple[str, str]]:
     """Each class with the characters at the edges of its members: each range's first and last
-    point and the points just outside it, and each listed character with the point after it."""
-    probes = []
-    for name, entry in {**languages.classes()["scripts"], **languages.classes()["marks"]}.items():
+    point and the points just outside it, and each listed character with the point after it; a
+    class of other classes with the edges of theirs, so both runtimes compose it alike."""
+    classes = {**languages.classes()["scripts"], **languages.classes()["marks"]}
+
+    def probes(entry: dict) -> list[str]:
         if "of" in entry:
-            # A class of other classes holds their edges, which theirs probe.
-            continue
-        if "ranges" in entry:
-            for span in entry["ranges"]:
-                first, last = (int(point, 16) for point in span.split("-"))
-                points = (first - 1, first, last, last + 1)
-                probes += [
-                    (name, chr(p))
-                    for p in points
-                    if 0 <= p <= 0x10FFFF and not 0xD800 <= p <= 0xDFFF
-                ]
-        else:
-            probes += [(name, ch) for c in entry["characters"] for ch in (c, chr(ord(c) + 1))]
-    return probes
+            return [ch for name in entry["of"] for ch in probes(classes[name])]
+        if "characters" in entry:
+            return [ch for c in entry["characters"] for ch in (c, chr(ord(c) + 1))]
+        points = []
+        for span in entry["ranges"]:
+            first, last = (int(point, 16) for point in span.split("-"))
+            points += (first - 1, first, last, last + 1)
+        return [chr(p) for p in points if 0 <= p <= 0x10FFFF and not 0xD800 <= p <= 0xDFFF]
+
+    return [(name, ch) for name, entry in classes.items() for ch in probes(entry)]
 
 
 def test_each_class_holds_the_first_and_last_point_of_each_range():
@@ -244,4 +242,13 @@ def test_the_wide_class_is_its_three_classes_named_once():
     # Han characters and CJK or full-width marks, which the register joins and the canvas sets
     # a full size wide, are one class by that purpose (`scripts.json`, read in both runtimes).
     assert languages.pattern("wide") == languages.pattern("han", "cjk-punctuation", "full-width")
+
+
+def test_the_quotation_leads_compose_the_opening_marks_named_once():
+    # The marks after which a straight quote opens a quotation are the Latin opening brackets and
+    # the line-opening marks, composed, so a mark that line-opening gains reaches the quote rule.
+    both = languages.pattern("latin-opening", "line-opening")
+    assert languages.pattern("quotation-leads") == both
+    leads = languages.compiled("quotation-leads")
+    assert all(leads.fullmatch(mark) for mark in languages.characters("line-opening") + "([{")
     assert languages.compiled("wide").fullmatch("。") and not languages.compiled("wide").match("a")

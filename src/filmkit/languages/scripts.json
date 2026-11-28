@@ -96,6 +96,10 @@
       "purpose": "marks that open what follows them, which a line may not end on",
       "characters": "（「『“《【"
     },
+    "latin-opening": {
+      "purpose": "Latin brackets that open what follows them",
+      "characters": "([{"
+    },
     "sentence-ends": {
       "purpose": "marks that end a sentence",
       "characters": "。！？.!?"
@@ -121,8 +125,12 @@
       "characters": "”’」』"
     },
     "quotation-leads": {
-      "purpose": "opening brackets, line-opening marks and dashes, after which a straight quotation mark may open a quotation",
-      "characters": "([{（「『“《【–—"
+      "purpose": "opening brackets and line-opening marks, after which a straight quotation mark may open a quotation",
+      "of": ["latin-opening", "line-opening"]
+    },
+    "dashes": {
+      "purpose": "dashes, after which a straight quotation mark opens a quotation only before a letter, a digit or an opening mark",
+      "characters": "–—"
     },
     "question-marks": {
       "purpose": "marks that end a question",
