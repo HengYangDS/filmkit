@@ -20,7 +20,7 @@ Every test run named here is light and runs at nice 15 under the host rules, one
 ## 4. The texts
 
 - [x] 4.1 List every place the engine derives and the languages it holds on the layout page, and state an edition in each declared language in `AGENTS.md`, the package's description, `film.py`, `concepts.py` and the Purposes of `review-rounds` and `spoken-readings` (decision 9). Done when the Markdown check, the prose gate and `openspec validate answer-the-0-35-findings --strict` pass.
-- [ ] 4.2 Record the Change in the Changelog's `Unreleased` section, each fix that changes a film's bytes under `Changed`, with what a film does to adopt it. Done when the Markdown check passes.
+- [x] 4.2 Record the Change in the Changelog's `Unreleased` section, each fix that changes a film's bytes under `Changed`, with what a film does to adopt it. Done when the Markdown check passes.
 
 ## 5. Acceptance
 
