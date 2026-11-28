@@ -450,6 +450,22 @@ def reads_anew(s: Standing, reasons: list[Reason], path: str) -> bool:
     return any(r.path is not None and nodes.overlaps(resolved(r.path), changed) for r in reasons)
 
 
+def judged_alone(stand: dict[str, Standing], gate: str, said: list[Reason]) -> bool:
+    """Whether a film-wide gate is stale by a changed input at which no other node binds a place:
+    one that the gate alone judges, as the source check alone judges the film's npm and Python
+    manifests and locks, which the narration and the renders run on."""
+    changed = [resolved(reason.path) for reason in said if reason.kind == "input" and reason.path]
+    if not changed:
+        return False
+    places = [
+        records.file_of(place).resolve()
+        for key, other in stand.items()
+        if key != gate
+        for place in other.node.inputs(other.edition, other.way).values()
+    ]
+    return any(not any(nodes.overlaps(place, path) for place in places) for path in changed)
+
+
 def holds(
     table: nodes.Table,
     gate: str,
@@ -457,20 +473,22 @@ def holds(
     said: list[Reason],
     s: Standing,
     reasons: list[Reason],
+    alone: bool,
 ) -> bool:
     """Whether a gate in a state, stale for the reasons `said`, holds a node that waits for it
     (design decision 3 of bind-the-part-each-node-reads). A fresh gate holds no node, and a gate of
     an edition that is not fresh holds every node that waits for it. The film-wide gate holds a
     node while a reason of its own is no changed input, as a refusal, a missing record or another
-    engine is not, since which question that bears on is its verdict's to say; and otherwise while
-    the node reads anew an input it is stale by (`reads_anew`), so an edit of the picture holds the
-    picture's gates and renders and leaves the narration ready."""
+    engine is not, since which question that bears on is its verdict's to say; while it is stale
+    by an input that it alone judges (`alone`, `judged_alone`); and otherwise while the node reads
+    anew an input it is stale by (`reads_anew`), so an edit of the picture holds the picture's
+    gates and renders and leaves the narration ready."""
     if state == FRESH:
         return False
     if table.nodes[nodes.split(gate)[0]].per != nodes.FILM:
         return True
     changed = [reason.path for reason in said if reason.kind == "input" and reason.path]
-    if not said or len(changed) < len(said):
+    if not said or len(changed) < len(said) or alone:
         return True
     return any(reads_anew(s, reasons, path) for path in changed)
 
@@ -497,11 +515,14 @@ def judge_all(table: nodes.Table, keys: set[str], full: bool) -> list[Entry]:
     settled = settle(bound(table, stand), full)
     states: dict[str, str] = {}
     said: dict[str, list[Reason]] = {}
+    alone: dict[str, bool] = {}
     engines = {name: records.engine(runs.pins(node)) for name, node in table.nodes.items()}
     entries, held = [], {}
     for key in (k for k in table.order if k in keys):
         s = stand[key]
         reasons = said[key] = judged(s, settled, key, engines[s.node.name], full)
+        if s.node.per == nodes.FILM and reasons:
+            alone[key] = judged_alone(stand, key, reasons)
         upstream = table.upstream(key)
         behind = any(states[up] in (STALE, BEHIND) for up in table.edges[key])
         # The gates that hold the node: its own that hold it (`holds`), and those holding a node
@@ -509,7 +530,7 @@ def judge_all(table: nodes.Table, keys: set[str], full: bool) -> list[Entry]:
         own = {
             g: states[g]
             for g in sorted(table.waits.get(key, ()))
-            if holds(table, g, states[g], said[g], s, reasons)
+            if holds(table, g, states[g], said[g], s, reasons, alone.get(g, False))
         }
         held[key] = dict(own)
         for up in table.edges[key]:

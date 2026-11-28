@@ -376,6 +376,20 @@ def test_the_source_check_holds_through_what_each_node_reads(stating):
     assert (found["narrate:en"].state, found["narrate:en"].ready) == ("fresh", True)
 
 
+@pytest.mark.parametrize("pin", ["package.json", "package-lock.json", "pyproject.toml", "uv.lock"])
+def test_a_check_input_no_other_node_binds_holds_every_node_that_waits_for_it(stating, pin):
+    # The film's npm and Python manifests and locks: the check alone judges them, so a change of
+    # one holds every heavy and GPU node until the check has judged it again.
+    table, said = stating
+    said["check"] = [plan.Reason("input", f"input {pin} changed: {pin}", pin)]
+    found = entries(table)
+    keys = ("narrate:zh", "narrate:en", "check-picture:zh", "render-picture:en", "package-film:zh")
+    for key in keys:
+        entry = found[key]
+        stands = (entry.state, entry.held.get("check"), entry.ready)
+        assert stands == ("waiting", "stale", False), key
+
+
 def test_a_source_check_that_refused_holds_every_node_that_waits_for_it(stating):
     table, said = stating
     said["check"] = [plan.Reason("record", "its run ended with the outcome refuse"), PICTURE]
