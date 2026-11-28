@@ -33,7 +33,7 @@ depends = ["check:dependencies"]
 run = [
   "npm test",
   "npm run format:markdown:check",
-  "uv run --python 3.12 --frozen --offline --group dev python -m pytest -q tests",
+  "uv run --python 3.12 --frozen --offline --group dev python -m pytest -q -c .config/checks/pytest/pytest.toml --rootdir=. tests",
 ]
 
 [tasks.fix]

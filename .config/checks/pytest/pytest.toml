@@ -1,0 +1,8 @@
+# How the engine's Python suite runs wherever it is checked: the whole check (`mise run check`)
+# and ETHOS's behaviour gate both read this file. Two workers on every host, a fixed count, the
+# measure by which host admission places a run; each file's tests in one worker, in their order;
+# every warning an error; pytest's cache in the repository's tool cache.
+[pytest]
+addopts = ["--numprocesses=2", "--dist=loadfile"]
+cache_dir = "build/runtime/tool-cache/pytest"
+filterwarnings = ["error"]
