@@ -2,7 +2,7 @@
 
 ### Requirement: The display copy sets typographic quotation marks
 
-The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set a straight quote as a left one at the start or after a space or opening mark before a word, symbol, dash, opening mark or ellipsis, or after a dash before a letter, digit or opening mark, a single one only if its close precedes another opening, not around one character nor before a decade; else a right one, changing no other character.
+The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set a straight quote as a left one at the start or after a space or opening mark before a word, symbol, dash, opening mark or ellipsis, or after a dash before a letter, digit, opening mark or straight quote; a single one only if it closes before another opens, not around one character or before a decade; else a right one, all else unchanged.
 
 #### Scenario: A quoted sentence in English
 

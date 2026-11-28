@@ -129,7 +129,7 @@
       "of": ["latin-opening", "line-opening"]
     },
     "dashes": {
-      "purpose": "dashes, after which a straight quotation mark opens a quotation only before a letter, a digit or an opening mark",
+      "purpose": "dashes, after which a straight quotation mark opens a quotation only before a letter, a digit, an opening mark or a straight quotation mark",
       "characters": "–—"
     },
     "question-marks": {
