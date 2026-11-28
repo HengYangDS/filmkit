@@ -4,6 +4,10 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- The sample film and the engine's register standard cite the shared rules' one definition of 信、达、雅 (section 「信、达、雅与外部状态核验」) instead of wording the three their own way (OpenSpec Change `cite-one-definition`). Each of the sample's review levels asks, word for word, the first sentence of its item of the definition's English text; what the levels asked of the sample stands in its dimensions (`narration_and_language`, under 达, gains first hearing and idiomatic editions; `language_quality`, under 雅, keeps the formal register), and its prompt judges each sentence by what each level asks and by the dimensions it holds. The standard's order opens with the definition's precedence, each of 信, 达 and 雅 quotes its first sentence before the film's application, and the rules' heading names the formal register: rows S1 to S5 of a sheet put to the films' owner on 28 November 2026, whose recommendation he told the engine's maintainer to carry out, which the maintainer read as approval of all five rows as put. The rules R1 to R6 keep their bytes, so every film's `{register}` stays the same. The comment on the levels' order and five tests hold no reading of their own. No behaviour of the engine changes, and no film's output changes. A film that adopts this release changes nothing; its own levels and prompt take the definition with its December edition.
+
 ## [0.36.0] - 2026-11-28
 
 ### Changed
