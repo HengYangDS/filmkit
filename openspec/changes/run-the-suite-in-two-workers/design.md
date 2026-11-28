@@ -96,25 +96,25 @@ owner's (item C-1 of the maintainer's record of the owner's words, `build/eviden
    joins: once a release that carries #1388 is 24 hours old, `--dist=loadgroup` in the carrier and
    one group mark in `tests/graph/conftest.py`.
 7. **Shared state, and why each is safe in two workers.**
-   - _Temporary folders._ Each worker has its own base temporary folder (`popen-gw0`,
+   - **Temporary folders.** Each worker has its own base temporary folder (`popen-gw0`,
      `popen-gw1` below the run's), so every `tmp_path` and `tmp_path_factory` fixture is one
      worker's: the process scenarios, the film copies, the delivery destinations, and the run-wide
      fixtures `built` (`tests/graph/conftest.py`) and `films` (`tests/delivery/`).
-   - _The sample film's tool cache._ `filmkit.tools.stage_tools` copies the engine's Node tools
+   - **The sample film's tool cache.** `filmkit.tools.stage_tools` copies the engine's Node tools
      below `examples/sample-film/build/runtime/tool-cache/`, replacing each changed file whole, so
      two workers that stage at once write the same bytes and a reader meets one whole file; among
      the tests, `tests/narration/test_anchors.py` stages it.
-   - _Text measurements_ written by `repository.write_text`: a partial file named by the process,
+   - **Text measurements** written by `repository.write_text`: a partial file named by the process,
      then a rename, which is whole for either writer.
-   - _Process state._ Environment variables (through `monkeypatch`), the current folder, signal
+   - **Process state.** Environment variables (through `monkeypatch`), the current folder, signal
      handlers and the `processes` fixture's `SIGALRM` deadline belong to one worker's process, and
      pytest-xdist runs every test in the worker's main thread, where Python delivers signals.
-   - _Processes looked up by name_ are looked up by the test's own temporary folder.
-   - _The network._ No test listens on a port, and the suite's guard refuses a connection beyond
+   - **Processes looked up by name** are looked up by the test's own temporary folder.
+   - **The network.** No test listens on a port, and the suite's guard refuses a connection beyond
      the host.
-   - _Host probes_ run at each import of `tests/conftest.py`, in the controller and in each
+   - **Host probes** run at each import of `tests/conftest.py`, in the controller and in each
      worker, three times a run; each probe that starts a child process took about 0.05 s.
-   - _Run-wide fixtures_ are built once in each worker that takes them: `built`, 12.3 s in 0.35.0's
+   - **Run-wide fixtures** are built once in each worker that takes them: `built`, 12.3 s in 0.35.0's
      whole check, and `films`, at most 0.16 s there.
 8. **The waits of `tests/test_ending.py`, one by one.** A wait that places one event before another
    rests on the test's own signal: the child or the tool holds its end until the test writes a file
