@@ -2,7 +2,7 @@ Every command named here is light and runs at nice 15, but where a task says hea
 
 ## 1. The base
 
-- [ ] 1.1 Read again at the base `ee03ad7` (0.36.0) every site the draft cites, with the fields of a script that the narration's, the convergence's and the selection's readers read and the fields of a cast that the loader reads. Done when the design's Context names each site as found at the base and what moved since `5462d65`, and each part with its fields and its readers.
+- [x] 1.1 Read again at the base `ee03ad7` (0.36.0) every site the draft cites, with the fields of a script that the narration's, the convergence's and the selection's readers read and the fields of a cast that the loader reads. Done when the design's Context names each site as found at the base and what moved since `5462d65`, and each part with its fields and its readers. The commits were carried onto the lane `work/20261128-cite-one-definition` at `bed9c63`, after `cite-one-definition`, whose files and this Change's meet only in `CHANGELOG.md`.
 
 ## 2. The part
 
