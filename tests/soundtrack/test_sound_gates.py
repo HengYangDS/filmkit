@@ -1,6 +1,7 @@
 """The sound gate: the lines a soundtrack must hold before the picture follows it."""
 
 import json
+import tracemalloc
 import wave
 
 import numpy as np
@@ -213,7 +214,41 @@ def test_a_sentence_whose_voice_begins_after_its_first_word_is_refused(tmp_path)
     assert missing == {"thought": "05.1", "word": "Two", "start": 0.5, "onset": None}
     assert sound_gates.onset_findings({"sentences": 2, "late": [missing]}) == [
         "thought 05.1 begins a sentence at 'Two' (0.5 s), and no voice is heard within that word"
+        " or within 0.15 s of its start"
     ]
+
+
+def test_a_short_first_word_is_judged_by_the_bound_past_its_end(tmp_path):
+    # Review finding 3: 'Two' is aligned 0.04 s long and its voice begins 0.06 s after its start,
+    # within 0.15 s: the measure seeks the voice to the bound, past the word's aligned end.
+    words = [
+        {"text": "One", "start": 0.0, "end": 0.3},
+        {"text": "Two", "start": 0.5, "end": 0.54},
+        {"text": "three", "start": 0.54, "end": 1.4},
+    ]
+    text = "One. Two three."
+    timeline = {
+        "segments": [{"id": "05", "text": text, "utterance_groups": [text], "words": words}]
+    }
+    short = soundtrack(tmp_path / "short.wav", [(0.0, 0.3), (0.56, 1.4)], 1.5)
+    assert sound_gates.sentence_onsets(short, timeline, LEVEL)["late"] == []
+
+
+def test_the_onset_measure_reads_each_sentence_s_window_alone(tmp_path):
+    # Review finding 4: the measure reads the soundtrack only where a sentence begins, so its
+    # peak memory stays below the soundtrack's own samples (here 1.92 MB, 120 s at 8 kHz).
+    words = [{"text": "One", "start": 60.0, "end": 60.3}]
+    timeline = {
+        "segments": [{"id": "05", "text": "One.", "utterance_groups": ["One."], "words": words}]
+    }
+    long = soundtrack(tmp_path / "long.wav", [(60.0, 60.3)], 120.0)
+    tracemalloc.start()
+    try:
+        assert sound_gates.sentence_onsets(long, timeline, LEVEL)["late"] == []
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 120 * 8000 * 2 / 4
 
 
 def test_a_late_sentence_is_recorded_and_refused_by_the_check(measured):

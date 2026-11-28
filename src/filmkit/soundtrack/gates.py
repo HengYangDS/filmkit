@@ -23,7 +23,10 @@ between thoughts, stays with the review's measurement.
 from __future__ import annotations
 
 import json
+import wave
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 import filmkit.narration.hearings as hearings
 import filmkit.narration.spoken_units as spoken_units
@@ -35,7 +38,6 @@ import filmkit.soundtrack.quiet as quiet
 from filmkit.captions.timing import captions_above_rate, reading_rate
 from filmkit.film import FILM
 from filmkit.graph import target
-from filmkit.review.support import wav_frames
 from filmkit.soundtrack.assembly import AssemblyError
 
 if TYPE_CHECKING:
@@ -194,36 +196,44 @@ def sentence_onsets(soundtrack: Path, timeline: dict, assembly: dict) -> dict:
     """Where each sentence's voice begins on the soundtrack against its first word's aligned
     start (`sentence_starts`): the first 10 ms from that start heard above the heard-quiet level
     on the takes' scale, the assembly's program gain taken out (`quiet.heard_before`), sought to
-    the word's end. Returns the sentences counted and each one whose voice begins more than
-    `ONSET_SECONDS` after the start, or is not heard within the word, with both times; a
-    timeline of no sentence reads no soundtrack."""
+    the later of the word's end and `ONSET_SECONDS` after its start, so a short word is judged by
+    the bound alone. Only that window of the soundtrack is read for each sentence. Returns the
+    sentences counted and each one whose voice begins more than `ONSET_SECONDS` after the start,
+    or is not heard within the window, with both times; a timeline of no sentence reads no
+    soundtrack."""
     starts = [start for segment in timeline["segments"] for start in sentence_starts(segment)]
     if not starts:
         return {"sentences": 0, "late": []}
-    pcm, rate = wav_frames(soundtrack)
-    scaled = pcm * 10 ** (-assembly["program_level"]["gain_db"] / 20)
-    frame, late = round(quiet.FRAME_SECONDS * rate), []
-    for thought, word in starts:
-        first, last = round(word["start"] * rate), round(word["end"] * rate)
-        frames = range(first, max(first, last - frame) + 1, frame)
-        onset = next((at for at in frames if quiet.heard_before(scaled, at + frame, rate)), None)
-        if onset is not None and onset - first <= ONSET_SECONDS * rate:
-            continue
-        heard = None if onset is None else round(onset / rate, 3)
-        start = round(word["start"], 3)
-        late.append({"thought": thought, "word": word["text"], "start": start, "onset": heard})
+    gain, late = 10 ** (-assembly["program_level"]["gain_db"] / 20), []
+    with wave.open(str(soundtrack)) as audio:
+        rate, channels, length = audio.getframerate(), audio.getnchannels(), audio.getnframes()
+        frame, bound = round(quiet.FRAME_SECONDS * rate), round(ONSET_SECONDS * rate)
+        for thought, word in starts:
+            first = min(round(word["start"] * rate), length)
+            audio.setpos(first)
+            span = max(round(word["end"] * rate) - first, bound + frame)
+            pcm = np.frombuffer(audio.readframes(span), dtype="<i2").reshape(-1, channels)
+            window, ends = pcm * gain, range(frame, len(pcm) + 1, frame)
+            heard = (end - frame for end in ends if quiet.heard_before(window, end, rate))
+            onset = next(heard, None)
+            if onset is not None and onset <= bound:
+                continue
+            at = None if onset is None else round((first + onset) / rate, 3)
+            start = round(word["start"], 3)
+            late.append({"thought": thought, "word": word["text"], "start": start, "onset": at})
     return {"sentences": len(starts), "late": late}
 
 
 def onset_findings(measured: dict) -> list[str]:
     """Each sentence whose voice begins after its first word by more than `ONSET_SECONDS`, or
-    is not heard within it."""
+    is not heard within that word or that bound."""
     found = []
     for late in measured["late"]:
         word = f"{late['word']!r} ({late['start']} s)"
         begins = f"thought {late['thought']} begins a sentence at {word}"
         if late["onset"] is None:
-            found.append(f"{begins}, and no voice is heard within that word")
+            heard = f"no voice is heard within that word or within {ONSET_SECONDS} s of its start"
+            found.append(f"{begins}, and {heard}")
             continue
         after = round(late["onset"] - late["start"], 2)
         found.append(
