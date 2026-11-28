@@ -13,7 +13,7 @@ Every task leaves the engine's whole suite passing on its commit. The whole suit
 
 - [x] 3.1 Add `.config/checks/pytest/pytest.toml` with two workers, `--dist=loadfile`, `cache_dir = "build/runtime/tool-cache/pytest"` and `filterwarnings = ["error"]`, and pass it in the check task's pytest line of `.config/mise/config.toml` with `-c` and `--rootdir=.` (design decisions 1 to 3). Done when ETHOS's `config-quality` gate passes; a test that raises a warning fails in a worker under the file; `tests/test_child_processes.py` and `tests/test_ending.py` give the same executed lines and branches in two workers as in one process; and the behaviour gate's argv over `tests/test_host_probes.py` and `tests/narration/test_cmudict.py` writes a report log, a JUnit report and a coverage report that ETHOS's readers accept. Done on 29 November 2026 (`build/evidence/run-the-suite-in-two-workers/runs.md`, task 3.1).
 - [x] 3.2 Say in `CONTRIBUTING.md`, under "Verify a change", that the check runs the Python suite in two workers as `.config/checks/pytest/pytest.toml` declares for the check and the proof alike. Done when the Markdown check and the prose gate pass on it. Done on 29 November 2026.
-- [ ] 3.3 Record the Change under `Unreleased`, `Changed` in `CHANGELOG.md`, on the lane's head when the entry is written. Done when the Markdown check and the prose gate pass on `CHANGELOG.md`.
+- [x] 3.3 Record the Change under `Unreleased`, `Changed` in `CHANGELOG.md`, on the lane's head when the entry is written. Done when the Markdown check and the prose gate pass on `CHANGELOG.md`. Written on 29 November 2026 on 0.36.0's `CHANGELOG.md` (`ee03ad7`); the Markdown check and the prose gate passed on it.
 
 ## 4. Acceptance
 
