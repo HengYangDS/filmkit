@@ -4,7 +4,7 @@ Every test run named here is light and runs at nice 15 under the host rules, one
 
 - [x] 1.1 Name what the check did not judge on its passing line (decision 1). Done when `tests/test_check.py` fails on the base and passes, a pass over a picture that does not load naming it and a clean pass keeping its line.
 - [x] 1.2 Write the mass audit's refusal into its report and name its reason in the gate's refusal (decision 2). Done when `tests/picture/mass-audit.test.mjs` and `tests/picture/test_mass_gates.py` fail on the base and pass.
-- [x] 1.3 Set an opening single quotation mark as ‘ (decision 3). Done when `tests/captions/test_timing.py` fails on the base and passes. Findings 2, 3 and 5 of the second review of 29 November 2026 are answered in the same test and decision.
+- [x] 1.3 Set an opening single quotation mark as ‘ (decision 3). Done when `tests/captions/test_timing.py` fails on the base and passes. Findings 2, 3 and 5 of the second review of 29 November 2026, and findings 1, 2, 3 and 5 of the check of its answers, are answered in the same test and decision.
 - [x] 1.4 Name the hearing records a binding makes stale, in its dry run too (decision 4). Done when `tests/narration/test_audition.py` fails on the base and passes.
 
 ## 2. The voice and its words

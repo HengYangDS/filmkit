@@ -2,7 +2,7 @@
 
 ### Requirement: The display copy sets typographic quotation marks
 
-The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set a straight quote as a left one at the start or after a space, opening mark or dash, before a word, symbol, dash, opening mark or ellipsis, not between two dashes, a single one only where its close precedes another opening (so 'tis the students' opens); else as a right one, changing no other character, so cue timing and the waveform stay.
+The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set a straight quote as a left one at the start or after a space or opening mark before a word, symbol, dash, opening mark or ellipsis, or after a dash before a letter, digit or opening mark, a single one only if its close precedes another opening, not around one character nor before a decade; else a right one, changing no other character.
 
 #### Scenario: A quoted sentence in English
 
@@ -36,8 +36,8 @@ The display copy of captions, subtitles, transcripts and their headings, chapter
 
 #### Scenario: A quotation that ends on a dash
 
-- **WHEN** a segment reads 'I was—' he began, and "I was—"—and then she stopped
-- **THEN** its display copy reads ‘I was—’ he began, and “I was—”—and then she stopped
+- **WHEN** a segment reads 'I was—' he began, "I was—"—and then she stopped, and 「"等等——"」
+- **THEN** its display copy reads ‘I was—’ he began, “I was—”—and then she stopped, and 「“等等——”」
 
 #### Scenario: A quotation in a full-width bracket
 
