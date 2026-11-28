@@ -1,4 +1,9 @@
-"""The sample film built as far as the light suite builds it, which the graph's tests share."""
+"""The sample film unbuilt and built as far as the light suite builds it, which the graph's tests
+share, and the guard that holds every test of the graph to what it builds or stands in."""
+
+import os
+import shutil
+import sys
 
 import pytest
 import sample_sound
@@ -6,6 +11,49 @@ import stand_ins
 
 import filmkit.repository as repository
 from filmkit.graph import opens, runs
+
+# The samples' folder, below which a sample's `build/` is output that a build in the checkout
+# left: no test of the graph reads it (engine finding 12).
+EXAMPLES = str(sample_sound.SAMPLE.parent) + os.sep
+# The paths below a sample's `build/` that the running test opened or listed, while one runs.
+watched: dict[str, list[str]] = {}
+
+
+def noted(event: str, args: tuple) -> None:
+    """Note each path below a sample's `build/` that the running test opens or lists."""
+    if "opened" not in watched or event not in ("open", "os.listdir", "os.scandir") or not args:
+        return
+    path = args[0]
+    if isinstance(path, str | bytes | os.PathLike):
+        found = os.path.abspath(os.fsdecode(path))
+        below = found.removeprefix(EXAMPLES).partition(os.sep)[2]
+        if found.startswith(EXAMPLES) and below.partition(os.sep)[0] == "build":
+            watched["opened"].append(found)
+
+
+sys.addaudithook(noted)
+
+
+@pytest.fixture(scope="session")
+def unbuilt(tmp_path_factory):
+    """A copy of the sample's tracked sources, which no build writes to."""
+    return sample_sound.copy_film((tmp_path_factory.mktemp("unbuilt") / "film").resolve())
+
+
+@pytest.fixture(autouse=True)
+def reads_what_it_builds(unbuilt, monkeypatch):
+    """Every test of the graph reads the sample from its unbuilt copy, the film's root until the
+    test names another, and writes nothing below it; a test that opens or lists anything below a
+    sample's `build/`, or leaves a `build/` in the copy, fails (engine finding 12)."""
+    monkeypatch.setattr(repository, "ROOT", unbuilt)
+    watched["opened"] = []
+    yield
+    opened = watched.pop("opened")
+    assert not opened, f"the test read a sample's build output: {', '.join(sorted(set(opened)))}"
+    written = unbuilt / "build"
+    if written.exists():
+        shutil.rmtree(written)
+        pytest.fail(f"the test wrote below the unbuilt sample: {written}")
 
 
 @pytest.fixture(scope="session")
