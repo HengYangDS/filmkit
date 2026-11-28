@@ -338,6 +338,11 @@ def test_only_english_cues_are_held_to_the_reading_rate():
         ("'tis the season for 'notes'", "’tis the season for ‘notes’"),
         ("'tis rock 'n' roll from the '90s", "’tis rock ’n’ roll from the ’90s"),
         ("'I was—' he began; \"Wait—\" she said", "‘I was—’ he began; “Wait—” she said"),
+        # A quotation opens on a symbol or an ellipsis, and around a pair of elisions.
+        ('"$5 a month," it said', "“$5 a month,” it said"),
+        ('"...and so on," she said', "“...and so on,” she said"),
+        ("'...and so on,' she said", "‘...and so on,’ she said"),
+        ("'rock 'n' roll'", "‘rock ’n’ roll’"),
     ],
 )
 def test_the_display_copy_sets_typographic_quotes(text, display):

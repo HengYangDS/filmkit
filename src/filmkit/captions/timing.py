@@ -23,6 +23,7 @@ from filmkit.captions.phrasing import segment_caption_phrases
 from filmkit.narration.spoken_units import (
     CLOSING_MARKS,
     LINE_ENDS,
+    PHRASE_END_MARKS,
     SENTENCE_ENDS,
     aligned_lookup,
     thought_ends,
@@ -39,11 +40,14 @@ SENTENCE_END = re.compile(rf"[{re.escape(SENTENCE_ENDS)}][{re.escape(CLOSING_MAR
 # A cue that ends a line: at a sentence end or a semicolon, after any closing marks.
 _LINE_END = re.compile(rf"[{re.escape(LINE_ENDS)}][{re.escape(CLOSING_MARKS)}]*[ \t]*$")
 # A straight quote may open a quotation at the start of the text or after a space, an opening
-# bracket or a dash, a single one also after an opening double quote, where a word or an opening
-# mark follows it; a single one may close one after any other character than a space, where no
+# bracket or a dash, a single one also after an opening double quote, where an ellipsis or a
+# character follows it that is no space, no mark that ends a phrase and no closing mark other than
+# a straight quote; a single one may close one after any other character than a space, where no
 # word follows it. Two digits and an s after a single quote make it a decade's apostrophe.
-_OPENING_QUOTE = re.compile(r'(?:^|(?<=[\s(\[{\u2013\u2014]))"(?=[\w(\[{\'])')
-_OPENING_SINGLE = re.compile(r"(?:^|(?<=[\s(\[{\u2013\u2014\u201c]))'(?=[\w(\[{\u201c])")
+_UNOPENED = re.escape("".join(sorted(PHRASE_END_MARKS | (set(CLOSING_MARKS) - set("\"'")))))
+_OPENS = rf"(?=\.\.\.|[^\s{_UNOPENED}])"
+_OPENING_QUOTE = re.compile(r'(?:^|(?<=[\s(\[{\u2013\u2014]))"' + _OPENS)
+_OPENING_SINGLE = re.compile(r"(?:^|(?<=[\s(\[{\u2013\u2014\u201c]))'" + _OPENS)
 _CLOSING_SINGLE = re.compile(r"(?<=\S)'(?!\w)")
 _DECADE = re.compile(r"\d\ds\b")
 # A cue shown for less than this is brief.
@@ -65,17 +69,21 @@ def typeset(text: str) -> str:
     A straight double quote is set as a left double quote where it opens a quotation and
     as a right one elsewhere; a straight single quote as a left single quote where it opens a
     quotation, also inside a double one, and as a right one elsewhere, where it closes a
-    quotation or is an apostrophe. A single quote that may open one opens it only where the next
-    single quote after it that may open or close one closes, more than one character on, and no
-    decade follows it, so a leading elision, as in 'tis, rock 'n' roll or the '90s, is an
-    apostrophe. Each mark becomes one character, so every cue keeps its offsets in the copy.
+    quotation or is an apostrophe. Two single quotes around one character, as in rock 'n' roll,
+    are apostrophes; past them, a single quote that may open one opens it only where the next
+    single quote after it that may open or close one closes, and no decade follows it, so a
+    leading elision, as in 'tis or the '90s, is an apostrophe. Each mark becomes one character,
+    so every cue keeps its offsets in the copy.
     """
     copy = _OPENING_QUOTE.sub("\u201c", text).replace('"', "\u201d")
     opens = {m.start() for m in _OPENING_SINGLE.finditer(copy) if not _DECADE.match(copy, m.end())}
     closes = {m.start() for m in _CLOSING_SINGLE.finditer(copy)} - opens
+    quotes = sorted(opens | closes)
+    paired = [(at, after) for at, after in pairwise(quotes) if at in opens and after in closes]
+    elided = {at for pair in paired if pair[1] - pair[0] <= 2 for at in pair}
     marks = list(copy)
-    for at, after in pairwise(sorted(opens | closes)):
-        if at in opens and after in closes and after - at > 2:
+    for at, after in pairwise(at for at in quotes if at not in elided):
+        if at in opens and after in closes:
             marks[at] = "\u2018"
     return "".join(marks).replace("'", "\u2019")
 
