@@ -214,6 +214,22 @@ def judged(record, counted, *, full=False, declared=None):
     )
 
 
+def test_a_digest_is_taken_from_a_record_only_where_it_states_the_same_place(root):
+    # A record of 0.36.0 states the script whole; the first record of its spoken part, at the
+    # same size and time, takes the part's own digest, and an edit of the marks after it leaves
+    # the part as it was. A file stated whole takes no part's digest either.
+    segment = {"id": "01", "text": "字", "anchored_groups": ["{a}字{/a}"]}
+    script = write(
+        root / "content/zh/film-script.json", json.dumps({"segments": [segment]}).encode()
+    )
+    whole, part = records.state(script), records.Part(script, pronunciation.SPOKEN)
+    stated = records.stated(part, whole)
+    assert stated.sha256 == records.stated(part).sha256 != whole.sha256
+    assert records.stated(script, stated).sha256 == whole.sha256
+    write(script, json.dumps({"segments": [{**segment, "anchored_groups": ["字"]}]}).encode())
+    assert records.compare("input", "script", stated, full=False).result == "touched"
+
+
 def test_unchanged_files_are_not_hashed_and_a_touch_is_hashed_once(root, counted):
     record = run_record(root).model_copy(update={"outcome": "pass", "refusal": None})
     assert judged(record, counted).reasons == ()

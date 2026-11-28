@@ -44,6 +44,15 @@ A node SHALL bind a named part of a JSON source whose owner reads it through the
 - **WHEN** a node that declares the spoken part of the Chinese script opens the script in its run, with `FILMKIT_OPENS` set
 - **THEN** the check takes the read as a read of the part and reports no finding for the node
 
+### Requirement: A record takes a digest over only for the same place
+
+A record SHALL take a file's or a part's digest from the record before it only where that record states the same place, a file whole or the same part of it, at the same size and time; elsewhere it SHALL hash what stands.
+
+#### Scenario: A narration after a record of the whole script
+
+- **WHEN** a narration recorded by 0.36.0, which states the Chinese script whole, is followed by a narration under this release at the same size and time of the script, and then the anchor marks of a segment change and no word, thought or spoken text changes
+- **THEN** the second narration's record states the script's spoken part by the part's own digest, and the plan calls `narrate:zh` fresh and ready
+
 ### Requirement: A wait on the source check holds through what the node reads
 
 A node that waits for the film-wide `check` SHALL be held by it while a reason of the check's own is other than a changed input, or the check is stale by an input no other node binds, or by one the node reads anew: one overlapping a place the node binds, where its last whole run did not pass, stated that place otherwise than the node declares it now, or a reason of its own names it. A check stale by other inputs alone SHALL leave the node as its own record states it.

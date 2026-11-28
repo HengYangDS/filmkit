@@ -257,15 +257,22 @@ def part_digest(part: Part, found: os.stat_result) -> str:
 
 def part_state(part: Part, known: FileState | None = None) -> FileState:
     """A part of a source as it stands: the file's size and time, the part's digest taken from
-    `known` where they are the ones `known` states."""
-    found = part.path.stat()
-    same = known is not None and (known.size, known.mtime_ns) == (found.st_size, found.st_mtime_ns)
+    `known` where `known` states this part at that size and time (`held`)."""
+    found, path = part.path.stat(), f"{below_root(part.path)}#{part.name}"
     return FileState(
-        path=f"{below_root(part.path)}#{part.name}",
+        path=path,
         size=found.st_size,
         mtime_ns=found.st_mtime_ns,
-        sha256=known.sha256 if same and known else part_digest(part, found),
+        sha256=known.sha256 if known and held(known, path, found) else part_digest(part, found),
     )
+
+
+def held(known: FileState | Member, path: str, found: os.stat_result) -> bool:
+    """Whether an earlier state's digest still holds for a place: it states the same place, a
+    folder's member by its name below the folder, at the size and time the place has. A record
+    that stated a file whole holds another digest than one of its parts, and the reverse."""
+    same_place = isinstance(known, Member) or known.path == path
+    return same_place and (known.size, known.mtime_ns) == (found.st_size, found.st_mtime_ns)
 
 
 def file_of(place: Path | Folder | Part) -> Path:
@@ -313,15 +320,14 @@ def below_root(path: Path) -> str:
 
 
 def state(path: Path, known: FileState | Member | None = None) -> FileState:
-    """A file as it stands; its digest is taken from `known` where the size and time are
-    the ones `known` states, and hashed otherwise."""
-    found = path.stat()
-    same = known is not None and (known.size, known.mtime_ns) == (found.st_size, found.st_mtime_ns)
+    """A file as it stands; its digest is taken from `known` where `known` states this file at
+    that size and time (`held`), and hashed otherwise."""
+    found, stated = path.stat(), below_root(path)
     return FileState(
-        path=below_root(path),
+        path=stated,
         size=found.st_size,
         mtime_ns=found.st_mtime_ns,
-        sha256=known.sha256 if same and known else taken(path, found),
+        sha256=known.sha256 if known and held(known, stated, found) else taken(path, found),
     )
 
 

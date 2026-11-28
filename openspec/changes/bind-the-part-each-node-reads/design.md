@@ -37,7 +37,8 @@ Sources: [S1] the engine maintainer's record of the findings met on filmkit 0.34
   - The owners read through the parts: the loader reads a cast through `cast_loaded` (`declared_sources._cast`, in `placement_problems` and `withdrawn_problems`); the narration's, the convergence's and the selection's readers read a script through `pronunciation.read_spoken`.
   - `graph/bindings.py`: `checked` binds each `cast_<code>` as `cast-loaded`; `sources` binds `script` as `spoken` for `narrate` and `select`, with the cast whole, whose seeds they read; `authored` binds the script and the cast whole for `assemble` and `refresh-captions`. The stages and `check-picture` keep their owners' bindings of the whole script.
   - `graph/opens.py` takes a read of a file a part of which the node declares as a read of that part, as it takes a read of the declaration for a declared table.
-- **Decided by:** the engine's maintainer, on 26 November 2026 in the draft of this Change, and in the form above on 28 November 2026, at the 0.36.0 head.
+  - A record takes a file's or a part's digest from the record before it only where that record states the same place at the same size and time (`records.held`): a 0.36.0 record states the script whole under the key the narration now binds as its spoken part, and a digest taken over from it would state the part by the whole file's digest, so the next edit of the marks would read as a change of the part. Task 4.2's first run on a copy of a film found it.
+- **Decided by:** the engine's maintainer, on 26 November 2026 in the draft of this Change, and in the form above on 28 November 2026, at the 0.36.0 head; the rule of a digest taken from the record before on 29 November 2026, from task 4.2's first run.
 
 ### 2. The seeds stay in the cast
 
