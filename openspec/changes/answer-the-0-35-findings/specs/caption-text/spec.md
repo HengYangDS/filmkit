@@ -2,7 +2,7 @@
 
 ### Requirement: The display copy sets typographic quotation marks
 
-The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set a straight quotation mark as a left one at the text's start or after a space, an opening bracket, a dash or, if single, a left one, before a word, symbol, dash, opening mark or ellipsis, a single one only where its close follows; else as a right one. It SHALL change no other character, so a cue's timing and the waveform stay as they are.
+The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set a straight quote as a left one at the start or after a space, opening mark or dash, before a word, symbol, dash, opening mark or ellipsis, not between two dashes, a single one only where its close precedes another opening (so 'tis the students' opens); else as a right one, changing no other character, so cue timing and the waveform stay.
 
 #### Scenario: A quoted sentence in English
 
@@ -29,10 +29,20 @@ The display copy of captions, subtitles, transcripts and their headings, chapter
 - **WHEN** a segment reads 'tis rock 'n' roll from the '90s
 - **THEN** its display copy reads ’tis rock ’n’ roll from the ’90s
 
+#### Scenario: A leading elision that opens a quotation
+
+- **WHEN** a segment reads 'tis the students'
+- **THEN** its display copy reads ‘tis the students’
+
 #### Scenario: A quotation that ends on a dash
 
-- **WHEN** a segment reads 'I was—' he began
-- **THEN** its display copy reads ‘I was—’ he began
+- **WHEN** a segment reads 'I was—' he began, and "I was—"—and then she stopped
+- **THEN** its display copy reads ‘I was—’ he began, and “I was—”—and then she stopped
+
+#### Scenario: A quotation in a full-width bracket
+
+- **WHEN** a segment reads （"你好"）
+- **THEN** its display copy reads （“你好”）
 
 #### Scenario: A part title and the release synopsis
 
