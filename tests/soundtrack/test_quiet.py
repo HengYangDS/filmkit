@@ -180,6 +180,25 @@ def test_inner_pauses_reach_the_floor_of_their_punctuation():
     assert soundtrack_quiet.lengthen_inner_quiet(audio, items, text, groups, rate, None)[2] == []
 
 
+def test_a_word_the_aligner_starts_early_in_a_pause_moves_with_the_quiet_inserted_there():
+    # The next word's aligned start lies in the pause's quiet before its middle, where the
+    # inserted quiet goes (decision 18 of decide-before-heavy-work): it moves with that quiet
+    # and keeps its distance to its voice. The word before keeps its end.
+    rate = 1000
+    voiced = np.full((200, 2), 5000, dtype=np.int16)
+    audio = np.concatenate([voiced, np.zeros((120, 2), np.int16), voiced])
+    items = [
+        {"text": "先", "start_time": 0.0, "end_time": 0.205},
+        {"text": "看", "start_time": 0.21, "end_time": 0.52},
+    ]
+    _, moved, edits = soundtrack_quiet.lengthen_inner_quiet(
+        audio, items, "先。看", ["先。看"], rate, {"。": 0.32}
+    )
+    # The pause is measured in its join window, to 65 ms after the word's aligned start.
+    assert [(e["source_sample"], e["inserted_quiet_samples"]) for e in edits] == [(235, 245)]
+    assert [(m["start_time"], m["end_time"]) for m in moved] == [(0.0, 0.205), (0.455, 0.765)]
+
+
 def test_a_long_run_of_speech_breathes_at_the_mark_nearest_its_middle():
     rate = 1000
     voiced = np.full((200, 2), 5000, dtype=np.int16)

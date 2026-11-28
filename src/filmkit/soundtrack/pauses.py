@@ -356,8 +356,9 @@ def design_thought_pauses(
 
     Designed quiet is inserted into, or removed from, the middle of the part of the
     native quiet heard as quiet, so a decaying tail or a rising onset keeps its native
-    quiet beside it. A take's codec onset before the native quiet, or where the join's
-    digital silence ends it, is released first.
+    quiet beside it, and a start that the aligner placed in the native quiet before
+    inserted quiet moves with it (`quiet.shifted_items`). A take's codec onset before the
+    native quiet, or where the join's digital silence ends it, is released first.
     releases maps a thought's index to its declared release seconds.
     """
     joins = thought_joins(audio, items, text, groups, rate)
@@ -365,7 +366,7 @@ def design_thought_pauses(
         msg = "Every thought join requires one designed pause"
         raise PauseError(msg)
     audio, fade, releases = audio.copy(), round(FADE_SECONDS * rate), releases or {}
-    shifts, edits = [], []
+    shifts, opens, edits = [], [], []
     for join, target in zip(joins, targets, strict=True):
         onset = _release_onset(audio, join, rate) + _release_leaving_onset(audio, join, rate)
         released = _enter_digital_silence(
@@ -382,6 +383,7 @@ def design_thought_pauses(
         else:
             _check_removal(join, center, delta)
         shifts.append((center, delta))
+        opens.append(join.begin if delta >= 0 else center)
         edits.append(
             {
                 "thought_group_index": join.group,
@@ -396,7 +398,7 @@ def design_thought_pauses(
                 "released_onset_samples": onset,
             }
         )
-    return splice_quiet(audio, shifts), shifted_items(items, shifts, rate), edits
+    return splice_quiet(audio, shifts), shifted_items(items, shifts, rate, opens), edits
 
 
 def opening_onset(audio: np.ndarray, first_word: float, rate: int) -> int:

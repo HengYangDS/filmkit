@@ -188,17 +188,32 @@ def splice_quiet(audio: np.ndarray, shifts: list[tuple[int, int]]) -> np.ndarray
     return np.concatenate(chunks)
 
 
-def shifted_items(items: list[dict], shifts: list[tuple[int, int]], rate: int) -> list[dict]:
-    """The aligned items with each time moved by every shift at or before it."""
+def shifted_items(
+    items: list[dict], shifts: list[tuple[int, int]], rate: int, opens: list[int] | None = None
+) -> list[dict]:
+    """The aligned items with each time moved by every shift at or before it.
 
-    def moved(seconds: float) -> float:
+    `opens` gives, for each shift, the first sample of the native quiet it is inserted into. A
+    start in that quiet before the shift belongs to the voice after the quiet, so it moves with
+    the shift too and keeps its distance to that voice; an end there belongs to the voice before
+    it and stays (decision 18 of decide-before-heavy-work). An item ends no earlier than it
+    starts.
+    """
+    ends = [at for at, _ in shifts]
+    starts = ends if opens is None else opens
+
+    def moved(seconds: float, froms: list[int]) -> float:
         sample = round(seconds * rate)
-        return (sample + sum(delta for at, delta in shifts if at <= sample)) / rate
+        deltas = (delta for (_, delta), first in zip(shifts, froms, strict=True) if first <= sample)
+        return (sample + sum(deltas)) / rate
 
-    return [
-        {**item, "start_time": moved(item["start_time"]), "end_time": moved(item["end_time"])}
-        for item in items
-    ]
+    shifted = []
+    for item in items:
+        start = moved(item["start_time"], starts)
+        shifted.append(
+            {**item, "start_time": start, "end_time": max(start, moved(item["end_time"], ends))}
+        )
+    return shifted
 
 
 def thought_inner_quiet(
@@ -491,7 +506,8 @@ def lengthen_inner_quiet(
     of the part of the native quiet heard as quiet, and the native quiet beside it fades
     into it and back out, so speech samples, the pause's edges and every thought join
     stay as recorded. A join without native quiet keeps its speech untouched. Aligned
-    times move with the inserted quiet.
+    times move with the inserted quiet, and a start that the aligner placed in the pause's
+    quiet before the insertion moves with it too (`shifted_items`).
     """
     joins = item_joins(text, items, groups)
     if not floors:
@@ -523,4 +539,5 @@ def lengthen_inner_quiet(
             }
         )
     shifts = [(plan.center, plan.delta) for plan in plans]
-    return splice_quiet(audio, shifts), shifted_items(items, shifts, rate), edits
+    opens = [plan.begin for plan in plans]
+    return splice_quiet(audio, shifts), shifted_items(items, shifts, rate, opens), edits

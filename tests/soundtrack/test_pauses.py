@@ -157,6 +157,23 @@ def test_designed_quiet_enters_the_heard_part_of_a_join():
     assert np.all(designed[280:700] == 0)
 
 
+def test_a_thought_the_aligner_starts_early_in_its_join_moves_with_the_quiet_inserted_there():
+    # The next thought's first word starts in the join's quiet before its middle: it moves with
+    # the designed quiet and keeps its distance to its voice, as a word inside a thought does.
+    rate = 1000
+    voiced = np.full((200, 2), 5000, dtype=np.int16)
+    audio = np.concatenate([voiced, np.zeros((200, 2), np.int16), voiced])
+    items = [
+        {"text": "先", "start_time": 0.0, "end_time": 0.2},
+        {"text": "看", "start_time": 0.25, "end_time": 0.6},
+    ]
+    _, aligned, edits = soundtrack_pauses.design_thought_pauses(
+        audio, items, "先。看", ["先。", "看"], rate, targets=[0.5]
+    )
+    assert (edits[0]["source_sample"], edits[0]["inserted_quiet_samples"]) == (255, 385)
+    assert [(a["start_time"], a["end_time"]) for a in aligned] == [(0.0, 0.2), (0.635, 0.985)]
+
+
 def test_designed_quiet_is_removed_only_from_the_heard_quiet():
     rate = 1000
     voiced = np.full((200, 2), 5000, dtype=np.int16)
