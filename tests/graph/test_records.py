@@ -285,7 +285,7 @@ def declared(tmp_path, monkeypatch):
     named = [path for _, path in declared_sources.named_files(film.FILM)]
     for path in (repository.DECLARATION, *named):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(repository.ROOT / path, root / path)
+        shutil.copyfile(repository.ROOT / path, root / path)
     monkeypatch.setattr(repository, "ROOT", root)
     declaration = root / repository.DECLARATION
 

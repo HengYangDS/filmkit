@@ -232,3 +232,12 @@ def test_an_english_retake_asks_no_chinese_render_and_names_the_chinese_package(
     assert {"scan-film:zh", "scan-film:en"} in invocations
     chinese = ("render-picture", "render-picture-uncaptioned", "check-picture", "qualify-renderer")
     assert not any(f"{name}:zh" in line for name in chinese)
+
+
+def test_the_sample_the_graph_tests_share_cannot_be_written(unbuilt):
+    # Engine finding 12: every test of the graph reads the sample from one copy of its tracked
+    # sources (`reads_what_it_builds`), which no test may change for the tests after it.
+    with pytest.raises(PermissionError):
+        (unbuilt / "content/film.toml").open("a").close()
+    with pytest.raises(PermissionError):
+        (unbuilt / "build").mkdir()

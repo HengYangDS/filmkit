@@ -380,7 +380,7 @@ def declared_film(tmp_path, monkeypatch):
     root = (tmp_path / "film").resolve()
     for path in (repository.DECLARATION, *(named for _, named in named_files(FILM))):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(repository.ROOT / path, root / path)
+        shutil.copyfile(repository.ROOT / path, root / path)
     monkeypatch.setattr(repository, "ROOT", root)
     picture = records.Part(root / repository.DECLARATION, "picture")
     reader = nodes.Node(

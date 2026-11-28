@@ -2,8 +2,9 @@
 share, and the guard that holds every test of the graph to what it builds or stands in."""
 
 import os
-import shutil
+import stat
 import sys
+from pathlib import Path
 
 import pytest
 import sample_sound
@@ -34,26 +35,37 @@ def noted(event: str, args: tuple) -> None:
 sys.addaudithook(noted)
 
 
+def writable(root: Path, allowed: bool) -> None:
+    """Give or take the owner's write to every folder and file below a root, the root among
+    them; a link keeps its target's mode, so the repository's npm packages that a copy of the
+    sample links keep theirs."""
+    for folder, folders, files in os.walk(root):
+        for path in (Path(folder), *(Path(folder) / name for name in (*folders, *files))):
+            if not path.is_symlink():
+                mode = path.stat().st_mode
+                path.chmod(mode | stat.S_IWUSR if allowed else mode & ~stat.S_IWUSR)
+
+
 @pytest.fixture(scope="session")
 def unbuilt(tmp_path_factory):
-    """A copy of the sample's tracked sources, which no build writes to."""
-    return sample_sound.copy_film((tmp_path_factory.mktemp("unbuilt") / "film").resolve())
+    """A copy of the sample's tracked sources that no test can write to, the tests after it
+    reading it as the first did."""
+    root = sample_sound.copy_film((tmp_path_factory.mktemp("unbuilt") / "film").resolve())
+    writable(root, allowed=False)
+    yield root
+    writable(root, allowed=True)
 
 
 @pytest.fixture(autouse=True)
 def reads_what_it_builds(unbuilt, monkeypatch):
     """Every test of the graph reads the sample from its unbuilt copy, the film's root until the
-    test names another, and writes nothing below it; a test that opens or lists anything below a
-    sample's `build/`, or leaves a `build/` in the copy, fails (engine finding 12)."""
+    test names another; a write below the copy fails as it is made, and a test that opens or
+    lists anything below a sample's `build/` fails (engine finding 12)."""
     monkeypatch.setattr(repository, "ROOT", unbuilt)
     watched["opened"] = []
     yield
     opened = watched.pop("opened")
     assert not opened, f"the test read a sample's build output: {', '.join(sorted(set(opened)))}"
-    written = unbuilt / "build"
-    if written.exists():
-        shutil.rmtree(written)
-        pytest.fail(f"the test wrote below the unbuilt sample: {written}")
 
 
 @pytest.fixture(scope="session")
