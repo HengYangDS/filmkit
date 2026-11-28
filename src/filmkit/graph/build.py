@@ -23,10 +23,12 @@ has more than one name, unless every such node is measured and their last second
 `host.SHARED_TICKET_SECONDS`, printing the invocations to run in order, one ticket each. Heavy
 work that will run is a heavy or GPU node, by its measured class or else the class the table
 expects, that is stale or behind; a waiting node is never counted. A closure with no heavy work
-that will run is a light invocation, which runs outside any ticket. Before the first node of
-heavy work runs, the host's programs that its nodes start are found, and each the host lacks is
-named in one line with its Homebrew install (`missing_tools`): the build then fails, as a node
-that cannot start one would, and runs nothing, so that no ticket is spent before it.
+that will run is a light invocation, which runs outside any ticket. The host's programs that
+the heavy work that will run starts are found before any node runs, and each the host lacks is
+named in one line with its Homebrew install (`missing_tools`), beside any refusal of the
+closure: the build then fails, as a node that cannot start one would, and runs nothing. So
+`filmkit build all`, which runs outside any ticket, names them before a ticket is taken, as
+`filmkit plan` does.
 
 The build ends with one line for each node that refused or failed. It returns 2 where a node
 failed, an exception of its owner that is no refusal, whose traceback it prints, or a tool the
@@ -213,16 +215,14 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
     """Make the targets fresh: each stale node of their closure run in the derived order, a node
     downstream of one that refused or failed, or held by a gate that did not pass, left as it
     stands (`Built.held`); nothing runs where the closure must be scheduled otherwise
-    (`refusals`)."""
+    (`refusals`) or the host lacks a program its heavy work starts (`missing_tools`)."""
     closure = plan.wanted(table, list(targets))
     with records.once():
         judged = plan.judge_all(table, closure, False)
         refused = refusals(table, judged)
-    if refused:
-        return Built(refused=refused)
     missing = missing_tools(table, judged)
-    if missing:
-        return Built(failed=missing)
+    if refused or missing:
+        return Built(refused=refused, failed=missing)
     built, stopped = Built(), set()
     for key in (k for k in table.order if k in closure):
         node, _ = table.node(key)

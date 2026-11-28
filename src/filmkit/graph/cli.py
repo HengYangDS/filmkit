@@ -30,7 +30,8 @@ does:
 - `plan` prints, for the nodes a target names (`<node>:<code>`, `<node>:all`, a group, or `all`;
   every node where none is named) and every node upstream of them, each node's state and
   reasons, its host class as measured and as expected, its last seconds and whether it is ready
-  (`filmkit.graph.plan`); it writes nothing.
+  (`filmkit.graph.plan`), and each host program that the heavy work that will run starts and
+  the host lacks (`filmkit.graph.build.missing_tools`); it writes nothing.
 - `build` makes the targets fresh, `all` where none is named (`filmkit.graph.build`): it prints
   each node it ran and those it held, and each refusal on standard error.
 - `verify` hashes every file a run record states and exits 1 where it refuses
@@ -395,19 +396,23 @@ def ran(options: argparse.Namespace) -> int:
     }.get(verb)
     if done is not None:
         return done()
-    from filmkit.graph import plan
+    from filmkit.graph import build, chain, plan
 
     try:
-        planned = plan.plan(targets=options.targets)
+        table = chain.table()
+        planned = plan.plan(table, options.targets)
     except ValueError as error:
         sys.exit(f"filmkit plan: {error}")
+    missing = build.missing_tools(table, planned.entries)
     if options.json:
         stated = [entry.stated() for entry in planned.entries]
-        print(json.dumps({"nodes": stated, "hashed": planned.hashed}, indent=2))
+        found = {"nodes": stated, "hashed": planned.hashed, "missing_tools": missing}
+        print(json.dumps(found, indent=2))
         return child_processes.FINISHED
     for entry in planned.entries:
         print(line(entry))
-    print("\n".join(filter(None, [timed(planned.entries), f"{planned.hashed} files hashed"])))
+    hashed = f"{planned.hashed} files hashed"
+    print("\n".join(filter(None, [timed(planned.entries), hashed, *missing])))
     return child_processes.FINISHED
 
 
