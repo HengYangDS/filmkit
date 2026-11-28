@@ -23,7 +23,7 @@ import filmkit.narration.group_generation as group_generation
 import filmkit.narration.judgment as judgment
 import filmkit.narration.selection as selection
 import filmkit.repository as repository
-from filmkit.narration.pronunciation import pronunciation
+from filmkit.narration.pronunciation import pronunciation, read_spoken
 from filmkit.narration.retakes import bind_proposals
 from filmkit.narration.transcription import LIBRARIES
 from filmkit.narration.voice_model import request_fingerprint
@@ -100,7 +100,7 @@ def bind(code: str, rows: list[dict], *, dry_run: bool = False) -> tuple[list[st
         The bound "segment.index=seed" entries and the thoughts without a proposal.
     """
     edition = Edition(code)
-    script, cast = repository.read(edition.script), repository.read(edition.cast)
+    script, cast = read_spoken(edition.script), repository.read(edition.cast)
     contract, _ = pronunciation(code)
     cast, bound, skipped = bind_proposals(script, cast, rows, contract)
     if not dry_run:

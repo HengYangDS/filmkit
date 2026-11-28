@@ -95,9 +95,9 @@ def test_filmkit_narrate_converges_a_settled_narration_once_and_leaves_its_cast(
 def test_filmkit_narrate_narrates_a_node_the_plan_calls_stale_though_no_take_is_due(
     count, studio, monkeypatch
 ):
-    # The plan calls the narration stale, as after the next engine version or an edit of a
-    # chapter's title, while the receipt holds every take the cast asks for: the verb narrates
-    # once, so that the node's record is fresh after it, and leaves the cast as it is.
+    # The plan calls the narration stale, as after the next engine version or an edit of the
+    # script's pause policy, while the receipt holds every take the cast asks for: the verb
+    # narrates once, so that the node's record is fresh after it, and leaves the cast as it is.
     monkeypatch.setattr(narration_narrate, "judged", lambda _code: (None, True))
     narrated = []
     monkeypatch.setattr(narration_converge, "narrate", narrated.append)

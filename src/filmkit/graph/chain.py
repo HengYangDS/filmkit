@@ -35,6 +35,7 @@ from filmkit.graph.bindings import (
     LOADED,
     NARRATED,
     SELECTED,
+    authored,
     caches,
     check_outputs,
     checked,
@@ -208,7 +209,7 @@ TABLE = (
         {
             "default": lambda e: (
                 declared(e, ASSEMBLED)
-                | {k: v for k, v in sources(e).items() if k in ("script", "cast")}
+                | authored(e)
                 | {
                     "narration_selected": e.narration_selected,
                     "alignment_selected": e.alignment_selected,
@@ -226,11 +227,8 @@ TABLE = (
         {
             "default": lambda e: (
                 declared(e, LOADED)
-                | {
-                    "script": root(e.script),
-                    "cast": root(e.cast),
-                    "narration_selected": e.narration_selected,
-                }
+                | authored(e)
+                | {"narration_selected": e.narration_selected}
                 | {
                     k: v
                     for k, v in documents(e).items()

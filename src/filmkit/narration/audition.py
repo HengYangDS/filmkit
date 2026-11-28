@@ -52,6 +52,7 @@ from filmkit.film import FILM
 from filmkit.narration.candidates import FIRST, bind
 from filmkit.narration.judgment import load_aligner
 from filmkit.narration.narrate import evidence_paths
+from filmkit.narration.pronunciation import read_spoken
 from filmkit.narration.receipts import bound_records
 from filmkit.narration.recognition import heard_phrase
 from filmkit.narration.run_on import following_spoken_text
@@ -122,7 +123,7 @@ def audition(
         msg = f"Preserve the existing proposals: {proposals}"
         raise FileExistsError(msg)
     targets = _targets(targets_file)
-    script, cast = repository.read(edition.script), repository.read(edition.cast)
+    script, cast = read_spoken(edition.script), repository.read(edition.cast)
     records = bound_records(receipt_file or evidence_paths(code)["receipt"], edition.language)
     chosen = judgment.checked(script, cast, records, targets, edition.places.reference)
     run_ons = {

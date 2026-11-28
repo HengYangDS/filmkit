@@ -12,16 +12,21 @@ from __future__ import annotations
 
 import json
 import re
+from typing import TYPE_CHECKING
 
 import filmkit.languages as languages
 import filmkit.narration.cmudict as cmudict
 import filmkit.repository as repository
 from filmkit.narration.thought_groups import authored_groups
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 # One Han character, as a regular expression (`filmkit.languages`).
 HAN = f"[{languages.pattern('han')}]"
 # The part of a script that the narration, its convergence and the selection read (design
-# decision 1 of bind-the-part-each-node-reads), and the fields of a segment it holds.
+# decision 1 of bind-the-part-each-node-reads), which the nodes `narrate` and `select` bind of
+# it (`filmkit.graph.bindings.sources`), and the fields of a segment it holds.
 SPOKEN = "spoken"
 SPOKEN_SEGMENT = ("id", "text", "spoken_text", "utterance_groups")
 
@@ -172,7 +177,9 @@ def _arpabets(value: object):
 def spoken(script: dict) -> dict:
     """What the narration, its convergence and the selection read of a script: its pause policy,
     `voice_performance`, and its segments in their order, each by the fields `SPOKEN_SEGMENT`
-    names, its id, text, spoken text and thoughts; a field the script does not hold is left out."""
+    names, its id, text, spoken text and thoughts; a field the script does not hold is left out.
+    They read a script through this function alone, so their nodes are stale by a change of
+    these and fresh after any other, its anchors and chapters among them."""
     found = {key: script[key] for key in ("voice_performance", "segments") if key in script}
     if isinstance(found.get("segments"), list):
         found["segments"] = [
@@ -182,6 +189,12 @@ def spoken(script: dict) -> dict:
             for item in found["segments"]
         ]
     return found
+
+
+def read_spoken(path: str | Path) -> dict:
+    """The spoken part (`spoken`) of the script at a path below the film's root, as the
+    narration, its convergence and the selection read it."""
+    return spoken(repository.read(path))
 
 
 def pronunciation_text(section: dict, contract: dict) -> str:

@@ -170,7 +170,7 @@ def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> li
         for segment in segments if isinstance(segments, list) else ():
             named = segment.get("id") if isinstance(segment, dict) else None
             found += _held(f"{folder}/{SCRIPT} segment {named}", segment, "segment")
-        found += _held(f"{folder}/{CAST}", _json(root / folder / CAST), "cast")
+        found += _held(f"{folder}/{CAST}", _cast(root / folder / CAST), "cast")
         part = PurePosixPath(derived.pronunciation).name
         found += _held(f"{folder}/{part}", _json(root / folder / part), "part")
     if withdraw:
@@ -198,16 +198,27 @@ REMOVED = {
 NARRATION_COPY = "narration.md"
 
 
-# The part of a cast that the loader reads (design decision 1 of bind-the-part-each-node-reads).
+# The part of a cast that the loader reads (design decision 1 of bind-the-part-each-node-reads),
+# which the source check binds of each edition's cast (`filmkit.graph.bindings.checked`).
 CAST_LOADED = "cast-loaded"
 
 
 def cast_loaded(cast: dict) -> dict:
     """What the loader reads of a cast: its `derivation`, whose recordings it places, and each key
     the engine has withdrawn from a cast (`filmkit.withdrawn`), `reference_audio` among them,
-    whose place it names; a key the cast does not hold is left out."""
+    whose place it names; a key the cast does not hold is left out. The loader reads a cast
+    through this function alone, so the source check is stale by a change of these and fresh
+    after any other, a retake that the narration binds among them."""
     read = ("derivation", *withdrawn.keys("cast"))
     return {key: cast[key] for key in read if key in cast}
+
+
+def _cast(path: Path) -> dict:
+    """What the loader reads of the cast at a path (`cast_loaded`), nothing where it holds no JSON
+    object: a cast that is missing or malformed is a problem of the declaration or of the step
+    that reads it."""
+    cast = _json(path)
+    return cast_loaded(cast) if isinstance(cast, dict) else {}
 
 
 def cited_recordings(cast: dict) -> set[str]:
@@ -264,8 +275,7 @@ def placement_problems(root: Path, declared: dict) -> list[str]:
                 claimed.add(olds[0])
                 moved[place] = olds[0]
         cast_path = moved.get(derived.cast, derived.cast)
-        cast = _json(root / cast_path)
-        cast = cast if isinstance(cast, dict) else {}
+        cast = _cast(root / cast_path)
         for old, place in (
             (table.get("cover"), derived.cover),
             (cast.get("reference_audio"), derived.reference),

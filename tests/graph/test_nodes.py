@@ -419,12 +419,20 @@ def test_the_uncaptioned_picture_takes_the_way_the_film_declares_for_its_edition
     assert bindings.uncaptioned_way(Edition("zh")) == way
 
 
-def retitled(root, monkeypatch):
-    """Edit the title of the Chinese script's first chapter, which no take's request covers."""
-    script = root / Edition("zh").script
-    held = json.loads(script.read_text())
-    held["chapters"][0]["title"] += "（修订）"
-    script.write_text(json.dumps(held, ensure_ascii=False, indent=2) + "\n")
+def edited(path, edit):
+    """Edit the JSON source at a path in place."""
+    held = json.loads(path.read_text())
+    edit(held)
+    path.write_text(json.dumps(held, ensure_ascii=False, indent=2) + "\n")
+
+
+def repaused(root, monkeypatch):
+    """Edit the Chinese script's pause policy, which the narration reads and no take's request
+    covers."""
+    edited(
+        root / Edition("zh").script,
+        lambda s: s["voice_performance"]["designed_pauses"].update(thought=0.75),
+    )
 
 
 def next_engine(root, monkeypatch):
@@ -432,7 +440,7 @@ def next_engine(root, monkeypatch):
     monkeypatch.setattr(records.released, "version", lambda: "99.0.0")
 
 
-@pytest.mark.parametrize("change", [next_engine, retitled])
+@pytest.mark.parametrize("change", [next_engine, repaused])
 def test_a_change_no_take_answers_leaves_every_take_reusable_and_the_narration_stale(
     tmp_path, monkeypatch, change
 ):
@@ -455,9 +463,7 @@ def test_a_change_no_take_answers_leaves_every_take_reusable_and_the_narration_s
     assert narration_narrate.judged("zh")[1] is False
 
 
-def test_an_edit_of_the_composition_or_of_the_english_script_leaves_the_chinese_narration_fresh(
-    tmp_path, monkeypatch
-):
+def test_an_edit_of_what_the_chinese_narration_does_not_read_leaves_it_fresh(tmp_path, monkeypatch):
     root = sample_sound.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     monkeypatch.delenv(opens.NODE, raising=False)
@@ -474,3 +480,25 @@ def test_an_edit_of_the_composition_or_of_the_english_script_leaves_the_chinese_
     english = root / Edition("en").script
     english.write_text(english.read_text() + "\n")
     assert narration() == []
+    # Of its own script, the chapters and the anchors, which the narration does not read.
+    edited(root / Edition("zh").script, lambda s: s["chapters"][0].update(title="修订"))
+    edited(root / Edition("zh").script, lambda s: s["segments"][0].pop("anchored_groups"))
+    assert narration() == []
+
+
+def test_a_seed_bound_into_one_edition_s_cast_leaves_the_other_narration_ready(
+    tmp_path, monkeypatch
+):
+    # The narrate verb asks the plan before any model loads (`narrate.judged`): after the source
+    # check and both narrations ran, a seed the Chinese convergence binds leaves the source check
+    # fresh, so the English narration is ready and fresh.
+    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    monkeypatch.setattr(repository, "ROOT", root)
+    monkeypatch.delenv(opens.NODE, raising=False)
+    for key in ("check", "narrate:zh", "narrate:en"):
+        with runs.run(nodes.split(key)[1], nodes.split(key)[0]):
+            pass
+    seed = {"seed": 147224}
+    edited(root / Edition("zh").cast, lambda c: c["retakes"]["01"]["groups"]["1"].update(seed))
+    assert narration_narrate.judged("en") == (None, False)
+    assert narration_narrate.judged("zh") == (None, True)

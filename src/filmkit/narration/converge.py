@@ -5,8 +5,9 @@ The command needs no targets file, no phrase and no seed from a person:
 1. It narrates what is missing (`filmkit.narration.narrate`): nothing, when the receipt holds
    every segment's recording for the cast as it stands and both checks' outputs are of it,
    unless the plan calls the node `narrate` stale, as after the next engine version or an edit
-   of the script that no take's request covers (a chapter's title): it then narrates once,
-   reusing every take it can, so that the node's record is fresh after it.
+   of what the narration reads of the script that no take's request covers (its pause policy):
+   it then narrates once, reusing every take it can, so that the node's record is fresh after
+   it.
 2. It judges every thought's take by every line the film holds for a take
    (`filmkit.narration.judgment`), and asks the selection's own gates about the narration as
    they will measure it (`filmkit.narration.judge`).
@@ -83,6 +84,7 @@ import filmkit.narration.synthesis as synthesis
 import filmkit.repository as repository
 from filmkit.narration.candidates import FIRST, STRIDE, bind
 from filmkit.narration.narrate import evidence_paths
+from filmkit.narration.pronunciation import read_spoken
 from filmkit.narration.run_on import following_spoken_text
 from filmkit.production import Edition
 
@@ -270,7 +272,7 @@ def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
     records, rows, bench, held = state
     refused = {(row["segment"], row["index"]): row for row in rows if row["failed"]}
     edition = Edition(session.code)
-    script, cast = repository.read(edition.script), repository.read(edition.cast)
+    script, cast = read_spoken(edition.script), repository.read(edition.cast)
     proposals = []
     checked = judgment.checked(script, cast, records, refused, edition.places.reference)
     for record, child, row in checked:

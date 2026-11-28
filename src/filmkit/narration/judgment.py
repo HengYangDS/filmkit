@@ -73,7 +73,7 @@ from filmkit.film import FILM
 from filmkit.narration.alignment import verify_aligner
 from filmkit.narration.group_generation import too_short
 from filmkit.narration.narrate import ALIGNER
-from filmkit.narration.pronunciation import declared_readings, pronunciation
+from filmkit.narration.pronunciation import declared_readings, pronunciation, read_spoken
 from filmkit.narration.recognition import (
     NO_NAMES,
     Names,
@@ -217,7 +217,7 @@ def bench(code: str, references: list, *, asr, aligner: dict, film=None, pronoun
     film = film or FILM
     pronounced = pronounced or pronunciations(code)
     edition = Edition(code)
-    script = repository.read(edition.script)
+    script = read_spoken(edition.script)
     # An edition that reads its Han characters by their pinyin compares its words' readings; one
     # whose language reads Latin script as another hears each Latin unit its texts say as a name.
     pinyin = languages.checks(code, languages.PINYIN_READINGS)
@@ -278,7 +278,7 @@ def studio(
     """
     film = film or FILM
     references = terms.receipt_references(code, film.narration.terms, records)
-    script = repository.read(Edition(code).script)
+    script = read_spoken(Edition(code).script)
     require_terms(code, records, film)
     pronounced = pronunciations(code)
     lines = held(code, script, film)

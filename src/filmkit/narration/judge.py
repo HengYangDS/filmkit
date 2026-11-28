@@ -30,6 +30,7 @@ import json
 import filmkit.narration.judgment as judgment
 import filmkit.repository as repository
 from filmkit.narration.narrate import evidence_paths
+from filmkit.narration.pronunciation import read_spoken
 from filmkit.narration.receipts import bound_records
 from filmkit.production import CODES, Edition
 
@@ -60,7 +61,7 @@ def gate_of(code: str, records: list[dict]) -> dict | None:
     recorded = {record["id"]: record["wav_sha256"] for record in records}
     if {name: row.get("wav_sha256") for name, row in aligned.items()} != recorded:
         return None
-    script = repository.read(Edition(code).script)
+    script = read_spoken(Edition(code).script)
     return judgment.gate_refused(code, script, records, aligned)
 
 
@@ -75,7 +76,7 @@ def current(code: str) -> list[dict]:
     """The records of the edition's receipt, which must hold the script's thoughts as they stand."""
     edition = Edition(code)
     records = bound_records(receipt_of(code), edition.language)
-    script, cast = repository.read(edition.script), repository.read(edition.cast)
+    script, cast = read_spoken(edition.script), repository.read(edition.cast)
     judgment.holds_script(script, records)
     every = {(record["id"], child["index"]): None for record, child in judgment.thoughts(records)}
     judgment.checked(script, cast, records, every, Edition(code).places.reference)

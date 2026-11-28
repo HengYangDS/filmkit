@@ -41,6 +41,7 @@ from filmkit.narration.pronunciation import (
     native_utterance_plan,
     pronunciation,
     pronunciation_text,
+    read_spoken,
     validate_language_reference,
 )
 from filmkit.narration.retakes import segment_take
@@ -167,7 +168,7 @@ def load_request(argv: list[str] | None = None) -> Request:
     options = parser.parse_args(argv)
     folder = below_root("--folder", options.folder)
     receipt = below_root("--receipt", options.receipt, file=True)
-    script = repository.read(options.script)
+    script = read_spoken(options.script)
     cast = repository.read(options.cast)
     # The film is read here, when a request is, and not as the module loads: a command that
     # stands in for the narration imports it with no film below its root.

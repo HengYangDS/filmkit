@@ -1,7 +1,9 @@
 """What each node of the engine's table binds, as functions of an edition: the film's sources and
-the build's outputs it reads and writes by name, and the tables of the declaration its run reads,
-each by its digest and no other (design decision 12 of build-a-film-by-its-verbs).
-`filmkit.graph.chain` states the nodes over them.
+the build's outputs it reads and writes by name, and of a source whose owner reads a part of it,
+that part, each by its digest and no other: a table of the declaration (design decision 12 of
+build-a-film-by-its-verbs), the part of a script the narration reads and the part of a cast the
+loader reads (design decision 1 of bind-the-part-each-node-reads). `filmkit.graph.chain` states
+the nodes over them.
 
 Where an owner binds its inputs, the node takes that owner's function (design decision 4 of
 record-every-run).
@@ -17,11 +19,13 @@ import filmkit.picture.derivation as derivation
 import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
+from filmkit.declared_sources import CAST_LOADED
 from filmkit.film import FILM
 from filmkit.graph.nodes import Places, stands
 from filmkit.graph.records import Folder, Part
 from filmkit.narration import alignment_records, readings, transcript_records
 from filmkit.narration.narrate import evidence_paths
+from filmkit.narration.pronunciation import SPOKEN
 from filmkit.production import CODES, Edition
 
 if TYPE_CHECKING:
@@ -90,12 +94,19 @@ def pictured(edition: Edition | None) -> Places:
     return declared(edition, PICTURED)
 
 
+def authored(edition: Edition) -> Places:
+    """The edition's script and cast, each whole, as the assembly and the caption refresh read
+    them: the script's anchors, chapters and caption phrases among what they read."""
+    return Places(script=root(edition.script), cast=root(edition.cast))
+
+
 def sources(edition: Edition) -> Places:
-    """The edition's tracked sources that its narration reads; its readings where it has them
-    (`nodes.stands`)."""
+    """The edition's tracked sources that its narration and its selection read: the part of its
+    script that they read (`pronunciation.spoken`), its cast whole, whose seeds they read, its
+    pronunciation and reference, and its readings where it has them (`nodes.stands`)."""
     places = edition.places
     found = Places(
-        script=root(edition.script),
+        script=Part(root(edition.script), SPOKEN),
         cast=root(edition.cast),
         pronunciation=root(places.pronunciation),
         reference=root(places.reference),
@@ -117,14 +128,15 @@ def checked_words(edition: Edition) -> Places:
 
 def checked(edition: None) -> Places:
     """What the source check reads (`filmkit.check`): the declaration whole, which the loader
-    reads, the words of every edition and its pronunciation and readings, the picture's sources
-    with its template, the entry page and the review prompt, and the film's npm and Python
-    manifests and locks."""
+    reads, and of every edition's cast the part that the loader reads
+    (`declared_sources.cast_loaded`), the words of every edition and its pronunciation and
+    readings, the picture's sources with its template, the entry page and the review prompt, and
+    the film's npm and Python manifests and locks."""
     del edition
     found = checked_words(None) | {"declaration": root(repository.DECLARATION)}
     for code in CODES:
         places = Edition(code).places
-        found |= {f"cast_{code}": root(places.cast)}
+        found |= {f"cast_{code}": Part(root(places.cast), CAST_LOADED)}
         found |= {f"pronunciation_{code}": root(places.pronunciation)}
         if stands(root(places.readings)):
             found |= {f"readings_{code}": root(places.readings)}

@@ -18,7 +18,7 @@ import filmkit.narration.hearings as hearings
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
 from filmkit.film import FILM
-from filmkit.narration.pronunciation import pronunciation, pronunciation_text
+from filmkit.narration.pronunciation import pronunciation, pronunciation_text, read_spoken
 from filmkit.narration.thought_groups import validate_group_inputs
 from filmkit.repository import read, sha, write
 
@@ -86,7 +86,7 @@ def select(edition: Edition) -> None:
     current script."""
     from filmkit.narration.narrate import evidence_paths
 
-    script = read(edition.script)
+    script = read_spoken(edition.script)
     cast = read(edition.cast)
     performance = evidence_paths(edition.code)
     if not (repository.ROOT / performance["receipt"]).is_file():

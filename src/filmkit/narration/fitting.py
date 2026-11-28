@@ -44,6 +44,7 @@ import filmkit.graph.runs as seam
 import filmkit.repository as repository
 import filmkit.soundtrack.fit as soundtrack_fit
 from filmkit.narration.narrate import evidence_paths
+from filmkit.narration.pronunciation import read_spoken
 from filmkit.narration.selection import select
 from filmkit.production import Edition
 from filmkit.soundtrack.policy import PausePolicyError, designed_pause_policy
@@ -86,7 +87,7 @@ def of_the_host(error: Exception) -> bool:
 def declared(code: str) -> None:
     """Refuse, before a run's first effect, what the count does not take: a pause policy in the
     script that the assembly refuses, which the judgment reads too."""
-    performance = repository.read(Edition(code).script).get("voice_performance")
+    performance = read_spoken(Edition(code).script).get("voice_performance")
     try:
         if performance:
             designed_pause_policy(performance)
@@ -139,7 +140,7 @@ def read(code: str) -> dict:
     recorded = evidence_paths(code)
     if not all((repository.ROOT / recorded[name]).is_file() for name in ("receipt", "alignment")):
         return not_asked(NO_RECORDING)
-    if not repository.read(edition.script).get("voice_performance"):
+    if not read_spoken(edition.script).get("voice_performance"):
         return not_asked(NO_POLICY)
     found = asked()
     try:
