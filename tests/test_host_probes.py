@@ -50,7 +50,7 @@ def test_a_test_marked_metal_is_skipped_where_the_device_evaluates_nothing(suite
         nodeid = "tests/narration/test_synthesis.py::evaluates"
 
         def __init__(self, marked):
-            self.marked, self.added = marked, []
+            self.marked, self.added, self.user_properties = marked, [], []
 
         def get_closest_marker(self, name):
             return object() if name in self.marked else None
@@ -64,21 +64,23 @@ def test_a_test_marked_metal_is_skipped_where_the_device_evaluates_nothing(suite
     suite.pytest_collection_modifyitems([evaluates, other])
     [skip] = evaluates.added
     assert skip.kwargs["reason"] == "the host Metal evaluation fails"
-    assert other.added == []
+    assert evaluates.user_properties == [(suite.ABSENT, "metal")]
+    assert (other.added, other.user_properties) == ([], [])
 
 
-def test_the_summary_names_a_skipped_test_from_its_report(suite, monkeypatch):
-    """The summary's list comes from the reports, which the process that prints it reads, those
-    of two workers among them."""
-    absent = suite.HOST_TOOLS["metal"]._replace(present=False)
-    monkeypatch.setattr(suite, "HOST_TOOLS", {"metal": absent})
-    monkeypatch.setattr(suite, "host_skipped", {"metal": []})
+def test_the_summary_names_a_skipped_test_under_each_absent_tool_from_its_report(
+    suite, monkeypatch
+):
+    """The summary's lists come from the reports, which the process that prints it reads, those
+    of two workers among them, as a worker sends them: properties as lists."""
+    monkeypatch.setattr(suite, "host_skipped", {"ffmpeg": [], "exiftool": []})
+    both = [[suite.ABSENT, "ffmpeg"], [suite.ABSENT, "exiftool"]]
 
-    def report(nodeid, said, *, skipped=True):
-        where = ("tests/narration/test_synthesis.py", 9, f"Skipped: {said}")
-        return SimpleNamespace(nodeid=nodeid, skipped=skipped, longrepr=where if skipped else None)
+    def report(nodeid, properties, *, skipped=True):
+        return SimpleNamespace(nodeid=nodeid, skipped=skipped, user_properties=properties)
 
-    suite.pytest_runtest_logreport(report("evaluates", "the host Metal evaluation fails"))
-    suite.pytest_runtest_logreport(report("skips itself", "another reason"))
-    suite.pytest_runtest_logreport(report("passes", "", skipped=False))
-    assert suite.host_skipped == {"metal": ["evaluates"]}
+    suite.pytest_runtest_logreport(report("delivers", both))
+    suite.pytest_runtest_logreport(report("encodes", both[:1]))
+    suite.pytest_runtest_logreport(report("skips itself", [["another", "property"]]))
+    suite.pytest_runtest_logreport(report("ends the setup", both, skipped=False))
+    assert suite.host_skipped == {"ffmpeg": ["delivers", "encodes"], "exiftool": ["delivers"]}

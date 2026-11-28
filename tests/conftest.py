@@ -125,11 +125,11 @@ def cmudict_supplied() -> bool:
 # FFmpeg with libx264, ExifTool for the films' QuickTime keys, and rsync 3 for delivery, since
 # macOS's own rsync is openrsync. Tests
 # marked with a tool's marker run it and are skipped where it is not on PATH; the header and the
-# summary of every run name the tests it skips, the summary by the tests' reports, which the
-# process that prints it reads, those of two workers among them. A test that evaluates on the
-# host's Metal device is marked and skipped the same way where the device evaluates nothing, and
-# one that reads the pinned CMUdict where the supply step has not placed it below the sample
-# film's root.
+# summary of every run name the tests it skips, the summary under each absent tool from the
+# tests' reports, which the process that prints it reads from every worker. A test that
+# evaluates on the host's Metal device is marked and skipped the same way where the device
+# evaluates nothing, and one that reads the pinned CMUdict where the supply step has not placed
+# it below the sample film's root.
 HOST_TOOLS = {
     "ffmpeg": HostTool(
         "host FFmpeg",
@@ -153,6 +153,8 @@ HOST_TOOLS = {
     ),
 }
 host_skipped: dict[str, list[str]] = {marker: [] for marker in HOST_TOOLS}
+# The name under which a skipped test's report carries each absent tool it runs.
+ABSENT = "host tool absent"
 
 
 # The only step of the engine that reaches the network is a film's supply (`filmkit supply`),
@@ -214,7 +216,8 @@ def pytest_configure(config) -> None:
 
 
 def pytest_collection_modifyitems(items) -> None:
-    """Skip the tests that run a host tool where the host does not have it."""
+    """Skip the tests that run a host tool where the host does not have it, each absent tool
+    named among the test's report properties (`ABSENT`)."""
     for marker, tool in HOST_TOOLS.items():
         if tool.present:
             continue
@@ -222,17 +225,16 @@ def pytest_collection_modifyitems(items) -> None:
         for item in items:
             if item.get_closest_marker(marker):
                 item.add_marker(skip)
+                item.user_properties.append((ABSENT, marker))
 
 
 def pytest_runtest_logreport(report) -> None:
-    """Name each test that a host tool's absence skipped, by the reason its report gives: the
-    process that prints the summary reads every report, those of two workers among them."""
-    if not (report.skipped and isinstance(report.longrepr, tuple | list)):
-        return
-    said = report.longrepr[-1].removeprefix("Skipped: ")
-    for marker, tool in HOST_TOOLS.items():
-        if not tool.present and said == tool.reason:
-            host_skipped[marker].append(report.nodeid)
+    """Name a skipped test under each absent tool its report names: the process that prints the
+    summary reads every report, those of two workers among them."""
+    if report.skipped:
+        for name, marker in report.user_properties:
+            if name == ABSENT:
+                host_skipped[marker].append(report.nodeid)
 
 
 @pytest.fixture(autouse=True)
