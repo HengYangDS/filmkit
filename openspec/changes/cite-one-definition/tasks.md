@@ -24,4 +24,4 @@ Every command named here is light and runs at nice 15, each under two minutes. G
 
 ## 5. The record
 
-- [ ] 5.1 Record the Change under `Unreleased`, `Changed` in `CHANGELOG.md`, on the lane's head when the entry is written, as design decision 7 states it. Done when the Markdown check and the prose gate pass on `CHANGELOG.md`.
+- [x] 5.1 Record the Change under `Unreleased`, `Changed` in `CHANGELOG.md`, on the lane's head when the entry is written, as design decision 7 states it. Done when the Markdown check and the prose gate pass on `CHANGELOG.md`. Written on the lane's head `aa9591c`, the content of 0.36.0, under `Unreleased` above that release; both pass.
