@@ -12,16 +12,12 @@ import filmkit.review.record as review_record
 import filmkit.review.round as review_round
 import filmkit.sources as sources
 from filmkit.delivery.verification import VerificationError
-from filmkit.film import FILM, Level
+from filmkit.film import FILM
 from filmkit.production import CODES, Edition
 from filmkit.review import ReviewError
 
-# The sample film's dimensions in three levels.
-LEVELS = {
-    "信": Level(asks="true", dimensions=("subject_and_faithfulness", "concept_fidelity")),
-    "达": Level(asks="understood", dimensions=("narration_and_language", "picture_and_sync")),
-    "雅": Level(asks="graceful", dimensions=("language_quality", "deliverable_craft")),
-}
+# The sample film's levels, which hold its six dimensions.
+LEVELS = FILM.review.levels
 # Each edition's sentences, as its timeline gives them.
 SENTENCES = ["01.1.1", "01.2.1", "02.1.1"]
 
@@ -209,13 +205,13 @@ def test_the_prompts_state_each_level_with_its_dimensions_and_name_the_sentences
     text = (out / "prompt-zh.md").read_text()
     dimensions = FILM.review.dimensions
     assert (
-        "Levels:\n- 信: true\n"
+        f"Levels:\n- 信: {LEVELS['信'].asks}\n"
         f"  - subject_and_faithfulness: {dimensions['subject_and_faithfulness']}\n"
         f"  - concept_fidelity: {dimensions['concept_fidelity']}\n"
-        "- 达: understood\n"
+        f"- 达: {LEVELS['达'].asks}\n"
     ) in text
     assert (
-        f"- 雅: graceful\n  - language_quality: {dimensions['language_quality']}\n"
+        f"- 雅: {LEVELS['雅'].asks}\n  - language_quality: {dimensions['language_quality']}\n"
         f"  - deliverable_craft: {dimensions['deliverable_craft']}\n"
     ) in text
     assert "Sentences: ROOT/build/evidence/reviews/round-1/sentences-zh.json\n" in text
