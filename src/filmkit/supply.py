@@ -3,8 +3,9 @@ models the engine pins, below the tool cache.
 
 The supply is the only build step that reaches the network. It fetches first, with Git, each
 document the source manifest pins at the pinned commit and no other document: the commit's trees,
-then the members' blobs in one fetch, with no credential helper, askpass program or prompt, so
-that a repository that asks for a credential ends the supply in one line (`supply_source`). It
+then the members' blobs in one fetch, over https, http or file alone, with no credential helper,
+askpass program, prompt or header of the host's configuration for every address, so that a
+repository that asks for a credential ends the supply in one line (`supply_source`). It
 places them below the tool cache where `filmkit.sources` reads them, with the receipt of what it
 fetched, and keeps a source whose documents hold their receipt's bytes; `filmkit check` reads the
 source there at its pin. The locked @puppeteer/browsers installs the browser build that the
@@ -28,6 +29,7 @@ import subprocess
 import tempfile
 import urllib.request
 from pathlib import Path
+from typing import NoReturn
 
 from huggingface_hub import snapshot_download
 
@@ -43,10 +45,13 @@ BROWSER_INSTALLER = Path(".bin/browsers")
 SNAPSHOTS = (VOICE, RECOGNIZER, ALIGNER)
 # Seconds one installer, download or Git command may take.
 DEADLINE = 3600
-# Git as the source's fetch runs it: no credential helper, and through its environment no askpass
-# program and no terminal prompt (design decision 2 of check-the-source-at-its-pin).
-GIT = ("git", "-c", "credential.helper=")
+# Git as the source's fetch runs it: no credential helper and no header that the host's
+# configuration adds for every address, and through its environment no askpass program, no
+# terminal prompt and no transport but these, whatever the host's configuration allows or turns
+# an address to (design decision 2 of check-the-source-at-its-pin).
+GIT = ("git", "-c", "credential.helper=", "-c", "http.extraHeader=")
 QUIET = {"GIT_ASKPASS": "", "GIT_TERMINAL_PROMPT": "0"}
+TRANSPORTS = ("https", "http", "file")
 
 
 class SupplyError(ValueError):
@@ -54,12 +59,14 @@ class SupplyError(ValueError):
 
 
 def git(*arguments: str, given: bytes | None = None) -> subprocess.CompletedProcess:
-    """A Git command as the source's fetch runs it, its standard input closed or carrying
-    `given` alone; a missing object is never fetched on the way (`GIT_NO_LAZY_FETCH`)."""
+    """A Git command as the source's fetch runs it, over the transports of `TRANSPORTS` alone
+    (`GIT_ALLOW_PROTOCOL`, which no configuration overrides), its standard input closed or
+    carrying `given` alone; a missing object is never fetched on the way (`GIT_NO_LAZY_FETCH`)."""
     feed = {"stdin": subprocess.DEVNULL} if given is None else {"input": given}
+    transports = {"GIT_ALLOW_PROTOCOL": ":".join(TRANSPORTS)}
     return subprocess.run(
         [*GIT, *arguments],
-        env=os.environ | QUIET | {"GIT_NO_LAZY_FETCH": "1"},
+        env=os.environ | QUIET | transports | {"GIT_NO_LAZY_FETCH": "1"},
         capture_output=True,
         timeout=DEADLINE,
         check=False,
@@ -70,16 +77,25 @@ def git(*arguments: str, given: bytes | None = None) -> subprocess.CompletedProc
 def fetched(work: Path, repo: str, commit: str, paths: list[str]) -> dict[str, bytes]:
     """Each member's bytes at the commit, fetched into a bare repository in `work`: the commit's
     trees at depth 1, then the members' blobs by their ids in one fetch, as Git's partial clone
-    fetches what it lacks; whatever Git refuses ends the supply in one line."""
+    fetches what it lacks; whatever Git refuses, a Git that cannot be run and one that runs past
+    the supply's deadline end the supply in one line."""
     store = work / "store.git"
     store.mkdir()
 
+    def refused(why: str) -> NoReturn:
+        msg = f"The source {repo} at {commit} could not be fetched: {why}"
+        raise SupplyError(msg)
+
     def ran(*arguments: str, given: bytes | None = None) -> bytes:
-        done = git("-C", str(store), *arguments, given=given)
+        try:
+            done = git("-C", str(store), *arguments, given=given)
+        except subprocess.TimeoutExpired:
+            refused(f"Git ran past the supply's deadline of {DEADLINE} s")
+        except OSError as error:
+            refused(f"Git could not be run: {error}")
         if done.returncode != 0:
             said = [line for line in done.stderr.decode("utf-8", "replace").splitlines() if line]
-            msg = f"The source {repo} at {commit} could not be fetched: {(said or ['no word'])[-1]}"
-            raise SupplyError(msg)
+            refused((said or ["no word"])[-1])
         return done.stdout
 
     ran("init", "-q", "--bare")
@@ -114,7 +130,10 @@ def supply_source() -> dict:
         return {**said, "kept": True}
     outside = [path for path in paths if not sources.inside(path)]
     if outside:
-        msg = f"The source manifest names {outside[0]}, a path outside its commit's folder"
+        msg = (
+            f"The source manifest names {outside[0]} of {repo} at {commit}, a path outside its "
+            "commit's folder"
+        )
         raise SupplyError(msg)
     cache = repository.ROOT / sources.SUPPLIED
     cache.mkdir(parents=True, exist_ok=True)

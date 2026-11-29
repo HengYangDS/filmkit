@@ -6,7 +6,7 @@ Read a film's canonical source at the commit its manifest pins, everywhere the f
 
 ### Requirement: The supply fetches the pinned source at its commit
 
-`filmkit supply` SHALL fetch with Git, from the repository the film's source manifest names, each member document at the pinned commit and no other document, place each at its path below `build/runtime/tool-cache/source/<commit>/`, and then write beside that folder the receipt `<commit>.json`, each member's SHA-256 as fetched. It SHALL run Git with no credential helper, askpass program or prompt, and refuse what it cannot fetch in one line. `--source-only` SHALL supply the source alone.
+`filmkit supply` SHALL fetch with Git, from the repository the film's source manifest names, each member document at the pinned commit and no other document, place each at its path below `build/runtime/tool-cache/source/<commit>/`, and then write beside that folder the receipt `<commit>.json`, each member's SHA-256 as fetched, and refuse in one line what it cannot fetch. `--source-only` SHALL supply the source alone.
 
 #### Scenario: The source fetched
 
@@ -36,17 +36,31 @@ Read a film's canonical source at the commit its manifest pins, everywhere the f
 #### Scenario: A path outside its folder
 
 - **WHEN** a member's path is absolute or climbs out of the commit's folder
-- **THEN** the supply exits 1 with one line that names the path, and writes nothing
+- **THEN** the supply exits 1 with one line that names the repository, the commit and the path, and writes nothing
 
 #### Scenario: A repository that does not answer
 
 - **WHEN** the repository cannot be reached
 - **THEN** the supply exits 1 with one line that names the repository and the commit, and no prompt waits for an answer
 
+### Requirement: The supply's Git asks for no credential and uses https, http or file alone
+
+The supply SHALL run Git with no credential helper, askpass program or prompt and over no transport but https, http and file, whatever the host's Git configuration names, and SHALL refuse in one line a repository that asks for a credential, an address that the host's configuration turns to another transport, and a Git that cannot be run or that runs past the supply's deadline.
+
 #### Scenario: A repository that asks for a credential
 
-- **WHEN** the repository answers 401, and the host's Git configuration names a credential helper and an askpass program
-- **THEN** the supply exits 1 with one line that names the repository and the commit, neither the helper nor the askpass program runs, and no request carries a credential
+- **WHEN** the repository answers 401, and the host's Git configuration names a credential helper for every address, one for the repository's address, an askpass program and a header for every address that carries a credential
+- **THEN** the supply exits 1 with one line that names the repository and the commit, neither helper nor the askpass program runs, and no request carries a credential
+
+#### Scenario: An address turned to another transport
+
+- **WHEN** the host's Git configuration turns the repository's address into an SSH one
+- **THEN** the supply exits 1 with one line that names the repository and the commit, and no SSH command runs
+
+#### Scenario: A Git that cannot run or finish
+
+- **WHEN** no Git can be run, or a Git command runs past the supply's deadline
+- **THEN** the supply exits 1 with one line that names the repository, the commit and the cause
 
 ### Requirement: The source check holds each document to its digest
 

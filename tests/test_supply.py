@@ -248,7 +248,7 @@ def test_what_the_supply_cannot_fetch_is_refused_in_one_line(root, stand_in, cas
     else:
         path = "../escape.md" if case == "climbs" else "/docs/guide.md"
         sourced.pin(folder, stand_in, [MEMBERS[0], path])
-        named = (path,)
+        named = (address, commit, path)
     with pytest.raises(SystemExit) as refusal:
         cli.main(["supply", "--source-only"])
     said = str(refusal.value.code)
@@ -260,21 +260,28 @@ def test_what_the_supply_cannot_fetch_is_refused_in_one_line(root, stand_in, cas
 def test_a_repository_that_asks_for_a_credential_is_refused_and_asks_nothing(
     root, stand_in, tmp_path, monkeypatch
 ):
-    # The test's own Git configuration names a credential helper and an askpass program, each of
-    # which writes a marker; the supply runs neither.
+    # The test's own Git configuration names a credential helper for every address and one for
+    # the stand-in's address, its port included, as Git matches it; an askpass program; and a
+    # header for every address that carries a credential. Each program writes a marker; the
+    # supply runs none, and no request carries a credential.
     folder, _calls, _ = root
-    markers = {name: tmp_path / f"{name}.called" for name in ("helper", "askpass")}
+    markers = {name: tmp_path / f"{name}.called" for name in ("helper", "scoped", "askpass")}
     writer, askpass = tmp_path / "mark.sh", tmp_path / "askpass.sh"
     writer.write_text('#!/bin/sh\necho called >> "$1"\n')
     askpass.write_text(f'#!/bin/sh\necho called >> "{markers["askpass"]}"\n')
     for program in (writer, askpass):
         program.chmod(0o755)
     config = tmp_path / "gitconfig"
-    helper = f'"!{writer} {markers["helper"]}"'
-    config.write_text(f"[credential]\n\thelper = {helper}\n[core]\n\taskPass = {askpass}\n")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     with sourced.refusing() as (address, carried):
+        scope = address.removesuffix("/source.git")
+        config.write_text(
+            f'[credential]\n\thelper = "!{writer} {markers["helper"]}"\n'
+            f'[credential "{scope}"]\n\thelper = "!{writer} {markers["scoped"]}"\n'
+            f"[core]\n\taskPass = {askpass}\n"
+            "[http]\n\textraHeader = Authorization: Basic c3RhbmQtaW46aW4=\n"
+        )
         sourced.pin(folder, stand_in, MEMBERS, address=address)
         with pytest.raises(SystemExit) as refusal:
             cli.main(["supply", "--source-only"])
@@ -282,6 +289,56 @@ def test_a_repository_that_asks_for_a_credential_is_refused_and_asks_nothing(
     assert "\n" not in said and address in said and stand_in.commit in said
     assert carried and not any(carried)
     assert not [name for name, marker in markers.items() if marker.exists()]
+
+
+def test_an_address_the_host_turns_to_another_transport_is_refused(
+    root, stand_in, tmp_path, monkeypatch
+):
+    # The test's own Git configuration turns the stand-in's address into an SSH one and names an
+    # SSH command that writes a marker; the fetch refuses the transport and runs no SSH command.
+    folder, _calls, _ = root
+    marker, ssh = tmp_path / "ssh.called", tmp_path / "ssh.sh"
+    ssh.write_text(f'#!/bin/sh\necho called >> "{marker}"\nexit 1\n')
+    ssh.chmod(0o755)
+    config = tmp_path / "gitconfig"
+    config.write_text(
+        f'[url "ssh://stand-in.invalid/source.git"]\n\tinsteadOf = {stand_in.repository}\n'
+        f"[core]\n\tsshCommand = {ssh}\n"
+    )
+    for name in ("GIT_SSH", "GIT_SSH_COMMAND", "GIT_ALLOW_PROTOCOL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    with pytest.raises(SystemExit) as refusal:
+        cli.main(["supply", "--source-only"])
+    said = str(refusal.value.code)
+    assert "\n" not in said and stand_in.repository in said and stand_in.commit in said
+    assert not marker.exists()
+    assert not (folder / sources.SUPPLIED / stand_in.commit).exists()
+
+
+@pytest.mark.parametrize("fault", ["missing", "deadline"])
+def test_git_that_cannot_run_or_finish_is_refused_in_one_line(root, stand_in, monkeypatch, fault):
+    folder, _calls, _ = root
+    if fault == "missing":
+        monkeypatch.setattr(supply, "GIT", ("filmkit-test-absent-git", *supply.GIT[1:]))
+        cause = "filmkit-test-absent-git"
+    else:
+        run = subprocess.run
+
+        def slow(command, **options):
+            if command[0] == "git":
+                raise subprocess.TimeoutExpired(command, options["timeout"])
+            return run(command, **options)
+
+        monkeypatch.setattr(supply.subprocess, "run", slow)
+        cause = f"deadline of {supply.DEADLINE} s"
+    with pytest.raises(SystemExit) as refusal:
+        cli.main(["supply", "--source-only"])
+    said = str(refusal.value.code)
+    assert "\n" not in said and stand_in.repository in said and stand_in.commit in said
+    assert cause in said
+    assert not (folder / sources.SUPPLIED / stand_in.commit).exists()
 
 
 def test_each_git_call_asks_no_credential_and_reads_no_terminal(root, stand_in, monkeypatch):
@@ -297,8 +354,10 @@ def test_each_git_call_asks_no_credential_and_reads_no_terminal(root, stand_in, 
     cli.main(["supply", "--source-only"])
     assert seen
     for command, options in seen:
-        assert command[:3] == ["git", "-c", "credential.helper="]
-        assert (options["env"]["GIT_ASKPASS"], options["env"]["GIT_TERMINAL_PROMPT"]) == ("", "0")
+        assert command[:5] == ["git", "-c", "credential.helper=", "-c", "http.extraHeader="]
+        env = options["env"]
+        quiet = (env["GIT_ASKPASS"], env["GIT_TERMINAL_PROMPT"], env["GIT_ALLOW_PROTOCOL"])
+        assert quiet == ("", "0", "https:http:file")
         given = options.get("input")
         if given is None:
             assert options["stdin"] == subprocess.DEVNULL
