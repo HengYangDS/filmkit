@@ -56,7 +56,7 @@ Shown by `tests/picture/geometry-check.test.mjs`, `tests/graph/test_nodes.py`, `
   - 6: the design's sources cite the Change's evidence below `build/evidence/read-the-space-around-a-label/`, where `consumers.md` stands, and name no working folder.
   - 7: `withdrawn.py` gives each value of `gate_row_gaps` its own line, with a scenario for `false`; the `mark` floor is in em of the name's own face in the Changelog, the design, the spec, `film.py` and `spacing.mjs`.
   - Read again at the head after these answers, the trial and current compositions hold the pairs and runs that tasks 7.2 and 7.3 found, and the sample's two editions as task 7.1 built them keep the same runs on the base and the head (`task-7.6/compare.out`).
-- [ ] 7.7 The repository's full check on the landed head, through the release's ticket. Done when it passes.
+- [x] 7.7 The repository's full check on the landed head, through the release's ticket. Done when it passes. Verified by the release's whole check of `7690019` under its ticket, the host's FFmpeg present (check-full passed head 7690019 14:17:58).
 
 ## 8. The words
 
