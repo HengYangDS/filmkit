@@ -318,8 +318,8 @@ The engine SHALL neither write nor read a narration text kept beside an edition'
 
 #### Scenario: A script edited
 
-- **WHEN** `script_edits` applies an edit to the Chinese script
-- **THEN** it writes the script and the cast and no other file of the edition
+- **WHEN** `filmkit edit` applies an edit to the Chinese script
+- **THEN** it writes the Chinese sources that the edit changes, among the script, the cast, the readings and the declaration, and no narration text beside the script
 
 #### Scenario: A narration verified
 
