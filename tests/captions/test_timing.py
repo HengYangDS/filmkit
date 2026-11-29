@@ -334,7 +334,7 @@ def test_only_english_cues_are_held_to_the_reading_rate():
         ("en", "\"'Done,' it said.\"", "“‘Done,’ it said.”"),
         ("en", "('kept')—'or not'", "(‘kept’)—‘or not’"),
         # A leading elision that English declares, standing as a whole word, a decade and a pair
-        # around one character are apostrophes, wherever a quotation closes after them.
+        # around one letter or digit are apostrophes, wherever a quotation closes after them.
         ("en", "'tis the season for 'notes'", "’tis the season for ‘notes’"),
         ("en", "'tis rock 'n' roll from the '90s", "’tis rock ’n’ roll from the ’90s"),
         ("en", "'em and 'emphasis'", "’em and ‘emphasis’"),

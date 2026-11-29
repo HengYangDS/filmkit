@@ -43,6 +43,14 @@ def shown(text: str, code: str) -> str:
         ("en", "'tis rock 'n' roll from the '90s", "’tis rock ’n’ roll from the ’90s"),
         ("en", "'em and 'emphasis'", "’em and ‘emphasis’"),
         ("en", "'tis the students'", "’tis the students’"),
+        # Two single quotes stand around one letter or digit, as 'n', and around no space: a
+        # plural possessive before a single quotation leaves the quotation its marks.
+        ("en", "the students' 'best' work", "the students’ ‘best’ work"),
+        (
+            "en",
+            "the Joneses' 'new' car and the players' 'A-team'",
+            "the Joneses’ ‘new’ car and the players’ ‘A-team’",
+        ),
         (
             "en",
             '\'I was—\' he began, "I was—"—and then she stopped, and 「"等等——"」',

@@ -16,7 +16,7 @@ Each language's declaration SHALL state under `[quotation]` the opening and the 
 
 ### Requirement: One pairing gives each straight quote its role
 
-Each straight quote SHALL take one role, read in order over the whole text that holds it, which every reader takes: a double one closes the open double quotation, else opens one; a single one is an apostrophe in a word, at a whole declared elision, before a decade or around one character, else closes the open single quotation after a non-space, else opens one at the start or after a space, opening mark or dash, before a non-space, if the next single quote closes it, else is an apostrophe.
+Each straight quote SHALL take one role, read in order over the whole text that holds it, which every reader takes: a double one closes the open double quotation, else opens one; a single one is an apostrophe in a word, at a whole declared elision, before a decade or around one letter or digit, else closes the open single quotation after a non-space, else opens one at the start or after a space, opening mark or dash, before a non-space, if the next single quote closes it, else is an apostrophe.
 
 #### Scenario: One role for every reader
 
@@ -63,6 +63,11 @@ The display copy of captions, subtitles, transcripts and their headings, chapter
 
 - **WHEN** a segment reads 'em and 'emphasis'
 - **THEN** its display copy reads ’em and ‘emphasis’
+
+#### Scenario: A single quotation after a plural possessive
+
+- **WHEN** a segment reads the students' 'best' work
+- **THEN** its display copy reads the students’ ‘best’ work
 
 #### Scenario: A leading elision that opens a quotation
 

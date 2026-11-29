@@ -4,13 +4,14 @@ Each straight quote takes one role, read in order over the whole text that holds
 double quote closes the open double quotation, or else opens one, whatever stands beside it. A
 straight single quote is an apostrophe inside a word, at the start of a leading elision that the
 language declares, standing as a whole word in any letter case ('em, not the start of
-'emphasis), before a decade such as '90s, or as one of two single quotes around one character, as
-in rock 'n' roll. Any other closes the open single quotation where no space stands before it, or
-else opens one where it begins the text or follows a space, an opening mark or a dash, a
-character other than a space follows it, and the next single quote closes it; it is an apostrophe
-otherwise. A reader of part of a text, a thought of a segment or a prefix of it, takes the roles
-of that part from the reading of the whole text. The marks each role is set as, and the leading
-elisions, are the language's (`filmkit.languages`); the pairing is the same for every language.
+'emphasis), before a decade such as '90s, or as one of two single quotes around one letter or
+digit, as in rock 'n' roll. Any other closes the open single quotation where no space stands
+before it, or else opens one where it begins the text or follows a space, an opening mark or a
+dash, a character other than a space follows it, and the next single quote closes it; it is an
+apostrophe otherwise. A reader of part of a text, a thought of a segment or a prefix of it, takes
+the roles of that part from the reading of the whole text. The marks each role is set as, and the
+leading elisions, are the language's (`filmkit.languages`); the pairing is the same for every
+language.
 """
 
 from __future__ import annotations
@@ -56,7 +57,7 @@ def roles(text: str, code: str) -> dict[int, str]:
 def _apostrophe(text: str, at: int, elisions: tuple[str, ...]) -> bool:
     """Whether a single quote is an apostrophe by the word around it: inside a word, at the start
     of a declared leading elision standing as a whole word, before a decade, or as one of two
-    single quotes around one character."""
+    single quotes around one letter or digit."""
     before, after = text[at - 1 : at], text[at + 1 : at + 2]
     if _WORD.fullmatch(before) and _WORD.fullmatch(after):
         return True
@@ -64,8 +65,10 @@ def _apostrophe(text: str, at: int, elisions: tuple[str, ...]) -> bool:
         end = at + len(elision)
         if text[at:end].casefold() == elision and not _WORD.fullmatch(text[end : end + 1]):
             return True
-    around = text[at + 2 : at + 3] == "'" or (at >= 2 and text[at - 2] == "'")
-    return _DECADE.match(text, at + 1) is not None or around
+    around = (_WORD.fullmatch(after) and text[at + 2 : at + 3] == "'") or (
+        _WORD.fullmatch(before) and at >= 2 and text[at - 2] == "'"
+    )
+    return _DECADE.match(text, at + 1) is not None or bool(around)
 
 
 def _opens(text: str, at: int, found: dict[int, str], elisions: tuple[str, ...]) -> bool:
