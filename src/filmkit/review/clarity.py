@@ -23,13 +23,16 @@ belongs to one segment.
 A thought, from its first aligned word's start to before its last one's end, keeps few frames,
 and its median moves with where the grid falls. It is therefore measured on 16 grids, which
 start 0, 16, ..., 240 samples into the soundtrack, each against the soundtrack's threshold, and
-judged by the median of those 16 medians. Its record also states its value on the soundtrack's
+its value is the median of those 16 medians. Its record also states its value on the soundtrack's
 own grid, the lowest and highest of the 16, its kept frames on the soundtrack's grid, and
 whether they are fewer than 150, about 2.4 s of voice, which marks it short: a reader then
 knows how far its value scatters.
 
 A film may declare a floor for each edition in its declaration (`review.clarity_minimum_db`);
-the measurement records each value, rounded to 0.01 dB, against it.
+the measurement records each value, rounded to 0.01 dB, and marks the soundtrack and each
+segment against it. It marks a thought against the floor only where the film declares a line for
+a single thought (`review.clarity_thought_margin_db`, read by `thought_lines`); elsewhere a
+thought's value stands with no verdict.
 """
 
 from __future__ import annotations
@@ -197,8 +200,11 @@ def thought_rows(grids: list[Frames], timeline: dict, floor: float | None) -> li
     ]
 
 
-def report(samples: np.ndarray, timeline: dict, floor: float | None) -> dict:
-    """The clarity of 16 kHz samples, of each segment and of each thought, against a floor."""
+def report(
+    samples: np.ndarray, timeline: dict, floor: float | None, thought_floor: float | None
+) -> dict:
+    """The clarity of 16 kHz samples: the soundtrack and each segment against `floor`, and each
+    thought against `thought_floor`, None where the film holds no thought to a line."""
     samples = np.asarray(samples, dtype=np.float64)
     level = threshold(samples)
     grids = [kept_frames(samples, level, phase) for phase in PHASES]
@@ -206,7 +212,7 @@ def report(samples: np.ndarray, timeline: dict, floor: float | None) -> dict:
         {"id": segment["id"], **judged(within(grids[0], segment["start"], segment["end"]), floor)}
         for segment in timeline["segments"]
     ]
-    thoughts = thought_rows(grids, timeline, floor)
+    thoughts = thought_rows(grids, timeline, thought_floor)
     return {
         "soundtrack": judged(within(grids[0]), floor),
         "segments": segments,
@@ -262,9 +268,12 @@ def under_its_line(value: float | None, thought: str, lines: ThoughtLines) -> bo
 
 
 def voice_clarity(code: str, soundtrack: Path, timeline: dict) -> dict:
-    """An edition's clarity over its soundtrack, segments and thoughts, against its floor."""
-    floor = (FILM.review.clarity_minimum_db or {}).get(code)
-    return {"method": METHOD, "floor_db": floor, **report(decode(soundtrack), timeline, floor)}
+    """An edition's clarity over its soundtrack, segments and thoughts: the soundtrack and the
+    segments against its floor, a thought only where the film declares a line for one."""
+    lines = thought_lines(code)
+    thought_floor = None if lines.line is None else lines.floor
+    measured = report(decode(soundtrack), timeline, lines.floor, thought_floor)
+    return {"method": METHOD, "floor_db": lines.floor, **measured}
 
 
 def summary(clarity: dict) -> dict:

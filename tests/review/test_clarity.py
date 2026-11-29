@@ -114,7 +114,7 @@ def test_a_segment_takes_the_soundtracks_threshold_and_grid():
             segment("02", cut, 3.0, [("Two.", quiet / RATE, last_end / RATE)]),
         ]
     }
-    report = review_clarity.report(samples, timeline, 18.0)
+    report = review_clarity.report(samples, timeline, 18.0, 18.0)
     kept, _ = stated_frames(samples)
     for row, (start, end) in zip(report["segments"], [(0.0, cut), (cut, 3.0)], strict=True):
         values = stated_span(kept, start, end)
@@ -128,7 +128,7 @@ def test_a_segment_takes_the_soundtracks_threshold_and_grid():
     assert report["segments"][1]["frames"] < alone.frames - 20
     # A segment without a kept frame has no value and no verdict.
     silent = {"segments": [segment("01", 0.0, 0.05, [("One.", 0.0, 0.05)])]}
-    assert review_clarity.report(samples, silent, 18.0)["segments"] == [
+    assert review_clarity.report(samples, silent, 18.0, 18.0)["segments"] == [
         {"id": "01", "cpp_db": None, "frames": 0, "below_floor": None}
     ]
 
@@ -141,7 +141,7 @@ def test_a_thought_is_judged_by_its_median_over_the_grids_phases():
     spans = [(3000 / RATE, 35000 / RATE), (44000 / RATE, 92000 / RATE)]
     words = [("One.", *spans[0]), ("Two.", *spans[1])]
     timeline = {"segments": [segment("01", 0.0, 6.0, words, ["One. ", "Two. "])]}
-    report = review_clarity.report(samples, timeline, None)
+    report = review_clarity.report(samples, timeline, None, None)
     assert review_clarity.PHASES == tuple(range(0, 256, 16))
     _, threshold = stated_frames(samples)
     grids = [stated_frames(samples, phase, threshold)[0] for phase in review_clarity.PHASES]
@@ -224,18 +224,56 @@ def test_each_soundtrack_and_segment_is_recorded_against_its_floor(tmp_path):
     whole = review_clarity.prominence(review_clarity.decode(soundtrack))
     assert report["soundtrack"]["cpp_db"] == round(whole.median_db, 2)
     assert report["soundtrack"]["frames"] == whole.frames
-    # Each thought is recorded by its median over the grid's phases; one second is short.
+    # Each thought is recorded by its median over the grid's phases; one second is short. The
+    # sample declares no line for a single thought: 02.1 reads under the floor, unmarked.
     assert [row["id"] for row in report["thoughts"]] == ["01.1", "02.1"]
-    assert [row["below_floor"] for row in report["thoughts"]] == [False, True]
-    assert report["thoughts_below_floor"] == ["02.1"]
+    assert report["thoughts"][1]["cpp_db"] < 18
+    assert [row["below_floor"] for row in report["thoughts"]] == [None, None]
+    assert report["thoughts_below_floor"] == []
     assert report["short_thoughts"] == ["01.1", "02.1"]
     # The command's summary prints the soundtrack's clarity beside its floor.
     assert review_clarity.summary(report) == {
         **report["soundtrack"],
         "floor_db": 18.0,
         "segments_below_floor": ["02"],
-        "thoughts_below_floor": ["02.1"],
+        "thoughts_below_floor": [],
     }
+
+
+def clear_then_breathy(monkeypatch, tmp_path) -> dict:
+    """The sample's Chinese record of a clear segment and a breathy one, its soundtrack decoded
+    at 16 kHz without FFmpeg."""
+    samples = np.concatenate([harmonic(2.0), noise(1.0)])
+    monkeypatch.setattr(review_clarity, "decode", lambda _path: samples)
+    segments = [segment("01", 0.0, 2.0, [("One.", 0.0, 2.0)])]
+    segments.append(segment("02", 2.0, 3.0, [("Two.", 2.0, 3.0)]))
+    return review_clarity.voice_clarity("zh", tmp_path / "narration.wav", {"segments": segments})
+
+
+def test_a_film_without_a_line_for_a_single_thought_records_each_thought_unmarked(
+    monkeypatch, tmp_path
+):
+    # The sample declares Chinese's floor of 18 dB and no line for a single thought.
+    report = clear_then_breathy(monkeypatch, tmp_path)
+    breathy = report["thoughts"][1]
+    assert (breathy["id"], report["floor_db"]) == ("02.1", 18.0)
+    assert breathy["cpp_db"] < 18.0
+    assert breathy["below_floor"] is None
+    assert report["thoughts_below_floor"] == []
+    assert review_clarity.summary(report)["thoughts_below_floor"] == []
+    assert report["segments_below_floor"] == ["02"]
+
+
+def test_a_film_with_a_line_for_a_single_thought_marks_and_lists_each_thought_below(
+    monkeypatch, tmp_path
+):
+    review = review_clarity.FILM.review.model_copy(update={"clarity_thought_margin_db": 1.0})
+    declared = review_clarity.FILM.model_copy(update={"review": review})
+    monkeypatch.setattr(review_clarity, "FILM", declared)
+    report = clear_then_breathy(monkeypatch, tmp_path)
+    assert [row["below_floor"] for row in report["thoughts"]] == [False, True]
+    assert report["thoughts_below_floor"] == ["02.1"]
+    assert review_clarity.summary(report)["thoughts_below_floor"] == ["02.1"]
 
 
 def test_a_film_without_floors_records_none():
