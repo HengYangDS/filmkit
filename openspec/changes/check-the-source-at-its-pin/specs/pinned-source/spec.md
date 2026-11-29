@@ -74,7 +74,7 @@ The supply SHALL run Git with no credential helper, askpass program or prompt an
 #### Scenario: A document that differs at the pin
 
 - **WHEN** the manifest records a SHA-256 that the document at the pinned commit does not hold
-- **THEN** the check refuses, naming the path, the commit and both digests
+- **THEN** the check refuses, naming the path, the commit and both digests, and the source manifest as the place to pin the document the film explains
 
 #### Scenario: A document altered after the supply
 

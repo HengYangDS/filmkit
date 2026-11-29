@@ -91,8 +91,11 @@ def test_a_digest_the_pinned_commit_does_not_hold_is_named_with_both(pinned):
     supply.supply_source()
     assert refusal(STANDING) == [
         f"docs/reference/glossary.md at {source.commit} holds the SHA-256 {held}, where the "
-        f"manifest states {'0' * 64}"
+        f"manifest states {'0' * 64}: {sources.REPIN}"
     ]
+    assert sources.REPIN == (
+        "pin in the source manifest the commit and SHA-256 of the document the film explains"
+    )
 
 
 @pytest.mark.parametrize(

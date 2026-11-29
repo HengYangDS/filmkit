@@ -30,8 +30,10 @@ OPENING = "opening"
 # An ATX heading, read without a closing run of marks, and the fence of a code block.
 ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-# What a finding of the supply asks the reader to run.
+# What a finding of the supply asks the reader to run, and what a finding of a digest that the
+# pinned commit does not hold asks of the manifest, its owner.
 RUN_SUPPLY = "run filmkit supply"
+REPIN = "pin in the source manifest the commit and SHA-256 of the document the film explains"
 
 
 class SourceError(ValueError):
@@ -172,7 +174,7 @@ def _digests(pinned: dict, held: dict) -> list[str]:
         if stated.get("sha256") != member["sha256"]:
             found.append(
                 f"{member['path']} at {commit} holds the SHA-256 {stated.get('sha256')}, where the "
-                f"manifest states {member['sha256']}"
+                f"manifest states {member['sha256']}: {REPIN}"
             )
     return found
 

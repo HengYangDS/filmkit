@@ -53,13 +53,13 @@ The engine at `c718953` (tag `v0.37.1`), read through Git on 29 November 2026 [S
 - **Chosen:** `filmkit check` asks a question `source` after `declaration` and before `concepts`, of the film it loads. Its findings, each in one line:
   - the source not supplied for the manifest's commit, or a member missing from the supplied folder: one line that names the repository, the commit and `filmkit supply`;
   - a document whose bytes differ from the receipt: altered since the supply, with the same verb named;
-  - a document whose receipt SHA-256 differs from the manifest's: the path, the commit and both digests;
+  - a document whose receipt SHA-256 differs from the manifest's: the path, the commit and both digests, and the fix, which is the manifest's: to pin the commit and SHA-256 of the document the film explains;
   - each section name that does not stand (decision 5), with the edition and the segment that name it.
 
   The concept question compares each quotation with its document in the supplied folder and compares none where the question `source` finds the source not supplied, so that an absent source is named once. No question leaves the source unread, so a pass means that every document, name and quotation was read at the pin. The verdict gains the key `source`, which states, where the questions `source` and `concepts` pass, the commit and how many documents, section names, each counted once, and quotations the check read there, and the passing line prints it; the check still needs no model, browser, dictionary, FFmpeg or build, and it now needs the supplied source.
 
 - **Rests on:** the December draft asks that a check read every member, heading and quotation at the pin and refuse none, and report what it checked (its tasks 3.5 and 3.6) [S2]; the counts report it without a digest or a time, which would change the verdict where nothing the check reads changed; the reading found the present check passing with them unread [S3, finding 1].
-- **Decided by:** the engine's maintainer, 29 November 2026.
+- **Decided by:** the engine's maintainer, 29 November 2026; the fix that a digest's finding names on the same day, in answer to the Change's independent review, finding 4 [S10].
 
 ### 5. A section name and the headings it is read against
 
