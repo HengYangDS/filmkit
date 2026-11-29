@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-11-29
+
 ### Added
 
 - **The frame audit reads the space around a label at rest** (OpenSpec Change `read-the-space-around-a-label`, from finding 13 of the fused DDWG film's previews on 0.35.0, whose readers found eleven faults of spacing that no gate read). In the pass it already makes, it reads four relations of each label of a scene while both sides stand at rest for a second or more: its nearest neighbour on its row (`row`); the label stacked under it that shares no left, right or centre edge with it (`stack`); the label under it that shares one, against the space between the lines of a wrapped one of the two (`column`); and each lit mark of its scene that is not painted with it (`mark`). Each is measured in em of a face as the frame shows it, the smaller of two labels' faces and the name's own face against a mark, the column as a ratio. `frame.json` reports under `label_spacing` the floors it read and each pair under its floor: its kind, scene and wholes, a mark's box, its tightest measure, when it first stood at rest and how many frames show it.
@@ -834,7 +836,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.37.1...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.38.0...HEAD
+[0.38.0]: https://github.com/HengYangDS/filmkit/compare/v0.37.1...v0.38.0
 [0.37.1]: https://github.com/HengYangDS/filmkit/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/HengYangDS/filmkit/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/HengYangDS/filmkit/compare/v0.35.0...v0.36.0
