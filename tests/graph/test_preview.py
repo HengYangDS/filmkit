@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 import sample_sound
 import stand_ins
-from test_plan import PICTURE, WORDS
+from test_plan import PICTURE, SCRIPT, WORDS
 
 import filmkit.child_processes as child_processes
 import filmkit.picture.gates as gates
@@ -24,7 +24,7 @@ import filmkit.picture.still_scan as still_scan
 import filmkit.repository as repository
 from filmkit.captions.documents import chapter_bounds
 from filmkit.delivery.packaging import audio_arguments
-from filmkit.graph import cli, runs
+from filmkit.graph import cli, records, runs
 from filmkit.production import STAGE_RECORD, Edition
 
 # The reports of a clean picture as the gate reads them, the frame audit's and the others'.
@@ -215,6 +215,26 @@ def test_a_preview_is_refused_before_it_stages_while_the_plan_holds_what_it_read
         "The zh preview stages nothing while what it reads is not fresh: "
         f"{key}: stale: {reason.text} ({verb})"
     )
+    assert not (repository.ROOT / "build/runtime/work/preview").exists()
+
+
+def test_a_stale_narration_is_named_by_the_verb_that_narrates_it(monkeypatch, capsys):
+    # The Chinese script edited after a whole build: each node that reads it is stale by it, the
+    # narration among them, which no build runs.
+    script, reading = (repository.ROOT / SCRIPT).resolve(), set()
+    table = stand_ins.judging(monkeypatch, lambda key: [WORDS] if key in reading else [])
+    for key in table.order:
+        node, edition = table.node(key)
+        if any(records.file_of(p).resolve() == script for p in node.inputs(edition).values()):
+            reading.add(key)
+    status, _, _ = ended(capsys, "zh", "--chapter", "1")
+    prefix = "The zh preview stages nothing while what it reads is not fresh: "
+    assert status.startswith(prefix)
+    named = status.removeprefix(prefix).split("; ")
+    assert f"narrate:zh: stale: {WORDS.text} (filmkit narrate --edition zh)" in named
+    others = [part for part in named if not part.startswith("narrate:zh: ")]
+    assert others
+    assert all(part.endswith(f" (filmkit build {part.split(': ')[0]})") for part in others)
     assert not (repository.ROOT / "build/runtime/work/preview").exists()
 
 

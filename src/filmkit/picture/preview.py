@@ -114,12 +114,13 @@ def holding(edition: Edition) -> str | None:
     """The refusal of a preview while the plan holds what it reads, what a stage of the edition is
     made from, naming each node that holds it with the verb that builds it; None where nothing
     does."""
-    from filmkit.graph import bindings, plan, verify
+    from filmkit.graph import bindings, chain, plan, verify
 
-    held = plan.reads_held(bindings.staging(edition))
+    table = chain.table()
+    held = plan.reads_held(bindings.staging(edition), table)
     if not held:
         return None
-    named = "; ".join(verify.to_build(entry) for entry in held)
+    named = "; ".join(verify.to_build(entry, table) for entry in held)
     return f"The {edition.code} preview stages nothing while what it reads is not fresh: {named}"
 
 

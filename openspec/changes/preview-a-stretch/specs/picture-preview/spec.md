@@ -29,12 +29,12 @@ A chapter's stretch SHALL run from the whole second at or before the chapter's s
 
 ### Requirement: A preview asks the plan through what it reads
 
-The preview SHALL read the stage's inputs, the composition and its stylesheet, the declaration and the declared faces, and refuse before it stages while a node that writes one of them is not fresh or the source check holds a reader of them, as it holds a node whose last whole run did not pass, naming each node with the verb that builds it.
+The preview SHALL read the stage's inputs, the composition and its stylesheet, the declaration and the declared faces, and refuse before it stages while a node that writes one of them is not fresh or the source check holds a reader of them, as it holds a node whose last whole run did not pass, naming each node with the verb that runs it: a narration, which the build does not run, with `filmkit narrate`, every other node with `filmkit build`.
 
 #### Scenario: A stale timeline
 
 - **WHEN** the Chinese script is edited after a whole build and `filmkit preview zh --chapter 1` runs
-- **THEN** it exits 1 before it stages, naming each node that is not fresh and the verb that builds it
+- **THEN** it exits 1 before it stages, naming each node that is not fresh with the verb that runs it: the Chinese narration with `filmkit narrate --edition zh`, every other node with `filmkit build <node>`
 
 #### Scenario: A picture edit
 

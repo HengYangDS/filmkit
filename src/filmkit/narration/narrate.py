@@ -123,16 +123,16 @@ def judged(code: str) -> tuple[str | None, bool]:
     build-a-film-by-its-verbs): the line that refuses it while the plan calls it not ready,
     naming each node before it that is not fresh with the verb that builds it, else None; and
     whether its node is stale, which a narration that reuses every take makes fresh."""
-    from filmkit.graph import nodes, plan, verify
+    from filmkit.graph import chain, nodes, plan, verify
 
-    key = nodes.key("narrate", code)
-    entries = plan.plan(targets=[key]).entries
+    key, table = nodes.key("narrate", code), chain.table()
+    entries = plan.plan(table, [key]).entries
     own = next(entry for entry in entries if entry.key == key)
     stale = own.state == plan.STALE
     if own.ready:
         return None, stale
     before = [
-        verify.to_build(entry)
+        verify.to_build(entry, table)
         for entry in entries
         if entry.key != key and entry.state != plan.FRESH
     ]

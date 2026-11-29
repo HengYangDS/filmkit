@@ -17,7 +17,7 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 
-from filmkit.graph import nodes, plan, target
+from filmkit.graph import narrate_command, nodes, plan, target
 
 # What a refusal says of a path, by the kind of reason it refuses.
 SAYS = {
@@ -47,10 +47,13 @@ def unfinished(entry: plan.Entry) -> str:
     return f"{entry.key}: {entry.state}" + (f": {why}" if why else "")
 
 
-def to_build(entry: plan.Entry) -> str:
-    """A node that is not fresh, in one line with the verb that builds it, as a verb that the plan
-    holds names it: `filmkit narrate` and `filmkit preview`."""
-    return f"{unfinished(entry)} ({target(*nodes.split(entry.key))})"
+def to_build(entry: plan.Entry, table: nodes.Table) -> str:
+    """A node of `table` that is not fresh, in one line with the verb that runs it, as a verb that
+    the plan holds names it (`filmkit narrate` and `filmkit preview`): a node the build runs by
+    `filmkit build`, a narration, which the build does not run, by `filmkit narrate`."""
+    node, code = nodes.split(entry.key)
+    runs = table.node(entry.key)[0].run is not None
+    return f"{unfinished(entry)} ({target(node, code) if runs else narrate_command(code)})"
 
 
 def verify(table: nodes.Table | None = None) -> Verified:
