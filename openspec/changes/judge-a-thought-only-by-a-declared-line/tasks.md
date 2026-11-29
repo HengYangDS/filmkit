@@ -8,11 +8,9 @@ carry need the host's FFmpeg or its Metal device, and run in the landing check, 
 
 ## 1. The base
 
-- [x] 1.1 Read again, at the last commit of `one-proof-per-head`, the Change before this one in 0.40.0 (design
-      decision 2), every site the proposal and the design's Context cite. Done when each stands there as cited, or
-      the design names its moved line. Each stands as cited at the tree of `8897129`; `one-proof-per-head`'s later
-      commits change its own tasks, the CI files and the sentences on the forges' jobs, none of which this Change
-      reads (`acceptance.md`).
+- [x] 1.1 Read again, at `cea89df`, the commit beneath this Change's first and `one-proof-per-head`'s last before it
+      (design decision 2), every site the proposal and the design's Context cite. Done when each stands there as
+      cited, or the design names its moved line. Each stands as cited at `8897129` and at `cea89df` (`acceptance.md`).
 
 ## 2. Red
 
@@ -99,3 +97,7 @@ carry need the host's FFmpeg or its Metal device, and run in the landing check, 
       `ethos prove --host --execute --gate native-static --gate native-behavior --gate node-behavior --change judge-a-thought-only-by-a-declared-line --expect-head <head> --json`;
       before it, `mise run check`. Done when the three gates pass, or `mise run check` passes, on the head, and the
       result stands in the Change's evidence.
+- [ ] 4.4 Read, writing nothing there, each released film's current sound gate records and its latest review's
+      measurements below its `dev` head's ignored `build/evidence/`: the ETHOS film's, the essentials film's and
+      ddwg-film's. List the thoughts each marks under the floor, state whether a gate verdict depended on them, and
+      name each review finding that cites them. Done when that reading stands in the Change's evidence.

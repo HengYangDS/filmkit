@@ -42,7 +42,7 @@ The measurement SHALL record each thought's clarity as the median of its medians
 
 ### Requirement: A thought is judged only where the film declares a line for it
 
-The measurement SHALL mark whether a thought stands below its edition's floor, and list it among the thoughts below the floor, only where the film declares a line for a single thought, `review.clarity_thought_margin_db`. Where the film declares none, each thought SHALL record its value with no verdict, as narration and the sound gate judge no thought.
+The measurement SHALL mark whether a thought stands below its edition's floor, and list it among the thoughts below the floor, only where the film declares a line for a single thought, `review.clarity_thought_margin_db`. Where the film declares none, each thought SHALL record its value with no verdict, as narration and the sound gate then judge none.
 
 #### Scenario: A film without a line for a single thought
 

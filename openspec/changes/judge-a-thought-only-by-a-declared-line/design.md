@@ -2,9 +2,9 @@
 
 `review.clarity_thought_margin_db` declares a line for a single thought: the floor less the margin.
 `clarity.thought_lines` (`src/filmkit/review/clarity.py:237-247`) reads it and gives no line where the film declares
-no margin. Every site is cited at `v0.39.0` (`b0e9eb9`), 0.40.0's base, where each stands as it did at `813c056`, the
-graph's margin read moved by one line; `one-proof-per-head`, the Change before this one (decision 2), changes none of the sites
-this Change cites, and task 1.1 reads every site again at its last commit. Three consumers judge thoughts:
+no margin. Every site is cited at `v0.39.0` (`b0e9eb9`), 0.40.0's base; `one-proof-per-head`, the Change before this
+one (decision 2), changes none of the sites this Change cites, and task 1.1 reads every site again at `cea89df`, the
+commit beneath this Change's first. Three consumers judge thoughts:
 
 - **Narration.** `judge` measures and marks a take with `take_clarity(path, held.floor)` (`narration/judgment.py:491`, `:466-473`),
   which marks its value against the floor (`clarity.phased`); `clarity_line` then refuses nothing where `held.line` is
@@ -34,31 +34,37 @@ a declared line stay as they are.
 1. **A thought's verdict follows the declared line, read once.** Rests on: the owner's decision of 27 November 2026,
    which withdrew the per-thought clarity line and kept the floor for the soundtrack and each segment; the requirement
    "A take's clarity is judged only by a line the film declares for a single thought" (narration-convergence), whose
-   text already asks a take's clarity to be recorded and not judged without a margin. Chosen: `report(samples,
-timeline, floor, thought_floor)` takes the thoughts' floor as a required argument; `voice_clarity` passes the floor
-   there only where `thought_lines(code).line` is not None; `take_clarity(path, floor, thought_floor)` measures
-   wherever the film declares a floor and marks the take only against `thought_floor`, which `judge` passes as
-   `held.floor` only where `held.line` is not None; `thought_findings` and `bindings.gated` ask `thought_lines` whether the film holds a
-   thought to a line, each passing its own module's `FILM` as `gates.py:93` already does, so that a run reads one film
-   and a test reads the film it patches; `thought_findings` words a margin of zero where that line is the floor
-   (`lines.line == lines.floor`). With a declared line every record stays as it is: a thought is marked against the floor, and
-   the gate applies the line and the kept thoughts (`gates.py:80-136`). Compared: a separate key naming why a thought
-   has no verdict. The record already says "no verdict" with a null, as it does for a film without floors (the
-   voice-clarity scenario "A film without floors"), and narration's record already says that a single thought has no line; a key would state the
-   declaration a second time. Compared: a default for `thought_floor`. It would need
-   a sentinel beside None, and `report`'s other callers are three tests (`tests/review/test_clarity.py:117`, `:131`,
-   `:144`). Scope: the three consumers named in the Context. Decided by the engine's maintainer, 29 November 2026.
+   text already asks a take's clarity to be recorded and not judged without a margin. Chosen: `thought_lines` gives
+   the line as the floor less the margin to 0.01 dB, and as the floor itself where the margin is 0, and
+   `clarity.ThoughtLines.marked` is the floor a thought is marked against: the floor where that line is declared,
+   else None. `report(samples, timeline, floor, thought_floor)` takes the thoughts' floor as a required argument, and
+   `voice_clarity` passes `marked` there; narration's `Held` keeps the edition's `ThoughtLines` whole, and
+   `take_clarity(path, lines)` measures wherever `lines.floor` is declared and marks the take against `lines.marked`;
+   `thought_findings` and `bindings.gated` ask `thought_lines` whether the film holds a thought to a line, each
+   passing its own module's `FILM` as `gates.py:93` already does, so that a run reads one film and a test reads the
+   film it patches; `thought_findings` words a margin of zero where that line is the floor
+   (`lines.line == lines.floor`), since the film then holds every thought to the floor. With a declared line every
+   record stays as it is: a thought is marked against the floor, and the gate applies the line and the kept thoughts
+   (`gates.py:80-136`). Compared: each consumer deriving the thoughts' floor from the line itself. That writes one
+   rule in two places, the pattern by which narration's mark came apart from its line. Compared: a separate key
+   naming why a thought has no verdict. The record already says "no verdict" with a null, as it does for a film
+   without floors (the voice-clarity scenario "A film without floors"), and narration's record already says that a
+   single thought has no line; a key would state the declaration a second time. Compared: a default for
+   `thought_floor`. It would need a sentinel beside None, and `report`'s other callers are three tests
+   (`tests/review/test_clarity.py:117`, `:131`, `:144`). Scope: the three consumers named in the Context. Decided by
+   the engine's maintainer on 29 November 2026, and on 30 November 2026, answering the Change's independent review,
+   for `marked`, the lines `Held` keeps and the line at a margin of 0.
 2. **Its place in 0.40.0 and its landing check.** The engine's maintainer set 0.40.0's order on 30 November 2026:
    `one-proof-per-head`, then this Change, then `bind-a-reference-recording`, then
-   `rebuild-a-release-from-a-clean-clone`. The reason: this is the smallest code Change of the four, its scope stands
+   `rebuild-a-release-from-a-clean-clone`; `one-proof-per-head`'s later commits land after this Change's and do not
+   change its base. The reason: this is the smallest code Change of the four, its scope stands
    unchanged at the base, and the ETHOS film's December edition waits on it for its first review round; it shares only
    `graph/bindings.py` with `bind-a-reference-recording`, in another function (`gated`, where that Change edits
    `checked`). Its landing check follows the rule that the engine's maintainer set the same day for 0.40.0's Changes
    and those after them (`one-proof-per-head`, design decision 6): once `one-proof-per-head`'s last code commit
    stands beneath this Change's head, the three behaviour gates on that head in a host ticket of its own; before it,
    `mise run check` in a host ticket of its own. The reason: the release's ticket, whose whole check ticked each
-   Change's landing task, leaves the chain with `one-proof-per-head`. Scope: this Change. Task 1.1 reads the head of
-   `one-proof-per-head`.
+   Change's landing task, leaves the chain with `one-proof-per-head`. Scope: this Change.
 
 ## Risks / Trade-offs
 
