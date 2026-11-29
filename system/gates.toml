@@ -30,12 +30,16 @@ version_source = "product"
 
 # The engine's two suites run as verified commands: ETHOS's code-behaviour provider judges the
 # JUnit and coverage reports that each command writes below `{native_output}`. `native-behavior`
-# runs the Python suite with pytest in two workers under branch coverage, and `node-behavior` the
-# Node suite with Node's test runner and its own coverage. Each command starts on the launch path,
-# where `mise exec --locked --` puts the lock's uv, CPython and Node first; uv takes the lock's
-# CPython from it (`--no-managed-python`), and the tests marked `ffmpeg`, `exiftool` and `rsync`
-# run Homebrew's FFmpeg, ExifTool and rsync 3 from the same path, as a film's build does (design
-# decisions 1 to 3 and 8 of one-proof-per-head).
+# runs the Python suite with pytest under branch coverage, its workers and its warnings as errors
+# read from the carrier `.config/checks/pytest/pytest.toml`, which `mise run check` reads too, and
+# `node-behavior` the Node suite with Node's test runner and its own coverage. Each command starts
+# on the launch path, where `mise exec --locked --` puts the lock's uv, CPython and Node first; uv
+# takes the lock's CPython from it (`--no-managed-python`), and the tests marked `ffmpeg`,
+# `exiftool` and `rsync` run Homebrew's FFmpeg, ExifTool and rsync 3 from the same path, as a
+# film's build does (design decisions 1 to 3 and 8 of one-proof-per-head).
+# One fact stands in two places: the carrier's two pytest workers (`--numprocesses=2`) are the two
+# CPUs that this gate's `cpu_reservation` holds. ETHOS puts no reservation into a command, so a
+# change to either is a change to both.
 [[gates]]
 id = "native-behavior"
 kind = "test"
@@ -61,8 +65,6 @@ command = [
   "-m",
   "pytest",
   "-q",
-  "-W",
-  "error",
   "-o",
   "cache_dir={scratch}/behavior/pytest-cache",
   "--basetemp={scratch}/behavior/pytest",
@@ -106,6 +108,9 @@ path = "coverage.xml"
 format = "cobertura-xml"
 sessions = ["pytest"]
 
+# One fact stands in two places: Node's runner takes two test files at a time
+# (`--test-concurrency=2`) on the two CPUs that this gate's `cpu_reservation` holds, so a change to
+# either is a change to both.
 [[gates]]
 id = "node-behavior"
 kind = "test"
