@@ -46,7 +46,7 @@ Shown by `tests/test_check.py`.
 ## 8. Acceptance
 
 - [ ] 8.1 One independent review of the whole Change by a reader that has not seen it; its findings answered in the code, the tests or the design. Done when the review's verdict and each finding's answer are recorded here.
-- [ ] 8.2 **Heavy.** The repository's full check on the landed head, through the release's ticket. Done when it passes.
+- [ ] 8.2 **Heavy.** The repository's full check on the landed head, through the release's ticket. Done when it passes. Passed on 30 November 2026 on the lane's head `8758558`, before the review's answers, as the child of the host ticket `filmkit-0.39.0-c4-check`, held 142 s: `mise run check` ran 2,928 Python tests, which passed with none skipped, the sample's tool cache now holding the supplied CMUdict; the Node suite passed 320 of 320, and the Markdown format, the dependency locks and OpenSpec's validation were clean (`build/evidence/cut-a-films-font-subsets/accept/check-c4.log` and its five outputs, listed in `accept.sha256`). Ticked once the review's answers land and, where they change code, a check of that head passes.
 
 ## Workflow follow-up
 
