@@ -213,6 +213,8 @@ function buildScene(s, t, alpha, from, to) {
     return;
   }
   const offline = alpha * shown(t, cue(s, "offline"));
+  // The dashed frame and the name that stands on it are painted as one group: the name captions the frame.
+  window.__paintGroup = "offline";
   line(
     [
       [176, 452],
@@ -225,6 +227,7 @@ function buildScene(s, t, alpha, from, to) {
     { color: P.accent, width: 2, dash: [14, 10] },
   );
   text(L("不联网", "Offline"), 960, 437, { size: NOTE, color: P.accent, alpha: offline });
+  window.__paintGroup = null;
   const kept = alpha * shown(t, cue(s, "build-folder"));
   text(L("所有文件都留在构建目录", "Everything stays in the build folder"), 960, 732, {
     size: NOTE,

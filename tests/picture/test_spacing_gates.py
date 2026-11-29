@@ -152,5 +152,7 @@ def test_the_record_binds_the_floors_through_the_declaration(film, monkeypatch):
     audits(monkeypatch, CLEAN)
     before = gates.check_picture(edition)["declaration_sha256"]
     path = film / repository.DECLARATION
-    path.write_text(path.read_text() + "\n[picture.spacing]\nstack = 1.0\n")
+    declared = path.read_text()
+    assert "\nstack = 1.0\n" in declared
+    path.write_text(declared.replace("\nstack = 1.0\n", "\nstack = 1.25\n", 1))
     assert gates.check_picture(edition)["declaration_sha256"] != before

@@ -50,6 +50,21 @@ fonts = [
   "assets/fonts/ibm-plex-sans-bold.ttf",
 ]
 
+# The space the frame audit reads around a label at rest. The sample declares the four floors that
+# decision 11 of read-the-space-around-a-label proposes from the faults one film's readers found,
+# so that its gates read every relation; its composition paints the dashed frame and its name as
+# one group.
+[picture.spacing]
+# Two names on one row read as one under 1.75 em of the smaller face.
+row = 1.75
+# A name over another that shares no edge with it reads as one with it under 1.0 em.
+stack = 1.0
+# An item under a wrapped one in a column runs into it under 1.5 times the space between the
+# wrapped item's lines.
+column = 1.5
+# A name reads as the caption of a mark under 0.25 em from it.
+mark = 0.25
+
 # The colours of each edition's player page: its ground, text, quieter text, rules and outlines,
 # and the accent of a chosen or focused control.
 [player]

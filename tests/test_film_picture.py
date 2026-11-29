@@ -1,6 +1,6 @@
 """The declaration's `[picture]` table: the wrapping, motion and detail exceptions, the spacing
-floors and the pairs kept closer, the capture, the drafts, the geometry's row gaps and the
-editions whose uncaptioned picture is rendered natively, each with its refusals."""
+floors and the pairs kept closer, the capture, the drafts and the editions whose uncaptioned
+picture is rendered natively, each with its refusals."""
 
 import re
 
@@ -192,25 +192,16 @@ texts = ["Liability", "Insurance"]
 reason = "the insurer's line stands under its own term"
 
 """
-# A spacing declaration of the four floors and that pair.
-SPACING = (
-    """[picture.spacing]
-row = 1.75
-stack = 1.0
-column = 1.5
-mark = 0.25
-
-"""
-    + KEPT
-)
+# The sample's four floors, each on its own line.
+FLOORS = ("row = 1.75\n", "stack = 1.0\n", "column = 1.5\n", "mark = 0.25\n")
 
 
-def test_spacing_floors_default_to_none_and_are_declared_with_the_pairs_kept(declared):
-    # The sample declares no floor, so the frame audit reads no space for it.
-    assert film.load(declared).picture.spacing == film.Spacing()
-    rewrite(declared, "[review]\n", SPACING + "[review]\n")
+def test_the_sample_declares_its_spacing_floors_and_a_film_may_keep_pairs_or_declare_none(declared):
+    # The sample declares the four floors, so its gates read every relation.
     spacing = film.load(declared).picture.spacing
     assert (spacing.row, spacing.stack, spacing.column, spacing.mark) == (1.75, 1.0, 1.5, 0.25)
+    assert spacing.exceptions == ()
+    rewrite(declared, "[review]\n", KEPT + "[review]\n")
     kept = film.SpacingException(
         edition="en",
         scene="13",
@@ -218,7 +209,12 @@ def test_spacing_floors_default_to_none_and_are_declared_with_the_pairs_kept(dec
         texts=("Liability", "Insurance"),
         reason="the insurer's line stands under its own term",
     )
-    assert spacing.exceptions == (kept,)
+    assert film.load(declared).picture.spacing.exceptions == (kept,)
+    # A film that declares no floor reads no space.
+    rewrite(declared, KEPT, "")
+    for floor in FLOORS:
+        rewrite(declared, floor, "")
+    assert film.load(declared).picture.spacing == film.Spacing()
 
 
 @pytest.mark.parametrize(
@@ -239,7 +235,7 @@ def test_spacing_floors_default_to_none_and_are_declared_with_the_pairs_kept(dec
 def test_a_spacing_declaration_refuses_naming_its_fault(declared, old, new, refusal):
     # A floor of zero, an exception without a reason, the wrong number of wholes for its kind,
     # two exceptions of one pair and an exception of an edition the film does not declare.
-    rewrite(declared, "[review]\n", SPACING + "[review]\n")
+    rewrite(declared, "[review]\n", KEPT + "[review]\n")
     rewrite(declared, old, new)
     with pytest.raises(FilmError, match=re.escape(refusal)):
         film.load(declared)
