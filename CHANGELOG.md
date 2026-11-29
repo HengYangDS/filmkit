@@ -4,6 +4,10 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **A release's verdict is one proof of its archived head, whose behaviour gates run every test with the tools a film's build uses** (OpenSpec Change `one-proof-per-head`, for the owner's items T-7 and C-15 and the engine's queue's row 15). The gate `native-behavior` runs the Python suite as a verified command, pytest in two workers under branch coverage, with its JUnit report, event log and coverage report as native outputs, and the new gate `node-behavior` runs the Node suite with Node's test runner and its own coverage, with its JUnit and lcov reports; ETHOS's code-behaviour provider judges each from its reports and runs no test of its own, and both proof sets hold both. Each command starts on the launch path, where `mise exec --locked --` puts the lock's uv, CPython and Node first and `/opt/homebrew/bin` stands behind them, so the tests marked `ffmpeg`, `exiftool` and `rsync` run Homebrew's FFmpeg, ExifTool and rsync 3, as a film's build does. No gate names a Python version: `native-behavior` and `sample-sources` take the lock's CPython with `--no-managed-python`. A marked test whose tool is absent now fails where it skipped, through the engine's refusal that names the tool or through its own call; a run's header and summary name the two conditions that still skip, the Metal evaluation and the supplied CMUdict. The separate whole check and the portable check leave the release chain. Every file below `src/` and `examples/` and every film's delivered byte stay as they are, and a film adopts nothing.
+
 ## [0.39.0] - 2026-11-30
 
 ### Added
