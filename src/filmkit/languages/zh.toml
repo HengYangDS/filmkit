@@ -67,6 +67,14 @@ characters = "重行长只调处当相数种为得地觉教散转落划干结尽
 # refuses a single character where the context reads it otherwise.
 characters = "还都着的要会和说看没大把什片了中分模更正间几将奇强角发给号好圈累舍钻参恶难解便差降朝藏传似塞称识乐校少省劲假切答漂脏冠创兴"
 
+# The marks its straight quotes are set as (`filmkit.languages.quotation`): a double and a single
+# quote as the opening or the closing mark of its pair by its role, an apostrophe as the single
+# closing mark; no word of it begins with an apostrophe.
+[quotation]
+double = "“”"
+single = "‘’"
+leading_elisions = []
+
 # The words of its player page and of its line on the entry page (`filmkit.delivery.player`).
 [player]
 version = "版本号"

@@ -91,6 +91,29 @@ class Captions(Declared):
     hold: Literal["full-interval", "none"]
 
 
+class Quotation(Declared):
+    """The marks a language sets its straight quotes as, each an opening and a closing mark of
+    the classes `opening-quotes` and `closing-quotes`, an apostrophe taking the single closing
+    mark; and its leading elisions, the words that begin with an apostrophe
+    (`filmkit.languages.quotation`)."""
+
+    double: Annotated[str, StringConstraints(min_length=2, max_length=2)]
+    single: Annotated[str, StringConstraints(min_length=2, max_length=2)]
+    leading_elisions: tuple[Annotated[str, StringConstraints(pattern=r"^'\S+$")], ...]
+
+    @field_validator("double", "single")
+    @classmethod
+    def quotation_marks(cls, marks: str) -> str:
+        """Refuse a pair that is no opening mark followed by a closing mark of the classes."""
+        opening, closing = characters("opening-quotes"), characters("closing-quotes")
+        if marks[0] not in opening or marks[1] not in closing:
+            message = (
+                f"{marks} is no opening mark of {opening} followed by a closing mark of {closing}"
+            )
+            raise ValueError(message)
+        return marks
+
+
 class WatchedCharacters(Declared):
     """One class of a watch list: its characters, in the declaration's order."""
 
@@ -167,7 +190,8 @@ class Language(Declared):
     `latin_heard` is how a transcript's Latin-script words are heard, `stemmer` the stemmer that
     finds a label's words in other forms, or `none`, and `lead_words` the words a wrapped line
     other than the last may not end on. `rules`, declared as `register`, names the register's
-    rules its words meet.
+    rules its words meet. `quotation` holds the marks its straight quotes are set as and its
+    leading elisions.
     """
 
     code: Code
@@ -188,6 +212,7 @@ class Language(Declared):
     lead_words: tuple[Word, ...]
     # Declared as `register`, which would shadow the model class's own (ABCMeta's).
     rules: tuple[str, ...] = Field(min_length=1, alias="register")
+    quotation: Quotation
     player: PlayerWords
 
     @field_validator("scripts")
