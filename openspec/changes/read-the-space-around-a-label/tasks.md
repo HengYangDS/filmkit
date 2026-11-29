@@ -2,8 +2,8 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 1. The base
 
-- [ ] 1.1 Read again at the lane's base, `b9e5946` (0.37.0 with the six commits of 0.37.1), every site the design's Context and decision 12 cite. Done when each stands there as cited, or the design names its moved line.
-- [ ] 1.2 Copy the measure of 27 November 2026 whole from its draft folder (design [S5]) to `build/evidence/read-the-space-around-a-label/measure/`. Done when a SHA-256 list of the copy matches the draft folder's file for file.
+- [x] 1.1 Read again at the lane's base, `b9e5946` (0.37.0 with the six commits of 0.37.1), every site the design's Context and decision 12 cite. Done when each stands there as cited, or the design names its moved line.
+- [x] 1.2 Copy the measure of 27 November 2026 whole from its draft folder (design [S5]) to `build/evidence/read-the-space-around-a-label/measure/`. Done when a SHA-256 list of the copy matches the draft folder's file for file.
 
 ## 2. One run rule
 
