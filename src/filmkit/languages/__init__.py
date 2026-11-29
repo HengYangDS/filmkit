@@ -317,10 +317,12 @@ def word(*scripts: str) -> str:
     return f"[{letters}][{inside}]*(?:[{pattern('word-joiners')}][{inside}]+)*"
 
 
-def whole(phrase: str, *scripts: str, flags: int = 0) -> re.Pattern[str]:
-    """The phrase where no letter of the scripts and no digit stands directly before or after it:
-    a whole word or a run of whole words, as a text says it beside a Han character or a mark."""
-    edge = f"[{pattern(*scripts, 'digits')}]"
+def whole(phrase: str, *scripts: str, flags: int = 0, digits: bool = True) -> re.Pattern[str]:
+    """The phrase where no letter of the scripts, and no digit while `digits` holds, stands
+    directly before or after it: a whole word or a run of whole words, as a text says it beside a
+    Han character or a mark; without `digits`, a digit beside it is an edge, as a version after a
+    name."""
+    edge = f"[{pattern(*scripts, *(['digits'] if digits else []))}]"
     return re.compile(rf"(?<!{edge}){re.escape(phrase)}(?!{edge})", flags)
 
 

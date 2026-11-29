@@ -301,6 +301,9 @@ def test_the_word_shapes_read_every_letter_of_a_script_and_a_word_joined_inside(
     assert not git.search("GitHub") and not git.search("Git2") and not git.search("Zoë'sGit")
     assert languages.whole("zo", "latin", flags=re.IGNORECASE).search("Zoë") is None
     assert languages.whole("ETHOS", "latin", flags=re.IGNORECASE).search("ethos, ")
+    # Where a reader asks, a digit beside the phrase is an edge of it, as a version after a name.
+    names = languages.whole("Git", "latin", digits=False)
+    assert names.search("Git2").span() == (0, 3) and not names.search("GitHub")
     assert re.findall(languages.run("latin"), "zoë's 2 apps") == ["zoë's", "2", "apps"]
 
 

@@ -149,11 +149,17 @@ def test_the_reviewed_contract_derives_every_spoken_text_of_the_script(code):
         ),
         (OPEN_SPEC, "Use openspec, not OpenSpecs.", "Use Open Spec, not OpenSpecs."),
         (OPEN_SPEC, "保存在OpenSpec中。", "保存在Open Spec中。"),
-        # A whole word ends at any letter of its script and at a digit, and a hyphen joins words.
+        # A whole name ends at any letter of its script; a hyphen or a digit after it, as a
+        # version, is no part of it, so a narrator says the name and then the number.
         (
             {"display": "Zo", "spoken": "Zoh", "kind": "name"},
             "Zoë met Zo and Zo-based Zo2.",
-            "Zoë met Zoh and Zoh-based Zo2.",
+            "Zoë met Zoh and Zoh-based Zoh2.",
+        ),
+        (
+            {"display": "ETHOS", "spoken": "Eethos", "kind": "name"},
+            "ETHOS2 follows 2ETHOS and ETHOSES.",
+            "Eethos2 follows 2Eethos and ETHOSES.",
         ),
         # A name respelled as a whole word: its possessive says the name, and a word that ends in
         # it is another word.
