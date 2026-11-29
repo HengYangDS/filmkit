@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
+import filmkit.languages as languages
 import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.graph import opens
@@ -53,7 +54,9 @@ QUIET = {"，": 0.15, "、": 0.12, "；": 0.22, "：": 0.22, "。": 0.3, "？": 
 QUIET |= {",": 0.08, ";": 0.15, ":": 0.15, ".": 0.18, "?": 0.18, "!": 0.18}
 # A phrase and the marks that end it; a word, a Chinese character or a Latin word.
 PHRASE = re.compile(rf"([^{re.escape(''.join(QUIET))}]+)([{re.escape(''.join(QUIET))}]*)")
-WORD = re.compile(r"[\u3400-\u9fff]|[A-Za-z0-9'’]+")
+WORD = re.compile(
+    f"[{languages.pattern('han')}]|[{languages.pattern('latin', 'digits', 'apostrophes')}]+"
+)
 # The editions narrated, and the commands run after, each with its edition, in the order of the
 # sample's tasks: every node the light suite can run.
 NARRATED = ("zh", "en")

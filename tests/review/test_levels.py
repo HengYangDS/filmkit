@@ -6,6 +6,7 @@ import re
 import pytest
 
 import filmkit.delivery.verification as delivery_verification
+import filmkit.languages as languages
 import filmkit.picture.rendering as picture_rendering
 import filmkit.review.prompts as review_prompts
 import filmkit.review.record as review_record
@@ -158,9 +159,9 @@ def timeline_of(code):
     for number, thoughts in enumerate(groups, 1):
         text = "".join(thoughts)
         units = (
-            [c for c in text if "\u4e00" <= c <= "\u9fff"]
+            languages.compiled("han").findall(text)
             if code == "zh"
-            else re.findall(r"[A-Za-z]+", text)
+            else re.findall(f"[{languages.pattern('latin')}]+", text)
         )
         words = [
             {"text": unit, "start": 10 * number + 0.2 * k, "end": 10 * number + 0.2 * k + 0.18}

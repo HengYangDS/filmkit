@@ -13,12 +13,13 @@ import {
   wrapLayout,
   wrappedLabels,
 } from "../../src/filmkit/picture/frame-audit/typography/breaks.mjs";
+import { classTest } from "../../src/filmkit/languages/scripts.mjs";
 import { english, ENGLISH, rulesOf } from "./lead-words.mjs";
 import { scratchFolder } from "./sample-film.mjs";
 
-/* A text's width in a stand-in face: a CJK character an em, any other character half of one. */
-const measure = (text, size) =>
-  [...text].reduce((w, ch) => w + (/[\u3000-\u9fff\uff00-\uffef]/u.test(ch) ? 1 : 0.5) * size, 0);
+/* A text's width in a stand-in face: a wide character an em, any other character half of one. */
+const wide = classTest("wide");
+const measure = (text, size) => [...text].reduce((w, ch) => w + (wide(ch) ? 1 : 0.5) * size, 0);
 /* A layout record as a composition registers it: a text centred on x, or starting at x, with its middle at y. */
 function record(
   text,

@@ -13,6 +13,7 @@ import pytest
 import filmkit.captions.documents as captions_documents
 import filmkit.delivery.packaging as delivery_packaging
 import filmkit.delivery.player as delivery_player
+import filmkit.languages as languages
 import filmkit.production as production
 import filmkit.repository as repository
 import filmkit.specification as specification
@@ -331,7 +332,7 @@ def test_the_english_player_speaks_english_and_names_chinese_in_chinese(delivere
         ("../index.html", None, "Choose a language"),
     ]
     # The only Chinese text names the Chinese edition, and an apostrophe is a typographic one.
-    assert re.findall(r"[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]+", html) == ["中文"]
+    assert re.findall(f"[{languages.pattern('wide')}]+", html) == ["中文"]
     status = page.all("p", id="playback-status")[0]["data-unplayable"]
     assert "your system’s player" in status
     assert "'" not in status

@@ -8,12 +8,13 @@ import pytest
 from declaring import rewrite
 
 import filmkit.film as film
+import filmkit.languages as languages
 import filmkit.repository as repository
 from filmkit.film import FilmError
 from filmkit.production import CODES, Edition
 
 # Han characters and CJK or full-width punctuation.
-CHINESE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
+WIDE = languages.compiled("wide")
 
 
 def test_a_complete_declaration_loads(declared):
@@ -255,7 +256,7 @@ def test_each_edition_declares_the_words_and_colours_of_its_player():
         summary = film.FILM.editions[code].summary
         assert summary and summary == summary.strip()
         assert not (repository.ROOT / Edition(code).sources / "player.html").exists()
-    assert CHINESE.search(film.FILM.editions["en"].summary) is None
+    assert WIDE.search(film.FILM.editions["en"].summary) is None
 
 
 @pytest.mark.parametrize(

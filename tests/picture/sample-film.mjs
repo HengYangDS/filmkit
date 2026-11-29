@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { characterClass } from "../../src/filmkit/languages/scripts.mjs";
 import { RECORD } from "../../src/filmkit/picture/stage-contract.mjs";
 
 // The headless runtime reads picture/film.js below the folder it runs in, as the audits run below their film.
@@ -51,6 +52,14 @@ async function withAnchors(timeline, code) {
   return JSON.parse(placed.get(code));
 }
 
+/* A Chinese text's words: each Han character, and each run of Latin letters and digits, joined inside by the marks
+ * that join a word. */
+const LETTERS = characterClass("latin") + characterClass("digits");
+const CHINESE_TOKEN = new RegExp(
+  `[${characterClass("han")}]|[${LETTERS}][${LETTERS}${characterClass("word-joiners")}]*`,
+  "gu",
+);
+
 /* A timeline as staging builds it from a script: each word 0.2 s after the last, a chapter's first segment after a
  * longer pause, one caption over each segment's voice, the credits the film's declaration states, and each segment's
  * anchors on its words, as the engine places them, with the author, the frame rate and each segment's chapter values
@@ -68,9 +77,7 @@ export async function authoredTimeline(code) {
   const segments = script.segments.map((segment, index) => {
     if (index) cursor += script.segments[index - 1].chapter === segment.chapter ? 1.8 : 3.6;
     const tokens =
-      code === "zh"
-        ? segment.text.match(/[\p{Script=Han}]|[A-Za-z0-9][A-Za-z0-9'’.-]*/gu)
-        : segment.text.split(/\s+/).filter(Boolean);
+      code === "zh" ? segment.text.match(CHINESE_TOKEN) : segment.text.split(/\s+/).filter(Boolean);
     const voiceStart = cursor;
     const words = tokens.map((text) => {
       const word = { text, start: cursor, end: cursor + 0.18 };
