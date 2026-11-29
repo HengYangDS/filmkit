@@ -2,8 +2,8 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 1. The base
 
-- [ ] 1.1 Read again at the lane's base, the head of `let-each-language-own-its-forms`, every site the design's Context cites, and count with ETHOS's pre-commit counter the effective lines of each file design decision 10 names. Done when each site stands there as cited, or the design names its moved line, and decision 10 states each file's effective lines at that base.
-- [ ] 1.2 Copy this draft's measure whole to `build/evidence/edit-from-an-approved-sheet/measure/` (design [S7]). Done when a SHA-256 list of the copy matches the draft folder's file for file.
+- [x] 1.1 Read again at the lane's base, the head of `let-each-language-own-its-forms`, every site the design's Context cites, and count with ETHOS's pre-commit counter the effective lines of each file design decision 10 names. Done when each site stands there as cited, or the design names its moved line, and decision 10 states each file's effective lines at that base.
+- [x] 1.2 Copy this draft's measure whole to `build/evidence/edit-from-an-approved-sheet/measure/` (design [S7]). Done when a SHA-256 list of the copy matches the draft folder's file for file.
 
 ## 2. An edition's texts outside its narration
 
