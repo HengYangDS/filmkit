@@ -8,7 +8,7 @@ The base is the head of the 0.39.0 lane after `cut-a-films-font-subsets`. fontTo
 
 **Goals:**
 
-- Every third-party pin of the engine and every locked package at its latest stable release that is at least 24 hours old when the Change lands.
+- Every third-party pin of the engine and every locked package at its latest stable release that is at least 24 hours old when the Change lands in the 0.39.0 lane.
 - The engine's whole check passing on the moved supply, and a statement of what the move changes in a film's output.
 
 **Non-Goals:**
@@ -19,7 +19,7 @@ The base is the head of the 0.39.0 lane after `cut-a-films-font-subsets`. fontTo
 
 ## Decisions
 
-1. **Each resolver reads the age from its own configuration.** Rests on: the release age held per resolver since 0.24.1. Chosen: a pin moves to the latest stable release each index lists at least 24 hours before the landing, the locks are written by `uv lock --upgrade`, `npm install` with the new pins and `mise lock`, and each resolver's own age refuses a younger release. Compared: a version list kept in this design and applied by hand. The list here records one reading; the resolvers hold the rule, so a release that ages past 24 hours between the reading and the landing is taken, and none younger can enter.
+1. **Each resolver reads the age from its own configuration.** Rests on: the release age held per resolver since 0.24.1. Chosen: a pin moves to the latest stable release each index lists at least 24 hours before the landing, the locks are written by `uv lock --upgrade`, `npm install` with the new pins and `mise lock`, and each resolver's own age refuses a younger release. Compared: a version list kept in this design and applied by hand. The Change lands with one reading, task 2.1's in the 0.39.0 lane on 30 November 2026, and each resolver's own age kept every younger release out of it.
 2. **One Change, the last of the 0.39.0 lane.** Rests on: the lane's five Changes, written in a clone at `813c056`, whose step snapshots carry whole files; a move that landed before them would be undone by a later snapshot of the Changelog or a pin file. Chosen: the move lands after the fifth Change and before the release's check, so the check and the sample's acceptance run once, on the supply the release ships. Compared: its own patch release now, which would move `dev` under an open lane whose snapshots were taken before it.
 3. **A scratch run first.** Rests on: failure found early costs least. Chosen: the moves are applied in a scratch clone of `813c056` and the whole check runs there in one host ticket before the lane's Changes land; a failure is traced to its version and answered here before the landing. Compared: discovering a break in the release's check, after the lane's other work.
 4. **The sample measures what a film will see.** Rests on: `@napi-rs/canvas` rasterizes every picture and `mlx-audio` produces every take. Chosen: on a copy of the sample, the narration and the build run at the lane's head before the move and after it, and the acceptance records which outputs keep their bytes and which change, with the picture verdicts compared. The Changelog states the result. Compared: stating that outputs may change without measuring; a film could then not tell what its adoption costs.

@@ -12,7 +12,7 @@ Read against PyPI, npm, Node's index, the GitHub releases, python.org and Chrome
 - `src/filmkit/picture/browser.py` pins Chrome Headless Shell 158.0.8127.88 (from 152.0.7977.30), Chrome for Testing's Stable build, with its executable's SHA-256; the supply step installs it.
 - `NOTICE` names the moved versions, with what the moved packages state of their licenses read again.
 - Where fontTools 4.69.1 cuts the sample's font subsets to other bytes, the sample's subsets are cut again.
-- The versions are read again when the Change lands, and the Changelog names the ones it lands.
+- Task 2.1's reading, in the 0.39.0 lane on 30 November 2026, is the reading the Change lands with, and the Changelog names the versions it lands.
 
 ## Capabilities
 
