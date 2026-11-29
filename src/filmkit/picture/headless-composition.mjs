@@ -46,10 +46,10 @@ const fontFamily = (font) =>
     .trim()
     .replace(/^(['"])(.*)\1$/, "$2") ?? null;
 const spacingOf = (value) => Number(/(-?\d+(?:\.\d+)?)px/.exec(String(value))?.[1] ?? 0);
-/* The estimate's share of the size for one character: a CJK character as wide as the size, a capital 0.66 of it and
- * any other character 0.54. */
+/* The estimate's share of the size for one character: a CJK character as wide as the size, a capital of any script
+ * 0.66 of it and any other character 0.54. */
 const WIDE = new RegExp(`[${characterClass("wide")}]`, "u");
-const estimated = (ch) => (WIDE.test(ch) ? 1 : /[A-Z]/.test(ch) ? 0.66 : 0.54);
+const estimated = (ch) => (WIDE.test(ch) ? 1 : /\p{Lu}/u.test(ch) ? 0.66 : 0.54);
 
 /** The advance widths of the film's declared faces (filmkit.picture.metrics), read from the file that
  * `FILMKIT_TEXT_METRICS` names, or null without one: per family, its default advance, its other advances and the

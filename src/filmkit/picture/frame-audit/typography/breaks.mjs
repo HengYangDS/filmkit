@@ -21,7 +21,7 @@
  *   - a Chinese label, one with a Han character: no line after the first opens on closing punctuation. */
 import { readFileSync } from "node:fs";
 
-import { characterClass, classTest } from "../../../languages/scripts.mjs";
+import { CLASSES, characterClass, classTest } from "../../../languages/scripts.mjs";
 import { CJK, CLOSING, HUNG, OPENING } from "./layout.mjs";
 
 /* The marks that close what precedes them, which a Chinese line may not open on. */
@@ -59,9 +59,13 @@ const sharesOf = (block) => {
   const widest = Math.max(...block.map(width));
   return block.map((l) => +(widest > 0 ? width(l) / widest : 1).toFixed(3));
 };
-/* A painted word without the punctuation around it, and its form for comparison. */
-const word = (v) => v.replace(/^[^\p{L}\p{N}'’]+|[^\p{L}\p{N}'’]+$/gu, "");
-const bare = (v) => word(v).toLowerCase().replaceAll("’", "'");
+/* A painted word without the punctuation around it, its apostrophes kept, and its form for comparison, every
+ * apostrophe read as the class's first, the straight one. */
+const APOSTROPHES = characterClass("apostrophes");
+const EDGES = new RegExp(`^[^\\p{L}\\p{N}${APOSTROPHES}]+|[^\\p{L}\\p{N}${APOSTROPHES}]+$`, "gu");
+const APOSTROPHE = new RegExp(`[${APOSTROPHES}]`, "gu");
+const word = (v) => v.replace(EDGES, "");
+const bare = (v) => word(v).toLowerCase().replace(APOSTROPHE, CLASSES.apostrophes.characters[0]);
 /* The words of a text: its runs between spaces that hold a letter or a digit. */
 const wordsOf = (v) => v.split(/\s+/u).filter((w) => /[\p{L}\p{N}]/u.test(w));
 

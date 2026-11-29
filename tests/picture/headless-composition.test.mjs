@@ -368,6 +368,8 @@ test("the canvas stand-in paints what film.js draws and refuses any other member
   ctx.fillStyle = "#7DB7D8";
   ctx.fillText("Ab", 50, 60);
   assert.equal(ctx.measureText("Ab").width, 24);
+  // A capital of any script is a capital.
+  assert.equal(ctx.measureText("Éb").width, 24);
   const word = paints[3];
   assert.deepEqual([word.kind, word.text, word.size, word.color], ["text", "Ab", 20, "#7DB7D8"]);
   assert.deepEqual(word.subs, [[[50, 60]]]);

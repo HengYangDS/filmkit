@@ -73,6 +73,11 @@ test("an English line ending on a lead word, or one word left last in three, bre
   assert.deepEqual(breaksOf(["Risk versus", "reward taken"], {}, english(["Versus"])), [
     'line 1 ends on the lead word "versus"',
   ]);
+  // A painted word keeps its apostrophes, and either apostrophe compares as the other.
+  for (const painted of ["“Team’s", "Team's,"])
+    assert.deepEqual(breaksOf([`The ${painted}`, "own plan"], {}, english(["team's"])), [
+      `line 1 ends on the lead word "${painted.replace(/^“|,$/gu, "")}"`,
+    ]);
   // A two-word name stacked on two lines is its layout's to resolve, and a phrase ending on a noun is sound.
   assert.deepEqual(breaksOf(["Manual", "rescue"]), []);
   assert.deepEqual(breaksOf(["Prices arrive", "two hours late"]), []);
