@@ -1,10 +1,9 @@
 """Write the release record of the reviewed, delivered build, and stage the assets it names.
 
-release.json, at the film's root, is the record a rebuild is compared with;
-`filmkit.delivery.reproduction` holds its model, its asset names and its checksums format, and
-reads it. This command writes it from the build as it stands, and stages every asset the record
-names, under its release name, in build/artifacts/release, where the comparison reads the
-published assets. It asks each fact
+content/release.json is the record a rebuild is compared with; `filmkit.delivery.reproduction`
+holds its model, its asset names and its checksums format, and reads it. This command writes it
+from the build as it stands, and stages every asset the record names, under its release name,
+in build/artifacts/release, where the comparison reads the published assets. It asks each fact
 of the module that owns it, in this order, and the first refusal stops it in one line, before
 any file is written:
 

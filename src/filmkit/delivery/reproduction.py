@@ -1,7 +1,7 @@
 """Compare a rebuild with the published release under the reproduction standard.
 
 The published assets lie in build/artifacts/release under the names that the release manifest
-release.json, at the film's root, records with each asset's size and SHA-256; an asset that
+content/release.json records with each asset's size and SHA-256; an asset that
 differs from the manifest, or a film-bound source that differs from the bytes the manifest
 records, refuses the comparison before any layer is compared. Each edition's soundtrack and
 staged picture documents must hold the bytes the manifest records, its captions, transcript and

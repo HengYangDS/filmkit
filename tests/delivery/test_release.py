@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from pathlib import PurePosixPath
 
 import pytest
 from pydantic import TypeAdapter
@@ -96,7 +97,7 @@ def test_a_pre_release_version_refuses_naming_the_version(built):
 def test_a_tracked_manifest_that_is_none_refuses_naming_the_file(built, held):
     built.manifest.write_text(held)
     line = unchanged_refusal(built)
-    assert line.startswith("release.json is not a release manifest")
+    assert line.startswith(f"{reproduction.MANIFEST} is not a release manifest")
 
 
 def test_a_film_that_declares_no_source_is_refused_naming_the_key(built):
@@ -144,7 +145,7 @@ def test_the_checks_refuse_in_their_order_and_the_first_stops_the_command(built)
     built.deliver()
     assert "three numbers" in refused(absent)
     built.version(built.fixture_version)
-    assert refused(absent).startswith("release.json is not a release manifest")
+    assert refused(absent).startswith(f"{reproduction.MANIFEST} is not a release manifest")
     built.manifest.unlink()
     assert refused(absent) == f"{DECLARED} is no file: content/absent.json"
 
@@ -239,13 +240,21 @@ def test_a_release_is_recorded_after_both_editions_wrote_the_entry_page(built, t
     assert built.manifest.is_file()
 
 
-# The record stands at the film's root, its sources declared (design decision 15 of
-# build-a-film-by-its-verbs).
+# The record stands beside the declaration, below a folder of the film whose name begins with no
+# dot, which ETHOS's repository paradigm leaves to the product at a governed repository's root
+# (design decision 1 of keep-the-release-record-in-content); its sources are declared (design
+# decision 15 of build-a-film-by-its-verbs).
 
 
-def test_a_release_is_written_at_the_films_root_from_the_declared_sources(built):
+def test_the_record_stands_beside_the_declaration_below_a_folder_without_a_dot():
+    record = PurePosixPath(repository.RELEASE_RECORD)
+    assert record.parent == PurePosixPath(repository.DECLARATION).parent
+    assert len(record.parts) > 1 and not record.parts[0].startswith(".")
+
+
+def test_a_release_is_written_beside_the_declaration_from_the_declared_sources(built):
     built.declare(SOURCES[:2])
     cli.main(["release"])
-    written = json.loads((built.root / "release.json").read_text())
+    written = json.loads((built.root / "content/release.json").read_text())
     assert written["sources"] == {path: repository.sha(path) for path in SOURCES[:2]}
-    assert not (built.root / "content/release.json").exists()
+    assert not (built.root / "release.json").exists()

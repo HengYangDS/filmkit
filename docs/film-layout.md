@@ -21,11 +21,11 @@ Each edition's files stand where its language's code and the film's file prefix 
 | `content/<code>/voice-reference.json`                       | The edition's cast: its reference recording, seeds and retakes                           |
 | `content/<code>/pronunciation.json`                         | The edition's pronunciation                                                              |
 | `content/<code>/readings.json`                              | The edition's analyst readings, where the film records any                               |
+| `content/release.json`                                      | The release record, which `filmkit release` writes                                       |
 | `assets/audio/narrator-identity.wav`                        | The recording every edition's reference recording derives from, one for the film         |
 | `assets/audio/<code>/narration-reference.wav`               | The edition's reference recording                                                        |
 | `assets/cover/<slug>-cover-<code>.png`                      | The edition's cover, which the engine paints from the staged picture                     |
 | `picture/index.html`, `picture/film.js`, `picture/film.css` | The picture composition                                                                  |
-| `release.json`                                              | The release record, which `filmkit release` writes                                       |
 | `build/`                                                    | Everything the engine writes; keep it out of version control                             |
 
 ## The languages

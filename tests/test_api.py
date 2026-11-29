@@ -62,7 +62,7 @@ def test_the_typesetter_the_composition_and_the_test_entry():
 
 
 def test_the_release_record_and_its_changed_sources():
-    # The sample records no release: there is no record at its root to read.
+    # The sample records no release: there is no record beside its declaration to read.
     with pytest.raises(FileNotFoundError, match="release.json"):
         api.release()
     stated = Release.model_construct(sources={"content/zh/film-script.json": "0" * 64})

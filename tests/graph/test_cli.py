@@ -210,8 +210,8 @@ def stand_in(error):
         ),
         (
             ["release", "--dry-run"],
-            (release, "write", ReproductionError("release.json is not a release manifest")),
-            "release.json is not a release manifest",
+            (release, "write", ReproductionError("content/release.json is not a release manifest")),
+            "content/release.json is not a release manifest",
         ),
     ],
 )
@@ -262,21 +262,21 @@ def test_the_exit_status_tells_a_refusal_from_a_failure_to_finish(
 
 
 @pytest.fixture(scope="module")
-def moved_too_late(tmp_path_factory):
-    """A copy of the sample that still holds its release record at `content/release.json`, the
-    place the loader now refuses."""
-    root = sample_sound.copy_film((tmp_path_factory.mktemp("moved") / "film").resolve())
-    (root / "content/release.json").write_text("{}\n")
+def removed_file_held(tmp_path_factory):
+    """A copy of the sample that still holds `content/voice-performance.json`, a file this
+    release removes and the loader refuses."""
+    root = sample_sound.copy_film((tmp_path_factory.mktemp("removed") / "film").resolve())
+    (root / "content/voice-performance.json").write_text("{}\n")
     return root
 
 
 @pytest.mark.parametrize("argv", [["plan"], ["build", "check"], ["verify"], ["check"]])
-def test_a_declaration_the_loader_refuses_is_a_refusal_of_every_verb(moved_too_late, argv):
-    environment = {**os.environ, repository.ROOT_VARIABLE: str(moved_too_late)}
+def test_a_declaration_the_loader_refuses_is_a_refusal_of_every_verb(removed_file_held, argv):
+    environment = {**os.environ, repository.ROOT_VARIABLE: str(removed_file_held)}
     ran = subprocess.run(
         [sys.executable, "-I", "-B", "-c", f"from filmkit.graph import cli; cli.main({argv!r})"],
         env=environment,
-        cwd=moved_too_late,
+        cwd=removed_file_held,
         capture_output=True,
         text=True,
         timeout=60,
@@ -287,8 +287,8 @@ def test_a_declaration_the_loader_refuses_is_a_refusal_of_every_verb(moved_too_l
     # The source check prints each finding and ends with its count, as its read-only mode does;
     # every other verb refuses with the loader's line.
     said = ran.stdout if argv == ["check"] else line
-    assert "content/release.json" in said and "release.json at the film's root" in said
-    assert not (moved_too_late / "build/evidence/records").exists()
+    assert "content/voice-performance.json: this release removes it" in said
+    assert not (removed_file_held / "build/evidence/records").exists()
 
 
 # Each verb but supply, the one step that reaches the network, which no test runs unstubbed.
