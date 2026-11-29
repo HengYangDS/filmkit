@@ -31,8 +31,8 @@ knows how far its value scatters.
 A film may declare a floor for each edition in its declaration (`review.clarity_minimum_db`);
 the measurement records each value, rounded to 0.01 dB, and marks the soundtrack and each
 segment against it. It marks a thought against the floor only where the film declares a line for
-a single thought (`review.clarity_thought_margin_db`, read by `thought_lines`); elsewhere a
-thought's value stands with no verdict.
+a single thought (`review.clarity_thought_margin_db`, read by `thought_lines`, whose `marked`
+names that floor); elsewhere a thought's value stands with no verdict.
 """
 
 from __future__ import annotations
@@ -169,18 +169,19 @@ def judged(clarity: Clarity, floor: float | None) -> dict:
     return {"cpp_db": value, "frames": clarity.frames, "below_floor": below}
 
 
-def phased(phases: list[Clarity], floor: float | None) -> dict:
+def phased(phases: list[Clarity], thought_floor: float | None) -> dict:
     """A thought's record from its clarity on each grid, the soundtrack's own first.
 
-    Its value is the median of the grids' medians, judged against the floor; beside it stand
-    its value and kept frames on the soundtrack's grid, the lowest and highest grid, and
-    whether those frames are too few to hold its value still.
+    Its value is the median of the grids' medians, marked against `thought_floor`, None where
+    the film holds no thought to a line (`ThoughtLines.marked`); beside it stand its value and
+    kept frames on the soundtrack's grid, the lowest and highest grid, and whether those frames
+    are too few to hold its value still.
     """
     values = [clarity.median_db for clarity in phases if clarity.median_db is not None]
     median = float(np.median(values)) if values else None
     own = phases[0]
     return {
-        **judged(Clarity(median, own.frames), floor),
+        **judged(Clarity(median, own.frames), thought_floor),
         "grid_db": None if own.median_db is None else round(own.median_db, 2),
         "lowest_db": round(min(values), 2) if values else None,
         "highest_db": round(max(values), 2) if values else None,
@@ -188,12 +189,13 @@ def phased(phases: list[Clarity], floor: float | None) -> dict:
     }
 
 
-def thought_rows(grids: list[Frames], timeline: dict, floor: float | None) -> list[dict]:
-    """Every thought's record, named `segment.thought`, from the kept frames of each grid."""
+def thought_rows(grids: list[Frames], timeline: dict, thought_floor: float | None) -> list[dict]:
+    """Every thought's record, named `segment.thought`, from the kept frames of each grid and
+    marked against `thought_floor`."""
     return [
         {
             "id": f"{segment['id']}.{number}",
-            **phased([within(frames, start, end) for frames in grids], floor),
+            **phased([within(frames, start, end) for frames in grids], thought_floor),
         }
         for segment in timeline["segments"]
         for number, (start, end) in enumerate(thought_spans(segment), 1)
@@ -223,7 +225,7 @@ def report(
     }
 
 
-# What is said of thoughts under the floor in a film that declares no line for a single thought.
+# What a take's clarity line says in a film that declares no line for a single thought.
 NO_THOUGHT_LINE = "not judged: the film declares no line for a single thought"
 
 
@@ -239,6 +241,12 @@ class ThoughtLines(NamedTuple):
     floor: float | None
     line: float | None
     kept: frozenset
+
+    @property
+    def marked(self) -> float | None:
+        """The floor a thought is marked against: the floor where the film declares a line for a
+        single thought, else None, where a thought's value stands with no verdict."""
+        return None if self.line is None else self.floor
 
 
 def thought_lines(code: str, *, floor: float | None = None, film=None) -> ThoughtLines:
@@ -270,10 +278,9 @@ def under_its_line(value: float | None, thought: str, lines: ThoughtLines) -> bo
 
 def voice_clarity(code: str, soundtrack: Path, timeline: dict) -> dict:
     """An edition's clarity over its soundtrack, segments and thoughts: the soundtrack and the
-    segments against its floor, a thought only where the film declares a line for one."""
+    segments against its floor, each thought against the floor it is marked against."""
     lines = thought_lines(code)
-    thought_floor = None if lines.line is None else lines.floor
-    measured = report(decode(soundtrack), timeline, lines.floor, thought_floor)
+    measured = report(decode(soundtrack), timeline, lines.floor, lines.marked)
     return {"method": METHOD, "floor_db": lines.floor, **measured}
 
 

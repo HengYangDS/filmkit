@@ -133,7 +133,7 @@ def test_a_segment_takes_the_soundtracks_threshold_and_grid():
     ]
 
 
-def test_a_thought_is_judged_by_its_median_over_the_grids_phases():
+def test_a_thought_is_measured_by_its_median_over_the_grids_phases():
     # A thought of two seconds and one of three, in one segment.
     samples = np.concatenate(
         [np.zeros(3000), breathy(2.0), np.zeros(9000), breathy(3.0, seed=4), np.zeros(5000)]
@@ -250,6 +250,23 @@ def clear_then_breathy(monkeypatch, tmp_path) -> dict:
     return review_clarity.voice_clarity("zh", tmp_path / "narration.wav", {"segments": segments})
 
 
+def declaring_a_line(monkeypatch, margin: float = 1.0) -> None:
+    """The sample's declaration with a line for a single thought, its floor less `margin`."""
+    review = review_clarity.FILM.review.model_copy(update={"clarity_thought_margin_db": margin})
+    declared = review_clarity.FILM.model_copy(update={"review": review})
+    monkeypatch.setattr(review_clarity, "FILM", declared)
+
+
+def test_a_thought_is_marked_against_the_floor_only_where_the_film_declares_a_line(monkeypatch):
+    # The sample declares Chinese's floor of 18 dB and no line for a single thought.
+    lines = review_clarity.thought_lines("zh")
+    assert (lines.floor, lines.marked) == (18.0, None)
+    declaring_a_line(monkeypatch)
+    assert review_clarity.thought_lines("zh").marked == 18.0
+    # Without a floor nothing is marked.
+    assert review_clarity.ThoughtLines(None, None, frozenset()).marked is None
+
+
 def test_a_film_without_a_line_for_a_single_thought_records_each_thought_unmarked(
     monkeypatch, tmp_path
 ):
@@ -267,9 +284,7 @@ def test_a_film_without_a_line_for_a_single_thought_records_each_thought_unmarke
 def test_a_film_with_a_line_for_a_single_thought_marks_and_lists_each_thought_below(
     monkeypatch, tmp_path
 ):
-    review = review_clarity.FILM.review.model_copy(update={"clarity_thought_margin_db": 1.0})
-    declared = review_clarity.FILM.model_copy(update={"review": review})
-    monkeypatch.setattr(review_clarity, "FILM", declared)
+    declaring_a_line(monkeypatch)
     report = clear_then_breathy(monkeypatch, tmp_path)
     assert [row["below_floor"] for row in report["thoughts"]] == [False, True]
     assert report["thoughts_below_floor"] == ["02.1"]
