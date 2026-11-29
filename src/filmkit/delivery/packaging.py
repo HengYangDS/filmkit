@@ -419,6 +419,12 @@ def keyframe_options(rendition: Rendition) -> tuple[str, ...]:
     return ("-g:v:0", interval, "-keyint_min:v:0", interval, "-sc_threshold:v:0", "0")
 
 
+def audio_arguments() -> tuple[str, ...]:
+    """The encoder options of a film's sound: AAC at 256 kb/s, the specification's rate, two
+    channels; the film package and a preview mux with them."""
+    return ("-c:a", "aac", "-b:a", "256k", "-ar", str(RATE), "-ac", "2")
+
+
 def encode_command(
     edition: Edition, rendition: Rendition, intermediate: Path, created_at: str
 ) -> list[str]:
@@ -456,14 +462,7 @@ def encode_command(
         *keyframe_options(rendition),
         "-bsf:v:0",
         video_tags(rendition),
-        "-c:a",
-        "aac",
-        "-b:a",
-        "256k",
-        "-ar",
-        str(RATE),
-        "-ac",
-        "2",
+        *audio_arguments(),
         "-t",
         str(edition.runtime),
         *(argument for tag in tags for argument in ("-metadata", tag)),

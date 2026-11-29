@@ -9,7 +9,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 Shown by `tests/captions/test_documents.py`, `tests/delivery/test_packaging.py`, `tests/graph/test_build_schedule.py` and `tests/picture/test_still_scan.py`.
 
 - [x] 2.1 Give a chapter's bounds, in order, by one function of `captions/documents.py` that `_chapter_metadata` calls (design decision 3). Done when `test_documents.py` holds the bounds of the sample's chapters equal to its delivered chapter metadata's, the second starting `CHAPTER_CARD_SHOWN` after its first segment; and its earlier cases pass unchanged.
-- [ ] 2.2 Give `packaging.encode_command`'s audio arguments by one function of `delivery/packaging.py` that it calls (design decision 5). Done when `test_packaging.py` passes unchanged and `packaging.py` holds at most 500 effective lines by the hook's counter.
+- [x] 2.2 Give `packaging.encode_command`'s audio arguments by one function of `delivery/packaging.py` that it calls (design decision 5). Done when `test_packaging.py` passes unchanged and `packaging.py` holds at most 500 effective lines by the hook's counter.
 - [ ] 2.3 Name each of a list of host programs that the host lacks by one function of `graph/build.py` that `missing_tools` calls (design decision 6). Done when `test_build_schedule.py` passes unchanged.
 - [ ] 2.4 Let `still_scan.judged` take the film's start in the timeline, 0 unless given, and `aligned` take each word's time less it (design decision 5). Done when `test_still_scan.py` holds a still run of a film that starts at 120 s reported at its time in that film with the speech its words carry; its earlier cases pass unchanged; and the file holds at most 500 effective lines by the hook's counter.
 
