@@ -1,10 +1,11 @@
-"""`filmkit preview` (design decisions 1 to 5 of preview-a-stretch): a stretch of the sample's
+"""`filmkit preview` (design decisions 1 to 6 of preview-a-stretch): a stretch of the sample's
 Chinese edition staged at 1920 x 1080 in its own folder, judged by the picture gate's own two
 functions on stand-in audits run one after another, drawn, muxed and scanned by stand-ins, and
 refused before anything is staged while the plan holds what it reads."""
 
 import json
 import math
+import re
 import shutil
 import time
 from pathlib import Path
@@ -43,6 +44,8 @@ REPORTS = {
 }
 SYNC = {"findings": [], "continuity": {"unnamed_speech": [], "held_over": [], "seats": []}}
 TEXTS = {"opening_title": None, "low_contrast": []}
+# The ratio a step prints of the CPU time of its children over its wall time.
+RATIO = re.compile(r"(audits|draw): \d+\.\d s of CPU over \d+\.\d s of wall time, \d+\.\d\d")
 
 
 @pytest.fixture(scope="module")
@@ -235,6 +238,11 @@ def test_a_preview_draws_its_captioned_stage_muxes_its_sound_and_scans_it_from_i
     package = list(audio_arguments())
     assert any(muxed[k : k + len(package)] == package for k in range(len(muxed)))
     assert given["scanned"] == [(folder / "preview.mp4", edition.timeline, 2)]
+    # The CPU time of the children over the wall time, for the audits and the draw apart.
+    assert [line.split(":")[0] for line in out.splitlines() if RATIO.fullmatch(line)] == [
+        "audits",
+        "draw",
+    ]
     # A still run at the limit is named as the scan names it, and the preview exits 1.
     drawing(monkeypatch, stills=[{"start": 1.0, "end": 5.0, "speech": 4.0}])
     status, out, _ = ended(capsys, "zh", "--span", "2-7")
@@ -247,3 +255,20 @@ def test_a_preview_draws_its_captioned_stage_muxes_its_sound_and_scans_it_from_i
     drawing(monkeypatch, status=1)
     status, _, _ = ended(capsys, "zh", "--span", "2-7")
     assert status == "Native picture render did not complete from the current stage"
+
+
+@pytest.mark.ffmpeg
+def test_a_host_without_ffmpeg_is_named_before_anything_is_staged_and_audits_alone(
+    film, monkeypatch, capsys
+):
+    audits(monkeypatch)
+    found = shutil.which
+    lacking = ("ffmpeg", "ffprobe")
+    monkeypatch.setattr(
+        shutil, "which", lambda name, *a, **k: None if name in lacking else found(name, *a, **k)
+    )
+    status, _, err = ended(capsys, "zh", "--span", "2-7")
+    assert status == child_processes.UNFINISHED
+    assert err.splitlines() == [str(child_processes.absent(name)) for name in lacking]
+    assert not (film / "build/runtime/work/preview").exists()
+    assert ended(capsys, "zh", "--span", "2-7", "--audit-only")[0] == 0

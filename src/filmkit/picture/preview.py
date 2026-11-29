@@ -1,22 +1,25 @@
 """`filmkit preview`: a stretch of an edition as a viewer will see it, at 1080p with its sound,
 from the narrated build as it stands, judged as the picture gate judges it (design decisions 1 to
-5 of preview-a-stretch).
+6 of preview-a-stretch).
 
 The stretch is the whole seconds that contain the Nth chapter, its bounds as the delivered chapter
 metadata states them (`documents.chapter_bounds`), a span of whole seconds, or the whole edition.
 Before it stages, the preview asks the plan through what it reads, what a stage is made from
 (`bindings.staging`): it refuses while a node that writes one of them is not fresh or the source
-check holds a reader of them (`plan.reads_held`), naming each node with the verb that builds it.
-Each run of a stretch writes its folder, build/runtime/work/preview/<code>-<start>-<end>/, whole:
-the stretch's uncaptioned stage at 1920 x 1080, and its captioned stage beside it unless it only
-audits; the audits' reports, which the picture gate's own two functions run one after another and
-judge over the stretch (`gates.audited`, `gates.audit_findings`); and the judgement, which names the
-composition, the timeline and the declaration by their SHA-256, read before the preview staged and
-again after it judged. Unless it only audits, the folder then holds the picture drawn from the
-captioned stage at 60 fps in `renderer.spans()` spans with its receipt, `preview.mp4` with the
-soundtrack's stretch muxed in the film package's audio arguments, and its still scan in the
-stretch's own times. The preview prints each gated finding in the gate's words and each still run at
-the limit; it exits 1 where a gated finding or a still run at the limit stands, 0 otherwise.
+check holds a reader of them (`plan.reads_held`), naming each node with the verb that builds it;
+and, unless it only audits, it names each of FFmpeg and ffprobe that the host lacks
+(`build.lacking`) and exits 2. Each run of a stretch writes its folder,
+build/runtime/work/preview/<code>-<start>-<end>/, whole: the stretch's uncaptioned stage at
+1920 x 1080, and its captioned stage beside it unless it only audits; the audits' reports, which
+the picture gate's own two functions run one after another and judge over the stretch
+(`gates.audited`, `gates.audit_findings`); and the judgement, which names the composition, the
+timeline and the declaration by their SHA-256, read before the preview staged and again after it
+judged. Unless it only audits, the folder then holds the picture drawn from the captioned stage at
+60 fps in `renderer.spans()` spans with its receipt, `preview.mp4` with the soundtrack's stretch
+muxed in the film package's audio arguments, and its still scan in the stretch's own times. The
+preview prints each gated finding in the gate's words, each still run at the limit, and the CPU
+time of its children over its wall time for its audits and for its draw; it exits 1 where a
+gated finding or a still run at the limit stands, 0 otherwise.
 """
 
 from __future__ import annotations
@@ -24,9 +27,14 @@ from __future__ import annotations
 import json
 import math
 import re
+import resource
 import shutil
 import subprocess
+import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import filmkit.child_processes as child_processes
 import filmkit.repository as repository
@@ -36,6 +44,9 @@ from filmkit.picture import gates, renderer, rendering, still_scan
 from filmkit.picture.errors import PictureError
 from filmkit.production import VIEWING, Edition, Rendered
 from filmkit.specification import FPS
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 # The previews' folders, one for each edition's stretch, below the film's root.
 WORK = Path("build/runtime/work/preview")
@@ -47,11 +58,17 @@ JUDGED = ("composition_sha256", "timeline_sha256", "declaration_sha256")
 def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) -> int:
     """Preview the stretch of edition `code` that `chapter` or `span` names, or the whole edition;
     with `audit_only`, stage and judge it alone. The exit status: 1 where a gated finding or a
-    still run at the limit stands."""
+    still run at the limit stands, 2 where the host lacks a program the draw or the mux starts."""
+    from filmkit.graph import build, chain
+
     edition = Edition(code)
     held = holding(edition)
     if held:
         raise PictureError(held)
+    lacking = [] if audit_only else build.lacking(chain.MEDIA)
+    if lacking:
+        print("\n".join(lacking), file=sys.stderr)
+        return child_processes.UNFINISHED
     timeline = repository.read(edition.timeline)
     start, end = stretch(timeline, edition.runtime_in(timeline), chapter, span)
     folder = repository.ROOT / WORK / f"{code}-{start}-{end}"
@@ -64,8 +81,9 @@ def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) 
         rendering.stage_picture(
             edition, stage, end - start, *VIEWING.size, start, captions=captions
         )
-    gates.audited(edition, folder / "audits", folder / "stage-uncaptioned", (start, end))
-    judged = gates.audit_findings(edition, folder / "audits", (start, end))
+    with measured("audits"):
+        gates.audited(edition, folder / "audits", folder / "stage-uncaptioned", (start, end))
+        judged = gates.audit_findings(edition, folder / "audits", (start, end))
     changed = [name for name, digest in judged_inputs(edition).items() if bound[name] != digest]
     if changed:
         places = gates.bound_inputs(edition)
@@ -74,7 +92,8 @@ def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) 
     judgement(folder, (start, end), bound, judged)
     if audit_only:
         return 1 if judged.gated else 0
-    draw(picture, end - start)
+    with measured("draw"):
+        draw(picture, end - start)
     movie = folder / "preview.mp4"
     mux(edition, picture.file, movie, start, end - start)
     try:
@@ -151,6 +170,17 @@ def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.
         print(finding)
     shown = ("verdict", "stretch", "frames_checked", *JUDGED)
     print(json.dumps({key: record[key] for key in shown}))
+
+
+@contextmanager
+def measured(step: str) -> Iterator[None]:
+    """Print the CPU time, user and system, of every child the step waited for, with each of its
+    descendants those waited for, over the step's wall time, both in seconds (host rule 3)."""
+    before, started = resource.getrusage(resource.RUSAGE_CHILDREN), time.monotonic()
+    yield
+    after, wall = resource.getrusage(resource.RUSAGE_CHILDREN), time.monotonic() - started
+    cpu = after.ru_utime - before.ru_utime + after.ru_stime - before.ru_stime
+    print(f"{step}: {cpu:.1f} s of CPU over {wall:.1f} s of wall time, {cpu / wall:.2f}")
 
 
 def draw(picture: Rendered, duration: int) -> None:
