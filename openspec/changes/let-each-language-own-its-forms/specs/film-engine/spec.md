@@ -88,6 +88,11 @@ Where a film's sources hold a key or a value that the engine's table of withdraw
 - **WHEN** `filmkit edit --successors --dry-run` runs on a film whose Chinese pronunciation states `embedded_english_targets`
 - **THEN** it names the file, the place, `embedded_english_targets` and `embedded_names`, and no file changes
 
+#### Scenario: An edition without a part
+
+- **WHEN** the Chinese pronunciation states `embedded_english_targets`, the English edition holds no pronunciation part where the place rule derives it, and `filmkit edit --successors` runs
+- **THEN** the Chinese part states `embedded_names` with every other byte as before, and the English edition is left as it stands
+
 ### Requirement: A renamed key carries its takes
 
 The narration SHALL carry to the renamed part each take made under an earlier release's spelling of the part, undoing one release's renames at a time, newest first, whose request differs from the new one only by the part's digest and what derives from it: its audio unchanged, its files named by its new fingerprints, its receipts stating them with its former ones. Films built after the carry SHALL hold the same video and audio streams as before. No take SHALL be narrated again for a rename alone.

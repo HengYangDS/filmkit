@@ -43,10 +43,13 @@ class Withdrawn(NamedTuple):
     shape: type | None = None
     when: bool | None = None
 
-    def held(self, value: dict) -> bool:
-        """Whether a table holds the key in its withdrawn form, or at the row's one value."""
+    def held(self, value: object) -> bool:
+        """Whether a value is a table that holds the key in its withdrawn form, or at the row's one
+        value; a place that holds no table, as a source that is absent or does not parse, holds
+        none."""
         return (
-            self.key in value
+            isinstance(value, dict)
+            and self.key in value
             and (self.shape is None or isinstance(value[self.key], self.shape))
             and (self.when is None or value[self.key] is self.when)
         )

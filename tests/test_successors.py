@@ -92,6 +92,17 @@ def test_the_edit_writes_each_successor_in_its_place_and_keeps_every_other_byte(
     assert film.problems(declared) == []
 
 
+def test_the_edit_writes_each_successor_where_another_edition_holds_no_part(declared):
+    # An edition's part may be absent where the place rule derives it, as in a film that has not
+    # moved its sources: the edit writes the renames of every place it can read, and the loader
+    # names the absent part.
+    renamed = formerly(declared)
+    (declared / "content/en/pronunciation.json").unlink()
+    del renamed["content/en/pronunciation.json"]
+    assert declared_sources.successors(declared) == {"dry_run": False, "renamed": RENAMED}
+    assert tree(declared) == renamed
+
+
 def test_the_dry_run_names_each_file_place_and_spelling_and_writes_nothing(declared):
     formerly(declared)
     before = tree(declared)
