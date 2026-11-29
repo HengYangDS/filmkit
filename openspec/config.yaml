@@ -58,5 +58,7 @@ rules:
       the command where no test file can hold the check, so that a reader of the Change, person or
       tool, finds a code task's focused tests from the task itself.
     - A Change that adds or changes a check carries an acceptance task that runs the check on its
-      real consumers, the released films for an engine check, and keeps the record under
+      real consumers, the released films for an engine check; a Change that only withdraws a
+      refusal or a recorded finding reads each consumer's current record instead, since withdrawing
+      can change only a verdict that the withdrawn finding decided. Either keeps its record under
       `build/evidence/<change>/`.
