@@ -15,7 +15,7 @@ A film's build needs the host below, and the film pins one release of the engine
 - An Apple-silicon Mac: the speech models run on MLX.
 - [Mise](https://mise.jdx.dev), which installs the film's locked Node, CPython and uv, and [Vale](https://vale.sh) at the version the engine's record states; the register check refuses any other.
 - FFmpeg with libx264, ExifTool and rsync 3, from Homebrew: `brew install ffmpeg exiftool rsync`.
-- Network access for `filmkit supply` alone, which installs the browser build of the checks, the pinned CMUdict and the three speech models; `HF_ENDPOINT` names a Hugging Face mirror where the hub is unreachable.
+- Network access for `filmkit supply` alone, which fetches the documents the film's source manifest pins from the source's repository with Git, anonymously and the documents alone, and installs the browser build of the checks, the pinned CMUdict and the three speech models; `filmkit supply --source-only` reaches the source's repository alone, and `HF_ENDPOINT` names a Hugging Face mirror where the hub is unreachable.
 
 ## Pin a release
 

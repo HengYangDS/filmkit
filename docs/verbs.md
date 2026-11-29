@@ -12,8 +12,8 @@ Run in a film's folder. A refusal is one line on standard error, and the command
 
 | Verb                                                             | What it does                                                                                                                              |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `filmkit supply`                                                 | Installs and checks the pinned browser build, dictionary and speech models                                                                |
-| `filmkit check [--read-only]`                                    | Asks every question of the film's sources at once; with `--read-only` it writes no file                                                   |
+| `filmkit supply [--source-only]`                                 | Places the pinned source, then installs the pinned browser build, dictionary and speech models; with `--source-only`, the source alone    |
+| `filmkit check [--read-only]`                                    | Asks every question of the film's sources at once, the pinned source as supplied among them; with `--read-only` it writes no file         |
 | `filmkit edit --edits FILE [--dry-run]`                          | Applies an edits file's exact edits to the editions' sources                                                                              |
 | `filmkit edit --sheets FILE [--dry-run]`                         | Applies the edits that the rows of the sheets put to the owner derive, the sheets that the film's table of sheets names                   |
 | `filmkit edit --successors [--dry-run]`                          | Writes in the film's sources the new name of each renamed key or value that the loader refuses, on a film that does not load for them     |

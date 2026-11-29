@@ -19,10 +19,10 @@ does:
 - `supply` fetches the documents the source manifest pins at their commit, and installs the
   browser build, the dictionary and the speech models the engine pins, the one step that reaches
   the network (`filmkit.supply`); with `--source-only`, it fetches the source alone.
-- `check` asks every question of the film's sources at once (`filmkit.check`) as the run of the
-  film-wide node `check`, which writes its record, its verdict and each edition's occurrence
-  plan; with `--read-only` it prints each finding and writes no file. Either exits 1 where a
-  question found anything.
+- `check` asks every question of the film's sources at once, the pinned source as `supply`
+  placed it among them (`filmkit.check`), as the run of the film-wide node `check`, which writes
+  its record, its verdict and each edition's occurrence plan; with `--read-only` it prints each
+  finding and writes no file. Either exits 1 where a question found anything.
 - `edit` applies an edits file's exact edits to the editions' sources, or with `--dry-run`
   reports them (`filmkit.narration.script_edits`); with `--sheets` in its place, the edits that
   the rows of the sheets put to the owner derive, which the film's table of sheets names
@@ -99,7 +99,9 @@ def arguments() -> argparse.ArgumentParser:
         "--source-only", action="store_true", help="fetch the pinned source alone"
     )
     checking = verbs.add_parser(
-        "check", help="ask every question of the film's sources at once; exit 1 on a finding"
+        "check",
+        help="ask every question of the film's sources and its supplied source at once; exit 1 "
+        "on a finding",
     )
     checking.add_argument(
         "--read-only", action="store_true", help="print the findings and write no file"

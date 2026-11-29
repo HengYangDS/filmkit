@@ -6,16 +6,16 @@ document the source manifest pins at the pinned commit and no other document: th
 then the members' blobs in one fetch, with no credential helper, askpass program or prompt, so
 that a repository that asks for a credential ends the supply in one line (`supply_source`). It
 places them below the tool cache where `filmkit.sources` reads them, with the receipt of what it
-fetched, and keeps a source whose documents hold their receipt's bytes. The locked
-@puppeteer/browsers installs
-the browser build that the picture's and the players' checks run; the pinned CMUdict, which a
-judgment of an English edition reads (`filmkit.narration.cmudict`), is downloaded from its
-repository at its commit, checked for its size and SHA-256 and only then moved into its place; and
-huggingface_hub downloads each pinned model snapshot, from the mirror that HF_ENDPOINT names when it
-is set. Each is checked against its pinned digests, so the build that follows reads only checked
-inputs and runs offline. Installing again keeps what is already in place: a dictionary whose bytes
-hold the pin is not downloaded again, wherever it came from. A download that fails is refused in
-one line, which names the file and its place.
+fetched, and keeps a source whose documents hold their receipt's bytes; `filmkit check` reads the
+source there at its pin. The locked @puppeteer/browsers installs the browser build that the
+picture's and the players' checks run; the pinned CMUdict, which a judgment of an English edition
+reads (`filmkit.narration.cmudict`), is downloaded from its repository at its commit, checked for
+its size and SHA-256 and only then moved into its place; and huggingface_hub downloads each pinned
+model snapshot, from the mirror that HF_ENDPOINT names when it is set. Each is checked against
+its pinned digests, so the build that follows reads only checked inputs and runs offline.
+Installing again keeps what is already in place: a dictionary whose bytes hold the pin is not
+downloaded again, wherever it came from. A download that fails is refused in one line, which
+names the file and its place.
 
 Run by `filmkit supply` (`supply`); `filmkit supply --source-only` fetches the source alone.
 """

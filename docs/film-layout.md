@@ -49,3 +49,7 @@ The declaration states the film's file prefix (`slug`), `author`, `delivery_fold
 | `[release]`         | The film-bound sources its release records                                                                                                                                                      |
 
 The fields and their refusals are specified in [`openspec/specs/`](../openspec/specs/): the film's parameters in `film-engine`, the other tables in the specifications of what reads them.
+
+## The pinned source
+
+The manifest that `source_manifest` names pins the source the films explain: its repository, a commit and each document with its SHA-256 at that commit. `filmkit supply` places the documents at that commit below `build/runtime/tool-cache/source/`, where `filmkit check` reads them. Each segment of an edition's script names the sections it explains in `source_sections`, each as `<document>:<heading>`. `<document>` is a pinned document's file name without its last suffix, as `glossary` for `docs/reference/glossary.md`, and names exactly one document. `<heading>` is one of that document's ATX headings at the pinned commit, read without Markdown emphasis or code marks, or `opening`, its text before its first heading, or before its second where the first is of level one.
