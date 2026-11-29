@@ -209,7 +209,8 @@ def pronunciation_text(section: dict, contract: dict) -> str:
 
 
 def _normalized(text: str, rule: dict) -> str:
-    """Apply one normalization rule: a 1:1 homophone, or an English name as a whole word."""
+    """Apply one normalization rule: a 1:1 homophone, or a name respelled as a whole word in any
+    letter case."""
     display, spoken = rule["display"], rule["spoken"]
     if not display or not spoken:
         msg = "Pronunciation normalization requires complete words"
@@ -219,7 +220,7 @@ def _normalized(text: str, rule: dict) -> str:
             msg = "Homophone normalization must be word-scoped and 1:1"
             raise ValueError(msg)
         return text.replace(display, spoken)
-    if rule["kind"] == "english-name":
+    if rule["kind"] == "name":
         whole = languages.whole(display, *languages.scripts_in(display), flags=re.IGNORECASE)
         return whole.sub(lambda _match: spoken, text)
     msg = "Unknown pronunciation normalization kind"

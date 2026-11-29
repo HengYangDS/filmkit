@@ -466,7 +466,8 @@ def test_the_speech_plan_reproduces_the_retained_requests(code):
 # Each sample edition's requests as the engine plans them: each segment's fingerprint and speech
 # settings. They were captured before the language came from the edition's declaration, and again
 # when each edition's pronunciation came to stand in its folder, which changed each request's
-# pronunciation digest, and so its fingerprint, and nothing else.
+# pronunciation digest, and so its fingerprint, and nothing else; the Chinese requests' were
+# written again when a key of the Chinese part was renamed, which changed them alike.
 SAMPLE_REQUESTS = json.loads((Path(__file__).parent / "golden/sample-requests.json").read_text())
 
 
@@ -522,9 +523,10 @@ def test_a_narration_names_its_edition():
 
 
 # The golden files as they stood before the hearing of takes and the pinned CMUdict existed
-# (hear-a-take-as-a-listener-does, task 1.2).
+# (hear-a-take-as-a-listener-does, task 1.2), the requests as the renamed key of the Chinese part
+# changed them (let-each-language-own-its-forms, task 5.2).
 GOLDEN_SHA256 = {
-    "sample-requests.json": "91dc662e70928269f491110febfc956d601d258fb276e58f2ebe919be4e01792",
+    "sample-requests.json": "4cdb08e86b2ba8c1c60ef7cb200b1b21f792f12c21b1edcd24cb5bf187422d17",
     "receipts.json": "ad83f6409cef00a9d6749ee895e44313752fd4c5a8f8a1c049bd4b8c9e87570f",
 }
 

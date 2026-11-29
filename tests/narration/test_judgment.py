@@ -258,7 +258,7 @@ def says_name(narrated, voiced, monkeypatch, *, term: bool = True) -> dict:
     texts are its spoken texts, as the retained records hold them.
     """
     record = narrated([voiced(), voiced()], [{"text": t, "spoken_text": t} for t in SAYS_NAME])
-    rule = {"display": "NAME", "spoken": "Naim", "kind": "english-name"}
+    rule = {"display": "NAME", "spoken": "Naim", "kind": "name"}
     repository.write(Edition("en").places.pronunciation, {"normalization": [rule]})
     narrated.recognizer.thoughts[:2] = SAYS_NAME
     if term:
@@ -287,7 +287,7 @@ def test_a_chinese_bench_reads_the_editions_other_latin_units_from_its_script(
     monkeypatch, tmp_path
 ):
     monkeypatch.setattr(repository, "ROOT", tmp_path)
-    rule = {"display": "NAME", "spoken": "Naim", "kind": "english-name"}
+    rule = {"display": "NAME", "spoken": "Naim", "kind": "name"}
     groups = ["NAME 和 Agent 一起。", "再用 Node.js 跑。"]
     text = "".join(groups)
     spoken = text.replace("NAME", "Naim")
@@ -483,7 +483,7 @@ def test_the_judgment_reads_the_receipt_where_the_narration_writes_it(narrated, 
 @pytest.mark.usefixtures("test_editions")
 def test_a_test_languages_bench_takes_its_sources_reading_check(monkeypatch, tmp_path):
     monkeypatch.setattr(repository, "ROOT", tmp_path)
-    rule = {"display": "NAME", "spoken": "Naim", "kind": "english-name"}
+    rule = {"display": "NAME", "spoken": "Naim", "kind": "name"}
     groups = ["NAME 和 Agent 一起。", "再用 Node.js 跑。"]
     text = "".join(groups)
     segment = {"id": "01", "text": text, "spoken_text": text.replace("NAME", "Naim")}

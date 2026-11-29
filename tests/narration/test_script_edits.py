@@ -10,7 +10,7 @@ import filmkit.narration.script_edits as narration_script_edits
 import filmkit.repository as repository
 from filmkit.graph import cli
 
-OPEN_SPEC = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "english-name"}
+OPEN_SPEC = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "name"}
 
 
 def retake(seed: int, text: str) -> dict:

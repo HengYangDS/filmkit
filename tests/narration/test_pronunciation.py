@@ -10,7 +10,7 @@ import filmkit.narration.pronunciation as narration_pronunciation
 import filmkit.repository as repository
 from filmkit.production import CODES, Edition
 
-OPEN_SPEC = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "english-name"}
+OPEN_SPEC = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "name"}
 
 
 def reading(arpabet: list[str], primary: int, secondary: list[int], weak: list[int]) -> dict:
@@ -151,7 +151,7 @@ def test_the_reviewed_contract_derives_every_spoken_text_of_the_script(code):
         (OPEN_SPEC, "保存在OpenSpec中。", "保存在Open Spec中。"),
         # A whole word ends at any letter of its script and at a digit, and a hyphen joins words.
         (
-            {"display": "Zo", "spoken": "Zoh", "kind": "english-name"},
+            {"display": "Zo", "spoken": "Zoh", "kind": "name"},
             "Zoë met Zo and Zo-based Zo2.",
             "Zoë met Zoh and Zoh-based Zo2.",
         ),

@@ -1,10 +1,10 @@
 {
-  "written_by": "filmkit 0.30.0 with treat-languages-as-equals through task 7.4, synthesis.load_request --dry-run on each sample edition; against task 4.2 (a1c28da) only each pronunciation digest and so each fingerprint changed",
+  "written_by": "filmkit 0.30.0 with treat-languages-as-equals through task 7.4, synthesis.load_request --dry-run on each sample edition; against task 4.2 (a1c28da) only each pronunciation digest and so each fingerprint changed; under let-each-language-own-its-forms task 5.2, which renames a key of the Chinese part, only the Chinese digests and fingerprints changed",
   "editions": {
     "zh": [
       {
         "segment": "01",
-        "fingerprint": "63757a2d8c00f83bf8f5391a98df5690e53ae59f480fc90ba62e2f21c93d9859",
+        "fingerprint": "529231aca11519b7932d50a084faed77c24970b8a0efb5d6bdce4f4a473db2fe",
         "speech": {
           "reference_audio": "assets/audio/zh/narration-reference.wav",
           "reference_sha256": "7ff6347ed4231943944ef27bfc708cfcf796619b3988b2b99bc21be71ae338da",
@@ -18,13 +18,13 @@
           "revision": "a6eb4f68e4b056f1215157bb696209bc82a6db48",
           "decoder": "official native chunked_decode",
           "stream": false,
-          "pronunciation_contract_sha256": "fb70177cbf8eaa137bef0ccf4049018698e4643bfa00c3761bdd37cd1225dc62",
+          "pronunciation_contract_sha256": "1b5d9ee4ed0e0c2414b79bc8ac2f50245f4331c944b389b8d96670c6d204cfdd",
           "icl_repetition_penalty": 1.05
         }
       },
       {
         "segment": "02",
-        "fingerprint": "0d9e177b70223e08d0e9f6148a61567e96657719f955bd6820f3aa58e1bcc4e3",
+        "fingerprint": "96730466e3faae860b8b3205bc9861d97843fa9b6cdeb4b20e895c44e2be6575",
         "speech": {
           "reference_audio": "assets/audio/zh/narration-reference.wav",
           "reference_sha256": "7ff6347ed4231943944ef27bfc708cfcf796619b3988b2b99bc21be71ae338da",
@@ -38,13 +38,13 @@
           "revision": "a6eb4f68e4b056f1215157bb696209bc82a6db48",
           "decoder": "official native chunked_decode",
           "stream": false,
-          "pronunciation_contract_sha256": "fb70177cbf8eaa137bef0ccf4049018698e4643bfa00c3761bdd37cd1225dc62",
+          "pronunciation_contract_sha256": "1b5d9ee4ed0e0c2414b79bc8ac2f50245f4331c944b389b8d96670c6d204cfdd",
           "icl_repetition_penalty": 1.05
         }
       },
       {
         "segment": "03",
-        "fingerprint": "ff2387742d5f45f273c0b4b4c81329ace21b4026b5dde21cd7b927bc520f77fb",
+        "fingerprint": "738ef9237f3995fd84c807b3a8b68130b7abf9387c16248247068fc3d3c34704",
         "speech": {
           "reference_audio": "assets/audio/zh/narration-reference.wav",
           "reference_sha256": "7ff6347ed4231943944ef27bfc708cfcf796619b3988b2b99bc21be71ae338da",
@@ -58,13 +58,13 @@
           "revision": "a6eb4f68e4b056f1215157bb696209bc82a6db48",
           "decoder": "official native chunked_decode",
           "stream": false,
-          "pronunciation_contract_sha256": "fb70177cbf8eaa137bef0ccf4049018698e4643bfa00c3761bdd37cd1225dc62",
+          "pronunciation_contract_sha256": "1b5d9ee4ed0e0c2414b79bc8ac2f50245f4331c944b389b8d96670c6d204cfdd",
           "icl_repetition_penalty": 1.05
         }
       },
       {
         "segment": "04",
-        "fingerprint": "9ea6a3498e7eeef5928d25c860ad89358ba0cf9092358c61e0d6056959a25887",
+        "fingerprint": "329352c0ea4d8ab2ca30f16650017d215e57290610d5f4f8214c1565af1a0ff5",
         "speech": {
           "reference_audio": "assets/audio/zh/narration-reference.wav",
           "reference_sha256": "7ff6347ed4231943944ef27bfc708cfcf796619b3988b2b99bc21be71ae338da",
@@ -78,7 +78,7 @@
           "revision": "a6eb4f68e4b056f1215157bb696209bc82a6db48",
           "decoder": "official native chunked_decode",
           "stream": false,
-          "pronunciation_contract_sha256": "fb70177cbf8eaa137bef0ccf4049018698e4643bfa00c3761bdd37cd1225dc62",
+          "pronunciation_contract_sha256": "1b5d9ee4ed0e0c2414b79bc8ac2f50245f4331c944b389b8d96670c6d204cfdd",
           "icl_repetition_penalty": 1.05
         }
       }

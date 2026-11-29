@@ -472,7 +472,7 @@ def declare_term(monkeypatch, thought: str) -> None:
 
 def test_an_audition_asks_for_the_term_before_it_loads_a_model(auditioned):
     # The pronunciation respells the name the second thought says; the film declares no term.
-    rule = {"display": "Sekond", "spoken": "Second", "kind": "english-name"}
+    rule = {"display": "Sekond", "spoken": "Second", "kind": "name"}
     repository.write(Edition("en").places.pronunciation, {"normalization": [rule]})
     with pytest.raises(SystemExit) as refused:
         narration_audition.audition("en", "targets.json")

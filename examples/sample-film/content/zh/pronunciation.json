@@ -119,6 +119,6 @@
     }
   ],
   "sandhi": "Natural Mandarin connected-speech tone sandhi and weak grammatical syllables; never force isolated citation tones.",
-  "embedded_english_targets": [],
+  "embedded_names": [],
   "target_scope": "Every Chinese segment; no Latin terms in the narration."
 }

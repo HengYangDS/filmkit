@@ -229,8 +229,7 @@ def respelling(*rules: tuple[str, str]) -> dict:
     """A language's contract whose normalization respells each name as given."""
     return {
         "normalization": [
-            {"display": display, "spoken": spoken, "kind": "english-name"}
-            for display, spoken in rules
+            {"display": display, "spoken": spoken, "kind": "name"} for display, spoken in rules
         ]
     }
 
@@ -289,7 +288,7 @@ def test_every_reader_counts_a_term_by_the_words_that_say_it():
 
 def test_every_language_gives_a_term_its_declared_spoken_form():
     def rule(display, spoken):
-        return {"display": display, "spoken": spoken, "kind": "english-name"}
+        return {"display": display, "spoken": spoken, "kind": "name"}
 
     zh, en = "content/zh/pronunciation.json", "content/en/pronunciation.json"
     parts = {

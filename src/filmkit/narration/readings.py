@@ -22,7 +22,7 @@ declaring word, which must then have two or more characters, records the reason 
 needs, are refused as stale.
 
 Every word of a script that an edition's language reads as another's, as Latin script in Chinese,
-must be one of the names its pronunciation lists in `embedded_english_targets`, and every word of
+must be one of the names its pronunciation lists in `embedded_names`, and every word of
 a script it writes that holds two or more capitals, as English, one of its targets.
 Every language's normalization must give each Latin-script term the film declares in
 `[[narration.terms]]` the term's declared spoken form, whatever the schema version,
@@ -458,7 +458,7 @@ def check(code: str, *, write: bool = True) -> dict:
     failures += undeclared_names(
         thoughts,
         code,
-        embedded=set(contract.get("embedded_english_targets", [])),
+        embedded=set(contract.get("embedded_names", [])),
         targets={target["term"] for target in contract.get("targets", [])},
     )
     failures += declared

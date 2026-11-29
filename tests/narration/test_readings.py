@@ -215,7 +215,7 @@ def test_a_homophone_rule_gives_its_display_word_the_reading_of_its_spoken_form(
             homophone("去重", "去虫"),
             homophone("就当", "就荡"),
             homophone("行情", "航情"),
-            {"display": "NAME", "spoken": "Naim", "kind": "english-name"},
+            {"display": "NAME", "spoken": "Naim", "kind": "name"},
         ],
         "targets": [target],
     }
@@ -316,12 +316,12 @@ def test_the_chinese_contract_lists_its_names_as_terms(film):
     groups[0] = groups[0].replace("接着渲染", "接着用 HyperFrames 渲染")
     segment["text"] = segment["spoken_text"] = "".join(groups)
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    edit(lambda contract: contract["languages"]["Chinese"].update(embedded_english_targets=[]))
+    edit(lambda contract: contract["languages"]["Chinese"].update(embedded_names=[]))
     refusal = "HyperFrames has no declared spoken form; it is said in 03.1"
     with pytest.raises(readings.ReadingError, match=refusal):
         readings.check("zh")
     names = ["HyperFrames"]
-    edit(lambda contract: contract["languages"]["Chinese"].update(embedded_english_targets=names))
+    edit(lambda contract: contract["languages"]["Chinese"].update(embedded_names=names))
     assert readings.check("zh")["occurrences"] == 38
 
 
@@ -361,11 +361,7 @@ def test_a_declared_term_is_spelled_alike_and_its_reference_is_in_the_text(film,
     )
     segment["text"] = segment["spoken_text"] = "".join(segment["utterance_groups"])
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    edit(
-        lambda contract: contract["languages"]["Chinese"].update(
-            embedded_english_targets=["HyperFrames"]
-        )
-    )
+    edit(lambda contract: contract["languages"]["Chinese"].update(embedded_names=["HyperFrames"]))
 
     def declare(**reference) -> None:
         term = film_declaration.NarrationTerm(
@@ -379,7 +375,7 @@ def test_a_declared_term_is_spelled_alike_and_its_reference_is_in_the_text(film,
     def spell(chinese: str, english: str) -> None:
         def spelled(contract) -> None:
             for language, spoken in (("Chinese", chinese), ("English", english)):
-                rule = {"display": "HyperFrames", "spoken": spoken, "kind": "english-name"}
+                rule = {"display": "HyperFrames", "spoken": spoken, "kind": "name"}
                 contract["languages"][language]["normalization"] = [rule]
 
         edit(spelled)
@@ -447,12 +443,12 @@ def test_a_respelled_latin_name_is_declared_as_a_term_before_narration(film, mon
 
         for code in scripts:
             segment_of(code, respell)
-        rule = {"display": "HyperFrames", "spoken": spoken, "kind": "english-name"}
+        rule = {"display": "HyperFrames", "spoken": spoken, "kind": "name"}
 
         def respelled(contract) -> None:
             for language in ("Chinese", "English"):
                 contract["languages"][language]["normalization"] = [rule]
-            contract["languages"]["Chinese"]["embedded_english_targets"] = names
+            contract["languages"]["Chinese"]["embedded_names"] = names
 
         edit(respelled)
 

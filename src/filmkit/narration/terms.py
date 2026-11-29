@@ -217,7 +217,7 @@ def respelling_failures(
     for rule in language.get("normalization", []):
         display, spoken = rule.get("display", ""), rule.get("spoken", "")
         if (
-            rule.get("kind") != "english-name"
+            rule.get("kind") != "name"
             or display.casefold() in declared
             or not (one_unit(display) and one_unit(spoken))
             or reading_distance(display, spoken) == 0
