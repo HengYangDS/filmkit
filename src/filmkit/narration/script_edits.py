@@ -39,23 +39,31 @@ A `captions` edit [segment, from, to] breaks a run of a segment's caption lines,
 language's own, again into lines of the same characters, after the carries; a `text` edit
 [place, old, new] replaces a phrase that stands exactly once in a text of the edition outside its
 narration, named as the concept check names it without the edition's code, the player summary
-in the declaration's text (`filmkit.edition_texts`). Nothing is written, script, cast, readings
-or declaration, unless every edit of every edition applies, and a script that breaks an anchor's
-rule is refused before and after its edits. The report names each changed segment's thoughts
-and retakes and, for a segment that marks anchors, each anchor marked, restated, removed,
-reworded, moved, moved by rank and moved to another thought, each kind apart, a move by rank into
-another thought among both; an anchor that a rewrite restates on its own words in its own
+in the declaration's text (`filmkit.edition_texts`). Nothing is written, script, cast, readings,
+reference recording or declaration, unless every edit of every edition applies, and a script that
+breaks an anchor's rule is refused before and after its edits. The report names each changed
+segment's thoughts and retakes and, for a segment that marks anchors, each anchor marked, restated,
+removed, reworded, moved, moved by rank and moved to another thought, each kind apart, a move by
+rank into another thought among both; an anchor that a rewrite restates on its own words in its own
 thought is kept, as a replacement keeps one, and named among none. For a segment that authors its
 lines, it names each line carried, joined or broken again (`caption_lines`); and for one whose
 readings key an offset in it or with an occurrence to record, each reading moved, released or to
-record (`readings`). Beside them, `texts` names each text outside the narration that changed,
-before and after.
+record (`readings`). Beside them, `texts` names each text outside the narration that changed, before
+and after.
+
+A `reference` edit [record, recording], one an edition, binds the edition's reference recording
+from the record of its voice (`filmkit.narration.references.bind`), after the edition's other
+edits: the recording is written at its place and the record's digest, transcript, treatment and
+derivation into the cast. The report's `references` names, for each edition so bound, the record
+and the recording by path and SHA-256, the reference's digest before and after, each retake
+released with its seed, and each hearing and term reference that a new voice replaces.
 
 Run by `filmkit edit --edits FILE [--dry-run]` (`apply_edits`).
 An edits file: {"replace": {"en": [["13.5", "proves no", "does not prove"]]},
     "split": {"en": [["07.2", "the evidence."]]}, "rewrite": {"zh": [["03", ["…", "…"]]]},
     "anchor": {"zh": [["03.2", [4, 7], "order", "有先后"]]}, "unanchor": {"zh": [["03", "law"]]},
-    "captions": {"en": [["03", ["…"], ["…", "…"]]]}, "text": {"en": [["02 title", "…", "…"]]}}
+    "captions": {"en": [["03", ["…"], ["…", "…"]]]}, "text": {"en": [["02 title", "…", "…"]]},
+    "reference": {"zh": [["../voices/zh/voice-reference.json", "../voices/zh/reference.wav"]]}}
 Paths are relative to the repository root.
 """
 
@@ -72,7 +80,7 @@ import filmkit.repository as repository
 import filmkit.review.listening_plan as listening_plan
 from filmkit.captions import CaptionError
 from filmkit.film import FILM
-from filmkit.narration import anchors
+from filmkit.narration import anchors, references
 from filmkit.narration.anchors import Mark, Thought
 from filmkit.narration.pronunciation import pronunciation, pronunciation_text
 from filmkit.narration.retakes import rebind
@@ -85,9 +93,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 # The kinds of edit an edits file holds: those of an edition's thoughts and anchors (`edit`), then
-# the re-breaks of its caption lines and its texts outside its narration.
+# the re-breaks of its caption lines, its texts outside its narration and its reference recording.
 THOUGHT_KINDS = ("replace", "split", "rewrite", "anchor", "unanchor")
-KINDS = (*THOUGHT_KINDS, "captions", "text")
+KINDS = (*THOUGHT_KINDS, "captions", "text", "reference")
 # What a report names of a segment's anchors, each kind apart.
 ANOTHER_THOUGHT = "moved_to_another_thought"
 ANCHOR_REPORT = ("marked", "restated", "removed", "reworded", "moved", "moved_by_rank")
@@ -424,11 +432,14 @@ def _change_report(
 
 class Edited(NamedTuple):
     """An edition's edits applied: its script as they leave it, each of its sources that changed,
-    by its path, and the entry of each changed segment, in the script's order."""
+    by its path, the entry of each changed segment, in the script's order, and where a `reference`
+    edit binds its recording, the recording's bytes by its place and the report's entry."""
 
     script: dict
     sources: dict[str, dict]
     changed: list[dict]
+    recordings: dict[str, bytes]
+    reference: dict | None
 
 
 class Plan(NamedTuple):
@@ -442,9 +453,9 @@ class Plan(NamedTuple):
 
 def apply_edits(edits: dict, *, dry_run: bool = False) -> dict:
     """Apply an edits file's edits to every edition's sources, or with `dry_run` only report them
-    (`filmkit edit`): the report of each edition's changed segments, and of each text outside its
-    narration that changed. Nothing is written unless every edit of every edition applies; a
-    refused edit raises `ValueError`."""
+    (`filmkit edit`): the report of each edition's changed segments, of each text outside its
+    narration that changed and of each reference bound. Nothing is written unless every edit of
+    every edition applies; a refused edit raises `ValueError`."""
     found = plan(edits)
     if not dry_run:
         write(found)
@@ -452,9 +463,11 @@ def apply_edits(edits: dict, *, dry_run: bool = False) -> dict:
 
 
 def reported(planned: Plan, dry_run: bool) -> dict:
-    """What a plan changed: each edition's changed segments and each changed text."""
+    """What a plan changed: each edition's changed segments, each changed text and each reference
+    bound."""
     report = {code: edited.changed for code, edited in planned.edited.items()}
-    return {"dry_run": dry_run, "editions": report, "texts": planned.texts}
+    bound = {code: e.reference for code, e in planned.edited.items() if e.reference is not None}
+    return {"dry_run": dry_run, "editions": report, "texts": planned.texts, "references": bound}
 
 
 def plan(edits: dict) -> Plan:
@@ -476,10 +489,13 @@ def plan(edits: dict) -> Plan:
 
 
 def write(planned: Plan) -> None:
-    """Write each source a plan changed, the declaration's text among them."""
+    """Write each source a plan changed, the declaration's text and each reference recording
+    among them."""
     for edited in planned.edited.values():
         for path, value in edited.sources.items():
             repository.write(path, value)
+        for path, data in edited.recordings.items():
+            repository.write_bytes(path, data)
     former, declared = planned.declared
     if declared != former:
         repository.write_text(DECLARATION, str(declared))
@@ -488,7 +504,8 @@ def write(planned: Plan) -> None:
 def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str | None, dict]:
     """One edition's edits applied to copies of its sources: its thoughts and anchors (`edit`),
     each changed segment's authored lines and readings carried, the re-breaks of its lines and its
-    texts outside its narration, the summary in the declaration's text `declared`.
+    texts outside its narration, the summary in the declaration's text `declared`, then the binding
+    of its reference recording (`filmkit.narration.references.bind`).
 
     Returns:
         The edited sources and segments, the declaration's text, and each changed text.
@@ -509,6 +526,9 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
         edited, declared, texts = edition_texts.edit(
             edited, str(declared), asked["text"], code=code, summary=summary
         )
+    recordings, bound = {}, None
+    if asked["reference"]:
+        recast, recordings, bound = references.bind(code, asked["reference"], recast)
     sources = {
         path: value
         for path, value, read in (
@@ -519,7 +539,7 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
         if value is not None and value != read
     }
     order = [entries[segment["id"]] for segment in edited["segments"] if segment["id"] in entries]
-    return Edited(edited, sources, order), declared, texts
+    return Edited(edited, sources, order, recordings, bound), declared, texts
 
 
 def _carry_lines(code: str, former: dict, script: dict, rebreaks: list, entries: dict) -> None:

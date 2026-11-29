@@ -13,15 +13,28 @@ request, its `text` is the cast's `reference_text`; and the last step states the
 person, which no rule here reads, a digest written in its prose among it. Each refusal names the
 cast, the step and what it lacks. A cast or a recording that is missing or cannot be read is the
 declaration's to name (`filmkit.declared_sources`), and nothing of it is found here.
+
+An edits file's kind `reference` binds an edition's recording from the record of its voice, one
+`[record, recording]` an edition (`bind`, design decisions 3 and 9): a JSON object stating
+`reference_sha256`, `reference_text`, `derivation` and, where the voice has one,
+`reference_treatment`, as another film's cast does, and the recording of that SHA-256, each path
+below the film's root or outside it. The record passes the chain where the film holds the identity
+recording; the recording is written at the edition's place and the four keys into its cast, every
+other key kept. Where the digest, the transcript or the treatment changes, every retake of the
+cast is released, and the report names each with its seed and each hearing and term reference of
+the edition (`filmkit.narration.hearings.revoiced`); where all three stand, every retake is kept.
 """
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 
 import filmkit.repository as repository
-from filmkit.declared_sources import cast_loaded
+from filmkit.declared_sources import REFERENCE_KEYS, cast_loaded
+from filmkit.film import FILM
+from filmkit.narration import hearings
 from filmkit.places import IDENTITY
 from filmkit.production import Edition
 
@@ -123,3 +136,82 @@ def check(code: str) -> None:
     edition = Edition(code)
     if found := refusals(edition.cast, edition.places.reference):
         raise BindingError("\n".join(found))
+
+
+def seeds(retakes: dict) -> dict[str, int]:
+    """Each retake of a cast with its seed: a segment's by its id, a thought's by its name."""
+    found = {}
+    for segment, retake in retakes.items():
+        if "seed" in retake:
+            found[segment] = retake["seed"]
+        for index, take in retake.get("groups", {}).items():
+            found[f"{segment}.{index}"] = take["seed"]
+    return found
+
+
+def _record(code: str, path: str) -> dict:
+    """The record of a voice at a path, below the film's root or outside it, refused where it is
+    no JSON object stating the reference's SHA-256, transcript and derivation."""
+    try:
+        record = json.loads((repository.ROOT / path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        msg = f"{code}: the reference's record {path} cannot be read as JSON: {error}"
+        raise BindingError(msg) from error
+    stated = ("reference_sha256", "reference_text", "derivation")
+    lacking = [key for key in stated if not isinstance(record, dict) or key not in record]
+    if lacking:
+        msg = f"{code}: the reference's record {path} states no {', '.join(lacking)}"
+        raise BindingError(msg)
+    return record
+
+
+def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes], dict]:
+    """An edition's `reference` edit applied to a copy of its cast: the cast as the binding leaves
+    it, the recording's bytes by the edition's place where they differ from what stands there, and
+    the report's entry. A refused binding raises `BindingError`, and nothing is written."""
+    if not (isinstance(entries, list) and len(entries) == 1 and _pair(entries[0])):
+        msg = (
+            f"{code}: a reference edit binds the edition from one [record, recording]: {entries!r}"
+        )
+        raise BindingError(msg)
+    (record_path, recording_path), place = entries[0], Edition(code).places.reference
+    record = _record(code, record_path)
+    try:
+        data = (repository.ROOT / recording_path).read_bytes()
+    except OSError as error:
+        msg = f"{code}: the reference recording {recording_path} cannot be read: {error}"
+        raise BindingError(msg) from error
+    sha256 = repository.content_sha(data)
+    if sha256 != record["reference_sha256"]:
+        stated = record["reference_sha256"]
+        msg = f"{code}: {recording_path} holds SHA-256 {sha256}, not {record_path}'s {stated}"
+        raise BindingError(msg)
+    if (repository.ROOT / IDENTITY).is_file():
+        if found := chain(record, record_path, repository.sha(IDENTITY)):
+            raise BindingError("\n".join(f"{code}: {line}" for line in found))
+    bound = copy.deepcopy(cast) | {
+        key: record[key] for key in ("derivation", *REFERENCE_KEYS) if key in record
+    }
+    if "reference_treatment" not in record:
+        bound.pop("reference_treatment", None)
+    revoiced = any(cast.get(key) != record.get(key) for key in REFERENCE_KEYS)
+    released = seeds(cast.get("retakes", {})) if revoiced else {}
+    if revoiced and "retakes" in bound:
+        bound["retakes"] = {}
+    stands = (repository.ROOT / place).is_file() and repository.sha(place) == sha256
+    entry = {
+        "record": {"path": record_path, "sha256": repository.sha(record_path)},
+        "recording": {"path": recording_path, "sha256": sha256},
+        "reference_sha256": {"before": cast.get("reference_sha256"), "after": sha256},
+        "retakes_released": released,
+    }
+    replaced = hearings.revoiced(FILM.narration.heard, FILM.narration.terms, code)
+    entry |= replaced if revoiced else dict.fromkeys(replaced, [])
+    return bound, {} if stands else {place: data}, entry
+
+
+def _pair(entry: object) -> bool:
+    """Whether an entry is a [record, recording] pair of paths."""
+    return (
+        isinstance(entry, list) and len(entry) == 2 and all(isinstance(path, str) for path in entry)
+    )

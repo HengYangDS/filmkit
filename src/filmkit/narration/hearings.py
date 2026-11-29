@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from filmkit.film import Heard
+    from filmkit.film import Heard, NarrationTerm
 
 
 def refusals(heard: Sequence[Heard], author: str) -> list[str]:
@@ -130,3 +130,27 @@ def replaced(heard: Sequence[Heard], rows: Sequence[dict]) -> list[str]:
         for record in heard
         if record.thought in bound and record.take != bound[record.thought][1]
     ]
+
+
+def revoiced(heard: Sequence[Heard], terms: Sequence[NarrationTerm], code: str) -> dict:
+    """What a new voice of an edition replaces (design decision 3 of bind-a-reference-recording),
+    in one line each: under `hearings`, each record of the owner's hearings of the edition, and
+    under `term_references`, each term's reference occurrence in it; each rests on a take that
+    the edition's narration makes anew with the new voice, and the film removes it or records it
+    again on the new take."""
+    return {
+        "hearings": [
+            f"narration.heard {record.edition} {record.thought} {record.take}: the edition's voice "
+            "changes, so its narration makes this take anew; remove the record or record the "
+            "hearing of the new take"
+            for record in heard
+            if record.edition == code
+        ],
+        "term_references": [
+            f"narration.terms {term.term} reference {code} {reference.thought} "
+            f"[{reference.index}]: a person heard it on a take of the former voice; remove it or "
+            "record it again on the new take"
+            for term in terms
+            if (reference := term.reference.get(code)) is not None
+        ],
+    }
