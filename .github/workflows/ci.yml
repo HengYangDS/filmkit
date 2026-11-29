@@ -37,6 +37,8 @@ jobs:
         run: mise install --locked --jobs=1
       - name: Check locked supply
         run: mise run bootstrap
+      - name: Check locked supply
+        run: mise run sample:supply-source
       - name: Prepare owned evidence directory
         shell: bash
         run: mkdir -p build/evidence/ci

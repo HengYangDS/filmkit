@@ -7,8 +7,8 @@ timeout_minutes = 45
 mise_version = "2026.11.14"
 
 [supply.checks]
-github = ["mise run bootstrap"]
-gitlab = ["mise run bootstrap"]
+github = ["mise run bootstrap", "mise run sample:supply-source"]
+gitlab = ["mise run bootstrap", "mise run sample:supply-source"]
 
 [github]
 runners = ["macos-latest"]

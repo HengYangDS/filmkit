@@ -13,6 +13,7 @@ verify:macos:review:
   before_script:
     - mise install --locked --jobs=1
     - mise run bootstrap
+    - mise run sample:supply-source
     - mkdir -p build/evidence/ci
   rules:
     - if: $ETHOS_OFFLINE_CANDIDATE
@@ -41,6 +42,7 @@ verify:macos:protected:
   before_script:
     - mise install --locked --jobs=1
     - mise run bootstrap
+    - mise run sample:supply-source
     - mkdir -p build/evidence/ci
   rules:
     - if: $ETHOS_OFFLINE_CANDIDATE
