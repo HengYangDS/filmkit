@@ -16,7 +16,7 @@ carry need the host's FFmpeg or its Metal device, and run in the landing check, 
 
 ## 2. Red
 
-- [ ] 2.1 In `tests/review/test_clarity.py`, with `review_clarity.decode` stubbed so that no FFmpeg runs, add a case on
+- [x] 2.1 In `tests/review/test_clarity.py`, with `review_clarity.decode` stubbed so that no FFmpeg runs, add a case on
       the sample, which declares no line, whose timeline holds a clear segment and a breathy one: it asserts that the
       breathy thought records its value under the floor with `below_floor` null, that `thoughts_below_floor` and the
       summary's list are empty, and that the breathy segment is still listed below; and add a case that patches
@@ -24,29 +24,34 @@ carry need the host's FFmpeg or its Metal device, and run in the landing check, 
       listed, in the record and the summary. Restate the sample's test
       (`test_each_soundtrack_and_segment_is_recorded_against_its_floor`, marked `ffmpeg`) to the same record: its
       thoughts' `below_floor` null and both lists empty. Done when the first case fails on the base and the second
-      passes there, both light; the sample's test is met in the landing check, task 4.3.
-- [ ] 2.2 In `tests/narration/test_judgment.py`, add a take of a film with a floor and no margin that reads under the
+      passes there, both light; the sample's test is met in the landing check, task 4.3. On the base the first case
+      failed and the second passed: 1 failed, 7 passed, 1 deselected (`acceptance.md`).
+- [x] 2.2 In `tests/narration/test_judgment.py`, add a take of a film with a floor and no margin that reads under the
       floor, asserting its record's `clarity.below_floor` null and its clarity line `NO_THOUGHT_LINE`, with `clarity.decode`
       stubbed so that the real `take_clarity` runs. Done when it fails on the base, and
       `test_clarity_is_judged_only_where_the_film_declares_a_line_for_a_single_thought` and
-      `test_the_sound_gate_and_the_judgment_refuse_the_same_thoughts_for_their_clarity` pass there.
-- [ ] 2.3 In `tests/soundtrack/test_sound_gates.py`, add a gate record built by `check_sound` on a film with no margin
+      `test_the_sound_gate_and_the_judgment_refuse_the_same_thoughts_for_their_clarity` pass there. On the base it
+      failed and the file's other 20 cases, those two among them, passed (`acceptance.md`).
+- [x] 2.3 In `tests/soundtrack/test_sound_gates.py`, add a gate record built by `check_sound` on a film with no margin
       whose thought reads under the floor, with `clarity.decode` stubbed so that the real `voice_clarity` runs,
       asserting the thought's `cpp_db` recorded under the floor, its `below_floor` null, `thoughts_below_floor` empty
       and no finding. Done when it fails on
-      the base and the file's other cases pass there.
+      the base and the file's other cases pass there. On the base it failed and the other 11 passed
+      (`acceptance.md`).
 
 ## 3. Green
 
-- [ ] 3.1 In `src/filmkit/review/clarity.py`, give `report` the required argument `thought_floor` and have
+- [x] 3.1 In `src/filmkit/review/clarity.py`, give `report` the required argument `thought_floor` and have
       `voice_clarity` pass the floor there only where `thought_lines(code).line` is not None; update the module's
       description and the three direct calls in `tests/review/test_clarity.py`. Done when `tests/review/` passes.
-- [ ] 3.2 In `src/filmkit/narration/judgment.py`, give `take_clarity` the argument `thought_floor`
+      It passed light: 124 passed, 1 deselected (`acceptance.md`).
+- [x] 3.2 In `src/filmkit/narration/judgment.py`, give `take_clarity` the argument `thought_floor`
       (`take_clarity(path, floor, thought_floor)`: measured wherever `floor` is declared, marked only against
       `thought_floor`), have `judge` pass `held.floor` there only where `held.line` is not None, and update the four
       stand-ins for it (`tests/narration/test_judgment.py:169`, `tests/narration/test_converge.py:452`,
-      `tests/narration/test_units_line.py:174` and `:275`). Done when `tests/narration/` passes.
-- [ ] 3.3 In `src/filmkit/soundtrack/gates.py` and `src/filmkit/graph/bindings.py`, have `thought_findings` and `gated`
+      `tests/narration/test_units_line.py:174` and `:275`). Done when `tests/narration/` passes. It passed light: 703
+      passed, 1 skipped, 1 deselected (`acceptance.md`).
+- [x] 3.3 In `src/filmkit/soundtrack/gates.py` and `src/filmkit/graph/bindings.py`, have `thought_findings` and `gated`
       ask `clarity.thought_lines` whether the film holds a thought to a line: `thought_findings` from the call it
       already makes with `film=FILM` (`gates.py:93`), and `gated` through
       `clarity.thought_lines(edition.code, film=FILM)` with `graph.bindings`' own `FILM`. `thought_findings` also words
@@ -54,12 +59,17 @@ carry need the host's FFmpeg or its Metal device, and run in the landing check, 
       margin nowhere. A test that declares a margin
       patches the film where each reader takes it: `soundtrack.gates.FILM` for the gate, `graph.bindings.FILM` for
       `gated` and `review.clarity.FILM` for the measurement. Done when `tests/soundtrack/` and `tests/graph/` pass.
-- [ ] 3.4 In `examples/sample-film/content/review/prompt.md`, state that the measurements record each thought's value
+      Both passed light: 135 passed and 19 deselected, 236 passed and 17 deselected (`acceptance.md`).
+- [x] 3.4 In `examples/sample-film/content/review/prompt.md`, state that the measurements record each thought's value
       and judge the soundtrack and each segment against the floors. Done when `tests/review/` passes and
-      `filmkit check --read-only` on the sample loads the prompt.
-- [ ] 3.5 Record the change under `Unreleased` in `CHANGELOG.md`, naming the records that change for a film that
+      `filmkit check --read-only` on the sample loads the prompt. `tests/review/` passed light (124 passed, 1
+      deselected); `mise run sample:check` at `fabd781` ran the whole `filmkit check` on the sample with exit 0. It
+      runs `filmkit check`, not `--read-only`; the prompt question is the same in both (`sample-check-fabd781.log`,
+      `acceptance.md`).
+- [x] 3.5 Record the change under `Unreleased` in `CHANGELOG.md`, naming the records that change for a film that
       declares no line. Done when the Markdown format check passes and
-      `openspec validate judge-a-thought-only-by-a-declared-line --strict` passes.
+      `openspec validate judge-a-thought-only-by-a-declared-line --strict` passes. Both passed at `775c115`
+      (`acceptance.md`).
 
 ## 4. Acceptance
 
