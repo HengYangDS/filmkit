@@ -1,4 +1,5 @@
-"""Apply exact text edits to the film scripts and keep mirrors, speech, retakes and anchors bound.
+"""Apply exact edits to a film's scripts and keep their speech, retakes, anchors, caption lines and
+readings bound.
 
 An edits file maps each kind of edit to per-edition lists. A replacement [thought, old, new]
 replaces a phrase that occurs exactly once in the thought's text; a split [thought, seam] cuts the
@@ -25,34 +26,64 @@ Marks that an edit places stand immediately before their first unit and after th
 Each segment whose thoughts changed has its text rebuilt from its plain thoughts and its spoken
 text derived through the edition's pronunciation, and each bound retake follows its
 exact text to its new index; a retake whose text no longer occurs exactly once is released. An
-edit of marks alone is written and keeps the text, the speech and every retake. Nothing is
-written unless every edit of every edition applies, and a script that breaks an anchor's rule
-is refused before and after its edits. The report names each changed segment's thoughts and
-retakes and, for a segment that marks anchors, each anchor marked, restated, removed, reworded,
-moved, moved by rank and moved to another thought, each kind apart; a move by rank into another
-thought is named among both.
+edit of marks alone is written and keeps the text, the speech and every retake. Where an edit
+changes a segment's text, one map of its former text to its new (`filmkit.narration.text_map`)
+carries its authored caption lines, each break with the words around it, which must then pass
+the caption rules (`filmkit.captions.phrasing`), and its readings keyed by offset, each moved
+with its word or released where the edit changes the word; each occurrence of a heteronym target
+of the listening plan that no reading then names is to record (`filmkit.review.listening_plan`).
+
+A `captions` edit [segment, from, to] breaks a run of a segment's caption lines, authored or its
+language's own, again into lines of the same characters, after the carries; a `text` edit
+[place, old, new] replaces a phrase that stands exactly once in a text of the edition outside its
+narration, named as the concept check names it without the edition's code, the player summary
+in the declaration's text (`filmkit.edition_texts`). Nothing is written, script, cast, readings
+or declaration, unless every edit of every edition applies, and a script that breaks an anchor's
+rule is refused before and after its edits. The report names each changed segment's thoughts
+and retakes and, for a segment that marks anchors, each anchor marked, restated, removed,
+reworded, moved, moved by rank and moved to another thought, each kind apart, a move by rank into
+another thought among both; for one that authors its lines, each line carried, joined or broken
+again (`caption_lines`); and for one whose readings key an offset in it or with an occurrence to
+record, each reading moved, released or to record (`readings`). Beside them, `texts` names each
+text outside the narration that changed, before and after.
 
 Run by `filmkit edit --edits FILE [--dry-run]` (`apply_edits`).
 An edits file: {"replace": {"en": [["13.5", "proves no", "does not prove"]]},
     "split": {"en": [["07.2", "the evidence."]]}, "rewrite": {"zh": [["03", ["…", "…"]]]},
-    "anchor": {"zh": [["03.2", [4, 7], "order", "有先后"]]}, "unanchor": {"zh": [["03", "law"]]}}
+    "anchor": {"zh": [["03.2", [4, 7], "order", "有先后"]]}, "unanchor": {"zh": [["03", "law"]]},
+    "captions": {"en": [["03", ["…"], ["…", "…"]]]}, "text": {"en": [["02 title", "…", "…"]]}}
 Paths are relative to the repository root.
 """
 
+from __future__ import annotations
+
 import copy
 from dataclasses import replace as replaced
+from typing import TYPE_CHECKING, Any, NamedTuple
 
+import filmkit.captions.phrasing as phrasing
+import filmkit.edition_texts as edition_texts
 import filmkit.languages as languages
 import filmkit.repository as repository
+import filmkit.review.listening_plan as listening_plan
+from filmkit.captions import CaptionError
+from filmkit.film import FILM
 from filmkit.narration import anchors
 from filmkit.narration.anchors import Mark, Thought
 from filmkit.narration.pronunciation import pronunciation, pronunciation_text
 from filmkit.narration.retakes import rebind
 from filmkit.narration.spoken_units import units
+from filmkit.narration.text_map import TextMap
 from filmkit.production import CODES, Edition
+from filmkit.repository import DECLARATION
 
-# The kinds of edit an edits file holds.
-KINDS = ("replace", "split", "rewrite", "anchor", "unanchor")
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+# The kinds of edit an edits file holds: those of an edition's thoughts and anchors (`edit`), then
+# the re-breaks of its caption lines and its texts outside its narration.
+THOUGHT_KINDS = ("replace", "split", "rewrite", "anchor", "unanchor")
+KINDS = (*THOUGHT_KINDS, "captions", "text")
 # What a report names of a segment's anchors, each kind apart.
 ANOTHER_THOUGHT = "moved_to_another_thought"
 ANCHOR_REPORT = ("marked", "restated", "removed", "reworded", "moved", "moved_by_rank")
@@ -376,35 +407,156 @@ def _change_report(
     }
 
 
+class Edited(NamedTuple):
+    """An edition's edits applied: each of its sources that changed, by its path, and the entry
+    of each changed segment, in the script's order."""
+
+    sources: dict[str, dict]
+    changed: list[dict]
+
+
 def apply_edits(edits: dict, *, dry_run: bool = False) -> dict:
-    """Apply an edits file's edits to every edition's script and cast, or with `dry_run` only
-    report them (`filmkit edit`): the report of each edition's changed segments. Nothing is
-    written unless every edit of every edition applies; a refused edit raises `ValueError`."""
+    """Apply an edits file's edits to every edition's sources, or with `dry_run` only report them
+    (`filmkit edit`): the report of each edition's changed segments, and of each text outside its
+    narration that changed. Nothing is written unless every edit of every edition applies; a
+    refused edit raises `ValueError`."""
     if set(edits) - set(KINDS) or any(set(lists) - set(CODES) for lists in edits.values()):
         msg = f"An edits file maps {', '.join(KINDS)} to editions"
         raise ValueError(msg)
-    edited = {}
+    declared = former = None
+    if any(edits.get("text", {}).values()):
+        declared = former = (repository.ROOT / DECLARATION).read_text(encoding="utf-8")
+    edited, texts = {}, {}
     for code in CODES:
         asked = {kind: edits.get(kind, {}).get(code, []) for kind in KINDS}
         if any(asked.values()):
-            edition = Edition(code)
-            script = repository.read(edition.script)
-            anchors.require(script, code)
-            contract, _ = pronunciation(code)
-            cast = repository.read(edition.cast)
-            edited[code] = edit(script, cast, contract=contract, code=code, **asked)
-    if not dry_run:
-        for code, (script, cast, changed) in edited.items():
+            edited[code], declared, changed = _edition(code, asked, declared)
             if changed:
-                _write(Edition(code), script, cast)
-    report = {code: changed for code, (_, _, changed) in edited.items()}
-    return {"dry_run": dry_run, "editions": report}
+                texts[code] = changed
+    if not dry_run:
+        for found in edited.values():
+            for path, value in found.sources.items():
+                repository.write(path, value)
+        if declared != former:
+            repository.write_text(DECLARATION, str(declared))
+    report = {code: found.changed for code, found in edited.items()}
+    return {"dry_run": dry_run, "editions": report, "texts": texts}
 
 
-def _write(edition: Edition, script: dict, cast: dict) -> None:
-    """Write an edition's edited script and cast, the one copy of its narration."""
-    repository.write(edition.script, script)
-    repository.write(edition.cast, cast)
+def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str | None, dict]:
+    """One edition's edits applied to copies of its sources: its thoughts and anchors (`edit`),
+    each changed segment's authored lines and readings carried, the re-breaks of its lines and its
+    texts outside its narration, the summary in the declaration's text `declared`.
+
+    Returns:
+        The edited sources and segments, the declaration's text, and each changed text.
+    """
+    edition = Edition(code)
+    script = repository.read(edition.script)
+    anchors.require(script, code)
+    contract, _ = pronunciation(code)
+    cast = repository.read(edition.cast)
+    thoughts = {kind: asked[kind] for kind in THOUGHT_KINDS}
+    edited, recast, changed = edit(script, cast, contract=contract, code=code, **thoughts)
+    entries = {entry["segment"]: entry for entry in changed}
+    _carry_lines(code, script, edited, asked["captions"], entries)
+    readings = _carry_readings(code, script, edited, entries)
+    texts = {}
+    if asked["text"]:
+        summary = FILM.editions[code].summary
+        edited, declared, texts = edition_texts.edit(
+            edited, str(declared), asked["text"], code=code, summary=summary
+        )
+    sources = {
+        path: value
+        for path, value, read in (
+            (edition.script, edited, script),
+            (edition.cast, recast, cast),
+            (edition.places.readings, readings, None),
+        )
+        if value is not None and value != read
+    }
+    order = [entries[segment["id"]] for segment in edited["segments"] if segment["id"] in entries]
+    return Edited(sources, order), declared, texts
+
+
+def _carry_lines(code: str, former: dict, script: dict, rebreaks: list, entries: dict) -> None:
+    """Carry the authored lines of each segment whose text the edits changed, then break again
+    each run of lines that a `captions` edit names; each segment so changed is held to the caption
+    rules, and every segment with an entry that authors its lines names its changed lines."""
+    before = {segment["id"]: segment for segment in former["segments"]}
+    segments = {segment["id"]: segment for segment in script["segments"]}
+    lines, notes = {}, {}
+    for sid, segment in segments.items():
+        old = before[sid]
+        if "caption_phrases" in old and old["text"] != segment["text"]:
+            mapped = TextMap.of(old["text"], segment["text"], code)
+            lines[sid], notes[sid] = phrasing.carried(
+                old["caption_phrases"], mapped, segment["text"]
+            )
+    for asked in rebreaks:
+        if not (isinstance(asked, list) and len(asked) == 3 and asked[0] in segments):
+            msg = (
+                f"{code}: a captions edit is [segment, from, to] of one of its segments: {asked!r}"
+            )
+            raise ValueError(msg)
+        sid, run, new = asked
+        held = lines.get(sid) or _ruled(
+            code, sid, phrasing.segment_caption_phrases, segments[sid], code
+        )
+        lines[sid], change = _ruled(code, sid, phrasing.rebroken, held, run, new)
+        notes.setdefault(sid, []).append(change)
+    for sid, found in lines.items():
+        segment = segments[sid]
+        authored = {**segment, "caption_phrases": found}
+        segment["caption_phrases"] = _ruled(
+            code, sid, phrasing.segment_caption_phrases, authored, code
+        )
+        entries.setdefault(sid, _unchanged_report(segment))
+    for sid, entry in entries.items():
+        if "caption_phrases" in segments[sid]:
+            entry["caption_lines"] = notes.get(sid, [])
+
+
+def _ruled(code: str, sid: str, rule: Callable, *args: Any) -> Any:
+    """What a caption rule gives, or its refusal naming the edition and the segment."""
+    try:
+        return rule(*args)
+    except CaptionError as error:
+        msg = f"{code} {sid}: {error}"
+        raise ValueError(msg) from None
+
+
+def _unchanged_report(segment: dict) -> dict:
+    """The entry of a segment whose thoughts no edit changed and whose lines one broke again."""
+    groups = segment.get("utterance_groups", [])
+    entry = _change_report(segment["id"], groups, groups, {}, [])
+    if "anchored_groups" in segment:
+        entry |= {f"anchors_{kind}": [] for kind in (*ANCHOR_REPORT, ANOTHER_THOUGHT)}
+    return entry
+
+
+def _carry_readings(code: str, former: dict, script: dict, entries: dict) -> dict | None:
+    """The edition's readings with the grammar readings of each segment whose text the edits
+    changed carried with their words, each segment's named in its entry (`listening_plan`); None
+    where the grammar stands as it did."""
+    before = {segment["id"]: segment["text"] for segment in former["segments"]}
+    changed = [
+        segment for segment in script["segments"] if segment["text"] != before[segment["id"]]
+    ]
+    if not changed:
+        return None
+    path = Edition(code).places.readings
+    raw = repository.read(path) if (repository.ROOT / path).is_file() else {}
+    grammar = raw.get("grammar", {})
+    heteronyms = listening_plan.heteronym_terms(code, listening_plan.edition_readings(code))
+    for segment in changed:
+        sid, text = segment["id"], segment["text"]
+        mapped = TextMap.of(before[sid], text, code)
+        grammar, said = listening_plan.carried_grammar(code, grammar, heteronyms, sid, text, mapped)
+        if said is not None:
+            entries[sid]["readings"] = said
+    return None if grammar == raw.get("grammar", {}) else {**raw, "grammar": grammar}
 
 
 if __name__ == "__main__":
