@@ -11,13 +11,14 @@ places them below the tool cache where `filmkit.sources` reads them, with the re
 fetched, and keeps a source whose documents hold their receipt's bytes; `filmkit check` reads the
 source there at its pin. The locked @puppeteer/browsers installs the browser build that the
 picture's and the players' checks run; the pinned CMUdict, which a judgment of an English edition
-reads (`filmkit.narration.cmudict`), is downloaded from its repository at its commit, checked for
-its size and SHA-256 and only then moved into its place; and huggingface_hub downloads each pinned
-model snapshot, from the mirror that HF_ENDPOINT names when it is set. Each is checked against
-its pinned digests, so the build that follows reads only checked inputs and runs offline.
-Installing again keeps what is already in place: a dictionary whose bytes hold the pin is not
-downloaded again, wherever it came from. A download that fails is refused in one line, which
-names the file and its place.
+reads (`filmkit.narration.cmudict`), and the whole font of each subset the film declares, which
+`filmkit subset` cuts it from (`filmkit.picture.subsets`), are each downloaded by their pin with
+no credential, checked for their size and SHA-256 beside their place and only then moved there
+(`supply_pinned`); and huggingface_hub downloads each pinned model snapshot, from the mirror that
+HF_ENDPOINT names when it is set. Each is checked against its pinned digests, so the build that
+follows reads only checked inputs and runs offline. Installing again keeps what is already in
+place: a pinned file whose bytes hold the pin is not downloaded again, wherever it came from. A
+download that fails is refused in one line, which names the address and the place.
 
 Run by `filmkit supply` (`supply`); `filmkit supply --source-only` fetches the source alone.
 """
@@ -28,17 +29,21 @@ import os
 import shutil
 import subprocess
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import NoReturn
 
 from huggingface_hub import snapshot_download
 
+import filmkit.film as film
 import filmkit.narration.cmudict as cmudict
 import filmkit.picture.browser as picture_browser
 import filmkit.repository as repository
 import filmkit.sources as sources
+from filmkit.declared import Pin
 from filmkit.narration.snapshots import ALIGNER, RECOGNIZER, VOICE, SnapshotError
+from filmkit.picture import subsets
 
 # The locked browser installer, below the film's npm packages.
 BROWSER_INSTALLER = Path(".bin/browsers")
@@ -182,37 +187,57 @@ def supply_browser() -> dict:
 
 
 def fetch(url: str, place: Path, *, deadline: int) -> None:
-    """Download a URL's bytes into a file."""
-    with urllib.request.urlopen(url, timeout=deadline) as response, place.open("wb") as stream:
-        shutil.copyfileobj(response, stream)
+    """Download a URL's bytes into a file; an answer that is no success is closed, then raised."""
+    try:
+        with urllib.request.urlopen(url, timeout=deadline) as response, place.open("wb") as stream:
+            shutil.copyfileobj(response, stream)
+    except urllib.error.HTTPError as error:
+        error.close()
+        raise
 
 
-def supply_dictionary() -> dict:
-    """Place the pinned CMUdict, downloaded and checked beside its place and moved there only
-    once its size and SHA-256 are the pin's; a file in place that holds the pin is kept."""
-    place = repository.ROOT / cmudict.PLACE
-    said = {"url": cmudict.URL, "file": cmudict.PLACE, "bytes": cmudict.BYTES}
-    said["sha256"] = cmudict.SHA256
-    if place.is_file() and repository.sha(place) == cmudict.SHA256:
+def supply_pinned(what: str, pin: Pin, file: str) -> dict:
+    """Place a pinned file at `file`, below the film's root: downloaded beside its place and moved
+    there only once its size and SHA-256 are the pin's; a file in place that holds the pin is
+    kept. A download that fails, or bytes of another size or digest, is refused in one line that
+    names `what`, the address and the place."""
+    place = repository.ROOT / file
+    said = {"url": pin.url, "file": file, "bytes": pin.bytes, "sha256": pin.sha256}
+    if place.is_file() and repository.sha(place) == pin.sha256:
         return {**said, "kept": True}
     place.parent.mkdir(parents=True, exist_ok=True)
     partial = place.with_name(f".{place.name}.{os.getpid()}.partial")
     try:
         try:
-            fetch(cmudict.URL, partial, deadline=DEADLINE)
+            fetch(pin.url, partial, deadline=DEADLINE)
         except OSError as error:
-            msg = (
-                f"The CMUdict could not be downloaded from {cmudict.URL} to {cmudict.PLACE}: "
-                + " ".join(str(error).split())
-            )
+            why = " ".join(str(error).split())
+            msg = f"{what} could not be downloaded from {pin.url} to {file}: {why}"
             raise SupplyError(msg) from None
-        if partial.stat().st_size != cmudict.BYTES or repository.sha(partial) != cmudict.SHA256:
-            msg = f"The CMUdict downloaded from {cmudict.URL} differs from the pinned SHA-256"
+        if partial.stat().st_size != pin.bytes or repository.sha(partial) != pin.sha256:
+            msg = f"{what} downloaded from {pin.url} to {file} differs from the pinned SHA-256"
             raise SupplyError(msg)
         partial.replace(place)
     finally:
         partial.unlink(missing_ok=True)
     return {**said, "kept": False}
+
+
+def supply_dictionary() -> dict:
+    """Place the pinned CMUdict (`supply_pinned`)."""
+    pin = Pin(url=cmudict.URL, bytes=cmudict.BYTES, sha256=cmudict.SHA256)
+    return supply_pinned("The CMUdict", pin, cmudict.PLACE)
+
+
+def supply_fonts() -> list[dict]:
+    """Place the whole font of each subset the film declares below the tool cache, in the
+    declared order (`supply_pinned`, `filmkit.picture.subsets.supplied`)."""
+    fonts = []
+    for subset in film.FILM.picture.subsets:
+        what = f"The whole font of {subset.font}"
+        placed = supply_pinned(what, subset.whole, subsets.supplied(subset.whole))
+        fonts.append({"font": subset.font, **placed})
+    return fonts
 
 
 def supply_models() -> list[dict]:
@@ -236,14 +261,14 @@ def supply_models() -> list[dict]:
 
 
 def supply(*, source_only: bool = False) -> dict:
-    """Supply the pinned source and then the browser build, the dictionary and the models, each
-    checked, or with `source_only` the source alone: the report of what each is and where it
-    stands (`filmkit supply`)."""
+    """Supply the pinned source and then the browser build, the dictionary, the declared whole
+    fonts and the models, each checked, or with `source_only` the source alone: the report of
+    what each is and where it stands (`filmkit supply`)."""
     report = {"source": supply_source()}
     if source_only:
         return report
     report |= {"browser": supply_browser(), "dictionary": supply_dictionary()}
-    report["models"] = supply_models()
+    report |= {"fonts": supply_fonts(), "models": supply_models()}
     return report
 
 

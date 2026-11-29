@@ -9,18 +9,31 @@ aside: the rule the films' font tests hold.
 
 from __future__ import annotations
 
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import filmkit.repository as repository
 from filmkit.captions.timing import typeset
+from filmkit.picture.browser import TOOL_CACHE
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 from filmkit.production import CODES, Edition
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from filmkit.declared import Pin
+
 # The characters no picture draws as a glyph: a line break and a tab.
 SET_APART = frozenset("\n\t")
+# The folder of the supplied whole fonts, below the film's root, each below its SHA-256.
+FONTS = TOOL_CACHE / "fonts"
+
+
+def supplied(whole: Pin) -> str:
+    """Where the supply places a whole font, below the film's root: below its SHA-256, by its
+    address's file name."""
+    return (FONTS / whole.sha256 / PurePosixPath(urlsplit(whole.url).path).name).as_posix()
 
 
 def strings(value: object) -> Iterator[str]:

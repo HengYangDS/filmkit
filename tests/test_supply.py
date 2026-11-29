@@ -1,16 +1,21 @@
-"""The supply task: the pinned source it fetches, and the browser build and model snapshots it
-installs and checks."""
+"""The supply task: the pinned source it fetches, the browser build and model snapshots it
+installs and checks, and the whole fonts of the declared subsets it places."""
 
+import contextlib
+import http.server
 import json
 import os
 import socket
 import subprocess
+import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pronounced
 import pytest
 import sourced
 
+import filmkit.film as film
 import filmkit.narration.cmudict as cmudict
 import filmkit.picture.browser as picture_browser
 import filmkit.repository as repository
@@ -26,6 +31,12 @@ DOCUMENTS = {
     "docs/other.md": "other\n",
 }
 MEMBERS = ["README.md", "docs/guide.md"]
+# The download the supply makes, before a test stands another in its place.
+FETCH = supply.fetch
+# The stand-in whole font: the sample's tracked regular subset, taken as a whole font (design
+# decision 8 of cut-a-films-font-subsets), and the subset a copy declares with it.
+FONT = film.FILM.picture.fonts[0]
+WHOLE = (repository.ROOT / FONT).read_bytes()
 
 
 @pytest.fixture
@@ -86,7 +97,72 @@ def root(tmp_path, monkeypatch, stand_in):
     monkeypatch.setattr(supply, "fetch", fetch)
     monkeypatch.setattr(cmudict, "SHA256", repository.content_sha(pronounced.RAW))
     monkeypatch.setattr(cmudict, "BYTES", len(pronounced.RAW))
+    declaring(monkeypatch)
     return tmp_path, calls, served
+
+
+def declaring(monkeypatch, *subsets: film.Subset) -> None:
+    """Let the loaded film declare these subsets, and none where none is given."""
+    picture = film.FILM.picture.model_copy(update={"subsets": subsets})
+    monkeypatch.setattr(film, "FILM", film.FILM.model_copy(update={"picture": picture}))
+
+
+class Serving(http.server.BaseHTTPRequestHandler):
+    """Answer every request with the body, or with the status a test asks, noting whether it
+    carried a credential."""
+
+    body: bytes
+    status: int
+    carried: list[bool]
+
+    def do_GET(self) -> None:
+        self.carried.append("Authorization" in self.headers)
+        self.send_response(self.status)
+        if self.status == 401:
+            self.send_header("WWW-Authenticate", 'Basic realm="stand-in"')
+        data = self.body if self.status == 200 else b""
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_arguments: object) -> None:
+        pass
+
+
+@contextlib.contextmanager
+def serving(body: bytes, status: int = 200) -> Iterator[tuple[str, list[bool]]]:
+    """A whole font's address on the loopback address, which answers with the body or the
+    status, and whether each request it was sent carried a credential."""
+    carried: list[bool] = []
+    handler = type("Handler", (Serving,), {"body": body, "status": status, "carried": carried})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/fonts/whole-regular.otf", carried
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture
+def fonted(root, monkeypatch):
+    """The root of the supply's cases with its dictionary in place and the supply's own
+    download: a declared whole font is fetched from the loopback address."""
+    folder, _calls, _ = root
+    (folder / cmudict.PLACE).parent.mkdir(parents=True)
+    (folder / cmudict.PLACE).write_bytes(pronounced.RAW)
+    monkeypatch.setattr(supply, "fetch", FETCH)
+    return folder
+
+
+def whole_font(monkeypatch, url: str) -> str:
+    """Declare the stand-in whole font at the address, pinned to its own bytes, as the subset of
+    `FONT`; a declaration pins an `https` address, which the loopback stand-in does not serve.
+    Its place below the tool cache."""
+    sha256 = repository.content_sha(WHOLE)
+    pin = film.Pin.model_construct(url=url, bytes=len(WHOLE), sha256=sha256)
+    declaring(monkeypatch, film.Subset(font=FONT, whole=pin))
+    return f"build/runtime/tool-cache/fonts/{sha256}/whole-regular.otf"
 
 
 def test_the_supply_installs_and_checks_the_browser_and_every_model(root, stand_in, capsys):
@@ -118,6 +194,8 @@ def test_the_supply_installs_and_checks_the_browser_and_every_model(root, stand_
     }
     assert [model["repo"] for model in report["models"]] == ["org/voice", "org/recognizer"]
     assert (folder / cmudict.PLACE).read_bytes() == pronounced.RAW
+    # A film that declares no subset has no whole font to place.
+    assert report["fonts"] == []
     assert report["source"] == {
         "repository": stand_in.repository,
         "commit": stand_in.commit,
@@ -177,6 +255,44 @@ def test_a_download_that_fails_is_refused_in_one_line_that_names_the_file(root, 
     assert "\n" not in said and cmudict.URL in said and cmudict.PLACE in said
     assert said.endswith("nodename nor servname provided, or not known")
     assert not list((folder / cmudict.PLACE).parent.iterdir())
+
+
+def test_a_declared_whole_font_is_placed_by_its_pin_then_kept(fonted, monkeypatch, capsys):
+    with serving(WHOLE) as (url, carried):
+        file = whole_font(monkeypatch, url)
+        cli.main(["supply"])
+        first = json.loads(capsys.readouterr().out)["fonts"]
+        cli.main(["supply"])
+        second = json.loads(capsys.readouterr().out)["fonts"]
+    said = {"font": FONT, "url": url, "file": file, "bytes": len(WHOLE)}
+    said["sha256"] = repository.content_sha(WHOLE)
+    assert (first, second) == ([{**said, "kept": False}], [{**said, "kept": True}])
+    assert (fonted / file).read_bytes() == WHOLE
+    # One request, which carried no credential; the second supply made none.
+    assert carried == [False]
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "said"),
+    [
+        (WHOLE + b"\0", 200, "differs from the pinned SHA-256"),
+        (WHOLE, 404, "HTTP Error 404: Not Found"),
+        (WHOLE, 401, "HTTP Error 401: Unauthorized"),
+    ],
+    ids=["other-bytes", "404", "401"],
+)
+def test_a_whole_font_not_served_as_pinned_is_refused_in_one_line(
+    fonted, monkeypatch, body, status, said
+):
+    with serving(body, status) as (url, carried):
+        file = whole_font(monkeypatch, url)
+        with pytest.raises(SystemExit) as refusal:
+            cli.main(["supply"])
+    line = str(refusal.value)
+    assert "\n" not in line and url in line and file in line and said in line
+    assert not (fonted / file).exists()
+    assert list((fonted / file).parent.iterdir()) == []
+    assert carried == [False]
 
 
 def placed(folder, commit: str) -> dict[str, bytes]:
