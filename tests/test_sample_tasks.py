@@ -9,6 +9,7 @@ TASKS = Path(__file__).resolve().parents[1] / ".config/mise/config.toml"
 # Each task of the sample's build and the verb it runs.
 VERBS = {
     "sample:supply": "filmkit supply",
+    "sample:supply-source": "filmkit supply --source-only",
     "sample:check": "filmkit check",
     "sample:narrate": "filmkit narrate --edition all",
     "sample:build": "filmkit build all",

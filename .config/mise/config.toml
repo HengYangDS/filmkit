@@ -44,7 +44,8 @@ run = [
 ]
 
 # The sample film's build by the engine's verbs, run in its folder, where the engine finds the film;
-# its npm packages are this repository's. Only sample:supply reaches the network; HF_ENDPOINT names
+# its npm packages are this repository's. Only sample:supply and sample:supply-source reach the
+# network, the second for the pinned source alone, as a hosted run supplies it; HF_ENDPOINT names
 # a Hugging Face mirror where the hub is unreachable. sample:narrate is GPU work, and sample:build
 # runs `filmkit build all`, which names the light build to run first, outside any ticket, and then
 # each heavy invocation, each the child of its host ticket; `filmkit plan` prints what each node
@@ -53,6 +54,11 @@ run = [
 description = "Install the pinned browser build, CMUdict and speech models below the sample film's tool cache"
 dir = "{{config_root}}/examples/sample-film"
 run = "uv run --python 3.12 --frozen --offline filmkit supply"
+
+[tasks."sample:supply-source"]
+description = "Place the sample film's pinned source documents and their receipt below its tool cache, and nothing else"
+dir = "{{config_root}}/examples/sample-film"
+run = "uv run --python 3.12 --frozen --offline filmkit supply --source-only"
 
 [tasks."sample:check"]
 description = "Ask every question of the sample film's sources at once, the source check's run"
