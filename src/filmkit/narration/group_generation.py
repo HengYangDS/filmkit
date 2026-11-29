@@ -25,6 +25,7 @@ from filmkit.narration.thought_groups import (
     child_request,
     join_quiet,
     retained_group,
+    thought_wave,
 )
 from filmkit.narration.voice_model import (
     MLX_CACHE_LIMIT_BYTES,
@@ -157,7 +158,7 @@ def _planned_child(model, settings: dict, thought: dict, index: int, path: Path)
     """Plan one thought: reuse its received recording, or refuse an unresolved one."""
     request = child_request(settings, thought, index)
     fingerprint = request_fingerprint(request)
-    wave = path.with_suffix("") / f"{index:02d}-{fingerprint[:12]}.wav"
+    wave = thought_wave(path, index, fingerprint)
     planned = PlannedChild(request, fingerprint, wave, None)
     if wave.exists() and planned.receipt.exists():
         child = repository.read(planned.receipt)

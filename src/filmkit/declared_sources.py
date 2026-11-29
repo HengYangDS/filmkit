@@ -26,7 +26,7 @@ from filmkit.places import IDENTITY, places
 from filmkit.repository import ARTIFACTS, DECLARATION, EVIDENCE, RELEASE_RECORD
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
     from pathlib import Path
 
     from filmkit.film import Film
@@ -309,6 +309,19 @@ def successors(root: Path, *, dry_run: bool = False) -> dict:
     for source in () if dry_run else changed:
         (root / source).write_bytes(str(texts[source]).encode("utf-8"))
     return {"dry_run": dry_run, "renamed": renamed}
+
+
+def undone(text: str, source: str, rows: Iterable[withdrawn.Withdrawn]) -> str:
+    """A pronunciation part's text with the successor of each row of a part's kinds spelled again
+    as its former name wherever the part holds it, as `successors` writes the successor: the text
+    of the part before those renames (`filmkit.narration.carry`)."""
+    for row in rows:
+        former = row._replace(key=str(row.renamed), renamed=row.key)
+        value = _parsed(source, text)
+        for place in [Place(source, source, "part", value), *_rules(source, value)]:
+            if isinstance(place, Place) and place.kind == row.kind and former.held(place.table):
+                text = _respelled(text, place, former)
+    return text
 
 
 def _spelled(pairs: list[tuple[str, str]]) -> str:

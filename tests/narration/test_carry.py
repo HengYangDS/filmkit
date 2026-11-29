@@ -1,0 +1,230 @@
+"""The narration carries a take made under a former spelling of its edition's part to the part
+as `filmkit edit --successors` renamed it, its audio kept, and narrates nothing for a rename
+alone (`filmkit.narration.carry`)."""
+
+import dataclasses
+import json
+from pathlib import Path
+
+import pytest
+from test_synthesis import sha256, voice
+
+import filmkit.narration.carry as carry
+import filmkit.narration.processes as processes
+import filmkit.narration.pronunciation as pronunciation
+import filmkit.narration.synthesis as synthesis
+import filmkit.repository as repository
+import filmkit.withdrawn as withdrawn
+from filmkit.narration.thought_groups import PLACED_KEYS, RetainedUtteranceError
+from filmkit.production import Edition
+
+# The fixture that stands in for the voice model, as the synthesis's tests use it.
+voice = voice
+# Each edition's segments, of two thoughts each, and its cast's reference transcript.
+SEGMENTS = {
+    "zh": {
+        "01": ["先核验实际工作。", "再说明结论和限度。"],
+        "02": ["判断要有依据。", "证据先行。"],
+    },
+    "en": {
+        "01": ["Check the work first.", "Then state what holds."],
+        "02": ["Read Zoe.", "Decide."],
+    },
+}
+REFERENCE_TEXT = {"zh": "看清事实，作出判断。", "en": "Read the facts, then judge."}
+# Each edition's part as the release before the renames read it, and the spelling the edit
+# writes in place of its former one.
+FORMER = {
+    "zh": ({"normalization": [], "embedded_english_targets": []}, "embedded_english_targets"),
+    "en": (
+        {"normalization": [{"display": "Zoe", "spoken": "Zoey", "kind": "english-name"}]},
+        '"kind": "english-name"',
+    ),
+}
+SUCCESSOR = {"zh": "embedded_names", "en": '"kind": "name"'}
+
+
+def arguments(code: str, *more: str) -> list[str]:
+    """The synthesis's command line for an edition of the test's root."""
+    named = ["--language", code, "--script", f"script-{code}.json", "--cast", f"cast-{code}.json"]
+    return [*named, "--folder", f"audio-{code}", "--receipt", f"receipt-{code}.json", *more]
+
+
+def sources(root: Path, code: str, part: dict) -> None:
+    """Write an edition's script, cast, reference recording and part."""
+    reference = root / Edition(code).places.reference
+    reference.parent.mkdir(parents=True, exist_ok=True)
+    reference.write_bytes(b"approved synthetic reference")
+    repository.write(root / Edition(code).places.pronunciation, part)
+    segments = [
+        {"id": sid, "text": "".join(groups), "utterance_groups": groups}
+        for sid, groups in SEGMENTS[code].items()
+    ]
+    repository.write(root / f"script-{code}.json", {"segments": segments})
+    cast = {"reference_sha256": sha256(reference.read_bytes()), "full_narration_seed": 4677}
+    repository.write(root / f"cast-{code}.json", {**cast, "reference_text": REFERENCE_TEXT[code]})
+
+
+def made(root: Path, monkeypatch, code: str = "zh") -> dict[str, dict]:
+    """Narrate both editions, the edition `code` under its former part, a rule of the former kind
+    respelling a name as the kind `name` now does, and the other under its part as the edit
+    writes it; each edition's records by segment."""
+    reading = pronunciation._normalized
+
+    def normalized(text: str, rule: dict) -> str:
+        kind = "name" if rule["kind"] == "english-name" else rule["kind"]
+        return reading(text, {**rule, "kind": kind})
+
+    with monkeypatch.context() as former:
+        former.setattr(pronunciation, "_normalized", normalized)
+        for each, (part, spelled) in FORMER.items():
+            sources(root, each, part)
+            if each != code:
+                renamed(root, each, spelled, SUCCESSOR[each])
+            synthesis.main(arguments(each))
+    return {each: records(each) for each in FORMER}
+
+
+def records(code: str) -> dict[str, dict]:
+    """An edition's receipt's records, by segment."""
+    return {record["id"]: record for record in repository.read(f"receipt-{code}.json")["records"]}
+
+
+def renamed(root: Path, code: str, former: str, successor: str) -> None:
+    """Write a successor where an edition's part writes its former spelling, as the edit does."""
+    part = root / Edition(code).places.pronunciation
+    part.write_bytes(part.read_bytes().replace(former.encode(), successor.encode()))
+
+
+def audio(root: Path) -> dict[str, bytes]:
+    """Every recording below a root, by its path from it, with its bytes."""
+    return {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*.wav")}
+
+
+def files(folder: Path) -> dict[str, bytes]:
+    """Every file below a folder, by its path, with its bytes."""
+    return {path.as_posix(): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+def states(out: str) -> dict[str, str | None]:
+    """What a synthesis's lines report of each segment."""
+    return {line["id"]: line.get("state") for line in map(json.loads, out.splitlines())}
+
+
+def handed(*_args, **_kwargs):
+    raise AssertionError("a take was handed to the narration's processes")
+
+
+@pytest.mark.parametrize("code", ["zh", "en"])
+def test_a_renamed_part_carries_every_take_and_narrates_none(
+    tmp_path, voice, monkeypatch, capsys, code
+):
+    before, recorded = made(tmp_path, monkeypatch, code), audio(tmp_path)
+    calls, loaded = len(voice.calls), list(voice.snapshots)
+    renamed(tmp_path, code, FORMER[code][1], SUCCESSOR[code])
+    request = synthesis.load_request(arguments(code))
+    (former,) = carry.former_requests(request)
+    assert dataclasses.replace(former, contract_sha256=request.contract_sha256) == request
+    capsys.readouterr()
+    synthesis.main(arguments(code, "--dry-run"))
+    assert states(capsys.readouterr().out) == {"01": "carry", "02": "carry"}
+    monkeypatch.setattr(processes, "count", lambda: 2)
+    monkeypatch.setattr(processes, "narrate", handed)
+    synthesis.main(arguments(code))
+    assert states(capsys.readouterr().out) == {"01": "carried", "02": "carried"}
+    assert (len(voice.calls), voice.snapshots) == (calls, loaded)
+    after = records(code)
+    for job in synthesis.speech_plan(request):
+        record, take = after[job.segment["id"]], before[code][job.segment["id"]]
+        assert record["path"] == f"audio-{code}/{job.segment['id']}-{job.fingerprint[:12]}.wav"
+        assert (record["fingerprint"], record["carried_from"]) == (
+            job.fingerprint,
+            [take["fingerprint"]],
+        )
+        assert (tmp_path / record["path"]).read_bytes() == recorded[take["path"]]
+        pairs = zip(
+            record["utterance_groups"]["records"], take["utterance_groups"]["records"], strict=True
+        )
+        for child, former_child in pairs:
+            assert child["path"] != former_child["path"]
+            assert (tmp_path / child["path"]).read_bytes() == recorded[former_child["path"]]
+            own = {key: value for key, value in child.items() if key not in PLACED_KEYS}
+            assert repository.read(child["receipt"]) == own
+            assert child["receipt_sha256"] == repository.sha(child["receipt"])
+        assert not (tmp_path / take["path"]).exists()
+        assert synthesis.reuse_or_refuse(job) == record
+    # The other edition's part kept its bytes, and its takes are reused as before.
+    other = "en" if code == "zh" else "zh"
+    synthesis.main(arguments(other))
+    assert states(capsys.readouterr().out) == {"01": "reused", "02": "reused"}
+    assert records(other) == before[other]
+
+
+def test_a_take_made_before_two_releases_renames_is_found_by_the_second_former_job(
+    tmp_path, voice, monkeypatch, capsys
+):
+    groups = [("first_former", "first_name"), ("second_former", "second_name")]
+    rows = tuple((withdrawn.Withdrawn("part", key, "", renamed=new),) for key, new in groups)
+    monkeypatch.setattr(withdrawn, "GROUPS", rows)
+    sources(tmp_path, "zh", {"normalization": [], "first_former": [], "second_former": []})
+    synthesis.main(arguments("zh"))
+    before, calls = records("zh"), len(voice.calls)
+    for former, successor in groups:
+        renamed(tmp_path, "zh", f'"{former}"', f'"{successor}"')
+    request = synthesis.load_request(arguments("zh"))
+    first, second = carry.former_requests(request)
+    job = synthesis.speech_plan(request)[0]
+    alone = [job.segment]
+    (unfound,) = synthesis.speech_plan(dataclasses.replace(first, segments=alone))
+    assert synthesis.reuse_or_refuse(unfound) is None
+    found, record = carry.found(request, job)
+    assert found == synthesis.speech_plan(dataclasses.replace(second, segments=alone))[0]
+    assert record == before["01"]
+    capsys.readouterr()
+    synthesis.main(arguments("zh"))
+    assert states(capsys.readouterr().out) == {"01": "carried", "02": "carried"}
+    assert len(voice.calls) == calls
+    carried = [record["carried_from"] for record in records("zh").values()]
+    assert carried == [[record["fingerprint"]] for record in before.values()]
+
+
+def test_a_take_whose_words_changed_is_made_anew_beside_the_carried_one(
+    tmp_path, voice, monkeypatch
+):
+    before = made(tmp_path, monkeypatch)["zh"]
+    renamed(tmp_path, "zh", FORMER["zh"][1], SUCCESSOR["zh"])
+    script = repository.read("script-zh.json")
+    script["segments"][1] = {
+        **script["segments"][1],
+        "utterance_groups": ["判断要有依据。", "先看证据。"],
+    }
+    script["segments"][1]["text"] = "".join(script["segments"][1]["utterance_groups"])
+    repository.write("script-zh.json", script)
+    calls = len(voice.calls)
+    synthesis.main(arguments("zh"))
+    after = records("zh")
+    assert after["01"]["carried_from"] == [before["01"]["fingerprint"]]
+    assert "carried_from" not in after["02"]
+    assert len(voice.calls) == calls + 2
+
+
+def test_a_carried_take_its_job_does_not_reuse_is_refused_with_its_former_files_left(
+    tmp_path, voice, monkeypatch
+):
+    before = made(tmp_path, monkeypatch)["zh"]
+    renamed(tmp_path, "zh", FORMER["zh"][1], SUCCESSOR["zh"])
+    takes, reuse = {record["fingerprint"] for record in before.values()}, synthesis.reuse_or_refuse
+
+    def refusing(job):
+        record = reuse(job)
+        if record is not None and job.fingerprint not in takes:
+            raise RetainedUtteranceError("Retained utterance receipt differs")
+        return record
+
+    monkeypatch.setattr(synthesis, "reuse_or_refuse", refusing)
+    kept = files(tmp_path / "audio-zh")
+    former = before["01"]["fingerprint"][:12]
+    refusal = f"^01: the take carried from {former} is not reused by its job: Retained utterance"
+    with pytest.raises(RetainedUtteranceError, match=refusal):
+        synthesis.main(arguments("zh"))
+    assert files(tmp_path / "audio-zh") == kept

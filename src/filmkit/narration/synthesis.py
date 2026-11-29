@@ -2,13 +2,14 @@
 
 Each segment is narrated as its authored thoughts under the cast's narrator, seed, temperature
 and retakes. Its recording and receipt are named by the fingerprint of its request, so a
-segment whose recording and receipt still match the request is reused. A recording that an
-interrupted run left unresolved is refused, except an attempt that started and wrote nothing,
-which is generated again. Every segment is checked before the model loads. When more than one
-segment is to be generated, they are narrated in several processes at once, as many as the
-host's memory gives, up to three, unless `FILMKIT_NARRATION_PROCESSES` names another count
-(`filmkit.narration.processes`), and the receipt is then written from the retained recordings
-as after any other run.
+segment whose recording and receipt still match the request is reused, and one whose take was
+made under a former spelling of its part is carried to the request (`filmkit.narration.carry`).
+A recording that an interrupted run left unresolved is refused, except an attempt that started
+and wrote nothing, which is generated again. Every segment is checked before the model loads.
+When more than one segment is to be generated, they are narrated in several processes at once,
+as many as the host's memory gives, up to three, unless `FILMKIT_NARRATION_PROCESSES` names
+another count (`filmkit.narration.processes`), and the receipt is then written from the
+retained recordings as after any other run.
 
 Usage: python -m filmkit.narration.synthesis --language CODE --script FILE --cast FILE
     --folder DIR --receipt FILE [--ids 06,07] [--dry-run]
@@ -17,8 +18,8 @@ CODE names the edition, whose language the text and the reference must be in
 reference recording stands at the place the code derives (`filmkit.places.places`). With
 --ids only those segments are narrated, and their records replace theirs in an existing receipt.
 --dry-run prints each segment's plan: its fingerprint, its recording path and whether
-it would be reused, generated or refused. Paths are relative to the repository root, and a
-recordings folder or a receipt outside it is refused before anything is read or written.
+it would be reused, carried, generated or refused. Paths are relative to the repository root,
+and a recordings folder or a receipt outside it is refused before anything is read or written.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ from mlx_audio.audio_io import write
 
 import filmkit.child_processes as child_processes
 import filmkit.repository as repository
-from filmkit.narration import processes
+from filmkit.narration import carry, processes
 from filmkit.narration.group_generation import generate_native_groups, load_voice_model
 from filmkit.narration.pronunciation import (
     native_utterance_plan,
@@ -121,13 +122,23 @@ def narrate(argv: list[str] | None = None) -> None:
     # What an earlier run for this receipt left of its processes goes before anything else.
     processes.clear_work(request.receipt)
     retained = [reuse_or_refuse(job) for job in jobs]
+    # A take made under a former spelling of the part is carried before the jobs still to make
+    # are gathered, so none reaches the narration's processes (`filmkit.narration.carry`).
+    retained, carried_from = carry.carried(request, jobs, retained)
+    made = {
+        segment: {"state": "carried", "carried_from": fingerprint}
+        for segment, fingerprint in carried_from.items()
+    }
     pending = [job for job, record in zip(jobs, retained, strict=True) if record is None]
-    made_by: dict[str, int] = {}
     if len(pending) > 1 and processes.count() > 1:
         retained, made_by = narrated_in_processes(request, jobs, pending)
+        made |= {
+            segment: {"state": "generated", "process": number}
+            for segment, number in made_by.items()
+        }
     model = load_voice_model() if any(record is None for record in retained) else None
     records = [
-        _narrated(model, job, record, made_by.get(job.segment["id"]))
+        _narrated(model, job, record, made.get(job.segment["id"]))
         for job, record in zip(jobs, retained, strict=True)
     ]
     write_receipt(request.receipt, records, merge=request.merge)
@@ -387,15 +398,14 @@ def record_segment(model, job: Job) -> dict:
     return record
 
 
-def _narrated(model, job: Job, retained: dict | None, process: int | None = None) -> dict:
+def _narrated(model, job: Job, retained: dict | None, made: dict | None = None) -> dict:
     """The job's retained record, or the record of its new recording, reported as it lands. A
-    retained recording is reported as reused, or as generated, with the process's number, when
-    one of this run's processes generated it."""
+    retained recording is reported as reused, as carried from its former fingerprint, or as
+    generated, with the process's number, when one of this run's processes generated it
+    (`made`)."""
     if retained is not None:
-        made = {"state": "reused"}
-        if process is not None:
-            made = {"state": "generated", "process": process}
-        report = {"id": job.segment["id"], **made, "duration": retained["duration"]}
+        report = {"id": job.segment["id"], **(made or {"state": "reused"})}
+        report["duration"] = retained["duration"]
         print(json.dumps(report), flush=True)
         return retained
     record = record_segment(model, job)
@@ -406,7 +416,9 @@ def _narrated(model, job: Job, retained: dict | None, process: int | None = None
 def _planned(job: Job, request: Request) -> dict:
     """A dry run's line for one job: its request, its recording and what a run would do."""
     try:
-        state, refusal = ("reuse" if reuse_or_refuse(job) else "generate"), None
+        state, refusal = "reuse" if reuse_or_refuse(job) else "generate", None
+        if state == "generate" and carry.found(request, job) is not None:
+            state = "carry"
     except RetainedUtteranceError as error:
         state, refusal = "refuse", str(error)
     speech = job.speech

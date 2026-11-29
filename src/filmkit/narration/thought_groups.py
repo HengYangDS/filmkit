@@ -71,6 +71,12 @@ DEFAULT_MAX_TOKENS = 1900
 THOUGHT_ENDING = re.compile(
     f"[{languages.pattern('sentence-ends')}][{languages.pattern('sentence-closers')}]*$"
 )
+# What a thought's request holds of its own beside the settings that its recording's thoughts
+# share: its texts, its seed and any run-on.
+THOUGHT_KEYS = ("text", "spoken_text", "seed", "run_on")
+# What a recording's receipt adds to each thought's receipt: the receipt's path and SHA-256, and
+# where the thought starts in the recording.
+PLACED_KEYS = ("receipt", "receipt_sha256", "start_sample")
 JOIN_FRAMES = (
     "after_group",
     "source_sample",
@@ -200,6 +206,12 @@ def group_settings(parent_fingerprint: str, speech: dict) -> dict:
 def child_request(settings: dict, thought: dict, index: int) -> dict:
     """The request of one thought: the shared settings, its texts and seed, and its place."""
     return {**settings, **thought, "index": index}
+
+
+def thought_wave(parent: Path, index: int, fingerprint: str) -> Path:
+    """Where a recording's thought stands: in the folder named as the recording, by its place
+    among the thoughts and its request's fingerprint."""
+    return parent.with_suffix("") / f"{index:02d}-{fingerprint[:12]}.wav"
 
 
 def child_receipt(
@@ -527,9 +539,9 @@ def _verify_child(
     if type(child.get("seed")) is not int:
         msg = "Retained utterance settings differ"
         raise RetainedUtteranceError(msg)
-    thought = {key: child[key] for key in ("text", "spoken_text", "seed", "run_on") if key in child}
+    thought = {key: child[key] for key in THOUGHT_KEYS if key in child}
     request = child_request(settings, thought, index)
-    expected = parent.with_suffix("") / f"{index:02d}-{request_fingerprint(request)[:12]}.wav"
+    expected = thought_wave(parent, index, request_fingerprint(request))
     receipt = group_path(child.get("receipt"), root)
     if receipt != expected.with_suffix(".json") or repository.sha(receipt) != child.get(
         "receipt_sha256"
@@ -537,11 +549,7 @@ def _verify_child(
         msg = "Retained utterance input changed"
         raise RetainedUtteranceError(msg)
     retained = json.loads(receipt.read_text())
-    embedded = {
-        key: value
-        for key, value in child.items()
-        if key not in ("receipt", "receipt_sha256", "start_sample")
-    }
+    embedded = {key: value for key, value in child.items() if key not in PLACED_KEYS}
     if (
         not isinstance(retained, dict)
         or embedded.keys() != retained.keys()
