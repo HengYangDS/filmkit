@@ -1,5 +1,6 @@
 """The sample film's declaration copied below a new root, which a test may rewrite: the fixture
-`declared` (`conftest.py`) for the tests of the declaration."""
+`declared` (`conftest.py`) for the tests of the declaration; and the subsets that the loaded
+declaration names, which a test may set."""
 
 import shutil
 from pathlib import Path
@@ -17,6 +18,13 @@ def copied(root: Path) -> Path:
         shutil.copy2(repository.ROOT / path, target)
     shutil.copy2(repository.ROOT / film.DECLARATION, root / film.DECLARATION)
     return root
+
+
+def declare_subsets(monkeypatch, *subsets: film.Subset) -> None:
+    """Let the loaded film declare these subsets (`[[picture.subsets]]`), and none where none is
+    given."""
+    picture = film.FILM.picture.model_copy(update={"subsets": subsets})
+    monkeypatch.setattr(film, "FILM", film.FILM.model_copy(update={"picture": picture}))
 
 
 def rewrite(root: Path, old: str, new: str) -> None:

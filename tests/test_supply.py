@@ -14,6 +14,7 @@ from pathlib import Path
 import pronounced
 import pytest
 import sourced
+from declaring import declare_subsets
 
 import filmkit.film as film
 import filmkit.narration.cmudict as cmudict
@@ -97,14 +98,8 @@ def root(tmp_path, monkeypatch, stand_in):
     monkeypatch.setattr(supply, "fetch", fetch)
     monkeypatch.setattr(cmudict, "SHA256", repository.content_sha(pronounced.RAW))
     monkeypatch.setattr(cmudict, "BYTES", len(pronounced.RAW))
-    declaring(monkeypatch)
+    declare_subsets(monkeypatch)
     return tmp_path, calls, served
-
-
-def declaring(monkeypatch, *subsets: film.Subset) -> None:
-    """Let the loaded film declare these subsets, and none where none is given."""
-    picture = film.FILM.picture.model_copy(update={"subsets": subsets})
-    monkeypatch.setattr(film, "FILM", film.FILM.model_copy(update={"picture": picture}))
 
 
 class Serving(http.server.BaseHTTPRequestHandler):
@@ -161,7 +156,7 @@ def whole_font(monkeypatch, url: str) -> str:
     Its place below the tool cache."""
     sha256 = repository.content_sha(WHOLE)
     pin = film.Pin.model_construct(url=url, bytes=len(WHOLE), sha256=sha256)
-    declaring(monkeypatch, film.Subset(font=FONT, whole=pin))
+    declare_subsets(monkeypatch, film.Subset(font=FONT, whole=pin))
     return f"build/runtime/tool-cache/fonts/{sha256}/whole-regular.otf"
 
 

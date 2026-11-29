@@ -96,20 +96,20 @@ def read_entry(path: str | Path, fields: tuple[str, ...]) -> dict | None:
 UNREADABLE_ENTRY = "an entry that cannot be read; made again"
 
 
-def write_text(path: str | Path, text: str) -> None:
-    """Write a text file whole, creating its folder.
+def write_bytes(path: str | Path, data: bytes) -> None:
+    """Write a file's bytes whole, creating its folder.
 
-    The text goes to a new sibling file that then replaces the target, so a reader never sees
+    The bytes go to a new sibling file that then replaces the target, so a reader never sees
     a partial file and an interrupted write leaves the previous one in place. The file is
-    created like `Path.write_text` creates one, so its mode follows the umask.
+    created like `Path.write_bytes` creates one, so its mode follows the umask.
     """
     target = ROOT / path
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(f".{target.name}.{os.getpid()}.partial")
     descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            stream.write(text)
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
         partial.replace(target)
@@ -118,9 +118,14 @@ def write_text(path: str | Path, text: str) -> None:
         raise
 
 
+def write_text(path: str | Path, text: str) -> None:
+    """Write a text file whole in UTF-8, creating its folder, as `write_bytes` writes bytes."""
+    write_bytes(path, text.encode("utf-8"))
+
+
 def write(path: str | Path, value: dict) -> None:
     """Write a JSON object with an indent of two and a final newline, creating its folder, as
-    `write_text` writes a text: whole, by replacing the record that stood."""
+    `write_bytes` writes bytes: whole, by replacing the record that stood."""
     write_text(path, json.dumps(value, ensure_ascii=False, indent=2) + "\n")
 
 

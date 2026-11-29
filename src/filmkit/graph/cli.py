@@ -4,6 +4,7 @@ record-every-run, 17 of build-a-film-by-its-verbs, 1 and 7 of preview-a-stretch)
 Usage: filmkit supply [--source-only]
        filmkit check [--read-only]
        filmkit edit (--edits FILE | --sheets FILE | --successors) [--dry-run]
+       filmkit subset [--dry-run]
        filmkit narrate [--edition CODE|all] [--rounds N] [--takes N]
        filmkit plan [TARGET...] [--json]
        filmkit build [TARGET...]
@@ -30,6 +31,9 @@ does:
   declaration and each edition's sources the new name of each renamed key or value that the
   loader refuses, on a film that does not load for them, or with `--dry-run` reports each
   (`filmkit.declared_sources.successors`).
+- `subset` cuts each font subset the film declares to the characters the film draws, from the
+  whole font that `supply` placed, and writes each whose bytes change, or with `--dry-run`
+  reports each cut (`filmkit.picture.subsets`).
 - `narrate` converges each edition asked, every one by default
   (`filmkit.narration.converge`): the GPU work that no build runs. It is refused, before any
   model loads, while the plan calls an edition's narration not ready, as while the source check
@@ -122,6 +126,11 @@ def arguments() -> argparse.ArgumentParser:
         help="write the new name of each renamed key or value that the loader refuses",
     )
     editing.add_argument("--dry-run", action="store_true", help="report the edits, write nothing")
+    subsetting = verbs.add_parser(
+        "subset",
+        help="cut each declared subset to the characters the film draws, from its whole font",
+    )
+    subsetting.add_argument("--dry-run", action="store_true", help="report the cuts, write nothing")
     narrating = verbs.add_parser(
         "narrate", help="narrate each edition asked until its takes are accepted"
     )
@@ -303,6 +312,20 @@ def edited(edits: str | None, sheets: str | None, successors: bool, dry_run: boo
     return 0
 
 
+def subsetted(dry_run: bool) -> int:
+    """`filmkit subset`: each declared subset cut and written where its bytes change, or with
+    `dry_run` reported alone; or the refusal of a subset that cannot be cut."""
+    import filmkit.film as film
+    from filmkit.picture import subsets
+
+    try:
+        report = subsets.cut(film.FILM.picture, dry_run=dry_run)
+    except subsets.SubsetError as error:
+        sys.exit(f"filmkit subset: {error}")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
 def editions(asked: str) -> tuple[str, ...]:
     """The editions a verb is asked for: one the film declares, or every one for `all`."""
     from filmkit.production import CODES
@@ -460,6 +483,7 @@ def ran(options: argparse.Namespace) -> int:
         "supply": lambda: supplied(options.source_only),
         "check": lambda: checked(options.read_only),
         "edit": lambda: edited(options.edits, options.sheets, options.successors, options.dry_run),
+        "subset": lambda: subsetted(options.dry_run),
         "narrate": lambda: narrated(options.edition, options.rounds, options.takes),
         "build": lambda: built(options.targets),
         "preview": lambda: previewed(

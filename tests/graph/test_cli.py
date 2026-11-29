@@ -1,6 +1,7 @@
-"""The `filmkit` console command: its eleven verbs and their options, `deliver`'s order of
+"""The `filmkit` console command: its twelve verbs and their options, `deliver`'s order of
 asking, one-line refusals, and `plan` on the sample's sound chain (design decision 10 of
-record-every-run, 17 of build-a-film-by-its-verbs, 7 of preview-a-stretch)."""
+record-every-run, 17 of build-a-film-by-its-verbs, 7 of preview-a-stretch, 6 of
+cut-a-films-font-subsets)."""
 
 import hashlib
 import json
@@ -25,6 +26,7 @@ VERBS = (
     "supply",
     "check",
     "edit",
+    "subset",
     "narrate",
     "plan",
     "build",
@@ -35,11 +37,13 @@ VERBS = (
     "release",
 )
 # Each verb's options as design decision 17 states them, preview's as decision 1 of
-# preview-a-stretch does, and edit's `--sheets` as decision 8 of edit-from-an-approved-sheet does.
+# preview-a-stretch does, edit's `--sheets` as decision 8 of edit-from-an-approved-sheet does, and
+# subset's as decision 6 of cut-a-films-font-subsets does.
 OPTIONS = {
     "supply": ["--source-only"],
     "check": ["--read-only"],
     "edit": ["--edits", "--sheets", "--successors", "--dry-run"],
+    "subset": ["--dry-run"],
     "narrate": ["--edition", "--rounds", "--takes"],
     "plan": ["TARGET", "--json"],
     "build": ["TARGET"],
@@ -60,7 +64,7 @@ def ended(capsys, *argv: str) -> tuple[int | str | None, str]:
     return 0, capsys.readouterr().out
 
 
-def test_the_help_lists_its_eleven_verbs(capsys):
+def test_the_help_lists_its_twelve_verbs(capsys):
     status, said = ended(capsys, "--help")
     assert status == 0
     # Each verb begins a line of the listing, indented by four; its wrapped help, by more.

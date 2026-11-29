@@ -116,9 +116,11 @@ def test_a_text_is_written_beside_its_target_and_then_replaces_it(tmp_path, monk
     assert seen == [("the first page\n", 2)]
     assert page.read_text() == "the second page\n"
     assert [path.name for path in page.parent.iterdir()] == ["page.html"]
-    # A record is written the same way.
+    # A record is written the same way, and a file's bytes.
     repository.write("build/record.json", {"verdict": "pass"})
     assert len(seen) == 2 and repository.read("build/record.json") == {"verdict": "pass"}
+    repository.write_bytes("build/font.otf", b"OTTO\x00")
+    assert len(seen) == 3 and (tmp_path / "build/font.otf").read_bytes() == b"OTTO\x00"
 
 
 def test_an_entry_is_read_only_when_it_is_a_json_object_with_every_field(tmp_path, monkeypatch):

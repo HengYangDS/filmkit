@@ -1,17 +1,25 @@
-"""A film's font subsets: the characters the film draws, read by one rule (design decision 3 of
+"""A film's font subsets: the characters the film draws, read by one rule, and the cut of each
+declared subset to them from its whole font (design decisions 2, 3 and 6 of
 cut-a-films-font-subsets).
 
-A film declares each subset with its whole font (`[[picture.subsets]]`, `filmkit.film.Subset`).
-The characters it draws are every character of the composition `picture/film.js` and every
-character of every string of each edition's script as the picture sets it, line breaks and tabs
-aside: the rule the films' font tests hold.
+A film declares each subset with its whole font (`[[picture.subsets]]`, `filmkit.film.Subset`),
+which `filmkit supply` places below the tool cache by its pin. The characters it draws are every
+character of the composition `picture/film.js` and every character of every string of each
+edition's script as the picture sets it, line breaks and tabs aside: the rule the films' font
+tests hold. `filmkit subset` cuts each subset to them with fontTools' subsetter at its defaults,
+the bounds recalculated and the tables in OpenType's order, the head's modified time the whole
+font's, so that a cut depends on the whole font, the characters and the engine's lock alone.
 """
 
 from __future__ import annotations
 
+import io
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
+
+from fontTools.subset import Options, Subsetter, load_font, save_font
+from fontTools.ttLib import TTFont
 
 import filmkit.repository as repository
 from filmkit.captions.timing import typeset
@@ -23,11 +31,16 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from filmkit.declared import Pin
+    from filmkit.film import Picture, Subset
 
 # The characters no picture draws as a glyph: a line break and a tab.
 SET_APART = frozenset("\n\t")
 # The folder of the supplied whole fonts, below the film's root, each below its SHA-256.
 FONTS = TOOL_CACHE / "fonts"
+
+
+class SubsetError(ValueError):
+    """A declared subset that cannot be cut, in one line."""
 
 
 def supplied(whole: Pin) -> str:
@@ -57,3 +70,78 @@ def drawn() -> set[str]:
         for text in strings(repository.read(Edition(code).script)):
             found |= set(typeset(text, code))
     return found - SET_APART
+
+
+def mapped(data: bytes) -> set[str]:
+    """The characters a font maps."""
+    return {chr(code) for code in TTFont(io.BytesIO(data), lazy=True).getBestCmap()}
+
+
+def whole(subset: Subset) -> bytes:
+    """The whole font of a subset as the supply placed it, refused where it is absent or holds
+    other bytes than its pin."""
+    place = supplied(subset.whole)
+    path = repository.ROOT / place
+    if not path.is_file():
+        message = f"the whole font of {subset.font} is not supplied at {place}; run filmkit supply"
+        raise SubsetError(message)
+    data = path.read_bytes()
+    if repository.content_sha(data) != subset.whole.sha256:
+        message = f"the whole font of {subset.font} at {place} differs from its pin"
+        raise SubsetError(f"{message}; run filmkit supply")
+    return data
+
+
+def cut_font(data: bytes, characters: set[str]) -> bytes:
+    """A font cut to the characters, in memory: fontTools' subsetter at its defaults, with the
+    bounds recalculated and the tables in OpenType's order (design decision 2)."""
+    options = Options(recalc_bounds=True, canonical_order=True)
+    font = load_font(io.BytesIO(data), options, dontLoadGlyphNames=True)
+    subsetter = Subsetter(options=options)
+    subsetter.populate(unicodes={ord(character) for character in characters})
+    subsetter.subset(font)
+    stream = io.BytesIO()
+    save_font(font, stream, options)
+    return stream.getvalue()
+
+
+def cut_subset(picture: Picture, subset: Subset, characters: set[str]) -> bytes:
+    """A declared subset cut from its whole font, or refused: one that is none of the picture's
+    fonts, and a drawn character its whole font does not map."""
+    if subset.font not in picture.fonts:
+        raise SubsetError(f"{subset.font} is declared as a subset and is none of [picture] fonts")
+    data = whole(subset)
+    lacking = "".join(sorted(characters - mapped(data)))
+    if lacking:
+        raise SubsetError(
+            f"the whole font of {subset.font} maps no {lacking}, which the film draws"
+        )
+    return cut_font(data, characters)
+
+
+def cut(picture: Picture, *, dry_run: bool = False) -> dict:
+    """Cut each subset the picture declares to the characters the film draws and write each whose
+    bytes change, by a new file that replaces it, or none with `dry_run`: the report, an entry
+    for each subset. Every subset is cut in memory before any is written."""
+    characters = drawn() if picture.subsets else set()
+    cuts = [(subset, cut_subset(picture, subset, characters)) for subset in picture.subsets]
+    entries = []
+    for subset, data in cuts:
+        before = (repository.ROOT / subset.font).read_bytes()
+        written = not dry_run and data != before
+        if written:
+            repository.write_bytes(subset.font, data)
+        had, has = mapped(before), mapped(data)
+        entries.append(
+            {
+                "font": subset.font,
+                "whole_sha256": subset.whole.sha256,
+                "mapped": {"before": len(had), "after": len(has)},
+                "added": "".join(sorted(has - had)),
+                "dropped": "".join(sorted(had - has)),
+                "bytes": len(data),
+                "sha256": repository.content_sha(data),
+                "written": written,
+            }
+        )
+    return {"dry_run": dry_run, "subsets": entries}
