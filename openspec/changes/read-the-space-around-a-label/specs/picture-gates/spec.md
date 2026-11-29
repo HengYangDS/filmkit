@@ -35,7 +35,7 @@ For each relation whose floor the film declares, the frame audit SHALL read in e
 
 ### Requirement: The space reading pairs runs and marks by their groups
 
-The space reading SHALL take as a run's group the one its paint declares, or else its registered whole, and as a mark's group the one its paint declares, or else the mark's own; a mark whose fill or closed path holds a run's centre is the run's container and SHALL stand in the run's group. The reading SHALL pair two runs, or a run and a mark, of different groups.
+The space reading SHALL take as a run's group the one its paint declares, or else its registered whole, and as a mark's group the one its paint declares, or else the mark's own; a fill whose outline holds a run's centre is the panel the run is set on and SHALL stand in the run's group, as for touching marks, and a stroked outline round a run SHALL be read as any other mark. The reading SHALL pair two runs, or a run and a mark, of different groups.
 
 #### Scenario: A name and its own mark
 
@@ -51,6 +51,11 @@ The space reading SHALL take as a run's group the one its paint declares, or els
 
 - **WHEN** a name stands on a filled panel that holds its centre
 - **THEN** the report holds no `mark` pair of the name and the panel
+
+#### Scenario: A name in a stroked outline
+
+- **WHEN** a film declares `mark = 0.25` and a name stands 3 px inside a stroked outline painted in no group, for 2 seconds
+- **THEN** the report holds a `mark` pair of the name and the outline
 
 ### Requirement: The frame audit reads two names on a row and stacked
 

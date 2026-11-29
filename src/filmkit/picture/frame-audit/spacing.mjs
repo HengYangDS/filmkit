@@ -6,11 +6,12 @@ import { readFileSync } from "node:fs";
 import { railsOf } from "../detail-audit/rails.mjs";
 import { sampledRuns } from "../rules/runs.mjs";
 import { spanOf } from "./marks.mjs";
+import { insidePath } from "./typography/layout.mjs";
 import { segmentToBox } from "./typography/measures.mjs";
 
 /** The four relations and the measure each floor is declared in: em of the smaller face for `row` and `stack`, em
  * of the name's own face for `mark`, and for `column` a ratio to the line clear of the wrapped label. */
-export const SPACING = Object.freeze(["row", "stack", "column", "mark"]);
+const SPACING = Object.freeze(["row", "stack", "column", "mark"]);
 
 /** The floors a film declares, read from the file that `FILMKIT_SPACING` names: each a positive number, each optional;
  * no file declares none. */
@@ -41,8 +42,9 @@ export function readSpacing(path = process.env.FILMKIT_SPACING) {
  * two or more lines, by the clear down over that label's line
  * clear, the least clear between its consecutive lines that stand within LINE_REACH line heights. `mark`: each lit
  * stroke or fill of the run's scene, by the distance from its path (a fill's outline, closed) to the run's box less
- * half its width, a path that enters the box measuring below zero; a mark whose fill or closed path holds the run's
- * centre is its container. Boxes that meet are the overlap rule's, a mark the frame's collisions name crossing the
+ * half its width, a path that enters the box measuring below zero; a fill whose outline holds the run's centre is the
+ * panel it is set on, as touching_marks reads one (typography/measures.mjs), and a stroked outline round it is a
+ * mark like any other. Boxes that meet are the overlap rule's, a mark the frame's collisions name crossing the
  * run is the collision rules', and two names of a list that `railsOf` reports as a rail are the rail rule's.
  *
  * `frame(f, collisions)` reads one frame and the collisions the frame rule found in it; `finish()` returns the floors
@@ -75,17 +77,6 @@ export function labelSpacing(level, contrast, rules, step) {
   const boxOf = (g) => g.box ?? spanOf(g.subs.flat());
   const pathsOf = (g) =>
     g.subs.map((sub) => (g.kind === "fill" && sub.length > 2 ? [...sub, sub[0]] : sub));
-  const closed = (sub) =>
-    sub.length > 2 && Math.hypot(sub[0][0] - sub.at(-1)[0], sub[0][1] - sub.at(-1)[1]) <= 2;
-  const inside = (sub, [x, y]) => {
-    let hit = false;
-    for (let i = 0, j = sub.length - 1; i < sub.length; j = i++) {
-      const [xi, yi] = sub[i],
-        [xj, yj] = sub[j];
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
-    }
-    return hit;
-  };
   // The distance from a mark's path to a box: 0 where the path enters it.
   const distance = (g, box) =>
     Math.min(
@@ -307,10 +298,8 @@ export function labelSpacing(level, contrast, rules, step) {
           for (const g of marks) {
             if (g.scene !== n.scene || (n.group != null && n.group === g.group)) continue;
             if (
-              g.subs.some(
-                (sub) =>
-                  (g.kind === "fill" || closed(sub)) && sub.length > 2 && inside(sub, centre),
-              )
+              g.kind === "fill" &&
+              g.subs.some((sub) => sub.length > 2 && insidePath(sub, centre))
             )
               continue;
             const clear = distance(g, box) - (g.width ?? 0) / 2;

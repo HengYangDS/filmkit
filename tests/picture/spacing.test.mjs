@@ -390,6 +390,35 @@ test("a name and a mark painted in one group, the lines of one label and a name 
   );
 });
 
+test("a stroked outline round a name is a mark, as touching_marks reads it, until a group joins them", () => {
+  // The outline's path stands 4 px round the name's box, 3 px beyond half its 2 px width.
+  const outline = stroke(
+    [
+      [396, 396],
+      [584, 396],
+      [584, 434],
+      [396, 434],
+      [396, 396],
+    ],
+    { color: palette.ink, scene: "02", width: 2 },
+  );
+  assert.deepEqual(
+    pairsOf(60, () => [[tall("Exposure", 400, 400, 180)], [outline]], { mark: 0.25 }).map((v) => [
+      v.kind,
+      v.px,
+    ]),
+    [["mark", 3]],
+  );
+  assert.deepEqual(
+    pairsOf(
+      60,
+      () => [[tall("Exposure", 400, 400, 180, { group: "card" })], [{ ...outline, group: "card" }]],
+      { mark: 0.25 },
+    ),
+    [],
+  );
+});
+
 test("a mark the collision rules report crossing the name, and the neighbours of a rail, are other rules' pairs", () => {
   const through = line(415, 380, 900);
   const crossing = (n, texts, graphics) => [
