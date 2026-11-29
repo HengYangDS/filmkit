@@ -12,19 +12,14 @@ to a heading of its document (`check`). A build never reads the source.
 
 from __future__ import annotations
 
-import hashlib
 import json
-import os
 import re
-import subprocess
 from pathlib import Path, PurePosixPath
 
 import filmkit.repository as repository
 from filmkit.film import FILM
 
 MANIFEST = FILM.source_manifest
-# The environment variable that names a local clone of the source repository.
-CHECKOUT = "FILM_SOURCE_CHECKOUT"
 # Below the film's root, where `filmkit supply` places each pinned commit's documents, in a
 # folder named by the commit, and beside it the receipt of what it fetched, `<commit>.json`
 # (design decision 3 of check-the-source-at-its-pin).
@@ -240,26 +235,3 @@ def check(scripts: dict[str, dict]) -> dict:
     if found:
         raise SourceError("\n".join(found))
     return {"commit": pinned["commit"], "documents": len(pinned["members"]), "sections": count}
-
-
-def verify() -> dict:
-    """Check each pinned document at the pinned commit of a local clone, when one is named."""
-    pinned = manifest()
-    report = {
-        "repository": pinned["repository"],
-        "commit": pinned["commit"],
-        "members": len(pinned["members"]),
-    }
-    checkout = os.environ.get(CHECKOUT)
-    if not checkout:
-        return {**report, "documents": "not_checked"}
-    for member in pinned["members"]:
-        shown = subprocess.run(
-            ["git", "-C", str(Path(checkout)), "show", f"{pinned['commit']}:{member['path']}"],
-            capture_output=True,
-            check=False,
-        )
-        if shown.returncode != 0 or hashlib.sha256(shown.stdout).hexdigest() != member["sha256"]:
-            msg = f"Canonical source differs: {member['path']}"
-            raise SourceError(msg)
-    return {**report, "documents": "verified"}

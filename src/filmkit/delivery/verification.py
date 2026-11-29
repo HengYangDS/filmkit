@@ -1,11 +1,12 @@
 """Verify delivered film editions against their current authored inputs.
 
-The checks cover the pinned canonical sources, narration custody, both rendered pictures and
-the record that they differ only by their captions, package bindings, the still scan of the
-1080p captioned film (`filmkit.picture.still_scan.require_film_scan`), the film's version that
-the films and pages name, complete media decoding of all four films, the keywords and authors
-Spotlight imports from each film where the host has `mdimport`, and the recorded review
-thresholds.
+The checks cover narration custody, both rendered pictures and the record that they differ only
+by their captions, package bindings, the still scan of the 1080p captioned film
+(`filmkit.picture.still_scan.require_film_scan`), the film's version that the films and pages
+name, complete media decoding of all four films, the keywords and authors Spotlight imports from
+each film where the host has `mdimport`, and the recorded review thresholds. The pinned source is
+the source check's (`filmkit check`), whose record `filmkit verify` holds fresh and passed before
+the verifier runs (design decision 6 of check-the-source-at-its-pin).
 Aesthetic judgment belongs to the review record; human listening stays separate.
 The verifier reads and decodes each edition's current delivered films and writes nothing. Each
 edition's report states the seconds each film's media took. Up to four films' media are verified
@@ -40,7 +41,6 @@ import filmkit.picture.still_scan as picture_still_scan
 import filmkit.production as production
 import filmkit.repository as repository
 import filmkit.review.record as review_record
-import filmkit.sources as sources
 import filmkit.specification as specification
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 
@@ -56,11 +56,6 @@ class VerificationError(ValueError):
 # few of the host's cores.
 MEDIA_POOL = 4
 FPS, RATE = specification.FPS, specification.RATE
-
-
-def verify_sources() -> dict:
-    """The pinned canonical sources, checked against a local clone when one is named."""
-    return sources.verify()
 
 
 def verify_captions(timeline: dict, code: str) -> int:
@@ -473,7 +468,6 @@ def verify_bindings(edition: production.Edition) -> dict:
     record, so every caller of this function asks it.
     """
     return {
-        "sources": verify_sources(),
         "narration": verify_narration(edition),
         "picture": verify_picture(edition),
         "package": verify_package(edition),
@@ -508,7 +502,7 @@ def qualify(
         {"verdict": "not_reviewed"} if technical_only else verify_review(edition, sorted(files))
     )
     report["limits"] = (
-        "Media, source and binding checks do not certify taste; human listening "
+        "Media and binding checks do not certify taste; human listening "
         "is recorded by the review, not inferred from these checks."
     )
     return report
@@ -519,7 +513,6 @@ def qualify(
 REFUSALS = (
     VerificationError,
     production.UnassembledError,
-    sources.SourceError,
     media.MediaError,
     picture_rendering.PictureError,
     narration_selection.SelectionError,

@@ -24,7 +24,7 @@ Shown by `tests/test_sources.py`, `tests/test_check.py` and `tests/test_concepts
 
 Shown by `tests/delivery/test_verification.py`.
 
-- [ ] 4.1 Remove `verify_sources`, its entry among the bound inputs and `SourceError` among the refusals from `delivery/verification.py`; drop the variable from `tests/delivery/conftest.py`; read no source in `tests/delivery/test_verification.py`; and remove `CHECKOUT` and `verify` from `sources.py` (design decisions 6 and 7). Done when `tests/delivery/test_verification.py`, `tests/review/test_prompts.py` and `tests/review/test_levels.py` pass, `git grep -n -e FILM_SOURCE_CHECKOUT -e sources.CHECKOUT -- src tests docs` finds nothing, and `delivery/verification.py`, `tests/review/test_prompts.py` and `tests/delivery/conftest.py` each hold at most 500 effective lines by the hook's counter.
+- [x] 4.1 Remove `verify_sources`, its entry among the bound inputs and `SourceError` among the refusals from `delivery/verification.py`; drop the variable from `tests/delivery/conftest.py`; read no source in `tests/delivery/test_verification.py`; and remove `CHECKOUT` and `verify` from `sources.py` (design decisions 6 and 7). Done when `tests/delivery/test_verification.py`, `tests/review/test_prompts.py` and `tests/review/test_levels.py` pass, `git grep -n -e FILM_SOURCE_CHECKOUT -e sources.CHECKOUT -- src tests docs` finds nothing, and `delivery/verification.py`, `tests/review/test_prompts.py` and `tests/delivery/conftest.py` each hold at most 500 effective lines by the hook's counter.
 
 ## 5. The engine's hosted runs
 

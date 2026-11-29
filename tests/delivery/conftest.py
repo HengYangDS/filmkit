@@ -397,18 +397,17 @@ def inputs(tmp_path, monkeypatch) -> Inputs:
 
 
 @pytest.fixture
-def editions(inputs, monkeypatch) -> dict[str, Inputs]:
+def editions(inputs) -> dict[str, Inputs]:
     """Both editions' current bound inputs, each with its uncaptioned picture derived as the
     films make theirs: `inputs` and the English edition's beside it, bound the same way, each
     with the passing still scan of its film as it then stands, and the manifest of the pinned
-    sources, which no local clone checks."""
+    sources."""
     english = Inputs(inputs.root, production.Edition("en"), inputs.checked)
     narration(english, {"01": "Data first.", "02": "Delivery after."})
     for current in (inputs, english):
         picture(current, derived=True)
         packages(current)
         current.scan_film()
-    monkeypatch.delenv(sources.CHECKOUT, raising=False)
     pinned = {"path": "README.md", "sha256": repository.content_sha("# The source\n")}
     write_input(
         inputs.root / sources.MANIFEST,

@@ -17,7 +17,7 @@ def checked(tmp_path, monkeypatch):
     """Every check of an edition that the verifier owns replaced by a marker of its call, below
     an empty root."""
     monkeypatch.setattr(repository, "ROOT", tmp_path)
-    for name in ("sources", "narration", "picture", "package", "spotlight"):
+    for name in ("narration", "picture", "package", "spotlight"):
         monkeypatch.setattr(delivery_verification, f"verify_{name}", lambda *_, n=name: n)
     monkeypatch.setattr(
         delivery_verification,
@@ -60,7 +60,6 @@ def test_an_edition_is_qualified_as_its_four_current_films():
         "verdict",
         "scope",
         "language",
-        "sources",
         "narration",
         "picture",
         "package",
@@ -110,8 +109,8 @@ def test_the_bound_inputs_and_the_review_are_checked_without_the_decode(editions
         edition = inputs.edition
         inputs.review()
         bound = delivery_verification.verify_bindings(edition)
-        assert list(bound) == ["sources", "narration", "picture", "package", "still_scan"]
-        assert bound["sources"]["documents"] == "not_checked"
+        # The source is the source check's, whose record `filmkit verify` holds.
+        assert list(bound) == ["narration", "picture", "package", "still_scan"]
         assert bound["narration"]["soundtrack_sha256"] == repository.sha(edition.soundtrack)
         assert bound["picture"]["picture_sha256"] == repository.sha(edition.picture)
         assert bound["package"]["films"] == sorted(film.name for film in edition.films)
@@ -129,7 +128,7 @@ def test_the_bound_inputs_and_the_review_are_checked_without_the_decode(editions
 def test_the_verifier_reports_the_bound_inputs_where_it_reported_them(monkeypatch):
     edition = production.Edition("zh")
     assert delivery_verification.verify_bindings(edition) == {
-        name: name for name in ("sources", "narration", "picture", "package", "still_scan")
+        name: name for name in ("narration", "picture", "package", "still_scan")
     }
     # The command's report holds what the one check gives, in the phase it ran them in.
     phases = []
