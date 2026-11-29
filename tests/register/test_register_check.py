@@ -6,6 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
+import derived_languages
 import pytest
 import yaml
 from placing import KEEP, STANDARD, listed, placed, refused, refused_lines
@@ -13,6 +14,7 @@ from pydantic import ValidationError
 
 import filmkit.concepts as concepts
 import filmkit.film as film
+import filmkit.languages as languages
 import filmkit.register as register
 import filmkit.released as released
 import filmkit.repository as repository
@@ -456,3 +458,40 @@ def test_each_place_meets_the_rules_of_the_languages_its_words_are_in(words):
     say(words, "zh", "这一步不复杂。")
     say(words, "en", "It reads 其实 here, so do not skip it.")
     assert register.check()["places"] > 0
+
+
+# A test language's own address form, in a rule file of its own.
+ADDRESS_XC = r"""extends: existence
+message: "'%s' addresses the audience (R1)"
+level: error
+scope: paragraph
+nonword: true
+ignorecase: true
+tokens:
+  - "(?<!\\p{Latin})th(?:ou|ee|y|ine)(?!\\p{Latin})"
+"""
+
+
+def test_a_language_adds_its_forms_by_a_file_of_its_own(tmp_path, monkeypatch):
+    held = {"zh": "你们先看。", "en": "Then you see.", "xc": "Thou seest it."}
+    gathered = {code: [concepts.Place(f"{code} 01.1", text)] for code, text in held.items()}
+    monkeypatch.setattr(concepts, "places", lambda: {code: gathered[code] for code in ("zh", "en")})
+    engines = refused_lines()
+    assert engines == [f"zh 01.1: '你们' {ADDRESS}", f"en 01.1: 'you' {ADDRESS}"]
+    # A copy of the style that adds address-xc.yml and changes no other file.
+    config = tmp_path / register._CONFIG.name
+    shutil.copy(register._CONFIG, config)
+    style = tmp_path / "styles/register"
+    shutil.copytree(STYLE, style)
+    (style / "address-xc.yml").write_text(ADDRESS_XC, encoding="utf-8")
+    for name, value in (("_CONFIG", config), ("_STYLE", style), ("CODES", (*register.CODES, "xc"))):
+        monkeypatch.setattr(register, name, value)
+    monkeypatch.setattr(languages, "REGISTER_RULES", style)
+    # A test language derived from English that lists its own file and the shared ones.
+    names = {"tag": "xc", "iso639_2": "qac", "english_name": "Xc", "name": "Xc"}
+    data = {**derived_languages.declaration("en"), **names}
+    data["register"] = ["address-xc", "marks", "questions"]
+    monkeypatch.setitem(languages.LANGUAGES, "xc", languages.parse("xc", data))
+    monkeypatch.setattr(concepts, "places", lambda: gathered)
+    # Chinese's and English's verdicts stand as the engine's style gives them.
+    assert refused_lines() == [*engines, f"xc 01.1: 'Thou' {ADDRESS}"]
