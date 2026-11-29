@@ -274,6 +274,33 @@ def test_a_stretch_judges_its_own_thoughts_and_the_appearances_after_its_first_s
     assert unnamed[1] == {"thought": "02.2", "from": 14.0, "to": 15.7}
 
 
+def test_a_stretch_from_0_judges_its_first_second_as_the_whole_timeline():
+    # A label legible at 0.2 s, 0.8 s before its clause: the gate refuses it, and so does a
+    # stretch from 0, the whole edition among them, since nothing stood before it.
+    trace = frames(0.2, 2.0, "Test the judgment")
+    whole, _ = picture_sync_audit.audit(timeline(), trace)
+    assert [(row["legible"], row["verdict"]) for row in whole["findings"]] == [
+        (0.2, "before-clause")
+    ]
+    assert picture_sync_audit.audit(timeline(), trace, stretch=(0, 7))[0] == whole
+    assert picture_sync_audit.audit(timeline(), trace, stretch=(0, 3))[0] == whole
+
+
+def test_words_an_appearance_before_a_stretch_took_stay_taken():
+    # Legible at 1.1 s on its words, said once, and again at 4.0 s: the gate records the second
+    # appearance a recall, and so does a stretch from 3 s over the same trace.
+    label = "Test the judgment"
+    trace = frames(1.1, 2.0, label) + frames(4.0, 5.0, label)
+    whole, _ = picture_sync_audit.audit(timeline(), trace)
+    assert whole["recalls"] == [{"scene": "01", "label": label, "legible": 4.0}]
+    stretch, judged = picture_sync_audit.audit(timeline(), trace, stretch=(3, 6))
+    assert (judged, stretch["findings"], stretch["recalls"]) == ([], [], whole["recalls"])
+    # The preview's trace begins at the stretch's start and holds no appearance before it, so
+    # the words stay free and the second appearance is judged against them (design decision 4).
+    alone, _ = picture_sync_audit.audit(timeline(), frames(4.0, 5.0, label), stretch=(3, 6))
+    assert [(row["legible"], row["verdict"]) for row in alone["findings"]] == [(4.0, "after-words")]
+
+
 def mark(t, box, named, scene="01"):
     return f"{t:.2f}\t{scene}\t" + "\t".join(str(v) for v in box) + f"\t{int(named)}\n"
 

@@ -67,17 +67,31 @@ The preview SHALL judge the stretch's frames by the picture gate's own functions
 
 ### Requirement: A stretch is judged by what lies within it
 
-Over a stretch the sync audit SHALL judge the thoughts within it and each appearance that begins 1 s or more after its start; the text measures SHALL judge the texts at rest within it, and the opening title where it starts at 0. An exception that no finding of the stretch matches SHALL be recorded as unmatched in the stretch; over the whole edition such an exception SHALL be gated as stale.
+Over a stretch the sync audit SHALL judge the thoughts within it and each appearance in it, but an appearance in the first second of a stretch that starts after 0, which takes its words as over the whole timeline; the text measures SHALL judge the texts at rest within it, and the opening title where it starts at 0. An exception that no finding of the stretch matches SHALL be recorded as unmatched in the stretch; over the whole edition such an exception SHALL be gated as stale.
 
 #### Scenario: A label shown before the stretch
 
-- **WHEN** a label is legible from the stretch's first frame
+- **WHEN** a label is legible from the first frame of a stretch that starts after 0
 - **THEN** the sync audit judges it as no appearance
+
+#### Scenario: A stretch from 0
+
+- **WHEN** a label is legible at 0.2 s, 0.8 s before its clause, in a stretch from 0 s
+- **THEN** the sync audit gates it `before-clause`, as over the whole timeline
 
 #### Scenario: An exception for another chapter
 
 - **WHEN** a wrapping exception of the film matches no finding of chapter 1's stretch
 - **THEN** the preview of chapter 1 records it as unmatched, and the preview of the whole edition gates it as stale where no finding of the edition matches it
+
+### Requirement: A preview's sync audit reads the stretch's frames alone
+
+In a preview the sync audit SHALL read the trace of the stretch's frames alone, from its start. An appearance that ended before the stretch is in no such trace and takes no words, and a later appearance of its label within the stretch SHALL be judged against the nearest words that no traced appearance took.
+
+#### Scenario: Words an appearance before the stretch took
+
+- **WHEN** a label is legible from 1.1 s on its words, said once from 1.0 s, and again from 4.0 s, and the stretch runs from 3 s to 6 s
+- **THEN** the gate records the second appearance as a recall, and so does the sync audit of the stretch given a trace that holds the first; the preview, whose trace begins at 3 s, judges it `after-words` at 4.00 s
 
 ### Requirement: A preview names what it judged
 

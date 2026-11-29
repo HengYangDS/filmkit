@@ -16,9 +16,10 @@ previous picture over 1.0 s.
 Given the mark trace that frame-audit.mjs writes (MARKS=<file>), it also lists seats: a
 mark that stands in speech for more than 0.6 s before a name is legible at it. A segment
 whose aligned words do not spell its text raises `PictureError`. Over a stretch of the timeline,
-a preview's, it judges the thoughts that lie within the stretch and each appearance that begins
-1 s or more after its start, since a label legible in the stretch's first second may have stood
-before it.
+a preview's, it judges the thoughts that lie within the stretch and each appearance in it, but
+an appearance in the first second of a stretch that starts after 0, since a label legible there
+may have stood before it; an appearance it does not judge still takes its words, as over the
+whole timeline.
 
 Usage: python -m filmkit.picture.sync_audit <timeline.json> <trace.tsv> [--out report.json]
     [--tolerance 0.3] [--step 0.0333333] [--marks marks.tsv]
@@ -168,8 +169,10 @@ def audit(
     The edition, `code` or else the timeline's `edition`, says what language a label is written
     in; a timeline of no edition is matched exactly alone. A label its scene never says
     is unspoken, a first appearance whose words are said only farther away is far from them,
-    and a later appearance without its words is a recall. Over a `stretch`, an appearance that
-    begins within `APPEARANCE_GAP` of its start is not judged.
+    and a later appearance without its words is a recall. Over a `stretch` that starts after 0,
+    an appearance that begins before its start or within `APPEARANCE_GAP` of it is not judged
+    and takes its words all the same, so that a later appearance of its label is judged as over
+    the whole timeline.
     """
     segments = {segment["id"]: segment for segment in timeline["segments"]}
     index = {key: spoken_index(segment) for key, segment in segments.items()}
@@ -183,8 +186,6 @@ def audit(
             continue
         exact, taken = exact_matches(index[scene], needle), set()
         for number, shown in enumerate(appearances):
-            if stretch is not None and shown < stretch[0] + APPEARANCE_GAP - 1e-9:
-                continue
             row = {"scene": scene, "label": label, "legible": round(shown, 3)}
             kind, found = "exact", exact
             match = nearest(found, shown, taken)
@@ -193,6 +194,10 @@ def audit(
                 kind = "inflected"
                 found = inflected_matches(segments[scene], index[scene], label, shown, stemming)
                 match = nearest(found, shown, taken)
+            if match is not None:
+                taken.add(match)
+            if unjudged(shown, stretch):
+                continue
             if match is None:
                 # A spoken match more than 8 s away names something else: a recap, a heading
                 # or another reference. It is listed, because a cue taken from an earlier
@@ -204,7 +209,6 @@ def audit(
                 else:
                     unmatched.append(row)
                 continue
-            taken.add(match)
             start, end, clause = match
             judged.append(
                 {
@@ -223,6 +227,12 @@ def audit(
         for rows in (judged, far, unmatched, recalls)
     ]
     return summarize(*lists, tolerance), lists[0]
+
+
+def unjudged(shown: float, stretch: tuple[float, float] | None) -> bool:
+    """Whether a stretch leaves an appearance at `shown` unjudged: one that begins before the
+    stretch's start or within `APPEARANCE_GAP` of it, where the stretch starts after 0."""
+    return stretch is not None and stretch[0] > 0 and shown < stretch[0] + APPEARANCE_GAP - 1e-9
 
 
 def thought_spans(segment: dict) -> list[tuple[str, float, float]]:
