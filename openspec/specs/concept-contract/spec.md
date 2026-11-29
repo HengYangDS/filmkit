@@ -25,20 +25,6 @@ A film MAY name a concept contract in its declaration. Each concept SHALL carry 
 - **WHEN** the film declaration names no concept contract
 - **THEN** the check reports that no contract is declared, and narration proceeds as before
 
-### Requirement: Quotations match the pinned source
-
-When a local clone of the source repository is named, each concept's quotation SHALL be found in its document at the pinned commit, both compared as plain text: Markdown emphasis and code marks are ignored and runs of whitespace count as one space.
-
-#### Scenario: A quotation that the document no longer holds
-
-- **WHEN** a quotation is not found in its document at the pinned commit
-- **THEN** the check refuses and names the concept and the document
-
-#### Scenario: No local clone
-
-- **WHEN** no local clone is named
-- **THEN** the check reports the quotations as not checked and still checks the scripts and the picture
-
 ### Requirement: Segments name their concepts by the approved renderings
 
 A script segment MAY declare the concepts it states. Each declared concept SHALL exist in the contract; the same segment SHALL declare the same concepts in every edition; and each declared concept SHALL appear in that segment's narration by its edition's rendering or one of its forms: as a substring in a language whose words spaces do not delimit, as Chinese, and as a whole-word phrase, ignoring case, in a language whose words spaces delimit, as English.
@@ -138,3 +124,17 @@ A Latin-script word keeps its base form in a language that marks no grammatical 
 
 - **WHEN** the film declares 运行 Agent 的应用 in a thought as a generic use, with its reason
 - **THEN** the check passes it and a declaration that names no current occurrence is refused as stale
+
+### Requirement: Quotations are found in the supplied source
+
+Each concept's quotation SHALL be found in its document as the supply placed it for the pinned commit, both compared as plain text: Markdown emphasis and code marks are ignored and runs of whitespace count as one space. Where no source is supplied for that commit, the source check SHALL refuse and no quotation SHALL be compared.
+
+#### Scenario: A quotation that the document no longer holds
+
+- **WHEN** a quotation is not found in its document at the pinned commit
+- **THEN** the check refuses and names the concept and the document
+
+#### Scenario: No source supplied
+
+- **WHEN** no source is supplied for the manifest's commit
+- **THEN** the check's question `source` names `filmkit supply`, the concept question names nothing of the quotations, and it still checks the scripts and the picture

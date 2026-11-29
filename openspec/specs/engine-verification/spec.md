@@ -52,7 +52,7 @@ A checkout that differs from the canonical checkout only in having no Git remote
 
 #### Scenario: A checkout with no remote
 
-- **WHEN** `git remote` prints nothing in a clone of a head, the clone is bound to the canonical checkout's signers' file (`ethos hook bind-trust`), and its whole check and its full proof run, the proof naming the Change where the clone is not a Work Lane
+- **WHEN** `git remote` prints nothing in a clone of a head, the clone is bound to the canonical checkout's signers' file (`ethos hook bind-trust`), its sample's source is supplied (`mise run sample:supply-source`), and its whole check and its full proof run, the proof naming the Change where the clone is not a Work Lane
 - **THEN** both pass with the verdicts that the canonical checkout's runs at that head give
 
 #### Scenario: A checkout with one remote
@@ -87,3 +87,17 @@ The header of every run of the Python suite SHALL name each host tool that is ab
 
 - **WHEN** a host lacks two tools that one marked test runs, and the suite runs in two workers
 - **THEN** the run's header names both tools, and its summary names the test under each of them
+
+### Requirement: Every job supplies the sample's source before the proof
+
+Every job of both forges SHALL run `mise run sample:supply-source` after `mise run bootstrap` and before the full proof, whose sets `default` and `full` hold the gate `sample-sources`. That supply, like the bootstrap, MAY reach a remote: the repository that the sample's manifest names.
+
+#### Scenario: The sample's source before the proof
+
+- **WHEN** a job of either forge runs
+- **THEN** it supplies the sample's source after the bootstrap and before the full proof, whose sets `default` and `full` hold the gate `sample-sources`
+
+#### Scenario: A source that cannot be fetched on a job
+
+- **WHEN** the repository that the sample's manifest names cannot be reached from a job
+- **THEN** the job fails at the source supply in one line that names the repository and the commit, before the full proof starts
