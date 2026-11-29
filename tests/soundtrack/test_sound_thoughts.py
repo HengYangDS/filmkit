@@ -94,6 +94,17 @@ def test_with_a_margin_of_zero_every_thought_is_held_to_the_floor_itself(edition
     )
 
 
+def test_with_a_margin_of_zero_a_floor_of_three_decimals_is_the_line_itself(edition, monkeypatch):
+    review = type(FILM.review)(**{**FILM.review.model_dump(), "clarity_thought_margin_db": 0})
+    declaring(monkeypatch, review=review)
+    # The line is the floor as declared, not the floor rounded to 0.01 dB, so 17.55 dB is under it.
+    under = {"id": "01.1", "cpp_db": 17.55, "below_floor": True}
+    assert said(edition, {"floor_db": 17.555, "thoughts": [under]}) == (
+        "thought 01.1 reads 17.55 dB, under the floor of 17.555 dB, to which the film holds every "
+        "thought"
+    )
+
+
 def test_a_cue_above_the_reading_rate_is_declared_by_its_text(monkeypatch):
     english = Edition("en")
     fast = "The people watching the pipeline."

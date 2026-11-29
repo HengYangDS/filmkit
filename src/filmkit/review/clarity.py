@@ -231,8 +231,9 @@ class ThoughtLines(NamedTuple):
     """What a film holds a single thought's clarity to in one edition.
 
     The edition's floor; the line no thought may read under, the floor less
-    `review.clarity_thought_margin_db`, or None where the film declares no margin; and the
-    thoughts the film keeps between the two (`review.clarity_exceptions`).
+    `review.clarity_thought_margin_db` to 0.01 dB, the floor itself where that margin is 0, or
+    None where the film declares no margin; and the thoughts the film keeps between the two
+    (`review.clarity_exceptions`).
     """
 
     floor: float | None
@@ -246,11 +247,11 @@ def thought_lines(code: str, *, floor: float | None = None, film=None) -> Though
     if floor is None:
         floor = (review.clarity_minimum_db or {}).get(code)
     margin = review.clarity_thought_margin_db
-    return ThoughtLines(
-        floor,
-        None if floor is None or margin is None else round(floor - margin, 2),
-        frozenset(e.thought for e in review.clarity_exceptions if e.edition == code),
-    )
+    line = None
+    if floor is not None and margin is not None:
+        line = floor if margin == 0 else round(floor - margin, 2)
+    kept = frozenset(e.thought for e in review.clarity_exceptions if e.edition == code)
+    return ThoughtLines(floor, line, kept)
 
 
 def held_to(thought: str, lines: ThoughtLines) -> float:
