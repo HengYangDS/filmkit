@@ -449,7 +449,7 @@ def clarity_by_take(monkeypatch, values: dict) -> None:
         narration_judgment, "FILM", narration_judgment.FILM.model_copy(update={"review": review})
     )
 
-    def take_clarity(path, _floor):
+    def take_clarity(path, _floor, _thought_floor):
         fields = path.stem.split("-")
         key = int(fields[-1]) if fields[0] == "26" else int(fields[0])
         value = values.get(key, 18.4)

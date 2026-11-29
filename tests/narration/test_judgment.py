@@ -166,12 +166,29 @@ def test_clarity_is_judged_only_where_the_film_declares_a_line_for_a_single_thou
     assert (silent["passes"], silent["why"]) == (None, narration_judgment.NO_FRAMES)
     # `judge` names for the owner's ear a take under its line, refusing it for nothing, and
     # names the line a kept thought is held to.
-    monkeypatch.setattr(narration_judgment, "take_clarity", lambda _path, _floor: {"cpp_db": 16.5})
+    monkeypatch.setattr(
+        narration_judgment, "take_clarity", lambda _path, _floor, _thought: {"cpp_db": 16.5}
+    )
     under = narration_judgment.judge(measured(), "26", 1, held)
     assert (under["failed"], under["lines"]["clarity"]["line_db"]) == ([], 17.0)
     assert narration_judgment.for_the_ear({"thought": "26.1", **under})
     kept_take = narration_judgment.judge(measured(), "26", 2, held)
     assert (kept_take["failed"], kept_take["lines"]["clarity"]["line_db"]) == ([], 16.0)
+
+
+def test_a_take_under_the_floor_of_a_film_without_a_line_is_recorded_with_no_verdict(
+    monkeypatch, declared
+):
+    # The film declares the floor of 17 dB and no line; the take, breath alone, reads under it.
+    declared(clarity_minimum_db={"zh": 18.0, "en": 17.0})
+    script = {"segments": [{"id": "26", "utterance_groups": ["First."]}]}
+    held = narration_judgment.held("en", script, narration_judgment.FILM)
+    breath = np.random.default_rng(1).normal(0, 0.1, round(1.5 * narration_judgment.clarity.RATE))
+    monkeypatch.setattr(narration_judgment.clarity, "decode", lambda _path: breath)
+    judged = narration_judgment.judge(measured(), "26", 1, held)
+    assert judged["clarity"]["cpp_db"] < 17.0
+    assert judged["clarity"]["below_floor"] is None
+    assert judged["lines"]["clarity"]["why"] == narration_judgment.NO_THOUGHT_LINE
 
 
 def test_the_sound_gate_and_the_judgment_refuse_the_same_thoughts_for_their_clarity(

@@ -463,14 +463,16 @@ def run_on_judged(
     }
 
 
-def take_clarity(path: Path, floor: float | None) -> dict | None:
-    """A take's clarity over the 16 grids of a thought, or None where the film has no floor."""
+def take_clarity(path: Path, floor: float | None, thought_floor: float | None) -> dict | None:
+    """A take's clarity over the 16 grids of a thought, or None where the film has no floor:
+    measured wherever the film declares a floor, and marked only against `thought_floor`, the
+    floor where the film declares a line for a single thought and None elsewhere."""
     if floor is None:
         return None
     samples = np.asarray(clarity.decode(path), dtype=np.float64)
     level = clarity.threshold(samples)
     grids = [clarity.kept_frames(samples, level, phase) for phase in clarity.PHASES]
-    return clarity.phased([clarity.within(frames) for frames in grids], floor)
+    return clarity.phased([clarity.within(frames) for frames in grids], thought_floor)
 
 
 def clarity_line(voice: dict | None, thought: str, held: Held) -> dict:
@@ -488,7 +490,8 @@ def clarity_line(voice: dict | None, thought: str, held: Held) -> dict:
 
 def judge(take: dict, segment: str, index: int, held: Held) -> dict:
     """A measured take with its clarity, its verdict on every line and the lines it fails."""
-    voice = take_clarity(repository.ROOT / take["path"], held.floor)
+    thought_floor = None if held.line is None else held.floor
+    voice = take_clarity(repository.ROOT / take["path"], held.floor, thought_floor)
     # A run-on take that found no quiet to be cut in holds the next words: no release keeps it.
     released = index in held.releases.get(segment, {}) and take.get("run_on", True) is not None
     by_reading = take["differing_units_by_reading"]
