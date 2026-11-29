@@ -2,8 +2,8 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 1. The base
 
-- [ ] 1.1 Read again at the lane's base, the head of `check-the-source-at-its-pin`, the last Change before this one in 0.39.0, every site the design's Context cites, and count with ETHOS's pre-commit counter the effective lines of each file design decision 10 names. Done when each site stands there as cited, or the design names its moved line, and decision 10 states each file's lines at that base.
-- [ ] 1.2 Copy the measure of 29 November 2026 whole from `/Users/yheng/projects/filmkit/build/evidence/cut-a-films-font-subsets/measure/` to the lane's `build/evidence/cut-a-films-font-subsets/measure/` (design [S5]). Done when a SHA-256 list of the copy matches the source folder's file for file.
+- [x] 1.1 Read again at the lane's base, the head of `check-the-source-at-its-pin`, the last Change before this one in 0.39.0, every site the design's Context cites, and count with ETHOS's pre-commit counter the effective lines of each file design decision 10 names. Done when each site stands there as cited, or the design names its moved line, and decision 10 states each file's lines at that base.
+- [x] 1.2 Copy the measure of 29 November 2026 whole from the draft's evidence folder to the lane's `build/evidence/cut-a-films-font-subsets/measure/` (design [S5]). Done when a SHA-256 list of the copy matches the source folder's file for file.
 
 ## 2. The declaration and the rule
 
