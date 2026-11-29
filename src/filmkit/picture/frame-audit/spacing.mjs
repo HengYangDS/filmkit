@@ -8,8 +8,8 @@ import { sampledRuns } from "../rules/runs.mjs";
 import { spanOf } from "./marks.mjs";
 import { segmentToBox } from "./typography/measures.mjs";
 
-/** The four relations and the measure each floor is declared in: em of the smaller face, or for `column` a ratio to
- * the line clear of the wrapped label. */
+/** The four relations and the measure each floor is declared in: em of the smaller face for `row` and `stack`, em
+ * of the name's own face for `mark`, and for `column` a ratio to the line clear of the wrapped label. */
 export const SPACING = Object.freeze(["row", "stack", "column", "mark"]);
 
 /** The floors a film declares, read from the file that `FILMKIT_SPACING` names: each a positive number, each optional;

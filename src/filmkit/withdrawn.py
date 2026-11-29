@@ -22,21 +22,29 @@ class Withdrawn(NamedTuple):
     `edition`'s table there, its `review`, `picture` or `wrapping` table, its `script`, a script's
     `performance` table `voice_performance`, a `segment` of it, its `cast` or its pronunciation
     `part`), the key, and what to do instead; the name the loader reads its value under where it
-    was `renamed`, and the `shape` of a value withdrawn in one form alone."""
+    was `renamed`, the `shape` of a value withdrawn in one form alone, and the one value `when` a
+    row refuses, for a flag whose two values each say another thing."""
 
     kind: str
     key: str
     instead: str
     renamed: str | None = None
     shape: type | None = None
+    when: bool | None = None
 
     def held(self, value: dict) -> bool:
-        """Whether a table holds the key in its withdrawn form."""
-        return self.key in value and (self.shape is None or isinstance(value[self.key], self.shape))
+        """Whether a table holds the key in its withdrawn form, or at the row's one value."""
+        return (
+            self.key in value
+            and (self.shape is None or isinstance(value[self.key], self.shape))
+            and (self.when is None or value[self.key] is self.when)
+        )
 
     @property
     def said(self) -> str:
-        """The key as a refusal names it, with the withdrawn form."""
+        """The key as a refusal names it, with the withdrawn form or the value."""
+        if self.when is not None:
+            return f"{self.key} = {str(self.when).lower()}"
         return self.key if self.shape is None else f"{self.key} as a {self.shape.__name__}"
 
 
@@ -57,6 +65,13 @@ WITHDRAWN = (
         "picture",
         "gate_row_gaps",
         "declare the row floor as row in [picture.spacing]; gate_row_gaps applied 1.5",
+        when=True,
+    ),
+    Withdrawn(
+        "picture",
+        "gate_row_gaps",
+        "remove it: where [picture.spacing] declares no row, no row gap is refused, as with false",
+        when=False,
     ),
     Withdrawn(
         "wrapping",

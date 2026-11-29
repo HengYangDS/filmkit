@@ -124,7 +124,7 @@ Each run the audits keep by its length SHALL last a limit when it holds as many 
 
 ### Requirement: A film declares its spacing floors
 
-A film MAY declare `[picture.spacing]` in `content/film.toml`: `row`, `stack` and `mark` in em of the smaller face and `column` as a ratio to the line clear, each positive and each optional. `check-picture` SHALL pass the declared floors to the frame audit and SHALL refuse each `label_spacing` pair of the edition that no exception names. The loader SHALL refuse a floor that is not positive.
+A film MAY declare `[picture.spacing]` in `content/film.toml`: `row` and `stack` in em of the smaller face, `mark` in em of the name's own face and `column` as a ratio to the line clear, each positive and each optional. `check-picture` SHALL pass the declared floors to the frame audit and SHALL refuse each `label_spacing` pair of the edition that no exception names. The loader SHALL refuse a floor that is not positive.
 
 #### Scenario: A pair under the floor refuses
 

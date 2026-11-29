@@ -30,6 +30,11 @@ As it loads the declaration, the engine SHALL read each edition's script, cast a
 - **WHEN** a film declares `gate_row_gaps = true` in `[picture]`
 - **THEN** the loader refuses it, naming `picture` and `gate_row_gaps`, and says to declare the row floor as `row` in `[picture.spacing]`, which `gate_row_gaps` applied at 1.5
 
+#### Scenario: The withdrawn row flag set false
+
+- **WHEN** a film declares `gate_row_gaps = false` in `[picture]`
+- **THEN** the loader refuses it, naming `picture` and `gate_row_gaps`, and says to remove it, since no row gap is refused where `[picture.spacing]` declares no `row`
+
 ## REMOVED Requirements
 
 ### Requirement: A film declares what its task lines passed

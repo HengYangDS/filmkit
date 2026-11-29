@@ -126,9 +126,16 @@ def test_the_geometry_s_row_flag_is_refused_with_the_floor_to_declare_instead(de
     # read-the-space-around-a-label): the flag is refused at load in one line, and set aside so
     # it hides no other field.
     rewrite(declared, "drafts = true\n", "drafts = true\ngate_row_gaps = true\n")
-    said = instead("picture", "gate_row_gaps")
-    assert film.problems(declared) == [f"content/film.toml picture declares gate_row_gaps; {said}"]
-    assert said == "declare the row floor as row in [picture.spacing]; gate_row_gaps applied 1.5"
+    assert film.problems(declared) == [
+        "content/film.toml picture declares gate_row_gaps = true; declare the row floor as row in "
+        "[picture.spacing]; gate_row_gaps applied 1.5"
+    ]
+    # A flag set false gated no row gap, and its line says so.
+    rewrite(declared, "gate_row_gaps = true\n", "gate_row_gaps = false\n")
+    assert film.problems(declared) == [
+        "content/film.toml picture declares gate_row_gaps = false; remove it: where "
+        "[picture.spacing] declares no row, no row gap is refused, as with false"
+    ]
 
 
 def test_the_renamed_key_of_the_delivery_folder_is_a_row_of_the_withdrawn_table():

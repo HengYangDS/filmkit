@@ -246,18 +246,18 @@ class SpacingException(Declared):
         return self
 
 
-# A spacing floor, in em of the smaller face or as a ratio to the line clear.
+# A spacing floor, in em of a face or as a ratio to the line clear.
 SpacingFloor = Annotated[float, Field(gt=0)]
 
 
 class Spacing(Declared):
     """The space the frame audit reads around a label at rest (`picture/frame-audit/spacing.mjs`).
 
-    `row`, `stack` and `mark` are floors in em of the smaller face, `column` a ratio to the line
-    clear of the wrapped label; the frame audit reads each relation whose floor the film declares,
-    and none for a film that declares none. A pair under its floor that an exception of its
-    edition names is recorded with the reason instead of refused, and an exception that no pair of
-    its edition matches is refused (`filmkit.picture.spacing_gates`).
+    `row` and `stack` are floors in em of the smaller face, `mark` in em of the name's own face,
+    `column` a ratio to the line clear of the wrapped label; the frame audit reads each relation
+    whose floor the film declares, and none for a film that declares none. A pair under its floor
+    that an exception of its edition names is recorded with the reason instead of refused, and an
+    exception that no pair of its edition matches is refused (`filmkit.picture.spacing_gates`).
     """
 
     row: SpacingFloor | None = None
