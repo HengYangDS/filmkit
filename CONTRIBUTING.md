@@ -25,6 +25,8 @@ mise run bootstrap
 
 `bootstrap` prepares the frozen Python environment and the locked npm packages. Run ETHOS through `mise exec --locked --` or with Mise activated in your shell, so that the declared release answers rather than another installation.
 
+The engine's suite and its proof run Homebrew's FFmpeg with libx264, ExifTool and rsync 3 from the launch path, as a film's build does. Launch the proof under `mise exec --locked --`, which puts the lock's tools first, with `/opt/homebrew/bin` on `PATH` behind them; every launch of the proof holds that folder, the archive's continuation included, and a job that launchd starts sets it itself, since launchd's default path holds none. Without it the tests that run the three tools fail.
+
 ## Change the engine
 
 Every change is an OpenSpec Change, worked in its own ETHOS Work Lane:
