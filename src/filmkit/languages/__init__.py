@@ -91,6 +91,38 @@ class Captions(Declared):
     hold: Literal["full-interval", "none"]
 
 
+class WatchedCharacters(Declared):
+    """One class of a watch list: its characters, in the declaration's order."""
+
+    characters: Stated
+
+
+class PinyinReadings(Declared):
+    """The watch list of the check `pinyin-readings`: the characters whose reading a narrator can
+    confuse. An occurrence of one in `word` lies in a declared word of two or more characters; one
+    in `character` may also lie in a declared single character (`filmkit.narration.readings`)."""
+
+    word: WatchedCharacters
+    character: WatchedCharacters
+
+
+class CmudictStress(Declared):
+    """The check `cmudict-stress`, which reads nothing beyond the engine's pinned CMUdict."""
+
+
+class Readings(Declared):
+    """A language's reading checks, each under its kind and holding what its check reads."""
+
+    pinyin_readings: PinyinReadings | None = Field(None, alias=PINYIN_READINGS)
+    cmudict_stress: CmudictStress | None = Field(None, alias=CMUDICT_STRESS)
+
+    @property
+    def kinds(self) -> tuple[str, ...]:
+        """The kinds it declares, in the order of the engine's checks."""
+        fields = type(self).model_fields.items()
+        return tuple(str(field.alias) for name, field in fields if getattr(self, name) is not None)
+
+
 class PlayerWords(Declared):
     """The words of a language's player page and of its line on the entry page
     (`filmkit.delivery.player`)."""
@@ -131,10 +163,11 @@ class Language(Declared):
     the name in a transcript, `{minutes}` standing for the runtime. `scripts` names the scripts
     it writes and `embedded` the language it reads each other script in, both by the scripts of
     `scripts.json`. `spaced` says whether spaces delimit its words; `unit` is what its speech is
-    counted in. `readings` names its reading checks, `latin_heard` how a transcript's Latin-script
-    words are heard, `stemmer` the stemmer that finds a label's words in other forms, or `none`,
-    and `lead_words` the words a wrapped line other than the last may not end on. `rules`,
-    declared as `register`, names the register's rules its words meet.
+    counted in. `readings` holds its reading checks, each under its kind with the data it reads.
+    `latin_heard` is how a transcript's Latin-script words are heard, `stemmer` the stemmer that
+    finds a label's words in other forms, or `none`, and `lead_words` the words a wrapped line
+    other than the last may not end on. `rules`, declared as `register`, names the register's
+    rules its words meet.
     """
 
     code: Code
@@ -149,7 +182,7 @@ class Language(Declared):
     unit: Literal["characters", "words"]
     number: Annotated[Counted | Suffixed, Field(discriminator="kind")]
     captions: Captions
-    readings: tuple[Literal["pinyin-readings", "cmudict-stress"], ...]
+    readings: Readings
     latin_heard: Literal["letters", "cmudict-pronunciations"]
     stemmer: Literal["snowball-english", "none"]
     lead_words: tuple[Word, ...]
@@ -328,7 +361,7 @@ def language(code: str) -> Language:
 
 def checks(code: str, kind: str) -> bool:
     """Whether a language declares a kind of reading check."""
-    return kind in language(code).readings
+    return kind in language(code).readings.kinds
 
 
 def named(english_name: str) -> Language:

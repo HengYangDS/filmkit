@@ -40,7 +40,9 @@ def test_chinese_holds_the_values_of_its_table():
     assert zh.number.singular == "一"
     assert (zh.captions.phrasing, zh.captions.limit) == ("full-width-punctuation", 33)
     assert (zh.captions.reading_rate, zh.captions.hold) == ("none", "none")
-    assert (zh.readings, zh.stemmer, zh.lead_words) == (("pinyin-readings",), "none", ())
+    assert (zh.readings.kinds, zh.stemmer, zh.lead_words) == (("pinyin-readings",), "none", ())
+    watched = zh.readings.pinyin_readings
+    assert (watched.word.characters[:3], watched.character.characters[:3]) == ("重行长", "还都着")
     assert zh.latin_heard == "letters"
     assert zh.rules == (
         "address-zh",
@@ -67,7 +69,7 @@ def test_english_holds_the_values_of_its_table():
     assert (en.number.kind, en.number.suffixes) == ("plural-suffix", ("s", "es"))
     assert (en.captions.phrasing, en.captions.limit) == ("english-grammar", 66)
     assert (en.captions.reading_rate, en.captions.hold) == (25, "full-interval")
-    assert (en.readings, en.stemmer) == (("cmudict-stress",), "snowball-english")
+    assert (en.readings.kinds, en.stemmer) == (("cmudict-stress",), "snowball-english")
     assert en.latin_heard == "cmudict-pronunciations"
     assert en.rules == ("address-en", "contractions-en", "marks", "questions", "we-en")
 
@@ -133,7 +135,21 @@ def declared(**changes) -> dict:
             declared(captions={**declared()["captions"], "phrasing": "japanese-kinsoku"}),
             "captions.phrasing: Input should be 'full-width-punctuation' or 'english-grammar'",
         ),
-        (declared(readings=["ipa-readings"]), "readings.0: Input should be 'pinyin-readings'"),
+        (
+            declared(readings={"ipa-readings": {}}),
+            "readings.ipa-readings: Extra inputs are not permitted",
+        ),
+        (
+            declared(readings={"pinyin-readings": {}}),
+            "readings.pinyin-readings.word: Field required; "
+            "readings.pinyin-readings.character: Field required",
+        ),
+        (
+            declared(
+                readings={"pinyin-readings": {"word": {"characters": ""}, "character": {}}},
+            ),
+            "readings.pinyin-readings.word.characters: String should have at least 1 character",
+        ),
         (declared(stemmer="snowball-german"), "stemmer: Input should be 'snowball-english'"),
         (declared(latin_heard=None), "latin_heard: Field required"),
         (

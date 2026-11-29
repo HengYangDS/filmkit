@@ -2,7 +2,6 @@
 
 import json
 import shutil
-from pathlib import Path
 
 import derived_languages
 import pytest
@@ -45,7 +44,7 @@ def film(tmp_path, monkeypatch):
 
 
 def test_every_watched_character_has_more_than_one_dictionary_reading():
-    watched = readings.watch_list()
+    watched = readings.watch_list("zh")
     assert {"重", "行", "只", "得", "为"} <= {
         char for char, kind in watched.items() if kind == "word"
     }
@@ -54,10 +53,26 @@ def test_every_watched_character_has_more_than_one_dictionary_reading():
         assert len(set(readings.dictionary_readings(char))) > 1, char
 
 
-def test_the_watch_list_ships_inside_the_package():
-    package = Path(str(readings.__file__)).parent
-    assert readings.WATCH_LIST.parent == package
-    assert readings.WATCH_LIST.is_file()
+def test_the_watch_list_is_the_one_the_language_declares_for_its_check():
+    declared = derived_languages.declaration("zh")["readings"]["pinyin-readings"]
+    watched = readings.watch_list("zh")
+    for kind in ("word", "character"):
+        listed = [char for char, held in watched.items() if held == kind]
+        assert "".join(listed) == declared[kind]["characters"]
+    assert readings.watch_list("en") == {}
+
+
+def test_a_language_whose_watch_list_leaves_out_a_character_accepts_it_undeclared(monkeypatch):
+    data = derived_languages.declaration("zh")
+    single = data["readings"]["pinyin-readings"]["character"]
+    single["characters"] = single["characters"].replace("还", "")
+    replaced = derived_languages.DERIVED["xa"][1]
+    monkeypatch.setitem(languages.LANGUAGES, "xa", languages.parse("xa", {**data, **replaced}))
+    thought = Thought("01.1", "还在。")
+    assert readings.resolve([thought], [], "xa") == ([], [])
+    assert readings.resolve([thought], [], "zh")[1] == [
+        "zh 01.1 at 0: 还 in “还在。” has no declared reading; the dictionary reads it hái here"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -84,7 +99,7 @@ def test_contextual_readings_follow_each_run_of_han_characters():
 
 def test_a_watched_character_without_a_declared_word_refuses():
     thought = Thought("04.2", "按股票代码和日期去重。")
-    rows, failures = readings.resolve([thought], [Word("重", ("chóng",), None)])
+    rows, failures = readings.resolve([thought], [Word("重", ("chóng",), None)], "zh")
     assert rows == []
     assert failures == [
         "zh 04.2 at 5: 和 in “按股票代码和日期去重。” has no declared reading; "
@@ -97,14 +112,14 @@ def test_a_watched_character_without_a_declared_word_refuses():
 def test_a_declared_reading_the_dictionary_contradicts_needs_its_reason():
     thought = Thought("04.2", "按股票代码和日期去重。")
     words = [Word("和", ("hé",), None), Word("去重", ("qù", "chóng"), None)]
-    assert readings.resolve([thought], words)[1] == [
+    assert readings.resolve([thought], words, "zh")[1] == [
         "zh 04.2 at 9: 重 in “代码和日期去重。” is declared chóng by 去重, "
         "the dictionary reads zhòng; record why in dictionary_disagreement or declare the word"
     ]
     words[1] = Word(
         "去重", ("qù", "chóng"), "去重 deduplicates; the dictionary reads it as weight."
     )
-    rows, failures = readings.resolve([thought], words)
+    rows, failures = readings.resolve([thought], words, "zh")
     assert failures == []
     assert rows[1] == {
         "thought": "04.2",
@@ -122,12 +137,12 @@ def test_a_declared_reading_the_dictionary_contradicts_needs_its_reason():
 def test_a_single_character_never_covers_a_word_the_dictionary_reads_otherwise():
     thought = Thought("01.1", "还原数据。")
     words = [Word("还", ("hái",), None), Word("数据", ("shù", "jù"), None)]
-    assert readings.resolve([thought], words)[1] == [
+    assert readings.resolve([thought], words, "zh")[1] == [
         "zh 01.1 at 0: 还 in “还原数据。” is declared hái by 还, the dictionary reads huán; "
         "record why in dictionary_disagreement or declare the word"
     ]
     words.append(Word("还原", ("huán", "yuán"), None))
-    assert readings.resolve([thought], words)[1] == [
+    assert readings.resolve([thought], words, "zh")[1] == [
         "还 is declared but the Chinese narration never says it"
     ]
 
@@ -138,7 +153,7 @@ def test_stale_declarations_refuse():
         Word("数据", ("shù", "jù"), "No disagreement here."),
         Word("行情", ("háng", "qíng"), None),
     ]
-    assert readings.resolve([thought], words)[1] == [
+    assert readings.resolve([thought], words, "zh")[1] == [
         "行情 is declared but the Chinese narration never says it",
         "数据 records a dictionary disagreement that no occurrence has",
     ]
@@ -170,7 +185,7 @@ def test_declared_words_refuse_readings_repeats_and_single_character_reasons():
 
 def test_proposals_cover_each_unresolved_occurrence_with_the_dictionarys_word():
     thoughts = [Thought("01.1", "按股票代码和日期去重。"), Thought("02.1", "先去重，再核对。")]
-    assert readings.proposals(thoughts, []) == [
+    assert readings.proposals(thoughts, [], "zh") == [
         {
             "term": "去重",
             "target_reading": "qù zhòng",
@@ -180,7 +195,7 @@ def test_proposals_cover_each_unresolved_occurrence_with_the_dictionarys_word():
         {"term": "和", "target_reading": "hé", "occurrences": 1, "said_in": ["01.1"]},
     ]
     declared = [Word("去重", ("qù", "chóng"), "去重 deduplicates.")]
-    assert [row["term"] for row in readings.proposals(thoughts, declared)] == ["和"]
+    assert [row["term"] for row in readings.proposals(thoughts, declared, "zh")] == ["和"]
 
 
 def test_a_word_character_is_widened_to_a_dictionary_phrase_or_its_predecessor():
@@ -483,7 +498,7 @@ def test_a_respelled_latin_name_is_declared_as_a_term_before_narration(film, mon
 def test_each_reading_check_is_chosen_by_the_kinds_its_language_declares():
     import filmkit.languages as languages
 
-    kinds = {code: languages.language(code).readings for code in ("zh", "en", "xa", "xb")}
+    kinds = {code: languages.language(code).readings.kinds for code in ("zh", "en", "xa", "xb")}
     assert kinds == {
         "zh": ("pinyin-readings",),
         "en": ("cmudict-stress",),

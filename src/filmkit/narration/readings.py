@@ -7,10 +7,11 @@ and the kind `cmudict-stress` holds its stress targets to CMUdict's ARPAbet, as 
 An edition's pronunciation, of the schema version 2 that the declaration's `[pronunciation]`
 table states, declares how its narration is read wherever a narrator could read it more than one
 way; a target that cites a source neither its pronunciation nor that table lists is refused. The
-engine's watch list names the Mandarin characters whose readings a narrator confuses, in two
-classes: an occurrence of a word character must lie in a declared word of two or more characters,
-and one of the other class may also lie in a declared single character. Each watched occurrence in
-the Chinese narration takes its reading from the longest declared word that covers it.
+watch list that a language declares for `pinyin-readings` names the characters whose readings a
+narrator confuses, in two classes: an occurrence of a word character must lie in a declared word
+of two or more characters, and one of the other class may also lie in a declared single
+character. Each watched occurrence in such an edition's narration takes its reading from the
+longest declared word that covers it.
 
 pypinyin checks the declarations. A declared word's reading must divide into one dictionary
 reading per character, or after a word's first character that reading in the neutral tone,
@@ -50,9 +51,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import tomllib
 import unicodedata
-from pathlib import Path
 from typing import NamedTuple
 
 from pypinyin import Style, pinyin
@@ -73,7 +72,6 @@ from filmkit.production import CODES, Edition
 
 # The schema version of the pronunciations the check applies to.
 SCHEMA = 2
-WATCH_LIST = Path(__file__).with_name("watched-characters.toml")
 # The characters around an occurrence that a refusal quotes, on each side.
 CONTEXT = 6
 # The combining marks of the four Mandarin tones; a syllable without one is in the neutral tone.
@@ -99,10 +97,14 @@ class Thought(NamedTuple):
     text: str
 
 
-def watch_list() -> dict[str, str]:
-    """Each watched character and its class, "word" or "character"."""
-    listed = tomllib.loads(WATCH_LIST.read_text(encoding="utf-8"))
-    return {char: kind for kind in ("word", "character") for char in listed[kind]["characters"]}
+def watch_list(code: str) -> dict[str, str]:
+    """Each character on the watch list that an edition's language declares for
+    `pinyin-readings`, and its class, "word" or "character", as its declaration orders them;
+    empty where the language declares no such check."""
+    watched = languages.language(code).readings.pinyin_readings
+    if watched is None:
+        return {}
+    return {char: kind for kind, listed in watched for char in listed.characters}
 
 
 def dictionary_readings(char: str) -> list[str]:
@@ -220,13 +222,14 @@ def context(text: str, position: int) -> str:
     return text[max(0, position - CONTEXT) : position + CONTEXT + 1]
 
 
-def resolve(thoughts: list[Thought], words: list[Word]) -> tuple[list[dict], list[str]]:
-    """Resolve each watched occurrence of the Chinese narration to its declared reading.
+def resolve(thoughts: list[Thought], words: list[Word], code: str) -> tuple[list[dict], list[str]]:
+    """Resolve each occurrence in an edition's narration of a character on its language's watch
+    list to its declared reading.
 
     Returns:
         The occurrence plan's rows and the failures, including stale declarations.
     """
-    watched, rows, failures = watch_list(), [], []
+    watched, rows, failures = watch_list(code), [], []
     said, needed = set(), set()
     for thought in thoughts:
         covered, dictionary = coverage(thought.text, words), contextual(thought.text)
@@ -236,7 +239,8 @@ def resolve(thoughts: list[Thought], words: list[Word]) -> tuple[list[dict], lis
             if kind is None:
                 continue
             place = (
-                f"zh {thought.where} at {position}: {char} in “{context(thought.text, position)}”"
+                f"{code} {thought.where} at {position}: {char} in "
+                f"“{context(thought.text, position)}”"
             )
             word, start, offset = covered.get(position, (None, 0, 0))
             if word is None or (kind == "word" and len(word.term) < 2):
@@ -345,13 +349,13 @@ def widened(text: str, position: int) -> tuple[int, int]:
     return (phrases or candidates or [(position, position + 1)])[0]
 
 
-def proposals(thoughts: list[Thought], words: list[Word]) -> list[dict]:
+def proposals(thoughts: list[Thought], words: list[Word], code: str) -> list[dict]:
     """A proposed declaration for each watched occurrence that no declared word resolves.
 
     Returns:
         One row per proposed word and dictionary reading, most frequent first.
     """
-    watched, grouped = watch_list(), {}
+    watched, grouped = watch_list(code), {}
     for thought in thoughts:
         covered, dictionary = coverage(thought.text, words), contextual(thought.text)
         spans = segments(thought.text)
@@ -388,7 +392,7 @@ def propose() -> list[dict]:
         script = repository.read(edition.script)
         contract, digest = pronunciation(code)
         words, _failures = declared_words(contract)
-        rows = proposals(edition_thoughts(script, contract), words)
+        rows = proposals(edition_thoughts(script, contract), words, code)
         report = {
             "edition": code,
             "contract": edition.places.pronunciation,
@@ -449,7 +453,7 @@ def check(code: str, *, write: bool = True) -> dict:
     rows, failures = [], []
     if languages.checks(code, languages.PINYIN_READINGS):
         words, failures = declared_words(contract)
-        rows, gaps = resolve(thoughts, words)
+        rows, gaps = resolve(thoughts, words, code)
         failures += gaps
     failures += undeclared_names(
         thoughts,
