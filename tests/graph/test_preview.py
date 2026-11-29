@@ -1,7 +1,7 @@
-"""`filmkit preview` (design decisions 1 to 4 of preview-a-stretch): a stretch of the sample's
-Chinese edition staged at 1920 x 1080 in its own folder and judged by the picture gate's own two
-functions on stand-in audits run one after another, and refused before anything is staged while
-the plan holds what it reads."""
+"""`filmkit preview` (design decisions 1 to 5 of preview-a-stretch): a stretch of the sample's
+Chinese edition staged at 1920 x 1080 in its own folder, judged by the picture gate's own two
+functions on stand-in audits run one after another, drawn, muxed and scanned by stand-ins, and
+refused before anything is staged while the plan holds what it reads."""
 
 import json
 import math
@@ -14,11 +14,15 @@ import sample_sound
 import stand_ins
 from test_plan import PICTURE, WORDS
 
+import filmkit.child_processes as child_processes
 import filmkit.picture.gates as gates
 import filmkit.picture.preview as picture_preview
 import filmkit.picture.renderer as renderer
+import filmkit.picture.rendering as rendering
+import filmkit.picture.still_scan as still_scan
 import filmkit.repository as repository
 from filmkit.captions.documents import chapter_bounds
+from filmkit.delivery.packaging import audio_arguments
 from filmkit.graph import cli, runs
 from filmkit.production import STAGE_RECORD, Edition
 
@@ -96,6 +100,35 @@ def audits(monkeypatch, frame=FRAME):
     monkeypatch.setattr(gates.sync_audit, "full_report", lambda *a: asked.append(a[-1]) or SYNC)
     monkeypatch.setattr(gates.text_trace, "report", lambda *a: asked.append(a[-1]) or TEXTS)
     return calls, most, asked
+
+
+def drawing(monkeypatch, status=0, stills=()):
+    """Stand in for the renderer, which exits with `status`, the picture's check, FFmpeg's mux and
+    the still scan, which finds `stills`; what each was given."""
+    given = {"drawn": [], "checked": [], "muxed": [], "scanned": []}
+
+    def render(command, deadline):
+        given["drawn"].append(command)
+        Path(command[command.index("--output") + 1]).write_bytes(b"a picture")
+        spans = int(command[command.index("--spans") + 1])
+        report = {"spans": spans, "frames": 300, "drawn_sha256": "0" * 64}
+        repository.write(Path(command[command.index("--report") + 1]), report)
+        return status, False
+
+    def mux(command, *, cwd):
+        given["muxed"].append(command)
+        Path(command[-1]).write_bytes(b"a preview")
+
+    def scan(movie, timeline, limit=still_scan.LIMIT_SECONDS, start=0):
+        given["scanned"].append((movie, timeline, start))
+        return {"limit_seconds": limit, "over_limit": list(stills)}
+
+    monkeypatch.setattr(renderer, "launcher", lambda: ["node", "native-canvas.mjs"])
+    monkeypatch.setattr(renderer, "run_renderer", render)
+    monkeypatch.setattr(rendering, "require_picture_media", lambda *a: given["checked"].append(a))
+    monkeypatch.setattr(child_processes, "run", mux)
+    monkeypatch.setattr(still_scan, "judged", scan)
+    return given
 
 
 def ended(capsys, *argv):
@@ -180,3 +213,37 @@ def test_a_preview_is_refused_before_it_stages_while_the_plan_holds_what_it_read
         f"{key}: stale: {reason.text} ({verb})"
     )
     assert not (repository.ROOT / "build/runtime/work/preview").exists()
+
+
+@pytest.mark.ffmpeg
+def test_a_preview_draws_its_captioned_stage_muxes_its_sound_and_scans_it_from_its_start(
+    film, monkeypatch, capsys
+):
+    edition, folder = Edition("zh"), film / "build/runtime/work/preview/zh-2-7"
+    audits(monkeypatch)
+    given = drawing(monkeypatch)
+    status, out, _ = ended(capsys, "zh", "--span", "2-7")
+    assert status == 0
+    (command,) = given["drawn"]
+    assert command[command.index("render") + 1] == str(folder / "stage")
+    assert command[command.index("--spans") + 1] == str(renderer.spans())
+    assert repository.read(folder / "stage" / STAGE_RECORD)["picture"] == "captioned"
+    assert given["checked"] == [(folder / "picture.mp4", "rendered", 5, (1920, 1080))]
+    (muxed,) = given["muxed"]
+    sound = muxed.index("-ss")
+    assert muxed[sound : sound + 6] == ["-ss", "2", "-t", "5", "-i", str(edition.soundtrack)]
+    package = list(audio_arguments())
+    assert any(muxed[k : k + len(package)] == package for k in range(len(muxed)))
+    assert given["scanned"] == [(folder / "preview.mp4", edition.timeline, 2)]
+    # A still run at the limit is named as the scan names it, and the preview exits 1.
+    drawing(monkeypatch, stills=[{"start": 1.0, "end": 5.0, "speech": 4.0}])
+    status, out, _ = ended(capsys, "zh", "--span", "2-7")
+    assert status == 1
+    assert out.splitlines()[-1] == (
+        "The zh preview holds a still picture with 3.5 s of speech or more: 1.00-5.00 s with"
+        " 4.00 s of speech"
+    )
+    # A failed draw is refused with the renderer's own line.
+    drawing(monkeypatch, status=1)
+    status, _, _ = ended(capsys, "zh", "--span", "2-7")
+    assert status == "Native picture render did not complete from the current stage"

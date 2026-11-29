@@ -116,7 +116,7 @@ def arguments() -> argparse.ArgumentParser:
         "targets", nargs="*", metavar="TARGET", help="as plan takes them; all where none"
     )
     previewing = verbs.add_parser(
-        "preview", help="stage and judge a stretch of an edition at 1080p"
+        "preview", help="stage, judge and draw a stretch of an edition at 1080p with its sound"
     )
     previewing.add_argument("code", metavar="CODE", help="the edition")
     stretch = previewing.add_mutually_exclusive_group()

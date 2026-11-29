@@ -1,6 +1,6 @@
-"""`filmkit preview`: a stretch of an edition as a viewer will see it, at 1080p, from the narrated
-build as it stands, judged as the picture gate judges it (design decisions 1 to 4 of
-preview-a-stretch).
+"""`filmkit preview`: a stretch of an edition as a viewer will see it, at 1080p with its sound,
+from the narrated build as it stands, judged as the picture gate judges it (design decisions 1 to
+5 of preview-a-stretch).
 
 The stretch is the whole seconds that contain the Nth chapter, its bounds as the delivered chapter
 metadata states them (`documents.chapter_bounds`), a span of whole seconds, or the whole edition.
@@ -9,11 +9,14 @@ Before it stages, the preview asks the plan through what it reads, what a stage 
 check holds a reader of them (`plan.reads_held`), naming each node with the verb that builds it.
 Each run of a stretch writes its folder, build/runtime/work/preview/<code>-<start>-<end>/, whole:
 the stretch's uncaptioned stage at 1920 x 1080, and its captioned stage beside it unless it only
-audits; the audits' reports, which the picture gate's own two functions run one after another
-and judge over the stretch (`gates.audited`, `gates.audit_findings`); and the judgement, which
-names the composition, the timeline and the declaration by their SHA-256, read before the
-preview staged and again after it judged. The preview prints each gated finding in the gate's
-words and exits 1 where one stands, 0 otherwise.
+audits; the audits' reports, which the picture gate's own two functions run one after another and
+judge over the stretch (`gates.audited`, `gates.audit_findings`); and the judgement, which names the
+composition, the timeline and the declaration by their SHA-256, read before the preview staged and
+again after it judged. Unless it only audits, the folder then holds the picture drawn from the
+captioned stage at 60 fps in `renderer.spans()` spans with its receipt, `preview.mp4` with the
+soundtrack's stretch muxed in the film package's audio arguments, and its still scan in the
+stretch's own times. The preview prints each gated finding in the gate's words and each still run at
+the limit; it exits 1 where a gated finding or a still run at the limit stands, 0 otherwise.
 """
 
 from __future__ import annotations
@@ -22,13 +25,17 @@ import json
 import math
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
+import filmkit.child_processes as child_processes
 import filmkit.repository as repository
 from filmkit.captions.documents import chapter_bounds
-from filmkit.picture import gates, rendering
+from filmkit.delivery.packaging import audio_arguments
+from filmkit.picture import gates, renderer, rendering, still_scan
 from filmkit.picture.errors import PictureError
 from filmkit.production import VIEWING, Edition, Rendered
+from filmkit.specification import FPS
 
 # The previews' folders, one for each edition's stretch, below the film's root.
 WORK = Path("build/runtime/work/preview")
@@ -39,8 +46,8 @@ JUDGED = ("composition_sha256", "timeline_sha256", "declaration_sha256")
 
 def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) -> int:
     """Preview the stretch of edition `code` that `chapter` or `span` names, or the whole edition;
-    with `audit_only`, stage and judge it alone. The exit status: 1 where a gated finding
-    stands."""
+    with `audit_only`, stage and judge it alone. The exit status: 1 where a gated finding or a
+    still run at the limit stands."""
     edition = Edition(code)
     held = holding(edition)
     if held:
@@ -65,7 +72,23 @@ def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) 
         named = ", ".join(repository.relative(places[name]) for name in changed)
         raise PictureError(f"{named} changed while the {code} preview judged it")
     judgement(folder, (start, end), bound, judged)
-    return 1 if judged.gated else 0
+    if audit_only:
+        return 1 if judged.gated else 0
+    draw(picture, end - start)
+    movie = folder / "preview.mp4"
+    mux(edition, picture.file, movie, start, end - start)
+    try:
+        record = still_scan.judged(movie, edition.timeline, start=start)
+    except still_scan.StillScanError as error:
+        raise PictureError(str(error)) from error
+    repository.write(folder / "stills.json", record)
+    if record["over_limit"]:
+        print(
+            f"The {code} preview holds a still picture with "
+            f"{still_scan.limit_words(record['limit_seconds'])}: "
+            f"{still_scan.still_pictures(record['over_limit'])}"
+        )
+    return 1 if judged.gated or record["over_limit"] else 0
 
 
 def holding(edition: Edition) -> str | None:
@@ -128,3 +151,27 @@ def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.
         print(finding)
     shown = ("verdict", "stretch", "frames_checked", *JUDGED)
     print(json.dumps({key: record[key] for key in shown}))
+
+
+def draw(picture: Rendered, duration: int) -> None:
+    """Draw a captioned stage at 60 fps in the renderer's spans, write its receipt and check the
+    picture, as the render of the master draws and checks its own."""
+    command = renderer.command(picture.stage, picture.file, FPS, renderer.spans())
+    renderer.record_render(
+        command, picture.page, picture.file, picture.receipt, renderer.DEADLINE, picture.name
+    )
+    rendering.require_picture_media(picture.file, "rendered", duration, VIEWING.size)
+
+
+def mux(edition: Edition, picture: Path, movie: Path, start: int, duration: int) -> None:
+    """Mux the picture with the soundtrack read from `start` for `duration` seconds, in the film
+    package's audio arguments."""
+    command = ["ffmpeg", "-v", "warning", "-nostdin", "-i", str(picture)]
+    command += ["-ss", str(start), "-t", str(duration), "-i", str(edition.soundtrack)]
+    command += ["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", *audio_arguments()]
+    command += ["-t", str(duration), "-movflags", "+faststart", str(movie)]
+    try:
+        child_processes.run(command, cwd=repository.ROOT)
+    except subprocess.CalledProcessError as error:
+        msg = f"FFmpeg exited with status {error.returncode} as it muxed {movie.name}"
+        raise PictureError(msg) from error
