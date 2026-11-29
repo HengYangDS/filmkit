@@ -66,15 +66,19 @@ def strings(value: object) -> Iterator[str]:
             yield from strings(item)
 
 
+def written(code: str) -> set[str]:
+    """Every character of every string of an edition's script as `captions.timing.typeset` sets
+    it, line breaks and tabs aside."""
+    texts = strings(repository.read(Edition(code).script))
+    return {character for text in texts for character in typeset(text, code)} - SET_APART
+
+
 def drawn() -> set[str]:
     """Every character the film at the engine's root draws: each of the composition as written,
-    the ten digits it computes when it numbers, and each of every string of each edition's script
-    as `captions.timing.typeset` sets it, line breaks and tabs aside."""
+    the ten digits it computes when it numbers, and each of every edition's script as written
+    (`written`), line breaks and tabs aside."""
     found = set((repository.ROOT / COMPOSITION_SCRIPT).read_text(encoding="utf-8")) | NUMBERED
-    for code in CODES:
-        for text in strings(repository.read(Edition(code).script)):
-            found |= set(typeset(text, code))
-    return found - SET_APART
+    return (found - SET_APART).union(*(written(code) for code in CODES))
 
 
 def mapped(data: bytes) -> set[str]:
