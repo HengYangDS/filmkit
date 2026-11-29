@@ -2,7 +2,7 @@
 # These declarations own references; they do not prove host availability.
 [[runner]]
 forge = "github"
-executables = ["mise", "mkdir"]
+executables = ["brew", "mise", "mkdir"]
 references = ["github"]
 
 [[runner]]
