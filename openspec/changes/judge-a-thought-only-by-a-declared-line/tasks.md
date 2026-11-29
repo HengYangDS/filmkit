@@ -61,9 +61,9 @@ carry need the host's FFmpeg or its Metal device, and run in the landing check, 
 - [x] 3.4 In `examples/sample-film/content/review/prompt.md`, state that the measurements record each thought's value
       and judge the soundtrack and each segment against the floors. Done when `tests/review/` passes and
       `filmkit check --read-only` on the sample loads the prompt. `tests/review/` passed light (124 passed, 1
-      deselected); `mise run sample:check` at `fabd781` ran the whole `filmkit check` on the sample with exit 0. It
-      runs `filmkit check`, not `--read-only`; the prompt question is the same in both (`sample-check-fabd781.log`,
-      `acceptance.md`).
+      deselected). `filmkit check --read-only` on the sample passed at `48adabc`, whose engine and sample are
+      `8ee7369`'s (`sample-check-read-only-48adabc.log`), as the whole `filmkit check` did at `fabd781`
+      (`sample-check-fabd781.log`, `acceptance.md`).
 - [x] 3.5 Record the change under `Unreleased` in `CHANGELOG.md`, naming the records that change for a film that
       declares no line. Done when the Markdown format check passes and
       `openspec validate judge-a-thought-only-by-a-declared-line --strict` passes. Both passed at `775c115`
@@ -88,16 +88,19 @@ carry need the host's FFmpeg or its Metal device, and run in the landing check, 
       both editions' sound gate records and measurements give every thought a value with `below_floor` null and an
       empty `thoughts_below_floor`, each segment keeps its verdict, and the readings are kept in the Change's
       evidence. Narration's take record is accepted by task 2.2.
-- [ ] 4.2 One independent review of the whole Change by a reader that has not seen it; its findings answered in the
+- [x] 4.2 One independent review of the whole Change by a reader that has not seen it; its findings answered in the
       code or the design. Done when the review's verdict and each finding's answer are recorded in
-      `build/evidence/judge-a-thought-only-by-a-declared-line/`.
+      `build/evidence/judge-a-thought-only-by-a-declared-line/`. It passed with findings, 3 material and 7 minor, none
+      blocking; each finding's answer and the step that carries it stand in `acceptance.md`.
 - [ ] 4.3 **Heavy.** The landing check on the Change's head, in a host ticket of its own (design decision 2): once
       `one-proof-per-head`'s last code commit stands beneath that head, the behaviour gates under
       `mise exec --locked --`, with `/opt/homebrew/bin` on `PATH` behind the lock's tools,
       `ethos prove --host --execute --gate native-static --gate native-behavior --gate node-behavior --change judge-a-thought-only-by-a-declared-line --expect-head <head> --json`;
       before it, `mise run check`. Done when the three gates pass, or `mise run check` passes, on the head, and the
       result stands in the Change's evidence.
-- [ ] 4.4 Read, writing nothing there, each released film's current sound gate records and its latest review's
+- [x] 4.4 Read, writing nothing there, each released film's current sound gate records and its latest review's
       measurements below its `dev` head's ignored `build/evidence/`: the ETHOS film's, the essentials film's and
       ddwg-film's. List the thoughts each marks under the floor, state whether a gate verdict depended on them, and
-      name each review finding that cites them. Done when that reading stands in the Change's evidence.
+      name each review finding that cites them. Done when that reading stands in the Change's evidence. The three
+      films mark 13 English thoughts under the floor and no Chinese one; every gate record passed with no finding,
+      and each film's latest review cites them in one note (`acceptance.md`).
