@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from filmkit.languages import characters, compiled
 from filmkit.narration.spoken_units import aligned_lookup, units
 from filmkit.narration.take_edges import ending
 from filmkit.soundtrack.quiet import FRAME_SECONDS, HEARD_QUIET_DBFS
@@ -21,14 +22,20 @@ CUT_QUIET_FRAMES = 3
 # The aligner moves in steps of 0.08 s, so the quiet may reach this far past the next unit's
 # aligned start before that unit is heard.
 ALIGNER_STEP_SECONDS = 0.08
+# The closing quotes and brackets a thought may end in after its sentence end, and the wide
+# characters, between two of which a line joins by nothing.
+SENTENCE_CLOSERS = characters("sentence-closers")
+WIDE = compiled("wide")
 
 
 def following_spoken_text(records: list[dict], segment: str, index: int) -> str:
     """The spoken text of the thought that follows one thought in a receipt's recordings.
 
-    A thought that ends in Latin text without a space, as an English thought that ends its
-    segment does, reads on into a Latin letter or digit after a word space, so its last word and
-    the next thought's first word stay separate words.
+    A run-on reads into the next words after a space where no wide character stands at the join:
+    where the thought's last character before its closing quotes and brackets is neither a space
+    nor wide, as an English thought that ends its segment or a Chinese one that ends in a Latin
+    word, and the next thought begins with a letter or a digit that is not wide. Its last word and
+    the next thought's first word then stay separate words.
 
     Raises:
         ValueError: No thought follows it.
@@ -42,9 +49,9 @@ def following_spoken_text(records: list[dict], segment: str, index: int) -> str:
     if place + 1 == len(thoughts):
         msg = f"{segment}.{index}: no thought follows it to read on into"
         raise ValueError(msg)
-    last, following = thoughts[place][2][-1:], thoughts[place + 1][2]
+    last, following = thoughts[place][2].rstrip(SENTENCE_CLOSERS)[-1:], thoughts[place + 1][2]
     first = following[:1]
-    if last.isascii() and last.strip() and first.isascii() and first.isalnum():
+    if last.strip() and not WIDE.match(last) and first.isalnum() and not WIDE.match(first):
         return f" {following}"
     return following
 

@@ -108,6 +108,35 @@ def test_an_english_run_on_keeps_the_word_space_between_its_thoughts(segment, in
     assert narration_run_on.following_spoken_text(ENGLISH, segment, index) == following
 
 
+def reads_on(last: str, first: str) -> str:
+    """The run-on of a thought that ends a segment into the next segment's first thought."""
+    records = [
+        {"id": "31", "utterance_groups": {"records": [{"index": 1, "spoken_text": last}]}},
+        {"id": "32", "utterance_groups": {"records": [{"index": 1, "spoken_text": first}]}},
+    ]
+    return narration_run_on.following_spoken_text(records, "31", 1)
+
+
+@pytest.mark.parametrize(
+    ("last", "space"),
+    [
+        ("Ship it.", True),
+        ("He said “ship it.”", True),
+        ("他们把它叫作“Git”", True),
+        ("先问 Zoë", True),
+        ("先看数据。", False),
+        ("他说“先看。”", False),
+        ('他说"先看。"', False),
+        ("他说「先看」", False),
+        ("Ship it. ", False),
+    ],
+)
+def test_a_run_on_reads_on_after_a_space_where_no_wide_character_stands_at_the_join(last, space):
+    # The join is read at the thought's last character before its closing quotes and brackets.
+    assert reads_on(last, "Then decide.") == (" " if space else "") + "Then decide."
+    assert reads_on(last, "再决定。") == "再决定。"
+
+
 @pytest.mark.parametrize(
     ("run_on", "valid"),
     [

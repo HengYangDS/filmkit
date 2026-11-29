@@ -55,6 +55,16 @@ def test_a_run_on_retake_reads_its_thought_on_into_the_words_that_follow():
     assert retaken[1]["run_on"] is not RUN_ON
 
 
+def test_a_bound_run_on_is_used_as_its_retake_records_it():
+    # A run-on recorded without the space a run-on now takes stays as it is recorded, so its
+    # take stays the take it was.
+    said = "He said “check it.”"
+    plans = [{"text": "Ship it. ", "spoken_text": "Ship it. "}, {"text": said, "spoken_text": said}]
+    recorded = {"spoken_text": "Then decide.", "cut_sample": 52800}
+    takes = {"2": {"seed": 7, "text_sha256": sha256(said), "run_on": recorded}}
+    assert narration_retakes.apply_retakes(plans, takes, 3)[1]["run_on"] == recorded
+
+
 @pytest.mark.parametrize(
     "run_on",
     [{**RUN_ON, "cut_sample": 0}, {"spoken_text": "最后验收。"}, {**RUN_ON, "spoken_text": ""}],
