@@ -130,6 +130,13 @@ def test_the_composition_s_own_words_are_drawn(copied):
     assert "龘" in subsets.drawn()
 
 
+def test_the_ten_digits_are_drawn_whatever_digits_the_composition_writes(copied):
+    # The sample's composition computes its steps' numbers; here its text writes the digit 1 alone.
+    step = "const step = (i) => `步骤 ${i + 1}`;\n"
+    (copied / "picture/film.js").write_text(step, encoding="utf-8")
+    assert set("0123456789") <= subsets.drawn()
+
+
 def test_no_line_break_or_tab_is_drawn(copied):
     assert subsets.drawn().isdisjoint({"\n", "\t"})
 

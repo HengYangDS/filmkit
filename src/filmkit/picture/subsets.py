@@ -4,12 +4,13 @@ cut-a-films-font-subsets).
 
 A film declares each subset with its whole font (`[[picture.subsets]]`, `filmkit.film.Subset`),
 which `filmkit supply` places below the tool cache by its pin. The characters it draws are every
-character of the composition `picture/film.js` and every character of every string of each
-edition's script as the picture sets it, line breaks and tabs aside: the rule the films' font
-tests hold. `filmkit subset` cuts each subset to them with fontTools' subsetter at its defaults,
-the bounds recalculated, the tables in OpenType's order and the layout tables packed by fontTools
-alone, the head's modified time the whole font's, so that a cut depends on the whole font, the
-characters and the engine's lock alone.
+character of the composition `picture/film.js` as written, the ten digits, which it computes
+when it numbers, and every character of every string of each edition's script as the picture
+sets it, line breaks and tabs aside: the rule the films' font tests hold, with the digits.
+`filmkit subset` cuts each subset to them with fontTools' subsetter at its defaults, the bounds
+recalculated, the tables in OpenType's order and the layout tables packed by fontTools alone, the
+head's modified time the whole font's, so that a cut depends on the whole font, the characters
+and the engine's lock alone.
 """
 
 from __future__ import annotations
@@ -36,6 +37,9 @@ if TYPE_CHECKING:
 
 # The characters no picture draws as a glyph: a line break and a tab.
 SET_APART = frozenset("\n\t")
+# The characters a composition computes when it numbers, a step or a chapter: the ten digits,
+# drawn whatever digits its text writes.
+NUMBERED = frozenset("0123456789")
 # The folder of the supplied whole fonts, below the film's root, each below its SHA-256.
 FONTS = TOOL_CACHE / "fonts"
 
@@ -63,10 +67,10 @@ def strings(value: object) -> Iterator[str]:
 
 
 def drawn() -> set[str]:
-    """Every character the film at the engine's root draws: each of the composition and of every
-    string of each edition's script as `captions.timing.typeset` sets it, line breaks and tabs
-    aside."""
-    found = set((repository.ROOT / COMPOSITION_SCRIPT).read_text(encoding="utf-8"))
+    """Every character the film at the engine's root draws: each of the composition as written,
+    the ten digits it computes when it numbers, and each of every string of each edition's script
+    as `captions.timing.typeset` sets it, line breaks and tabs aside."""
+    found = set((repository.ROOT / COMPOSITION_SCRIPT).read_text(encoding="utf-8")) | NUMBERED
     for code in CODES:
         for text in strings(repository.read(Edition(code).script)):
             found |= set(typeset(text, code))

@@ -52,7 +52,7 @@ The fields and their refusals are specified in [`openspec/specs/`](../openspec/s
 
 ## The font subsets
 
-A font among `[picture] fonts` may be a subset of a whole font, cut to the characters the film draws. Each table of `[[picture.subsets]]` names one: `font` is its path among the fonts, and `whole` pins its whole font by an `https` address (`url`), a size in `bytes` and a `sha256`. `filmkit supply` places each whole font below `build/runtime/tool-cache/fonts/<sha256>/`, and `filmkit subset` cuts the subset from it to every character of `picture/film.js` and of every string of each edition's script as the picture sets it, line breaks and tabs aside. `filmkit check` names each such character that a subset does not map. A film that draws with whole fonts declares no subset.
+A font among `[picture] fonts` may be a subset of a whole font, cut to the characters the film draws. Each table of `[[picture.subsets]]` names one: `font` is its path among the fonts, and `whole` pins its whole font by an `https` address (`url`), a size in `bytes` and a `sha256`. `filmkit supply` places each whole font below `build/runtime/tool-cache/fonts/<sha256>/`, and `filmkit subset` cuts the subset from it to every character of `picture/film.js`, the ten digits, which a composition computes when it numbers, and every character of every string of each edition's script as the picture sets it, line breaks and tabs aside. `filmkit check` names each such character that a subset does not map. A film that draws with whole fonts declares no subset.
 
 ## The pinned source
 
