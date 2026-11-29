@@ -148,15 +148,18 @@ test("the English edition draws other frames than the Chinese one", rendering, a
   assert.notEqual(zh.report.drawn_sha256, en.report.drawn_sha256);
 });
 
-/* A composition of two rails and a name, the rails stroked under the frame role when `declared`. */
+/* A composition of two rails and a name, the rails stroked under the frame role when `declared`, and the rails and
+ * the name painted under one group when `grouped`. */
 const railed = (
   declared,
+  grouped = false,
 ) => `const ctx = document.getElementById("picture").getContext("2d", { alpha: false });
 window.renderFrame = (t) => {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = "#0F1519";
   ctx.fillRect(0, 0, 1920, 1080);
   window.__sceneId = "01";
+  window.__paintGroup = ${grouped ? '"sources"' : "null"};
   window.__paintRole = ${declared ? '"frame"' : "null"};
   ctx.strokeStyle = "#63758B";
   ctx.lineWidth = 4;
@@ -170,6 +173,7 @@ window.renderFrame = (t) => {
   ctx.fillStyle = "#ECE8DF";
   ctx.font = "38px SampleLatin";
   ctx.fillText("Sources", 810, 500);
+  window.__paintGroup = null;
   window.__sceneId = null;
 };`;
 
@@ -183,6 +187,13 @@ test(
     assert.equal(declared.report.drawn_sha256, undeclared.report.drawn_sha256);
   },
 );
+
+test("a stage draws the same frames with its groups declared and without", rendering, async () => {
+  const grouped = await render(await stage("en", { script: railed(false, true) }), "grouped", 1),
+    ungrouped = await render(await stage("en", { script: railed(false) }), "ungrouped", 1);
+  assert.match(grouped.report.drawn_sha256, /^[0-9a-f]{64}$/);
+  assert.equal(grouped.report.drawn_sha256, ungrouped.report.drawn_sha256);
+});
 
 test("a known colour is encoded as BT.709 in limited range", rendering, async () => {
   const script = `window.renderFrame = () => {

@@ -1,5 +1,6 @@
-/** Exercise the declared frame stroke: the role a composition sets while it strokes a frame, the paints that carry it,
- * the role errors the composition's handle finds, and what the frame audit does with a declared frame stroke. */
+/** Exercise what a composition declares while it paints: the role it sets while it strokes a frame and the group it
+ * sets while it paints a mark and its labels, the paints that carry them, the declaration errors the composition's
+ * handle finds, and what the frame audit does with a declared frame stroke and an error. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -58,18 +59,19 @@ window.renderFrame = (t) => {
 };
 `;
 
-/* The paints and role errors of one frame of ROLES under `roles`, from the composition's handle in this process. */
-async function painted(roles) {
+/* The paints and declaration errors of one frame of `composition` (ROLES by default) under `roles`, from the
+ * composition's handle in this process. */
+async function painted(roles, composition = ROLES) {
   const root = await scratchFolder(),
     before = process.cwd();
   await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), ROLES);
+  await writeFile(join(root, "picture/film.js"), composition);
   process.chdir(root);
   try {
     const film = headless.openComposition({ edition: "en", roles });
     const paints = [];
     film.render(1, (paint) => paints.push(paint));
-    return { paints, errors: film.roleErrors?.() };
+    return { paints, errors: film.declarationErrors?.() };
   } finally {
     process.chdir(before);
   }
@@ -225,4 +227,73 @@ test("the frame audit reports a misspelt role as an error and exits with a findi
   const { status, report } = await audited({}, misspelt);
   assert.equal(status, 1);
   assert.ok(report.errors.some((error) => error.message.includes('"frmae"')));
+});
+
+/* A figure's head and its name painted under the group the timeline's `roles.figure` gives, and a question beside
+ * them under the group `roles.question` gives. */
+const GROUPED = `"use strict";
+const ctx = document.getElementById("picture").getContext("2d");
+var P = { ground: "#0F1519", line: "#63758B", ink: "#ECE8DF" };
+const roles = window.FILM.roles;
+window.renderFrame = (t) => {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = P.ground;
+  ctx.fillRect(0, 0, 1920, 1080);
+  window.__sceneId = "01";
+  window.__paintGroup = roles.figure ?? null;
+  ctx.strokeStyle = P.line;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(700, 400, 60, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.fillStyle = P.ink;
+  ctx.font = "38px Sample";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText("Researcher", 700, 520);
+  window.__paintGroup = roles.question ?? null;
+  ctx.fillText("Why?", 1100, 400);
+  window.__paintGroup = null;
+  window.__sceneId = null;
+  window.__filmLayout = { time: t, texts: [] };
+};
+`;
+
+test("a head and a name painted under one group carry it, and a question under none carries none", async () => {
+  const { paints, errors } = await painted({ figure: "researcher" }, GROUPED);
+  assert.deepEqual(
+    paints.map((p) => [p.kind, p.group]),
+    [
+      ["stroke", "researcher"],
+      ["text", "researcher"],
+      ["text", null],
+    ],
+  );
+  assert.deepEqual(errors, []);
+});
+
+test("a group that is no id is a declaration error, which the frame audit refuses", async () => {
+  for (const [group, named] of [
+    ["", '""'],
+    [3, "3"],
+  ]) {
+    const { paints, errors } = await painted({ question: group }, GROUPED);
+    assert.equal(errors?.length, 1, named);
+    assert.match(
+      errors[0],
+      new RegExp(`window.__paintGroup is ${named} while fillText paints in scene 01`),
+    );
+    assert.deepEqual(
+      paints.map((p) => p.kind),
+      ["stroke", "text", "text"],
+    );
+  }
+  const unnamed = MEASURED.replace(
+    "function name(value, x, y) {",
+    'function name(value, x, y) {\n  window.__paintGroup = "";',
+  );
+  const { status, report } = await audited({}, unnamed);
+  assert.equal(status, 1);
+  assert.ok(report.errors.some((error) => error.message.includes('window.__paintGroup is ""')));
 });

@@ -431,8 +431,8 @@ for (const t of frameTimes()) {
     if (!errors.has(key)) errors.set(key, t);
     continue;
   } finally {
-    // The roles film.js declared wrongly in the frame, a frame that threw included (headless-composition.mjs).
-    for (const key of film.roleErrors()) if (!errors.has(key)) errors.set(key, t);
+    // What film.js declared wrongly in the frame, a frame that threw included (headless-composition.mjs).
+    for (const key of film.declarationErrors()) if (!errors.has(key)) errors.set(key, t);
   }
   for (const measure of measures) measure(frame);
 }

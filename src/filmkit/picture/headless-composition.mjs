@@ -11,7 +11,8 @@
  * its exact start and end angles and the line of film.js that drew it, which whole-turns.mjs draws in that browser. The
  * stand-in measures a text's width by the advances of the film's declared faces when it is given them
  * (readTextMetrics), and otherwise by an estimate; geometry-check.mjs measures real metrics. Each paint also carries
- * the role film.js declares for it, `window.__paintRole`, as `paintRole` (recordPaint).
+ * the role film.js declares for it, `window.__paintRole`, as `paintRole`, and the group it declares, the id of a mark
+ * and its labels that belong together, `window.__paintGroup`, as `group` (recordPaint).
  *
  * The composition reads each segment's `anchors` (filmkit.narration.anchors) through a recorder of the ids it reads:
  * one the timeline marks there is given as the timeline holds it, and one it does not mark is given a stand-in at the
@@ -142,12 +143,13 @@ export const DECLARED_FRAME_ROLE = "frame";
  * scales its picture to the canvas it is given by this width. */
 export const COMPOSITION_WIDTH = 1920;
 
-/** Record on a paint the scene film.js says it is drawing and the role it declares, as the paint is handed over. It
- * judges nothing and never throws, so every audit that shares the delivery runs as before; the composition's handle
- * finds the role errors (openComposition's `roleErrors`). */
+/** Record on a paint the scene film.js says it is drawing and the role and group it declares, as the paint is handed
+ * over. It judges nothing and never throws, so every audit that shares the delivery runs as before; the composition's
+ * handle finds the declaration errors (openComposition's `declarationErrors`). */
 export function recordPaint(paint, window) {
   paint.scene = window.__sceneId ?? null;
   paint.paintRole = window.__paintRole ?? null;
+  paint.group = window.__paintGroup ?? null;
   return paint;
 }
 
@@ -356,9 +358,9 @@ export function canvasStandIn(deliver, faces = null, turned = () => null, filled
  * `anchorReads()`, each id read from a segment's anchors so far, once, as its segment, id, whether the timeline marks
  * it there and the scene that read it; `drawn()`, the reads of the last frame rendered, a frame that threw included;
  * `scene()`, the scene film.js says it is drawing, which after a frame that threw is the scene that threw; and
- * `roleErrors()`, the role errors of the frame last rendered, each in words: a paint whose role is neither
- * DECLARED_FRAME_ROLE nor null, a fill or a text under that role, and a fillRect called while any role is set, since
- * only a stroke can be a declared frame stroke.
+ * `declarationErrors()`, the declaration errors of the frame last rendered, each in words: a paint whose role is
+ * neither DECLARED_FRAME_ROLE nor null, a fill or a text under that role, a fillRect called while any role is set,
+ * since only a stroke can be a declared frame stroke, and a paint whose group is neither null nor a non-empty string.
  *
  * The origin is the innermost line of a scene's own code on the call stack, rather than a helper that scenes share:
  * a line in a scene's body, `scenes["NN"] = function`, or in a module the bundle places in a folder below `scenes/`,
@@ -440,21 +442,24 @@ export function openComposition(timeline, { faces = null } = {}) {
   const window = { FILM: { ...timeline, ...segments } };
   // Paints reach the caller only while it renders a frame, not while film.js paints its first frame on loading.
   let onPaint = null,
-    roleErrors = [];
+    declarationErrors = [];
   const CALLS = { stroke: "stroke", fill: "fill", text: "fillText" };
-  const roleError = (role, call, scene) => {
-    const where = `while ${call} paints${scene ? ` in scene ${scene}` : ""}`;
-    roleErrors.push(
+  const where = (call, scene) => `while ${call} paints${scene ? ` in scene ${scene}` : ""}`;
+  const roleError = (role, call, scene) =>
+    declarationErrors.push(
       role === DECLARED_FRAME_ROLE
-        ? `window.__paintRole is "${role}" ${where}; only a stroke can be a declared frame stroke`
-        : `window.__paintRole is ${JSON.stringify(role)} ${where}; a paint's role is "${DECLARED_FRAME_ROLE}" or null`,
+        ? `window.__paintRole is "${role}" ${where(call, scene)}; only a stroke can be a declared frame stroke`
+        : `window.__paintRole is ${JSON.stringify(role)} ${where(call, scene)}; a paint's role is "${DECLARED_FRAME_ROLE}" or null`,
     );
-  };
   function deliver(paint) {
     if (!onPaint) return;
-    const { kind, paintRole, scene } = recordPaint(paint, window);
+    const { kind, paintRole, group, scene } = recordPaint(paint, window);
     if (paintRole !== null && (paintRole !== DECLARED_FRAME_ROLE || kind !== "stroke"))
       roleError(paintRole, CALLS[kind], scene);
+    if (group !== null && !(typeof group === "string" && group))
+      declarationErrors.push(
+        `window.__paintGroup is ${JSON.stringify(group)} ${where(CALLS[kind], scene)}; a paint's group is a non-empty string or null`,
+      );
     onPaint(paint);
   }
   function filled() {
@@ -486,7 +491,7 @@ export function openComposition(timeline, { faces = null } = {}) {
     render(t, paints = () => {}) {
       onPaint = paints;
       drawn = [];
-      roleErrors = [];
+      declarationErrors = [];
       try {
         window.renderFrame(t);
       } finally {
@@ -495,7 +500,7 @@ export function openComposition(timeline, { faces = null } = {}) {
       return window.__filmLayout;
     },
     anchorReads: () => [...reads.values()],
-    roleErrors: () => roleErrors.slice(),
+    declarationErrors: () => declarationErrors.slice(),
     drawn: () => drawn.slice(),
     scene: () => window.__sceneId ?? null,
     camera(segment, t) {
