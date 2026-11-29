@@ -119,6 +119,11 @@ The characters a film draws SHALL be every character of `picture/film.js` and ev
 - **WHEN** a thought of a copy of the sample gains a character that its subsets do not map
 - **THEN** `filmkit check` exits 1 with a finding of `subsets` for each subset, naming the character
 
+#### Scenario: A subset outside the declared fonts
+
+- **WHEN** a declared subset's `font` is not among `[picture] fonts`
+- **THEN** the check refuses with a finding of `subsets` that names it, and its node binds the subsets among the fonts alone
+
 #### Scenario: The sample
 
 - **WHEN** `filmkit check` runs on the sample where no whole font is supplied

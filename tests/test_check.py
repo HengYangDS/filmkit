@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 import sourced
-from declaring import rewrite
+from declaring import declare_subsets, rewrite
 
 import filmkit.check as check
 import filmkit.concepts as concepts
@@ -283,6 +283,20 @@ def test_a_character_a_subset_maps_and_the_film_no_longer_draws_is_no_finding(co
     path.write_text(path.read_text(encoding="utf-8").replace("写", ""), encoding="utf-8")
     assert "写" not in subsets.drawn()
     assert check.asked(repository.ROOT, write=False)["findings"]["subsets"] == []
+
+
+def test_a_subset_outside_the_picture_s_fonts_is_a_finding_and_bound_nowhere(copied, monkeypatch):
+    whole = film.FILM.picture.subsets[0].whole
+    elsewhere = film.Subset(font="assets/fonts/elsewhere.otf", whole=whole)
+    declare_subsets(monkeypatch, *film.FILM.picture.subsets, elsewhere)
+    monkeypatch.setattr(bindings, "FILM", film.FILM)
+    verdict = check.asked(repository.ROOT, write=False)
+    assert verdict["findings"]["subsets"] == [
+        f"{elsewhere.font} is declared as a subset and is none of [picture] fonts"
+    ]
+    # The check node binds the subsets the question reads, those among the picture's fonts.
+    bound = {name for name in bindings.checked(None) if name.startswith("subset_")}
+    assert bound == {f"subset_{Path(font).stem}" for font in SUBSETS}
 
 
 def test_a_declaration_that_does_not_load_leaves_the_subsets_not_asked(copied, monkeypatch):
