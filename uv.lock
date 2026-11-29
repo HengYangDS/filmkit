@@ -282,6 +282,7 @@ wheels = [
 name = "filmkit"
 source = { editable = "." }
 dependencies = [
+    { name = "fonttools" },
     { name = "mlx-audio" },
     { name = "numpy" },
     { name = "pillow" },
@@ -293,7 +294,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "coverage" },
-    { name = "fonttools" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-reportlog" },
@@ -303,6 +303,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "fonttools", specifier = "==4.68.0" },
     { name = "mlx-audio", specifier = "==0.6.6" },
     { name = "numpy", specifier = "==2.5.5" },
     { name = "pillow", specifier = "==13.0.0" },
@@ -314,7 +315,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", specifier = "==7.17.3" },
-    { name = "fonttools", specifier = "==4.68.0" },
     { name = "pytest", specifier = "==9.2.0" },
     { name = "pytest-cov", specifier = "==7.1.0" },
     { name = "pytest-reportlog", specifier = "==1.0.0" },
