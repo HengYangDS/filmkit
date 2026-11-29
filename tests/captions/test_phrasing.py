@@ -11,7 +11,7 @@ from filmkit.captions import CaptionError
 
 def chinese_phrases(text: str) -> list[str]:
     """Chinese's caption lines at its limit."""
-    return full_width.phrases(text, languages.language("zh").captions.limit)
+    return full_width.phrases(text, languages.language("zh").captions.limit, "zh")
 
 
 def test_chinese_captions_preserve_the_exact_source():

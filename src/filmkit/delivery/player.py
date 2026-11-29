@@ -394,10 +394,10 @@ def player_page(edition: Edition, version: str) -> str:
     files."""
     code = edition.code
     words = player_words(code)
-    title = escape(typeset(repository.read(edition.script)["title"]))
+    title = escape(typeset(repository.read(edition.script)["title"], code))
     timeline = repository.read(edition.timeline)
     runtime = runtime_label(edition.runtime_in(timeline))
-    parts = transcript_parts(timeline["segments"])
+    parts = transcript_parts(timeline["segments"], code)
     track = embedded(edition, edition.vtt.name, "text/vtt")
     files = "".join(file_link(edition, name, label) for name, label in listed_files(edition))
     downloads = "".join(

@@ -55,7 +55,7 @@ def test_the_derived_timeline_and_the_anchors_of_a_timeline_of_other_words():
 
 def test_the_typesetter_the_composition_and_the_test_entry():
     assert api.typeset is typeset
-    assert api.typeset('It "is".') == "It “is”."
+    assert api.typeset('It "is".', "en") == "It “is”."
     assert api.composition() == repository.ROOT / "picture/film.js"
     assert api.composition().is_file()
     assert api.TEST_ENTRY.name == "testing.mjs" and api.TEST_ENTRY.is_file()

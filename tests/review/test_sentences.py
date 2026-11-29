@@ -58,6 +58,24 @@ def test_a_quotation_in_straight_quotes_stays_whole_and_an_apostrophe_opens_none
     ]
 
 
+@pytest.mark.parametrize(
+    ("groups", "expected"),
+    [
+        (['She said "Wait. ', 'Not yet." and left'], ['She said "Wait.', 'Not yet."', "and left"]),
+        (
+            ['She said "Wait, ', 'not yet," and left. "Go."'],
+            ['She said "Wait,', 'not yet," and left.', '"Go."'],
+        ),
+    ],
+)
+def test_one_role_for_every_reader(groups, expected):
+    # The second thought's straight quote closes the quotation the first thought opens, as the
+    # display copy and the English phrasing read it over the segment's whole text.
+    words = "".join(groups).replace('"', "").replace(",", "").replace(".", "").split()
+    found = review_sentences.sentences({"segments": [segment("07", groups, words)]}, "en")
+    assert [row["text"] for row in found] == expected
+
+
 def test_a_thought_without_a_closing_mark_is_one_sentence():
     groups = ["Then it renders every frame", " and packages the films"]
     words = "Then it renders every frame and packages the films".split()

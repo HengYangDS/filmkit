@@ -9,10 +9,12 @@ the captions and the soundtrack read each role from this module.
 from __future__ import annotations
 
 from bisect import bisect_left
+from collections.abc import Mapping
 from dataclasses import dataclass
 from itertools import accumulate, pairwise
 
 from filmkit.languages import characters, classes, compiled
+from filmkit.languages.quotation import CLOSING, OPENING
 
 # Each mark's role, as the engine's one data file of classes names it (`filmkit.languages`).
 # Marks that end a sentence.
@@ -26,9 +28,10 @@ LINE_ENDS = SENTENCE_ENDS + SEMICOLONS
 CLOSING_MARKS = characters("sentence-closers")
 # Quotation marks, which are not pauses of their own.
 QUOTATION_MARKS = characters("quotation-marks")
-# Marks that open and close a quotation, inside which no mark ends a sentence. A straight double
-# quote opens a quotation and the next one closes it; a closing single quote outside a quotation
-# is an apostrophe.
+# Marks that open and close a quotation, inside which no mark ends a sentence; a straight quote
+# opens or closes one by the role the pairing reads over its whole text
+# (`filmkit.languages.quotation`), and a closing single quote outside a quotation is an
+# apostrophe.
 OPENING_QUOTES = characters("opening-quotes")
 CLOSING_QUOTES = characters("closing-quotes")
 # Marks that end a question.
@@ -51,17 +54,27 @@ class AlignmentError(ValueError):
     """Aligned items or thought groups that do not fit their narration text exactly."""
 
 
-def quotation_open(text: str) -> bool:
-    """Whether a quotation that opens in `text` is still open at its end."""
-    depth, straight = 0, False
-    for character in text:
-        if character in OPENING_QUOTES:
+def quotation_depths(text: str, roles: Mapping[int, str]) -> list[int]:
+    """The quotations open before each character of `text` and after its last: one opens at an
+    opening mark, or at a straight quote whose role is opening, and the innermost closes at a
+    closing mark, or at a straight quote whose role is closing. `roles` gives each straight
+    quote's role by its offset, read over the whole text that `text` begins
+    (`filmkit.languages.quotation.roles`)."""
+    depths = [0]
+    for at, character in enumerate(text):
+        depth, role = depths[-1], roles.get(at)
+        if character in OPENING_QUOTES or role == OPENING:
             depth += 1
-        elif character in CLOSING_QUOTES and depth:
+        elif depth and (character in CLOSING_QUOTES or role == CLOSING):
             depth -= 1
-        elif character == '"':
-            straight = not straight
-    return bool(depth) or straight
+        depths.append(depth)
+    return depths
+
+
+def quotation_open(text: str, roles: Mapping[int, str]) -> bool:
+    """Whether a quotation that opens in `text` is still open at its end, each straight quote read
+    by its role in `roles`, as `quotation_depths` reads it."""
+    return quotation_depths(text, roles)[-1] > 0
 
 
 def units(text: str) -> str:

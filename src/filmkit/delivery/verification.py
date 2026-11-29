@@ -78,7 +78,7 @@ def verify_captions(timeline: dict, code: str) -> int:
             0 <= cue["start"] < cue["end"] <= credits
             and cue["start"] >= prior_end - 0.15
             and all("\n" not in v and len(v) <= limit for v in (cue["text"], display))
-            and all(captions_timing.typeset(v) == v for v in (cue["text"], display))
+            and all(captions_timing.typeset(v, code) == v for v in (cue["text"], display))
             and narration_spoken_units.units(display) == narration_spoken_units.units(cue["text"])
         ):
             msg = f"Caption differs from the caption contract: {cue}"

@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 
 from filmkit.captions import CaptionError
-from filmkit.languages import pattern
+from filmkit.languages import pattern, quotation
 from filmkit.narration.spoken_units import (
     CLOSING_MARKS,
     PHRASE_BREAKS,
@@ -54,15 +54,17 @@ def _long_sentence_clauses(sentence: str) -> list[str]:
     return clauses
 
 
-def _join_open_quotations(text: str, sentences: list[str], limit: int) -> list[str]:
+def _join_open_quotations(text: str, sentences: list[str], limit: int, code: str) -> list[str]:
     """Join each sentence that begins inside an open quotation to the unit before it while the two
-    fit the caption limit, so a short quotation of several sentences stays whole."""
+    fit the caption limit, so a short quotation of several sentences stays whole. Each straight
+    quote opens or closes one by the role the pairing reads over the whole text, in the language
+    of `code` (`filmkit.languages.quotation`)."""
     joined: list[str] = []
-    position = 0
+    position, roles = 0, quotation.roles(text, code)
     for sentence in sentences:
         if (
             joined
-            and quotation_open(text[:position])
+            and quotation_open(text[:position], roles)
             and len((joined[-1] + sentence).rstrip()) <= limit
         ):
             joined[-1] += sentence
@@ -72,7 +74,7 @@ def _join_open_quotations(text: str, sentences: list[str], limit: int) -> list[s
     return joined
 
 
-def sentences(text: str, limit: int) -> list[str]:
+def sentences(text: str, limit: int, code: str) -> list[str]:
     """Keep complete sentences and long independent clauses together.
 
     A sentence that ends inside an open quotation continues into the next while both fit the
@@ -85,7 +87,7 @@ def sentences(text: str, limit: int) -> list[str]:
     if "".join(sentences) != text:
         msg = "English caption sentences must preserve the exact text"
         raise CaptionError(msg)
-    sentences = _join_open_quotations(text, sentences, limit)
+    sentences = _join_open_quotations(text, sentences, limit, code)
     groups = []
     for sentence in sentences:
         groups.extend([sentence] if len(sentence) <= limit else _long_sentence_clauses(sentence))
@@ -520,12 +522,12 @@ def _cheapest_lines(
     return best[0][1]
 
 
-def phrases(text: str, limit: int, terms: tuple[str, ...] = ()) -> list[str]:
+def phrases(text: str, limit: int, code: str, terms: tuple[str, ...] = ()) -> list[str]:
     """Prefer grammatical boundaries over equally sized fragments of a phrase. A line holds at
-    most `limit` characters, the language's caption limit, and a term of `terms`, the ones the
-    edition declares as it writes them, stays on one line where it fits."""
+    most `limit` characters, the caption limit of the language of `code`, and a term of `terms`,
+    the ones the edition declares as it writes them, stays on one line where it fits."""
     bound, lines = caption_term_words(terms), []
-    for sentence in sentences(text, limit):
+    for sentence in sentences(text, limit, code):
         tokens = re.findall(r"\S+\s*", sentence)
         if "".join(tokens) != sentence:
             msg = "English caption tokens must preserve exact spacing"

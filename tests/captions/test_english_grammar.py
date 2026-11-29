@@ -48,12 +48,12 @@ LIMIT = languages.language("en").captions.limit
 
 def english_sentences(text: str) -> list[str]:
     """English's caption sentences at its caption limit."""
-    return english_grammar.sentences(text, LIMIT)
+    return english_grammar.sentences(text, LIMIT, "en")
 
 
 def english_phrases(text: str) -> list[str]:
     """English's caption lines at its limit, binding the case's terms."""
-    return english_grammar.phrases(text, LIMIT, TERMS.declared)
+    return english_grammar.phrases(text, LIMIT, "en", TERMS.declared)
 
 
 @pytest.fixture
@@ -127,6 +127,14 @@ def test_a_short_quotation_of_two_sentences_stays_on_one_caption(opening, closin
     phrases = english_phrases(text)
     assert phrases[0] == quoted
     assert not any(phrase.rstrip().endswith("Done.") for phrase in phrases)
+
+
+@pytest.mark.parametrize("quote", ['"', "'"])
+def test_one_role_for_every_reader(quote):
+    # A quotation that the first thought opens and the second closes is open across the
+    # sentence mark between them, as the display copy reads it.
+    text = f"She said {quote}Wait. Not yet.{quote} and left"
+    assert english_sentences(text) == [f"She said {quote}Wait. Not yet.{quote} ", "and left"]
 
 
 def test_a_quotation_longer_than_a_line_divides_at_its_sentences():

@@ -31,7 +31,7 @@ def strings(value: object) -> Iterator[str]:
 def written(code: str) -> set[str]:
     """Every character of an edition's script as the picture sets it, without line breaks."""
     texts = strings(repository.read(Edition(code).script))
-    return {char for text in texts for char in typeset(text)} - {"\n", "\t"}
+    return {char for text in texts for char in typeset(text, code)} - {"\n", "\t"}
 
 
 def mapped(font: str) -> set[str]:

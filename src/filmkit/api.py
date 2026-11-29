@@ -6,7 +6,9 @@ A film's suites import only this module and the Node test entry `TEST_ENTRY`
 names are the loaded film and its root, its editions and their places, the timeline the checks
 before narration draw a picture over, the anchors a timeline of other words takes, the caption
 typesetter, the composition staging reads, and the reproduction's read-only release record with
-the film-bound sources that differ from it. `import filmkit` and the installed package's version
+the film-bound sources that differ from it. The typesetter takes the edition's code,
+`typeset(text, code)`, and sets the marks of that edition's language. `import filmkit` and the
+installed package's version
 stay the package's identity.
 """
 

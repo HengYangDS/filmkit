@@ -337,18 +337,18 @@ def release_tags(edition: Edition, rendition: Rendition) -> list[tuple[str, str]
 
     A media type of 9 marks a movie; the 1080p film is also marked as HD video of 1080 lines.
     """
-    script = read(edition.script)
+    script, code = read(edition.script), edition.code
     release = script["release"]
     tags = [
-        ("title", typeset(script["title"])),
+        ("title", typeset(script["title"], code)),
         ("artist", AUTHOR),
         ("album_artist", AUTHOR),
         ("album", release["collection"]),
         ("genre", release["genre"]),
         ("date", str(release["year"])),
-        ("comment", typeset(release["comment"])),
-        ("description", typeset(release["description"])),
-        ("synopsis", typeset(release["synopsis"])),
+        ("comment", typeset(release["comment"], code)),
+        ("description", typeset(release["description"], code)),
+        ("synopsis", typeset(release["synopsis"], code)),
         ("copyright", f"© {release['year']} {AUTHOR}"),
         ("media_type", "9"),
     ]
@@ -370,15 +370,15 @@ def quicktime_keys(edition: Edition) -> dict[str, str]:
     Spotlight keeps a space after a comma at the start of the next keyword of a mostly Chinese
     value (`filmkit.delivery.spotlight`).
     """
-    script = read(edition.script)
+    script, code = read(edition.script), edition.code
     release = script["release"]
     return {
         "Author": AUTHOR,
-        "Title": typeset(script["title"]),
+        "Title": typeset(script["title"], code),
         "Album": release["collection"],
         "Genre": release["genre"],
-        "Description": typeset(release["description"]),
-        "Comment": typeset(release["comment"]),
+        "Description": typeset(release["description"], code),
+        "Comment": typeset(release["comment"], code),
         "Copyright": f"© {release['year']} {AUTHOR}",
         "Keywords": ",".join(release["keywords"]),
         "Year": str(release["year"]),

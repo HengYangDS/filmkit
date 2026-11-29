@@ -5,8 +5,10 @@ and the FFmetadata chapters share one derivation of the chapters from the timeli
 starts where the timeline's segments change chapter. The transcript, which the player shows too
 (`filmkit.delivery.player`), heads each chapter with its start and each scene with the start of
 its voice, as a player shows a time (`clock`), and gives each thought, an utterance group, a
-paragraph. Every title, heading and tag they write is typeset as the captions are, with
-typographic quotation marks (`filmkit.captions.timing.typeset`).
+paragraph. Every title, heading and tag they write is typeset as the captions are, in the
+quotation marks of the edition's language (`filmkit.captions.timing.typeset`), and each thought
+is cut from the copy of the whole text its segment's thoughts join into, so each straight quote
+takes the role that text gives it.
 
 The chapter metadata holds the film's title, author, comment and chapter titles with every mark
 of its format escaped (`_metadata_value`). A value that the format cannot keep, one that ends in
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from itertools import accumulate, pairwise
 from typing import TYPE_CHECKING
 
 import filmkit.languages as languages
@@ -91,29 +94,36 @@ def _chapter_segments(segments: list[dict]) -> list[list[dict]]:
     return held
 
 
-def _chapters(segments: list[dict]) -> list[_Chapter]:
-    """Each chapter of the timeline in order, from the first of its segments.
+def _starts(segments: list[dict]) -> list[float]:
+    """Each chapter's start in seconds, in order, from the first of its segments: a later chapter
+    begins once its card replaces the previous running head."""
+    return [
+        round(held[0]["start"] + (CHAPTER_CARD_SHOWN if number else 0.0), 3)
+        for number, held in enumerate(_chapter_segments(segments))
+    ]
 
-    A later chapter begins once its card replaces the previous running head.
-    """
-    chapters: list[_Chapter] = []
-    for held in _chapter_segments(segments):
-        first = held[0]
-        start = first["start"] + (CHAPTER_CARD_SHOWN if chapters else 0.0)
-        entry = {
-            "id": first["chapter"],
-            "title": typeset(first["chapter_title"]),
-            "start": round(start, 3),
-        }
-        chapters.append(_Chapter(entry, held))
-    return chapters
+
+def _chapters(segments: list[dict], code: str) -> list[_Chapter]:
+    """Each chapter of the timeline in order, with its start (`_starts`) and its first segment's
+    chapter title, typeset in the marks of the language of `code`."""
+    return [
+        _Chapter(
+            {
+                "id": held[0]["chapter"],
+                "title": typeset(held[0]["chapter_title"], code),
+                "start": start,
+            },
+            held,
+        )
+        for held, start in zip(_chapter_segments(segments), _starts(segments), strict=True)
+    ]
 
 
 def chapter_bounds(segments: list[dict], runtime: int) -> list[tuple[float, float]]:
     """Each chapter's start and end in seconds, in order, as the delivered chapter metadata states
-    them (`_chapter_metadata`): from its start (`_chapters`) to the next chapter's, the last to the
+    them (`_chapter_metadata`): from its start (`_starts`) to the next chapter's, the last to the
     film's runtime. A preview of a chapter stages the whole seconds that contain them."""
-    starts = [chapter.entry["start"] for chapter in _chapters(segments)]
+    starts = _starts(segments)
     return list(zip(starts, [*starts[1:], runtime], strict=True))
 
 
@@ -128,8 +138,17 @@ def _cue_documents(captions: list[dict]) -> tuple[str, str]:
     return "\n".join(srt), "\n".join(vtt)
 
 
-def transcript_parts(segments: list[dict]) -> list[Part]:
-    """Each chapter of the timeline's segments with its scenes, as the transcript gives them.
+def _paragraphs(groups: list[str], code: str) -> tuple[str, ...]:
+    """Each thought's display copy, without its outer spaces, cut from the copy of the whole text
+    the thoughts join into."""
+    copy = typeset("".join(groups), code)
+    ends = pairwise([0, *accumulate(map(len, groups))])
+    return tuple(copy[start:end].strip() for start, end in ends)
+
+
+def transcript_parts(segments: list[dict], code: str) -> list[Part]:
+    """Each chapter of the timeline's segments with its scenes, as the transcript gives them, in
+    the marks of the language of `code`.
 
     A chapter starts as chapters.json gives it, a scene where its voice starts, to the
     millisecond, and each of a scene's utterance groups is one paragraph.
@@ -142,14 +161,14 @@ def transcript_parts(segments: list[dict]) -> list[Part]:
             tuple(
                 Scene(
                     segment["id"],
-                    typeset(segment["title"]),
+                    typeset(segment["title"], code),
                     round(segment["voice_start"], 3),
-                    tuple(typeset(group).strip() for group in segment["utterance_groups"]),
+                    _paragraphs(segment["utterance_groups"], code),
                 )
                 for segment in chapter.segments
             ),
         )
-        for number, chapter in enumerate(_chapters(segments), 1)
+        for number, chapter in enumerate(_chapters(segments, code), 1)
     ]
 
 
@@ -159,8 +178,8 @@ def _transcript(title: str, segments: list[dict], code: str, runtime: int) -> st
     time, and a paragraph for each thought."""
     language = languages.language(code)
     byline = f"{AUTHOR} · {language.name} · {language.byline.format(minutes=runtime // 60)}"
-    transcript = f"# {typeset(title)}\n\n{byline}\n"
-    for part in transcript_parts(segments):
+    transcript = f"# {typeset(title, code)}\n\n{byline}\n"
+    for part in transcript_parts(segments, code):
         transcript += f"\n## {clock(part.start)} · {part.number:02d} {part.title}\n"
         for scene in part.sections:
             transcript += f"\n### {clock(scene.start)} · {scene.title}\n"
@@ -218,15 +237,16 @@ def require_metadata_values(titled: dict, source: str, edition: Edition) -> None
         raise CaptionError(msg)
 
 
-def _chapter_metadata(title: str, comment: str, segments: list[dict], runtime: int) -> str:
+def _chapter_metadata(timeline: dict, comment: str, runtime: int, code: str) -> str:
     """The FFmetadata of the film's tags and chapters, each by its bounds (`chapter_bounds`) in
-    milliseconds."""
+    milliseconds, typeset in the marks of the language of `code`."""
+    title, segments = typeset(timeline["title"], code), timeline["segments"]
     metadata = (
-        f";FFMETADATA1\ntitle={_metadata_value(typeset(title))}\nartist={_metadata_value(AUTHOR)}\n"
-        f"author={_metadata_value(AUTHOR)}\ncomment={_metadata_value(typeset(comment))}\n"
+        f";FFMETADATA1\ntitle={_metadata_value(title)}\nartist={_metadata_value(AUTHOR)}\n"
+        f"author={_metadata_value(AUTHOR)}\ncomment={_metadata_value(typeset(comment, code))}\n"
     )
     bounds = chapter_bounds(segments, runtime)
-    for chapter, (start, end) in zip(_chapters(segments), bounds, strict=True):
+    for chapter, (start, end) in zip(_chapters(segments, code), bounds, strict=True):
         metadata += (
             "\n[CHAPTER]\nTIMEBASE=1/1000\n"
             f"START={round(start * 1000)}\n"
@@ -248,9 +268,9 @@ def subtitle_files(timeline: dict, edition: Edition) -> None:
     srt, vtt = _cue_documents(timeline["captions"])
     edition.srt.write_text(srt)
     edition.vtt.write_text(vtt)
-    chapters = _chapters(timeline["segments"])
+    chapters = _chapters(timeline["segments"], edition.code)
     write(edition.chapters, {"chapters": [chapter.entry for chapter in chapters]})
     transcript = _transcript(timeline["title"], timeline["segments"], edition.code, runtime)
     edition.transcript.write_text(transcript)
-    metadata = _chapter_metadata(timeline["title"], edition.comment, timeline["segments"], runtime)
+    metadata = _chapter_metadata(timeline, edition.comment, runtime, edition.code)
     edition.chapter_metadata.write_text(metadata)

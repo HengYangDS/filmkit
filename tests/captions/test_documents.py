@@ -74,7 +74,7 @@ def test_chapters_land_on_their_cards_and_head_the_transcript(tmp_path, monkeypa
     assert "\n## 0:30 · 02 Two\n\n### 0:31 · Scene 03\n" in transcript
     # Display copy sets an apostrophe as a typographic right single quote.
     assert "Text 03 isn’t done." in transcript
-    assert captions_timing.typeset("Others' work isn't done") == "Others’ work isn’t done"
+    assert captions_timing.typeset("Others' work isn't done", "en") == "Others’ work isn’t done"
 
 
 def test_titles_headings_and_chapters_set_typographic_quotes(tmp_path, monkeypatch):
@@ -319,7 +319,7 @@ def test_the_transcript_parts_give_each_chapter_its_scenes_and_each_scene_its_th
             ("03", "b", "Bee", 40.0),
         )
     ]
-    parts = captions_documents.transcript_parts(segments)
+    parts = captions_documents.transcript_parts(segments, "en")
     assert [(c.number, c.title, c.start) for c in parts] == [
         (1, "Ay", 0.0),
         (2, "Bee", 40.0 + specification.CHAPTER_CARD_SHOWN),
@@ -329,6 +329,20 @@ def test_the_transcript_parts_give_each_chapter_its_scenes_and_each_scene_its_th
         [("Scene 03", 42.872)],
     ]
     assert parts[1].sections[0].paragraphs == ("One 03.", "Two 03’s.")
+
+
+@pytest.mark.parametrize(("quote", "opening", "closing"), [('"', "“", "”"), ("'", "‘", "’")])
+def test_each_thought_sets_its_quotes_as_its_whole_segment_reads_them(quote, opening, closing):
+    # One role for every reader: the second thought's straight quote closes the quotation the
+    # first thought opens, in the transcript's paragraphs as in the captions.
+    groups = [f"She said {quote}Wait. ", f"Not yet.{quote} and left"]
+    segment = {"id": "01", "chapter": "a", "chapter_title": "Ay", "title": "Scene", "start": 0.0}
+    segment |= {"voice_start": 1.0, "utterance_groups": groups}
+    parts = captions_documents.transcript_parts([segment], "en")
+    assert parts[0].sections[0].paragraphs == (
+        f"She said {opening}Wait.",
+        f"Not yet.{closing} and left",
+    )
 
 
 @pytest.mark.usefixtures("test_languages")

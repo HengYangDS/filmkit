@@ -103,9 +103,10 @@ def _settle(run: list[str], limit: int) -> list[str]:
     return wide if len(wide) == len(strict) or inside[1] < inside[0] else strict
 
 
-def phrases(text: str, limit: int, _terms: tuple[str, ...] = ()) -> list[str]:
+def phrases(text: str, limit: int, _code: str, _terms: tuple[str, ...] = ()) -> list[str]:
     """Set a passage as single caption lines that end at its punctuation. A line holds at most
-    `limit` characters, the language's caption limit; this phrasing binds no declared terms.
+    `limit` characters, the language's caption limit; this phrasing reads no quotation's roles and
+    binds no declared terms.
 
     A sentence end, semicolon, question or exclamation closes its line, and a closing
     quote or bracket after any mark stays on the line that mark ends. Between them

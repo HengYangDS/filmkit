@@ -20,18 +20,19 @@ from filmkit.film import FILM
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# Each phrasing a declaration may name: the function that phrases a text within a limit and with
-# the edition's terms, and the caption sentences no phrase may cross, where it is bounded by them.
+# Each phrasing a declaration may name: the function that phrases a text within a limit, in the
+# edition's language and with its terms, and the caption sentences no phrase may cross, where it
+# is bounded by them.
 PHRASINGS: dict[str, tuple[Callable, Callable | None]] = {
     "full-width-punctuation": (full_width_punctuation.phrases, None),
     "english-grammar": (english_grammar.phrases, english_grammar.sentences),
 }
 
 
-def _crosses_sentence(sentences: Callable, text: str, phrases: list[str], limit: int) -> bool:
-    """Whether a phrase's words cross the end of a caption sentence."""
+def _crosses_sentence(sentences: Callable, text: str, phrases: list[str], code: str) -> bool:
+    """Whether a phrase's words cross the end of a caption sentence of the language of `code`."""
     boundaries, position = [], 0
-    for sentence in sentences(text, limit):
+    for sentence in sentences(text, languages.language(code).captions.limit, code):
         boundaries.append(position + len(sentence.rstrip()))
         position += len(sentence)
     position = 0
@@ -58,14 +59,15 @@ def segment_caption_phrases(segment: dict, code: str) -> list[str]:
         raise CaptionError(msg)
     phrase, sentences = PHRASINGS[captions.phrasing]
     limit = captions.limit
-    phrases = segment.get("caption_phrases") or phrase(segment["text"], limit, caption_terms(code))
+    text = segment["text"]
+    phrases = segment.get("caption_phrases") or phrase(text, limit, code, caption_terms(code))
     if not phrases or "".join(phrases) != segment["text"]:
         msg = "Authored captions must preserve the complete exact narration"
         raise CaptionError(msg)
     if any("\n" in phrase or len(phrase) > limit for phrase in phrases):
         msg = "Authored captions require readable single-line semantic cues"
         raise CaptionError(msg)
-    if sentences is not None and _crosses_sentence(sentences, segment["text"], phrases, limit):
+    if sentences is not None and _crosses_sentence(sentences, text, phrases, code):
         msg = "Authored captions cross a caption sentence's boundary"
         raise CaptionError(msg)
     return phrases

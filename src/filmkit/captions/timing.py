@@ -18,13 +18,12 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 import filmkit.languages as languages
+import filmkit.languages.quotation as quotation
 from filmkit.captions import CaptionError
 from filmkit.captions.phrasing import segment_caption_phrases
 from filmkit.narration.spoken_units import (
     CLOSING_MARKS,
-    CLOSING_QUOTES,
     LINE_ENDS,
-    PHRASE_END_MARKS,
     SENTENCE_ENDS,
     aligned_lookup,
     thought_ends,
@@ -40,29 +39,6 @@ CAPTION_TIMING = (
 SENTENCE_END = re.compile(rf"[{re.escape(SENTENCE_ENDS)}][{re.escape(CLOSING_MARKS)}]*\s*$")
 # A cue that ends a line: at a sentence end or a semicolon, after any closing marks.
 _LINE_END = re.compile(rf"[{re.escape(LINE_ENDS)}][{re.escape(CLOSING_MARKS)}]*[ \t]*$")
-# A straight quote may open a quotation at the start of the text or after a space or an opening
-# mark, where an ellipsis or a character follows it that is no space, no mark that ends a phrase
-# and no closing mark other than a straight quote, and after a dash, where a letter, a digit, an
-# opening mark or a straight quote follows it; a single one may close one after any other
-# character than a space, where no word follows it. Two digits and an s after a single quote make
-# it a decade's apostrophe. Each class of marks is the engine's (`filmkit.languages`).
-_LEADS = languages.pattern("quotation-leads")
-_DASHES = languages.pattern("dashes")
-_CLOSERS = set(CLOSING_MARKS + CLOSING_QUOTES + languages.characters("line-closing")) - set("\"'")
-_UNOPENED = re.escape("".join(sorted(PHRASE_END_MARKS | _CLOSERS)))
-_OPENS = rf"(?=\.\.\.|\u2026|[^\s{_UNOPENED}])"
-
-
-def _opening(quote: str) -> re.Pattern[str]:
-    """A straight quote that may open a quotation."""
-    return re.compile(
-        rf"(?:^|(?<=[\s{_LEADS}])){quote}{_OPENS}|(?<=[{_DASHES}]){quote}(?=[\w{_LEADS}\"'])"
-    )
-
-
-_OPENING_QUOTE, _OPENING_SINGLE = _opening('"'), _opening("'")
-_CLOSING_SINGLE = re.compile(r"(?<=\S)'(?!\w)")
-_DECADE = re.compile(r"\d\ds\b")
 # A cue shown for less than this is brief.
 BRIEF_CUE_SECONDS = 1.0
 # A brief cue joins its neighbour only across less quiet than this.
@@ -76,30 +52,22 @@ def reading_rate(code: str) -> int | None:
     return None if rate == "none" else rate
 
 
-def typeset(text: str) -> str:
-    """Display copy: typographic quotation marks in place of straight ones.
-
-    A straight double quote is set as a left double quote where it opens a quotation and
-    as a right one elsewhere; a straight single quote as a left single quote where it opens a
-    quotation, also inside a double one, and as a right one elsewhere, where it closes a
-    quotation or is an apostrophe. Two single quotes around one character, as in rock 'n' roll,
-    are apostrophes; past them, a single quote that may open one opens it only where the next
-    single quote after it that may open or close one closes, and no decade follows it: a leading
-    elision, as in 'tis or the '90s, is an apostrophe where the next such quote opens or none
-    follows, and 'tis the students' is set as a quotation. Each mark becomes one character, so
-    every cue keeps its offsets in the copy.
+def typeset(text: str, code: str) -> str:
+    """Display copy: each straight quote set by its role, which one pairing reads over the whole
+    text (`filmkit.languages.quotation`), in the marks that the language of `code` declares: an
+    opening or a closing mark of its kind, or the apostrophe, which takes the single closing
+    mark. Each mark becomes one character, so every cue keeps its offsets in the copy.
     """
-    copy = _OPENING_QUOTE.sub("\u201c", text).replace('"', "\u201d")
-    opens = {m.start() for m in _OPENING_SINGLE.finditer(copy) if not _DECADE.match(copy, m.end())}
-    closes = {m.start() for m in _CLOSING_SINGLE.finditer(copy)} - opens
-    quotes = sorted(opens | closes)
-    paired = [(at, after) for at, after in pairwise(quotes) if at in opens and after in closes]
-    elided = {at for pair in paired if pair[1] - pair[0] <= 2 for at in pair}
-    marks = list(copy)
-    for at, after in pairwise(at for at in quotes if at not in elided):
-        if at in opens and after in closes:
-            marks[at] = "\u2018"
-    return "".join(marks).replace("'", "\u2019")
+    declared = languages.language(code).quotation
+    set_as = {
+        ('"', quotation.OPENING): declared.double[0],
+        ('"', quotation.CLOSING): declared.double[1],
+        ("'", quotation.OPENING): declared.single[0],
+        ("'", quotation.CLOSING): declared.single[1],
+        ("'", quotation.APOSTROPHE): declared.single[1],
+    }
+    roles = quotation.roles(text, code)
+    return "".join(set_as[char, roles[at]] if at in roles else char for at, char in enumerate(text))
 
 
 def shown_text(cue: dict) -> str:
@@ -180,7 +148,7 @@ def _segment_cues(
         ],
     )
     ends = thought_ends(segment["text"], segment["utterance_groups"])
-    display = typeset(segment["text"])
+    display = typeset(segment["text"], code)
     cues, spans, position, offset = [], [], 0, 0
     for phrase in segment_caption_phrases(segment, code):
         length = len(units(phrase))

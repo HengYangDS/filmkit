@@ -1,7 +1,7 @@
 """Caption cue timing: word-bound cues, their declared edges and their reading time."""
 
 import json
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from pathlib import Path
 
 import pytest
@@ -317,56 +317,66 @@ def test_only_english_cues_are_held_to_the_reading_rate():
 
 
 @pytest.mark.parametrize(
-    ("text", "display"),
+    ("code", "text", "display"),
     [
         (
+            "en",
             'An Agent hands back one sentence: "Done. All tests pass."',
             "An Agent hands back one sentence: “Done. All tests pass.”",
         ),
-        ('"Deduplicate by date" fails, ', "“Deduplicate by date” fails, "),
-        ('kept ("just in case")—"or not".', "kept (“just in case”)—“or not”."),
-        ("the reviewer's notes", "the reviewer’s notes"),
+        ("en", '"Deduplicate by date" fails, ', "“Deduplicate by date” fails, "),
+        ("en", 'kept ("just in case")—"or not".', "kept (“just in case”)—“or not”."),
+        ("en", "the reviewer's notes", "the reviewer’s notes"),
         # A single quotation opens with a left single quote, also inside a double one, and an
         # apostrophe and its close stay right single quotes (engine finding 10 of 0.34.0).
-        ("'Finish this for me' is a task.", "‘Finish this for me’ is a task."),
-        ("It reads 'the reviewer's notes'.", "It reads ‘the reviewer’s notes’."),
-        ("\"'Done,' it said.\"", "“‘Done,’ it said.”"),
-        ("('kept')—'or not'", "(‘kept’)—‘or not’"),
-        # A leading elision is an apostrophe: no quotation of two characters or more closes after
-        # it before another opens, or two digits and an s follow it; and a quote that ends on a
-        # dash closes, single or double (review findings of 29 November 2026).
-        ("'tis the season for 'notes'", "’tis the season for ‘notes’"),
-        ("'tis rock 'n' roll from the '90s", "’tis rock ’n’ roll from the ’90s"),
-        ("'I was—' he began; \"Wait—\" she said", "‘I was—’ he began; “Wait—” she said"),
-        # Where a quotation closes after it first, a leading elision opens that quotation.
-        ("'tis the students'", "‘tis the students’"),
+        ("en", "'Finish this for me' is a task.", "‘Finish this for me’ is a task."),
+        ("en", "It reads 'the reviewer's notes'.", "It reads ‘the reviewer’s notes’."),
+        ("en", "\"'Done,' it said.\"", "“‘Done,’ it said.”"),
+        ("en", "('kept')—'or not'", "(‘kept’)—‘or not’"),
+        # A leading elision that English declares, standing as a whole word, a decade and a pair
+        # around one character are apostrophes, wherever a quotation closes after them.
+        ("en", "'tis the season for 'notes'", "’tis the season for ‘notes’"),
+        ("en", "'tis rock 'n' roll from the '90s", "’tis rock ’n’ roll from the ’90s"),
+        ("en", "'em and 'emphasis'", "’em and ‘emphasis’"),
+        ("en", "'tis the students'", "’tis the students’"),
         # A quotation opens on a symbol or an ellipsis, and around a pair of elisions.
-        ('"$5 a month," it said', "“$5 a month,” it said"),
-        ('"...and so on," she said', "“...and so on,” she said"),
-        ('"…and so on," she said', "“…and so on,” she said"),
-        ("'...and so on,' she said", "‘...and so on,’ she said"),
-        ("'rock 'n' roll'", "‘rock ’n’ roll’"),
-        # A quote that ends on a dash closes before a dash too, and a quotation opens after a
-        # full-width opening mark as after a Latin bracket, each a mark of the engine's data file
-        # (findings 2 and 3 of the second review of 29 November 2026).
-        ('"I was—"—and then she stopped', "“I was—”—and then she stopped"),
-        ("'I was—'—and then", "‘I was—’—and then"),
-        ('（"你好"）', "（“你好”）"),
-        ("[\"Done\"] or {'kept'}", "[“Done”] or {‘kept’}"),
-        # After a dash a quote opens only before a letter, a digit or an opening mark, and none
-        # opens before a closing mark, a full-width one among them (finding 1 of the check of
-        # the answers, 29 November 2026).
-        ('"I was—"*', "“I was—”*"),
-        ('"Stop—"→', "“Stop—”→"),
-        ('"等等——"……他说', "“等等——”……他说"),
-        ('「"等等——"」【"等等——"】《"等等——"》', "「“等等——”」【“等等——”】《“等等——”》"),
-        ("'I was—'…and then", "‘I was—’…and then"),
-        ('（"）《"》【"】', "（”）《”》【”】"),
+        (
+            "en",
+            '"$5 a month," it said, and "...and so on," she said',
+            "“$5 a month,” it said, and “...and so on,” she said",
+        ),
+        ("en", '"…and so on," she said', "“…and so on,” she said"),
+        ("en", "'...and so on,' she said", "‘...and so on,’ she said"),
+        ("en", "'rock 'n' roll'", "‘rock ’n’ roll’"),
+        # A quote that ends on a dash closes, and one after a dash or an opening mark of either
+        # width opens, by the pairing alone.
+        (
+            "en",
+            '\'I was—\' he began, "I was—"—and then she stopped, and 「"等等——"」',
+            "‘I was—’ he began, “I was—”—and then she stopped, and 「“等等——”」",
+        ),
+        ("en", "'I was—'—and then", "‘I was—’—and then"),
+        ("en", '"Wait—"he said', "“Wait—”he said"),
+        ("en", 'the price—"$5 a month"—and more', "the price—“$5 a month”—and more"),
+        ("en", "[\"Done\"] or {'kept'}", "[“Done”] or {‘kept’}"),
+        ("en", '"I was—"*', "“I was—”*"),
+        ("en", '"Stop—"→', "“Stop—”→"),
+        ("en", "'I was—'…and then", "‘I was—’…and then"),
+        ("zh", '"快跑——"他喊道。', "“快跑——”他喊道。"),
+        ("zh", "'快跑——'他喊道。", "‘快跑——’他喊道。"),
+        ("zh", '他说："你好"。', "他说：“你好”。"),
+        ("zh", '（"你好"）', "（“你好”）"),
+        ("zh", '"等等——"……他说', "“等等——”……他说"),
+        ("zh", '「"等等——"」【"等等——"】《"等等——"》', "「“等等——”」【“等等——”】《“等等——”》"),
+        # Straight double quotes open and close in turn, so the last of an odd number opens,
+        # an inch mark after a digit among them.
+        ("en", 'It is 27" wide', "It is 27“ wide"),
+        ("zh", '（"）《"》【"】', "（“）《”》【“】"),
     ],
 )
-def test_the_display_copy_sets_typographic_quotes(text, display):
+def test_the_display_copy_sets_typographic_quotes(code, text, display):
     # Each mark becomes one character, so every cue keeps its offsets in the copy.
-    assert captions_timing.typeset(text) == display
+    assert captions_timing.typeset(text, code) == display
     assert len(display) == len(text)
 
 
@@ -409,7 +419,7 @@ def test_an_english_cue_holds_its_typeset_text():
     # The brief first phrase joins its sentence, and every cue holds the text it shows.
     assert [(cue["start"], cue["end"], cue["text"]) for cue in cues] == QUOTED_CUES
     assert all(set(cue) == {"start", "end", "text", "segment"} for cue in cues)
-    assert "".join(cue["text"] for cue in cues) == captions_timing.typeset(QUOTED)
+    assert "".join(cue["text"] for cue in cues) == captions_timing.typeset(QUOTED, "en")
     assert not any(mark in cue["text"] for cue in cues for mark in "'\"")
     # The narration and its aligned words stay as the script and the aligner wrote them.
     assert spoken["segments"][0]["text"] == QUOTED
@@ -419,15 +429,16 @@ def test_an_english_cue_holds_its_typeset_text():
 
 
 def test_typeset_narration_times_the_same_cues():
-    # A script that sets its own typographic marks gets the same cues at the same times.
-    typeset = captions_timing.typeset
+    # A script that sets its own typographic marks gets the same cues at the same times: its
+    # phrases and its aligned words are cut from the display copy of its whole text.
+    copy, at, words = captions_timing.typeset(QUOTED, "en"), 0, []
+    for word, start, end in QUOTED_WORDS:
+        at = QUOTED.index(word, at)
+        words.append((copy[at : at + len(word)], start, end))
+        at += len(word)
+    ends = pairwise([0, *accumulate(map(len, QUOTED_PHRASES))])
+    marked = one_segment(copy, [copy[start:end] for start, end in ends], words)
     written = one_segment(QUOTED, QUOTED_PHRASES, QUOTED_WORDS)
-    marked = one_segment(
-        typeset(QUOTED),
-        [typeset(phrase) for phrase in QUOTED_PHRASES],
-        [(typeset(word), start, end) for word, start, end in QUOTED_WORDS],
-    )
-    assert "".join(typeset(phrase) for phrase in QUOTED_PHRASES) == typeset(QUOTED)
     cues = captions_timing.timed_caption_cues(written, "en")
     assert cues == captions_timing.timed_caption_cues(marked, "en")
 
