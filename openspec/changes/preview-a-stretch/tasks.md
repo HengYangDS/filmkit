@@ -2,7 +2,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 1. The base
 
-- [ ] 1.1 Read again at the lane's base, the head of `read-the-space-around-a-label`, every site the design's Context cites, and count with ETHOS's pre-commit counter the effective lines of each file design decision 9 names. Done when each site stands there as cited, or the design names its moved line, and decision 9 states each file's lines at that base.
+- [x] 1.1 Read again at the lane's base, the head of `read-the-space-around-a-label`, every site the design's Context cites, and count with ETHOS's pre-commit counter the effective lines of each file design decision 9 names. Done when each site stands there as cited, or the design names its moved line, and decision 9 states each file's lines at that base.
 
 ## 2. One owner for each piece the preview shares
 
