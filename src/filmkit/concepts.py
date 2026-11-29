@@ -47,6 +47,7 @@ from pydantic import (
     model_validator,
 )
 
+import filmkit.edition_texts as edition_texts
 import filmkit.languages as languages
 import filmkit.repository as repository
 import filmkit.sources as sources
@@ -57,8 +58,6 @@ from filmkit.production import CODES, Edition
 # The folder of picture sources, and the files below it that hold words a viewer may see.
 PICTURE = "picture"
 PICTURE_SUFFIXES = (".js", ".mjs", ".html", ".json")
-# The release fields a viewer reads in a film's metadata, in the order they are checked.
-RELEASE_PROSE = ("synopsis", "comment", "description")
 # The film's entry page, one page of every edition and so one place for all of them; the elements
 # whose content a page does not show, whose end tags HTML requires; the block elements, which
 # alone end a run of text, every other element, known or not, being read as inline; and the
@@ -335,26 +334,24 @@ def places(scripts: dict[str, dict] | None = None) -> dict[str, list[Place]]:
 
 
 def edition_places(code: str, script: dict) -> list[Place]:
-    """The edition's words a viewer meets: titles, thoughts, caption terms, release and player."""
-    places = [Place(f"{code} title", script["title"])]
-    places += [
-        Place(f"{code} chapter {chapter['id']} title", chapter["title"])
-        for chapter in script["chapters"]
-    ]
-    for segment in script["segments"]:
-        places.append(Place(f"{code} {segment['id']} title", segment["title"]))
-        places += [
+    """The edition's words a viewer meets: titles, thoughts, caption terms, release and player.
+    Its texts outside the narration and the caption terms are `edition_texts`'s, each segment's
+    thoughts follow its title, and the caption terms precede the release's prose; the engine
+    renders the rest of each player page from these words and its own."""
+    thoughts = {
+        f"{segment['id']} title": [
             Place(f"{code} {segment['id']}.{index}", thought)
             for index, thought in enumerate(authored_groups(segment), 1)
         ]
-    terms = FILM.editions[code].caption_terms
-    places += [Place(f"{code} caption term {term!r}", term) for term in terms]
-    release = script.get("release", {})
-    places += [
-        Place(f"{code} release {key}", release[key]) for key in RELEASE_PROSE if key in release
-    ]
-    # The engine renders the rest of each player page from these words and its own.
-    places.append(Place(f"{code} player summary", FILM.editions[code].summary))
+        for segment in script["segments"]
+    }
+    terms = [Place(f"{code} caption term {t!r}", t) for t in FILM.editions[code].caption_terms]
+    places = []
+    for text in edition_texts.texts(script, FILM.editions[code].summary):
+        if text.keys is None or text.keys[0] == "release":
+            places, terms = places + terms, []
+        places.append(Place(f"{code} {text.name}", text.text))
+        places += thoughts.get(text.name, [])
     return places
 
 
