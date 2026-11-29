@@ -32,8 +32,9 @@ export {
 /* A run must last this long, so a passing build-up or a fade is not a defect. */
 const RUN_SECONDS = 1;
 
-/** The text-layout findings of one frame's paints, each with its measure, scene, texts, severity and offsets. */
-export function frameFindings(paints) {
+/** The text-layout findings of one frame's paints, each with its measure, scene, texts, severity and offsets; touching
+ * marks where `touching` holds, as for a film that declares no `mark` floor (frame-audit/spacing.mjs). */
+export function frameFindings(paints, { touching = true } = {}) {
   const layout = frameLayout(paints);
   return [
     ...raggedRows(layout),
@@ -41,7 +42,7 @@ export function frameFindings(paints) {
     ...crammedLines(layout),
     ...offCardCentre(layout),
     ...unevenPitch(layout),
-    ...touchingMarks(layout),
+    ...(touching ? touchingMarks(layout) : []),
     ...mixedCase(layout),
   ];
 }
@@ -60,7 +61,7 @@ export const TEXT_LAYOUT = [
 /** Joins each voiced frame's findings, sampled every `step` seconds, into runs. `frame(f)` reads the frame audit's
  * frame: its time, whether it is voiced and its paints; a frame without speech ends every run. `finish()` returns, for
  * each measure, its runs of 1 s or more, each with its scene, start, end, texts and the offsets of its worst frame. */
-export function textLayout(step) {
+export function textLayout(step, { touching = true } = {}) {
   const open = new Map(),
     runs = Object.fromEntries(TEXT_LAYOUT.map((kind) => [kind, []])),
     sampled = sampledRuns(step);
@@ -72,7 +73,7 @@ export function textLayout(step) {
   return {
     frame(f) {
       const seen = new Set();
-      for (const v of f.speaking ? frameFindings(f.paints) : []) {
+      for (const v of f.speaking ? frameFindings(f.paints, { touching }) : []) {
         const id = [v.kind, v.scene, v.detail.edge ?? "", ...v.texts].join("\u0000"),
           run = open.get(id);
         if (seen.has(id)) {

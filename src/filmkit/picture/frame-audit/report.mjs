@@ -80,6 +80,7 @@ export function frameReport({
   underfilled,
   textLayout,
   wrappedLabels,
+  labelSpacing,
   wholeTurns,
 }) {
   // The frame audit's own runs per key, each as its span to the hundredth: those longer than `seconds`, or every one.
@@ -319,6 +320,9 @@ export function frameReport({
      * was first seen and first at rest, and at rest its lines' sizes, the share of the widest line of its size that
      * each spans and the rules its lines break. filmkit.picture.gates gates each break a film does not declare. */
     wrapped_labels: wrappedLabels,
+    /* The floors of the space around a label the film declares, and each pair under its floor at rest for a second or
+     * more (frame-audit/spacing.mjs). filmkit.picture.gates gates each pair a film does not keep. */
+    label_spacing: labelSpacing,
     /* Every stroked clockwise arc through a whole turn from a start that is not a whole number of turns, which the
      * checks' browser may paint without ink, by scene and the line that drew it, with its module, its first and
      * last frame, its first start and sweep in radians, the frames that drew it and its distinct starts.

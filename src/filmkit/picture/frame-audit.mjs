@@ -14,12 +14,14 @@
  * advance widths of the film's declared faces (filmkit.picture.metrics), by which the headless canvas measures text;
  * without it the canvas estimates text metrics (headless-composition.mjs). FILMKIT_WRAPPING=<file> names the film's
  * rules for wrapped labels (filmkit.picture.gates); without it the defaults of frame-audit/typography/breaks.mjs
- * judge them. geometry-check.mjs measures real geometry. */
+ * judge them. FILMKIT_SPACING=<file> names the floors of the space around a label that the film declares
+ * (frame-audit/spacing.mjs); without it no space is read. geometry-check.mjs measures real geometry. */
 import { parseArgs } from "node:util";
 
 import { compositionMeasures } from "./frame-audit/composition.mjs";
 import { inHead, spanOf, VISIBLE } from "./frame-audit/marks.mjs";
 import { frameReport, writeRequestedFiles } from "./frame-audit/report.mjs";
+import { labelSpacing, readSpacing } from "./frame-audit/spacing.mjs";
 import { readWrapping, textLayout, wrapLayout } from "./frame-audit/typography/index.mjs";
 import { openComposition, readTextMetrics, readTimeline } from "./headless-composition.mjs";
 import { analysis } from "./rules/frame.mjs";
@@ -162,6 +164,7 @@ function onPaint(paint) {
       dashed: paint.dashed,
       subs: paint.subs,
       scene: paint.scene,
+      group: paint.group,
     });
   else if (paint.kind === "fill" && points.length)
     paints.graphics.push({
@@ -170,7 +173,9 @@ function onPaint(paint) {
       alpha: paint.alpha,
       color: paint.color,
       box: spanOf(points),
+      subs: paint.subs,
       scene: paint.scene,
+      group: paint.group,
     });
 }
 const layoutScene = (t) => timeline.segments.findLast((v) => v.start <= t)?.id;
@@ -208,12 +213,15 @@ function renderedFrame(t) {
   const beforeNext = following && following.chapter === seg.chapter && t > seg.voice_end;
   // Words are read; marks such as "?", "≠" or a bare value are seen, so only text with letters counts.
   const labels = layout.texts.filter((v) => v.scene && v.role === "label" && /\p{L}/u.test(v.text));
-  // fillText order matches registration order, so each label knows what was painted before it, and each text's paint
-  // carries the whole text, set and role its name is registered with.
+  // fillText order matches registration order, so each label knows what was painted before it and carries its face
+  // on the screen and the group its paint declares, and each text's paint carries the whole text, set and role its
+  // name is registered with.
   layout.texts.forEach((v, i) => {
     v.seq = paints.texts[i];
     const paint = paints.all[v.seq - 1];
-    if (paint) Object.assign(paint, { whole: v.whole ?? v.text, set: v.set ?? null, role: v.role });
+    if (!paint) return;
+    Object.assign(paint, { whole: v.whole ?? v.text, set: v.set ?? null, role: v.role });
+    Object.assign(v, { shown: paint.size * paint.scale, group: paint.group });
   });
   const sceneGraphics = paints.graphics.filter((g) => g.scene);
   return {
@@ -362,9 +370,12 @@ function faintClutter(f) {
 }
 /* The label and shape rules of the real-browser check: labels apart, inside the safe area and clear of shapes, and
  * shapes inside the action-safe area, each kept with the first frame and the evidence it was seen with. */
+/* The frame rule's findings; the frame keeps its collisions for the space reading. */
 function labelsAndShapes(f) {
-  const t = +f.t.toFixed(2);
-  for (const v of inspectFrame(f.layout.texts, f.graphics)) {
+  const t = +f.t.toFixed(2),
+    found = inspectFrame(f.layout.texts, f.graphics);
+  f.collisions = found.filter((v) => v.kind.endsWith("_collision"));
+  for (const v of found) {
     if (v.kind === "outside_safe_area") {
       const key = `${v.scene}:${v.text}`;
       if (!outside.has(key)) outside.set(key, { t, bounds: v.bounds.map(Math.round) });
@@ -387,9 +398,13 @@ function labelsAndShapes(f) {
 }
 
 const composition = compositionMeasures({ film, step, thoughts });
+/* The space around each label at rest, by the floors the film declares; a declared `mark` floor judges the space a
+ * name keeps from a mark, which touching marks judge for a film that declares none. */
+const floors = readSpacing(),
+  spacing = labelSpacing(levelOf, contrast, floors, step);
 /* How the settled text of each voiced frame lines up: rows, columns, leading, cards, pitch and clearance; and where
  * every frame's wrapped labels break their lines. */
-const typography = textLayout(step),
+const typography = textLayout(step, { touching: !floors.mark }),
   wrapping = wrapLayout(readWrapping());
 /* What each frame is measured for; the trace, the marks and the bounds only when their file is asked for. */
 const measures = [
@@ -413,6 +428,7 @@ const measures = [
   faintClutter,
   ...(process.env.BOUNDS ? [composition.paintedExtent] : []),
   labelsAndShapes,
+  (f) => spacing.frame(f, f.collisions),
   typography.frame,
   wrapping.frame,
 ];
@@ -497,6 +513,7 @@ const report = frameReport({
   underfilled: composition.underfilled,
   textLayout: typography.finish(),
   wrappedLabels: wrapping.finish(),
+  labelSpacing: spacing.finish(),
   wholeTurns: [...wholeTurns.values()],
 });
 writeRequestedFiles({
