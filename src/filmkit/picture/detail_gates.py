@@ -7,7 +7,8 @@ thoughts or whose tip races, and the names of a rail on two baselines that stand
 the line its report states. The frame audit adds the runs in which the picture stands far off
 centre (`off_centre_far`, rules/balance.mjs). Each is gated by its kind and scene unless one of
 the edition's `[[picture.detail.exceptions]]` names it, which records it with the exception's
-reason; an exception of the edition that matches no finding is gated as stale.
+reason; an exception of the edition that matches no finding is gated as stale, or over a
+preview's stretch recorded as unmatched (`left_over`).
 
 A text outside scenes that moves over the pace line and under the pace at which a mark races is
 refused only over the pace limit the film declares, as a scene's glides and flows are
@@ -29,6 +30,16 @@ NO_DRAWS = (
     "detail strokes: the composition publishes no `draws`, so no stroke is judged in a quiet or"
     " by its tip's pace"
 )
+
+
+def left_over(exceptions: list[str], reason: str, whole: bool) -> tuple[list[str], list[str]]:
+    """The gated and the recorded lines of the declared exceptions, each as named, that matched
+    nothing, `reason` saying what with `{}` for where: over the whole edition each is stale and
+    gated; over a preview's stretch each is unmatched and recorded, since a frame outside the
+    stretch may hold its finding. The wrapping, motion, detail and spacing gates word them so."""
+    if whole:
+        return [f"{e} is stale: {reason.format('edition')}" for e in exceptions], []
+    return [], [f"{e} is unmatched: {reason.format('stretch')}" for e in exceptions]
 
 
 def drawn(row: dict) -> str:
@@ -99,7 +110,12 @@ def rows(detail: dict, frame: dict) -> Iterator[tuple[str, str, tuple[str, ...],
 
 
 def detail_findings(
-    detail: dict, frame: dict, policy: Detail, pace_limit: float | None, code: str
+    detail: dict,
+    frame: dict,
+    policy: Detail,
+    pace_limit: float | None,
+    code: str,
+    whole: bool = True,
 ) -> tuple[list[str], list[str]]:
     """The gated and the recorded findings of an edition's detail audit and far runs.
 
@@ -107,7 +123,8 @@ def detail_findings(
     where it gives a source, one of the finding's sources, which records it with the exception's
     reason. A text outside scenes under the pace at which a mark races is gated only over the
     film's `pace_limit`, and recorded otherwise. An exception of the edition that matches no
-    finding is gated as stale.
+    finding is gated as stale, or recorded as unmatched where the frames are not `whole`
+    (`left_over`).
     """
     exceptions = [e for e in policy.exceptions if e.edition == code]
     matched, gated, recorded = set(), [], []
@@ -135,12 +152,14 @@ def detail_findings(
                 )
         else:
             gated.append(named)
-    gated += [
-        f"detail exception {e.kind} {e.scene}{f' {e.source}' if e.source else ''} is stale: no"
-        " finding of the edition matches it"
+    unmatched = [
+        f"detail exception {e.kind} {e.scene}{f' {e.source}' if e.source else ''}"
         for e in exceptions
         if e not in matched
     ]
+    stale, left = left_over(unmatched, "no finding of the {} matches it", whole)
+    gated += stale
+    recorded += left
     if not detail["draws_published"]:
         recorded.append(NO_DRAWS)
     return gated, recorded

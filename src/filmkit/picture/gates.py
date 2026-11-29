@@ -48,8 +48,10 @@ the record binds the stage by its record's SHA-256, so that a render refuses a s
 after the check.
 `render-picture` reads the record before it starts the renderer
 (`filmkit.picture.rendering.require_passing_gates`). `check_picture` calls `audited`, which sets
-up and runs the audits, and `audit_findings`, which judges their reports; the preview of a stretch
-builds on both (design decision 10 of read-the-space-around-a-label).
+up and runs the audits, and `audit_findings`, which judges their reports. A preview
+(`filmkit.picture.preview`) calls both with a stretch's bounds and its own uncaptioned stage: the
+audits run one after another over the stretch, and an exception that no finding of a part of the
+edition matches is recorded as unmatched.
 
 Run by `filmkit build check-picture:<code>`.
 """
@@ -71,7 +73,7 @@ from filmkit.film import FILM
 from filmkit.graph import target
 from filmkit.narration import anchors
 from filmkit.picture import anchor_reads, metrics, renderer, rendering, sync_audit, text_trace
-from filmkit.picture.detail_gates import detail_findings
+from filmkit.picture.detail_gates import detail_findings, left_over
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, PictureError, face_bindings
 from filmkit.picture.spacing_gates import spacing_findings, spacing_rules
 from filmkit.production import STAGE_RECORD
@@ -200,23 +202,34 @@ def gated_findings(frame: dict, sync: dict, motion: dict) -> list[str]:
     return findings
 
 
-def mass_findings(mass: dict) -> list[str]:
+def mass_findings(mass: dict, start: float = 0) -> list[str]:
     """The mass audit's gated findings, one for each run of a scene's mass off x 960.
 
     A run is one of 1.5 s or more beyond 90 px, named by its scene, span and largest signed offset.
+    The audit names a run in its stage's seconds; a stage that starts `start` seconds into the
+    timeline, a preview's, has each run named in the timeline's.
     """
     return [
-        f"mass off_centre_mass {scene}: {run}"
+        f"mass off_centre_mass {scene}: {in_timeline(run, start)}"
         for scene, runs in sorted(mass["off_centre_mass"].items())
         for run in runs
     ]
 
 
+def in_timeline(run: str, start: float) -> str:
+    """A mass run, "<from>-<to> <offset> px" in its stage's seconds, in the timeline's."""
+    if not start:
+        return run
+    span, offset = run.split(" ", 1)
+    first, last = (float(second) + start for second in span.split("-"))
+    return f"{first:.2f}-{last:.2f} {offset}"
+
+
 def text_findings(texts: dict) -> list[str]:
     """The text measures' gated findings: an opening that does not show the declared title for
-    `TITLE_SECONDS`, and each text at rest below 4.5:1."""
+    `TITLE_SECONDS`, where they judge the opening, and each text at rest below 4.5:1."""
     title, found = texts["opening_title"], []
-    if title["shown_seconds"] < TITLE_SECONDS:
+    if title is not None and title["shown_seconds"] < TITLE_SECONDS:
         missing = ", ".join(title["missing_words"])
         shown = (
             f"text title {title['title']!r} shown {title['shown_seconds']:.2f} s before the first"
@@ -269,13 +282,16 @@ def wrapping_rules(wrapping: Wrapping, code: str) -> dict:
     }
 
 
-def wrapping_findings(frame: dict, wrapping: Wrapping, code: str) -> tuple[list[str], list[str]]:
+def wrapping_findings(
+    frame: dict, wrapping: Wrapping, code: str, whole: bool = True
+) -> tuple[list[str], list[str]]:
     """The gated and the recorded findings of an edition's wrapped labels.
 
     Each label at rest that breaks a rule is gated, by its scene, its lines, when it first
     stands at rest and each rule it breaks, unless one of the edition's exceptions names its
     lines, which records it with the exception's reason. An exception of the edition whose lines
-    no frame paints is gated as stale.
+    no frame paints is gated as stale, or recorded as unmatched where the frames are not `whole`
+    (`left_over`).
     """
     declared = {e.lines: e.reason for e in wrapping.exceptions if e.edition == code}
     painted, gated, recorded = set(), [], []
@@ -293,12 +309,13 @@ def wrapping_findings(frame: dict, wrapping: Wrapping, code: str) -> tuple[list[
                 recorded.append(f"{named}; declared: {declared[lines]}")
             else:
                 gated.append(named)
-    gated += [
-        f"frame wrapping exception {shown_lines(lines)} is stale: no frame of the edition paints it"
+    unmatched = [
+        f"frame wrapping exception {shown_lines(lines)}"
         for lines in declared
         if lines not in painted
     ]
-    return gated, recorded
+    stale, left = left_over(unmatched, "no frame of the {} paints it", whole)
+    return gated + stale, recorded + left
 
 
 # The measure each kind of motion finding is gated as, and what it does, as a finding states it.
@@ -398,14 +415,16 @@ def motion_finding(finding: dict) -> str:
     return f"{measure} {finding['scene']} {span}: {marks} {words}, drawn at {drawn}"
 
 
-def motion_findings(motion: dict, policy: Motion, code: str) -> tuple[list[str], list[str]]:
+def motion_findings(
+    motion: dict, policy: Motion, code: str, whole: bool = True
+) -> tuple[list[str], list[str]]:
     """The gated and the recorded motion findings of an edition.
 
     Each finding is gated unless one of the edition's exceptions names its scene, its kind and
     its line or module, which records it with the exception's reason. A stretch over the pace
     line is gated only when the film declares a pace limit and the stretch's peak exceeds it;
     otherwise it is recorded. An exception of the edition that matches no finding is gated as
-    stale.
+    stale, or recorded as unmatched where the frames are not `whole` (`left_over`).
     """
     exceptions = [e for e in policy.exceptions if e.edition == code]
     matched, gated, recorded = set(), [], []
@@ -436,13 +455,11 @@ def motion_findings(motion: dict, policy: Motion, code: str) -> tuple[list[str],
         else:
             matched.add(kept)
             recorded.append(f"{named}; declared: {kept.reason}")
-    gated += [
-        f"motion exception {e.kind} {e.scene} {e.source} is stale: no finding of the edition"
-        " matches it"
-        for e in exceptions
-        if e not in matched
+    unmatched = [
+        f"motion exception {e.kind} {e.scene} {e.source}" for e in exceptions if e not in matched
     ]
-    return gated, recorded
+    stale, left = left_over(unmatched, "no finding of the {} matches it", whole)
+    return gated + stale, recorded + left
 
 
 def bound_inputs(edition: Edition) -> dict[str, Path]:
@@ -515,13 +532,17 @@ def refused(report: Path) -> list[str]:
     return [reason] if isinstance(reason, str) else []
 
 
-def audited(edition: Edition, work: Path, uncaptioned: Path) -> None:
+def audited(
+    edition: Edition, work: Path, uncaptioned: Path, stretch: tuple[int, int] | None = None
+) -> None:
     """Run the frame, motion and detail audits over the edition's timeline and the mass audit
     over the uncaptioned stage `uncaptioned`, each in a process of its own (`run_audits`), their
     reports and the frame audit's traces written below `work` (`AUDIT_FILES`), with the film's
-    rules for wrapped labels and its spacing floors, which the frame audit reads. Where an audit
-    fails, the refusal names beside its error each anchor the composition read and the timeline
-    does not mark."""
+    rules for wrapped labels and its spacing floors, which the frame audit reads. Over a
+    preview's `stretch`, from its start to its end in seconds, the frame, motion and detail
+    audits run over it (`--from`, `--to`) and the four run one after another, so that the
+    preview's audits stay light. Where an audit fails, the refusal names beside its error each
+    anchor the composition read and the timeline does not mark."""
     work.mkdir(parents=True, exist_ok=True)
     at = {name: work / file for name, file in AUDIT_FILES.items()}
     timeline = str(edition.timeline)
@@ -532,20 +553,24 @@ def audited(edition: Edition, work: Path, uncaptioned: Path) -> None:
     traces = {key: str(at[name]) for key, name in TRACES.items()}
     rules = {WRAPPING_VARIABLE: str(at["wrapping"]), SPACING_VARIABLE: str(at["spacing"])}
     frame_faces = {**traces, **rules, **faces}
-    motion = [timeline, str(MOTION_FPS), "--out", str(at["motion"])]
-    detail = [timeline, "--out", str(at["detail"])]
+    bounds = [] if stretch is None else ["--from", str(stretch[0]), "--to", str(stretch[1])]
+    motion = [timeline, str(MOTION_FPS), *bounds, "--out", str(at["motion"])]
+    detail = [timeline, *bounds, "--out", str(at["detail"])]
     mass = [str(uncaptioned), "--text-renderer", renderer.TEXT_RENDERER]
     # The frame, motion and detail audits read the composition and the timeline, the mass audit
     # the uncaptioned stage, and each writes files of its own.
+    audits = [
+        ("frame-audit", [timeline, f"{FRAME_STEP:.7f}", *bounds], at["frame"], frame_faces),
+        ("motion-audit", motion, at["motion_summary"], faces),
+        ("detail-audit", detail, at["detail_summary"], faces),
+        ("mass-audit", mass, at["mass"], None),
+    ]
     try:
-        run_audits(
-            [
-                ("frame-audit", [timeline, f"{FRAME_STEP:.7f}"], at["frame"], frame_faces),
-                ("motion-audit", motion, at["motion_summary"], faces),
-                ("detail-audit", detail, at["detail_summary"], faces),
-                ("mass-audit", mass, at["mass"], None),
-            ]
-        )
+        if stretch is None:
+            run_audits(audits)
+        else:
+            for audit in audits:
+                run_audit(*audit)
     except PictureError as error:
         unread = anchor_reads.unmarked(anchor_reads.recorded(at["anchors"]), edition.code)
         if unread:
@@ -563,12 +588,17 @@ class Judgement(NamedTuple):
     frames_checked: int
 
 
-def audit_findings(edition: Edition, work: Path) -> Judgement:
+def audit_findings(
+    edition: Edition, work: Path, stretch: tuple[int, int] | None = None
+) -> Judgement:
     """Judge what `audited` wrote below `work`: draw the whole turns in the checks' browser where
     the frame audit lists any, make the sync report and the text measures from its traces, and
     gate or record every finding of the frame, sync, motion, detail and mass audits, the whole
     turns, the text measures, the wrapped labels and the label spacing, and each anchor read and
-    not marked."""
+    not marked. Over a preview's `stretch` the sync report and the text measures judge the
+    stretch, the mass runs are named from its start, at which the preview stages it, and an
+    exception that no finding matches is recorded as unmatched unless the stretch is the whole
+    timeline."""
     at = {name: work / file for name, file in AUDIT_FILES.items()}
     if not at["anchors"].is_file():
         msg = "The frame audit wrote no record of what the picture read of its anchors"
@@ -579,16 +609,19 @@ def audit_findings(edition: Edition, work: Path) -> Judgement:
     draws = repository.read(at["turns"])["draws"]
     if draws:
         run_audit("whole-turns", [str(at["turns"])], at["whole_turns"])
-    timeline_data = repository.read(edition.timeline)
-    sync = sync_audit.full_report(timeline_data, at["trace"], at["marks"], FRAME_STEP, edition.code)
+    timeline_data, code = repository.read(edition.timeline), edition.code
+    whole = stretch is None or tuple(stretch) == (0, timeline_data.get("duration"))
+    sync = sync_audit.full_report(
+        timeline_data, at["trace"], at["marks"], FRAME_STEP, code, stretch
+    )
     repository.write(at["sync"], sync)
     lines = sync_audit.read_trace(at["texts_trace"])
-    texts = text_trace.report(repository.read(edition.timeline), lines, FRAME_STEP)
+    texts = text_trace.report(repository.read(edition.timeline), lines, FRAME_STEP, stretch)
     repository.write(at["texts"], texts)
     frame, motion = repository.read(at["frame"]), repository.read(at["motion"])
-    wrapped, declared = wrapping_findings(frame, FILM.picture.wrapping, edition.code)
-    spaced, spared = spacing_findings(frame, FILM.picture.spacing, edition.code)
-    moved, kept = motion_findings(motion, FILM.picture.motion, edition.code)
+    wrapped, declared = wrapping_findings(frame, FILM.picture.wrapping, code, whole)
+    spaced, spared = spacing_findings(frame, FILM.picture.spacing, code, whole)
+    moved, kept = motion_findings(motion, FILM.picture.motion, code, whole)
     painted = repository.read(at["whole_turns"]) if draws else None
     turned, painting = turn_findings(draws, painted) if draws else ([], [])
     detailed, noted = detail_findings(
@@ -596,10 +629,12 @@ def audit_findings(edition: Edition, work: Path) -> Judgement:
         frame,
         FILM.picture.detail,
         FILM.picture.motion.pace_limit,
-        edition.code,
+        code,
+        whole,
     )
+    start = stretch[0] if stretch is not None else 0
     gated = gated_findings(frame, sync, motion) + turned + text_findings(texts)
-    gated += wrapped + spaced + moved + detailed + mass_findings(repository.read(at["mass"]))
+    gated += wrapped + spaced + moved + detailed + mass_findings(repository.read(at["mass"]), start)
     gated += unread
     recorded = recorded_findings(sync) + painting + declared + spared + kept + noted
     names = ["frame", "sync", "texts", "motion", "detail", "mass"] + (

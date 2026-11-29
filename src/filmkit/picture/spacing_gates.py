@@ -4,13 +4,16 @@ The frame audit reads the floors from the file `FILMKIT_SPACING` names (`spacing
 reports in `label_spacing` each pair it found under its floor (`picture/frame-audit/spacing.mjs`).
 Each pair is gated by its kind, scene, wholes and tightest measure unless an exception of its
 edition names it, which records it with the exception's reason; an exception of the edition that
-no pair matches is gated as stale (`spacing_findings`).
+no pair matches is gated as stale, or over a preview's stretch recorded as unmatched
+(`spacing_findings`).
 """
 
 from __future__ import annotations
 
 import json
 from typing import TYPE_CHECKING
+
+from filmkit.picture.detail_gates import left_over
 
 if TYPE_CHECKING:
     from filmkit.film import Spacing
@@ -36,14 +39,16 @@ def measured(pair: dict, floor: float) -> str:
     return f"{pair['px']:g} px, {pair['em']:g} em under {floor:g}"
 
 
-def spacing_findings(frame: dict, spacing: Spacing, code: str) -> tuple[list[str], list[str]]:
+def spacing_findings(
+    frame: dict, spacing: Spacing, code: str, whole: bool = True
+) -> tuple[list[str], list[str]]:
     """The gated and the recorded findings of an edition's label spacing.
 
     Each pair the frame audit reports is gated by its kind, scene, wholes, the mark it stands
     against for a mark, its measure, the floor the audit read and when it first stands at rest,
     unless one of the edition's exceptions names it by its scene, kind and wholes, which records
     it with the exception's reason. An exception of the edition that no pair matches is gated as
-    stale.
+    stale, or recorded as unmatched where the frames are not `whole` (`left_over`).
     """
     declared = {
         (e.scene, e.kind, e.texts): e.reason for e in spacing.exceptions if e.edition == code
@@ -62,10 +67,10 @@ def spacing_findings(frame: dict, spacing: Spacing, code: str) -> tuple[list[str
             recorded.append(f"{finding}; declared: {declared[key]}")
         else:
             gated.append(finding)
-    gated += [
-        f"frame label spacing exception {named(kind, scene, texts)} is stale: no pair of the"
-        " edition matches it"
+    unmatched = [
+        f"frame label spacing exception {named(kind, scene, texts)}"
         for scene, kind, texts in declared
         if (scene, kind, texts) not in matched
     ]
-    return gated, recorded
+    stale, left = left_over(unmatched, "no pair of the {} matches it", whole)
+    return gated + stale, recorded + left
