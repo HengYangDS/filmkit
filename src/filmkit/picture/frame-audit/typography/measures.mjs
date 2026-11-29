@@ -61,8 +61,9 @@ const PITCH_MARK = 16,
 /* touching_marks: a name keeps 3 px clear of any mark. */
 const TOUCH = 3;
 
-/* The distance from a segment to a box, 0 when it enters the box. */
-function segmentToBox([ax, ay], [bx, by], box) {
+/** The distance from a segment to a box, 0 when it enters the box: the one measure of a path's distance to a box,
+ * which the space reading (frame-audit/spacing.mjs) shares. */
+export function segmentToBox([ax, ay], [bx, by], box) {
   const [x0, y0, x1, y1] = box;
   if (enters([ax, ay], [bx, by], box)) return 0;
   const pointToBox = (x, y) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
