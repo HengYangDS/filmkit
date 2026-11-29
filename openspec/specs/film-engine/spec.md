@@ -508,7 +508,7 @@ Every verb SHALL exit 0 where it did what it was asked; 1 where the film or a ga
 
 #### Scenario: A declaration the loader refuses
 
-- **WHEN** a film still holds `content/release.json`, which the loader refuses, and `filmkit plan`, `filmkit build check`, `filmkit verify` or `filmkit check` runs
+- **WHEN** a film still holds `content/voice-performance.json`, which the loader refuses, and `filmkit plan`, `filmkit build check`, `filmkit verify` or `filmkit check` runs
 - **THEN** it exits 1 with the loader's problems in one line, `check` after printing each finding as its read-only mode does, and no record is written
 
 #### Scenario: An exception

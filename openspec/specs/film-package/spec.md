@@ -472,7 +472,7 @@ Before it reads a player or changes anything, and in a dry run too, the delivery
 
 #### Scenario: A tracked manifest that is none
 
-- **WHEN** `release.json` exists and cannot be read as a release manifest
+- **WHEN** `content/release.json` exists and cannot be read as a release manifest
 - **THEN** the command refuses in one line that names the file, and no file changes
 
 #### Scenario: A dry run
@@ -588,7 +588,7 @@ The command SHALL take as a declared source a file below the film's root that is
 
 #### Scenario: The record itself
 
-- **WHEN** `[release] sources` names `release.json`, with or without a manifest to replace
+- **WHEN** `[release] sources` names `content/release.json`, with or without a manifest to replace
 - **THEN** the command refuses in one line that says it is the release record itself, and no file changes
 
 #### Scenario: A path below the generated folder
@@ -658,15 +658,6 @@ Recording a release SHALL run `filmkit verify` before it stages an asset or writ
 - **WHEN** the release is recorded after both editions' `package-metadata` replaced the entry page
 - **THEN** recording proceeds as it does today
 
-### Requirement: The release record stands at the film's root
-
-The release record SHALL stand at `release.json` in the film's root, beside `VERSION`. The loader SHALL refuse a film that holds `content/release.json`, naming the move, with every other refusal of the load.
-
-#### Scenario: A record at its former place
-
-- **WHEN** a film holds `content/release.json` and its declaration names a missing cover
-- **THEN** the engine refuses the load naming both, the first as "move it to release.json"
-
 ### Requirement: Encoded streams are compared within one encoder version, and before encoding across versions
 
 The release record SHALL state each film's FFmpeg version and each drawn UHD picture's drawn-frame digest. `filmkit verify --release` SHALL compare encoded audio and pictures only under the recorded version; under another, the audio through the soundtrack's bytes and each drawn picture through its digest, naming both versions. A derived picture, and any picture of a record without a version, SHALL be compared by decoded frames against the floor.
@@ -695,3 +686,17 @@ The release record SHALL state each film's FFmpeg version and each drawn UHD pic
 
 - **WHEN** an edition's uncaptioned picture was derived from its captioned one and the film is rebuilt under another FFmpeg
 - **THEN** its uncaptioned films are compared by decoded frames against their floors, and its captioned films through the drawn-frame digest
+
+### Requirement: The release record stands beside the film's declaration
+
+The release record SHALL stand at `content/release.json`, beside the film's declaration, below a folder of the film whose name begins with no dot. The loader SHALL read a film that holds it as it reads any other film.
+
+#### Scenario: The record's place
+
+- **WHEN** `filmkit release` records a reviewed, delivered build
+- **THEN** the record stands at `content/release.json`, and the film's root holds no `release.json`
+
+#### Scenario: A film that holds its record
+
+- **WHEN** a film holds `content/release.json` and every source its declaration names
+- **THEN** the film loads, and the loader names no problem
