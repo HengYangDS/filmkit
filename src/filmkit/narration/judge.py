@@ -93,9 +93,9 @@ def judged(code: str, records: list[dict], bench, held) -> dict:
         "bound": bound(code),
         "aligner": bench.aligner["identity"],
         "clarity": {
-            "floor_db": held.floor,
-            "thought_line_db": held.line,
-            "kept": sorted(held.kept),
+            "floor_db": held.lines.floor,
+            "thought_line_db": held.lines.line,
+            "kept": sorted(held.lines.kept),
         },
         "unit_limit": judgment.UNIT_LIMIT,
         **({"pronunciations": bench.pronounced} if bench.pronounced else {}),

@@ -171,17 +171,18 @@ def judged(monkeypatch):
     """Judge a take of 26.1 under an 18.0 dB floor and thought line, with the records given."""
     reading = {}
 
-    def take_clarity(_path, floor, thought_floor):
+    def take_clarity(_path, lines):
         value = reading["value"]
-        below = None if thought_floor is None else value < thought_floor
-        return None if floor is None else {"cpp_db": value, "below_floor": below}
+        below = None if lines.marked is None else value < lines.marked
+        return None if lines.floor is None else {"cpp_db": value, "below_floor": below}
 
     monkeypatch.setattr(narration_judgment, "take_clarity", take_clarity)
 
     def judge(take: dict, *records: film.Heard) -> dict:
         reading["value"] = take.pop("_clarity")
         floor = None if reading["value"] is None else 18.0
-        held = narration_judgment.Held({}, floor, floor, frozenset(), records)
+        lines = narration_judgment.clarity.ThoughtLines(floor, floor, frozenset())
+        held = narration_judgment.Held({}, lines, records)
         return narration_judgment.judge(take, "26", 1, held)
 
     return judge
@@ -273,7 +274,7 @@ def clear_of(monkeypatch, values: dict, *records: film.Heard) -> None:
     declared = film.FILM.model_copy(update={"review": review, "narration": narration})
     monkeypatch.setattr(narration_judgment, "FILM", declared)
 
-    def take_clarity(path, _floor, _thought_floor):
+    def take_clarity(path, _lines):
         value = values[path.name.split("-")[0]]
         return {"cpp_db": value, "below_floor": value < 18.0}
 

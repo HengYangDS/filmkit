@@ -133,7 +133,6 @@ GATE_NOT_ASKED = "not asked: no alignment of the receipt's recordings stands bes
 NOT_OPENING = "not judged: the thought does not open its recording"
 NO_FLOOR = "not judged: the film declares no clarity floor for the edition"
 NO_FRAMES = "not judged: the take keeps no frame to measure"
-# What is said of thoughts under the floor in a film without a thought line.
 NO_THOUGHT_LINE = clarity.NO_THOUGHT_LINE
 
 
@@ -173,15 +172,14 @@ class Bench:
 class Held:
     """What a film holds a take to beyond its measures.
 
-    The releases its pause contract declares by thought join, the edition's clarity floor, the
-    line no kept thought may read under, the thoughts the film keeps between the two, and the
-    owner's hearings of the edition's takes (`filmkit.narration.hearings`).
+    The releases its pause contract declares by thought join, the edition's lines for a single
+    thought as `clarity.thought_lines` reads them (its floor, the line no kept thought may read
+    under and the thoughts the film keeps between the two), and the owner's hearings of the
+    edition's takes (`filmkit.narration.hearings`).
     """
 
     releases: dict
-    floor: float | None = None
-    line: float | None = None
-    kept: frozenset = frozenset()
+    lines: clarity.ThoughtLines = clarity.ThoughtLines(None, None, frozenset())
     heard: tuple = ()
 
 
@@ -248,7 +246,7 @@ def held(code: str, script: dict, film=None) -> Held:
     )
     film = film or FILM
     heard = tuple(record for record in film.narration.heard if record.edition == code)
-    return Held(releases, *clarity.thought_lines(code, film=film), heard)
+    return Held(releases, clarity.thought_lines(code, film=film), heard)
 
 
 def require_terms(code: str, records: list[dict], film=None) -> None:
@@ -463,26 +461,26 @@ def run_on_judged(
     }
 
 
-def take_clarity(path: Path, floor: float | None, thought_floor: float | None) -> dict | None:
+def take_clarity(path: Path, lines: clarity.ThoughtLines) -> dict | None:
     """A take's clarity over the 16 grids of a thought, or None where the film has no floor:
-    measured wherever the film declares a floor, and marked only against `thought_floor`, the
-    floor where the film declares a line for a single thought and None elsewhere."""
-    if floor is None:
+    measured wherever the film declares a floor for the edition, and marked against the floor a
+    thought is marked against (`clarity.ThoughtLines.marked`)."""
+    if lines.floor is None:
         return None
     samples = np.asarray(clarity.decode(path), dtype=np.float64)
     level = clarity.threshold(samples)
     grids = [clarity.kept_frames(samples, level, phase) for phase in clarity.PHASES]
-    return clarity.phased([clarity.within(frames) for frames in grids], thought_floor)
+    return clarity.phased([clarity.within(frames) for frames in grids], lines.marked)
 
 
 def clarity_line(voice: dict | None, thought: str, held: Held) -> dict:
     """The clarity line of one thought's take: judged only where the film declares a line."""
+    lines = held.lines
     if voice is None:
         return {"passes": None, "why": NO_FLOOR}
-    if held.line is None:
-        return {"passes": None, "why": NO_THOUGHT_LINE, "floor_db": held.floor}
-    lines = clarity.ThoughtLines(held.floor, held.line, held.kept)
-    said = {"line_db": clarity.held_to(thought, lines), "floor_db": held.floor}
+    if lines.line is None:
+        return {"passes": None, "why": NO_THOUGHT_LINE, "floor_db": lines.floor}
+    said = {"line_db": clarity.held_to(thought, lines), "floor_db": lines.floor}
     if voice["cpp_db"] is None:
         return {"passes": None, "why": NO_FRAMES, **said}
     return {"passes": not clarity.under_its_line(voice["cpp_db"], thought, lines), **said}
@@ -490,8 +488,7 @@ def clarity_line(voice: dict | None, thought: str, held: Held) -> dict:
 
 def judge(take: dict, segment: str, index: int, held: Held) -> dict:
     """A measured take with its clarity, its verdict on every line and the lines it fails."""
-    thought_floor = None if held.line is None else held.floor
-    voice = take_clarity(repository.ROOT / take["path"], held.floor, thought_floor)
+    voice = take_clarity(repository.ROOT / take["path"], held.lines)
     # A run-on take that found no quiet to be cut in holds the next words: no release keeps it.
     released = index in held.releases.get(segment, {}) and take.get("run_on", True) is not None
     by_reading = take["differing_units_by_reading"]

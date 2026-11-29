@@ -143,7 +143,7 @@ def test_clarity_is_judged_only_where_the_film_declares_a_line_for_a_single_thou
     floors = {"zh": 18.0, "en": 17.0}
     declared(clarity_minimum_db=floors)
     held = narration_judgment.held("en", script, narration_judgment.FILM)
-    assert (held.floor, held.line, held.kept) == (17.0, None, frozenset())
+    assert held.lines == (17.0, None, frozenset())
     line = narration_judgment.clarity_line({"cpp_db": 15.0}, "26.2", held)
     assert line == {"passes": None, "why": narration_judgment.NO_THOUGHT_LINE, "floor_db": 17.0}
     # With a margin a thought is held to the floor, and a thought the film keeps to the floor
@@ -155,7 +155,7 @@ def test_clarity_is_judged_only_where_the_film_declares_a_line_for_a_single_thou
         clarity_exceptions=(kept,),
     )
     held = narration_judgment.held("en", script, narration_judgment.FILM)
-    assert (held.floor, held.line, held.kept) == (17.0, 16.0, frozenset({"26.2"}))
+    assert held.lines == (17.0, 16.0, frozenset({"26.2"}))
     verdicts = [
         narration_judgment.clarity_line({"cpp_db": value}, thought, held)["passes"]
         for thought, value in (("26.1", 17.0), ("26.1", 16.5), ("26.2", 16.5), ("26.2", 15.9))
@@ -166,9 +166,7 @@ def test_clarity_is_judged_only_where_the_film_declares_a_line_for_a_single_thou
     assert (silent["passes"], silent["why"]) == (None, narration_judgment.NO_FRAMES)
     # `judge` names for the owner's ear a take under its line, refusing it for nothing, and
     # names the line a kept thought is held to.
-    monkeypatch.setattr(
-        narration_judgment, "take_clarity", lambda _path, _floor, _thought: {"cpp_db": 16.5}
-    )
+    monkeypatch.setattr(narration_judgment, "take_clarity", lambda _path, _lines: {"cpp_db": 16.5})
     under = narration_judgment.judge(measured(), "26", 1, held)
     assert (under["failed"], under["lines"]["clarity"]["line_db"]) == ([], 17.0)
     assert narration_judgment.for_the_ear({"thought": "26.1", **under})
@@ -189,6 +187,18 @@ def test_a_take_under_the_floor_of_a_film_without_a_line_is_recorded_with_no_ver
     assert judged["clarity"]["cpp_db"] < 17.0
     assert judged["clarity"]["below_floor"] is None
     assert judged["lines"]["clarity"]["why"] == narration_judgment.NO_THOUGHT_LINE
+
+
+def test_a_take_under_the_floor_of_a_film_with_a_line_is_marked_below_it(monkeypatch, declared):
+    # The same take where the film declares the line of 16 dB: marked against the floor.
+    declared(clarity_minimum_db={"zh": 18.0, "en": 17.0}, clarity_thought_margin_db=1.0)
+    script = {"segments": [{"id": "26", "utterance_groups": ["First."]}]}
+    held = narration_judgment.held("en", script, narration_judgment.FILM)
+    breath = np.random.default_rng(1).normal(0, 0.1, round(1.5 * narration_judgment.clarity.RATE))
+    monkeypatch.setattr(narration_judgment.clarity, "decode", lambda _path: breath)
+    judged = narration_judgment.judge(measured(), "26", 1, held)
+    assert judged["clarity"]["below_floor"] is True
+    assert judged["lines"]["clarity"]["floor_db"] == 17.0
 
 
 def test_the_sound_gate_and_the_judgment_refuse_the_same_thoughts_for_their_clarity(
