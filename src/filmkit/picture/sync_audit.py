@@ -15,7 +15,10 @@ report also lists speech that runs over 1.0 s without a legible name and thought
 previous picture over 1.0 s.
 Given the mark trace that frame-audit.mjs writes (MARKS=<file>), it also lists seats: a
 mark that stands in speech for more than 0.6 s before a name is legible at it. A segment
-whose aligned words do not spell its text raises `PictureError`.
+whose aligned words do not spell its text raises `PictureError`. Over a stretch of the timeline,
+a preview's, it judges the thoughts that lie within the stretch and each appearance that begins
+1 s or more after its start, since a label legible in the stretch's first second may have stood
+before it.
 
 Usage: python -m filmkit.picture.sync_audit <timeline.json> <trace.tsv> [--out report.json]
     [--tolerance 0.3] [--step 0.0333333] [--marks marks.tsv]
@@ -151,7 +154,11 @@ def summarize(
 
 
 def audit(
-    timeline: dict, trace_lines: Iterable[str], tolerance: float = 0.3, code: str | None = None
+    timeline: dict,
+    trace_lines: Iterable[str],
+    tolerance: float = 0.3,
+    code: str | None = None,
+    stretch: tuple[float, float] | None = None,
 ) -> tuple[dict, list[dict]]:
     """Judge each appearance of each legible label against its spoken words; return a report.
 
@@ -161,7 +168,8 @@ def audit(
     The edition, `code` or else the timeline's `edition`, says what language a label is written
     in; a timeline of no edition is matched exactly alone. A label its scene never says
     is unspoken, a first appearance whose words are said only farther away is far from them,
-    and a later appearance without its words is a recall.
+    and a later appearance without its words is a recall. Over a `stretch`, an appearance that
+    begins within `APPEARANCE_GAP` of its start is not judged.
     """
     segments = {segment["id"]: segment for segment in timeline["segments"]}
     index = {key: spoken_index(segment) for key, segment in segments.items()}
@@ -175,6 +183,8 @@ def audit(
             continue
         exact, taken = exact_matches(index[scene], needle), set()
         for number, shown in enumerate(appearances):
+            if stretch is not None and shown < stretch[0] + APPEARANCE_GAP - 1e-9:
+                continue
             row = {"scene": scene, "label": label, "legible": round(shown, 3)}
             kind, found = "exact", exact
             match = nearest(found, shown, taken)
@@ -303,7 +313,11 @@ def held_over(
 
 
 def continuity(
-    timeline: dict, trace_lines: Iterable[str], step: float = 1 / 30, limit: float = 1.0
+    timeline: dict,
+    trace_lines: Iterable[str],
+    step: float = 1 / 30,
+    limit: float = 1.0,
+    stretch: tuple[float, float] | None = None,
 ) -> dict:
     """Speech left without a legible name and a previous picture held into a thought.
 
@@ -311,13 +325,16 @@ def continuity(
     label, so a sample with no legible name in its scene is absent. A run of a thought's
     speech longer than `limit` without a legible name of its scene is unnamed speech. A
     thought that begins under names that at least half give way to new ones more than
-    `limit` into it, within 4 s and the thought, holds the previous picture over.
+    `limit` into it, within 4 s and the thought, holds the previous picture over. Over a
+    `stretch`, the thoughts that lie within it are judged.
     """
     frames = legible_frames(trace_lines)
     times = sorted(frames)
     unnamed, held = [], []
     for segment in timeline["segments"]:
         for key, a, b in thought_spans(segment):
+            if stretch is not None and not stretch[0] <= a <= b <= stretch[1]:
+                continue
             unnamed += [
                 {"thought": key, "from": start, "to": end}
                 for start, end in unnamed_runs(frames, times, segment["id"], (a, b), step, limit)
@@ -420,16 +437,22 @@ def read_trace(path: Path) -> list[str]:
 
 
 def full_report(
-    timeline: dict, trace: Path, marks: Path | None, step: float, code: str | None = None
+    timeline: dict,
+    trace: Path,
+    marks: Path | None,
+    step: float,
+    code: str | None = None,
+    stretch: tuple[float, float] | None = None,
 ) -> dict:
-    """The audit of a trace at the default tolerance, as the command writes its report.
+    """The audit of a trace at the default tolerance, as the command writes its report, over the
+    whole timeline or the `stretch` from its start to its end in seconds that the trace samples.
 
     The report adds the trace's continuity, the seats of the mark trace when one is given, and
     every judged label.
     """
     lines = read_trace(trace)
-    report, judged = audit(timeline, lines, code=code)
-    report["continuity"] = continuity(timeline, lines, step)
+    report, judged = audit(timeline, lines, code=code, stretch=stretch)
+    report["continuity"] = continuity(timeline, lines, step, stretch=stretch)
     if marks is not None:
         report["continuity"]["seats"] = seats(timeline, read_trace(marks), step)
     return {**report, "judged": judged}

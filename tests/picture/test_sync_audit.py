@@ -246,6 +246,34 @@ def test_a_previous_picture_held_over_a_second_into_a_thought_is_reported():
     assert picture_sync_audit.continuity(timeline(), cut, step=0.1)["held_over"] == []
 
 
+def test_a_stretch_judges_its_own_thoughts_and_the_appearances_after_its_first_second(tmp_path):
+    # A preview's stretch from 10 s (design decision 4 of preview-a-stretch): the trace starts at
+    # 10 s, so a label legible there may have stood before it and is no appearance; the thoughts
+    # of scene 01 end before the stretch and are left unjudged; scene 02's are judged as over the
+    # whole timeline.
+    first = timeline()["segments"][0]
+    later = [
+        {**word, "start": word["start"] + 10, "end": word["end"] + 10} for word in first["words"]
+    ]
+    whole_timeline = {"segments": [first, {**first, "id": "02", "words": later}]}
+    trace = frames(10.0, 12.0, "Test the judgment", "02")
+    trace += frames(15.8, 16.5, "Solve the whole problem", "02")
+    path = tmp_path / "trace.tsv"
+    path.write_text("".join(trace))
+    whole = picture_sync_audit.full_report(whole_timeline, path, None, 0.1, "en")
+    stretch = picture_sync_audit.full_report(whole_timeline, path, None, 0.1, "en", (10, 20))
+    assert [(row["label"], row["verdict"]) for row in whole["findings"]] == [
+        ("Test the judgment", "before-clause")
+    ]
+    assert stretch["findings"] == []
+    assert stretch["judged"] == [row for row in whole["judged"] if row["scene"] == "02"][1:]
+    assert [row["label"] for row in stretch["judged"]] == ["Solve the whole problem"]
+    unnamed = whole["continuity"]["unnamed_speech"]
+    assert [row["thought"] for row in unnamed] == ["01.2", "02.2"]
+    assert stretch["continuity"]["unnamed_speech"] == unnamed[1:]
+    assert unnamed[1] == {"thought": "02.2", "from": 14.0, "to": 15.7}
+
+
 def mark(t, box, named, scene="01"):
     return f"{t:.2f}\t{scene}\t" + "\t".join(str(v) for v in box) + f"\t{int(named)}\n"
 
