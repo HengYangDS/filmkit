@@ -36,16 +36,16 @@ The engine holds a declaration for each language a film may declare an edition i
 
 The declaration states the film's file prefix (`slug`), `author`, `delivery_folder`, `entry`, `source_manifest` and `credits_duration`, optionally a concept contract (`concepts`), and these tables:
 
-| Table               | What it declares                                                                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[editions.<code>]` | Each edition, in the film's order: the summary its player shows and its caption terms                                                                   |
-| `[picture]`         | The fonts, the capture, the drafts, the geometry's row gaps, the editions rendered natively uncaptioned, and the wrapping, motion and detail exceptions |
-| `[player]`          | The player page's colours                                                                                                                               |
-| `[review]`          | The reviewer prompt, the floors, the scored dimensions, the clarity floors and their exceptions                                                         |
-| `[pronunciation]`   | What every edition's pronunciation shares                                                                                                               |
-| `[narration]`       | The narration's flow and terms and the owner's hearings                                                                                                 |
-| `[captions]`        | The caption cues above the reading rate that the film keeps                                                                                             |
-| `[register]`        | The forms the film keeps against the register style                                                                                                     |
-| `[release]`         | The film-bound sources its release records                                                                                                              |
+| Table               | What it declares                                                                                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[editions.<code>]` | Each edition, in the film's order: the summary its player shows and its caption terms                                                                                                           |
+| `[picture]`         | The fonts, the capture, the drafts, the editions rendered natively uncaptioned, the wrapping, motion and detail exceptions, and the spacing floors around a label with the pairs the film keeps |
+| `[player]`          | The player page's colours                                                                                                                                                                       |
+| `[review]`          | The reviewer prompt, the floors, the scored dimensions, the clarity floors and their exceptions                                                                                                 |
+| `[pronunciation]`   | What every edition's pronunciation shares                                                                                                                                                       |
+| `[narration]`       | The narration's flow and terms and the owner's hearings                                                                                                                                         |
+| `[captions]`        | The caption cues above the reading rate that the film keeps                                                                                                                                     |
+| `[register]`        | The forms the film keeps against the register style                                                                                                                                             |
+| `[release]`         | The film-bound sources its release records                                                                                                                                                      |
 
 The fields and their refusals are specified in [`openspec/specs/`](../openspec/specs/): the film's parameters in `film-engine`, the other tables in the specifications of what reads them.
