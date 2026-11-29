@@ -193,6 +193,15 @@ def test_an_english_term_is_found_as_a_whole_word_of_every_latin_letter():
     assert list(occurrences("Agent", "An Agent's work.", "en")) == [(3, 8)]
 
 
+def test_an_english_term_ends_where_no_latin_letter_or_digit_stands_beside_it():
+    # A term's edges are the letters of the edition's scripts and the digits: a term that ends in
+    # a mark is found, and so is one written directly beside a Han character or `_`.
+    occurrences = review_listening_plan.occurrences
+    assert list(occurrences("C++", "C++ and C.", "en")) == [(0, 3)]
+    assert list(occurrences("Agent", "代理Agent工具 and Agent_id.", "en")) == [(2, 7), (14, 19)]
+    assert list(occurrences("Agent", "Agent2 and Agents.", "en")) == []
+
+
 @pytest.mark.usefixtures("test_languages")
 def test_a_test_language_finds_a_term_as_its_source():
     occurrences = review_listening_plan.occurrences
