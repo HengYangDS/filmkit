@@ -155,6 +155,13 @@ def test_the_reviewed_contract_derives_every_spoken_text_of_the_script(code):
             "Zoë met Zo and Zo-based Zo2.",
             "Zoë met Zoh and Zoh-based Zo2.",
         ),
+        # A name respelled as a whole word: its possessive says the name, and a word that ends in
+        # it is another word.
+        (
+            {"display": "ETHOS", "spoken": "Eethos", "kind": "name"},
+            "ETHOS's rule. PROMETHOS stays.",
+            "Eethos's rule. PROMETHOS stays.",
+        ),
     ],
 )
 def test_a_normalization_rule_maps_whole_words(rule, text, spoken):
