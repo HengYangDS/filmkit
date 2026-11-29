@@ -168,10 +168,9 @@ def test_a_segment_whose_thoughts_were_heard_clear_is_still_refused_under_the_fl
     assert repository.read(edition.sound_gates)["verdict"] == "refuse"
 
 
-def test_a_film_without_a_thought_line_records_each_thought_with_no_verdict(measured, monkeypatch):
-    # The sample declares English's floor of 16 dB and no line for a single thought. Its one
-    # segment holds a clear thought of two seconds and one of breath alone, under the floor.
-    edition, _ = measured
+def clear_then_breath(edition: Edition, monkeypatch) -> None:
+    """One segment of a clear thought of two seconds and one of breath alone, its soundtrack
+    decoded without FFmpeg and measured by the real voice_clarity."""
     rate = sound_gates.clarity.RATE
     t = np.arange(2 * rate) / rate
     clear = sum(np.sin(2 * np.pi * k * 150.0 * t) for k in range(1, 27)) / 20
@@ -189,6 +188,13 @@ def test_a_film_without_a_thought_line_records_each_thought_with_no_verdict(meas
     }
     timeline = {"segments": [segment], "captions": []}
     edition.timeline.write_text(json.dumps(timeline))
+
+
+def test_a_film_without_a_thought_line_records_each_thought_with_no_verdict(measured, monkeypatch):
+    # The sample declares English's floor of 16 dB and no line for a single thought; the breath
+    # reads under the floor.
+    edition, _ = measured
+    clear_then_breath(edition, monkeypatch)
     record = sound_gates.check_sound(edition)
     thought = record["clarity"]["thoughts"][1]
     assert (thought["id"], record["clarity"]["floor_db"]) == ("01.2", 16.0)
@@ -196,6 +202,28 @@ def test_a_film_without_a_thought_line_records_each_thought_with_no_verdict(meas
     assert thought["below_floor"] is None
     assert record["clarity"]["thoughts_below_floor"] == []
     assert (record["gated_findings"], record["verdict"]) == ([], "pass")
+
+
+def test_a_film_with_a_thought_line_refuses_a_thought_the_measurement_marks_under_it(
+    measured, monkeypatch
+):
+    # The measurement reads the line from review.clarity's FILM and the gate from its own: both
+    # declare a margin of 1.0 dB, so the breath is marked under the floor and refused.
+    edition, _ = measured
+    clear_then_breath(edition, monkeypatch)
+    review = sound_gates.FILM.review.model_copy(update={"clarity_thought_margin_db": 1.0})
+    declared = sound_gates.FILM.model_copy(update={"review": review})
+    for module in (sound_gates, sound_gates.clarity):
+        monkeypatch.setattr(module, "FILM", declared)
+    with pytest.raises(AssemblyError, match=r"thought 01\.2 reads [0-9.]+ dB, under the thought"):
+        sound_gates.check_sound(edition)
+    record = repository.read(edition.sound_gates)
+    thought = record["clarity"]["thoughts"][1]
+    assert (thought["id"], thought["below_floor"]) == ("01.2", True)
+    assert record["clarity"]["thoughts_below_floor"] == ["01.2"]
+    assert record["gated_findings"] == [
+        f"thought 01.2 reads {thought['cpp_db']} dB, under the thought line of 15.0 dB"
+    ]
 
 
 def soundtrack(path, voiced: list[tuple[float, float]], seconds: float, rate: int = 8000):
