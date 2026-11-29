@@ -11,5 +11,5 @@
 
 ## 3. Acceptance
 
-- [ ] 3.1 **Heavy.** Run `mise run check` on the lane's head as the child of one host ticket. Done when it passes.
+- [x] 3.1 **Heavy.** Run `mise run check` on the lane's head as the child of one host ticket. Done when it passes. Passed on 30 November 2026 on the lane's head `bcec6b6`, as the child of the host ticket `filmkit-0.39.0-c5-check`, held 119 s: `mise run check` ran 2,932 Python tests, which passed with none skipped; the Node suite passed 320 of 320, and the Markdown format, the dependency locks and OpenSpec's validation were clean (`build/evidence/move-supply-to-latest-stable/accept/check-c5.log`, `check-c5.out`, `check-c5-sync.out`, `check-c5-deps.out`, `check-c5-format.out` and `check-c5-validate.out`, listed in `accept.sha256`). A first start stopped in its checks of seconds, before any test, since the lane did not yet hold this Change's evidence, which the tasks cite (`check-c5-stopped-evidence.log`).
 - [ ] 3.2 **Heavy.** On two copies of the sample, run `filmkit narrate` and `filmkit build all` at the lane's head before the move and after it, each heavy invocation as the child of its own host ticket. Done when the Change's evidence records, per edition, which packaged files keep their SHA-256 and which change, and compares the picture verdicts; the Changelog states the result.
