@@ -2,16 +2,17 @@
 
 Each straight quote takes one role, read in order over the whole text that holds it: a straight
 double quote closes the open double quotation, or else opens one, whatever stands beside it. A
-straight single quote is an apostrophe inside a word, at the start of a leading elision that the
-language declares, standing as a whole word in any letter case ('em, not the start of
-'emphasis), before a decade such as '90s, or as one of two single quotes around one letter or
-digit, as in rock 'n' roll. Any other closes the open single quotation where no space stands
-before it, or else opens one where it begins the text or follows a space, an opening mark or a
-dash, a character other than a space follows it, and the next single quote closes it; it is an
-apostrophe otherwise. A reader of part of a text, a thought of a segment or a prefix of it, takes
-the roles of that part from the reading of the whole text. The marks each role is set as, and the
-leading elisions, are the language's (`filmkit.languages`); the pairing is the same for every
-language.
+straight single quote is an apostrophe inside a word, between two letters or digits of which
+neither is wide, since no language writes an apostrophe beside a Han character or a full-width
+mark; at the start of a leading elision that the language declares, standing as a whole word in
+any letter case ('em, not the start of 'emphasis); before a decade such as '90s; or as one of
+two single quotes around one letter or digit, as in rock 'n' roll. Any other closes the open
+single quotation where no space stands before it, or else opens one where it begins the text or
+follows a space, an opening mark, a dash or a wide character, a character other than a space
+follows it, and the next single quote closes it; it is an apostrophe otherwise. A reader of part
+of a text, a thought of a segment or a prefix of it, takes the roles of that part from the reading
+of the whole text. The marks each role is set as, and the leading elisions, are the language's
+(`filmkit.languages`); the pairing is the same for every language.
 """
 
 from __future__ import annotations
@@ -22,14 +23,18 @@ import filmkit.languages as languages
 
 # The roles of a straight quote.
 OPENING, CLOSING, APOSTROPHE = "opening", "closing", "apostrophe"
-# A letter of any script the engine defines, or a digit: a character of a word.
-_LETTERS = languages.pattern(*languages.classes()["scripts"], "digits")
-_WORD = re.compile(f"[{_LETTERS}]")
+# A character of a word that an apostrophe joins: a letter of any script the engine defines, or a
+# digit, that is not wide.
+_LETTER = (
+    f"(?![{languages.pattern('wide')}])"
+    f"[{languages.pattern(*languages.classes()['scripts'], 'digits')}]"
+)
+_WORD = re.compile(_LETTER)
 # A decade after an apostrophe: two digits and an s that ends the word.
-_DECADE = re.compile(f"[{languages.pattern('digits')}]{{2}}s(?![{_LETTERS}])")
+_DECADE = re.compile(f"[{languages.pattern('digits')}]{{2}}s(?!{_LETTER})")
 # The marks a single quote may open a quotation after, beside a space and an opening straight
-# quote: an opening mark or a dash.
-_LEADS = re.compile(f"[{languages.pattern('quotation-leads', 'dashes')}]")
+# quote: an opening mark, a dash or a wide character.
+_LEADS = re.compile(f"[{languages.pattern('quotation-leads', 'dashes', 'wide')}]")
 
 
 def roles(text: str, code: str) -> dict[int, str]:
@@ -55,9 +60,9 @@ def roles(text: str, code: str) -> dict[int, str]:
 
 
 def _apostrophe(text: str, at: int, elisions: tuple[str, ...]) -> bool:
-    """Whether a single quote is an apostrophe by the word around it: inside a word, at the start
-    of a declared leading elision standing as a whole word, before a decade, or as one of two
-    single quotes around one letter or digit."""
+    """Whether a single quote is an apostrophe by the word around it: inside a word of letters or
+    digits that are not wide, at the start of a declared leading elision standing as a whole word,
+    before a decade, or as one of two single quotes around one letter or digit."""
     before, after = text[at - 1 : at], text[at + 1 : at + 2]
     if _WORD.fullmatch(before) and _WORD.fullmatch(after):
         return True
@@ -73,8 +78,9 @@ def _apostrophe(text: str, at: int, elisions: tuple[str, ...]) -> bool:
 
 def _opens(text: str, at: int, found: dict[int, str], elisions: tuple[str, ...]) -> bool:
     """Whether a single quote that no word around it makes an apostrophe opens a quotation: at the
-    start of the text or after a space, an opening mark, a dash or an opening straight quote,
-    before a character other than a space, where the next such single quote closes it."""
+    start of the text or after a space, an opening mark, a dash, a wide character or an opening
+    straight quote, before a character other than a space, where the next such single quote
+    closes it."""
     before = text[at - 1 : at]
     leads = not before or before.isspace() or _LEADS.fullmatch(before)
     if not (leads or found.get(at - 1) == OPENING) or not text[at + 1 : at + 2].strip():

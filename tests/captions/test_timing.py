@@ -348,6 +348,8 @@ def test_only_english_cues_are_held_to_the_reading_rate():
         ("en", '"…and so on," she said', "“…and so on,” she said"),
         ("en", "'...and so on,' she said", "‘...and so on,’ she said"),
         ("en", "'rock 'n' roll'", "‘rock ’n’ roll’"),
+        # A single quote after a Han character opens a quotation in a Chinese edition.
+        ("zh", "他说'你好'。", "他说‘你好’。"),
         # A quote that ends on a dash closes, and one after a dash or an opening mark of either
         # width opens, by the pairing alone.
         (

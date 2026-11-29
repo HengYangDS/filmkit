@@ -16,7 +16,7 @@ Each language's declaration SHALL state under `[quotation]` the opening and the 
 
 ### Requirement: One pairing gives each straight quote its role
 
-Each straight quote SHALL take one role, read in order over the whole text that holds it, which every reader takes: a double one closes the open double quotation, else opens one; a single one is an apostrophe in a word, at a whole declared elision, before a decade or around one letter or digit, else closes the open single quotation after a non-space, else opens one at the start or after a space, opening mark or dash, before a non-space, if the next single quote closes it, else is an apostrophe.
+Each straight quote SHALL take one role for every reader, read in order over its whole text: a double one closes an open double quotation, else opens one; a single one that no word around it makes an apostrophe closes the open single quotation after a non-space, else opens one at the start or after a space, opening mark, dash or wide character, before a non-space, if the next one closes it, else is an apostrophe.
 
 #### Scenario: One role for every reader
 
@@ -27,6 +27,20 @@ Each straight quote SHALL take one role, read in order over the whole text that 
 
 - **WHEN** a segment's text holds three straight double quotes
 - **THEN** the first opens, the second closes and the third opens, for every reader
+
+### Requirement: A straight single quote is an apostrophe by the word around it
+
+A straight single quote SHALL be an apostrophe between two letters or digits of which neither is wide, at the start of a declared leading elision standing as a whole word, before a decade, or as one of two single quotes around one letter or digit.
+
+#### Scenario: Two single quotes around a letter
+
+- **WHEN** a text reads rock 'n' roll and the students' 'best' work
+- **THEN** the quotes around n and the quote after students are apostrophes, and the quotes around best open and close a quotation
+
+#### Scenario: A single quote beside a wide character
+
+- **WHEN** a Chinese text reads Agent's工具 and 他说'你好'。
+- **THEN** the first single quote is an apostrophe, and the next two open and close a quotation
 
 ## MODIFIED Requirements
 
@@ -93,6 +107,11 @@ The display copy of captions, subtitles, transcripts and their headings, chapter
 
 - **WHEN** a segment reads 他说："你好"。
 - **THEN** its display copy reads 他说：“你好”。
+
+#### Scenario: A single quotation after a Han character
+
+- **WHEN** a Chinese segment reads 他说'你好'。
+- **THEN** its display copy reads 他说‘你好’。
 
 #### Scenario: A quotation in a full-width bracket
 

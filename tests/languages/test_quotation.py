@@ -61,6 +61,12 @@ def shown(text: str, code: str) -> str:
         ("en", '"Wait—"he said', "“Wait—”he said"),
         ("en", 'the price—"$5 a month"—and more', "the price—“$5 a month”—and more"),
         ("zh", '他说："你好"。', "他说：“你好”。"),
+        # No language writes an apostrophe beside a wide character: a single quote after a Han
+        # character or a full-width mark opens a quotation, and one before it closes.
+        ("zh", "他说'你好'。", "他说‘你好’。"),
+        ("zh", "他说：'你好'。", "他说：‘你好’。"),
+        ("zh", "用'git'命令和'好'字", "用‘git’命令和‘好’字"),
+        ("zh", "Agent's工具", "Agent’s工具"),
         ("zh", '（"你好"）', "（“你好”）"),
         ("en", '"Done"', "“Done”"),
         ("en", '"Done. All tests pass."', "“Done. All tests pass.”"),
