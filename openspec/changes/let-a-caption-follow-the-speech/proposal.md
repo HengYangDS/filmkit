@@ -10,7 +10,8 @@ The engine holds the opposite premise in one place. The requirement "The sync au
 - **`check-picture` gates and records what the sync audit lists.** Its sync findings are the labels out of sync, the seats and the unnamed speech, which refuse, and the held pictures, which it records; a cue whose words a legible label shows, whole or in part, is neither refused nor recorded.
 - **The requirement goes** from `picture-gates`, with its reason and its migration.
 - **What served only the measure goes with it:** `caption_echoes`, `label_runs`, `quotation`, `ECHO_WORDS`, `ECHO_SHARE` and `QUOTATION_MARKS` of `filmkit.picture.sync_audit`. `repeated`, which the opening-title measure also reads, moves into `filmkit.picture.text_trace`, its one remaining reader.
-- **A test holds the decision end to end:** the real sync audit on a cue and a label of its words, and the real gate on its report, give a passing record with no gated and no recorded finding.
+- **A test holds the decision end to end:** the real sync audit on a cue and labels that show its words, whole or in part, and the real gate on its report, give a passing record with no gated and no recorded finding.
+- **The acceptance rule holds a withdrawn finding too:** `openspec/config.yaml` has a Change that only withdraws a refusal or a recorded finding read each consumer's current record, as this Change reads the released films' gate records.
 
 ## Capabilities
 
@@ -26,7 +27,7 @@ None.
 
 - **Code:** `src/filmkit/picture/sync_audit.py`, `src/filmkit/picture/gates.py` and `src/filmkit/picture/text_trace.py`; the docstring of `words` in `src/filmkit/picture/label_matches.py` and one comment of `src/filmkit/picture/frame-audit.mjs`.
 - **Tests:** `tests/picture/test_gates.py`, `tests/picture/test_sync_audit.py`, `tests/picture/gate_reports.py` and `tests/picture/frame-audit.test.mjs`.
-- **Text:** `CHANGELOG.md`; the specification through its delta.
+- **Text:** `CHANGELOG.md` and the acceptance rule of `openspec/config.yaml`; the specification through its delta.
 - **Kept as they are:** every other audit and gate, the sample film, and every film's output bytes. A film's sync report, and with it the reviewers' `measurements.json`, loses its `caption_echoes` list, and its gate record the caption-echo lines among its findings.
 - **Films:** none needs a change to adopt the release. No live file of `ddwg-film`, `ethos-film` or `ddwg-essentials-film` reads the measure; comments in `ddwg-essentials-film`'s picture code that describe choices made under it, and the fused film's own caption code, are each film's to change in its own pass.
 - **Release:** filmkit 0.37.1, a fix release.
