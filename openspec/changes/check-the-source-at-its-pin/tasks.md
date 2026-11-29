@@ -2,8 +2,8 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 1. The base
 
-- [ ] 1.1 Read again at the lane's base, the head of `keep-the-release-record-in-content`, the Change before this one in 0.39.0, every site the design's Context cites, and count with ETHOS's pre-commit counter the effective lines of each file design decision 11 names. Done when each site stands there as cited, or the design names its moved line, and decision 11 states each file's lines at that base.
-- [ ] 1.2 Copy the measure of 29 November 2026 whole from `build/runtime/work/films-session/draft-0.39/check-the-source-at-its-pin/measure/` to `build/evidence/check-the-source-at-its-pin/measure/` (design [S8]). Done when a SHA-256 list of the copy matches the draft folder's file for file.
+- [x] 1.1 Read again at the lane's base, the head of `keep-the-release-record-in-content`, the Change before this one in 0.39.0, every site the design's Context cites, and count with ETHOS's pre-commit counter the effective lines of each file design decision 11 names. Done when each site stands there as cited, or the design names its moved line, and decision 11 states each file's lines at that base.
+- [x] 1.2 Copy the draft's measure of 29 November 2026 whole to `build/evidence/check-the-source-at-its-pin/measure/`, and each working document the design's sources cite to `build/evidence/check-the-source-at-its-pin/sources/`, each folder with its SHA-256 list beside it (design [S2], [S3], [S5], [S7], [S8], [S9]). Done when the measure's list matches the draft folder's file for file and the design's sources cite the copies and name no working folder.
 
 ## 2. The supply fetches the source
 
