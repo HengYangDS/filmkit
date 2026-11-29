@@ -333,6 +333,21 @@ test("a name too close to a faded mark of its scene is a mark pair, measured fro
   );
 });
 
+test("a mark that moves slower than rest keeps one run beside a name, carried by the mark it matched before", () => {
+  // A line 1 px under the name's box for 5 s, still or sliding along itself at 0.5, 1 and 1.4 px/s, under the 1.5 px/s
+  // that counts as at rest: one pair each, its box to the pixel changing as it slides.
+  for (const speed of [0, 0.5, 1, 1.4]) {
+    const sliding = (n) => line(432, 380 + (speed * n) / 30, 900 + (speed * n) / 30);
+    assert.deepEqual(
+      pairsOf(150, (n) => [[tall("Exposure", 400, 400, 180)], [sliding(n)]], { mark: 0.25 }).map(
+        (v) => [v.kind, v.texts, v.px, v.em, v.start, v.frames],
+      ),
+      [["mark", ["Exposure"], 1, 0.03, 10, 150]],
+      `a line sliding at ${speed} px/s`,
+    );
+  }
+});
+
 test("a name and a mark painted in one group, the lines of one label and a name on its panel are no pairs", () => {
   const close = line(432, 380, 900);
   assert.equal(

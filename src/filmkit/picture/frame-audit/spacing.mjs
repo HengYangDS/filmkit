@@ -29,7 +29,9 @@ export function readSpacing(path = process.env.FILMKIT_SPACING) {
  * its face on the screen (`shown`, or its `size`). Two runs, or a run and a mark, belong together when they share a
  * registered whole or a group their paints declare (window.__paintGroup); every other two are a pair. A pair is judged
  * while both stand at rest: each edge moving under REST px/s since the frame before, a mark lit at ink INK or more. It
- * is kept with each run of a second or more at rest under its floor (rules/runs.mjs) and its tightest frame.
+ * is kept with each run of a second or more at rest under its floor (rules/runs.mjs) and its tightest frame. A name's
+ * run follows its whole; a mark's follows the earlier mark it matched at rest, whose key it carries, so a mark that
+ * moves slower than REST keeps one run as its box to the pixel changes.
  *
  * `row`: a run's nearest name to its right on its row (box middles within LEVEL em, faces within FACE, at least JOIN
  * em apart, the first ending in no joining mark, no lit mark or text that is no name between), by the gap across.
@@ -62,6 +64,7 @@ export function labelSpacing(level, contrast, rules, step) {
     open = new Map();
   let before = [],
     beforeMarks = [],
+    followed = new Map(),
     last = null;
   const face = (v) => v.shown ?? v.size;
   const whole = (v) => v.whole ?? v.text;
@@ -180,7 +183,19 @@ export function labelSpacing(level, contrast, rules, step) {
         rails = new Set(railsOf(f.layout.texts).map((r) => `${r.scene}\u0000${r.set}`)),
         railed = (a, b) => a.set && a.set === b.set && rails.has(`${a.scene}\u0000${a.set}`),
         extents = new Map(),
-        seen = new Map();
+        seen = new Map(),
+        keys = new Map();
+      // The key a mark's pairs carry: that of the mark of the frame before it matched at rest, else its box to the
+      // pixel in the first frame it is measured.
+      const keyOf = (g) => {
+        if (!keys.has(g)) {
+          const earlier = [...followed].find(
+            ([u]) => u.scene === g.scene && u.kind === g.kind && near(boxOf(g), boxOf(u)),
+          );
+          keys.set(g, earlier?.[1] ?? boxOf(g).map(Math.round).join(","));
+        }
+        return keys.get(g);
+      };
       // Each label's extent in the frame, the span of its whole's runs, whose edges a stacked pair shares or not.
       for (const v of names) {
         const key = `${v.scene}\u0000${whole(v)}`,
@@ -302,7 +317,7 @@ export function labelSpacing(level, contrast, rules, step) {
             if (!(clear < floors.mark * face(n)) || !stillMark(g) || collided(collisions, n, g))
               continue;
             const markBox = boxOf(g).map(Math.round);
-            measure(seen, ["mark", n.scene, whole(n), ...markBox].join("\u0000"), {
+            measure(seen, ["mark", n.scene, whole(n), keyOf(g)].join("\u0000"), {
               kind: "mark",
               scene: n.scene,
               texts: [whole(n)],
@@ -316,6 +331,7 @@ export function labelSpacing(level, contrast, rules, step) {
       judge(seen, t);
       before = f.layout.texts;
       beforeMarks = marks;
+      followed = keys;
       last = t;
     },
     finish() {
