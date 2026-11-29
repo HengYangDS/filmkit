@@ -33,7 +33,9 @@ does:
 - `narrate` converges each edition asked, every one by default
   (`filmkit.narration.converge`): the GPU work that no build runs. It is refused, before any
   model loads, while the plan calls an edition's narration not ready, as while the source check
-  is stale or refused; the convergence's record states its seconds and phases.
+  is refused, has no record or is stale by a reason other than a changed input, is stale by an
+  input it alone judges, or is stale by an input the narration reads anew
+  (`filmkit.graph.plan.holds`); the convergence's record states its seconds and phases.
 - `plan` prints, for the nodes a target names (`<node>:<code>`, `<node>:all`, a group, or `all`;
   every node where none is named) and every node upstream of them, each node's state and
   reasons, its host class as measured and as expected, its last seconds and whether it is ready

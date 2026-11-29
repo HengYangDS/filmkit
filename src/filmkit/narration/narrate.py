@@ -7,8 +7,10 @@ narration-receipt-06-07.json, alignment-06-07.json and asr-06-07.json.
 
 The film's sources are checked by the film-wide node `check` (`filmkit.check`), not here: a run
 that loads models is refused, before any step, while the plan calls the edition's narration not
-ready (`judged`), as while the source check is stale or refused, unless the convergence of
-`filmkit narrate` runs it (--converging), which asked the plan before its first model loaded.
+ready (`judged`), as while the source check is refused, has no record or is stale by a reason
+other than a changed input, is stale by an input it alone judges, or is stale by an input the
+narration reads anew (`filmkit.graph.plan.holds`), unless the convergence of `filmkit narrate`
+runs it (--converging), which asked the plan before its first model loaded.
 
 Usage: python -m filmkit.narration.narrate
     --language <code> [--ids 06,07] [--dry-run | --skip-generation] [--converging]
