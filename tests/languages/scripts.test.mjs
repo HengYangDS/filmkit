@@ -12,8 +12,11 @@ const DATA = JSON.parse(
 test("every class of the data file is read, each holding its first member", () => {
   assert.deepEqual(Object.keys(CLASSES), [
     ...Object.keys(DATA.scripts),
+    ...Object.keys(DATA.numerals),
     ...Object.keys(DATA.marks),
   ]);
+  assert.ok(classTest("digits")("7") && !classTest("digits")("x"));
+  assert.ok(classTest("word-joiners")("’") && classTest("word-joiners")("."));
   // A class of other classes holds the first member of the first it names.
   const firstOf = (entry) =>
     entry.of

@@ -11,8 +11,10 @@ once in code, named by its basis, and a declaration chooses it by that name; a d
 names a kind the engine does not hold, or that misses or adds a field, is refused when it loads,
 naming the language and the field.
 
-The classes of characters the engine reads, its scripts and its marks, stand once in
-`scripts.json`, which this module and the Node audits (`scripts.mjs`) both read.
+The classes of characters the engine reads, its scripts, its numerals and its marks, stand once
+in `scripts.json`, which this module and the Node audits (`scripts.mjs`) both read; the shapes
+built from them, a word of a script, a whole word's edges and a run of spoken letters, stand once
+here (`word`, `whole`, `run`). A letter's case, and a letter of any script, are Unicode's.
 """
 
 from __future__ import annotations
@@ -199,9 +201,9 @@ def script_names() -> str:
 
 @cache
 def classes() -> dict[str, dict[str, dict]]:
-    """The classes of `scripts.json`, by group (`scripts`, `marks`) and name."""
+    """The classes of `scripts.json`, by group (`scripts`, `numerals`, `marks`) and name."""
     data = json.loads(SCRIPTS_FILE.read_text(encoding="utf-8"))
-    return {group: data[group] for group in ("scripts", "marks")}
+    return {group: data[group] for group in ("scripts", "numerals", "marks")}
 
 
 def _entry(name: str) -> dict:
@@ -246,6 +248,30 @@ def pattern(*names: str) -> str:
 def compiled(*names: str) -> re.Pattern[str]:
     """A regular expression that matches one character of the named classes."""
     return re.compile(f"[{pattern(*names)}]")
+
+
+@cache
+def word(*scripts: str) -> str:
+    """The source of a regular expression for a word of the scripts: a letter of them, then
+    letters of them or digits, its parts joined inside by one of `word-joiners`, as Agent's,
+    GPT-4 and Node.js are each one word."""
+    letters, inside = pattern(*scripts), pattern(*scripts, "digits")
+    return f"[{letters}][{inside}]*(?:[{pattern('word-joiners')}][{inside}]+)*"
+
+
+def whole(phrase: str, *scripts: str, flags: int = 0) -> re.Pattern[str]:
+    """The phrase where no letter of the scripts and no digit stands directly before or after it:
+    a whole word or a run of whole words, as a text says it beside a Han character or a mark."""
+    edge = f"[{pattern(*scripts, 'digits')}]"
+    return re.compile(rf"(?<!{edge}){re.escape(phrase)}(?!{edge})", flags)
+
+
+@cache
+def run(*scripts: str) -> str:
+    """The source of a regular expression for a run of letters of the scripts, digits and the
+    straight apostrophe, the unit by which recognition and the measurement match spoken words
+    (a transcript writes its contractions with the straight one)."""
+    return f"[{pattern(*scripts, 'digits')}']+"
 
 
 def parse(code: str, data: dict) -> Language:

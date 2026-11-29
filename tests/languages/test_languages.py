@@ -157,7 +157,9 @@ def edges() -> list[tuple[str, str]]:
     """Each class with the characters at the edges of its members: each range's first and last
     point and the points just outside it, and each listed character with the point after it; a
     class of other classes with the edges of theirs, so both runtimes compose it alike."""
-    classes = {**languages.classes()["scripts"], **languages.classes()["marks"]}
+    classes = {
+        name: entry for group in languages.classes().values() for name, entry in group.items()
+    }
 
     def probes(entry: dict) -> list[str]:
         if "of" in entry:
@@ -242,6 +244,35 @@ def test_the_wide_class_is_its_three_classes_named_once():
     # Han characters and CJK or full-width marks, which the register joins and the canvas sets
     # a full size wide, are one class by that purpose (`scripts.json`, read in both runtimes).
     assert languages.pattern("wide") == languages.pattern("han", "cjk-punctuation", "full-width")
+
+
+def test_the_digits_and_the_marks_that_join_a_word_are_classes_named_once():
+    # The ten digits are a group of their own, beside the scripts; the marks that join a word's
+    # parts inside it are its apostrophes, its hyphen and a stop between letters, composed.
+    assert list(languages.classes()) == ["scripts", "numerals", "marks"]
+    assert all(languages.compiled("digits").fullmatch(digit) for digit in "0123456789")
+    assert not languages.compiled("digits").match("٣")
+    joiners = languages.pattern("apostrophes", "hyphens", "word-stops")
+    assert languages.pattern("word-joiners") == joiners
+    assert languages.characters("apostrophes") == "'’"
+    assert languages.scripts_in("Zoë 2026") == ["latin"]
+
+
+def test_the_word_shapes_read_every_letter_of_a_script_and_a_word_joined_inside():
+    latin = re.compile(languages.word("latin"))
+    for joined in ("Zoë", "Agent's", "agent’s", "GPT-4", "Node.js"):
+        assert latin.fullmatch(joined), joined
+    assert not latin.fullmatch("4GPT")
+    # A word written directly after a Han character, as a Chinese thought writes an English word.
+    assert latin.findall("用Agent写代码") == ["Agent"]
+    git = languages.whole("Git", "latin")
+    assert git.search("Git 与 GitHub").span() == (0, 3)
+    assert git.search("用Git写").span() == (1, 4)
+    # A phrase inside a longer word, or beside a digit, is not the whole word.
+    assert not git.search("GitHub") and not git.search("Git2") and not git.search("Zoë'sGit")
+    assert languages.whole("zo", "latin", flags=re.IGNORECASE).search("Zoë") is None
+    assert languages.whole("ETHOS", "latin", flags=re.IGNORECASE).search("ethos, ")
+    assert re.findall(languages.run("latin"), "zoë's 2 apps") == ["zoë's", "2", "apps"]
 
 
 def test_the_quotation_leads_compose_the_opening_marks_named_once():

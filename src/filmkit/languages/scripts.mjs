@@ -1,12 +1,13 @@
 /* The engine's classes of characters, read from scripts.json beside this module, the one file that
- * filmkit.languages reads in Python too. Each class is a script a language writes (`han`, `latin`) or a set of
- * marks named by its purpose; `characterClass(name)` gives its members as the body of a RegExp character class
- * with the `u` flag, and `classTest(name)` a test of one character. A name the file does not hold is refused. */
+ * filmkit.languages reads in Python too. Each class is a script a language writes (`han`, `latin`), the digits
+ * (`digits`) or a set of marks named by its purpose, the last of which may be made of other classes;
+ * `characterClass(name)` gives its members as the body of a RegExp character class with the `u` flag, and
+ * `classTest(name)` a test of one character. A name the file does not hold is refused. */
 import { readFileSync } from "node:fs";
 
 const DATA = JSON.parse(readFileSync(new URL("./scripts.json", import.meta.url), "utf8"));
-/* Every class by its name, scripts first. */
-export const CLASSES = Object.freeze({ ...DATA.scripts, ...DATA.marks });
+/* Every class by its name: the scripts, the numerals, then the marks. */
+export const CLASSES = Object.freeze({ ...DATA.scripts, ...DATA.numerals, ...DATA.marks });
 
 const escaped = (point) => `\\u{${point.toString(16)}}`;
 const member = (range) => {
