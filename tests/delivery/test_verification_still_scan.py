@@ -10,10 +10,9 @@ from filmkit.picture.errors import PictureError
 @pytest.fixture
 def verify(inputs, monkeypatch):
     """Qualify the edition's bound inputs in the technical scope: its narration, pictures,
-    packages and still scan are read as they stand, and its sources, media and Spotlight
-    readback pass, as their own tests cover."""
-    for name in ("sources", "spotlight"):
-        monkeypatch.setattr(delivery_verification, f"verify_{name}", lambda *_: {})
+    packages and still scan are read as they stand, and its media and Spotlight readback pass,
+    as their own tests cover."""
+    monkeypatch.setattr(delivery_verification, "verify_spotlight", lambda *_: {})
     monkeypatch.setattr(
         delivery_verification, "verify_media", lambda _edition, path, _rendition: path.name
     )
