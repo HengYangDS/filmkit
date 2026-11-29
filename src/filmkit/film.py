@@ -12,12 +12,14 @@ a new film names its covers before they exist, and packaging requires them.
 from __future__ import annotations
 
 import itertools
+import re
 import tomllib
 import unicodedata
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -447,10 +449,19 @@ class Review(Declared):
 
 # The longest heard pause a word boundary without a mark may hold, in seconds.
 PauseLimit = Annotated[float, Field(gt=0, le=2)]
-# A Latin-script word, which may hold an apostrophe, a period or a hyphen inside.
-LatinWord = Annotated[
-    str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9]*(?:['’.-][A-Za-z0-9]+)*$")
-]
+
+
+def latin_word(value: str) -> str:
+    """Hold a value to a Latin-script word (`languages.word`), which may be joined inside."""
+    if re.fullmatch(languages.word("latin"), value) is None:
+        message = f"{value!r} is no Latin-script word"
+        raise ValueError(message)
+    return value
+
+
+# A Latin-script word, held by the languages' word shape so that one regular-expression engine
+# reads it.
+LatinWord = Annotated[str, AfterValidator(latin_word)]
 
 
 class FlowException(Declared):

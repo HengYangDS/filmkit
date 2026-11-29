@@ -79,7 +79,7 @@ def units(text: str, code: str) -> list[str]:
     language = languages.language(code)
     if language.unit == "characters":
         return languages.compiled(*language.scripts).findall(text)
-    return re.findall(f"[{languages.pattern(*language.scripts)}0-9']+", text.lower())
+    return re.findall(languages.run(*language.scripts), text.lower())
 
 
 def spread(values: list[float]) -> dict:

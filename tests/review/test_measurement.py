@@ -504,6 +504,12 @@ def test_the_review_tools_and_the_verifier_load_no_speech_runtime():
     assert loaded.stdout.strip() == "[]"
 
 
+def test_an_english_unit_is_a_run_of_its_letters_digits_and_straight_apostrophe():
+    from filmkit.review.measurement import units
+
+    assert units("Zoë's GPT-4 app", "en") == ["zoë's", "gpt", "4", "app"]
+
+
 @pytest.mark.usefixtures("test_languages")
 def test_a_test_language_counts_its_speech_as_its_source():
     from filmkit.review.measurement import units

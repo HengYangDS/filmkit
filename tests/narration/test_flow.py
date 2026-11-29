@@ -283,6 +283,12 @@ def test_syllables_count_chinese_characters_and_latin_vowel_groups():
     assert flow.syllables("Agents review the data.", "en") == 7
 
 
+def test_a_latin_word_joined_inside_is_one_word_of_its_vowel_groups():
+    # Agent's holds two vowel groups and GPT-4 none, one syllable at least.
+    assert flow.syllables("Agent's GPT-4", "en") == 2 + 1
+    assert flow.syllables("用Zoë的GPT-4", "zh") == 2 + 1 + 1
+
+
 @pytest.mark.usefixtures("test_languages")
 def test_a_test_language_counts_its_syllables_as_its_source():
     text = "这条记录在 Git 里保存。The record stays."

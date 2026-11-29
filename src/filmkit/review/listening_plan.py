@@ -106,7 +106,8 @@ def edition_readings(code: str) -> Readings:
 
 def occurrences(term: str, text: str, code: str) -> Iterator[tuple[int, int]]:
     """Spans of a term in a segment's text: substrings in a language whose words spaces do not
-    delimit, as Chinese, and words in one whose words they delimit, as English."""
+    delimit, as Chinese, and whole words of its scripts in one whose words they delimit, as
+    English."""
     if not languages.language(code).spaced:
         start = text.find(term)
         while start >= 0:
@@ -114,7 +115,8 @@ def occurrences(term: str, text: str, code: str) -> Iterator[tuple[int, int]]:
             start = text.find(term, start + 1)
         return
     flags = 0 if term.isupper() else re.IGNORECASE
-    for match in re.finditer(rf"\b{re.escape(term)}\b", text, flags):
+    whole = languages.whole(term, *languages.language(code).scripts, flags=flags)
+    for match in whole.finditer(text):
         yield match.start(), match.end()
 
 

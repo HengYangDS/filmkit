@@ -27,7 +27,10 @@ from filmkit.picture.rendering import PictureError
 BOUNDARY = set(languages.characters("cue-boundaries"))
 # A text's words: each CJK character, or a run of other letters and digits with its apostrophes.
 _CJK = languages.pattern("han")
-_WORD = re.compile(rf"[{_CJK}]|[^\W_{_CJK}]+(?:['\u2019][^\W_{_CJK}]+)*")
+_APOSTROPHES = languages.characters("apostrophes")
+_WORD = re.compile(rf"[{_CJK}]|[^\W_{_CJK}]+(?:[{languages.pattern('apostrophes')}][^\W_{_CJK}]+)*")
+# Every apostrophe read as the class's first, the straight one.
+_ONE_APOSTROPHE = str.maketrans(dict.fromkeys(_APOSTROPHES, _APOSTROPHES[0]))
 # Each stemmer a language may declare, by its kind, as Snowball names its algorithm; it stems
 # lowercase words.
 STEMMERS = {"snowball-english": "english"}
@@ -45,7 +48,7 @@ def units(text: str) -> str:
 
 def words(text: str) -> list[str]:
     """A text's words as the stemmer and the opening title read them: lowercased, one apostrophe."""
-    return [word.lower().replace("\u2019", "'") for word in _WORD.findall(text)]
+    return [word.lower().translate(_ONE_APOSTROPHE) for word in _WORD.findall(text)]
 
 
 def spoken_index(segment: dict) -> SpokenIndex:

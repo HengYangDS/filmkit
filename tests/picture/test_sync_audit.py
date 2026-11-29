@@ -389,6 +389,10 @@ def test_a_label_is_stemmed_by_the_language_it_is_written_in(test_languages, mon
         ]
 
 
+def test_a_labels_words_read_every_letter_and_one_apostrophe():
+    assert label_matches.words("Zoë’s GPT-4 模型") == ["zoë's", "gpt", "4", "模", "型"]
+
+
 def test_a_stemmer_kind_the_engine_does_not_hold_is_refused_not_passed_over(monkeypatch):
     # A kind the declarations admit and the matcher does not hold matches no label exactly in
     # silence: it is refused, naming the kind.

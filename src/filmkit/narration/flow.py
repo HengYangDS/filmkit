@@ -77,7 +77,7 @@ LISTENING_SECONDS = 0.15
 LISTED_STEPS = 5
 LATIN = re.compile(r"[A-Za-z0-9]")
 HAN_CHARACTER = languages.compiled("han")
-LATIN_WORD = re.compile(r"[A-Za-z]+")
+LATIN_WORD = re.compile(languages.word("latin"))
 VOWEL_GROUP = re.compile(r"[aeiouy]+")
 # The continuity windows: their rate, length and voicing floor, the F0 range and the clarity
 # floor, and the low-pass filter that decimates to their rate.

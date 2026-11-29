@@ -14,6 +14,13 @@ NAME = NarrationTerm(term="NAME", spoken="Naim", ipa="ˈneɪm")
 OTHERS = frozenset({"agent", "git", "github", "gitlab"})
 
 
+def test_a_latin_unit_holds_every_latin_letter_and_its_straight_apostrophe():
+    assert narration_recognition.recognition_units("Zoë's 模型") == ["zoë's", *"模型"]
+    # A unit of Latin letters beyond ASCII alone stands in a name's place as any Latin word does.
+    names = narration_recognition.Names((NAME,), embedded=True, others=OTHERS)
+    assert narration_recognition.reading_distance("Naim 走了。", "Ōé走了。", (), names) == 0
+
+
 def test_units_fold_case_and_drop_punctuation_in_both_languages():
     assert narration_recognition.recognition_units("数据，先看 Agent 的用途。") == [
         *"数据先看",

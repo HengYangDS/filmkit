@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 
 from filmkit.captions import CaptionError
+from filmkit.languages import pattern
 from filmkit.narration.spoken_units import (
     CLOSING_MARKS,
     PHRASE_BREAKS,
@@ -24,7 +25,9 @@ _ENDS, _CLOSERS, _SEMICOLONS = (
     re.escape(marks) for marks in (SENTENCE_ENDS, CLOSING_MARKS, SEMICOLONS)
 )
 # Abbreviations such as "e.g." and decimal points do not end a sentence.
-_PROTECTED_DOTS = re.compile(r"\b(?:[A-Za-z]\.){2,}|(?<=\w)\.(?=\w)")
+_PROTECTED_DOTS = re.compile(rf"\b(?:[{pattern('latin')}]\.){{2,}}|(?<=\w)\.(?=\w)")
+# A possessive ends in either apostrophe and an s.
+_POSSESSIVE = re.compile(f"[{pattern('apostrophes')}]s$")
 # A sentence runs through its end marks, the closing marks after them and the spaces after
 # those; the passage's last sentence may have no end mark.
 _SENTENCE = re.compile(rf"[^{_ENDS}]*[{_ENDS}]+(?:[{_CLOSERS}]+[{_ENDS}]*)*[ \t]*|[^{_ENDS}]+$")
@@ -381,7 +384,7 @@ def _participle(word: str) -> bool:
 
 
 def _possessive(word: str) -> bool:
-    return bool(re.search(r"['’]s$", word))
+    return _POSSESSIVE.search(word) is not None
 
 
 def _word(token: str) -> str:

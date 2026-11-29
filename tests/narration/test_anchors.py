@@ -88,6 +88,15 @@ def test_english_units_are_letters_and_digits_of_the_text():
     assert spans(marked) == {"02": [("next", 1, "next steps", (3, 12))]}
 
 
+def test_an_anchor_and_a_derived_word_read_every_letter_of_their_script():
+    # An English anchor's edges stand as before; a Latin letter beyond ASCII is a unit.
+    marked = anchors.require(script(segment("02", "Ask {name}Zoë{/name} first.")), "en")
+    assert spans(marked) == {"02": [("name", 1, "Zoë", (3, 6))]}
+    derived = anchors.derived_timeline(script(segment("01", "用AI模型问Zoë。")), "zh")
+    words = [word["text"] for word in derived["segments"][0]["words"]]
+    assert words == ["用", "AI", "模", "型", "问", "Zoë"]
+
+
 @pytest.mark.parametrize(
     ("written", "named"),
     [

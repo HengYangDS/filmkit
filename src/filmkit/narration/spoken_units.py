@@ -8,12 +8,11 @@ the captions and the soundtrack read each role from this module.
 
 from __future__ import annotations
 
-import re
 from bisect import bisect_left
 from dataclasses import dataclass
 from itertools import accumulate, pairwise
 
-from filmkit.languages import characters, pattern
+from filmkit.languages import characters, classes, compiled
 
 # Each mark's role, as the engine's one data file of classes names it (`filmkit.languages`).
 # Marks that end a sentence.
@@ -44,10 +43,8 @@ PHRASE_BREAKS = characters("phrase-breaks")
 PHRASE_END_MARKS = frozenset(CLAUSE_MARKS + PHRASE_BREAKS + SENTENCE_ENDS + SEMICOLONS)
 
 
-# The units' characters, as the body of a character class: Han characters, and Latin letters and
-# digits.
-HAN = pattern("han")
-LATIN = "A-Za-z0-9"
+# A spoken unit: a character of any script of `scripts.json`, or a digit.
+UNIT = compiled(*classes()["scripts"], "digits")
 
 
 class AlignmentError(ValueError):
@@ -68,8 +65,8 @@ def quotation_open(text: str) -> bool:
 
 
 def units(text: str) -> str:
-    """The text's spoken units, lowercased: Chinese characters, Latin letters and digits."""
-    return "".join(re.findall(f"[{HAN}{LATIN}]", text)).lower()
+    """The text's spoken units, lowercased: the characters of every script, and the digits."""
+    return "".join(UNIT.findall(text)).lower()
 
 
 def _require_cover(stream: str, text: str) -> None:

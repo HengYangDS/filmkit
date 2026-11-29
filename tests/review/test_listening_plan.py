@@ -186,6 +186,12 @@ def test_the_plan_names_the_pauses_and_steps_of_each_assembled_soundtrack(root, 
     assert review_listening_plan.heard_moments(Edition("en")) == {"status": "not-assembled"}
 
 
+def test_an_english_term_is_found_as_a_whole_word_of_every_latin_letter():
+    occurrences = review_listening_plan.occurrences
+    assert list(occurrences("Zo", "Zoë met Zo.", "en")) == [(8, 10)]
+    assert list(occurrences("Agent", "An Agent's work.", "en")) == [(3, 8)]
+
+
 @pytest.mark.usefixtures("test_languages")
 def test_a_test_language_finds_a_term_as_its_source():
     occurrences = review_listening_plan.occurrences

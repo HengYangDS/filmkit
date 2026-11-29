@@ -375,6 +375,7 @@ def test_narration_terms_are_declared_with_their_spoken_form_and_references(decl
     [
         ('spoken = "Eether"\n', "", r"narration\.terms\.0\.spoken"),
         ('term = "ETHER"', 'term = "two words"', r"narration\.terms\.0\.term"),
+        ('term = "ETHER"', 'term = "4GPT"', r"narration\.terms\.0\.term"),
         ('ipa = "ˈiːθər"', 'ipa = " "', r"narration\.terms\.0\.ipa"),
         ('thought = "03.7"', 'thought = "03"', r"narration\.terms\.0\.reference\.en\.thought"),
         ("index = 0 } }", "index = -1 } }", r"narration\.terms\.0\.reference\.en\.index"),
@@ -388,6 +389,12 @@ def test_a_narration_term_declaration_refuses_naming_its_field(declared, old, ne
     declare_flow(declared, TERMS.replace(old, new))
     with pytest.raises(FilmError, match=field):
         film.load(declared)
+
+
+def test_a_narration_term_is_a_word_of_every_latin_letter_joined_inside(declared):
+    declare_flow(declared, TERMS.replace('"ETHER"', '"Zoë"').replace('"Eether"', '"Node.js"'))
+    (term,) = film.load(declared).narration.terms
+    assert (term.term, term.spoken) == ("Zoë", "Node.js")
 
 
 # The line a single thought is judged against, one thought kept under the floor and one cue kept

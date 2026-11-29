@@ -219,6 +219,12 @@ def test_one_function_says_which_form_a_unit_says_and_whether_it_is_possessive()
     assert terms.says("Name's", forms) and not terms.says("Nime", forms)
 
 
+def test_a_term_is_said_by_a_word_of_every_latin_letter_and_either_apostrophe():
+    forms = frozenset({"zoë", "zoey"})
+    assert terms.times_said("Zoë met Zoë’s team and Zoey's.", forms) == 3
+    assert terms.times_said("Zo met Zoës.", forms) == 0
+
+
 def respelling(*rules: tuple[str, str]) -> dict:
     """A language's contract whose normalization respells each name as given."""
     return {

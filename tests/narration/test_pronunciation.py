@@ -149,6 +149,12 @@ def test_the_reviewed_contract_derives_every_spoken_text_of_the_script(code):
         ),
         (OPEN_SPEC, "Use openspec, not OpenSpecs.", "Use Open Spec, not OpenSpecs."),
         (OPEN_SPEC, "保存在OpenSpec中。", "保存在Open Spec中。"),
+        # A whole word ends at any letter of its script and at a digit, and a hyphen joins words.
+        (
+            {"display": "Zo", "spoken": "Zoh", "kind": "english-name"},
+            "Zoë met Zo and Zo-based Zo2.",
+            "Zoë met Zoh and Zoh-based Zo2.",
+        ),
     ],
 )
 def test_a_normalization_rule_maps_whole_words(rule, text, spoken):

@@ -254,6 +254,13 @@ def test_names_need_one_declared_spoken_form():
     ]
 
 
+def test_a_name_is_read_with_every_latin_letter_and_the_marks_that_join_it():
+    zh = [Thought("01.1", "Zoë’s 账本交给 GPT-4。")]
+    assert readings.undeclared_names(zh, {"GPT-4"}, embedded=True) == [
+        "Zoë’s has no declared spoken form; it is said in 01.1"
+    ]
+
+
 def test_the_sample_film_resolves_every_reading_and_writes_its_plans(film):
     root, _edit = film
     zh = readings.check("zh")

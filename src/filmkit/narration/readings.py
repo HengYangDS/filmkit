@@ -74,7 +74,7 @@ from filmkit.production import CODES, Edition
 # The schema version of the pronunciations the check applies to.
 SCHEMA = 2
 WATCH_LIST = Path(__file__).with_name("watched-characters.toml")
-LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:['’.-][A-Za-z0-9]+)*")
+LATIN_WORD = re.compile(languages.word("latin"))
 # The characters around an occurrence that a refusal quotes, on each side.
 CONTEXT = 6
 # The combining marks of the four Mandarin tones; a syllable without one is in the neutral tone.

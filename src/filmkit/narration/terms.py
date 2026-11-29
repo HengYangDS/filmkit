@@ -57,8 +57,10 @@ if TYPE_CHECKING:
     from filmkit.film import NarrationTerm, TermReference
     from filmkit.narration.flow import Narrated, Recording
 
-LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:['’.-][A-Za-z0-9]+)*")
-POSSESSIVE = re.compile(r"['’]s$", re.IGNORECASE)
+# A term is a Latin-script word (`filmkit.film.NarrationTerm`); its possessive ends in either
+# apostrophe and an s.
+LATIN_WORD = re.compile(languages.word("latin"))
+POSSESSIVE = re.compile(f"[{languages.pattern('apostrophes')}]s$", re.IGNORECASE)
 # The marks an aligned word may carry around its letters.
 EDGE_MARKS = languages.characters("word-edge-marks")
 # The first-vowel measure: the decimated rate and its filter, the share of the word, the window,

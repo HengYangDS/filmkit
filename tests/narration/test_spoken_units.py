@@ -84,6 +84,10 @@ def test_thought_spans_index_the_items_that_speak_each_thought():
     assert spoken_units.thought_ends("Check the source. Then act.", groups) == [14, 21]
 
 
+def test_the_units_are_the_characters_of_every_script_and_the_digits():
+    assert spoken_units.units("Zoë’s GPT-4 模型。") == "zoësgpt4模型"
+
+
 def test_each_punctuation_role_is_named_once():
     # A semicolon ends a caption line but not a sentence, so a brief cue may still join it.
     assert set(spoken_units.SEMICOLONS) <= set(spoken_units.LINE_ENDS)

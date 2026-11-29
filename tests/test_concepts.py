@@ -134,6 +134,11 @@ def test_english_matches_whole_words_ignoring_case_and_chinese_any_substring():
     assert concepts.found("这次重建才算完成。", "重建", "zh") == [2]
 
 
+def test_a_whole_english_word_ends_at_a_latin_letter_beyond_ascii():
+    assert concepts.found("Zoë and Zo", "Zo", "en") == [8]
+    assert concepts.found("An Agent's work", "Agent", "en") == [3]
+
+
 def test_declarations_must_be_known_alike_and_said(root):
     contract = concepts.load(
         write_contract(root, ENTRY.format(id="rebuild", path="README.md")), PINNED
@@ -371,6 +376,18 @@ def test_a_latin_word_the_english_says_only_as_a_plural_needs_a_chinese_number_w
     # A word the film declares carries the number as well.
     declared = concepts.Number(words=("若干",))
     assert concepts.number_parity(declared, scripts) == flagged[:-3] + flagged[-2:]
+
+
+def test_a_counted_term_is_a_word_of_every_latin_letter_joined_inside():
+    scripts = editions(
+        ("01", ["运行 Zoë 的应用。", "就这样。"], ["The apps Zoës run. ", "That is all."]),
+        ("02", ["换 GPT-4 接手。", "就这样。"], ["GPT-4s take over. ", "That is all."]),
+    )
+    says = "carries no number word, where the English says"
+    assert concepts.number_parity(concepts.Number(), scripts) == [
+        f"zh 01.1: 'Zoë' in '运行 Zoë 的应用' {says} 'Zoës'",
+        f"zh 02.1: 'GPT-4' in '换 GPT-4 接手' {says} 'GPT-4s'",
+    ]
 
 
 NUMBER = """

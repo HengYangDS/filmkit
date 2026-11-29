@@ -220,12 +220,8 @@ def _normalized(text: str, rule: dict) -> str:
             raise ValueError(msg)
         return text.replace(display, spoken)
     if rule["kind"] == "english-name":
-        return re.sub(
-            rf"(?<![A-Za-z]){re.escape(display)}(?![A-Za-z])",
-            lambda _match: spoken,
-            text,
-            flags=re.IGNORECASE,
-        )
+        whole = languages.whole(display, *languages.scripts_in(display), flags=re.IGNORECASE)
+        return whole.sub(lambda _match: spoken, text)
     msg = "Unknown pronunciation normalization kind"
     raise ValueError(msg)
 

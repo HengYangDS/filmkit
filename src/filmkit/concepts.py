@@ -83,9 +83,6 @@ Words = Annotated[str, StringConstraints(min_length=1)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 # The full-width marks that bound a clause.
 CLAUSE_MARKS = languages.compiled("clause-marks")
-# A Latin-script word, which a language that marks no number says in its base form whatever its
-# number, as Chinese narration does.
-LATIN_WORD = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]+(?![A-Za-z0-9])")
 
 
 class ConceptError(ValueError):
@@ -309,12 +306,13 @@ def quotations(contract: Contract, pinned: dict) -> tuple[str, list[str]]:
 
 def found(text: str, phrase: str, code: str) -> list[int]:
     """Where a phrase occurs: anywhere in a language whose words spaces do not delimit, as
-    Chinese, and as whole words ignoring case in one whose words they delimit, as English."""
-    if not languages.language(code).spaced:
-        pattern, flags = re.escape(phrase), 0
-    else:
-        pattern, flags = rf"(?<![A-Za-z0-9]){re.escape(phrase)}(?![A-Za-z0-9])", re.IGNORECASE
-    return [match.start() for match in re.finditer(pattern, text, flags)]
+    Chinese, and as whole words of its scripts ignoring case in one whose words they delimit, as
+    English."""
+    language = languages.language(code)
+    if not language.spaced:
+        return [match.start() for match in re.finditer(re.escape(phrase), text)]
+    whole = languages.whole(phrase, *language.scripts, flags=re.IGNORECASE)
+    return [match.start() for match in whole.finditer(text)]
 
 
 def places(scripts: dict[str, dict] | None = None) -> dict[str, list[Place]]:
@@ -433,44 +431,53 @@ def counterexamples(contract: Contract, places: dict[str, list[Place]]) -> list[
     return failures
 
 
-def plural(term: str, text: str, suffixes: tuple[str, ...]) -> str | None:
+def plural(term: str, text: str, suffixes: tuple[str, ...], scripts: tuple[str, ...]) -> str | None:
     """The plural, the term with one of a language's suffixes, by which text names a term it never
-    says itself. Each is a whole word in its own case."""
+    says itself. Each is a whole word of the language's scripts in its own case."""
 
     def said(word: str) -> bool:
-        return re.search(rf"(?<![A-Za-z0-9]){re.escape(word)}(?![A-Za-z0-9])", text) is not None
+        return languages.whole(word, *scripts).search(text) is not None
 
     if said(term):
         return None
     return next((form for form in (f"{term}{s}" for s in suffixes) if said(form)), None)
 
 
-def counted(clause: str, term: str, words: tuple[str, ...], number: languages.Counted) -> bool:
+def counted(
+    clause: str, term: str, words: tuple[str, ...], number: languages.Counted, word: re.Pattern[str]
+) -> bool:
     """Whether a clause of a language that marks no number carries the number of a term it says.
 
     One of the language's number words or a declared word carries it anywhere in the clause, and
     a numeral of the language's numerals counting with one of its classifiers only before the
     term, since a count after the term counts another thing; a lone singular numeral with its
-    classifier states one and carries no plural.
+    classifier states one and carries no plural. The term is a word of `word`.
     """
     numerals = re.escape(number.numerals)
     count = re.compile(f"(?<![{numerals}])([{numerals}]+)[{re.escape(number.classifiers)}]")
-    said = max(match.start() for match in LATIN_WORD.finditer(clause) if match[0] == term)
+    said = max(match.start() for match in word.finditer(clause) if match[0] == term)
     if any(found[1] != number.singular for found in count.finditer(clause[:said])):
         return True
     return any(word in clause for word in (*number.words, *words))
 
 
 def unnumbered(scripts: dict[str, dict], words: tuple[str, ...]) -> list[Unnumbered]:
-    """Each clause of an edition whose language marks no number that says a Latin-script term its
-    counterpart in an edition whose language marks number names only by its plural, and holds no
-    number word: every such pair of editions, in the declared order."""
+    """Each clause of an edition whose language marks no number that says a term, a word of a
+    script it reads as another's, that its counterpart in an edition whose language marks number
+    names only by its plural, and holds no number word: every such pair of editions, in the
+    declared order. Such a language says the term in its base form whatever its number, as
+    Chinese narration says a Latin-script word."""
     numbers = {code: languages.language(code).number for code in scripts}
     clauses = []
     for code, other in ((c, o) for c in scripts for o in scripts if c != o):
         counted_by, marked_by = numbers[code], numbers[other]
         if counted_by.kind != "counted-by-words" or marked_by.kind != "plural-suffix":
             continue
+        # A language that reads no other script says no term of one.
+        read = tuple(languages.language(code).embedded)
+        if not read:
+            continue
+        word, marked = re.compile(languages.word(*read)), languages.language(other).scripts
         others = {segment["id"]: authored_groups(segment) for segment in scripts[other]["segments"]}
         for segment in scripts[code]["segments"]:
             counterparts = others.get(segment["id"])
@@ -483,16 +490,16 @@ def unnumbered(scripts: dict[str, dict], words: tuple[str, ...]) -> list[Unnumbe
                     if len(counterparts) == len(thoughts)
                     else " ".join(counterparts)
                 )
-                for term in dict.fromkeys(LATIN_WORD.findall(thought)):
-                    form = plural(term, counterpart, marked_by.suffixes)
+                for term in dict.fromkeys(word.findall(thought)):
+                    form = plural(term, counterpart, marked_by.suffixes, marked)
                     clauses += [
                         Unnumbered(
                             code, other, f"{segment['id']}.{index}", term, form, part.strip()
                         )
                         for part in CLAUSE_MARKS.split(thought)
                         if form
-                        and term in LATIN_WORD.findall(part)
-                        and not counted(part, term, words, counted_by)
+                        and term in word.findall(part)
+                        and not counted(part, term, words, counted_by, word)
                     ]
     return clauses
 

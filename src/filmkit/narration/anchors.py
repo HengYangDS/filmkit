@@ -50,7 +50,8 @@ from dataclasses import dataclass
 import filmkit.repository as repository
 from filmkit.film import FILM, timeline_values
 from filmkit.graph import target
-from filmkit.narration.spoken_units import HAN, LATIN, units
+from filmkit.languages import pattern
+from filmkit.narration.spoken_units import units
 from filmkit.production import CODES, Edition
 
 # A mark: an id in braces, after a slash when it closes its anchor.
@@ -64,7 +65,7 @@ INHERITED = frozenset({"constructor"})
 SCRIPT_EDITS = "filmkit edit"
 # The derived timeline's words: a Han character, or a run of Latin letters and digits; and its
 # times in milliseconds: each word, the pause between thoughts and the gap before each segment.
-WORD = re.compile(f"[{HAN}]|[{LATIN}]+")
+WORD = re.compile(f"[{pattern('han')}]|[{pattern('latin', 'digits')}]+")
 WORD_MS, THOUGHT_MS, SEGMENT_MS = 200, 500, 1000
 DERIVED = "Derived from the script for the checks before narration, not from any recording"
 

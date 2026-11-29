@@ -56,8 +56,9 @@ KINDS = ("replace", "split", "rewrite", "anchor", "unanchor")
 # What a report names of a segment's anchors, each kind apart.
 ANOTHER_THOUGHT = "moved_to_another_thought"
 ANCHOR_REPORT = ("marked", "restated", "removed", "reworded", "moved", "moved_by_rank")
-# Characters that continue an English word, so that an occurrence beside one is inside a word.
-WORD_JOINS = "'’-"
+# The marks that continue a word, its apostrophes and its hyphen, so that an occurrence beside one
+# is inside a word.
+WORD_JOINS = languages.characters("apostrophes") + languages.characters("hyphens")
 
 
 def edit(

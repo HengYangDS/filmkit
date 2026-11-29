@@ -61,9 +61,9 @@ if TYPE_CHECKING:
     from filmkit.film import NarrationTerm
     from filmkit.narration.cmudict import Dictionary
 
-UNIT = re.compile(f"[{languages.pattern('han')}]|[a-z0-9']+")
+UNIT = re.compile(f"[{languages.pattern('han')}]|{languages.run('latin')}")
 HAN_UNIT = languages.compiled("han")
-LETTER = re.compile(r"[a-z]")
+LETTER = languages.compiled("latin")
 # The particles a speaker says alike, whichever the recognizer writes, and their reading.
 PARTICLES = frozenset("的地得")
 PARTICLE_READING = "de"
