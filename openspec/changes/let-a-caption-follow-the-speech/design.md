@@ -44,9 +44,9 @@ The engine's maintainer took these decisions on 29 November 2026, carrying out t
 
 ## Risks / Trade-offs
 
-- **The reviewers no longer see where a label repeats its caption.** That was the measure's purpose; D-87 makes it no finding. The films' current gate records, written by 0.22.3, gate no echo and record 246 caption-echo lines (`ddwg-film` 89 English and 124 Chinese, `ethos-film` 7 and 20, `ddwg-essentials-film` 2 and 4, read on 29 November 2026); each film's next check under this release lists none of them.
-- **A film adopting the release checks its picture and renders again**, since its gate record binds the engine version, as for any release; the picture's sources are unchanged, so each film compares its rebuild under its own reproduction standard.
+- **The reviewers no longer see where a label repeats its caption.** That was the measure's purpose; D-87 makes it no finding.
+- **A film adopting the release checks its picture and renders again**, since its gate record binds the engine version, as for any release.
 
 ## Migration Plan
 
-A film adopts the release with its next edition and changes nothing it tracks; a picture that `check-picture` refused only for a caption a label repeats passes. A film that changed a label or a caption for this check may restore it in that edition. To roll back, a film pins 0.37.0.
+The engine contract (`AGENTS.md`, "Engine Contract") places a film's check at its adoption of a release, when the film rebuilds and compares under its own reproduction standard, and none of the three films adopts 0.37.1 by itself: the fused film adopts the latest release at its own release, the ETHOS film with its December edition, and the essentials film retires. So this Change runs `check-picture` on no film, in place of the acceptance on the released films that `openspec/config.yaml` asks of a Change that changes a check; the engine's maintainer decided so on 29 November 2026. A film adopts the release with its next edition and changes nothing it tracks; a picture that `check-picture` refused only for a caption a label repeats passes. A film that changed a label or a caption for this check may restore it in that edition. To roll back, a film pins 0.37.0.

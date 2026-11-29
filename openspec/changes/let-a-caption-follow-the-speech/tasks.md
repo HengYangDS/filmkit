@@ -12,4 +12,3 @@ Every command named here is light and runs at nice 15, each under two minutes; t
 ## 3. Acceptance
 
 - [ ] 3.1 One independent review of the whole Change by a reader that has not seen it; its findings answered in the code, the tests or the design. Done when the review's verdict and each finding's answer are recorded here.
-- [ ] 3.2 Run `check-picture` with the landed engine on each edition of `ddwg-film`, `ethos-film` and `ddwg-essentials-film`, each inside a host ticket, and keep each record beside the film's current one under `build/evidence/let-a-caption-follow-the-speech/`. Done when no new record holds a caption-echo line and each of its other findings is compared with the current record's, each difference named with its cause there.
