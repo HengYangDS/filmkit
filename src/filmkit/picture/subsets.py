@@ -40,7 +40,7 @@ FONTS = TOOL_CACHE / "fonts"
 
 
 class SubsetError(ValueError):
-    """A declared subset that cannot be cut, in one line."""
+    """A declared subset that cannot be cut, or those the check finds, a line each."""
 
 
 def supplied(whole: Pin) -> str:
@@ -77,6 +77,35 @@ def mapped(data: bytes) -> set[str]:
     return {chr(code) for code in TTFont(io.BytesIO(data), lazy=True).getBestCmap()}
 
 
+def unmapped(characters: set[str], data: bytes) -> str:
+    """The characters a font does not map, in order; none where it maps them all."""
+    return "".join(sorted(characters - mapped(data)))
+
+
+def outside(picture: Picture, subset: Subset) -> str:
+    """Why a declared subset is none of the picture's fonts; nothing where it is one."""
+    if subset.font in picture.fonts:
+        return ""
+    return f"{subset.font} is declared as a subset and is none of [picture] fonts"
+
+
+def check(picture: Picture) -> None:
+    """The check's question `subsets` (design decision 7): refuse, a line each, every declared
+    subset that is none of the picture's fonts and every one that does not map a character the
+    film draws, with those characters. It reads the tracked subsets alone, no whole font."""
+    characters = drawn() if picture.subsets else set()
+    found = []
+    for subset in picture.subsets:
+        if refused := outside(picture, subset):
+            found.append(refused)
+        elif lacking := unmapped(characters, (repository.ROOT / subset.font).read_bytes()):
+            found.append(
+                f"{subset.font} maps no {lacking}, which the film draws; run filmkit subset"
+            )
+    if found:
+        raise SubsetError("\n".join(found))
+
+
 def whole(subset: Subset) -> bytes:
     """The whole font of a subset as the supply placed it, refused where it is absent or holds
     other bytes than its pin."""
@@ -108,11 +137,10 @@ def cut_font(data: bytes, characters: set[str]) -> bytes:
 def cut_subset(picture: Picture, subset: Subset, characters: set[str]) -> bytes:
     """A declared subset cut from its whole font, or refused: one that is none of the picture's
     fonts, and a drawn character its whole font does not map."""
-    if subset.font not in picture.fonts:
-        raise SubsetError(f"{subset.font} is declared as a subset and is none of [picture] fonts")
+    if refused := outside(picture, subset):
+        raise SubsetError(refused)
     data = whole(subset)
-    lacking = "".join(sorted(characters - mapped(data)))
-    if lacking:
+    if lacking := unmapped(characters, data):
         raise SubsetError(
             f"the whole font of {subset.font} maps no {lacking}, which the film draws"
         )

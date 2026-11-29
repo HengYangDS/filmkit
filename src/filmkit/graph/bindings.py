@@ -11,6 +11,7 @@ record-every-run).
 
 from __future__ import annotations
 
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 import filmkit.check as source_check
@@ -130,8 +131,9 @@ def checked(edition: None) -> Places:
     """What the source check reads (`filmkit.check`): the declaration whole, which the loader
     reads, and of every edition's cast the part that the loader reads
     (`declared_sources.cast_loaded`), the words of every edition and its pronunciation and
-    readings, the picture's sources with its template, the entry page and the review prompt, and
-    the film's npm and Python manifests and locks."""
+    readings, the picture's sources with its template, the entry page and the review prompt, each
+    declared font subset among the picture's fonts, and the film's npm and Python manifests and
+    locks."""
     del edition
     found = checked_words(None) | {"declaration": root(repository.DECLARATION)}
     for code in CODES:
@@ -141,6 +143,9 @@ def checked(edition: None) -> Places:
         if stands(root(places.readings)):
             found |= {f"readings_{code}": root(places.readings)}
     found |= {"entry": root(FILM.entry), "prompt": root(FILM.review.prompt)}
+    picture = FILM.picture
+    for font in (subset.font for subset in picture.subsets if subset.font in picture.fonts):
+        found |= {f"subset_{PurePosixPath(font).stem}": root(font)}
     pins = ("package.json", "package-lock.json", "pyproject.toml", "uv.lock")
     return found | {name: root(name) for name in pins if stands(root(name))}
 

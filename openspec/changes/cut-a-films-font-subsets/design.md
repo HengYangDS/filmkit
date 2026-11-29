@@ -78,9 +78,9 @@ The engine at `c718953` (tag `v0.37.1`), read through Git on 29 November 2026 [S
 
 ### 7. The check's question `subsets`
 
-- **Chosen:** `filmkit check` asks `subsets` after `picture_reads`, in `words`, among the questions not asked where the declaration does not load: each declared subset that is none of `[picture] fonts`, and each that does not map a character `drawn()` holds, with those characters, is a finding. It reads the tracked subsets alone and needs no whole font. The check node binds each declared subset in `graph/bindings.checked`. The verdict's `findings` gains `subsets`, and the case of `tests/test_check.py` that names a finding of every question names one of it.
+- **Chosen:** `filmkit check` asks `subsets` after `picture_reads`, in `words`, among the questions not asked where the declaration does not load: each declared subset that is none of `[picture] fonts`, and each that does not map a character `drawn()` holds, with those characters, is a finding. It reads the tracked subsets alone and needs no whole font. The check node binds each declared subset among `[picture] fonts`, the subsets it reads, in `graph/bindings.checked`, each under `subset_` and its file name's stem. The verdict's `findings` gains `subsets`, and the case of `tests/test_check.py` that names a finding of every question names one of it.
 - **Chosen because:** a character a subset lacks would be drawn in a fallback face, which only a render or a reviewer would see; the check is the light gate before any render. A character a subset maps and the film no longer draws costs bytes alone, so the verb's report names it and the check does not.
-- **Applies to:** `check.py` (`QUESTIONS`, `words`, the questions not asked), `graph/bindings.checked` and the verdict's `findings`.
+- **Applies to:** `check.py` (`QUESTIONS`, `words`, the questions not asked), `picture/subsets.py` (the question's findings, `check`), `graph/bindings.checked` and the verdict's `findings`.
 - **Decided by:** the engine's maintainer, 29 November 2026.
 
 ### 8. The sample adopts; the tests cut a stand-in

@@ -19,6 +19,9 @@ It asks, in one run and whatever an earlier question found:
   derives from the edition's script (`filmkit.picture.anchor_reads`), whatever the anchors' rules
   found. A picture that does not load, and a scene that throws, are reported as not judged and
   refuse nothing.
+- `subsets`: each font subset the film declares that is none of `[picture] fonts`, and each that
+  does not map a character the film draws, read from the tracked subsets
+  (`filmkit.picture.subsets`).
 - `npm_packages`, `python_lock`: the film's npm manifest and lock and its Python pin and lock
   against the engine's record of what it was released on (`filmkit.released`).
 - `template`: what staging would refuse in the film's picture template (`filmkit.picture.template`).
@@ -34,7 +37,8 @@ not compared (`passed`), so that a pass with gaps never reads as a clean pass (e
 of 0.34.0). Each edition's occurrence plan is the readings check's. With `write` false nothing is
 written below the film's root, the tools that draw the pictures copied outside it
 (`filmkit.tools.outside_the_film`): the findings go to the caller alone. It needs the source
-supplied (`filmkit supply`), and no model, no browser, no dictionary, no FFmpeg and no build.
+supplied (`filmkit supply`), and no model, no browser, no dictionary, no whole font, no FFmpeg and
+no build.
 """
 
 from __future__ import annotations
@@ -65,6 +69,7 @@ QUESTIONS = (
     "readings",
     "anchors",
     "picture_reads",
+    "subsets",
     "npm_packages",
     "python_lock",
     "template",
@@ -308,7 +313,7 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
     import filmkit.sources as sources
     import filmkit.tools as tools
     from filmkit.narration import anchors, readings
-    from filmkit.picture import anchor_reads
+    from filmkit.picture import anchor_reads, subsets
     from filmkit.production import CODES, Edition
 
     scripts = {code: repository.read(Edition(code).script) for code in CODES}
@@ -328,6 +333,7 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
         ],
         "anchors": lines(anchors.require_editions, anchors.AnchorError),
         "picture_reads": [],
+        "subsets": lines(lambda: subsets.check(film.FILM.picture), subsets.SubsetError),
     }
     try:
         with contextlib.nullcontext() if write else tools.outside_the_film():
@@ -370,7 +376,7 @@ def asked(root: Path, *, write: bool = True) -> dict:
         more, reads, read = words(write)
         found |= more
     else:
-        found |= dict.fromkeys(QUESTIONS[1:7], [NOT_LOADED])
+        found |= dict.fromkeys(QUESTIONS[1:8], [NOT_LOADED])
     found |= tracked(root, not_read)
     refused = any(found[name] for name in QUESTIONS)
     return {
