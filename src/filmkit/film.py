@@ -20,8 +20,6 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import (
     AfterValidator,
-    BaseModel,
-    ConfigDict,
     Field,
     StringConstraints,
     ValidationError,
@@ -33,6 +31,7 @@ import filmkit.declared_sources as declared_sources
 import filmkit.languages as languages
 import filmkit.narration.hearings as hearings
 import filmkit.repository as repository
+from filmkit.declared import Declared, Pin
 from filmkit.declared_sources import copied_players, named_files
 from filmkit.places import CAST, SCRIPT
 
@@ -67,12 +66,6 @@ Colour = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
 class FilmError(ValueError):
     """The film declaration is missing, invalid or names a missing file."""
-
-
-class Declared(BaseModel):
-    """A declared table: every field is known, and none changes after loading."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class EditionDeclaration(Declared):
@@ -281,10 +274,22 @@ class Spacing(Declared):
         return exceptions
 
 
+class Subset(Declared):
+    """A declared font that is a subset of a whole font, which the film pins and the supply places
+    (`filmkit.picture.subsets`)."""
+
+    font: str
+    whole: Pin
+
+
 class Picture(Declared):
     """The font files the picture stages below fonts/, in their order, how its wrapped labels
     break, the motion and the detail findings it keeps, the space it keeps around a label,
     whether it makes drafts, and how the renderer captures its frames.
+
+    `subsets` names each declared font that is a subset of a whole font, with that font's pin;
+    `filmkit subset` cuts it, and `filmkit check` asks that it map every character the film draws
+    (`filmkit.picture.subsets`).
 
     `drafts` says whether the film renders a 10 fps draft of each edition and scans it for still
     pictures (`filmkit.picture.draft`): every render waits for that scan only in a film that
@@ -307,6 +312,7 @@ class Picture(Declared):
     """
 
     fonts: tuple[str, ...] = Field(min_length=1)
+    subsets: tuple[Subset, ...] = ()
     wrapping: Wrapping = Field(default_factory=Wrapping)
     motion: Motion = Field(default_factory=Motion)
     detail: Detail = Field(default_factory=Detail)

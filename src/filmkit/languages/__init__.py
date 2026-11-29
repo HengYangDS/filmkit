@@ -27,14 +27,14 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import (
-    BaseModel,
-    ConfigDict,
     Field,
     StringConstraints,
     ValidationError,
     field_validator,
     model_validator,
 )
+
+from filmkit.declared import Declared
 
 FOLDER = Path(__file__).parent
 # The data file of the engine's classes of characters.
@@ -53,12 +53,6 @@ Word = Annotated[str, StringConstraints(pattern=r"^\S+$")]
 
 class LanguageError(ValueError):
     """A language the engine holds no declaration for, or a declaration it cannot load."""
-
-
-class Declared(BaseModel):
-    """A declared table: every field is stated and known, and none changes after loading."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class Counted(Declared):

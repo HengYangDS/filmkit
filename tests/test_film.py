@@ -57,6 +57,47 @@ def test_fonts_that_share_a_file_name_refuse(declared):
         film.load(declared)
 
 
+# A whole font's address, size and digest, as a declaration pins it.
+URL = "https://example.org/fonts/whole-regular.otf"
+DIGEST = "2" * 64
+WHOLE = f'{{ url = "{URL}", bytes = 16437364, sha256 = "{DIGEST}" }}'
+
+
+def declaring_subset(root: Path, font: str, whole: str = WHOLE) -> None:
+    """Add a table of `[[picture.subsets]]` at the end of the declaration below `root`."""
+    path = root / film.DECLARATION
+    path.write_text(f'{path.read_text()}\n[[picture.subsets]]\nfont = "{font}"\nwhole = {whole}\n')
+
+
+def test_a_film_declares_each_subset_with_its_whole_font(declared):
+    fonts = film.FILM.picture.fonts[:2]
+    for font in fonts:
+        declaring_subset(declared, font)
+    subsets = film.load(declared).picture.subsets
+    assert [subset.font for subset in subsets] == list(fonts)
+    pin = film.Pin(url=URL, bytes=16437364, sha256=DIGEST)
+    assert [subset.whole for subset in subsets] == [pin, pin]
+
+
+def test_a_film_that_declares_no_subset_has_none(declared):
+    assert film.load(declared).picture.subsets == ()
+
+
+@pytest.mark.parametrize(
+    ("whole", "field"),
+    [
+        (f'{{ url = "{URL}", bytes = 9 }}', "sha256"),
+        (WHOLE.replace("https://", "http://"), "url"),
+    ],
+    ids=["no-digest", "not-https"],
+)
+def test_a_whole_font_without_its_pin_is_refused_naming_the_field(declared, whole, field):
+    declaring_subset(declared, film.FILM.picture.fonts[0], whole)
+    with pytest.raises(FilmError) as refusal:
+        film.load(declared)
+    assert re.search(rf"^picture\.subsets\.0\.whole\.{field}$", str(refusal.value), re.M)
+
+
 def test_invalid_fields_refuse_naming_each_field(declared):
     rewrite(declared, f'slug = "{film.FILM.slug}"', 'slug = "Two Words"')
     rewrite(declared, "overall_minimum = 95", "overall_minimum = 195")

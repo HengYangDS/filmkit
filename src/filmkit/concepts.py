@@ -38,8 +38,6 @@ from html.parser import HTMLParser
 from typing import Annotated, NamedTuple
 
 from pydantic import (
-    BaseModel,
-    ConfigDict,
     Field,
     StringConstraints,
     ValidationError,
@@ -50,6 +48,7 @@ import filmkit.edition_texts as edition_texts
 import filmkit.languages as languages
 import filmkit.repository as repository
 import filmkit.sources as sources
+from filmkit.declared import Declared
 from filmkit.film import FILM
 from filmkit.narration.thought_groups import authored_groups
 from filmkit.production import CODES, Edition
@@ -85,12 +84,6 @@ CLAUSE_MARKS = languages.compiled("clause-marks")
 
 class ConceptError(ValueError):
     """The concept contract, or the film's words, depart from what the contract states."""
-
-
-class Declared(BaseModel):
-    """A declared table: every field is known, and none changes after loading."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class Passage(Declared):
