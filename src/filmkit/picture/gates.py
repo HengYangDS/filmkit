@@ -46,7 +46,9 @@ uncaptioned stage that is not the complete current one (`rendering.require_curre
 the record binds the stage by its record's SHA-256, so that a render refuses a stage staged again
 after the check.
 `render-picture` reads the record before it starts the renderer
-(`filmkit.picture.rendering.require_passing_gates`).
+(`filmkit.picture.rendering.require_passing_gates`). `check_picture` calls `audited`, which sets
+up and runs the audits, and `audit_findings`, which judges their reports; the preview of a stretch
+builds on both (design decision 10 of read-the-space-around-a-label).
 
 Run by `filmkit build check-picture:<code>`.
 """
@@ -57,7 +59,7 @@ import contextvars
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import filmkit.graph.runs as seam
 import filmkit.languages as languages
@@ -136,6 +138,32 @@ WORK = Path("build/runtime/work/picture-gates")
 # The variable that names the film's wrapping rules to the frame audit
 # (frame-audit/typography/breaks.mjs).
 WRAPPING_VARIABLE = "FILMKIT_WRAPPING"
+# The files the audits write below an edition's folder, by name (`audited`, `audit_findings`).
+AUDIT_FILES = {
+    "frame": "frame.json",
+    "trace": "trace.tsv",
+    "marks": "marks.tsv",
+    "texts_trace": "texts.tsv",
+    "turns": "turns.json",
+    "anchors": "anchors.json",
+    "wrapping": "wrapping.json",
+    "motion": "motion.json",
+    "motion_summary": "motion-summary.json",
+    "detail": "detail.json",
+    "detail_summary": "detail-summary.json",
+    "mass": "mass.json",
+    "whole_turns": "whole-turns.json",
+    "sync": "sync.json",
+    "texts": "texts.json",
+}
+# The frame audit's traces, by the variable that names each and the file it writes.
+TRACES = {
+    "TRACE": "trace",
+    "TEXTS": "texts_trace",
+    "MARKS": "marks",
+    "TURNS": "turns",
+    "ANCHORS": "anchors",
+}
 
 
 def gated_findings(frame: dict, sync: dict, motion: dict) -> list[str]:
@@ -482,108 +510,118 @@ def refused(report: Path) -> list[str]:
     return [reason] if isinstance(reason, str) else []
 
 
+def audited(edition: Edition, work: Path, uncaptioned: Path) -> None:
+    """Run the frame, motion and detail audits over the edition's timeline and the mass audit
+    over the uncaptioned stage `uncaptioned`, each in a process of its own (`run_audits`), their
+    reports and the frame audit's traces written below `work` (`AUDIT_FILES`), with the film's
+    rules for wrapped labels that the frame audit reads. Where an audit fails, the refusal names
+    beside its error each anchor the composition read and the timeline does not mark."""
+    work.mkdir(parents=True, exist_ok=True)
+    at = {name: work / file for name, file in AUDIT_FILES.items()}
+    timeline = str(edition.timeline)
+    faces = {metrics.VARIABLE: str(metrics.current_table())}
+    repository.write(at["wrapping"], wrapping_rules(FILM.picture.wrapping, edition.code))
+    at["anchors"].unlink(missing_ok=True)
+    traces = {key: str(at[name]) for key, name in TRACES.items()}
+    frame_faces = {**traces, WRAPPING_VARIABLE: str(at["wrapping"]), **faces}
+    motion = [timeline, str(MOTION_FPS), "--out", str(at["motion"])]
+    detail = [timeline, "--out", str(at["detail"])]
+    mass = [str(uncaptioned), "--text-renderer", renderer.TEXT_RENDERER]
+    # The frame, motion and detail audits read the composition and the timeline, the mass audit
+    # the uncaptioned stage, and each writes files of its own.
+    try:
+        run_audits(
+            [
+                ("frame-audit", [timeline, f"{FRAME_STEP:.7f}"], at["frame"], frame_faces),
+                ("motion-audit", motion, at["motion_summary"], faces),
+                ("detail-audit", detail, at["detail_summary"], faces),
+                ("mass-audit", mass, at["mass"], None),
+            ]
+        )
+    except PictureError as error:
+        unread = anchor_reads.unmarked(anchor_reads.recorded(at["anchors"]), edition.code)
+        if unread:
+            raise PictureError("; ".join([*unread, str(error)])) from None
+        raise
+
+
+class Judgement(NamedTuple):
+    """What the gate makes of the audits' reports: the gated and the recorded findings, each
+    report the record binds by its name, and the frames the frame audit checked."""
+
+    gated: list[str]
+    recorded: list[str]
+    reports: dict[str, Path]
+    frames_checked: int
+
+
+def audit_findings(edition: Edition, work: Path) -> Judgement:
+    """Judge what `audited` wrote below `work`: draw the whole turns in the checks' browser where
+    the frame audit lists any, make the sync report and the text measures from its traces, and
+    gate or record every finding of the frame, sync, motion, detail and mass audits, the whole
+    turns, the text measures and the wrapped labels, and each anchor read and not marked."""
+    at = {name: work / file for name, file in AUDIT_FILES.items()}
+    if not at["anchors"].is_file():
+        msg = "The frame audit wrote no record of what the picture read of its anchors"
+        raise PictureError(msg)
+    unread = anchor_reads.unmarked(anchor_reads.recorded(at["anchors"]), edition.code)
+    # The browser draws each start and end of the whole turns once; a picture without one starts
+    # no browser.
+    draws = repository.read(at["turns"])["draws"]
+    if draws:
+        run_audit("whole-turns", [str(at["turns"])], at["whole_turns"])
+    timeline_data = repository.read(edition.timeline)
+    sync = sync_audit.full_report(timeline_data, at["trace"], at["marks"], FRAME_STEP, edition.code)
+    repository.write(at["sync"], sync)
+    lines = sync_audit.read_trace(at["texts_trace"])
+    texts = text_trace.report(repository.read(edition.timeline), lines, FRAME_STEP)
+    repository.write(at["texts"], texts)
+    frame, motion = repository.read(at["frame"]), repository.read(at["motion"])
+    wrapped, declared = wrapping_findings(frame, FILM.picture.wrapping, edition.code)
+    moved, kept = motion_findings(motion, FILM.picture.motion, edition.code)
+    painted = repository.read(at["whole_turns"]) if draws else None
+    turned, painting = turn_findings(draws, painted) if draws else ([], [])
+    detailed, noted = detail_findings(
+        repository.read(at["detail"]),
+        frame,
+        FILM.picture.detail,
+        FILM.picture.motion.pace_limit,
+        edition.code,
+    )
+    gated = gated_findings(frame, sync, motion) + turned + text_findings(texts)
+    gated += wrapped + moved + detailed + mass_findings(repository.read(at["mass"])) + unread
+    recorded = recorded_findings(sync) + painting + declared + kept + noted
+    names = ["frame", "sync", "texts", "motion", "detail", "mass"] + (
+        ["whole_turns"] if draws else []
+    )
+    return Judgement(gated, recorded, {name: at[name] for name in names}, frame["frames_checked"])
+
+
 def check_picture(edition: Edition) -> dict:
     """Audit the edition's current picture, write its gate record and refuse a gated finding."""
     anchors.require_placed(repository.read(edition.timeline), edition.code)
     # The mass audit measures the uncaptioned stage, so it must be the complete current one, as a
     # render requires its stage: a stage without a record, a stale one or another picture's is
     # refused before any audit starts. The record's binding below then holds it until the render.
-    rendering.require_current_stage(edition, require_uncaptioned_stage(edition), captions=False)
+    stage = require_uncaptioned_stage(edition)
+    rendering.require_current_stage(edition, stage, captions=False)
     work = repository.ROOT / WORK / edition.code
-    work.mkdir(parents=True, exist_ok=True)
     bound = current_bindings(edition)
-    timeline = str(edition.timeline)
-    frame_path, trace, marks = work / "frame.json", work / "trace.tsv", work / "marks.tsv"
-    sync_path, motion_path = work / "sync.json", work / "motion.json"
-    detail_path, mass_path = work / "detail.json", work / "mass.json"
-    texts_trace, texts_path = work / "texts.tsv", work / "texts.json"
-    turns_path, painted_path = work / "turns.json", work / "whole-turns.json"
-    faces = {metrics.VARIABLE: str(metrics.current_table())}
-    wrapping = FILM.picture.wrapping
-    rules = work / "wrapping.json"
-    repository.write(rules, wrapping_rules(wrapping, edition.code))
-    traces = {"TRACE": str(trace), "TEXTS": str(texts_trace), "MARKS": str(marks)}
-    traces["TURNS"] = str(turns_path)
-    reads_path = work / "anchors.json"
-    traces["ANCHORS"] = str(reads_path)
-    reads_path.unlink(missing_ok=True)
-    frame_faces = {**traces, WRAPPING_VARIABLE: str(rules), **faces}
-    motion = [timeline, str(MOTION_FPS), "--out", str(motion_path)]
-    detail = [timeline, "--out", str(detail_path)]
-    # The frame, motion and detail audits read the composition and the timeline, the mass audit
-    # the uncaptioned stage, and each writes files of its own.
-    try:
-        run_audits(
-            [
-                ("frame-audit", [timeline, f"{FRAME_STEP:.7f}"], frame_path, frame_faces),
-                ("motion-audit", motion, work / "motion-summary.json", faces),
-                ("detail-audit", detail, work / "detail-summary.json", faces),
-                (
-                    "mass-audit",
-                    [
-                        str(edition.rendered(captions=False).stage),
-                        "--text-renderer",
-                        renderer.TEXT_RENDERER,
-                    ],
-                    mass_path,
-                    None,
-                ),
-            ]
-        )
-    except PictureError as error:
-        unread = anchor_reads.unmarked(anchor_reads.recorded(reads_path), edition.code)
-        if unread:
-            raise PictureError("; ".join([*unread, str(error)])) from None
-        raise
-    if not reads_path.is_file():
-        msg = "The frame audit wrote no record of what the picture read of its anchors"
-        raise PictureError(msg)
-    unread = anchor_reads.unmarked(anchor_reads.recorded(reads_path), edition.code)
-    # The browser draws each start and end of the whole turns once; a picture without one starts
-    # no browser.
-    draws = repository.read(turns_path)["draws"]
-    if draws:
-        run_audit("whole-turns", [str(turns_path)], painted_path)
-    timeline_data = repository.read(edition.timeline)
-    sync = sync_audit.full_report(timeline_data, trace, marks, FRAME_STEP, edition.code)
-    repository.write(sync_path, sync)
-    lines = sync_audit.read_trace(texts_trace)
-    texts = text_trace.report(repository.read(edition.timeline), lines, FRAME_STEP)
-    repository.write(texts_path, texts)
+    audited(edition, work, stage)
+    judged = audit_findings(edition, work)
     if current_bindings(edition) != bound:
         msg = "The composition, the timeline or the uncaptioned stage changed while it was checked"
         raise PictureError(msg)
-    frame, motion = repository.read(frame_path), repository.read(motion_path)
-    wrapped, declared = wrapping_findings(frame, wrapping, edition.code)
-    moved, kept = motion_findings(motion, FILM.picture.motion, edition.code)
-    turned, painting = turn_findings(draws, repository.read(painted_path)) if draws else ([], [])
-    detailed, noted = detail_findings(
-        repository.read(detail_path),
-        frame,
-        FILM.picture.detail,
-        FILM.picture.motion.pace_limit,
-        edition.code,
-    )
-    findings = gated_findings(frame, sync, motion) + turned + text_findings(texts)
-    findings += wrapped + moved + detailed + mass_findings(repository.read(mass_path)) + unread
-    reports = [
-        ("frame", frame_path),
-        ("sync", sync_path),
-        ("texts", texts_path),
-        ("motion", motion_path),
-        ("detail", detail_path),
-        ("mass", mass_path),
-    ]
-    reports += [("whole_turns", painted_path)] if draws else []
+    findings = judged.gated
     record = {
         **bound,
-        "frames_checked": frame["frames_checked"],
+        "frames_checked": judged.frames_checked,
         "reports": {
             name: {"path": repository.relative(path), "sha256": repository.sha(path)}
-            for name, path in reports
+            for name, path in judged.reports.items()
         },
         "gated_findings": findings,
-        "recorded_findings": recorded_findings(sync) + painting + declared + kept + noted,
+        "recorded_findings": judged.recorded,
         "verdict": "refuse" if findings else "pass",
     }
     repository.write(edition.picture_gates, record)
