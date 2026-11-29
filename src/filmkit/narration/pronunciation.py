@@ -14,6 +14,7 @@ import json
 import re
 from typing import TYPE_CHECKING
 
+import filmkit.declared_sources as declared_sources
 import filmkit.languages as languages
 import filmkit.narration.cmudict as cmudict
 import filmkit.repository as repository
@@ -37,7 +38,9 @@ class PronunciationError(ValueError):
 
 
 def pronunciation(code: str) -> tuple[dict, str]:
-    """An edition's pronunciation and its file's SHA-256, checked before it is used.
+    """An edition's pronunciation and its file's SHA-256, checked before it is used. A former
+    name that the loader refuses in it is read under its successor
+    (`filmkit.declared_sources.under_successors`).
 
     Raises:
         PronunciationError: the file does not exist, a stress target contradicts itself, or a target
@@ -54,7 +57,7 @@ def pronunciation(code: str) -> tuple[dict, str]:
     except FileNotFoundError:
         msg = f"{code}: {path} does not exist; write the edition's pronunciation there"
         raise PronunciationError(msg) from None
-    part = json.loads(raw)
+    part = declared_sources.under_successors(path, json.loads(raw))
     shared = FILM.pronunciation.sources
     validate_part(code, part, path, {source.id for source in shared})
     return part, repository.content_sha(raw)

@@ -12,6 +12,7 @@ import filmkit.languages as languages
 import filmkit.narration.readings as readings
 import filmkit.narration.recognition as recognition
 import filmkit.repository as repository
+import filmkit.withdrawn as withdrawn
 from filmkit.narration.readings import Thought, Word
 
 # Each edition's pronunciation, by the English name of its language, as a test edits it.
@@ -323,6 +324,31 @@ def test_the_chinese_contract_lists_its_names_as_terms(film):
     names = ["HyperFrames"]
     edit(lambda contract: contract["languages"]["Chinese"].update(embedded_names=names))
     assert readings.check("zh")["occurrences"] == 38
+
+
+def test_a_part_that_holds_its_names_under_the_former_key_is_read_under_its_successor(film):
+    # The loader refuses the former key and the check's declaration question names it; the
+    # readings read the names it holds, so that it adds no finding of theirs (task 7.3 of
+    # let-each-language-own-its-forms).
+    root, edit = film
+    path = root / "content/zh/film-script.json"
+    script = json.loads(path.read_text(encoding="utf-8"))
+    segment = script["segments"][2]
+    groups = segment["utterance_groups"]
+    groups[0] = groups[0].replace("接着渲染", "接着用 HyperFrames 渲染")
+    segment["text"] = segment["spoken_text"] = "".join(groups)
+    path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    def formerly(contract) -> None:
+        chinese = contract["languages"]["Chinese"]
+        chinese.pop("embedded_names")
+        chinese["embedded_english_targets"] = ["HyperFrames"]
+
+    edit(formerly)
+    assert readings.check("zh")["occurrences"] == 38
+    (key,) = [row for row in withdrawn.rows("part") if row.key == "embedded_english_targets"]
+    held = f"content/zh/pronunciation.json declares {key.refusal}"
+    assert held in film_declaration.problems(root)
 
 
 def test_a_film_of_schema_version_1_is_not_checked(film):

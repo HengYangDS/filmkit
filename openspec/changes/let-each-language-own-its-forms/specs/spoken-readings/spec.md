@@ -58,3 +58,12 @@ An edition's pronunciation SHALL state the names it says in a script its languag
 
 - **WHEN** the English pronunciation holds a rule of kind `name` that respells ETHOS as Eethos, one thought says ETHOS's and another PROMETHOS
 - **THEN** the first thought's spoken text says Eethos's and the second's keeps PROMETHOS
+
+### Requirement: A pronunciation's former name is read under its successor until it is written
+
+Until `filmkit edit --successors` writes a pronunciation's successors, every reader of the pronunciation but the loader SHALL read each former key or kind it states under its successor, keeping the successor's own value where the pronunciation states both, so that `filmkit check` names the migration by its `declaration` question alone.
+
+#### Scenario: The former key read under its successor
+
+- **WHEN** the Chinese pronunciation lists ETHOS under `embedded_english_targets` alone, the Chinese narration says ETHOS, and `filmkit check --read-only` runs
+- **THEN** its `declaration` question names the former key, and its `readings` question accepts the name

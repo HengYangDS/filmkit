@@ -67,6 +67,21 @@ def formerly(root: Path) -> dict[str, bytes]:
     return renamed
 
 
+def test_a_part_is_read_under_each_successor_and_keeps_a_successor_it_holds():
+    rules = [{"display": "OpenSpec", "spoken": "Open Spec", "kind": "english-name"}]
+    part = {"embedded_english_targets": ["OpenSpec"], "normalization": rules}
+    before = json.dumps(part)
+    read = declared_sources.under_successors(CHINESE, part)
+    assert read == {
+        "embedded_names": ["OpenSpec"],
+        "normalization": [{"display": "OpenSpec", "spoken": "Open Spec", "kind": "name"}],
+    }
+    assert json.dumps(part) == before
+    # The loader refuses a part that holds both; its questions read the successor's own value.
+    both = {"embedded_english_targets": ["OpenSpec"], "embedded_names": []}
+    assert declared_sources.under_successors(CHINESE, both) == {"embedded_names": []}
+
+
 def test_the_edit_writes_each_successor_in_its_place_and_keeps_every_other_byte(declared):
     renamed = formerly(declared)
     refused = film.problems(declared)

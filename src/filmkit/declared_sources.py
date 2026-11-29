@@ -10,11 +10,14 @@ has withdrawn (`filmkit.withdrawn`), read where the declaration names an edition
 and where their code derives them (`filmkit.places.places`); `filmkit edit --successors` writes,
 before the film loads, the new name of each renamed key or value that the loader refuses
 (`successors`), and a `text` edit of `filmkit edit` writes a phrase of a string the declaration
-states, as the player summary, in the declaration's text the same way (`restated`).
+states, as the player summary, in the declaration's text the same way (`restated`). Before that
+edit, an edition's pronunciation is read under the successor of each former name it holds
+(`under_successors`).
 """
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import string
@@ -283,10 +286,7 @@ def successors(root: Path, *, dry_run: bool = False) -> dict:
                     "one of them"
                 )
                 continue
-            if place.field is None:
-                table[str(row.renamed)] = table.pop(row.key)
-            else:
-                table[place.field] = row.renamed
+            _succeed(values[place.source], place, row)
             texts[place.source] = _respelled(str(texts[place.source]), place, row)
             renamed.append(
                 {
@@ -310,6 +310,30 @@ def successors(root: Path, *, dry_run: bool = False) -> dict:
     for source in () if dry_run else changed:
         (root / source).write_bytes(str(texts[source]).encode("utf-8"))
     return {"dry_run": dry_run, "renamed": renamed}
+
+
+def _succeed(value: Any, place: Place, row: withdrawn.Withdrawn) -> None:
+    """Set a renamed row's successor in place of its former name at a place of a source's value:
+    the key, whose value the successor keeps where the table holds it too, or the field's value."""
+    table = _at(value, place.path)
+    if place.field is None:
+        table.setdefault(str(row.renamed), table.pop(row.key))
+    else:
+        table[place.field] = row.renamed
+
+
+def under_successors(source: str, part: object) -> object:
+    """A pronunciation part's value with each former name of a renamed row of a part's kinds
+    (`filmkit.withdrawn`) that it holds read under its successor, as the loader reads the
+    declaration's (`withdrawn_problems`): the loader refuses the former name, and every other
+    question reads the part as `filmkit edit --successors` writes it, so that the rename is named
+    by the declaration's question alone. The value given is left as it stands."""
+    value = copy.deepcopy(part)
+    for row in (row for row in withdrawn.WITHDRAWN if row.renamed is not None):
+        for place in [Place(source, source, "part", value), *_rules(source, value)]:
+            if isinstance(place, Place) and place.kind == row.kind and row.held(place.table):
+                _succeed(value, place, row)
+    return value
 
 
 def undone(text: str, source: str, rows: Iterable[withdrawn.Withdrawn]) -> str:
