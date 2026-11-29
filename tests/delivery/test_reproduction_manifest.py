@@ -1,6 +1,7 @@
 """The release manifest's rules, which the comparison holds before any layer: what each edition
 publishes, the published assets and film-bound sources against the manifest, its checksums and
-its own consistency."""
+its own consistency. A test that takes `release` runs FFmpeg, which encodes its films once a
+session (`films`)."""
 
 import json
 
@@ -14,9 +15,8 @@ import filmkit.picture.rendering as picture_rendering
 import filmkit.production as production
 from filmkit.delivery.reproduction import ReproductionError
 
-pytestmark = pytest.mark.ffmpeg
 
-
+@pytest.mark.ffmpeg
 def test_a_release_publishes_every_edition_s_films_without_captions_or_none(release):
     path = release.root / reproduction.MANIFEST
     manifest = json.loads(path.read_text())
@@ -31,6 +31,7 @@ def test_a_release_publishes_every_edition_s_films_without_captions_or_none(rele
         reproduction.load()
 
 
+@pytest.mark.ffmpeg
 def test_a_review_that_does_not_bind_the_published_films_fails(release):
     edition = production.Edition("en")
     path = release.folder / reproduction.release_name(edition, edition.production_review)
@@ -44,6 +45,7 @@ def test_a_review_that_does_not_bind_the_published_films_fails(release):
     assert report["verdict"] == "fail"
 
 
+@pytest.mark.ffmpeg
 def test_a_published_asset_that_differs_from_the_manifest_refuses_before_any_layer(
     release, released
 ):
@@ -55,6 +57,7 @@ def test_a_published_asset_that_differs_from_the_manifest_refuses_before_any_lay
         released()
 
 
+@pytest.mark.ffmpeg
 def test_a_film_bound_source_that_differs_from_the_manifest_refuses_before_any_layer(release):
     (release.root / picture_rendering.COMPOSITION_SCRIPT).write_text("/* edited */")
     with pytest.raises(
@@ -64,6 +67,7 @@ def test_a_film_bound_source_that_differs_from_the_manifest_refuses_before_any_l
         release.compare()
 
 
+@pytest.mark.ffmpeg
 @pytest.mark.usefixtures("release")
 def test_checksums_list_every_other_asset_for_shasum():
     manifest = reproduction.load()
@@ -73,6 +77,7 @@ def test_checksums_list_every_other_asset_for_shasum():
     assert all(len(line.split("  ", 1)[0]) == 64 for line in lines)
 
 
+@pytest.mark.ffmpeg
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -121,6 +126,7 @@ def test_an_inconsistent_manifest_is_refused(release, change, message):
         reproduction.load()
 
 
+@pytest.mark.ffmpeg
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -162,6 +168,7 @@ def test_the_check_refuses_a_record_in_memory_as_load_refuses_it_on_disk(release
     assert str(in_memory.value) == str(on_disk.value)
 
 
+@pytest.mark.ffmpeg
 @pytest.mark.usefixtures("release")
 def test_each_edition_publishes_its_films_documents_cover_and_review():
     edition = production.Edition("en")
@@ -179,6 +186,7 @@ def test_each_edition_publishes_its_films_documents_cover_and_review():
     ]
 
 
+@pytest.mark.ffmpeg
 def test_a_record_of_a_film_of_three_editions_names_the_edition_it_misses(release, monkeypatch):
     monkeypatch.setattr(production, "CODES", ("zh", "en", "xb"))
     with pytest.raises(ReproductionError) as refusal:

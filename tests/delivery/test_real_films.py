@@ -1,9 +1,10 @@
 """Real films: packaging's finished-film check, the verifier's media check and the derived
 picture's own, on what the engine's commands make of a two-second picture at a small frame.
 
-The other tests of these checks read a probe that the test wrote. These run FFmpeg and ExifTool:
-a captioned picture encoded as the renderer's are, the picture derived from it, and the four
-films packaged from the pair, at a tenth of the delivered frames' sides.
+The other tests of these checks read a probe that the test wrote. These run FFmpeg, every one of
+them through the pair it reads: a captioned picture encoded as the renderer's are and the picture
+derived from it; those that package films from the pair, at a tenth of the delivered frames'
+sides, run ExifTool too.
 """
 
 import json
@@ -25,7 +26,7 @@ from filmkit.delivery.verification import VerificationError
 from filmkit.media import MediaError
 from filmkit.picture.rendering import PictureError
 
-pytestmark = [pytest.mark.ffmpeg, pytest.mark.exiftool]
+pytestmark = pytest.mark.ffmpeg
 
 # Two seconds at the films' rate; the pictures' frame and the viewing films', a tenth of the
 # delivered sides; the painted rows, whole 16-row blocks, and the frames without a caption.
@@ -121,15 +122,21 @@ def pair(tmp_path_factory):
 
 
 def packaged(edition, kind, rendition=None):
-    """One film as packaging makes it: encoded, finished, checked and linked into place."""
+    """One film as packaging makes it: encoded, finished, checked and linked into place, from a
+    work folder that holds nothing of an earlier packaging of the film, which packaging would
+    refuse to overwrite: a test that fails leaves it there, and the next meets its own cause."""
     target = edition.film(kind)
     target.unlink(missing_ok=True)
+    work = repository.ROOT / delivery_packaging.WORK / edition.code
+    for left in (work / target.name, work / "finished" / target.name):
+        left.unlink(missing_ok=True)
     rendition = rendition or RENDITIONS[kind]
     package = {"editions": []}
     member = delivery_packaging.package_rendition(edition, package, rendition, target, CREATED)
     return target, member
 
 
+@pytest.mark.exiftool
 @pytest.mark.parametrize("kind", list(RENDITIONS))
 def test_each_film_of_a_derived_pair_passes_packagings_check_and_the_verifiers(pair, kind):
     rendition = RENDITIONS[kind]
@@ -149,6 +156,7 @@ def test_each_film_of_a_derived_pair_passes_packagings_check_and_the_verifiers(p
     assert (int(probed["nb_frames"]), probed["has_b_frames"]) == (FRAMES, 0)
 
 
+@pytest.mark.exiftool
 def test_the_painted_viewing_film_holds_the_ground_where_the_caption_stood(pair):
     film, _ = packaged(pair, "1080p-uncaptioned")
     shown, _ = packaged(pair, "1080p-captioned")
@@ -161,23 +169,19 @@ def test_the_painted_viewing_film_holds_the_ground_where_the_caption_stood(pair)
     assert brightest(shown) > 200 > 40 > brightest(film)
 
 
+@pytest.mark.exiftool
 def test_a_film_whose_picture_holds_b_frames_is_refused_by_both_checks(pair):
     viewing = RENDITIONS["1080p-captioned"]
     at = viewing.video.index("-bf:v:0")
     reordering = replace(viewing, video=(*viewing.video[:at], *viewing.video[at + 2 :]))
-    work = repository.ROOT / delivery_packaging.WORK / pair.code
     name = pair.film("1080p-captioned").name
-    try:
-        with pytest.raises(PackagingError, match="differs from the delivery contract"):
-            packaged(pair, "1080p-captioned", reordering)
-        # Packaging keeps the refused film in its work folder, where the verifier reads it.
-        refused = work / "finished" / name
-        assert stream(refused)["has_b_frames"] > 0
-        with pytest.raises(VerificationError, match=f"delivery contract: {name}: .*: B-frames"):
-            delivery_verification.verify_media(pair, refused, viewing)
-    finally:
-        for left in (work / name, work / "finished" / name):
-            left.unlink(missing_ok=True)
+    with pytest.raises(PackagingError, match="differs from the delivery contract"):
+        packaged(pair, "1080p-captioned", reordering)
+    # Packaging keeps the refused film in its work folder, where the verifier reads it.
+    refused = repository.ROOT / delivery_packaging.WORK / pair.code / "finished" / name
+    assert stream(refused)["has_b_frames"] > 0
+    with pytest.raises(VerificationError, match=f"delivery contract: {name}: .*: B-frames"):
+        delivery_verification.verify_media(pair, refused, viewing)
 
 
 def test_the_derived_picture_passes_its_own_media_check_and_others_are_refused(pair):
