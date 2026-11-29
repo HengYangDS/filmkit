@@ -34,7 +34,7 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Fixed
 
-- **A film governed by ETHOS holds its release record where the engine reads it** (OpenSpec Change `keep-the-release-record-in-content`): the record stands at `content/release.json` again, beside the declaration, and a film keeps it where it stands. Since 0.34.0 the engine had asked for `release.json` at the film's root, which ETHOS's repository paradigm refuses, and its loader refused the record in `content/`, so no film could hold it where both admit it.
+- **A film governed by ETHOS holds its release record where the engine reads it** (OpenSpec Change `keep-the-release-record-in-content`): the record stands at `content/release.json` again, beside the declaration, and a film keeps it where it stands. Since 0.34.0 the engine had asked for `release.json` at the film's root, which ETHOS's repository paradigm refuses, and its loader refused the record in `content/`, so no film could hold it where both admit it. A film that adopts this release from before 0.34.0, as the three films pinned at 0.22.3 do, keeps `content/release.json` and its two links and skips 0.34.0's step that moved the record to the root.
 
 ## [0.38.0] - 2026-11-29
 
