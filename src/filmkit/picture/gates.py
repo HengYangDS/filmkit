@@ -35,7 +35,8 @@ film declares. One of the edition's `[[picture.motion.exceptions]]` that names i
 line or module and its kind records it with the exception's reason instead; an
 exception that matches no finding of the edition is gated as stale.
 The detail audit's findings and the frame audit's runs far off centre are gated and declared as
-`filmkit.picture.detail_gates` states.
+`filmkit.picture.detail_gates` states, and the space the frame audit reads around a label at rest
+by the floors the film declares as `filmkit.picture.spacing_gates` states.
 Balance is also measured on the content (measure-balance-on-content): the mass audit draws the
 edition's uncaptioned stage as the renderer draws it, with the renderer's text renderer, and each
 run through which the mass of a scene's lit paints stands more than 90 px off x 960 is gated by its
@@ -72,6 +73,7 @@ from filmkit.narration import anchors
 from filmkit.picture import anchor_reads, metrics, renderer, rendering, sync_audit, text_trace
 from filmkit.picture.detail_gates import detail_findings
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, PictureError, face_bindings
+from filmkit.picture.spacing_gates import spacing_findings, spacing_rules
 from filmkit.production import STAGE_RECORD
 
 if TYPE_CHECKING:
@@ -138,6 +140,8 @@ WORK = Path("build/runtime/work/picture-gates")
 # The variable that names the film's wrapping rules to the frame audit
 # (frame-audit/typography/breaks.mjs).
 WRAPPING_VARIABLE = "FILMKIT_WRAPPING"
+# The variable that names the film's spacing floors to the frame audit (frame-audit/spacing.mjs).
+SPACING_VARIABLE = "FILMKIT_SPACING"
 # The files the audits write below an edition's folder, by name (`audited`, `audit_findings`).
 AUDIT_FILES = {
     "frame": "frame.json",
@@ -147,6 +151,7 @@ AUDIT_FILES = {
     "turns": "turns.json",
     "anchors": "anchors.json",
     "wrapping": "wrapping.json",
+    "spacing": "spacing.json",
     "motion": "motion.json",
     "motion_summary": "motion-summary.json",
     "detail": "detail.json",
@@ -514,16 +519,19 @@ def audited(edition: Edition, work: Path, uncaptioned: Path) -> None:
     """Run the frame, motion and detail audits over the edition's timeline and the mass audit
     over the uncaptioned stage `uncaptioned`, each in a process of its own (`run_audits`), their
     reports and the frame audit's traces written below `work` (`AUDIT_FILES`), with the film's
-    rules for wrapped labels that the frame audit reads. Where an audit fails, the refusal names
-    beside its error each anchor the composition read and the timeline does not mark."""
+    rules for wrapped labels and its spacing floors, which the frame audit reads. Where an audit
+    fails, the refusal names beside its error each anchor the composition read and the timeline
+    does not mark."""
     work.mkdir(parents=True, exist_ok=True)
     at = {name: work / file for name, file in AUDIT_FILES.items()}
     timeline = str(edition.timeline)
     faces = {metrics.VARIABLE: str(metrics.current_table())}
     repository.write(at["wrapping"], wrapping_rules(FILM.picture.wrapping, edition.code))
+    repository.write(at["spacing"], spacing_rules(FILM.picture.spacing))
     at["anchors"].unlink(missing_ok=True)
     traces = {key: str(at[name]) for key, name in TRACES.items()}
-    frame_faces = {**traces, WRAPPING_VARIABLE: str(at["wrapping"]), **faces}
+    rules = {WRAPPING_VARIABLE: str(at["wrapping"]), SPACING_VARIABLE: str(at["spacing"])}
+    frame_faces = {**traces, **rules, **faces}
     motion = [timeline, str(MOTION_FPS), "--out", str(at["motion"])]
     detail = [timeline, "--out", str(at["detail"])]
     mass = [str(uncaptioned), "--text-renderer", renderer.TEXT_RENDERER]
@@ -559,7 +567,8 @@ def audit_findings(edition: Edition, work: Path) -> Judgement:
     """Judge what `audited` wrote below `work`: draw the whole turns in the checks' browser where
     the frame audit lists any, make the sync report and the text measures from its traces, and
     gate or record every finding of the frame, sync, motion, detail and mass audits, the whole
-    turns, the text measures and the wrapped labels, and each anchor read and not marked."""
+    turns, the text measures, the wrapped labels and the label spacing, and each anchor read and
+    not marked."""
     at = {name: work / file for name, file in AUDIT_FILES.items()}
     if not at["anchors"].is_file():
         msg = "The frame audit wrote no record of what the picture read of its anchors"
@@ -578,6 +587,7 @@ def audit_findings(edition: Edition, work: Path) -> Judgement:
     repository.write(at["texts"], texts)
     frame, motion = repository.read(at["frame"]), repository.read(at["motion"])
     wrapped, declared = wrapping_findings(frame, FILM.picture.wrapping, edition.code)
+    spaced, spared = spacing_findings(frame, FILM.picture.spacing, edition.code)
     moved, kept = motion_findings(motion, FILM.picture.motion, edition.code)
     painted = repository.read(at["whole_turns"]) if draws else None
     turned, painting = turn_findings(draws, painted) if draws else ([], [])
@@ -589,8 +599,9 @@ def audit_findings(edition: Edition, work: Path) -> Judgement:
         edition.code,
     )
     gated = gated_findings(frame, sync, motion) + turned + text_findings(texts)
-    gated += wrapped + moved + detailed + mass_findings(repository.read(at["mass"])) + unread
-    recorded = recorded_findings(sync) + painting + declared + kept + noted
+    gated += wrapped + spaced + moved + detailed + mass_findings(repository.read(at["mass"]))
+    gated += unread
+    recorded = recorded_findings(sync) + painting + declared + spared + kept + noted
     names = ["frame", "sync", "texts", "motion", "detail", "mass"] + (
         ["whole_turns"] if draws else []
     )

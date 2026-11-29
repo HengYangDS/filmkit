@@ -135,7 +135,7 @@ def test_a_clean_picture_writes_a_passing_record_of_what_it_checked(film, monkey
     assert detail[2] == motion_env
     assert (frame_tool, frame_args) == ("frame-audit", [str(edition.timeline), "0.0333333"])
     traces = {"ANCHORS", "MARKS", "TEXTS", "TRACE", "TURNS"}
-    assert set(frame_env) == {VARIABLE, gates.WRAPPING_VARIABLE, *traces}
+    assert set(frame_env) == {VARIABLE, gates.WRAPPING_VARIABLE, gates.SPACING_VARIABLE, *traces}
     # The frame audit judges wrapped labels by the declared shares and lead words.
     rules = repository.read(Path(frame_env[gates.WRAPPING_VARIABLE]))
     assert rules == gates.wrapping_rules(Wrapping(), edition.code)
