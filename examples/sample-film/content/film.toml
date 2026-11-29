@@ -65,6 +65,25 @@ column = 1.5
 # A name reads as the caption of a mark under 0.25 em from it.
 mark = 0.25
 
+# Each Chinese font is a subset of the whole font of Noto Sans CJK SC 2.004 in its weight, at the
+# release tag, which `filmkit supply` places by its address, size and SHA-256 and from which
+# `filmkit subset` cuts the subset to the characters the film draws.
+[[picture.subsets]]
+font = "assets/fonts/noto-sans-cjk-sc-subset-regular.otf"
+
+[picture.subsets.whole]
+url = "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf"
+bytes = 16437364
+sha256 = "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b"
+
+[[picture.subsets]]
+font = "assets/fonts/noto-sans-cjk-sc-subset-bold.otf"
+
+[picture.subsets.whole]
+url = "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Bold.otf"
+bytes = 17002248
+sha256 = "b5f0d1a190a7f9b43c310a8850630af12553df32c4c050543f9059732d9b4c0a"
+
 # The colours of each edition's player page: its ground, text, quieter text, rules and outlines,
 # and the accent of a chosen or focused control.
 [player]

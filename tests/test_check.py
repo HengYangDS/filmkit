@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 import sourced
-from declaring import declare_subsets, rewrite
+from declaring import rewrite
 
 import filmkit.check as check
 import filmkit.concepts as concepts
@@ -33,9 +33,8 @@ README = (
     "# Sample\n\n## Layout\n\nThe films and everything needed to rebuild them from source.\n\n"
     "## Rebuilding the films\n\nEach run works offline and only under `build/`.\n"
 )
-# The sample's two subsets, the first of its fonts, and a whole font that no supply placed.
+# The sample's two subsets, the first of its fonts.
 SUBSETS = film.FILM.picture.fonts[:2]
-UNSUPPLIED = film.Pin(url="https://example.org/fonts/whole.otf", bytes=1, sha256="0" * 64)
 
 
 def supplied(root: Path, stand_in: Path) -> None:
@@ -67,15 +66,12 @@ def copied(tmp_path, monkeypatch):
     return root
 
 
-def declaring(monkeypatch) -> None:
-    """Let the loaded film declare the sample's two subsets, their whole fonts supplied nowhere."""
-    declare_subsets(monkeypatch, *(film.Subset(font=font, whole=UNSUPPLIED) for font in SUBSETS))
-
-
 def test_the_sample_passes_every_question(copied):
     verdict = check.asked(repository.ROOT, write=False)
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, [])
     assert verdict["outcome"] == "pass"
+    # Its subsets pass with no whole font supplied.
+    assert film.FILM.picture.subsets and not (copied / subsets.FONTS).exists()
     # One document, two section names and two quotations, read at the stand-in's commit.
     commit = sources.manifest()["commit"]
     read = {"commit": commit, "documents": 1, "sections": 2, "quotations": 2}
@@ -271,8 +267,7 @@ def test_a_reading_the_edition_does_not_declare_is_named_with_its_edition(copied
     ]
 
 
-def test_a_drawn_character_the_subsets_do_not_map_is_a_finding_of_each(copied, monkeypatch):
-    declaring(monkeypatch)
+def test_a_drawn_character_the_subsets_do_not_map_is_a_finding_of_each(copied):
     # A thought draws in one place a character that no subset maps.
     path = copied / Edition("zh").script
     path.write_text(path.read_text(encoding="utf-8").replace("写", "龘"), encoding="utf-8")
@@ -283,18 +278,11 @@ def test_a_drawn_character_the_subsets_do_not_map_is_a_finding_of_each(copied, m
     assert verdict["outcome"] == "refuse"
 
 
-def test_a_character_a_subset_maps_and_the_film_no_longer_draws_is_no_finding(copied, monkeypatch):
-    declaring(monkeypatch)
+def test_a_character_a_subset_maps_and_the_film_no_longer_draws_is_no_finding(copied):
     path = copied / Edition("zh").script
     path.write_text(path.read_text(encoding="utf-8").replace("写", ""), encoding="utf-8")
     assert "写" not in subsets.drawn()
     assert check.asked(repository.ROOT, write=False)["findings"]["subsets"] == []
-
-
-def test_the_sample_s_subsets_pass_with_no_whole_font_supplied(copied, monkeypatch):
-    declaring(monkeypatch)
-    assert check.asked(repository.ROOT, write=False)["findings"]["subsets"] == []
-    assert not (copied / subsets.FONTS).exists()
 
 
 def test_a_declaration_that_does_not_load_leaves_the_subsets_not_asked(copied, monkeypatch):
@@ -306,12 +294,6 @@ def test_a_declaration_that_does_not_load_leaves_the_subsets_not_asked(copied, m
 
 # The engine's pins and locks, which the sample's check asks above the sample.
 PINS = ("package.json", "package-lock.json", "pyproject.toml", "uv.lock")
-# The sample's two subsets as a declaration states them, their whole fonts supplied nowhere.
-TABLES = "".join(
-    f'\n[[picture.subsets]]\nfont = "{font}"\nwhole = {{ url = "{UNSUPPLIED.url}", '
-    f'bytes = {UNSUPPLIED.bytes}, sha256 = "{UNSUPPLIED.sha256}" }}\n'
-    for font in SUBSETS
-)
 
 
 def test_the_check_s_record_names_every_source_it_read_and_what_it_wrote(tmp_path):
@@ -325,7 +307,6 @@ def test_the_check_s_record_names_every_source_it_read_and_what_it_wrote(tmp_pat
         (shutil.copytree if (SAMPLE / name).is_dir() else shutil.copy2)(SAMPLE / name, root / name)
     for name in PINS:
         shutil.copy2(SAMPLE.parents[1] / name, tmp_path / name)
-    (root / film.DECLARATION).write_text((root / film.DECLARATION).read_text() + TABLES)
     (root / "node_modules").symlink_to(repository.node_modules())
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(repository, "ROOT", root)
@@ -344,7 +325,6 @@ def test_the_check_s_record_names_every_source_it_read_and_what_it_wrote(tmp_pat
     assert ran.returncode == 0, ran.stderr[-3000:]
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(repository, "ROOT", root)
-        patch.setattr(bindings, "FILM", film.load(root))
         report = opens.check(log)
         record = records.read(records.place("check", None))
         bound = (("in", bindings.checked(None)), ("out", bindings.check_outputs(None)))

@@ -26,7 +26,7 @@ import filmkit.tools as tools
 from filmkit.film import FILM
 from filmkit.narration.anchors import AnchorError
 from filmkit.narration.spoken_units import units
-from filmkit.picture import anchor_reads
+from filmkit.picture import anchor_reads, subsets
 from filmkit.picture.errors import PictureError
 from filmkit.production import Edition
 
@@ -386,6 +386,7 @@ def drawing(editions, tmp_path, monkeypatch):
     monkeypatch.setattr(concepts, "check", lambda: {})
     monkeypatch.setattr(register, "check", lambda: {})
     monkeypatch.setattr(readings, "check", lambda code, **_: {})
+    monkeypatch.setattr(subsets, "check", lambda _picture: None)
     package = {"name": renderer.RENDERER_NAME, "version": renderer.RENDERER_VERSION}
     put(tmp_path / "node_modules" / renderer.RENDERER_PACKAGE, package)
     (tmp_path / "picture").mkdir()

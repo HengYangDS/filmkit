@@ -57,42 +57,28 @@ def test_fonts_that_share_a_file_name_refuse(declared):
         film.load(declared)
 
 
-# A whole font's address, size and digest, as a declaration pins it.
-URL = "https://example.org/fonts/whole-regular.otf"
-DIGEST = "2" * 64
-WHOLE = f'{{ url = "{URL}", bytes = 16437364, sha256 = "{DIGEST}" }}'
-
-
-def declaring_subset(root: Path, font: str, whole: str = WHOLE) -> None:
-    """Add a table of `[[picture.subsets]]` at the end of the declaration below `root`."""
-    path = root / film.DECLARATION
-    path.write_text(f'{path.read_text()}\n[[picture.subsets]]\nfont = "{font}"\nwhole = {whole}\n')
-
-
-def test_a_film_declares_each_subset_with_its_whole_font(declared):
-    fonts = film.FILM.picture.fonts[:2]
-    for font in fonts:
-        declaring_subset(declared, font)
+def test_the_sample_declares_each_of_its_two_subsets_with_its_whole_font(declared):
     subsets = film.load(declared).picture.subsets
-    assert [subset.font for subset in subsets] == list(fonts)
-    pin = film.Pin(url=URL, bytes=16437364, sha256=DIGEST)
-    assert [subset.whole for subset in subsets] == [pin, pin]
+    assert [subset.font for subset in subsets] == list(film.FILM.picture.fonts[:2])
+    assert len({subset.whole.sha256 for subset in subsets}) == 2
 
 
 def test_a_film_that_declares_no_subset_has_none(declared):
+    path = declared / film.DECLARATION
+    table = r"^\[\[picture\.subsets\]\]\n.*?^sha256 = [^\n]*\n"
+    text, tables = re.subn(table, "", path.read_text(), flags=re.M | re.S)
+    assert tables == 2
+    path.write_text(text)
     assert film.load(declared).picture.subsets == ()
 
 
 @pytest.mark.parametrize(
-    ("whole", "field"),
-    [
-        (f'{{ url = "{URL}", bytes = 9 }}', "sha256"),
-        (WHOLE.replace("https://", "http://"), "url"),
-    ],
+    ("old", "new", "field"),
+    [("\nsha256 = ", "\n# sha256 = ", "sha256"), ('url = "https://', 'url = "http://', "url")],
     ids=["no-digest", "not-https"],
 )
-def test_a_whole_font_without_its_pin_is_refused_naming_the_field(declared, whole, field):
-    declaring_subset(declared, film.FILM.picture.fonts[0], whole)
+def test_a_whole_font_without_its_pin_is_refused_naming_the_field(declared, old, new, field):
+    rewrite(declared, old, new)
     with pytest.raises(FilmError) as refusal:
         film.load(declared)
     assert re.search(rf"^picture\.subsets\.0\.whole\.{field}$", str(refusal.value), re.M)
