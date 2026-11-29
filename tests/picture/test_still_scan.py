@@ -231,6 +231,21 @@ def test_the_scan_record_names_the_film_timeline_and_composition_it_judged(tmp_p
     }
 
 
+def test_a_film_that_starts_into_its_timeline_is_scanned_at_its_own_times(tmp_path, monkeypatch):
+    # A preview of the stretch from 120 s (design decision 5 of preview-a-stretch): its picture
+    # stands still from its 4 s to its 8 s, under the words the timeline speaks from 124 s to
+    # 128 s; a word before the stretch carries nothing.
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    (tmp_path / "preview.mp4").write_bytes(b"a stretch")
+    (tmp_path / "picture").mkdir()
+    (tmp_path / "picture/film.js").write_text("scenes = {};\n")
+    repository.write("timeline.json", timeline((112.0, 118.0), (124.0, 128.0)))
+    decoding(monkeypatch, 60, lambda: frames(41, 40), [])
+    record = still_scan.judged("preview.mp4", "timeline.json", start=120)
+    assert record["over_limit"] == [{"start": 4.0, "end": 8.0, "speech": 4.0}]
+    assert record["fine"]["runs"] == record["over_limit"]
+
+
 def test_an_edition_draft_is_scanned_against_its_timeline_into_its_record(tmp_path, monkeypatch):
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     (tmp_path / "draft.mp4").write_bytes(b"a draft")

@@ -139,8 +139,9 @@ def runs(still: list[bool], step: float) -> list[tuple[float, float]]:
     return found
 
 
-def aligned(timeline: object) -> np.ndarray:
-    """A timeline's aligned words as rows of their start and end in seconds."""
+def aligned(timeline: object, start: float = 0) -> np.ndarray:
+    """A timeline's aligned words as rows of their start and end in seconds, each less `start`:
+    the times at which a film that starts `start` seconds into the timeline carries them."""
     try:
         spans = [(w["start"], w["end"]) for s in timeline["segments"] for w in s["words"]]
     except (KeyError, TypeError) as error:
@@ -149,7 +150,7 @@ def aligned(timeline: object) -> np.ndarray:
     if not all(still_record.number(second) for span in spans for second in span):
         msg = "The timeline states a word whose start or end is no time"
         raise StillScanError(msg)
-    return np.array(spans, dtype=float).reshape(-1, 2)
+    return np.array(spans, dtype=float).reshape(-1, 2) - start
 
 
 def speech(words: np.ndarray, start: float, end: float) -> float:
@@ -336,8 +337,10 @@ def phase_reports(film: Path, words: dict) -> list[dict]:
     return [reports[offset] for offset in offsets]
 
 
-def judged(movie: Path, timeline: Path, limit: float = LIMIT_SECONDS) -> dict:
-    """A film's scan against a timeline at both phases, as its record states it.
+def judged(movie: Path, timeline: Path, limit: float = LIMIT_SECONDS, start: float = 0) -> dict:
+    """A film's scan against a timeline at both phases, as its record states it; a film that
+    starts `start` seconds into the timeline, a preview's stretch, is scanned against each word's
+    time less that start (`aligned`).
 
     Paths are below the film's root, or absolute. The record names the film, the timeline and the
     composition script it judged, with each one's SHA-256, so its result stays bound to them, the
@@ -348,12 +351,13 @@ def judged(movie: Path, timeline: Path, limit: float = LIMIT_SECONDS) -> dict:
     """
     film, against = repository.ROOT / movie, repository.ROOT / timeline
     bound = [repository.sha(film), repository.sha(against)]
-    words = repository.read_entry(against, ("segments",))
+    read = repository.read_entry(against, ("segments",))
     try:
-        aligned(words)
+        rows = aligned(read, start).tolist()
     except StillScanError as error:
         msg = f"{error} ({repository.relative(against)})"
         raise StillScanError(msg) from error
+    words = {"segments": [{"words": [{"start": a, "end": b} for a, b in rows]}]}
     report = worst(phase_reports(film, words))
     if [repository.sha(film), repository.sha(against)] != bound:
         msg = (
