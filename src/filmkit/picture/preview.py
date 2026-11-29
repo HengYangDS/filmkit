@@ -6,7 +6,7 @@ The stretch is the whole seconds that contain the Nth chapter, its bounds as the
 metadata states them (`documents.chapter_bounds`), a span of whole seconds, or the whole edition.
 Before it stages, the preview asks the plan through what it reads, what a stage is made from
 (`bindings.staging`): it refuses while a node that writes one of them is not fresh or the source
-check holds a reader of them (`plan.reads_held`), naming each node with the verb that builds it;
+check holds a reader of them (`plan.reads_held`), naming each node with the verb that runs it;
 and, unless it only audits, it names each of FFmpeg and ffprobe that the host lacks
 (`build.lacking`) and exits 2. Each run of a stretch writes its folder,
 build/runtime/work/preview/<code>-<start>-<end>/, whole: the stretch's uncaptioned stage at
@@ -113,8 +113,8 @@ def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) 
 
 def holding(edition: Edition) -> str | None:
     """The refusal of a preview while the plan holds what it reads, what a stage of the edition is
-    made from, naming each node that holds it with the verb that builds it; None where nothing
-    does."""
+    made from, naming each node that holds it with the verb that runs it (`verify.to_build`), a
+    narration with `filmkit narrate`; None where nothing does."""
     from filmkit.graph import bindings, chain, plan, verify
 
     table = chain.table()

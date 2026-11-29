@@ -121,7 +121,7 @@ def steps(code: str, ids: str = "", scope: Scope = Scope.ALL) -> list[tuple[str,
 def judged(code: str) -> tuple[str | None, bool]:
     """How the plan judges an edition's narration (design decision 9 of
     build-a-film-by-its-verbs): the line that refuses it while the plan calls it not ready,
-    naming each node before it that is not fresh with the verb that builds it, else None; and
+    naming each node before it that is not fresh with the verb that runs it, else None; and
     whether its node is stale, which a narration that reuses every take makes fresh."""
     from filmkit.graph import chain, nodes, plan, verify
 
