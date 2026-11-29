@@ -1,5 +1,5 @@
 """Fixtures shared by the narration tests and the declaration's, and the speech runtime and host
-tool gates.
+condition gates.
 
 The engine's tests build the sample film: FILMKIT_ROOT names it here, before any engine module
 loads the declaration of the film it builds, so no test reads another film's sources. They narrate
@@ -89,7 +89,7 @@ def metal_evaluates() -> bool:
     return probe.returncode == 0
 
 
-class HostTool(NamedTuple):
+class HostCondition(NamedTuple):
     """What a host must have for the tests marked with its marker to run."""
 
     name: str
@@ -99,7 +99,7 @@ class HostTool(NamedTuple):
 
     @property
     def reason(self) -> str:
-        """Why a test marked with the tool's marker is skipped where the host does not have it."""
+        """Why a test marked with the condition's marker is skipped where the host lacks it."""
         return f"the {self.name} {self.missing}"
 
 
@@ -128,14 +128,14 @@ TOOL_MARKERS = {
 # supply step has not placed it below the sample film's root. The header and the summary of
 # every run name the tests they skip, the summary under each absent condition from the tests'
 # reports, which the process that prints it reads from every worker.
-HOST_TOOLS = {
-    "metal": HostTool(
+HOST_CONDITIONS = {
+    "metal": HostCondition(
         "host Metal evaluation",
         "an evaluation on the host's Metal device",
         metal_evaluates(),
         "fails",
     ),
-    "cmudict": HostTool(
+    "cmudict": HostCondition(
         "supplied CMUdict",
         "a read of the pinned CMUdict that the supply step places below the sample film's root",
         cmudict_supplied(),
@@ -143,9 +143,9 @@ HOST_TOOLS = {
         f"{narration_cmudict.SUPPLY}",
     ),
 }
-host_skipped: dict[str, list[str]] = {marker: [] for marker in HOST_TOOLS}
+host_skipped: dict[str, list[str]] = {marker: [] for marker in HOST_CONDITIONS}
 # The name under which a skipped test's report carries each absent condition it needs.
-ABSENT = "host tool absent"
+ABSENT = "host condition absent"
 
 
 # The only step of the engine that reaches the network is a film's supply (`filmkit supply`),
@@ -201,8 +201,8 @@ def pytest_configure(config) -> None:
     socket.getaddrinfo = looked_up_on_this_host(socket.getaddrinfo)
     for marker, runs in TOOL_MARKERS.items():
         config.addinivalue_line("markers", f"{marker}: runs {runs}")
-    for marker, tool in HOST_TOOLS.items():
-        config.addinivalue_line("markers", f"{marker}: runs {tool.runs}")
+    for marker, condition in HOST_CONDITIONS.items():
+        config.addinivalue_line("markers", f"{marker}: runs {condition.runs}")
     config.addinivalue_line(
         "markers", "deadline(seconds): the seconds a test that starts real processes may take"
     )
@@ -211,10 +211,10 @@ def pytest_configure(config) -> None:
 def pytest_collection_modifyitems(items) -> None:
     """Skip the tests that need a host condition where the host lacks it, each absent condition
     named among the test's report properties (`ABSENT`)."""
-    for marker, tool in HOST_TOOLS.items():
-        if tool.present:
+    for marker, condition in HOST_CONDITIONS.items():
+        if condition.present:
             continue
-        skip = pytest.mark.skip(reason=tool.reason)
+        skip = pytest.mark.skip(reason=condition.reason)
         for item in items:
             if item.get_closest_marker(marker):
                 item.add_marker(skip)
@@ -272,13 +272,13 @@ def pytest_report_header() -> list[str]:
         if collect_ignore
         else "speech runtime: present; every speech runtime module collected"
     )
-    tools = [
-        f"{tool.name}: present; every test marked {marker} runs"
-        if tool.present
-        else f"{tool.name}: absent; the tests marked {marker} are skipped"
-        for marker, tool in HOST_TOOLS.items()
+    conditions = [
+        f"{condition.name}: present; every test marked {marker} runs"
+        if condition.present
+        else f"{condition.name}: absent; the tests marked {marker} are skipped"
+        for marker, condition in HOST_CONDITIONS.items()
     ]
-    return [speech, *tools]
+    return [speech, *conditions]
 
 
 def pytest_terminal_summary(terminalreporter) -> None:
@@ -294,7 +294,7 @@ def pytest_terminal_summary(terminalreporter) -> None:
         if not skipped:
             continue
         terminalreporter.write_sep(
-            "!", f"{HOST_TOOLS[marker].name} absent: {len(skipped)} tests skipped", yellow=True
+            "!", f"{HOST_CONDITIONS[marker].name} absent: {len(skipped)} tests skipped", yellow=True
         )
         for test in skipped:
             terminalreporter.write_line(f"skipped: {test}")

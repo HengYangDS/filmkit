@@ -9,7 +9,7 @@ import pytest
 def suite(request):
     """The suite's configuration module, found by what it holds: two modules are named conftest."""
     plugins = request.config.pluginmanager.get_plugins()
-    return [plugin for plugin in plugins if hasattr(plugin, "HOST_TOOLS")][0]
+    return [plugin for plugin in plugins if hasattr(plugin, "HOST_CONDITIONS")][0]
 
 
 class Item:
@@ -61,8 +61,8 @@ def test_a_host_whose_speech_runtime_does_not_load_is_not_asked(suite, monkeypat
 
 
 def test_a_test_marked_metal_is_skipped_where_the_device_evaluates_nothing(suite, monkeypatch):
-    absent = suite.HOST_TOOLS["metal"]._replace(present=False)
-    monkeypatch.setattr(suite, "HOST_TOOLS", {"metal": absent})
+    absent = suite.HOST_CONDITIONS["metal"]._replace(present=False)
+    monkeypatch.setattr(suite, "HOST_CONDITIONS", {"metal": absent})
     evaluates, other = Item({"metal"}), Item({"cmudict"})
     suite.pytest_collection_modifyitems([evaluates, other])
     [skip] = evaluates.added
@@ -71,7 +71,7 @@ def test_a_test_marked_metal_is_skipped_where_the_device_evaluates_nothing(suite
     assert (other.added, other.user_properties) == ([], [])
 
 
-def test_the_summary_names_a_skipped_test_under_each_absent_tool_from_its_report(
+def test_the_summary_names_a_skipped_test_under_each_absent_condition_from_its_report(
     suite, monkeypatch
 ):
     """The summary's lists come from the reports, which the process that prints it reads, those
@@ -94,8 +94,11 @@ def test_a_test_marked_with_a_tool_runs_on_a_host_that_lacks_every_condition(
 ):
     """The markers `ffmpeg`, `exiftool` and `rsync` name what a test runs, and no host condition
     skips it: where its tool is absent, it fails (design decision 4 of one-proof-per-head)."""
-    absent = {marker: tool._replace(present=False) for marker, tool in suite.HOST_TOOLS.items()}
-    monkeypatch.setattr(suite, "HOST_TOOLS", absent)
+    absent = {
+        marker: condition._replace(present=False)
+        for marker, condition in suite.HOST_CONDITIONS.items()
+    }
+    monkeypatch.setattr(suite, "HOST_CONDITIONS", absent)
     runs = Item({"ffmpeg", "exiftool", "rsync"})
     suite.pytest_collection_modifyitems([runs])
     assert (runs.added, runs.user_properties) == ([], [])
