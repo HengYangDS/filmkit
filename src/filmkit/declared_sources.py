@@ -7,7 +7,9 @@ and may name no edition's files by their path or the declared codes grouped in b
 `{editions}` and `{others}` state for every edition (`filmkit.review.prompts`). The entry page
 must keep its rule (`filmkit.delivery.entry`). No place of the film may declare a key the engine
 has withdrawn (`filmkit.withdrawn`), read where the declaration names an edition's files
-and where their code derives them (`filmkit.places.places`).
+and where their code derives them (`filmkit.places.places`); `filmkit edit --successors` writes,
+before the film loads, the new name of each renamed key or value that the loader refuses
+(`successors`).
 """
 
 from __future__ import annotations
@@ -15,14 +17,16 @@ from __future__ import annotations
 import json
 import re
 import string
+import tomllib
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import filmkit.withdrawn as withdrawn
 from filmkit.places import IDENTITY, places
 from filmkit.repository import ARTIFACTS, DECLARATION, EVIDENCE, RELEASE_RECORD
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
     from pathlib import Path
 
     from filmkit.film import Film
@@ -140,77 +144,223 @@ def _held(where: str, value: object, kind: str) -> list[str]:
     return [f"{where} declares {row.refusal}" for row in withdrawn.rows(kind) if row.held(value)]
 
 
-def _rule_kinds(where: str, part: object) -> list[str]:
-    """Each normalization rule of a part whose kind the table withdraws, asked of the one-entry
-    table of its kind as a key's row asks a table, named at its place; and a normalization, rule
-    or kind the row cannot ask, named where it stands with what to write."""
-    if not isinstance(part, dict) or "normalization" not in part:
-        return []
-    rules, form = part["normalization"], "an object with display, spoken and kind"
-    if not isinstance(rules, list):
-        return [f"{where} normalization is no list; state its rules as a list, each {form}"]
-    found = []
-    for index, rule in enumerate(rules):
-        place = f"{where} normalization.{index}"
-        if not isinstance(rule, dict):
-            found.append(f"{place} is no object; state the rule as {form}")
-        elif not isinstance(rule.get("kind"), str):
-            found.append(f"{place} states no kind; state the rule's kind as a string")
-        else:
-            found += _held(place, {rule["kind"]: rule}, "normalization-kind")
-    return found
+class Place(NamedTuple):
+    """A place the loader reads for withdrawn keys (`filmkit.withdrawn`): the source that holds
+    it, below the film's root; where a refusal names it; its kind of place; the table it holds;
+    the keys and indices that lead from the source's value to that table; and, for the place of
+    a value, the field of that table whose value the row's key names."""
+
+    source: str
+    where: str
+    kind: str
+    table: object
+    path: tuple[str | int, ...] = ()
+    field: str | None = None
 
 
-def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> list[str]:
-    """Each key of the one table of withdrawn keys (`filmkit.withdrawn`) that the declaration,
-    its review, picture or wrapping table, an edition's table, script, its voice performance,
-    segments, cast or pronunciation part declares, each in one line with what to do instead. An
-    edition's files are read in the folder its declaration still names, and in the folder its
-    code derives where it names none (`filmkit.places.places`), so a film that has not moved them
-    and one that has are read alike.
-    With `withdraw`, the declaration's and its tables' withdrawn keys are then set aside, and a
-    renamed key's value read under its new name where that is not declared too, so that they hide
-    none of its other fields' problems."""
+def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place | str]:
+    """Each place the loader reads for withdrawn keys, in the order it names them: the
+    declaration and its review, picture and wrapping tables, and for each edition its table, its
+    script with the script's voice performance and segments, its cast as the loader reads one
+    (`cast_loaded`), and its pronunciation part with its normalization rules (`_rules`). An
+    edition's sources, which `read` gives by their path below the film's root, are read in the
+    folder its declaration still names, and in the folder its code derives where it names none
+    (`filmkit.places.places`), so a film that has not moved them and one that has are read alike.
+    """
     from filmkit.film import CAST, SCRIPT
 
-    picture = declared.get("picture")
+    top, picture = DECLARATION, declared.get("picture")
     wrapping = picture.get("wrapping") if isinstance(picture, dict) else None
-    found = _held(DECLARATION, declared, "declaration")
-    found += _held(f"{DECLARATION} review", declared.get("review"), "review")
-    found += _held(f"{DECLARATION} picture", picture, "picture")
-    found += _held(f"{DECLARATION} picture.wrapping", wrapping, "wrapping")
+    yield Place(top, top, "declaration", declared)
+    yield Place(top, f"{top} review", "review", declared.get("review"), ("review",))
+    yield Place(top, f"{top} picture", "picture", picture, ("picture",))
+    yield Place(top, f"{top} picture.wrapping", "wrapping", wrapping, ("picture", "wrapping"))
     editions = declared.get("editions")
     for code, table in (editions if isinstance(editions, dict) else {}).items():
-        found += _held(f"{DECLARATION} editions.{code}", table, "edition")
+        yield Place(top, f"{top} editions.{code}", "edition", table, ("editions", code))
         derived = places(code, str(declared.get("slug")))
         sources = table.get("sources") if isinstance(table, dict) else None
         folder = sources if isinstance(sources, str) else derived.folder
-        script = _json(root / folder / SCRIPT)
-        found += _held(f"{folder}/{SCRIPT}", script, "script")
+        named = f"{folder}/{SCRIPT}"
+        script = read(named)
+        yield Place(named, named, "script", script)
         performance = script.get("voice_performance") if isinstance(script, dict) else None
-        found += _held(f"{folder}/{SCRIPT} voice_performance", performance, "performance")
+        path = ("voice_performance",)
+        yield Place(named, f"{named} voice_performance", "performance", performance, path)
         segments = script.get("segments") if isinstance(script, dict) else None
-        for segment in segments if isinstance(segments, list) else ():
-            named = segment.get("id") if isinstance(segment, dict) else None
-            found += _held(f"{folder}/{SCRIPT} segment {named}", segment, "segment")
-        found += _held(f"{folder}/{CAST}", _cast(root / folder / CAST), "cast")
-        name = PurePosixPath(derived.pronunciation).name
-        part = _json(root / folder / name)
-        found += _held(f"{folder}/{name}", part, "part")
-        found += _rule_kinds(f"{folder}/{name}", part)
-    if withdraw:
-        tables = [(declared, "declaration"), (declared.get("review"), "review")]
-        tables += [(picture, "picture"), (wrapping, "wrapping")]
-        if isinstance(editions, dict):
-            tables += [(table, "edition") for table in editions.values()]
-        for value, kind in tables:
-            for row in withdrawn.rows(kind) if isinstance(value, dict) else ():
-                if not row.held(value):
-                    continue
-                held = value.pop(row.key)
-                if row.renamed is not None:
-                    value.setdefault(row.renamed, held)
+        for index, segment in enumerate(segments if isinstance(segments, list) else ()):
+            held = segment.get("id") if isinstance(segment, dict) else None
+            yield Place(named, f"{named} segment {held}", "segment", segment, ("segments", index))
+        named = f"{folder}/{CAST}"
+        cast = read(named)
+        yield Place(named, named, "cast", cast_loaded(cast) if isinstance(cast, dict) else {})
+        named = f"{folder}/{PurePosixPath(derived.pronunciation).name}"
+        part = read(named)
+        yield Place(named, named, "part", part)
+        yield from _rules(named, part)
+
+
+def _rules(where: str, part: object) -> Iterator[Place | str]:
+    """Each normalization rule of a part as the place of its kind: the one-entry table of that
+    kind, which a withdrawn value's row asks as a key's row asks a table; and a line for each
+    normalization, rule or kind that no row can ask, named where it stands with what to write."""
+    if not isinstance(part, dict) or "normalization" not in part:
+        return
+    rules, form = part["normalization"], "an object with display, spoken and kind"
+    if not isinstance(rules, list):
+        yield f"{where} normalization is no list; state its rules as a list, each {form}"
+        return
+    for index, rule in enumerate(rules):
+        place = f"{where} normalization.{index}"
+        if not isinstance(rule, dict):
+            yield f"{place} is no object; state the rule as {form}"
+        elif not isinstance(rule.get("kind"), str):
+            yield f"{place} states no kind; state the rule's kind as a string"
+        else:
+            table, path = {rule["kind"]: rule}, ("normalization", index)
+            yield Place(where, place, "normalization-kind", table, path, "kind")
+
+
+def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> list[str]:
+    """Each key or value of the one table of withdrawn keys (`filmkit.withdrawn`) that a place of
+    the film declares (`_places`), and each normalization its row cannot ask, each in one line
+    with what to do instead.
+    With `withdraw`, the declaration's and its tables' withdrawn keys are then set aside, and a
+    renamed key's value read under its new name where that is not declared too, so that they hide
+    none of its other fields' problems."""
+    read = list(_places(declared, lambda path: _json(root / path)))
+    found = []
+    for place in read:
+        found += [place] if isinstance(place, str) else _held(place.where, place.table, place.kind)
+    for place in read if withdraw else ():
+        if isinstance(place, str) or place.source != DECLARATION:
+            continue
+        for row in withdrawn.rows(place.kind) if isinstance(place.table, dict) else ():
+            if not row.held(place.table):
+                continue
+            held = place.table.pop(row.key)
+            if row.renamed is not None:
+                place.table.setdefault(row.renamed, held)
     return found
+
+
+def successors(root: Path, *, dry_run: bool = False) -> dict:
+    """`filmkit edit --successors`: the new name of each renamed key or value
+    (`filmkit.withdrawn`) that the loader finds held, written where the declaration or an
+    edition's source writes the former one, as a TOML bare key, a JSON key or a JSON string,
+    every other byte kept; with `dry_run`, each reported and nothing written. The rows are
+    written in the table's order, its groups oldest first, so that a key renamed twice ends at
+    its last name. It reads the sources as `withdrawn_problems` does, before the film loads.
+
+    Returns:
+        Whether it was a dry run, and each rename's file, place, former name and successor.
+
+    Raises:
+        ValueError: a place that declares the successor too, or a source whose rewritten text
+            does not load as its value with those renames; nothing is written unless every
+            source passes.
+    """
+    texts: dict[str, str | None] = {}
+    values: dict[str, object] = {}
+
+    def value(source: str) -> object:
+        if source not in values:
+            texts[source] = _text(root / source)
+            values[source] = _parsed(source, texts[source])
+        return values[source]
+
+    renamed, refused = [], []
+    for row in (row for row in withdrawn.WITHDRAWN if row.renamed is not None):
+        declared = value(DECLARATION)
+        for place in list(_places(declared, value)) if isinstance(declared, dict) else ():
+            if isinstance(place, str) or place.kind != row.kind or not row.held(place.table):
+                continue
+            table = _at(values[place.source], place.path)
+            if place.field is None and row.renamed in table:
+                refused.append(
+                    f"{place.where} declares {row.key} and its successor {row.renamed}; remove "
+                    "one of them"
+                )
+                continue
+            if place.field is None:
+                table[str(row.renamed)] = table.pop(row.key)
+            else:
+                table[place.field] = row.renamed
+            texts[place.source] = _respelled(str(texts[place.source]), place, row)
+            renamed.append(
+                {
+                    "file": place.source,
+                    "place": place.where,
+                    "former": row.key,
+                    "successor": row.renamed,
+                }
+            )
+    changed = list(dict.fromkeys(entry["file"] for entry in renamed))
+    for source in changed:
+        if _parsed(source, texts[source]) != values[source]:
+            own = [entry for entry in renamed if entry["file"] == source]
+            said = _spelled([(entry["former"], entry["successor"]) for entry in own])
+            refused.append(
+                f"{source}: its text with {said} does not load as the source with those "
+                "renames; write them by hand"
+            )
+    if refused:
+        raise ValueError("; ".join(refused))
+    for source in () if dry_run else changed:
+        (root / source).write_bytes(str(texts[source]).encode("utf-8"))
+    return {"dry_run": dry_run, "renamed": renamed}
+
+
+def _spelled(pairs: list[tuple[str, str]]) -> str:
+    """Renames as a refusal says them: the first "former written as successor", each other
+    "former as successor", the last after "and"."""
+    said = [f"{former} as {successor}" for former, successor in pairs]
+    said[0] = f"{pairs[0][0]} written as {pairs[0][1]}"
+    return said[0] if len(said) == 1 else f"{', '.join(said[:-1])} and {said[-1]}"
+
+
+def _at(value: Any, path: tuple[str | int, ...]) -> Any:
+    """The table that a path of keys and indices leads to within a source's value."""
+    for step in path:
+        value = value[step]
+    return value
+
+
+def _respelled(text: str, place: Place, row: withdrawn.Withdrawn) -> str:
+    """A source's text with a row's former spelling written as its successor wherever the source
+    writes it as the place does: a JSON string as the value of the place's field, a TOML bare key
+    of the declaration, or a JSON key."""
+
+    def quoted(word: object) -> str:
+        return json.dumps(word, ensure_ascii=False)
+
+    successor = str(row.renamed)
+    if place.field is not None:
+        found = rf"({re.escape(quoted(place.field))}\s*:\s*){re.escape(quoted(row.key))}"
+        return re.sub(found, lambda match: match[1] + quoted(successor), text)
+    if place.source == DECLARATION:
+        found = rf"(?m)^([ \t]*){re.escape(row.key)}(?=[ \t]*=)"
+        return re.sub(found, lambda match: match[1] + successor, text)
+    return re.sub(rf"{re.escape(quoted(row.key))}(?=\s*:)", lambda _match: quoted(successor), text)
+
+
+def _text(path: Path) -> str | None:
+    """A source's text, every byte as it stands, or None where it cannot be read."""
+    try:
+        return path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _parsed(source: str, text: str | None) -> object:
+    """A source's value, the declaration's as TOML and every other's as JSON, or None where its
+    text does not parse."""
+    if text is None:
+        return None
+    try:
+        return tomllib.loads(text) if source == DECLARATION else json.loads(text)
+    except ValueError:
+        return None
 
 
 # A recording a cast's derivation cites, by its path below the film's root.

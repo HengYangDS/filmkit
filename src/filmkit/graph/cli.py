@@ -3,7 +3,7 @@ record-every-run, 17 of build-a-film-by-its-verbs, 1 and 7 of preview-a-stretch)
 
 Usage: filmkit supply
        filmkit check [--read-only]
-       filmkit edit --edits FILE [--dry-run]
+       filmkit edit (--edits FILE | --successors) [--dry-run]
        filmkit narrate [--edition CODE|all] [--rounds N] [--takes N]
        filmkit plan [TARGET...] [--json]
        filmkit build [TARGET...]
@@ -23,7 +23,10 @@ does:
   plan; with `--read-only` it prints each finding and writes no file. Either exits 1 where a
   question found anything.
 - `edit` applies an edits file's exact edits to the scripts and casts, or with `--dry-run`
-  reports them (`filmkit.narration.script_edits`).
+  reports them (`filmkit.narration.script_edits`). With `--successors` instead, it writes in the
+  declaration and each edition's sources the new name of each renamed key or value that the
+  loader refuses, on a film that does not load for them, or with `--dry-run` reports each
+  (`filmkit.declared_sources.successors`).
 - `narrate` converges each edition asked, every one by default
   (`filmkit.narration.converge`): the GPU work that no build runs. It is refused, before any
   model loads, while the plan calls an edition's narration not ready, as while the source check
@@ -95,8 +98,16 @@ def arguments() -> argparse.ArgumentParser:
     checking.add_argument(
         "--read-only", action="store_true", help="print the findings and write no file"
     )
-    editing = verbs.add_parser("edit", help="apply exact edits to the scripts and casts")
-    editing.add_argument("--edits", required=True, metavar="FILE", help="the edits file, JSON")
+    editing = verbs.add_parser(
+        "edit", help="apply exact edits to the scripts and casts, or write each renamed key's name"
+    )
+    asked = editing.add_mutually_exclusive_group(required=True)
+    asked.add_argument("--edits", metavar="FILE", help="the edits file, JSON")
+    asked.add_argument(
+        "--successors",
+        action="store_true",
+        help="write the new name of each renamed key or value that the loader refuses",
+    )
     editing.add_argument("--dry-run", action="store_true", help="report the edits, write nothing")
     narrating = verbs.add_parser(
         "narrate", help="narrate each edition asked until its takes are accepted"
@@ -251,14 +262,21 @@ def supplied() -> int:
     return 0
 
 
-def edited(edits: str, dry_run: bool) -> int:
-    """`filmkit edit`: the edits applied, or reported, or the refusal of one that does not
-    apply."""
+def edited(edits: str | None, successors: bool, dry_run: bool) -> int:
+    """`filmkit edit`: the edits applied, or reported, or with `successors` each renamed key's
+    new name written in the film's sources, or reported, before the film loads, since importing
+    `script_edits` loads it; or the refusal of one that does not apply."""
     import filmkit.repository as repository
-    from filmkit.narration import script_edits
 
     try:
-        report = script_edits.apply_edits(repository.read(edits), dry_run=dry_run)
+        if successors:
+            import filmkit.declared_sources as declared_sources
+
+            report = declared_sources.successors(repository.ROOT, dry_run=dry_run)
+        else:
+            from filmkit.narration import script_edits
+
+            report = script_edits.apply_edits(repository.read(str(edits)), dry_run=dry_run)
     except (OSError, ValueError) as error:
         sys.exit(f"filmkit edit: {error}")
     print(json.dumps(report, ensure_ascii=False, indent=1))
@@ -421,7 +439,7 @@ def ran(options: argparse.Namespace) -> int:
     done = {
         "supply": supplied,
         "check": lambda: checked(options.read_only),
-        "edit": lambda: edited(options.edits, options.dry_run),
+        "edit": lambda: edited(options.edits, options.successors, options.dry_run),
         "narrate": lambda: narrated(options.edition, options.rounds, options.takes),
         "build": lambda: built(options.targets),
         "preview": lambda: previewed(

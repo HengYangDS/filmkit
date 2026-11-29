@@ -38,7 +38,7 @@ VERBS = (
 OPTIONS = {
     "supply": [],
     "check": ["--read-only"],
-    "edit": ["--edits", "--dry-run"],
+    "edit": ["--edits", "--successors", "--dry-run"],
     "narrate": ["--edition", "--rounds", "--takes"],
     "plan": ["TARGET", "--json"],
     "build": ["TARGET"],
@@ -71,7 +71,7 @@ def test_the_help_lists_its_eleven_verbs(capsys):
 def test_each_verb_states_its_options(verb, capsys):
     status, said = ended(capsys, verb, "--help")
     assert status == 0
-    words = {word.strip("[]") for word in said.split()}
+    words = {word.strip("[]()") for word in said.split()}
     assert set(OPTIONS[verb]) <= words
     stated = {word for word in words if word.startswith("--")} - {"--help"}
     assert stated == {option for option in OPTIONS[verb] if option.startswith("--")}
@@ -82,6 +82,30 @@ def test_a_review_command_states_its_own_options_under_the_verb(capsys):
     assert status == 0
     assert said.startswith("usage: filmkit review record ")
     assert "--round-dir" in said
+
+
+def test_the_edit_writes_or_reports_each_successor_and_takes_no_edits_file_beside(
+    capsys, monkeypatch, tmp_path
+):
+    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    monkeypatch.setattr(repository, "ROOT", root)
+    declaration = root / "content/film.toml"
+    text = declaration.read_text()
+    former = text.replace("\ndelivery_folder = ", "\ndocuments_folder = ")
+    declaration.write_text(former)
+    place = "content/film.toml"
+    renamed = [{"file": place, "place": place, "former": "documents_folder"}]
+    renamed[0]["successor"] = "delivery_folder"
+    status, said = ended(capsys, "edit", "--successors", "--dry-run")
+    assert (status, json.loads(said)) == (0, {"dry_run": True, "renamed": renamed})
+    assert declaration.read_text() == former
+    status, said = ended(capsys, "edit", "--successors")
+    assert (status, json.loads(said)) == (0, {"dry_run": False, "renamed": renamed})
+    assert declaration.read_text() == text
+    with pytest.raises(SystemExit) as refusal:
+        cli.main(["edit", "--edits", "edits.json", "--successors"])
+    assert refusal.value.code == 2
+    assert "argument --successors: not allowed with argument --edits" in capsys.readouterr().err
 
 
 def test_deliver_asks_the_records_then_the_films_and_review_before_it_plans_a_copy(

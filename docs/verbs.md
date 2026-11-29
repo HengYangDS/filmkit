@@ -15,6 +15,7 @@ Run in a film's folder. A refusal is one line on standard error, and the command
 | `filmkit supply`                                                 | Installs and checks the pinned browser build, dictionary and speech models                                                                |
 | `filmkit check [--read-only]`                                    | Asks every question of the film's sources at once; with `--read-only` it writes no file                                                   |
 | `filmkit edit --edits FILE [--dry-run]`                          | Applies exact edits to the scripts and casts                                                                                              |
+| `filmkit edit --successors [--dry-run]`                          | Writes in the film's sources the new name of each renamed key or value that the loader refuses, on a film that does not load for them     |
 | `filmkit narrate [--edition CODE\|all] [--rounds N] [--takes N]` | Narrates each edition until every thought holds an accepted take; refused while the plan calls the narration not ready                    |
 | `filmkit plan [TARGET...] [--json]`                              | Prints each node's state, reasons, host class, last seconds and readiness; writes nothing                                                 |
 | `filmkit build [TARGET...]`                                      | Makes the targets fresh from the run records, `all` where none is named                                                                   |
