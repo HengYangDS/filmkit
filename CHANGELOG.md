@@ -4,6 +4,23 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **The frame audit reads the space around a label at rest** (OpenSpec Change `read-the-space-around-a-label`, from finding 13 of the fused DDWG film's previews on 0.35.0, whose readers found eleven faults of spacing that no gate read). In the pass it already makes, it reads four relations of each label of a scene while both sides stand at rest for a second or more: its nearest neighbour on its row (`row`); the label stacked under it that shares no left, right or centre edge with it (`stack`); the label under it that shares one, against the space between the lines of a wrapped one of the two (`column`); and each lit mark of its scene that is not painted with it (`mark`). Each is measured in em of the smaller face as the frame shows it, the column as a ratio. `frame.json` reports under `label_spacing` the floors it read and each pair under its floor: its kind, scene and wholes, a mark's box, its tightest measure, when it first stood at rest and how many frames show it.
+- **A film declares its floors in `[picture.spacing]`**: `row`, `stack` and `mark` in em and `column` as a ratio, each optional and positive. The frame audit reads each relation whose floor the film declares, and no space for a film that declares none. `[[picture.spacing.exceptions]]` names a pair the film keeps closer, by its edition, scene, kind and wholes (a mark's by the name alone, for every mark of its scene), with its reason. `check-picture` refuses each pair no exception names and each exception that no pair of its edition matches, and records a kept pair with its reason.
+- **A composition declares what belongs together** where it draws it, by setting `window.__paintGroup` to an id while it paints a mark and its labels and to `null` after, as it sets `window.__sceneId` and `window.__paintRole`; two paints of one group are no pair. A group draws nothing, so a picture keeps its bytes. The sample declares the four floors, each with what it rests on, and paints its dashed frame of the offline build and that frame's name as one group.
+
+### Changed
+
+- **One rule decides how long a run lasts** (`sampledRuns`, `picture/rules/runs.mjs`): a run lasts a limit when it holds the samples the limit makes at the step, runs longer than the limit when it holds more, and ends at a gap of one sample. The space reading, the reviewers' runs (`off_centre_builds`, `off_centre_held`, `off_centre_settled`, `off_centre_finished` and `off_centre_far`), balance through speech (`off_balance`), the sparse runs, the text layout's runs, the mass runs, the vertical runs, the frame audit's runs of empty, blank, bare, dim and thin frames and its underfilled containers all call it. A run that lasts its limit exactly is kept, where seconds summed from the step had read a still state of exactly 60 frames as 1.999998 s and dropped it (finding 9c); a run that must outlast its limit needs one sample more than the limit makes; and two runs that one missing sample parts are two runs. Read on the fused DDWG film's trial composition, the one verdict that changes is one more build-up off centre in its English chapters 6 to 11, scene 14, of exactly 1.5 s.
+- In a film that declares a `mark` floor, the space reading judges the space a name keeps from a mark, and the frame audit reports no `touching_marks` for it; a film that declares none keeps `touching_marks` as before.
+- The headless composition's handle reports a group that is neither `null` nor a non-empty string beside the role errors, through `declarationErrors()`, which takes the place of `roleErrors()`.
+- **A film that adopts this release** rebuilds and compares its picture verdicts under its own reproduction standard before it adopts, since the run rule changes verdicts with no declaration. A film that declared `gate_row_gaps = true` declares `row = 1.5` in `[picture.spacing]` instead; a film that declares floors meets the pairs under them, each answered by a group, a recomposition or an exception with its reason. No film's output bytes change by this release alone. To roll back, a film pins 0.37.1 and declares `gate_row_gaps` again.
+
+### Removed
+
+- **Breaking:** `[picture] gate_row_gaps`, the geometry check's `--gate-row-gaps` and its receipt's `row_gaps` are withdrawn, and with them `rules/rows.mjs`: the frame audit reads the space between names on one row by the `row` floor a film declares, headless, before any stage. The loader refuses `gate_row_gaps` in one line, saying to declare the row floor as `row` in `[picture.spacing]`; `row = 1.5` keeps the floor that `gate_row_gaps = true` applied.
+
 ## [0.37.1] - 2026-11-29
 
 ### Fixed
