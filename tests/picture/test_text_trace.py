@@ -111,3 +111,16 @@ def test_the_report_reads_a_trace_and_skips_a_partial_line():
     assert [(run["text"], run["seconds"]) for run in report["low_contrast"]] == [("音轨", 1.0)]
     # A timeline without a word has no opening quiet.
     assert text_trace.first_word({"segments": [], "duration": 60}) == 60
+
+
+def test_a_stretch_judges_the_opening_title_from_0_alone_and_its_texts_at_rest_as_the_whole():
+    # A preview's stretch from 10 s (design decision 4 of preview-a-stretch): its trace starts
+    # after the opening, so it judges no opening title; a text at rest within it is judged as over
+    # the whole timeline, and a stretch from 0 is judged as the whole.
+    lines = rows("音轨", 12.0, 1.0, contrast=3.0, scene="02")
+    whole = text_trace.report(timeline("示例影片"), lines, STEP)
+    stretch = text_trace.report(timeline("示例影片"), lines, STEP, (10, 20))
+    assert whole["opening_title"]["shown_seconds"] == 0
+    assert stretch["opening_title"] is None
+    assert stretch["low_contrast"] == whole["low_contrast"] != []
+    assert text_trace.report(timeline("示例影片"), lines, STEP, (0, 20)) == whole

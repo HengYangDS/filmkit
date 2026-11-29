@@ -17,7 +17,8 @@ opacity and the text, a placed name whole. Two measures read it:
   picture; a run of 0.7 s or more is a text at rest below 4.5:1.
 
 `filmkit.picture.gates` refuses a picture that shows no title before its first word or that holds
-a text at rest below 4.5:1.
+a text at rest below 4.5:1. Over a stretch of the timeline, a preview's, the measures judge the
+texts at rest within it, and the opening title where it starts at 0.
 """
 
 from __future__ import annotations
@@ -139,11 +140,15 @@ def low_contrast(texts: list[Text], step: float) -> list[dict]:
     return sorted(runs, key=lambda run: (-run["seconds"], run["from"], run["text"]))
 
 
-def report(timeline: dict, lines: Iterable[str], step: float) -> dict:
-    """Both measures of a text trace sampled every `step` seconds."""
+def report(
+    timeline: dict, lines: Iterable[str], step: float, stretch: tuple[float, float] | None = None
+) -> dict:
+    """Both measures of a text trace sampled every `step` seconds, over the whole timeline or the
+    `stretch` it samples: the opening title is None over a stretch that starts after 0."""
     texts = list(trace_texts(lines))
+    opens = stretch is None or stretch[0] == 0
     return {
-        "opening_title": opening_title(timeline, texts, step),
+        "opening_title": opening_title(timeline, texts, step) if opens else None,
         "resting_contrast": RESTING_CONTRAST,
         "fade_seconds": FADE_SECONDS,
         "low_contrast": low_contrast(texts, step),
