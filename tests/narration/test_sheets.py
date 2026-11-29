@@ -80,12 +80,18 @@ def test_a_row_enters_its_thought_and_the_dry_run_states_the_derived_edits(film)
     assert planned["sheets"] == [{"file": "sheets/one.md", "sha256": digest}]
     row = {"sheet": "sheets/one.md", "table": "English rows", "row": "01.1"}
     assert planned["rows"] == [{**row, "places": ["en 01.1"]}]
-    # The thought the sheet leaves keeps its marks, which restate its anchors.
+    # The thought the sheet leaves keeps its marks, and the one it changes the marks of each
+    # anchor whose words it leaves.
+    changed = thought(0, kind="anchored_groups").replace("shows", "explains")
     kept = thought(1, kind="anchored_groups")
-    assert planned["derived"] == {"rewrite": {"en": [["01", [new, kept]]]}}
+    assert planned["derived"] == {"rewrite": {"en": [["01", [changed, kept]]]}}
     report = sheets.apply_sheets(path)
     assert report["editions"] == planned["editions"]
     assert thought() == new
+    assert thought(0, kind="anchored_groups") == changed
+    # An anchor kept on its words in its thought is named as no change of the anchors.
+    (changes,) = report["editions"]["en"]
+    assert [key for key in changes if key.startswith("anchors_") and changes[key]] == []
 
 
 def test_pieces_between_ellipses_are_found_in_order_and_must_pair(film):
@@ -209,11 +215,38 @@ def test_a_heading_that_stands_twice_and_a_sheet_outside_the_root_are_refused(fi
     ]
 
 
+def test_a_row_keeps_the_anchors_whose_words_it_leaves_as_a_replacement_does(film):
+    # `voice` marks `narrator` inside `narrator's`, where no occurrence of its words is found.
+    rows = [("01.2", "**draws** every frame", "**paints** every frame")]
+    before = thought(1, kind="anchored_groups")
+    report = sheets.apply_sheets(table(film, entry(sheet(film, "one.md", ("English rows", rows)))))
+    assert thought(1, kind="anchored_groups") == before.replace("draws", "paints")
+    (changes,) = report["editions"]["en"]
+    assert [key for key in changes if key.startswith("anchors_") and changes[key]] == []
+
+
 def test_an_anchor_whose_words_a_row_changes_is_refused_by_name(film):
     rows = [("01.1", "how **a film** is rebuilt", "how **the film** is rebuilt")]
     path = table(film, entry(sheet(film, "one.md", ("English rows", rows))))
     before = digests(film)
     lines = refused(path)
-    assert lines[0] == "A rewrite leaves anchors without their words; restate them:"
+    assert lines[0] == (
+        "A rewrite leaves anchors without their words; restate each in its thoughts, or unanchor"
+        " it with filmkit edit --edits first and mark it on its new words after:"
+    )
     assert lines[1].startswith("en 01 film: a film is said 1 time before and 0 after")
+    assert digests(film) == before
+
+
+def test_lines_without_an_edition_and_a_row_of_two_cells_are_refused_by_name(film):
+    text = f"# Sheet\n\n## Lines\n\n{HEADER}| Lines of 03 | a | b | c |\n| 01.1 | only two |\n"
+    (film / "sheets").mkdir()
+    (film / "sheets/one.md").write_text(text, encoding="utf-8")
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    lines = '[[sheets.tables]]\nheading = "Lines"\nlines = { "Lines of 03" = "03" }\n'
+    before = digests(film)
+    assert refused(table(film, entry(digest, heading=None) + lines)) == [
+        "sheets/one.md Lines: the row at line 8 holds 2 cells, not the three a row needs",
+        "sheets/one.md Lines: its lines need the key edition, which it does not state",
+    ]
     assert digests(film) == before

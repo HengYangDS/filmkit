@@ -89,8 +89,10 @@ class Readings(Declared):
     the English heteronyms with a reading for each part of speech or tense; `variants` holds
     the variants that the dictionary-sourced homograph targets lack; `grammar` holds the
     part of speech of each heteronym occurrence, keyed by "<segment>:<offset>" in the
-    edition's segment text. A script edit that moves or adds an occurrence makes the plan
-    refuse until its entry is recorded again.
+    edition's segment text. A script edit moves each key with its word, releases the key of a
+    word it changes and names each occurrence it adds as to record
+    (`filmkit.narration.script_edits`); the plan refuses until each released or added
+    occurrence's entry is recorded.
     """
 
     mandarin: dict[str, str] = {}

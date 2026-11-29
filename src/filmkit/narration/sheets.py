@@ -19,12 +19,16 @@ exactly once after the one before, and each proposed piece takes its current pie
 sheets apply in their order, each sheet's tables and then its quoted entries, each on the texts
 the earlier ones left.
 
-Every refusal of the derivation is reported at once. From rows that all stand, each segment with
-a changed thought takes one `rewrite` of all its thoughts, each keeping the space that joins it to
-the next and each that the sheets leave keeping its anchors' marks, and each other place one `text`
-edit of its whole former text, applied as one edits file
-(`filmkit.narration.script_edits`); after them each proposed piece of a row under `lines` stands
-within exactly one of its segment's caption lines. The report adds to the edit's the sheets by
+Every refusal of the derivation is reported at once, a table that holds `lines` and names no
+edition and a row of fewer than three cells among them. From rows that all stand, each segment
+with a changed thought takes one `rewrite` of all its thoughts, each keeping the space that joins
+it to the next, each that the sheets leave keeping its anchors' marks and each they change the
+marks of each anchor whose words one map of the segment's former text to its new carries
+unchanged (`filmkit.narration.text_map`), as a replacement keeps them; any other anchor of a
+changed thought is left to the rewrite's rule. Each other place takes one `text` edit of its
+whole former text, all applied as one edits file (`filmkit.narration.script_edits`); after them
+each proposed piece of a row under `lines` stands within exactly one of its segment's caption
+lines. The report adds to the edit's the sheets by
 path and SHA-256, each row with its places, its segment or the reason it is left, and the derived
 edits in the edits file's form.
 """
@@ -34,6 +38,8 @@ from __future__ import annotations
 import hashlib
 import re
 import tomllib
+from dataclasses import replace as replaced
+from itertools import accumulate
 
 from pydantic import Field
 
@@ -42,6 +48,8 @@ import filmkit.repository as repository
 from filmkit.captions.phrasing import segment_caption_phrases
 from filmkit.film import FILM, Declared
 from filmkit.narration import script_edits
+from filmkit.narration.anchors import Thought
+from filmkit.narration.text_map import TextMap
 from filmkit.production import CODES, Edition
 
 # A run of ellipses, which parts a cell's pieces; a table cell's bound, a bar that no backslash
@@ -168,6 +176,10 @@ class _Entered:
         rows = self.found_rows(file, text, table.heading)
         if table.edition is not None and table.edition not in CODES:
             self.refusals.append(f"{label}: no edition {table.edition}")
+        if table.lines and table.edition is None:
+            self.refusals.append(
+                f"{label}: its lines need the key edition, which it does not state"
+            )
         for first, current, proposed in rows:
             said = {"sheet": file, "table": table.heading, "row": first}
             row = f"{label} row {first}"
@@ -196,21 +208,32 @@ class _Entered:
 
     def found_rows(self, file: str, text: str, heading: str) -> list[tuple[str, str, str]]:
         """The rows of the first table under the one heading of the sheet with that text, each
-        its first three cells; a heading that stands other than once is refused."""
+        its first three cells; a heading that stands other than once, and a row of fewer than
+        three cells, by its line, are refused."""
         lines = text.splitlines()
         at = [n for n, line in enumerate(lines) if _heading(line) == heading]
         if len(at) != 1:
             self.refusals.append(f"{file}: the heading {heading} stands {len(at)} times, not once")
             return []
         table = []
-        for line in lines[at[0] + 1 :]:
+        for number, line in enumerate(lines[at[0] + 1 :], at[0] + 2):
             if line.startswith("|"):
-                table.append([cell.strip().replace("\\|", "|") for cell in CELL.split(line)[1:-1]])
+                cells = [cell.strip().replace("\\|", "|") for cell in CELL.split(line)[1:-1]]
+                table.append((number, cells))
             elif table or _heading(line) is not None:
                 break
         if not table:
             self.refusals.append(f"{file} {heading}: no table stands under the heading")
-        return [(cells[0], cells[1], cells[2]) for cells in table[2:] if len(cells) >= 3]
+        rows = []
+        for number, cells in table[2:]:
+            if len(cells) < 3:
+                self.refusals.append(
+                    f"{file} {heading}: the row at line {number} holds {len(cells)} cells, not the"
+                    " three a row needs"
+                )
+            else:
+                rows.append((cells[0], cells[1], cells[2]))
+        return rows
 
     def exchange(self, row: str, places: list[str], now: list[str], then: list[str]) -> None:
         """Exchange a row's current pieces for its proposed ones in each of its places."""
@@ -259,20 +282,38 @@ def _derived(scripts: dict[str, dict], texts: dict[str, str], entered: dict[str,
     for code, script in scripts.items():
         for segment in script["segments"]:
             groups = segment["utterance_groups"]
-            names = [f"{code} {segment['id']}.{n}" for n in range(1, len(groups) + 1)]
-            # A thought the sheets leave keeps its marks, so the rewrite restates its anchors.
-            kept = segment.get("anchored_groups", groups)
-            thoughts = [
-                entered[name] if entered[name] != texts[name] else marked
-                for name, marked in zip(names, kept, strict=True)
-            ]
-            if thoughts != kept:
+            new = [entered[f"{code} {segment['id']}.{n}"] for n in range(1, len(groups) + 1)]
+            if new != groups:
+                marked = segment.get("anchored_groups", groups)
+                thoughts = _carried(marked, groups, new, code)
                 derived["rewrite"].setdefault(code, []).append([segment["id"], thoughts])
         for text in edition_texts.texts(script, FILM.editions[code].summary):
             name = f"{code} {text.name}"
             if entered[name] != texts[name]:
                 derived["text"].setdefault(code, []).append([text.name, texts[name], entered[name]])
     return {kind: edits for kind, edits in derived.items() if edits}
+
+
+def _carried(marked: list[str], groups: list[str], new: list[str], code: str) -> list[str]:
+    """A segment's new thoughts as its rewrite states them: each the sheets leave with its marks,
+    and each they change with the marks of each anchor whose words one map of the segment's
+    former text to its new carries unchanged; any other anchor of a changed thought stays
+    unstated, for the rewrite to move to its words or refuse."""
+    mapping = TextMap.of("".join(groups), "".join(new), code)
+    former, fresh = [0, *accumulate(map(len, groups))], [0, *accumulate(map(len, new))]
+    thoughts = []
+    for index, (written, before, after) in enumerate(zip(marked, groups, new, strict=True)):
+        if after == before:
+            thoughts.append(written)
+            continue
+        thought, shifts = Thought.parse(written), {}
+        for name, start, end in thought.spans()[0]:
+            at = mapping.occurrence(former[index] + start, former[index] + end)
+            if at is not None and fresh[index] <= at and at + end - start <= fresh[index + 1]:
+                shifts[name] = at - fresh[index] - start
+        kept = [replaced(m, at=m.at + shifts[m.id]) for m in thought.marks if m.id in shifts]
+        thoughts.append(Thought(after, tuple(sorted(kept, key=lambda m: m.at))).written())
+    return thoughts
 
 
 def _held(held: list, planned: script_edits.Plan, scripts: dict[str, dict]) -> list[str]:

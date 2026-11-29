@@ -224,12 +224,23 @@ def former_summary(declaration: str) -> str:
     return json.loads(line.removeprefix("summary = "))
 
 
-def test_a_segment_without_lines_or_readings_names_neither(film):
-    report = script_edits.apply_edits({"replace": {"en": [["04.3", "Only when", "Only once"]]}})
-    entry = entries(report)["04"]
-    assert "caption_lines" not in entry
-    assert "readings" not in entry
-    assert entry["anchors_moved"] == []
+def test_only_a_segment_with_lines_or_readings_names_them(film):
+    author(LINES)
+    edits = {
+        "replace": {
+            "en": [
+                ["01.1", "shows", "shows, in few plain words,"],
+                ["03.2", "None of these steps", "No step"],
+                ["04.3", "Only when", "Only once"],
+            ]
+        }
+    }
+    found = entries(script_edits.apply_edits(edits))
+    # Segment 01 keys a reading in its text, 03 authors its lines, and 04 does neither.
+    assert ("readings" in found["01"], "caption_lines" in found["01"]) == (True, False)
+    assert ("readings" in found["03"], "caption_lines" in found["03"]) == (False, True)
+    assert ("readings" in found["04"], "caption_lines" in found["04"]) == (False, False)
+    assert found["04"]["anchors_moved"] == []
 
 
 def test_a_file_whose_third_edit_is_refused_writes_no_source(film):

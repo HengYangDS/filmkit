@@ -34,7 +34,7 @@ Every node, gate, record and delivered byte stays as it is: no build runs `filmk
 - **Tests:** new `tests/narration/test_sheets.py`, `tests/test_edition_texts.py`, `tests/narration/test_text_map.py`, `tests/captions/test_carried_phrases.py` and `tests/narration/test_edit_carries.py`; cases added to `tests/review/test_listening_plan.py` and `tests/graph/test_cli.py`; `tests/test_concepts.py` and `tests/narration/test_script_edits.py` pass unchanged.
 - **Documentation:** `docs/verbs.md` (the edit's row, and a section on the edits file's kinds and the table of sheets); `CHANGELOG.md`.
 - **The sample film:** unchanged; its acceptance edits a copy from a sheet written for the acceptance.
-- **Films:** a film adopts with no change of its sources. The ETHOS film's December edition enters its approved texts with this release (its tasks 6.1 to 6.6 and 7.3); the probes of this draft ran the derivation's rules on that film's sheets and texts read only [S7].
+- **Films:** a film adopts with no change of its sources. The ETHOS film's December edition enters its approved texts with this release (its tasks 6.1 to 6.6 and 7.3); the draft's probes ran the derivation's rules on that film's sheets and texts read only [S7].
 - **Release:** 0.39.0, a minor release, after `let-each-language-own-its-forms`, whose `filmkit edit --successors` and declaration rewrite this Change builds on, and before `check-the-source-at-its-pin`.
 
 Owner: the engine's maintainer.

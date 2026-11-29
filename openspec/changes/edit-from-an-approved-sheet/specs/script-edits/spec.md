@@ -48,6 +48,25 @@ Enter the words the owner approved into a film by the engine's one edit verb, fr
 - **WHEN** the table's quoted entry gives a place, a current and a proposed text, and the proposed text stands nowhere in its sheet
 - **THEN** the edit refuses, naming the entry; with both texts in the sheet, the current text is exchanged for the proposed one
 
+#### Scenario: A table that cannot be read as rows
+
+- **WHEN** a table holds `lines` and states no `edition`, and a row under its heading holds two cells
+- **THEN** the edit refuses, naming the table and the key `edition`, and the row by its line, and writes no file
+
+### Requirement: A row keeps the anchors whose words it leaves
+
+`filmkit edit --sheets` SHALL keep each anchor of a thought that a row changes on its words where one map of the segment's former text to its new carries them unchanged, as a replacement keeps it, and SHALL report no change of that anchor. An anchor whose words a row changes SHALL move by a rewrite's rule or be refused, the refusal naming the anchor and `filmkit edit --edits`.
+
+#### Scenario: A word changed beside an anchor
+
+- **WHEN** a row changes `draws` to `paints` in the English thought 01.2, whose anchor `voice` marks `narrator` inside `narrator's`
+- **THEN** the edit writes 01.2 with `paints`, every mark of the thought kept on its words, and the segment's entry names no anchor
+
+#### Scenario: An anchor's words changed
+
+- **WHEN** a row changes `a film` to `the film` in the English thought 01.1, whose anchor `film` marks `a film`, and the new thoughts say `a film` nowhere
+- **THEN** the edit refuses, naming `film`, its words and `filmkit edit --edits`, and writes no file
+
 ### Requirement: An edit reaches an edition's texts outside its narration
 
 An edits file's `text` edits SHALL replace a phrase that stands exactly once in an edition's title, a chapter's or a segment's title, the release's synopsis, comment or description, or the player summary, each named as the concept check names it, from one list of these places that the check and the edit read. The declaration SHALL be written in its text, every other byte kept, or the edit SHALL refuse. The report's `texts` SHALL name each place changed, before and after.

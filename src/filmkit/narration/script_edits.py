@@ -20,7 +20,9 @@ moves each anchor whose words, compared by their units, its new thoughts say exa
 often as the old thoughts did, to that occurrence or the one of the same rank; where spaces
 delimit the language's words, as in English, an occurrence begins and ends at a word's edge. Its
 thoughts must be a nonempty list of strings, each saying a spoken unit. Every other anchor is
-refused by name, with its words and their new occurrences, unless the new thoughts restate it.
+refused by name, with its words and their new occurrences, unless the new thoughts restate it;
+the refusal names `filmkit edit --edits`, with which its author removes it first and marks it on
+its new words after.
 Marks that an edit places stand immediately before their first unit and after their last.
 
 Each segment whose thoughts changed has its text rebuilt from its plain thoughts and its spoken
@@ -42,10 +44,12 @@ or declaration, unless every edit of every edition applies, and a script that br
 rule is refused before and after its edits. The report names each changed segment's thoughts
 and retakes and, for a segment that marks anchors, each anchor marked, restated, removed,
 reworded, moved, moved by rank and moved to another thought, each kind apart, a move by rank into
-another thought among both; for one that authors its lines, each line carried, joined or broken
-again (`caption_lines`); and for one whose readings key an offset in it or with an occurrence to
-record, each reading moved, released or to record (`readings`). Beside them, `texts` names each
-text outside the narration that changed, before and after.
+another thought among both; an anchor that a rewrite restates on its own words in its own
+thought is kept, as a replacement keeps one, and named among none. For a segment that authors its
+lines, it names each line carried, joined or broken again (`caption_lines`); and for one whose
+readings key an offset in it or with an occurrence to record, each reading moved, released or to
+record (`readings`). Beside them, `texts` names each text outside the narration that changed,
+before and after.
 
 Run by `filmkit edit --edits FILE [--dry-run]` (`apply_edits`).
 An edits file: {"replace": {"en": [["13.5", "proves no", "does not prove"]]},
@@ -376,11 +380,22 @@ def _rewrite(thoughts: dict, sid: str, written: list, old: list, code: str, note
         for kind in kinds:
             notes[kind].append({**move, "to": f"{sid}.{index + 1}"})
     if refusals:
-        msg = "A rewrite leaves anchors without their words; restate them:\n" + "\n".join(refusals)
-        raise ValueError(msg)
-    existing = {anchor.id for anchor in old}
-    notes["restated"] += sorted(restated & existing)
-    notes["marked"] += sorted(restated - existing)
+        msg = (
+            "A rewrite leaves anchors without their words; restate each in its thoughts, or"
+            " unanchor it with filmkit edit --edits first and mark it on its new words after:\n"
+        )
+        raise ValueError(msg + "\n".join(refusals))
+    existing = {anchor.id: (anchor.thought, anchor.words) for anchor in old}
+    stated = {
+        name: (index, thought.text[start:end])
+        for index, thought in enumerate(groups, 1)
+        for name, start, end in thought.spans()[0]
+    }
+    # An anchor restated on its own words in its own thought is kept, as a replacement keeps one.
+    notes["restated"] += sorted(
+        name for name in restated & existing.keys() if stated.get(name) != existing[name]
+    )
+    notes["marked"] += sorted(restated - existing.keys())
     thoughts[sid] = groups
 
 
