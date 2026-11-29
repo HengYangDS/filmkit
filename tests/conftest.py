@@ -10,7 +10,6 @@ import hashlib
 import ipaddress
 import json
 import os
-import shutil
 import socket
 import subprocess
 import sys
@@ -30,7 +29,6 @@ os.environ["FILMKIT_ROOT"] = str(Path(__file__).resolve().parents[1] / "examples
 os.environ["FILMKIT_NARRATION_PROCESSES"] = "1"
 
 import filmkit.child_processes as child_processes
-import filmkit.delivery.folder as delivery_folder
 import filmkit.languages as languages
 import filmkit.narration.cmudict as narration_cmudict
 from filmkit.narration.thought_groups import join_quiet
@@ -97,19 +95,12 @@ class HostTool(NamedTuple):
     name: str
     runs: str
     present: bool
-    missing: str = "is not on PATH"
+    missing: str
 
     @property
     def reason(self) -> str:
         """Why a test marked with the tool's marker is skipped where the host does not have it."""
         return f"the {self.name} {self.missing}"
-
-
-def rsync_3() -> bool:
-    """Whether the rsync on PATH is the rsync 3 that delivery requires."""
-    return bool(shutil.which("rsync")) and delivery_folder.rsync_version().startswith(
-        delivery_folder.RSYNC_3
-    )
 
 
 def cmudict_supplied() -> bool:
@@ -123,21 +114,21 @@ def cmudict_supplied() -> bool:
 
 # Production runs host tools that Homebrew installs and the locked toolchain does not supply:
 # FFmpeg with libx264, ExifTool for the films' QuickTime keys, and rsync 3 for delivery, since
-# macOS's own rsync is openrsync. Tests
-# marked with a tool's marker run it and are skipped where it is not on PATH; the header and the
-# summary of every run name the tests it skips, the summary under each absent tool from the
-# tests' reports, which the process that prints it reads from every worker. A test that
-# evaluates on the host's Metal device is marked and skipped the same way where the device
-# evaluates nothing, and one that reads the pinned CMUdict where the supply step has not placed
-# it below the sample film's root.
+# macOS's own rsync is openrsync. A test marked with a tool's marker runs that tool from PATH
+# wherever the suite runs, as a film's build does, and fails where the tool is absent, through
+# the engine's refusal that names it and its Homebrew install (`child_processes.absent`) or
+# through the test's own call (design decision 4 of one-proof-per-head).
+TOOL_MARKERS = {
+    "ffmpeg": "the host FFmpeg and FFprobe",
+    "exiftool": "the host ExifTool",
+    "rsync": "the host rsync 3",
+}
+# Two host conditions skip the tests marked with them: a test that evaluates on the host's Metal
+# device where the device evaluates nothing, and one that reads the pinned CMUdict where the
+# supply step has not placed it below the sample film's root. The header and the summary of
+# every run name the tests they skip, the summary under each absent condition from the tests'
+# reports, which the process that prints it reads from every worker.
 HOST_TOOLS = {
-    "ffmpeg": HostTool(
-        "host FFmpeg",
-        "the host FFmpeg and FFprobe",
-        all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")),
-    ),
-    "exiftool": HostTool("host ExifTool", "the host ExifTool", bool(shutil.which("exiftool"))),
-    "rsync": HostTool("host rsync 3", "the host rsync 3", rsync_3()),
     "metal": HostTool(
         "host Metal evaluation",
         "an evaluation on the host's Metal device",
@@ -153,7 +144,7 @@ HOST_TOOLS = {
     ),
 }
 host_skipped: dict[str, list[str]] = {marker: [] for marker in HOST_TOOLS}
-# The name under which a skipped test's report carries each absent tool it runs.
+# The name under which a skipped test's report carries each absent condition it needs.
 ABSENT = "host tool absent"
 
 
@@ -202,12 +193,14 @@ def looked_up_on_this_host(lookup):
 
 
 def pytest_configure(config) -> None:
-    """Register the markers of the tests that run a host tool, and refuse, in the test process,
-    every connection to and lookup of a host other than this one (`refused_beyond_this_host`,
-    `looked_up_on_this_host`)."""
+    """Register the markers of the tests that run a host tool or need a host condition, and
+    refuse, in the test process, every connection to and lookup of a host other than this one
+    (`refused_beyond_this_host`, `looked_up_on_this_host`)."""
     socket.socket.connect = refused_beyond_this_host(socket.socket.connect)
     socket.socket.connect_ex = refused_beyond_this_host(socket.socket.connect_ex)
     socket.getaddrinfo = looked_up_on_this_host(socket.getaddrinfo)
+    for marker, runs in TOOL_MARKERS.items():
+        config.addinivalue_line("markers", f"{marker}: runs {runs}")
     for marker, tool in HOST_TOOLS.items():
         config.addinivalue_line("markers", f"{marker}: runs {tool.runs}")
     config.addinivalue_line(
@@ -216,7 +209,7 @@ def pytest_configure(config) -> None:
 
 
 def pytest_collection_modifyitems(items) -> None:
-    """Skip the tests that run a host tool where the host does not have it, each absent tool
+    """Skip the tests that need a host condition where the host lacks it, each absent condition
     named among the test's report properties (`ABSENT`)."""
     for marker, tool in HOST_TOOLS.items():
         if tool.present:
@@ -229,8 +222,8 @@ def pytest_collection_modifyitems(items) -> None:
 
 
 def pytest_runtest_logreport(report) -> None:
-    """Name a skipped test under each absent tool its report names: the process that prints the
-    summary reads every report, those of two workers among them."""
+    """Name a skipped test under each absent condition its report names: the process that prints
+    the summary reads every report, those of two workers among them."""
     if report.skipped:
         for name, marker in report.user_properties:
             if name == ABSENT:
