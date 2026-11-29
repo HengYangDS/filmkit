@@ -1,21 +1,21 @@
 ## Context
 
-Every filmkit site below is cited at `v0.39.0` (`b0e9eb9`), 0.39.0's released head. This Change is
-the first of 0.40.0's (decision 8), so that head is its base, and task 1.1 reads every site there
-again. Every ETHOS site is in ETHOS 0.2.0-beta.12's installed runtime (below `ethos/`), the release
-that `ethos status --root <filmkit> --json` reported on 30 November 2026 and that the base pins
-(`.config/mise/config.toml:93-100`), unless it is marked "source", which names ETHOS's source
-repository at the tag `v0.2.0-beta.12`.
+Every filmkit site below is cited at `v0.39.0` (`b0e9eb9`), 0.39.0's released head and this Change's
+base, the first of 0.40.0's (decision 8), where task 1.1 reads every site again. Every ETHOS site is
+in the installed runtime of ETHOS 0.2.0-beta.12 (below `ethos/`), which the base pins
+(`.config/mise/config.toml:93-100`) and `ethos status --root <filmkit> --json` reported on
+30 November 2026, unless it is marked "source", which names ETHOS's source repository at the tag
+`v0.2.0-beta.12`.
 
 - **How ETHOS runs the behaviour gate today.** filmkit's proof sets (`system/gates.toml:9-11`) hold
-  `native-behavior` (`:30-45`), a provider gate of
-  `provider.code-behavior`. That provider runs a test run of its own for every language it observes,
-  Python and JavaScript here (`ethos/adapters/gates/code_quality.py:353-413`). ETHOS's catalog names
-  it for every language, `provider.python-behavior` for Python alone, and no provider for JavaScript
-  alone (`ethos/contracts/gate-providers.toml:8-30`). For Python the provider builds its own pytest
-  run (`ethos/adapters/gates/python_quality.py:305-373`) in an environment from the lock
-  (`:283-293`): its `PATH` is a Mise alias, the bin paths of the lock's tools, ETHOS's six prepared
-  tools and `/bin:/usr/bin` (`ethos/adapters/toolchain/mise.py:567-576`, `:585-642`;
+  `native-behavior` (`:30-45`), a provider gate of `provider.code-behavior`. That provider runs a
+  test run of its own for every language it observes, Python and JavaScript here
+  (`ethos/adapters/gates/code_quality.py:353-413`). ETHOS's catalog names it for every language,
+  `provider.python-behavior` for Python alone, and no provider for JavaScript alone
+  (`ethos/contracts/gate-providers.toml:8-30`). For Python the provider builds its own pytest run
+  (`ethos/adapters/gates/python_quality.py:305-373`) in an environment from the lock (`:283-293`):
+  its `PATH` is a Mise alias, the bin paths of the lock's tools, ETHOS's six prepared tools and
+  `/bin:/usr/bin` (`ethos/adapters/toolchain/mise.py:567-576`, `:585-642`;
   `ethos/adapters/repo/runtime/materialization/native_supply.py:43-50`). The `PATH` is ETHOS's
   composition alone; a gate's fields add no directory to it (`ethos/contracts/gates.py:140-171`).
 - **What 0.38.0's proof recorded.** ETHOS's retained artifact of the proof of `813c056`
@@ -26,13 +26,13 @@ repository at the tag `v0.2.0-beta.12`.
   for 9 and the supplied CMUdict for 1, a test counted under each condition it needs
   (`tests/conftest.py:133-154`, `:218-228`, `:276-307`). Its JavaScript run,
   `node --test tests/**/*.test.mjs`, ran 320 tests and skipped 6. `native-static` ran Ruff
-  `check --isolated --select E,F,B,I,UP --line-length 100 --target-version py312` over 319 files
-  of `src/` and `tests/`, and ESLint over 97 JavaScript files, in 2.6 s. The readiness gate
+  `check --isolated --select E,F,B,I,UP --line-length 100 --target-version py312` over 319 files of
+  `src/` and `tests/`, and ESLint over 97 JavaScript files, in 2.6 s. The readiness gate
   `source-format` checked the format of 466 files in 5.4 s, the Markdown of `AGENTS.md`,
-  `CHANGELOG.md`, `CONTRIBUTING.md`, `README.md` and `docs/` among them, whose format ETHOS's
-  policy gives to Prettier (`ethos/resources/.config/checks/format-selection/policy.toml:87-92`).
-  The kit's whole check of 0.38.0 at `7690019` passed 2723 tests and
-  skipped one, the CMUdict test, with Homebrew's tools, in one process under coverage, in 228.8 s
+  `CHANGELOG.md`, `CONTRIBUTING.md`, `README.md` and `docs/` among them, whose format ETHOS's policy
+  gives to Prettier (`ethos/resources/.config/checks/format-selection/policy.toml:87-92`). The kit's
+  whole check of 0.38.0 at `7690019` passed 2723 tests and skipped one, the CMUdict test, with
+  Homebrew's tools, in one process under coverage, in 228.8 s
   (`build/evidence/release-0.38.0/gates/at-7690019-full/check-light.log`).
 - **The verified command.** A gate may declare a `command` with `verification_providers` and
   `native_outputs` (`ethos/contracts/gates.py:142-147`; a verification provider needs a command,
@@ -51,26 +51,21 @@ repository at the tag `v0.2.0-beta.12`.
   whose Node variables ETHOS replaces for a command whose first word is `node` in a gate that
   `provider.code-behavior` verifies (decision 2), and each check of a declared command names its
   `executable` and its `supplier`: `locked`, `host-baseline` or `launch-path` (source,
-  `docs/architecture/gate-runner.md:84-114`). ETHOS's own registry declares its JavaScript tests so,
-  with Node's JUnit report and an lcov report as outputs, and its Python suite as a provider gate of
-  `provider.python-behavior` (source, `system/repository-gates.toml:96-124`, `:336-364`;
-  `tools/ci/sessions.py:423-456`).
-- **Precedents in the films' family.** filmkit holds a declared command, `sample-sources`,
-  in its proof sets (`system/gates.toml:63-95`); `ethos-film`'s
-  `film-media` runs `filmkit.delivery.verification`, FFmpeg included, as a declared command left to
-  a host run (`ethos-film`'s `system/gates.toml:80-109` at `65a7519`). Neither declares verification
-  providers, and no `system/gates.toml` of the family does (read 30 November 2026).
+  `docs/architecture/gate-runner.md:84-114`). ETHOS's own registry declares its JavaScript tests so
+  (decision 2), and its Python suite as a provider gate of `provider.python-behavior` (source,
+  `system/repository-gates.toml:96-124`, `:336-364`; `tools/ci/sessions.py:423-456`).
+- **Precedents in the films' family.** filmkit holds a declared command, `sample-sources`, in its
+  proof sets (`system/gates.toml:63-95`); `ethos-film`'s `film-media` runs
+  `filmkit.delivery.verification`, FFmpeg included, as a declared command left to a host run
+  (`ethos-film`'s `system/gates.toml:80-109` at `65a7519`). Neither declares verification providers,
+  and no `system/gates.toml` of the family does (read 30 November 2026).
 - **What ETHOS documents beside it.** The target repository supplies its project toolchain
-  (`product-design-contract.md:384-386`). CI supply checks follow the locked installation
-  (`docs/reference/ci-operations.md:32-33`), and `ethos lane project` writes both CI files from the
-  declaration (source, `docs/architecture/gate-runner.md:62`). `ethos prove --gate <id>` without
-  `--execute` reports that gate's readiness and runs nothing, and `ethos prove --full` without it
-  observes the plan (`docs/reference/command-plane.md:344-351`). Archiving needs no prior proof:
-  its continuation proves the archived head, and `--compensate` returns an archive whose proof fails
-  (`:404-409`); tasks are checked after their results are observed (`:402`); a declared gate runs
-  on the host through `ethos prove --host --execute --gate <id>` without minting a proof
-  (`:458-470`). None of these documents names the verified command as the form for a host tool that
-  a repository's tests run.
+  (`product-design-contract.md:384-386`). `ethos prove --gate <id>` without `--execute` reports that
+  gate's readiness and runs nothing, and `ethos prove --full` without it observes the plan
+  (`docs/reference/command-plane.md:344-351`). Archiving needs no prior proof: its continuation
+  proves the archived head, and `--compensate` returns an archive whose proof fails (`:404-409`);
+  tasks are checked after their results are observed (`:402`); a declared gate runs on the host
+  through `ethos prove --host --execute --gate <id>` without minting a proof (`:458-470`).
 - **Where the engine's tools come from.** The Mise configuration pins Node 26.13.1, CPython
   3.12.16, uv 0.13.10, Vale 3.29.0 and ETHOS 0.2.0-beta.12, locked, at a 24-hour release age
   (`.config/mise/config.toml:3-7`, `:87-100`), and its comment states that the ETHOS gates resolve
@@ -80,8 +75,7 @@ repository at the tag `v0.2.0-beta.12`.
   `docs/install.md:17`) in `/opt/homebrew/bin`, a folder outside the provider's `PATH`; macOS's own
   `rsync` is openrsync (`tests/conftest.py:124-126`). On the maintainer's host Homebrew holds FFmpeg
   9.1, ExifTool 13.55 and rsync 3.5.2. Both forges launch the proof with `mise exec --locked --`
-  (`.github/workflows/ci.yml:46`; `.gitlab-ci.yml:35`, `:64`), which puts the lock's tools before the
-  job's own path.
+  (`.github/workflows/ci.yml:46`; `.gitlab-ci.yml:35`, `:64`), which puts the lock's tools first.
 - **What the separate check costs.** In 0.38.0's release chain the whole check passed 271 s after
   the host gates, and the portable check took 202 s more before the proof was queued
   (`build/evidence/release-0.38.0/release-run/timeline.txt`). In 0.39.0's chain the whole check
@@ -89,26 +83,26 @@ repository at the tag `v0.2.0-beta.12`.
   ticket that another repository's run held; the portable check took 196 s
   (`build/evidence/release-0.39.0/release-run/timeline.txt`, `check-full-282d3ad.log`,
   `check-portable-b0e9eb9.log`). In 0.36.0 the whole check waited 827 s for its ticket and held it
-  271 s (row 15 of the engine's queue). At one head, `6dd8180`,
-  pytest reported 95.48 s for the suite in two workers with Homebrew's tools and without coverage
+  271 s (row 15 of the engine's queue). At one head, `6dd8180`, pytest reported 95.48 s for the
+  suite in two workers with Homebrew's tools and without coverage
   (`build/evidence/release-0.37.0/lane-evidence/run-the-suite-in-two-workers/whole-suite-6dd8180/suite.out`),
   and 81.61 s for the behaviour gate's run under branch coverage without them (`behaviour-gate.md`
-  in the same folder); the marked tests add at least about 14 s to the gate, and task 5.2 measures
-  it.
-- **What the forges run.** Both CI files are ETHOS's projection of `.config/ci/verification.toml`
-  (`.config/checks/ci-projection/policy.toml:3-16`). Each job runs `mise install --locked --jobs=1`,
-  then the supply checks, `mise run bootstrap` and `mise run sample:supply-source`
+  in the same folder); the marked tests add at least about 14 s to the gate; task 5.2 measures it.
+- **What the forges run.** Both CI files are ETHOS's projection of `.config/ci/verification.toml`,
+  which `ethos lane project` writes (`.config/checks/ci-projection/policy.toml:3-16`; source,
+  `docs/architecture/gate-runner.md:62`). Each job runs `mise install --locked --jobs=1`, then the
+  supply checks, `mise run bootstrap` and `mise run sample:supply-source`
   (`.config/ci/verification.toml:9-11`), then the full proof (`ci.yml:36-46`;
   `.gitlab-ci.yml:13-17`, `:35`, `:42-46`, `:64`). The declaration holds a list of supply checks for
-  each forge, and a GitLab runner may declare a preparation step before the locked installation
-  (`docs/reference/ci-operations.md:32-33`). A push to a `proposal/` branch starts GitHub's job and
-  GitLab's review job (`ci.yml:3-7`; `.gitlab-ci.yml:9`, `:21`). GitHub's job keeps no Mise cache
-  (`ci.yml:35`). `macos-latest` names GitHub's macOS 26 arm64 image, whose software list for image
-  `20261123.0526.1` names Homebrew 7.0.15 and none of FFmpeg, FFprobe, ExifTool or rsync
-  (actions/runner-images, `images/macos/macos-26-arm64-Readme.md`, read 30 November 2026). GitLab's
-  jobs run on the macOS guests of the maintainer's host, long-lived virtual machines kept by their
-  own maintainer, whose review runners take proposal and merge-request jobs (`.gitlab-ci.yml:21`,
-  `:23-25`).
+  each forge, which follow the locked installation, and a GitLab runner may declare a preparation
+  step before it (`docs/reference/ci-operations.md:32-33`). A push to a `proposal/` branch starts
+  GitHub's job and GitLab's review job (`ci.yml:3-7`; `.gitlab-ci.yml:9`, `:21`). GitHub's job keeps
+  no Mise cache (`ci.yml:35`). `macos-latest` names GitHub's macOS 26 arm64 image, whose software
+  list for image `20261123.0526.1` names Homebrew 7.0.15 and none of FFmpeg, FFprobe, ExifTool or
+  rsync (actions/runner-images, `images/macos/macos-26-arm64-Readme.md`, read 30 November 2026).
+  GitLab's jobs run on the macOS guests of the maintainer's host, long-lived virtual machines kept
+  by their own maintainer, whose review runners take proposal and merge-request jobs
+  (`.gitlab-ci.yml:21`, `:23-25`).
 
 ## Goals / Non-Goals
 
@@ -128,8 +122,7 @@ repository at the tag `v0.2.0-beta.12`.
   the proof is a supply step, a Change of its own.
 - The Metal evaluation's one test runs where the device evaluates (`tests/conftest.py:72-91`), on
   the maintainer's host; a virtual machine's GPU failed it (`:75-78`).
-- The release chain's other steps (readiness gates, archive, land, the forges' pipelines) keep their
-  form.
+- The release chain's other steps (readiness gates, archive, land, forge pipelines) keep their form.
 
 ## Decisions
 
@@ -164,10 +157,9 @@ version policy are the shared rules'.
    decision 3's two declarations: its configuration and plan checks of them (task 2.1), and its
    judgment of the two gates' reports (task 2.2). Before the lane opens, ETHOS's own policy resolver
    accepts them from a scratch clone's working tree (task 1.1). A refusal of `native-behavior`'s
-   declaration in task 2.1's read, or of its reports in task 2.2, returns the Change to the
-   fallback, under which `node-behavior` leaves with the verified command; a refusal of
-   `node-behavior`'s declaration in that read, or of either of its reports in task 2.2, moves it to
-   ETHOS's own session form (c8 around Node's test runner, decision 2).
+   declaration in task 2.1's read, or of its reports in task 2.2, returns the Change to the fallback
+   below; a refusal of `node-behavior`'s declaration in that read, or of either of its reports in
+   task 2.2, moves it to ETHOS's own session form (c8 around Node's test runner, decision 2).
 
    **The forges.** GitHub's job, on a runner that ends with it, installs the three with
    `brew install ffmpeg exiftool rsync`. Each guest holds them by its maintainer's provisioning,
@@ -204,38 +196,36 @@ version policy are the shared rules'.
    (decision 2).
 
 2. **The JavaScript tests run as a verified command of their own.** `provider.code-behavior` runs a
-   test run of its own for every language it observes (`code_quality.py:353-413`), 0.38.0's record
-   shows `native-behavior` running both suites, and ETHOS's catalog holds no provider for JavaScript
-   alone (`gate-providers.toml:8-30`). A provider gate kept for the JavaScript tests would therefore
-   run the Python suite a second time in every proof, without the three tools (91.73 s and 178 skips
-   at 0.38.0). The engine's maintainer confirmed this decision on 30 November. It takes ETHOS's own
+   test run of its own for every language it observes, as 0.38.0's record shows, and ETHOS's catalog
+   holds no provider for JavaScript alone (Context; `code_quality.py:353-413`,
+   `gate-providers.toml:8-30`). A provider gate kept for the JavaScript tests would therefore run
+   the Python suite a second time in every proof, without the three tools (91.73 s and 178 skips at
+   0.38.0). The engine's maintainer confirmed this decision on 30 November. It takes ETHOS's own
    gate form for its JavaScript tests, a verified command with JUnit and lcov reports, and measures
    with Node's own coverage, whose flag Node 26.13.1 names experimental, rather than c8, which
    ETHOS's session runs around Node's test runner (source, `tools/ci/sessions.py:432-445`; its
    JavaScript provider too, `ethos/adapters/gates/javascript/behavior.py:155-262`) and which would
    join the npm development dependencies. `node-behavior` runs Node's test runner over
-   `tests/**/*.test.mjs`, writing its `junit` and `lcov` reports below `{native_output}` and its
-   `spec` report to the standard output. Its first word being `node`, ETHOS runs it as a Node
-   attempt (`runner.py:168-183`; `javascript/execution.py:127-145`): it binds the committed tree
+   `tests/**/*.test.mjs`, its `junit` and `lcov` reports below `{native_output}` and `spec` to the
+   standard output. Its first word being `node`, ETHOS runs it as a Node attempt
+   (`runner.py:168-183`; `javascript/execution.py:127-145`): it binds the committed tree
    (`:88-124`), removes the launch's `NODE_OPTIONS`, `NODE_PATH` and `NODE_V8_COVERAGE`, and sets
    `NODE_V8_COVERAGE` to a raw folder of its own and `NODE_OPTIONS` to its own reporter and journal
    (`:58-70`). With native outputs declared, the provider judges the declared reports
    (`code_quality.py:360-362`), and that raw folder and journal go unused; Node's own coverage then
-   runs with `NODE_V8_COVERAGE` already set, beside ETHOS's reporter and the command's three. Task
-   1.1's light run sets the two variables as ETHOS does, and task 2.2 is the first run under ETHOS's
-   Node attempt. A refusal of `node-behavior`'s declaration in task 2.1's read, or of either of its
-   reports in task 2.2, moves it to ETHOS's own session form. ETHOS's registry declares that form as
-   the verified command `javascript-tests`, `{python} -m nox -s javascript_tests`, whose native
-   outputs are `javascript-junit.xml` (`junit-xml`) and `lcov.info` (`lcov`) of the session
-   `javascript_tests` (source, `system/repository-gates.toml:336-364`); the session runs `node` on
-   c8's `c8.js` with `--reporter=lcovonly`, its reports folder at the native output and its raw
-   folder in a scratch, around `node --test` with Node's `junit` reporter into that folder and its
-   `spec` reporter to the standard output (source, `tools/ci/sessions.py:423-456`). On that path
-   `node-behavior`'s command is the same chain without Nox: the lock's `node` first, c8 from
-   `node_modules/c8/bin/c8.js`, its reports `junit.xml` and `lcov.info` below `{native_output}`, its
-   raw folder below `{scratch}`, and Node's runner with `--test-concurrency=2` over
-   `tests/**/*.test.mjs`. Its first word stays `node`, so ETHOS still runs it as a Node attempt
-   (`javascript/execution.py:131-132`) and its check still names the lock's `node`; c8 joins
+   runs with `NODE_V8_COVERAGE` already set, beside ETHOS's reporter and the command's three (Risks,
+   Node's reports). In ETHOS's registry the session form, where a refusal moves `node-behavior`
+   (decision 1), is the verified command `javascript-tests`, `{python} -m nox -s javascript_tests`,
+   with the session `javascript_tests`' `javascript-junit.xml` (`junit-xml`) and `lcov.info`
+   (`lcov`) as native outputs (source, `system/repository-gates.toml:336-364`); the session runs
+   `node` on c8's `c8.js` with `--reporter=lcovonly`, its reports folder at the native output and
+   its raw folder in a scratch, around `node --test` with Node's `junit` reporter into that folder
+   and `spec` to the standard output (source, `tools/ci/sessions.py:423-456`). On that path
+   `node-behavior`'s command is that chain without Nox: the lock's `node` on
+   `node_modules/c8/bin/c8.js`, `junit.xml` and `lcov.info` below `{native_output}`, the raw folder
+   below `{scratch}`, and Node's runner with `--test-concurrency=2` over `tests/**/*.test.mjs`. Its
+   first word stays `node`, so ETHOS still runs it as a Node attempt
+   (`javascript/execution.py:131-132`) whose check names the lock's `node`, and c8 joins
    `package.json` and `package-lock.json` in the same commit.
 3. **The two declarations.** `native-behavior` keeps its id, which the sample's sources name as
    their validation owner (`.config/checks/format-selection/policy.toml:22`), and becomes the
@@ -249,8 +239,8 @@ version policy are the shared rules'.
    `quality_obligation_unproven` for each axis whose lead gate it leaves out
    (`obligations.py:103-121`), so a single gate's read is no test of its declaration, and the proof
    reads the registry of the committed head (`ethos/application/proof/operation.py:154-165`), so the
-   read runs on the lane's commit that holds them. The engine's maintainer decided this on 30
-   November 2026.
+   read runs on the lane's commit that holds them. The engine's maintainer decided this on
+   30 November 2026.
 
 ```toml
 [proof_sets]
@@ -342,35 +332,32 @@ sessions = ["node"]
 
 The Python command owns the flags that ETHOS's own run sets today (`python_quality.py:217-223`,
 `:316-372`): `-q`, `-W error`, a pytest cache and base temporary folder in its scratch,
-`--junitxml`, `--report-log`, the pytest carrier through `-c` and `--rootdir`, `--cov=.` where
-the repository has no coverage carrier, as filmkit has none, `--cov-branch` and
-`--cov-report=xml`, over the folder of the tests. ETHOS syncs the locked environment
-(`uv sync --locked --offline`) in its scratch and runs it there, with `COVERAGE_FILE`,
-`UV_PROJECT_ENVIRONMENT` and `PYTHONPYCACHEPREFIX` in the scratch and `VIRTUAL_ENV`,
-`PYTHONPATH`, `PYTEST_ADDOPTS` and `PYTEST_DISABLE_PLUGIN_AUTOLOAD` removed (`:325-335`,
-`:359-365`); the command does the same, `uv run --locked` syncing and running in one step. It
-leaves out `HYPOTHESIS_STORAGE_DIRECTORY`, since filmkit does not depend on Hypothesis, and keeps
-Mise's variables of the launch, which ETHOS's own run removes (`:372`). The carrier adds two
-workers, each file in one, and warnings as errors (`.config/checks/pytest/pytest.toml:5-8`).
-ETHOS's own run names the lock's interpreter by its path (`:292`); here the command names no
-Python version, and uv takes the first CPython on the launch path that the project's
-`requires-python` admits, the lock's under `mise exec --locked --`; `--no-managed-python` keeps
-it from taking a CPython that uv manages (`uv help run`, uv 0.13.10). A scratch clone of
-`b0e9eb9`, under its Mise environment and uv 0.13.10, showed both parts on 30 November 2026:
+`--junitxml`, `--report-log`, the pytest carrier through `-c` and `--rootdir`, `--cov=.` where the
+repository has no coverage carrier, as filmkit has none, `--cov-branch` and `--cov-report=xml`, over
+the folder of the tests. ETHOS syncs the locked environment (`uv sync --locked --offline`) in its
+scratch and runs it there, with `COVERAGE_FILE`, `UV_PROJECT_ENVIRONMENT` and `PYTHONPYCACHEPREFIX`
+in the scratch and `VIRTUAL_ENV`, `PYTHONPATH`, `PYTEST_ADDOPTS` and
+`PYTEST_DISABLE_PLUGIN_AUTOLOAD` removed (`:325-335`, `:359-365`); the command does the same,
+`uv run --locked` syncing and running in one step. It leaves out `HYPOTHESIS_STORAGE_DIRECTORY`,
+since filmkit does not depend on Hypothesis, and keeps Mise's variables of the launch, which ETHOS's
+own run removes (`:372`). The carrier adds two workers, each file in one, and warnings as errors
+(`.config/checks/pytest/pytest.toml:5-8`). ETHOS's own run names the lock's interpreter by its path
+(`:292`); here the command names no Python version, and uv takes the first CPython on the launch
+path that the project's `requires-python` admits, the lock's under `mise exec --locked --`;
+`--no-managed-python` keeps it from taking a CPython that uv manages (`uv help run`, uv 0.13.10).
+On 30 November 2026, in a scratch clone of `b0e9eb9` under its Mise environment and uv 0.13.10,
 `uv run --no-config --no-managed-python --frozen --offline --no-sync python -c 'import sys; print(sys.version)'`
-printed 3.12.16, and uv's standard error named the Mise installation of the lock's CPython
-3.12.16 in `Using CPython 3.12.16 interpreter at: <path>` as it created the environment; the
-same check in the form of the gate `sample-sources` without its version,
-`uv run --no-config --directory examples/sample-film --frozen --offline --no-sync`, took a
-CPython 3.14.10 that uv manages on that host, and that gate's form with `--no-managed-python` in
-place of the version, `uv run --no-config --directory examples/sample-film --no-managed-python --frozen --offline`,
-took the lock's 3.12.16. Without `--no-config`, the host's own uv configuration, which prefers
-system interpreters, chose 3.12.16 in every form; with `--no-managed-python`, no gate rests on a
-host's uv configuration (decision 8). Task 2.2 reads the same line from the gate's own standard error,
-which ETHOS keeps as `stderr.txt` in the native artifact (`native/attempt.py:71-112`,
-`:102-103`).
-Node's runner takes, by default, one file fewer at a time than the host has cores (Node's
-documentation); `--test-concurrency=2` runs two files at a time, matching `cpu_reservation = 2`.
+printed 3.12.16, and uv's standard error named the lock's CPython, installed by Mise, in
+`Using CPython 3.12.16 interpreter at: <path>`. In the form of the gate `sample-sources` without
+its version, `uv run --no-config --directory examples/sample-film --frozen --offline --no-sync`
+took a CPython 3.14.10 that uv manages on that host; with `--no-managed-python` in its place,
+`uv run --no-config --directory examples/sample-film --no-managed-python --frozen --offline` took
+the lock's 3.12.16. Without `--no-config`, the host's own uv configuration, which prefers system
+interpreters, chose 3.12.16 in every form; with `--no-managed-python`, no gate rests on a host's uv
+configuration (decision 8). Task 2.2 reads the same line from the gate's own standard error, which
+ETHOS keeps as `stderr.txt` in the native artifact (`native/attempt.py:71-112`, `:102-103`). Node's
+runner takes, by default, one file fewer at a time than the host has cores (Node's documentation);
+`--test-concurrency=2` runs two files at a time, matching `cpu_reservation = 2`.
 
 What ETHOS asks of `writes_files` and `sessions`. `writes_files` decides scheduling alone: a
 gate that writes files and names no `resource_locks` holds every resource exclusively
@@ -391,12 +378,13 @@ cases and outcomes ETHOS compares with it (`contracts/gates.py:85`, `:127`, `:19
    (`src/filmkit/child_processes.py:126-136`) or through the test's own call; that refusal's advice
    is the engine repository's remedy too. The run's header and summary keep naming the two host
    conditions that stay.
-5. **A film's build keeps its own tools, and every published film's output bytes stay as they
-   are.** The engine starts FFmpeg, ExifTool and rsync by name from its caller's `PATH`
+5. **A film's build keeps its own tools, and every published film's output bytes stay as they are.**
+   The engine starts FFmpeg, ExifTool and rsync by name from its caller's `PATH`
    (`child_processes.py:113-136`). A film runs the engine in its own repository with Homebrew's
    tools (`docs/install.md:17`), and the engine's suite and the sample film's local build run the
    same installation. The Change shows it two ways: no path below `src/` or `examples/` differs
-   between the parent of this Change's first commit and its last commit (task 5.4), and no film's repository is in the Change.
+   between the parent of this Change's first commit and its last commit (task 5.4), and no film's
+   repository is in the Change.
 6. **One proof of the archived head is the release's verdict.** The release chain is the
    maintainer's kit, outside the tracked tree, which retires. Its whole check runs every command of
    `mise run check` (`build/runtime/work/kit/tools/fkrel/check.sh:52-94`;
@@ -422,19 +410,17 @@ cases and outcomes ETHOS compares with it (`contracts/gates.py:85`, `:127`, `:19
 
    **Each Change's landing check.** Before this Change lands in the lane, a Change's landing check
    is `mise run check` in a host ticket of its own. Once this Change's last code commit stands
-   beneath a Change's head, that Change's landing check is the three behaviour gates on its head,
-   `ethos prove --host --execute --gate native-static --gate native-behavior --gate node-behavior --change <id> --expect-head <head> --json`,
-   in a host ticket of its own. No Change's landing check runs through the release's ticket. The
-   engine's maintainer decided this on 30 November 2026, for 0.40.0's Changes and every Change
-   after them, because the release's ticket held the kit's whole check, whose verdict ticked each
-   Change's landing task, and that check leaves the chain with this Change.
+   beneath a Change's head, that Change's landing check is the host run of the three behaviour gates
+   on its head that the table's last row names. No Change's landing check runs through the release's
+   ticket. The engine's maintainer decided this on 30 November 2026, for 0.40.0's Changes and every
+   Change after them, because the release's ticket held the kit's whole check, whose verdict ticked
+   each Change's landing task, and that check leaves the chain with this Change.
 
-   0.40.0 holds four Changes in the order of decision 8. This one's tasks 2.2 and 5.2 run the gates
-   twice, or three times on the c8 path, and each of the three after it runs them once as its
-   landing check, as would each of the queue's rows 6h and 6i that joins; each run takes about 126 s
-   for the behaviour gates alone (0.38.0's 112.1 s for both suites in one gate, and at least about
-   14 s for the marked tests). `native-behavior` runs alone, and the proof's other gates follow it
-   rather than run beside it (decision 3). The developer's verb `mise run check` stays.
+   0.40.0 holds four Changes (decision 8). This one's tasks 2.2 and 5.2 run the gates twice, or
+   three times on the c8 path, and each of the three after it runs them once as its landing check,
+   as would each of the queue's rows 6h and 6i that joins; each run takes about 126 s for the
+   behaviour gates alone (0.38.0's 112.1 s for both suites in one gate, and at least about 14 s for
+   the marked tests; decision 3 schedules them). The developer's verb `mise run check` stays.
 
 7. **ETHOS's part.** A provider gate's tests reach the lock's tools, ETHOS's six prepared tools and
    `/bin:/usr/bin` (`python_quality.py:283-293`; `mise.py:567-576`, `:639-641`;
@@ -444,37 +430,32 @@ cases and outcomes ETHOS compares with it (`contracts/gates.py:85`, `:127`, `:19
    the two they intend for a host tool that a repository's tests run, with these citations (C-5).
    ETHOS's documents describe a declared command's launch path and its `{native_output}` folder
    (`product-design-contract.md:403-405`; source, `docs/architecture/gate-runner.md:84-114`,
-   `:146-157`) and name neither form for such a tool, so the question stands (Open Question 2). If
-   ETHOS names a provider gate's `PATH` instead, the behaviour gates return to a provider gate in a
-   Change of its own.
-8. **Its place in 0.40.0, and the interpreter its gate names.** The engine's maintainer set
-   0.40.0's order on 30 November 2026, for 0.40.0's Changes and the two Changes that follow this
-   one: this Change first, then `judge-a-thought-only-by-a-declared-line`, then
-   `bind-a-reference-recording`, then `rebuild-a-release-from-a-clean-clone`. The queue's rows 6h
-   and 6i, not yet drafted when the order was set, join after `bind-a-reference-recording` if they
-   are drafted and read in time, and otherwise move to 0.41.0. The Python 3.14 Change
-   (`run-on-python-3-14`) and the rebind to ETHOS 0.2.0-beta.13, which that Change commits first in
-   its lane, come after this one. The reason: this Change edits no file below `src/` and so rebases
-   nothing of the others; landed first, it gives each later Change the behaviour gates as its
-   landing check (decision 6) and runs their FFmpeg-marked tests in every later proof, and 0.40.0's
-   chain then runs no separate whole check (Migration Plan); its ETHOS citations stand at
-   0.2.0-beta.12, the release its base pins. Each Change's Context and task 1.1 read the head of the
-   Change before it; this one's is 0.39.0's released head.
+   `:146-157`) and name neither form for such a tool, so the question stands (Open Question 2; its
+   other answer is under Risks).
+8. **Its place in 0.40.0, and the interpreter its gate names.** The engine's maintainer set 0.40.0's
+   order on 30 November 2026, for 0.40.0's Changes and the two Changes that follow this one: this
+   Change first, then `judge-a-thought-only-by-a-declared-line`, then `bind-a-reference-recording`,
+   then `rebuild-a-release-from-a-clean-clone`. The queue's rows 6h and 6i, not yet drafted when the
+   order was set, join after `bind-a-reference-recording` if they are drafted and read in time, and
+   otherwise move to 0.41.0. The Python 3.14 Change (`run-on-python-3-14`) and the rebind to ETHOS
+   0.2.0-beta.13, which that Change commits first in its lane, come after this one. The reason: this
+   Change edits no file below `src/` and so rebases nothing of the others; landed first, it gives
+   each later Change the behaviour gates as its landing check (decision 6) and runs their
+   FFmpeg-marked tests in every later proof, and 0.40.0's chain then runs no separate whole check
+   (Migration Plan); its ETHOS citations stand at 0.2.0-beta.12, the release its base pins. Each
+   Change's Context and task 1.1 read the head of the Change before it.
 
-   The 3.14 Change edits `pyproject.toml`, `uv.lock`, `.config/mise/config.toml`,
-   `.config/mise/mise.lock` and `system/gates.toml`. So that it edits no gate, the engine's
-   maintainer decided the same day that no gate names a Python version: `native-behavior`'s command
-   carries `--no-managed-python` and no version, and the gate `sample-sources` takes the same form,
-   `"--no-managed-python"` in place of its `"--python", "3.12"` (`system/gates.toml:76-77`). uv then
-   takes the lock's CPython, which the Mise configuration pins (`.config/mise/config.toml:89`) and
-   the project's `requires-python` admits, whatever a host's own uv configuration prefers, as the
-   scratch clone of `b0e9eb9` showed for both forms (decision 3). The reason: without
-   `--no-managed-python`, `sample-sources` took a CPython that uv manages there, and a gate that is
-   right only under one host's uv configuration is not portable. No gate states the interpreter, and
-   the 3.14 Change moves the Mise pin and edits no gate. `tests/test_gates_registry.py` reads
-   `sample-sources`' first four and last three words (`:16-17`), which stay. Task 2.1 restates the
-   first sentence of the comment above `[tools]` and keeps its sentence on the Python line, which
-   the 3.14 Change restates.
+   The 3.14 Change edits `pyproject.toml`, `uv.lock`, `.config/mise/config.toml` and
+   `.config/mise/mise.lock`, and no gate, because the engine's maintainer decided the same day that
+   no gate names a Python version. `native-behavior`'s command and `sample-sources`' carry
+   `--no-managed-python`, the latter in place of `"--python", "3.12"` (`system/gates.toml:76-77`),
+   and uv takes the lock's CPython (`.config/mise/config.toml:89`), which `requires-python` admits,
+   whatever a host's uv configuration prefers, as the scratch clone of `b0e9eb9` showed
+   (decision 3). The reason: without the flag `sample-sources` took a CPython that uv manages, and a
+   gate right only under one host's uv configuration is not portable.
+   `tests/test_gates_registry.py` reads `sample-sources`' first four and last three words
+   (`:16-17`), which stay. Task 2.1 restates the first sentence of the comment above `[tools]` and
+   keeps its sentence on the Python line, which the 3.14 Change restates.
 
 ## Risks / Trade-offs
 
@@ -494,24 +475,21 @@ cases and outcomes ETHOS compares with it (`contracts/gates.py:85`, `:127`, `:19
   fail. The kit's chain put ETHOS's folder before the `PATH` it inherited
   (`build/runtime/work/kit/tools/fkrel/fkrel.sh:18`), so Homebrew's tools reached its checks from
   its caller's `PATH`; the kit retires, and `CONTRIBUTING.md` states the rule (task 4.1).
-- [Homebrew's version of the day] → The three tools carry no checksum pin and no 24-hour hold,
-  which the repository keeps for its locked supply (C-17). The maintainer's host and the guests
-  keep the versions their maintainers installed, and GitHub's job installs that day's bottles; task
-  5.3 records the versions. A node's pin, the first line of `ffmpeg -version`
-  (`graph/runs.py:213-224`), names the version in the sample's run records.
-- [The forges' jobs have the three] → GitHub's job installs them on every run, its runner ending
-  with it; each guest holds them by its maintainer's provisioning (task 1.2), and GitLab's job
-  checks them. Task 5.3 measures GitHub's install seconds and reads the guests' versions before the
-  archive.
+- [Homebrew's version of the day] → The three tools carry no checksum pin and no 24-hour hold, which
+  the repository keeps for its locked supply (C-17). The maintainer's host and the guests keep the
+  versions their maintainers installed, and GitHub's job installs that day's bottles; task 5.3
+  records the versions. A node's pin, the first line of `ffmpeg -version` (`graph/runs.py:213-224`),
+  names the version in the sample's run records.
+- [The forges' jobs have the three] → GitHub's job installs them and GitLab's checks the guests'
+  (decision 1, the forges; task 1.2); task 5.3 measures GitHub's install seconds and reads the
+  guests' versions before the archive.
 - [Node's reports] → ETHOS reads a JUnit report by its `testsuite` and `testcase` elements
   (`quality_reports.py:98-113`) and lcov by tracked file (`native/evidence.py:90-99`), and its own
   JavaScript gate feeds it Node's `junit` report (source, `tools/ci/sessions.py:441-442`). The
   gate's run is a Node attempt whose `NODE_V8_COVERAGE` and `NODE_OPTIONS` are ETHOS's (decision 2).
-  Task 1.1's light run, with those two variables set as ETHOS sets them, reads Node's lcov first,
-  and task 2.2 is the first run under ETHOS. A refusal of `node-behavior`'s declaration in task
-  2.1's read, or of either of its reports in task 2.2, moves it to ETHOS's own session form, c8
-  around Node's test runner (decision 2), which changes `package.json` and `package-lock.json` in
-  this Change, c8 entering at the release age of `.config/npm/npmrc`.
+  Task 1.1's light run reads Node's lcov with both set so, and task 2.2 is the first run under
+  ETHOS; a refusal moves `node-behavior` to c8 (decision 1), which joins `package.json` and
+  `package-lock.json` at the release age of `.config/npm/npmrc`.
 - [Hosted runners run the marked tests, renders among them] → The gate's deadline is 600 s by
   default (`runner.py:511-515`; the 0.38.0 proof's gate record). A hosted run that nears it sets
   `timeout_seconds` on `native-behavior` in this Change, from task 5.3's seconds.
@@ -521,30 +499,22 @@ cases and outcomes ETHOS compares with it (`contracts/gates.py:85`, `:127`, `:19
 ## Migration Plan
 
 This Change is the first of 0.40.0's (decision 8). Before the lane opens: task 1.1, light, in a
-scratch clone of 0.39.0's released head, where ETHOS's own policy resolver reads the two
-declarations from the working tree; task 1.2's request to the guests'
-maintainer to provision FFmpeg, ExifTool and rsync 3 from Homebrew; and task 1.3, the question to
-ETHOS's maintainers. Task 1.2's request goes before the lane opens; its result holds tasks 2.3 and
-5.3 alone. The lane then opens on that base with its proposal, its first commit after the proposal
-holds the declarations alone, on which ETHOS's configuration and plan checks read them (2.1), and
-its first heavy run, in the lane, has ETHOS judge both gates' reports (2.2). A refusal of
-`native-behavior`'s declaration in task 2.1's read, or of its reports in task 2.2, returns the
-Change to the fallback, under which `node-behavior` leaves with the verified command; a refusal of
-`node-behavior`'s declaration in that read, or of either of its reports in task 2.2, moves it to
-ETHOS's own session form (c8 around Node's test runner). On the fallback the lane holds its proposal
-and one commit at most, and the fallback's departure from Brew-first goes to the owner (Open
-Question 1) before any further commit; on the c8 path one commit changes `node-behavior`'s
-declaration, `package.json` and `package-lock.json`, and task 2.2 runs again on it. Then come the
-forges' supply checks (2.3), the tests (3.1), the text (4.1, 4.2), the review, the gates' host run
-on this Change's last code commit (5.2), the hosted measure on the proposal ref (5.3) and the
-comparison of this Change's own commits by path (5.4). The release that carries this Change is the
-first whose chain runs no separate whole check and no portable check: it runs its readiness gates,
-archives, proves the archived head once and lands, and the kit's steps of decision 6 retire with it.
-Each Change of 0.40.0 after this one takes the behaviour gates as its landing check (decision 6). To
-roll back, restore `native-behavior` as a provider gate and `sample-sources`' `--python 3.12`,
-remove `node-behavior`, with c8 on the c8 path, and the forges' Homebrew steps, and restore the
-table of host tools in `tests/conftest.py`; the release chain then needs its separate whole check
-again.
+scratch clone of 0.39.0's released head; task 1.2's request to the guests' maintainer to provision
+FFmpeg, ExifTool and rsync 3 from Homebrew, whose result holds tasks 2.3 and 5.3 alone; and
+task 1.3, the question to ETHOS's maintainers. The lane then opens on that base with its proposal,
+and ETHOS accepts or refuses the declarations and their reports as decision 1 says (2.1, 2.2): on
+the fallback the lane holds its proposal and one commit at most, and the fallback's departure from
+Brew-first goes to the owner (Open Question 1) before any further commit; on the c8 path one commit
+changes `node-behavior`'s declaration, `package.json` and `package-lock.json`, and task 2.2 runs
+again on it. Then come the forges' supply checks (2.3), the tests (3.1), the text (4.1, 4.2), the
+review, the gates' host run on this Change's last code commit (5.2), the hosted measure on the
+proposal ref (5.3) and the comparison of this Change's own commits by path (5.4). The release that
+carries this Change is the first whose chain runs no separate whole check and no portable check: it
+runs its readiness gates, archives, proves the archived head once and lands, and the kit's steps of
+decision 6 retire with it, each later Change taking the behaviour gates as its landing check. To
+roll back, restore `native-behavior` as a provider gate, `sample-sources`' `--python 3.12` and the
+table of host tools in `tests/conftest.py`, and remove `node-behavior`, with c8 on the c8 path, and
+the forges' Homebrew steps; the release chain then needs its separate whole check again.
 
 ## Open Questions
 
