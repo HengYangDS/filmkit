@@ -47,12 +47,13 @@ queue as row 15 on 28 November 2026, for 0.40.0.
   prefers; the Python 3.14 Change then edits no gate (design decision 8).
 - **Both forges' jobs have the three tools from Homebrew.** GitHub's job, on a runner that ends
   with it, installs them with `brew install ffmpeg exiftool rsync`, since GitHub's macOS image holds
-  none of them; each GitLab guest holds them by its maintainer's provisioning, and GitLab's job
-  checks them with `brew list --versions ffmpeg exiftool rsync`. Each step comes before
-  `mise run bootstrap`.
-- **Those tests run wherever the suite runs.** `tests/conftest.py` keeps the three markers, which
-  name what a test runs, and its table of host tools that skip keeps the Metal evaluation and the
-  supplied CMUdict; a marked test whose tool is absent fails.
+  none of them; each GitLab guest is to hold them by its maintainer's provisioning, once the owner
+  allows it, and GitLab's job then checks them with `brew list --versions ffmpeg exiftool rsync`.
+  Each step comes before `mise run bootstrap`.
+- **Those tests run wherever the suites run.** `tests/conftest.py` keeps the three markers, each on
+  the tests that run its tool, and its table of host conditions that skip keeps the Metal
+  evaluation and the supplied CMUdict; a test of either suite that runs one of the three fails
+  where its tool is absent.
 - **The release's verdict is one proof of the archived head.** The kit's separate whole check, its
   portable check and the ticks it wrote from the whole check leave the release chain; design
   decision 6 names what gives the evidence of each step.
@@ -70,32 +71,37 @@ None.
 
 - `engine-verification`: the proof's behaviour gates run the engine's Python and Node suites as
   verified commands with the launch path's tools, both forges' jobs have FFmpeg, ExifTool and
-  rsync 3 from Homebrew, the marked tests fail where their tool is absent, and a run names the host
-  conditions that still skip.
+  rsync 3 from Homebrew, a test of either suite that runs one of the three fails where it is absent,
+  the two workers' requirement names `native-behavior`, and a run names the host conditions that
+  still skip.
 
 ## Impact
 
 - **Configuration:** `system/gates.toml` (the two behaviour gates, the proof sets and
   `sample-sources`' command); `.config/ci/verification.toml` and the two CI files it
-  projects; the comment of `.config/mise/config.toml`; `package.json` and `package-lock.json` only
-  if task 2.1's read or task 2.2 moves `node-behavior` to c8 (design decision 2).
-- **Tests:** `tests/conftest.py`, `tests/test_host_probes.py`.
+  projects; the comments of `.config/mise/config.toml` and `.config/ci/pipeline.cue`.
+- **Tests:** `tests/conftest.py`, `tests/test_host_probes.py`, `tests/test_gates_registry.py`,
+  `tests/delivery/test_reproduction_manifest.py`, `tests/delivery/test_real_films.py`,
+  `tests/picture/native-canvas.test.mjs`.
 - **Text:** `CONTRIBUTING.md`, `AGENTS.md`, `CHANGELOG.md`; the specification through its delta.
 - **Kept as they are:** every file below `src/` and `examples/`, the engine's record
   `src/filmkit/released.json` among them; `.config/mise/mise.lock`; `pyproject.toml` and `uv.lock`;
   `docs/install.md`; every film's file and delivered byte.
-- **Host:** the behaviour gates alone run longer by what task 5.2 measures, at least about 14 s
-  (design, Context); `native-behavior` runs alone, and the proof's other gates follow it rather than
-  run beside it (design decision 3). The release chain gives up the whole check's ticket and the
-  portable check.
-- **Forges:** each GitHub job installs the three tools with Homebrew, and each guest needs them
-  provisioned by its maintainer: task 1.2's request goes before the lane opens, and its result holds
-  tasks 2.3 and 5.3 alone; task 5.3 measures both before the archive.
-- **The owner's word:** none is asked. The engine's maintainer's next report tells him that the
-  forges' jobs take Homebrew's bottles of the day for FFmpeg, ExifTool and rsync 3, with no 24-hour
-  hold, which the repository keeps for its locked supply (C-17), and that the films' hosts have
-  always built with Homebrew's tools so. The fallback's departure from Brew-first would go to him
-  (design, Open Question 1).
+- **Host:** the behaviour gates took about 187 s on task 2.2's run, one after the other, where
+  0.38.0's one gate took 112.1 s for both suites (design decision 6); task 5.2 measures them again.
+  `native-behavior` runs alone, and the proof's other gates follow it rather than run beside it
+  (design decision 3). The release chain gives up the whole check's ticket and the portable check.
+- **Forges:** each GitHub job installs the three tools with Homebrew (task 2.3), and each guest
+  needs them provisioned by its maintainer: task 1.2's request went before the lane opened, and its
+  result holds task 2.4, task 5.3, the archive and every GitLab run of the lane. No head goes to a
+  proposal ref before task 2.4 lands; task 5.3 then measures both forges before the archive.
+- **The owner's word:** one question is open. The guests' maintainer answered on 30 November 2026
+  that the guests' software is the owner's to decide: may the CI guests take Homebrew's FFmpeg,
+  ExifTool and rsync 3? Task 2.4, task 5.3, the archive and every GitLab run of the lane wait on
+  his answer, and a no brings him the design's fallback for the guests (design decision 1, Open
+  Question 4). The engine's maintainer's next report also tells him that the forges' jobs take
+  Homebrew's bottles of the day for the three, with no 24-hour hold, which the repository keeps for
+  its locked supply (C-17), and that the films' hosts have always built with Homebrew's tools so.
 - **ETHOS:** the engine's maintainer asks ETHOS's maintainers which form they intend for a host tool
   that a repository's tests run (design decision 7; task 1.3).
 - **Release:** filmkit 0.40.0, the first of its Changes; the Changes after it in 0.40.0 take the
