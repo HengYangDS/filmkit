@@ -58,7 +58,7 @@ The characters a film draws SHALL be every character of `picture/film.js` and ev
 
 ### Requirement: One verb cuts the declared subsets
 
-`filmkit subset` SHALL cut each declared subset from its supplied whole font to the characters the film draws, with fontTools' subsetter at its defaults, recalculated bounds, OpenType's table order and the whole font's modified time, and write it in place unless its bytes are unchanged. It SHALL report each subset's characters added and dropped, its bytes, its SHA-256 and whether it was written; `--dry-run` SHALL write nothing. It SHALL run as no node.
+`filmkit subset` SHALL cut each declared subset from its supplied whole font to the characters the film draws, with fontTools' subsetter at its defaults, recalculated bounds, OpenType's table order, the layout tables packed by fontTools alone and the whole font's time, and write it in place unless its bytes are unchanged. It SHALL report each subset's characters added and dropped, its bytes, its SHA-256 and whether it was written; `--dry-run` SHALL write nothing. It SHALL run as no node.
 
 #### Scenario: A cut that drops a character, then one that adds it
 
@@ -79,6 +79,11 @@ The characters a film draws SHALL be every character of `picture/film.js` and ev
 
 - **WHEN** `filmkit subset --dry-run` runs where a cut would add a character
 - **THEN** no file changes, and the report names the character
+
+#### Scenario: HarfBuzz importable
+
+- **WHEN** HarfBuzz's Python binding imports where the verb runs
+- **THEN** the cut writes the bytes it writes without it
 
 #### Scenario: What a cut keeps
 

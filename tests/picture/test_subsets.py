@@ -11,6 +11,7 @@ from pathlib import PurePosixPath
 import pytest
 from declaring import declare_subsets
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.tables import otBase
 
 import filmkit.film as film
 import filmkit.repository as repository
@@ -168,6 +169,20 @@ def test_the_same_cut_again_writes_nothing_and_reports_the_same_digests(cutting,
         assert entry["whole_sha256"] == repository.content_sha(whole)
         assert entry["bytes"] == len((copied / font).read_bytes())
         assert entry["mapped"]["before"] == entry["mapped"]["after"] == len(subsets.drawn())
+
+
+def test_a_cut_packs_its_layout_tables_by_fonttools_where_harfbuzz_imports(monkeypatch):
+    # Where HarfBuzz's Python binding imports, fontTools at its default packs GSUB and GPOS with
+    # it; a cut writes the bytes it writes without it.
+    def packing(converter, *_args):
+        raise AssertionError(f"{converter.tableTag} packed by HarfBuzz")
+
+    whole = (repository.ROOT / SUBSETS[0]).read_bytes()
+    characters = subsets.mapped(whole)
+    alone = subsets.cut_font(whole, characters)
+    monkeypatch.setattr(otBase, "have_uharfbuzz", True)
+    monkeypatch.setattr(otBase.BaseTTXConverter, "tryPackingHarfbuzz", packing)
+    assert subsets.cut_font(whole, characters) == alone
 
 
 def test_each_character_a_cut_keeps_holds_its_outline_and_advance(cutting, copied, capsys):

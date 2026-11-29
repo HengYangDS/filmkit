@@ -7,8 +7,9 @@ which `filmkit supply` places below the tool cache by its pin. The characters it
 character of the composition `picture/film.js` and every character of every string of each
 edition's script as the picture sets it, line breaks and tabs aside: the rule the films' font
 tests hold. `filmkit subset` cuts each subset to them with fontTools' subsetter at its defaults,
-the bounds recalculated and the tables in OpenType's order, the head's modified time the whole
-font's, so that a cut depends on the whole font, the characters and the engine's lock alone.
+the bounds recalculated, the tables in OpenType's order and the layout tables packed by fontTools
+alone, the head's modified time the whole font's, so that a cut depends on the whole font, the
+characters and the engine's lock alone.
 """
 
 from __future__ import annotations
@@ -123,8 +124,9 @@ def whole(subset: Subset) -> bytes:
 
 def cut_font(data: bytes, characters: set[str]) -> bytes:
     """A font cut to the characters, in memory: fontTools' subsetter at its defaults, with the
-    bounds recalculated and the tables in OpenType's order (design decision 2)."""
-    options = Options(recalc_bounds=True, canonical_order=True)
+    bounds recalculated, the tables in OpenType's order and GSUB and GPOS packed by fontTools
+    even where HarfBuzz's Python binding imports (design decision 2)."""
+    options = Options(recalc_bounds=True, canonical_order=True, harfbuzz_repacker=False)
     font = load_font(io.BytesIO(data), options, dontLoadGlyphNames=True)
     subsetter = Subsetter(options=options)
     subsetter.populate(unicodes={ord(character) for character in characters})
