@@ -2,11 +2,13 @@ schema_version = 1
 id = "filmkit-gate-registry"
 source_refs = ["system/gates.toml"]
 
-# The proof sets hold the portable gates that hosted CI also runs. The sample film's build needs
-# Apple silicon, the supplied models and the pinned browser build; it stays a local acceptance.
+# The proof sets hold the portable gates that hosted CI also runs, the sample film's source check
+# among them, after each run supplies the sample's pinned source (`mise run sample:supply-source`).
+# The sample film's build needs Apple silicon, the supplied models and the pinned browser build;
+# it stays a local acceptance.
 [proof_sets]
-default = ["native-static", "native-behavior", "source-integrity"]
-full = ["native-static", "native-behavior", "source-integrity"]
+default = ["native-static", "native-behavior", "source-integrity", "sample-sources"]
+full = ["native-static", "native-behavior", "source-integrity", "sample-sources"]
 
 [[gates]]
 id = "native-static"
@@ -59,8 +61,10 @@ network_policy = "offline"
 version_source = "product"
 
 # The sample film's sources, as a film's gate `film-sources` checks its own: `filmkit check
-# --read-only` in the sample's folder, which writes no file and needs no model, browser,
-# dictionary or FFmpeg. It joins `default` and `full` once one hosted run of it has passed.
+# --read-only` in the sample's folder, which writes no file and needs the sample's pinned source
+# supplied (`mise run sample:supply-source`) and no model, browser, dictionary or FFmpeg. It
+# stands in `default` and `full`, whose hosted runs supply that source first (design decision 8
+# of check-the-source-at-its-pin).
 [[gates]]
 id = "sample-sources"
 kind = "test"
