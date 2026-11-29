@@ -9,7 +9,7 @@ Shown by `tests/delivery/test_release.py`, `tests/test_film_editions.py`, `tests
 
 ## 2. The words
 
-- [ ] 2.1 Add under `Unreleased` in `CHANGELOG.md`, under `Fixed`, one line: what a film governed by ETHOS can now do and why it could not. Done when Prettier, the prose gate and the Markdown lint gate pass.
+- [x] 2.1 Add under `Unreleased` in `CHANGELOG.md`, under `Fixed`, one line: what a film governed by ETHOS can now do and why it could not. Done when Prettier, the prose gate and the Markdown lint gate pass.
 
 ## 3. Acceptance
 

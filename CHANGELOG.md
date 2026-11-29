@@ -30,6 +30,10 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 - `narration/watched-characters.toml`, whose characters stand in `zh.toml`; the register's rule files `address.yml`, `audience.yml`, `colloquial.yml`, `contractions.yml`, `informal.yml` and `we.yml`, split or renamed by language; and 0.37.0's reading of a straight quote by its neighbours. The languages package's Python tests move from `tests/test_languages.py` to `tests/languages/`, beside its Node tests, and `tests/captions/test_phrasing.py` gives its English grammar cases to `tests/captions/test_english_grammar.py`.
 
+### Fixed
+
+- **A film governed by ETHOS holds its release record where the engine reads it** (OpenSpec Change `keep-the-release-record-in-content`): the record stands at `content/release.json` again, beside the declaration, and a film keeps it where it stands. Since 0.34.0 the engine had asked for `release.json` at the film's root, which ETHOS's repository paradigm refuses, and its loader refused the record in `content/`, so no film could hold it where both admit it.
+
 ## [0.38.0] - 2026-11-29
 
 ### Added
