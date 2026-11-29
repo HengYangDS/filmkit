@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-11-30
+
 ### Added
 
 - **`filmkit edit --successors` writes each renamed key and value under its new name** (OpenSpec Change `let-each-language-own-its-forms`, for the owner's goal G-3 and findings 5, 10, 17 and 21 of the organization audit of 28 November 2026). Where the declaration or an edition's pronunciation part states a key or a value that the table of withdrawn keys renames, among them 0.37.0's `documents_folder`, it writes the successor in its place, every other byte kept; it refuses a place that states the successor too and a file that would then load otherwise than the former one with the renames applied, and with `--dry-run` it lists each rename and writes nothing. `filmkit edit` takes `--edits FILE` or `--successors`.
@@ -873,7 +875,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.38.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/HengYangDS/filmkit/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/HengYangDS/filmkit/compare/v0.37.1...v0.38.0
 [0.37.1]: https://github.com/HengYangDS/filmkit/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/HengYangDS/filmkit/compare/v0.36.0...v0.37.0
