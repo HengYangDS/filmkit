@@ -107,10 +107,10 @@ None. The draft's question, whether the whole edition's audits become a light no
 
 ## Sources
 
-- **[S1]** `build/runtime/work/films-session/draft-changes/engine-findings-0.34.0.md`, items 6, 7 and 8.
-- **[S2]** `build/runtime/work/films-session/fused-picture/preview-034-ch1-5/render-034-ch1-5.sh` and `log-preview-034.md` (26 November 2026), and the render logs `trial/render-034/{zh,en}-all/render.log` it names.
+- **[S1]** The engine's findings on 0.34.0, written 26 and 27 November 2026 (SHA-256 `cc19558428c26a835f4f995c151ac87b50d64fbfbfbf7822826349d3991030b2`), items 6, 7 and 8, in the engine maintainer's local evidence.
+- **[S2]** The hand preview of chapters 1 to 5 on 0.34.0, 26 November 2026: its shell script (SHA-256 `6205addb70722505368ed72d2bb52f820dd1d420888683cfa2698e2d76750ce9`), its log (`81f85e10d23835b3ba2366c389ca85b9cd9694bb764ba913e39eabc42e7e84af`) and the two render logs it names, Chinese (`e6c4732600cf6f04001c96fc7f8bb38b0234edf827b092a1cc04b3d8f5327c7a`) and English (`1329433edb84f5f1bc78eb083d35f83c32a27fbaa001af0870667e6c22e82ceb`), in the engine maintainer's local evidence.
 - **[S3]** The engine at `c3209cc` (tag `v0.37.0`), read through Git on 29 November 2026, and again at the head of `read-the-space-around-a-label` on 0.37.1 in the builder's clone on the same day (task 1.1); the draft's first reading was a delegated reader's pass over `5462d65` (tag `v0.34.2`) and [S2] on 26 November 2026, whose figures of cores are from [S2]'s log and whose claim about the wrapped labels is its own reading of that log against `wrapping_findings`.
 - **[S4]** `build/evidence/engine-derivation/derivation-2026-11-23.md` in the engine's repository, §5.7 row R3.
-- **[S5]** The fused film's preview copies' run records of `check-picture`, `build/runtime/work/films-session/fused-picture/preview-035-{ch1-5,ch6-11}/build/evidence/records/editions/<code>/check-picture.json`, read on 29 November 2026: the frame, motion, detail and mass audits' phases, 9.5 to 25.9 s.
+- **[S5]** The fused film's preview copies' run records of `check-picture`, `build/evidence/records/editions/<code>/check-picture.json` in the copies of chapters 1 to 5 and 6 to 11, read on 29 November 2026: the frame, motion, detail and mass audits' phases, 9.5 to 25.9 s. Later runs have written them again.
 - **[S6]** The draft Change `read-the-space-around-a-label`, design decisions 9, 10 and 12, revised on 29 November 2026.
 - **[S7]** `openspec/changes/archive/2026-11-28-bind-the-part-each-node-reads/design.md` at `c3209cc`, decision 3.

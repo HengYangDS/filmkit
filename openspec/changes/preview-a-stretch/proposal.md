@@ -1,6 +1,6 @@
 ## Why
 
-A film's picture is seen first at the end of its build: the one verb that draws a picture renders the edition's UHD master, behind every gate of both editions [S1, item 6]. On 26 November 2026 the engine's maintainer previewed chapters 1 to 5 of the fused DDWG film at 1080p by calling the engine's functions by hand from a shell script [S2]. Its frame audit ran only inside the heavy picture gate, though over a whole edition it took 8 to 10 s at about 1.1 cores [S1, item 7]. And the hand preview judged its frames otherwise than the gate does: it listed as "recorded, not gated" the wrapped labels whose breaks its log notes, 9 in Chinese and 23 in English, which the gate refuses unless the film declares each an exception [S2, S3].
+A film's picture is seen first at the end of its build: the one verb that draws a picture renders the edition's UHD master, behind every gate of both editions [S1, item 6]. On 26 November 2026 the engine's maintainer previewed chapters 1 to 5 of the fused DDWG film at 1080p by calling the engine's functions by hand from a shell script [S2]. Its frame audit ran only inside the heavy picture gate, though over a whole edition it took 8 to 10 s at about 1.1 cores [S1, item 7]. And the hand preview judged its frames otherwise than the gate does: its log kept the wrapped labels whose breaks it notes, 9 in Chinese and 23 in English, among the findings that do not refuse a picture, where the gate refuses each unless the film declares it an exception [S2, S3].
 
 ## What Changes
 
