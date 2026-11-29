@@ -18,8 +18,9 @@ Run in a film's folder, where the engine finds the film. Each verb calls the own
 does:
 
 - `supply` fetches the documents the source manifest pins at their commit, and installs the
-  browser build, the dictionary and the speech models the engine pins, the one step that reaches
-  the network (`filmkit.supply`); with `--source-only`, it fetches the source alone.
+  browser build, the dictionary and the speech models the engine pins and the whole font of each
+  font subset the film declares, the one step that reaches the network (`filmkit.supply`); with
+  `--source-only`, it fetches the source alone.
 - `check` asks every question of the film's sources at once, the pinned source as `supply`
   placed it among them (`filmkit.check`), as the run of the film-wide node `check`, which writes
   its record, its verdict and each edition's occurrence plan; with `--read-only` it prints each
@@ -99,7 +100,8 @@ def arguments() -> argparse.ArgumentParser:
     verbs = parser.add_subparsers(dest="verb", required=True, metavar="VERB")
     supplying = verbs.add_parser(
         "supply",
-        help="fetch the pinned source; install the browser build, dictionary and models pinned",
+        help="fetch the pinned source; install the pinned browser build, dictionary, models and "
+        "whole fonts",
     )
     supplying.add_argument(
         "--source-only", action="store_true", help="fetch the pinned source alone"

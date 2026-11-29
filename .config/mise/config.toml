@@ -51,7 +51,7 @@ run = [
 # each heavy invocation, each the child of its host ticket; `filmkit plan` prints what each node
 # took.
 [tasks."sample:supply"]
-description = "Fetch the sample film's pinned source, then install the pinned browser build, CMUdict and speech models, below its tool cache"
+description = "Fetch the sample film's pinned source, then install the pinned browser build, CMUdict, speech models and whole fonts, below its tool cache"
 dir = "{{config_root}}/examples/sample-film"
 run = "uv run --python 3.12 --frozen --offline filmkit supply"
 

@@ -41,7 +41,7 @@ Shown by `tests/test_check.py`.
 
 ## 7. The words
 
-- [ ] 7.1 State the verb and the declaration in `graph/cli.py`'s usage and the docstrings of `supply.py` and `check.py`; in `docs/verbs.md`, the row of `subset` and the supply's whole fonts; in `docs/film-layout.md`, `[[picture.subsets]]`; in the README's table of commands, `filmkit subset`. Add the release's entry under `Unreleased`, `Added`, in `CHANGELOG.md`, with what a film does to adopt it and the consumer's acceptance, the ETHOS film's December tasks 6.8, 8.1 and 9.2, cited or named as not yet taken (design decision 9). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on each page.
+- [x] 7.1 State the verb and the declaration in `graph/cli.py`'s usage and the docstrings of `supply.py` and `check.py`; in `docs/verbs.md`, the row of `subset` and the supply's whole fonts; in `docs/film-layout.md`, `[[picture.subsets]]`; in `docs/build-a-film.md` and `docs/install.md`, the cut and the whole fonts the supply reaches for; in `NOTICE`, the whole fonts the supply downloads for the sample. Add the release's entry under `Unreleased`, `Added`, in `CHANGELOG.md`, with what a film does to adopt it and the consumer's acceptance, the ETHOS film's December tasks 6.8, 8.1 and 9.2, cited or named as not yet taken (design decision 9). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on each page.
 
 ## 8. Acceptance
 

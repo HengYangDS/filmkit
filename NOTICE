@@ -18,11 +18,12 @@ Creative Commons Attribution 4.0 International License
 
 The fonts in examples/sample-film/assets/fonts/ keep the SIL Open Font License 1.1
 (SPDX-License-Identifier: OFL-1.1). noto-sans-cjk-sc-subset-regular.otf and
-noto-sans-cjk-sc-subset-bold.otf are subsets of Noto Sans CJK SC, Copyright 2014-2021 Adobe,
-cut to the characters the sample film draws; the license text and copyright notice lie beside
-them in noto-sans-cjk-ofl.txt. ibm-plex-sans-regular.ttf and ibm-plex-sans-bold.ttf are
-unmodified copies of IBM Plex Sans, Copyright 2017 IBM Corp. with Reserved Font Name "Plex";
-IBM Plex is a trademark of IBM Corp. Their license text lies beside them in ibm-plex-ofl.txt.
+noto-sans-cjk-sc-subset-bold.otf are subsets of Noto Sans CJK SC 2.004, Copyright 2014-2021
+Adobe, cut by `filmkit subset` to the characters the sample film draws; the license text and
+copyright notice lie beside them in noto-sans-cjk-ofl.txt. ibm-plex-sans-regular.ttf and
+ibm-plex-sans-bold.ttf are unmodified copies of IBM Plex Sans, Copyright 2017 IBM Corp. with
+Reserved Font Name "Plex"; IBM Plex is a trademark of IBM Corp. Their license text lies beside
+them in ibm-plex-ofl.txt.
 
 THIRD-PARTY SOFTWARE AND MODELS
 
@@ -50,6 +51,10 @@ own licenses, which the licenses above do not cover:
   the supply step downloads and a judgment of an English edition reads, Copyright (C)
   1993-2015 Carnegie Mellon University, under its two-clause BSD license; the engine does
   not redistribute it;
+- Noto Sans CJK SC 2.004, the regular and bold weights at the release tag Sans2.004 of
+  https://github.com/notofonts/noto-cjk, which the supply step downloads for the sample
+  film, whose subsets `filmkit subset` cuts from them, Copyright 2014-2021 Adobe, under the
+  SIL Open Font License 1.1; the engine does not redistribute them;
 - the speech models that the supply step downloads, each under the Apache License 2.0:
   mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16 at revision a6eb4f68,
   mlx-community/Qwen3-ASR-0.6B-bf16 at revision eae2b51f and
