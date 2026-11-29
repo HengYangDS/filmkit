@@ -1,6 +1,6 @@
-"""The declaration's `[picture]` table: the wrapping, motion and detail exceptions, the capture,
-the drafts, the geometry's row gaps and the editions whose uncaptioned picture is rendered
-natively, each with its refusals."""
+"""The declaration's `[picture]` table: the wrapping, motion and detail exceptions, the spacing
+floors and the pairs kept closer, the capture, the drafts, the geometry's row gaps and the
+editions whose uncaptioned picture is rendered natively, each with its refusals."""
 
 import re
 
@@ -178,6 +178,68 @@ def test_detail_exceptions_default_and_are_declared(declared):
 )
 def test_a_detail_declaration_refuses_naming_its_fault(declared, old, new, refusal):
     rewrite(declared, "[review]\n", DETAIL + "[review]\n")
+    rewrite(declared, old, new)
+    with pytest.raises(FilmError, match=re.escape(refusal)):
+        film.load(declared)
+
+
+# One pair of one edition kept closer than its floor.
+KEPT = """[[picture.spacing.exceptions]]
+edition = "en"
+scene = "13"
+kind = "stack"
+texts = ["Liability", "Insurance"]
+reason = "the insurer's line stands under its own term"
+
+"""
+# A spacing declaration of the four floors and that pair.
+SPACING = (
+    """[picture.spacing]
+row = 1.75
+stack = 1.0
+column = 1.5
+mark = 0.25
+
+"""
+    + KEPT
+)
+
+
+def test_spacing_floors_default_to_none_and_are_declared_with_the_pairs_kept(declared):
+    # The sample declares no floor, so the frame audit reads no space for it.
+    assert film.load(declared).picture.spacing == film.Spacing()
+    rewrite(declared, "[review]\n", SPACING + "[review]\n")
+    spacing = film.load(declared).picture.spacing
+    assert (spacing.row, spacing.stack, spacing.column, spacing.mark) == (1.75, 1.0, 1.5, 0.25)
+    kept = film.SpacingException(
+        edition="en",
+        scene="13",
+        kind="stack",
+        texts=("Liability", "Insurance"),
+        reason="the insurer's line stands under its own term",
+    )
+    assert spacing.exceptions == (kept,)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "refusal"),
+    [
+        ("stack = 1.0", "stack = 0", "picture.spacing.stack"),
+        ('reason = "the insurer\'s line stands under its own term"', "", "exceptions.0.reason"),
+        ('kind = "stack"', 'kind = "mark"', "a mark exception names 1 text, not 2"),
+        (
+            'kind = "stack"\ntexts = ["Liability", "Insurance"]',
+            'kind = "row"\ntexts = ["Liability"]',
+            "a row exception names 2 texts, not 1",
+        ),
+        ("[review]\n", KEPT + "[review]\n", "two exceptions name the same spacing pair"),
+        ('edition = "en"\nscene = "13"', 'edition = "fr"\nscene = "13"', "edition fr, which"),
+    ],
+)
+def test_a_spacing_declaration_refuses_naming_its_fault(declared, old, new, refusal):
+    # A floor of zero, an exception without a reason, the wrong number of wholes for its kind,
+    # two exceptions of one pair and an exception of an edition the film does not declare.
+    rewrite(declared, "[review]\n", SPACING + "[review]\n")
     rewrite(declared, old, new)
     with pytest.raises(FilmError, match=re.escape(refusal)):
         film.load(declared)

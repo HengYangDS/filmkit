@@ -224,10 +224,65 @@ class Detail(Declared):
         return exceptions
 
 
+class SpacingException(Declared):
+    """One pair of an edition the film keeps closer than its spacing floor: its scene, its kind,
+    the wholes of the pair, top or left first, and why it stays. A `mark` exception names the
+    name's whole alone and keeps every mark of that name in the scene."""
+
+    edition: Code
+    scene: Stated
+    kind: Literal["row", "stack", "column", "mark"]
+    texts: tuple[Stated, ...]
+    reason: Stated
+
+    @model_validator(mode="after")
+    def texts_of_its_kind(self) -> SpacingException:
+        """Refuse a pair named by another number of wholes than its kind holds."""
+        count = 1 if self.kind == "mark" else 2
+        if len(self.texts) != count:
+            named = "1 text" if count == 1 else f"{count} texts"
+            message = f"a {self.kind} exception names {named}, not {len(self.texts)}"
+            raise ValueError(message)
+        return self
+
+
+# A spacing floor, in em of the smaller face or as a ratio to the line clear.
+SpacingFloor = Annotated[float, Field(gt=0)]
+
+
+class Spacing(Declared):
+    """The space the frame audit reads around a label at rest (`picture/frame-audit/spacing.mjs`).
+
+    `row`, `stack` and `mark` are floors in em of the smaller face, `column` a ratio to the line
+    clear of the wrapped label; the frame audit reads each relation whose floor the film declares,
+    and none for a film that declares none. A pair under its floor that an exception of its
+    edition names is recorded with the reason instead of refused, and an exception that no pair of
+    its edition matches is refused (`filmkit.picture.spacing_gates`).
+    """
+
+    row: SpacingFloor | None = None
+    stack: SpacingFloor | None = None
+    column: SpacingFloor | None = None
+    mark: SpacingFloor | None = None
+    exceptions: tuple[SpacingException, ...] = ()
+
+    @field_validator("exceptions")
+    @classmethod
+    def distinct_pairs(
+        cls, exceptions: tuple[SpacingException, ...]
+    ) -> tuple[SpacingException, ...]:
+        """Refuse two exceptions of one pair."""
+        keys = [(e.edition, e.scene, e.kind, e.texts) for e in exceptions]
+        if len(set(keys)) != len(keys):
+            message = "two exceptions name the same spacing pair of one edition"
+            raise ValueError(message)
+        return exceptions
+
+
 class Picture(Declared):
     """The font files the picture stages below fonts/, in their order, how its wrapped labels
-    break, the motion and the detail findings it keeps, whether it makes drafts, and how the
-    renderer captures its frames.
+    break, the motion and the detail findings it keeps, the space it keeps around a label,
+    whether it makes drafts, and how the renderer captures its frames.
 
     `drafts` says whether the film renders a 10 fps draft of each edition and scans it for still
     pictures (`filmkit.picture.draft`): every render waits for that scan only in a film that
@@ -255,6 +310,7 @@ class Picture(Declared):
     wrapping: Wrapping = Field(default_factory=Wrapping)
     motion: Motion = Field(default_factory=Motion)
     detail: Detail = Field(default_factory=Detail)
+    spacing: Spacing = Field(default_factory=Spacing)
     drafts: bool = False
     qualified_edition: Code | None = None
     capture: Literal["fast", "screenshot", "software"] = "fast"
@@ -671,6 +727,7 @@ class Film(Declared):
             "picture.wrapping.exceptions": [e.edition for e in self.picture.wrapping.exceptions],
             "picture.motion.exceptions": [e.edition for e in self.picture.motion.exceptions],
             "picture.detail.exceptions": [e.edition for e in self.picture.detail.exceptions],
+            "picture.spacing.exceptions": [e.edition for e in self.picture.spacing.exceptions],
             "picture.qualified_edition": [
                 self.picture.qualified_edition or next(iter(self.editions))
             ],
