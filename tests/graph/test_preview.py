@@ -78,8 +78,8 @@ def film(assembled, tmp_path, monkeypatch):
 
 def audits(monkeypatch, frame=FRAME):
     """Stand in for the gate's four audits, each a moment long, writing clean reports and `frame`,
-    and for the sync report and the text measures; each audit's call, the most audits that ran at
-    once, and the stretch each report was asked for."""
+    a lead-in's frame audit its report alone, and for the sync report and the text measures; each
+    audit's call, the most audits that ran at once, and the stretch each report was asked for."""
     calls, running, most, asked = [], [0], [0], []
 
     def run(tool, arguments, *, environment=None, stdout=None):
@@ -89,9 +89,11 @@ def audits(monkeypatch, frame=FRAME):
         calls.append((tool, arguments))
         if tool == "frame-audit":
             repository.write(stdout, frame)
-            repository.write(Path(environment["TURNS"]), {"draws": []})
-            repository.write(Path(environment["ANCHORS"]), {"reads": []})
-            Path(environment["TEXTS"]).write_text("")
+            # A lead-in's frame audit is asked for its label trace alone.
+            if "TURNS" in environment:
+                repository.write(Path(environment["TURNS"]), {"draws": []})
+                repository.write(Path(environment["ANCHORS"]), {"reads": []})
+                Path(environment["TEXTS"]).write_text("")
         elif tool == "mass-audit":
             repository.write(stdout, REPORTS["mass"])
         else:
@@ -102,7 +104,7 @@ def audits(monkeypatch, frame=FRAME):
         return 0
 
     monkeypatch.setattr(gates.tools, "run", run)
-    monkeypatch.setattr(gates.sync_audit, "full_report", lambda *a: asked.append(a[-1]) or SYNC)
+    monkeypatch.setattr(gates.sync_audit, "full_report", lambda *a: asked.append(a[5]) or SYNC)
     monkeypatch.setattr(gates.text_trace, "report", lambda *a: asked.append(a[-1]) or TEXTS)
     return calls, most, asked
 
@@ -201,14 +203,18 @@ def test_a_span_past_the_runtime_is_refused_naming_it_before_anything_is_staged(
 
 @pytest.mark.ffmpeg
 def test_a_span_that_ends_at_the_runtime_is_previewed(film, monkeypatch, capsys):
-    runtime = repository.read(Edition("zh").timeline)["duration"]
+    timeline = repository.read(Edition("zh").timeline)
+    runtime = timeline["duration"]
     calls, _, asked = audits(monkeypatch)
     status, _, _ = ended(capsys, "zh", "--span", f"{runtime - 4}-{runtime}", "--audit-only")
     assert status == 0
     folder = film / "build/runtime/work/preview" / f"zh-{runtime - 4}-{runtime}"
     staged = repository.read(folder / "stage-uncaptioned" / STAGE_RECORD)
     assert (staged["start"], staged["duration"]) == (runtime - 4, 4)
-    assert calls[0][1][2:] == ["--from", str(runtime - 4), "--to", str(runtime)]
+    # The lead-in of the last scene, from its start, is traced before the stretch's audits.
+    lead = gates.sync_audit.lead_in(timeline, (runtime - 4, runtime))
+    assert calls[0][1][2:] == ["--from", str(lead), "--to", str(runtime - 4)]
+    assert calls[1][1][2:] == ["--from", str(runtime - 4), "--to", str(runtime)]
     assert asked == [(runtime - 4, runtime)] * 2
 
 

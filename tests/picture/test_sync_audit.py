@@ -295,10 +295,6 @@ def test_words_an_appearance_before_a_stretch_took_stay_taken():
     assert whole["recalls"] == [{"scene": "01", "label": label, "legible": 4.0}]
     stretch, judged = picture_sync_audit.audit(timeline(), trace, stretch=(3, 6))
     assert (judged, stretch["findings"], stretch["recalls"]) == ([], [], whole["recalls"])
-    # The preview's trace begins at the stretch's start and holds no appearance before it, so
-    # the words stay free and the second appearance is judged against them (design decision 4).
-    alone, _ = picture_sync_audit.audit(timeline(), frames(4.0, 5.0, label), stretch=(3, 6))
-    assert [(row["legible"], row["verdict"]) for row in alone["findings"]] == [(4.0, "after-words")]
 
 
 def mark(t, box, named, scene="01"):

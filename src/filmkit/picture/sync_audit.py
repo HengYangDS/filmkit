@@ -16,10 +16,11 @@ previous picture over 1.0 s.
 Given the mark trace that frame-audit.mjs writes (MARKS=<file>), it also lists seats: a
 mark that stands in speech for more than 0.6 s before a name is legible at it. A segment
 whose aligned words do not spell its text raises `PictureError`. Over a stretch of the timeline,
-a preview's, it judges the thoughts that lie within the stretch and each appearance in it, but
-an appearance in the first second of a stretch that starts after 0, since a label legible there
-may have stood before it; an appearance it does not judge still takes its words, as over the
-whole timeline.
+a preview's, it judges the thoughts that lie within the stretch and each appearance in it. An
+appearance in the stretch's lead-in, the frames of the scene that holds the stretch's start from
+that scene's start (`lead_in`), takes its words and is not judged, and so does an appearance
+within 1 s of where the trace starts, where that is after 0, since a label legible there may
+have stood before it.
 
 Usage: python -m filmkit.picture.sync_audit <timeline.json> <trace.tsv> [--out report.json]
     [--tolerance 0.3] [--step 0.0333333] [--marks marks.tsv]
@@ -160,6 +161,7 @@ def audit(
     tolerance: float = 0.3,
     code: str | None = None,
     stretch: tuple[float, float] | None = None,
+    traced: float | None = None,
 ) -> tuple[dict, list[dict]]:
     """Judge each appearance of each legible label against its spoken words; return a report.
 
@@ -169,10 +171,10 @@ def audit(
     The edition, `code` or else the timeline's `edition`, says what language a label is written
     in; a timeline of no edition is matched exactly alone. A label its scene never says
     is unspoken, a first appearance whose words are said only farther away is far from them,
-    and a later appearance without its words is a recall. Over a `stretch` that starts after 0,
-    an appearance that begins before its start or within `APPEARANCE_GAP` of it is not judged
-    and takes its words all the same, so that a later appearance of its label is judged as over
-    the whole timeline.
+    and a later appearance without its words is a recall. Over a `stretch`, an appearance before
+    its start, or within `APPEARANCE_GAP` of where the trace starts (`traced`, the stretch's
+    start unless the lead-in is traced) where that is after 0, takes its words all the same and
+    is not judged, so that a later appearance of its label is judged as over the whole timeline.
     """
     segments = {segment["id"]: segment for segment in timeline["segments"]}
     index = {key: spoken_index(segment) for key, segment in segments.items()}
@@ -196,7 +198,7 @@ def audit(
                 match = nearest(found, shown, taken)
             if match is not None:
                 taken.add(match)
-            if unjudged(shown, stretch):
+            if unjudged(shown, stretch, traced):
                 continue
             if match is None:
                 # A spoken match more than 8 s away names something else: a recap, a heading
@@ -229,10 +231,24 @@ def audit(
     return summarize(*lists, tolerance), lists[0]
 
 
-def unjudged(shown: float, stretch: tuple[float, float] | None) -> bool:
+def unjudged(shown: float, stretch: tuple[float, float] | None, traced: float | None) -> bool:
     """Whether a stretch leaves an appearance at `shown` unjudged: one that begins before the
-    stretch's start or within `APPEARANCE_GAP` of it, where the stretch starts after 0."""
-    return stretch is not None and stretch[0] > 0 and shown < stretch[0] + APPEARANCE_GAP - 1e-9
+    stretch's start, or within `APPEARANCE_GAP` of where its trace starts, `traced` or else the
+    stretch's start, where that is after 0."""
+    if stretch is None:
+        return False
+    began = stretch[0] if traced is None else traced
+    return shown < stretch[0] - 1e-9 or 0 < began and shown < began + APPEARANCE_GAP - 1e-9
+
+
+def lead_in(timeline: dict, stretch: tuple[float, float] | None) -> float | None:
+    """Where a stretch's lead-in starts: at the start of the scene that holds the stretch's start,
+    its segment's start in the timeline, where that is before the stretch's; None where the
+    stretch starts at its scene's start or before every scene, and over the whole timeline."""
+    if stretch is None:
+        return None
+    began = [segment["start"] for segment in timeline["segments"] if segment["start"] <= stretch[0]]
+    return began[-1] if began and began[-1] < stretch[0] else None
 
 
 def thought_spans(segment: dict) -> list[tuple[str, float, float]]:
@@ -453,15 +469,20 @@ def full_report(
     step: float,
     code: str | None = None,
     stretch: tuple[float, float] | None = None,
+    lead_trace: Path | None = None,
 ) -> dict:
     """The audit of a trace at the default tolerance, as the command writes its report, over the
-    whole timeline or the `stretch` from its start to its end in seconds that the trace samples.
+    whole timeline or the `stretch` from its start to its end in seconds that the trace samples,
+    read after `lead_trace`, the trace of the stretch's lead-in where one is given (`lead_in`).
 
     The report adds the trace's continuity, the seats of the mark trace when one is given, and
     every judged label.
     """
     lines = read_trace(trace)
-    report, judged = audit(timeline, lines, code=code, stretch=stretch)
+    traced = None
+    if lead_trace is not None:
+        lines, traced = read_trace(lead_trace) + lines, lead_in(timeline, stretch)
+    report, judged = audit(timeline, lines, code=code, stretch=stretch, traced=traced)
     report["continuity"] = continuity(timeline, lines, step, stretch=stretch)
     if marks is not None:
         report["continuity"]["seats"] = seats(timeline, read_trace(marks), step)

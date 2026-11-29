@@ -162,6 +162,8 @@ AUDIT_FILES = {
     "whole_turns": "whole-turns.json",
     "sync": "sync.json",
     "texts": "texts.json",
+    "lead_in": "lead-in.json",
+    "lead_trace": "lead-in-trace.tsv",
 }
 # The frame audit's traces, by the variable that names each and the file it writes.
 TRACES = {
@@ -541,8 +543,9 @@ def audited(
     rules for wrapped labels and its spacing floors, which the frame audit reads. Over a
     preview's `stretch`, from its start to its end in seconds, the frame, motion and detail
     audits run over it (`--from`, `--to`) and the four run one after another, so that the
-    preview's audits stay light. Where an audit fails, the refusal names beside its error each
-    anchor the composition read and the timeline does not mark."""
+    preview's audits stay light, after the frame audit has traced the labels of the stretch's
+    lead-in alone, where it has one (`sync_audit.lead_in`). Where an audit fails, the refusal
+    names beside its error each anchor the composition read and the timeline does not mark."""
     work.mkdir(parents=True, exist_ok=True)
     at = {name: work / file for name, file in AUDIT_FILES.items()}
     timeline = str(edition.timeline)
@@ -554,6 +557,11 @@ def audited(
     rules = {WRAPPING_VARIABLE: str(at["wrapping"]), SPACING_VARIABLE: str(at["spacing"])}
     frame_faces = {**traces, **rules, **faces}
     bounds = [] if stretch is None else ["--from", str(stretch[0]), "--to", str(stretch[1])]
+    lead = sync_audit.lead_in(repository.read(edition.timeline), stretch) if stretch else None
+    # The lead-in of the scene that holds the stretch's start, traced for its labels alone.
+    leading = [timeline, f"{FRAME_STEP:.7f}", "--from", str(lead), "--to", *bounds[1:2]]
+    traced = {"TRACE": str(at["lead_trace"]), **rules, **faces}
+    lead_in = [] if lead is None else [("frame-audit", leading, at["lead_in"], traced)]
     motion = [timeline, str(MOTION_FPS), *bounds, "--out", str(at["motion"])]
     detail = [timeline, *bounds, "--out", str(at["detail"])]
     mass = [str(uncaptioned), "--text-renderer", renderer.TEXT_RENDERER]
@@ -569,7 +577,7 @@ def audited(
         if stretch is None:
             run_audits(audits)
         else:
-            for audit in audits:
+            for audit in lead_in + audits:
                 run_audit(*audit)
     except PictureError as error:
         unread = anchor_reads.unmarked(anchor_reads.recorded(at["anchors"]), edition.code)
@@ -596,9 +604,9 @@ def audit_findings(
     gate or record every finding of the frame, sync, motion, detail and mass audits, the whole
     turns, the text measures, the wrapped labels and the label spacing, and each anchor read and
     not marked. Over a preview's `stretch` the sync report and the text measures judge the
-    stretch, the mass runs are named from its start, at which the preview stages it, and an
-    exception that no finding matches is recorded as unmatched unless the stretch is the whole
-    timeline."""
+    stretch, the sync report reading its lead-in's trace first where it has one, the mass runs
+    are named from its start, at which the preview stages it, and an exception that no finding
+    matches is recorded as unmatched unless the stretch is the whole timeline."""
     at = {name: work / file for name, file in AUDIT_FILES.items()}
     if not at["anchors"].is_file():
         msg = "The frame audit wrote no record of what the picture read of its anchors"
@@ -611,8 +619,9 @@ def audit_findings(
         run_audit("whole-turns", [str(at["turns"])], at["whole_turns"])
     timeline_data, code = repository.read(edition.timeline), edition.code
     whole = stretch is None or tuple(stretch) == (0, timeline_data.get("duration"))
+    lead_trace = None if sync_audit.lead_in(timeline_data, stretch) is None else at["lead_trace"]
     sync = sync_audit.full_report(
-        timeline_data, at["trace"], at["marks"], FRAME_STEP, code, stretch
+        timeline_data, at["trace"], at["marks"], FRAME_STEP, code, stretch, lead_trace
     )
     repository.write(at["sync"], sync)
     lines = sync_audit.read_trace(at["texts_trace"])
