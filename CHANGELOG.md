@@ -4,6 +4,10 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- `check-picture` passes an edition that it refused only for a caption a label repeats, and records no such caption (OpenSpec Change `let-a-caption-follow-the-speech`): a caption is the narration's transcript and a label the picture's own content, so the two may say the same words, as the films' owner decided on 29 November 2026. The sync audit judges labels by their spoken words alone and lists no caption cue, its printed report has no `caption-echo` line, and a film's sync report, the reviewers' measurements of it and its gate record lose those entries: on the three films' current gate records, written by 0.22.3, 246 recorded lines and no gated one. No film's output bytes change. **A film that adopts this release** changes nothing it tracks; one that changed a label or a caption to pass the check may restore it in its next edition. To roll back, a film pins 0.37.0.
+
 ## [0.37.0] - 2026-11-29
 
 ### Added
