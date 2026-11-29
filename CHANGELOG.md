@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-11-29
+
 ### Fixed
 
 - `check-picture` lets a caption follow the speech alone (OpenSpec Change `let-a-caption-follow-the-speech`): an edition it refused only because a label repeats a caption's words now passes, and the sync report, the reviewers' measurements and the gate record list no such caption. A caption is the narration's transcript and a label the picture's own content, so the two may say the same words, as the films' owner decided on 29 November 2026. No film's output bytes change. **A film that adopts this release** changes nothing it tracks; its next check's record loses its caption-echo lines, and a label or caption changed to pass the old check may return in its next edition. To roll back, a film pins 0.37.0.
@@ -814,7 +816,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.37.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.37.1...HEAD
+[0.37.1]: https://github.com/HengYangDS/filmkit/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/HengYangDS/filmkit/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/HengYangDS/filmkit/compare/v0.35.0...v0.36.0
 [0.35.0]: https://github.com/HengYangDS/filmkit/compare/v0.34.2...v0.35.0
