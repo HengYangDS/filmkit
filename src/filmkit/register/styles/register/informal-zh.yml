@@ -1,6 +1,6 @@
-# R3 of the formal register (`standard.md`): colloquial words its list does not name, found by the
-# inventory's second reading, at warning level for the reviewers. The engine may widen what
-# reviewers are told, never what is refused.
+# R3 of the formal register (`standard.md`), Chinese: colloquial words its list does not name,
+# found by the inventory's second reading, at warning level for the reviewers. The engine may widen
+# what reviewers are told, never what is refused.
 extends: existence
 message: "'%s' may be colloquial (R3)"
 level: warning

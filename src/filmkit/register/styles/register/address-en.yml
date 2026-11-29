@@ -1,0 +1,46 @@
+# R1 of the formal register (`standard.md`), English: the forms it lists for addressing the
+# audience, and their inflections, at error level. A form occurs where its letters stand with no
+# Latin letter or digit directly before or after, so one joined to a word by a hyphen or an
+# underscore counts. A film keeps a standard word or a quotation that holds a form by declaring
+# the text it stands within (`[[register.exceptions]]`).
+extends: existence
+message: "'%s' addresses the audience (R1)"
+level: error
+scope: paragraph
+nonword: true
+ignorecase: true
+tokens:
+  - "(?<![\\p{Latin}0-9])you(?:rs?|rself|rselves)?(?![\\p{Latin}0-9])"
+tests:
+  - name: every English form, a contracted one included
+    input: You check your work, the work is yours, so do it yourself, as you’re told; all of you, yourselves.
+    contains:
+      - "'You'"
+      - "'your'"
+      - "'yours'"
+      - "'yourself'"
+      - "'you'"
+      - "'yourselves'"
+  - name: English forms joined to a word
+    input: |
+      Write a thank-you note.
+
+      Thank you-all.
+
+      Then _you_ decide.
+
+      Ask your-team.
+
+      It goes to-you.
+    want: |
+      1:15:register.address-en:'you' addresses the audience (R1)
+      3:7:register.address-en:'you' addresses the audience (R1)
+      5:7:register.address-en:'you' addresses the audience (R1)
+      7:5:register.address-en:'your' addresses the audience (R1)
+      9:12:register.address-en:'you' addresses the audience (R1)
+  - name: letters that only hold a form
+    input: |
+      you2
+
+      Young people read the Youth report on the bayou, on YouTube.
+    want: ""

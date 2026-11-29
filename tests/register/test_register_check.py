@@ -150,7 +150,7 @@ def test_errors_refuse_naming_every_place_and_warnings_are_returned(words):
         {
             "place": "en 01.1",
             "form": "We",
-            "rule": "register.we",
+            "rule": "register.we-en",
             "message": "'We' is a first person plural: only for a party the film has named (R2)",
         }
     ]
@@ -197,7 +197,8 @@ def test_every_form_the_standard_lists_is_refused(monkeypatch, chinese, english)
 
 def test_every_error_of_the_r1_and_r3_rules_is_a_listed_form_or_its_inflection(monkeypatch):
     rules = [
-        yaml.safe_load((STYLE / f"{name}.yml").read_text()) for name in ("address", "colloquial")
+        yaml.safe_load((STYLE / f"{name}.yml").read_text())
+        for name in ("address-zh", "address-en", "colloquial-zh")
     ]
     lines = [line for rule in rules for case in rule["tests"] for line in case["input"].split("\n")]
     zh, en = listed()
@@ -212,7 +213,7 @@ def test_every_error_of_the_r1_and_r3_rules_is_a_listed_form_or_its_inflection(m
 
 def test_the_rules_of_a_class_quote_the_sentence_of_the_standard_they_render():
     standard = " ".join(re.sub(r"\*\*", "", STANDARD.read_text(encoding="utf-8")).split())
-    for name in ("contractions", "marks"):
+    for name in ("contractions-en", "marks"):
         lines = (STYLE / f"{name}.yml").read_text(encoding="utf-8").splitlines()
         quoted = " ".join(line[len("#   > ") :] for line in lines if line.startswith("#   > "))
         assert quoted, name
@@ -243,14 +244,16 @@ def test_the_rules_the_reviewers_read_are_the_standards_own_lines(tmp_path, monk
 
 # One form of each rule of the base style, and whether the rule refuses it or reports it.
 LEVELS = {
-    "address": ("你们先看。", "你们", "error"),
-    "audience": ("各位请看。", "各位", "warning"),
-    "colloquial": ("再搞一次。", "搞", "error"),
-    "contractions": ("It doesn't.", "doesn't", "error"),
-    "informal": ("到底怎么样。", "到底", "warning"),
+    "address-zh": ("你们先看。", "你们", "error"),
+    "address-en": ("Then you see.", "you", "error"),
+    "audience-zh": ("各位请看。", "各位", "warning"),
+    "colloquial-zh": ("再搞一次。", "搞", "error"),
+    "contractions-en": ("It doesn't.", "doesn't", "error"),
+    "informal-zh": ("到底怎么样。", "到底", "warning"),
     "marks": ("Stop!", "!", "error"),
     "questions": ("为什么？又如何？", "？", "warning"),
-    "we": ("我们先看。", "我们", "warning"),
+    "we-zh": ("我们先看。", "我们", "warning"),
+    "we-en": ("We read it.", "We", "warning"),
 }
 
 
@@ -262,6 +265,10 @@ def test_every_rule_of_the_style_has_its_level_stated():
 def test_each_rule_refuses_or_reports_at_its_level(monkeypatch, rule):
     text, form, level = LEVELS[rule]
     placed(monkeypatch, text)
+    # Each rule is named by its file, a split one by its language's suffix.
+    vale = register._pinned(released.vale())
+    found = register._languages_alerts(vale, concepts.places())
+    assert [(alert.form, alert.rule) for alert in found] == [(form, f"register.{rule}")]
     if level == "error":
         message = yaml.safe_load((STYLE / f"{rule}.yml").read_text(encoding="utf-8"))["message"]
         refusal(f"zh 01.1: {message % form}")
@@ -272,6 +279,18 @@ def test_each_rule_refuses_or_reports_at_its_level(monkeypatch, rule):
             form,
             f"register.{rule}",
         )
+
+
+def test_the_advice_follows_a_refused_form_of_r1_or_r3_and_no_other(monkeypatch):
+    # A Chinese place's English words meet English's files: "don't" is refused by contractions-en.
+    placed(monkeypatch, "他说 don't 就好。")
+    assert str(refused()).splitlines() == ["zh 01.1: 'don't' is a contraction (R3)", KEEP]
+    placed(monkeypatch, "你们先看！")
+    assert str(refused()).splitlines()[-1] == KEEP
+    placed(monkeypatch, "先看！")
+    assert str(refused()).splitlines() == [
+        "zh 01.1: '！' is an exclamation, a dash or an ellipsis (R5)"
+    ]
 
 
 def test_a_form_is_excused_within_its_declared_text_and_nowhere_else(words, monkeypatch):

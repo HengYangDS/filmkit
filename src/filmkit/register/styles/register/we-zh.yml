@@ -1,0 +1,15 @@
+# R2 of the formal register (`standard.md`), Chinese: a first person plural stands only for a party
+# the film has named, which no word can tell, so it is a warning for the reviewers.
+extends: existence
+message: "'%s' is a first person plural: only for a party the film has named (R2)"
+level: warning
+scope: paragraph
+nonword: true
+tokens:
+  - "我们"
+tests:
+  - name: the form
+    input: |
+      我们发现，工具这样告诉我们。
+    contains:
+      - "'我们'"

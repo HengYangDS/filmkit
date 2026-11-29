@@ -1,8 +1,8 @@
 # R3 of the formal register (`standard.md`), Chinese: the colloquial words and particles it lists,
-# at error level; the class's other members the engine adds stand in `informal` as warnings. Each
-# form is matched plainly, a particle wherever it stands, inside a standard word too, but not inside
-# a fixed idiom stated at its token. A film keeps a standard word or a quotation that holds a form
-# by declaring the text it stands within (`[[register.exceptions]]`).
+# at error level; the class's other members the engine adds stand in `informal-zh` as warnings.
+# Each form is matched plainly, a particle wherever it stands, inside a standard word too, but not
+# inside a fixed idiom stated at its token. A film keeps a standard word or a quotation that holds
+# a form by declaring the text it stands within (`[[register.exceptions]]`).
 #
 # A fixed idiom is stated at a form's token, whole, in a lookaround, where three things hold: a
 # film's text holds it; the form's characters in it are not the word the standard lists; and no
@@ -48,21 +48,21 @@ tests:
       来呀 then
       呢绒
     want: |
-      1:2:register.colloquial:'弄' is colloquial (R3)
-      2:2:register.colloquial:'搞' is colloquial (R3)
-      3:1:register.colloquial:'拿准' is colloquial (R3)
-      4:1:register.colloquial:'拿不准' is colloquial (R3)
-      5:2:register.colloquial:'跑' is colloquial (R3)
-      6:1:register.colloquial:'看一眼' is colloquial (R3)
-      7:3:register.colloquial:'现查' is colloquial (R3)
-      8:1:register.colloquial:'其实' is colloquial (R3)
-      9:1:register.colloquial:'说白了' is colloquial (R3)
-      10:2:register.colloquial:'一下' is colloquial (R3)
-      11:2:register.colloquial:'吧' is colloquial (R3)
-      12:2:register.colloquial:'呢' is colloquial (R3)
-      13:2:register.colloquial:'啊' is colloquial (R3)
-      14:2:register.colloquial:'呀' is colloquial (R3)
-      15:1:register.colloquial:'呢' is colloquial (R3)
+      1:2:register.colloquial-zh:'弄' is colloquial (R3)
+      2:2:register.colloquial-zh:'搞' is colloquial (R3)
+      3:1:register.colloquial-zh:'拿准' is colloquial (R3)
+      4:1:register.colloquial-zh:'拿不准' is colloquial (R3)
+      5:2:register.colloquial-zh:'跑' is colloquial (R3)
+      6:1:register.colloquial-zh:'看一眼' is colloquial (R3)
+      7:3:register.colloquial-zh:'现查' is colloquial (R3)
+      8:1:register.colloquial-zh:'其实' is colloquial (R3)
+      9:1:register.colloquial-zh:'说白了' is colloquial (R3)
+      10:2:register.colloquial-zh:'一下' is colloquial (R3)
+      11:2:register.colloquial-zh:'吧' is colloquial (R3)
+      12:2:register.colloquial-zh:'呢' is colloquial (R3)
+      13:2:register.colloquial-zh:'啊' is colloquial (R3)
+      14:2:register.colloquial-zh:'呀' is colloquial (R3)
+      15:1:register.colloquial-zh:'呢' is colloquial (R3)
   - name: a fixed idiom whose characters hold a form but not the word, and the form beside it
     input: |
       这个示例名副其实。
@@ -70,6 +70,6 @@ tests:
       名副其实，其实不难。
       名副其实其实。
     want: |
-      2:1:register.colloquial:'其实' is colloquial (R3)
-      3:6:register.colloquial:'其实' is colloquial (R3)
-      4:5:register.colloquial:'其实' is colloquial (R3)
+      2:1:register.colloquial-zh:'其实' is colloquial (R3)
+      3:6:register.colloquial-zh:'其实' is colloquial (R3)
+      4:5:register.colloquial-zh:'其实' is colloquial (R3)

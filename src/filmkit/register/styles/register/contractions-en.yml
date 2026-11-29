@@ -1,0 +1,91 @@
+# R3 of the formal register (`standard.md`), English, a class the document names:
+#   > English: no contractions in narration or text ("does not", not "doesn't")
+# Its members here: every contraction, the informal ones (gonna, wanna, gotta, y'all, 'tis,
+# 'twas) among them, with any apostrophe a keyboard gives (', ’, ʼ, ′, ＇, ` and ´). A possessive is
+# standard written English, so an apostrophe-s counts only after a pronoun or an adverb it
+# contracts; one after another word (everyone's, the team's) is left to the reviewers, and so is a
+# contraction whose parts a space divides ("does n't").
+extends: existence
+message: "'%s' is a contraction (R3)"
+level: error
+scope: paragraph
+nonword: true
+ignorecase: true
+tokens:
+  - "(?<!\\p{Latin})\\p{Latin}+n['’ʼ′＇`´]t(?!\\p{Latin})"
+  - "(?<!\\p{Latin})\\p{Latin}+['’ʼ′＇`´](?:re|ve|ll|d|m)(?!\\p{Latin})"
+  - "(?<!\\p{Latin})(?:it|that|there|here|what|who|where|when|why|how|let|he|she)['’ʼ′＇`´]s(?!\\p{Latin})"
+  - "(?<!\\p{Latin})(?:gonna|wanna|gotta)(?!\\p{Latin})"
+  - "(?<!\\p{Latin})y['’ʼ′＇`´]all(?!\\p{Latin})"
+  - "(?<!\\p{Latin})['’ʼ′＇`´]t(?:is|was)(?!\\p{Latin})"
+tests:
+  - name: every contraction and apostrophe
+    input: |
+      It doesn't run.
+      It can’t stop.
+      We're done.
+      They’ll go.
+      I'm here.
+      You'd see.
+      We’ve left.
+      Let's go.
+      It’s late.
+      itʼs late
+      it′s late
+      it＇s late
+      it`s late
+      That's it.
+      There's one.
+      Here's one.
+      What's left.
+      Who's next.
+      Where's it.
+      When's it.
+      Why's it.
+      How's it.
+      He's here.
+      She's here.
+      We are gonna go.
+      I wanna see.
+      You gotta see.
+      Thank y'all.
+      ’Tis done.
+      'Twas done.
+    want: |
+      1:4:register.contractions-en:'doesn't' is a contraction (R3)
+      2:4:register.contractions-en:'can’t' is a contraction (R3)
+      3:1:register.contractions-en:'We're' is a contraction (R3)
+      4:1:register.contractions-en:'They’ll' is a contraction (R3)
+      5:1:register.contractions-en:'I'm' is a contraction (R3)
+      6:1:register.contractions-en:'You'd' is a contraction (R3)
+      7:1:register.contractions-en:'We’ve' is a contraction (R3)
+      8:1:register.contractions-en:'Let's' is a contraction (R3)
+      9:1:register.contractions-en:'It’s' is a contraction (R3)
+      10:1:register.contractions-en:'itʼs' is a contraction (R3)
+      11:1:register.contractions-en:'it′s' is a contraction (R3)
+      12:1:register.contractions-en:'it＇s' is a contraction (R3)
+      13:1:register.contractions-en:'it`s' is a contraction (R3)
+      14:1:register.contractions-en:'That's' is a contraction (R3)
+      15:1:register.contractions-en:'There's' is a contraction (R3)
+      16:1:register.contractions-en:'Here's' is a contraction (R3)
+      17:1:register.contractions-en:'What's' is a contraction (R3)
+      18:1:register.contractions-en:'Who's' is a contraction (R3)
+      19:1:register.contractions-en:'Where's' is a contraction (R3)
+      20:1:register.contractions-en:'When's' is a contraction (R3)
+      21:1:register.contractions-en:'Why's' is a contraction (R3)
+      22:1:register.contractions-en:'How's' is a contraction (R3)
+      23:1:register.contractions-en:'He's' is a contraction (R3)
+      24:1:register.contractions-en:'She's' is a contraction (R3)
+      25:8:register.contractions-en:'gonna' is a contraction (R3)
+      26:3:register.contractions-en:'wanna' is a contraction (R3)
+      27:5:register.contractions-en:'gotta' is a contraction (R3)
+      28:7:register.contractions-en:'y'all' is a contraction (R3)
+      29:1:register.contractions-en:'’Tis' is a contraction (R3)
+      30:1:register.contractions-en:''Twas' is a contraction (R3)
+  - name: an acute accent as the apostrophe
+    input: It doesn´t hold.
+    contains: "'doesn´t'"
+  - name: possessives and names
+    input: |
+      The department's report, ETHOS's gate, the Agent’s answer, the films’ captions, its scope, O'Reilly's book and the 1990's.
+    want: ""

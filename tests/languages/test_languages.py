@@ -42,7 +42,15 @@ def test_chinese_holds_the_values_of_its_table():
     assert (zh.captions.reading_rate, zh.captions.hold) == ("none", "none")
     assert (zh.readings, zh.stemmer, zh.lead_words) == (("pinyin-readings",), "none", ())
     assert zh.latin_heard == "letters"
-    assert "contractions" not in zh.rules and "colloquial" in zh.rules
+    assert zh.rules == (
+        "address-zh",
+        "audience-zh",
+        "colloquial-zh",
+        "informal-zh",
+        "marks",
+        "questions",
+        "we-zh",
+    )
 
 
 def test_english_holds_the_values_of_its_table():
@@ -61,7 +69,7 @@ def test_english_holds_the_values_of_its_table():
     assert (en.captions.reading_rate, en.captions.hold) == (25, "full-interval")
     assert (en.readings, en.stemmer) == (("cmudict-stress",), "snowball-english")
     assert en.latin_heard == "cmudict-pronunciations"
-    assert "colloquial" not in en.rules and "contractions" in en.rules
+    assert en.rules == ("address-en", "contractions-en", "marks", "questions", "we-en")
 
 
 def test_english_declares_the_words_that_lead_a_phrase():

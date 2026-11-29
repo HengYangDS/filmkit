@@ -2,10 +2,12 @@
 viewer meets a film's words.
 
 The standard (`standard.md` beside this module) is the one source of the rules. The engine's
-base style (`styles/register/`) holds the forms that a word can show, one Vale rule a standard
-item, each with its own cases (`vale test`): the forms R1 and R3 list, English contractions and
-R5's marks as errors; R2, R4 and the forms the engine adds within a rule's class as warnings. The
-rest of the standard is the reviewers' to judge.
+base style (`styles/register/`) holds the forms that a word can show, one Vale rule file a
+standard item and a language (`<form>-<code>.yml`), or a standard item every language shares
+(`<form>.yml`), each with its own cases (`vale test`): the forms R1 and R3 list, English
+contractions and R5's marks as errors; R2, R4 and the forms the engine adds within a rule's class
+as warnings. Each language's declaration lists the files its words meet. The rest of the standard
+is the reviewers' to judge.
 
 The check first asks the Vale on the path for its version and refuses one other than the
 version the engine's release states (`filmkit.released.vale`), and refuses an engine without its
@@ -15,8 +17,8 @@ before it reads any word. It then gathers the words a viewer meets outside the p
 by nothing between Chinese characters and by a space elsewhere, characters a viewer does not see
 and an empty place left out, and runs Vale once on it, mapping each alert back to its place by a
 table. A listed form is an error wherever it stands, but inside a fixed idiom that its rule states
-at the form's token, whose characters are not the listed word (其实 in 名副其实, `colloquial.yml`);
-the engine holds no other list of words that excuses one.
+at the form's token, whose characters are not the listed word (其实 in 名副其实,
+`colloquial-zh.yml`); the engine holds no other list of words that excuses one.
 
 A film keeps a form at one place in `[[register.exceptions]]` (`filmkit.film.Register`) by naming
 the text the form stands within there: the check excuses exactly the form's error-level
@@ -91,13 +93,13 @@ _UNSEEN_CODES = re.compile("[" + "".join(f"\\U{a:08x}-\\U{b:08x}" for a, b in _U
 # The levels Vale gives an alert.
 _SEVERITIES = ("error", "warning", "suggestion")
 # What a refusal says once, after its lines, when a listed form of R1 or R3 is among them, and
-# the rules that hold those forms.
+# the endings of those rules' messages, each rule file's message naming its standard's rule last.
 _KEEP = (
     "A film keeps a standard word or a quotation at its place by declaring it in "
     "[[register.exceptions]]: its place, its form, the text the form stands within there "
     "(within) and a reason"
 )
-_LISTED = ("register.address", "register.colloquial", "register.contractions")
+_KEPT_RULES = ("(R1)", "(R3)")
 # How a refusal of the engine's own files ends.
 _AGAIN = "install the engine again"
 # The two parts of the report that a reader is told of by name: the forms the check records and
@@ -415,7 +417,7 @@ def check() -> dict:
     failures = [why for e in exceptions if (why := _unheld(e, held, applied[id(e)], warned))]
     errors = [f"{alert.place}: {alert.message}" for alert, found in excusing if not found]
     if errors or failures:
-        advise = any(alert.rule in _LISTED for alert, found in excusing if not found)
+        advise = any(alert.message.endswith(_KEPT_RULES) for alert, found in excusing if not found)
         raise RegisterError(*errors, *failures, advise=advise)
     return {
         "vale": pinned,

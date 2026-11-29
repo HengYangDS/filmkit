@@ -1,0 +1,31 @@
+# R1 of the formal register (`standard.md`), Chinese: the forms it lists for addressing the
+# audience, at error level. Each form is matched plainly, wherever it stands. A film keeps a
+# standard word or a quotation that holds a form by declaring the text it stands within
+# (`[[register.exceptions]]`).
+extends: existence
+message: "'%s' addresses the audience (R1)"
+level: error
+scope: paragraph
+nonword: true
+ignorecase: true
+tokens:
+  - "你们?"
+  - "您"
+  - "大家"
+  - "咱们"
+tests:
+  - name: every Chinese form, inside a word too
+    input: |
+      你们先看。
+      您再看。
+      大家都看。
+      咱们一起看。
+      你也看。
+      迷你主机。
+    want: |
+      1:1:register.address-zh:'你们' addresses the audience (R1)
+      2:1:register.address-zh:'您' addresses the audience (R1)
+      3:1:register.address-zh:'大家' addresses the audience (R1)
+      4:1:register.address-zh:'咱们' addresses the audience (R1)
+      5:1:register.address-zh:'你' addresses the audience (R1)
+      6:2:register.address-zh:'你' addresses the audience (R1)

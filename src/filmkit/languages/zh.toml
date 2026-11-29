@@ -25,9 +25,17 @@ latin_heard = "letters"
 # No stemmer finds a label's words in other forms, and no lead word ends a line badly.
 stemmer = "none"
 lead_words = []
-# The register's rules that its words meet (`filmkit.register`): every rule but English's
-# contractions.
-register = ["address", "audience", "colloquial", "informal", "marks", "questions", "we"]
+# The register's rule files that its words meet (`filmkit.register`): its own forms' files and
+# the files every language shares.
+register = [
+  "address-zh",
+  "audience-zh",
+  "colloquial-zh",
+  "informal-zh",
+  "marks",
+  "questions",
+  "we-zh",
+]
 
 # Chinese marks no grammatical number: a clause carries its number by a number word or by a
 # numeral counting with a classifier before the term, and a lone singular numeral states one.

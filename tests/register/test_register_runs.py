@@ -45,7 +45,7 @@ def stand_in(tmp_path, monkeypatch, lint: str, version: str = "pass") -> Path:
 
 def alert(line: int, severity: str = "error", match: object = "你们", span=(1, 2)) -> str:
     """A Vale alert of a form on a line, as a Python literal for the stand-in to print."""
-    fields = {"Check": "register.address", "Message": f"'你们' {ADDRESS}", "Span": list(span)}
+    fields = {"Check": "register.address-zh", "Message": f"'你们' {ADDRESS}", "Span": list(span)}
     return repr({**fields, "Severity": severity, "Match": match, "Line": line})
 
 
@@ -199,10 +199,10 @@ def test_an_installed_engine_that_lost_a_rule_file_refuses_before_any_word_is_re
     monkeypatch.syspath_prepend(str(site))
     monkeypatch.setattr(register, "_STYLE", style)
     (style / "marks.yml").unlink()
-    (style / "colloquial.yml").unlink()
+    (style / "colloquial-zh.yml").unlink()
     assert str(refused()) == (
-        f"The engine's register style at {style} lacks colloquial.yml, marks.yml, which the engine"
-        " was installed with; install the engine again"
+        f"The engine's register style at {style} lacks colloquial-zh.yml, marks.yml, which the"
+        " engine was installed with; install the engine again"
     )
 
 

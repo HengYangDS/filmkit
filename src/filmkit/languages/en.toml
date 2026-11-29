@@ -107,9 +107,9 @@ lead_words = [
   "must",
   "not",
 ]
-# The register's rules that its words meet (`filmkit.register`): every rule but Chinese's
-# colloquial words.
-register = ["address", "audience", "contractions", "informal", "marks", "questions", "we"]
+# The register's rule files that its words meet (`filmkit.register`): its own forms' files and
+# the files every language shares.
+register = ["address-en", "contractions-en", "marks", "questions", "we-en"]
 
 # English marks number by inflection: a term's plural is the term with one of these suffixes.
 [number]
