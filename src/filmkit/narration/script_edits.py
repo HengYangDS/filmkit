@@ -408,11 +408,21 @@ def _change_report(
 
 
 class Edited(NamedTuple):
-    """An edition's edits applied: each of its sources that changed, by its path, and the entry
-    of each changed segment, in the script's order."""
+    """An edition's edits applied: its script as they leave it, each of its sources that changed,
+    by its path, and the entry of each changed segment, in the script's order."""
 
+    script: dict
     sources: dict[str, dict]
     changed: list[dict]
+
+
+class Plan(NamedTuple):
+    """An edits file's edits applied in copies: each edition's, the declaration's text before and
+    after them where a `text` edit reads it, and each changed text outside the narration."""
+
+    edited: dict[str, Edited]
+    declared: tuple[str | None, str | None]
+    texts: dict[str, dict]
 
 
 def apply_edits(edits: dict, *, dry_run: bool = False) -> dict:
@@ -420,6 +430,20 @@ def apply_edits(edits: dict, *, dry_run: bool = False) -> dict:
     (`filmkit edit`): the report of each edition's changed segments, and of each text outside its
     narration that changed. Nothing is written unless every edit of every edition applies; a
     refused edit raises `ValueError`."""
+    found = plan(edits)
+    if not dry_run:
+        write(found)
+    return reported(found, dry_run)
+
+
+def reported(planned: Plan, dry_run: bool) -> dict:
+    """What a plan changed: each edition's changed segments and each changed text."""
+    report = {code: edited.changed for code, edited in planned.edited.items()}
+    return {"dry_run": dry_run, "editions": report, "texts": planned.texts}
+
+
+def plan(edits: dict) -> Plan:
+    """An edits file's edits applied to copies of every edition's sources, nothing written."""
     if set(edits) - set(KINDS) or any(set(lists) - set(CODES) for lists in edits.values()):
         msg = f"An edits file maps {', '.join(KINDS)} to editions"
         raise ValueError(msg)
@@ -433,14 +457,17 @@ def apply_edits(edits: dict, *, dry_run: bool = False) -> dict:
             edited[code], declared, changed = _edition(code, asked, declared)
             if changed:
                 texts[code] = changed
-    if not dry_run:
-        for found in edited.values():
-            for path, value in found.sources.items():
-                repository.write(path, value)
-        if declared != former:
-            repository.write_text(DECLARATION, str(declared))
-    report = {code: found.changed for code, found in edited.items()}
-    return {"dry_run": dry_run, "editions": report, "texts": texts}
+    return Plan(edited, (former, declared), texts)
+
+
+def write(planned: Plan) -> None:
+    """Write each source a plan changed, the declaration's text among them."""
+    for edited in planned.edited.values():
+        for path, value in edited.sources.items():
+            repository.write(path, value)
+    former, declared = planned.declared
+    if declared != former:
+        repository.write_text(DECLARATION, str(declared))
 
 
 def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str | None, dict]:
@@ -477,7 +504,7 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
         if value is not None and value != read
     }
     order = [entries[segment["id"]] for segment in edited["segments"] if segment["id"] in entries]
-    return Edited(sources, order), declared, texts
+    return Edited(edited, sources, order), declared, texts
 
 
 def _carry_lines(code: str, former: dict, script: dict, rebreaks: list, entries: dict) -> None:
