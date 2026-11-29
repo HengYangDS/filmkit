@@ -1,54 +1,54 @@
 {
   "npm": {
     "@napi-rs/canvas": {
-      "version": "1.1.1",
-      "integrity": "sha512-UyNspnx0rXclATMOBXiWgy1xtWUSUDm4UOO6+YO8xzyVKaZRpvK+SlJSCtRoSI9J/mEqklJiPYtroN1B+hgLXg=="
+      "version": "1.2.1",
+      "integrity": "sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA=="
     },
     "@puppeteer/browsers": {
-      "version": "3.2.7",
-      "integrity": "sha512-B3C/v8OEEaJYcN1IzzgbPmt+GbFANr4Mf/NrqNuGk/dIchrv6quNqxgT+A6qE0Ge0MN95NjKUddcR1JMpYRMWA=="
+      "version": "3.3.0",
+      "integrity": "sha512-ZiOVHQ5KmsinwZJMwRc/a3xsGHbi9dRuAyf2gq4i9J5vRaI4r7SSIaJUniF1JVClG+qNoVdtBBWfL08N9Oib6g=="
     },
     "puppeteer-core": {
-      "version": "25.18.1",
-      "integrity": "sha512-C0wHOJHDfAggGBtN5uUfsJGpeSKtPL5jzhgQYDuz4XKeOG1FUkxeZI2M5yK7AUyrdHO+RgDuiCfjmOpcw3PYTA=="
+      "version": "25.19.0",
+      "integrity": "sha512-F4pw8kpSczJS3TCHBw7/qskDxv4cMj09oOv7BwhHGYOerxLF1Sk2t4tpWlLvy6Vx/mM6TuqkDj4j0j3PRN1FiA=="
     }
   },
   "python": {
-    "annotated-doc": "0.0.6",
+    "annotated-doc": "0.0.7",
     "annotated-types": "0.8.0",
     "anyio": "4.16.0",
-    "certifi": "2026.10.23",
+    "certifi": "2026.11.20",
     "cffi": "2.1.1",
-    "charset-normalizer": "3.5.2",
+    "charset-normalizer": "3.5.3",
     "click": "8.5.1",
-    "filelock": "4.2.11",
-    "fonttools": "4.68.0",
+    "filelock": "4.3.2",
+    "fonttools": "4.69.1",
     "fsspec": "2026.9.0",
     "h11": "0.16.0",
     "hf-xet": "1.8.0",
     "httpcore2": "2.16.2",
     "httpx2": "2.16.2",
     "httpx2-jsfetch": "1.0",
-    "huggingface-hub": "2.4.0",
+    "huggingface-hub": "2.5.0",
     "idna": "3.20",
     "jinja2": "3.1.6",
     "markdown-it-py": "4.3.0",
     "markupsafe": "3.0.4",
     "mdurl": "0.1.2",
     "miniaudio": "1.73",
-    "mlx": "0.32.4",
-    "mlx-audio": "0.6.6",
-    "mlx-metal": "0.32.4",
+    "mlx": "0.32.5",
+    "mlx-audio": "0.6.8",
+    "mlx-metal": "0.32.5",
     "numpy": "2.5.5",
-    "packaging": "26.3",
+    "packaging": "26.4",
     "pillow": "13.0.0",
     "pycparser": "3.12",
-    "pydantic": "2.14.3",
-    "pydantic-core": "2.50.4",
+    "pydantic": "2.14.4",
+    "pydantic-core": "2.50.5",
     "pygments": "2.21.0",
     "pypinyin": "0.55.0",
-    "pyyaml": "6.0.3",
-    "regex": "2026.11.15",
+    "pyyaml": "6.0.4",
+    "regex": "2026.11.25",
     "requests": "2.34.2",
     "rich": "15.0.0",
     "safetensors": "0.8.0",
@@ -59,12 +59,12 @@
     "sounddevice": "0.5.6",
     "tokenizers": "0.23.3",
     "tqdm": "4.70.1",
-    "transformers": "5.23.0",
+    "transformers": "5.24.1",
     "truststore": "0.10.5",
-    "typer": "0.29.1",
+    "typer": "0.29.3",
     "typing-extensions": "4.16.0",
     "typing-inspection": "0.4.5",
     "urllib3": "2.8.0"
   },
-  "vale": "3.27.0"
+  "vale": "3.29.0"
 }

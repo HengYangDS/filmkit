@@ -304,7 +304,8 @@ def test_receipt_paths_name_their_place_below_any_checkout_root(tmp_path):
 
 def test_the_checks_browser_is_the_supplied_one_unless_another_is_named(film_root, monkeypatch):
     monkeypatch.delenv("FILM_CHROMIUM_PATH", raising=False)
-    supplied = "build/runtime/tool-cache/browsers/chrome-headless-shell/mac_arm-152.0.7977.30"
+    product, version = picture_browser.BROWSER
+    supplied = f"build/runtime/tool-cache/browsers/{product}/mac_arm-{version}"
     executable = "chrome-headless-shell-mac-arm64/chrome-headless-shell"
     assert picture_browser.browser_path() == film_root.path / supplied / executable
     monkeypatch.setenv("FILM_CHROMIUM_PATH", "/opt/chromium/chrome")

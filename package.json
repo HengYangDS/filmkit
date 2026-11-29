@@ -8,9 +8,9 @@
     "format:markdown:check": "prettier --no-config --no-editorconfig --ignore-path .gitignore --print-width 100 --prose-wrap preserve --no-error-on-unmatched-pattern --check AGENTS.md CHANGELOG.md CONTRIBUTING.md README.md 'docs/**/*.md' 'openspec/changes/*/*.md' 'openspec/changes/*/specs/**/*.md'"
   },
   "dependencies": {
-    "@napi-rs/canvas": "1.1.1",
-    "@puppeteer/browsers": "3.2.7",
-    "puppeteer-core": "25.18.1"
+    "@napi-rs/canvas": "1.2.1",
+    "@puppeteer/browsers": "3.3.0",
+    "puppeteer-core": "25.19.0"
   },
   "devDependencies": {
     "prettier": "3.10.1"

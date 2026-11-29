@@ -30,18 +30,18 @@ THIRD-PARTY SOFTWARE AND MODELS
 The repository includes no third-party code. A build installs the following under their
 own licenses, which the licenses above do not cover:
 
-- @napi-rs/canvas 1.1.1 and the binary package it loads on the host,
-  @napi-rs/canvas-darwin-arm64 1.1.1, from npm, which draw the pictures. The first ships
+- @napi-rs/canvas 1.2.1 and the binary package it loads on the host,
+  @napi-rs/canvas-darwin-arm64 1.2.1, from npm, which draw the pictures. The first ships
   the MIT License as its LICENSE; the second states MIT in its manifest, ships no license
   text, and describes itself as a canvas with a Skia backend. Its bill of materials
-  (sbom.cdx.json) lists 138 components and states a license for 129 of them; it states
-  none for the native library itself and lists no component for Skia, so this notice
-  names no license for Skia;
-- puppeteer-core 25.18.1 and @puppeteer/browsers 3.2.7, from npm, under the Apache
+  (sbom.cdx.json) lists 144 components and states a license for 135 of them; it states
+  none for the native library itself or for the one component named for Skia,
+  skia-fontations, so this notice names no license for Skia;
+- puppeteer-core 25.19.0 and @puppeteer/browsers 3.3.0, from npm, under the Apache
   License 2.0, which run the checks that paint a picture or a player in a browser;
-- Chrome Headless Shell 152.0.7977.30, which the supply step installs, under the licenses
+- Chrome Headless Shell 158.0.8127.88, which the supply step installs, under the licenses
   of Chromium and its components;
-- mlx-audio 0.6.6 and MLX under the MIT License, with the other Python packages that
+- mlx-audio 0.6.8 and MLX under the MIT License, with the other Python packages that
   uv.lock pins, each under its own license;
 - snowballstemmer 3.1.1, the Snowball stemmers in pure Python, which the sync audit loads,
   Copyright (c) 2001 Dr Martin Porter, (c) 2004, 2005 Richard Boulton, (c) 2013 Yoshiki

@@ -126,6 +126,7 @@ const TURN_SHORT = 1e-5,
  * 152 computes a clockwise arc's end angle in single precision; through a whole turn or more from a start that is not
  * a whole number of turns, 64 of 4000 starts drew no ink for a whole turn and 13 of 1000 for every longer sweep, with
  * Metal and with SwiftShader alike. Starts at whole turns, anticlockwise arcs and ellipses from any start all drew.
+ * Chrome Headless Shell 158 does the same: of 4000 seeded starts, 128 whole turns drew no ink, against 136 in 152.
  * Whether a given start and end paints only that browser tells, so whole-turns.mjs draws each one there. */
 export function wholeTurnAtRisk(a0, a1, anticlockwise = false) {
   const turn = 2 * Math.PI,

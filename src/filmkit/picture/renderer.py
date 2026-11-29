@@ -65,7 +65,7 @@ BINARY_PACKAGE = "@napi-rs/canvas-darwin-arm64"
 # binary package's own integrity is the lock's alone: the engine pins that package's native
 # library by its bytes, the SHA-256 below.
 INTEGRITY = {RENDERER_NAME: RELEASED["integrity"]}
-BINARY_SHA256 = "3300b17d4de4ad678e08f29d9016a8d16915afe4876c7097d292d48fd622ef70"
+BINARY_SHA256 = "b50f36d7edf5612f49dab3b172db235a47ba615f85a5bab0bbad405423ec440c"
 # What npm records of the packages it installed, below the film's npm packages.
 INSTALLED = Path(".package-lock.json")
 # The variable by which the canvas's loader takes another native library than its package's.
