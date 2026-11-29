@@ -7,8 +7,9 @@ import math
 import filmkit.picture.gates as gates
 
 # Whole turns as the frame audit writes them: each line's draws of one start and end, with the
-# first and last frame and the frames that drew it. 1.9335 rad is a start whose whole turn
-# Chrome Headless Shell 152 paints without ink; pi, 3 pi / 2 and -pi / 2 it paints in full.
+# first and last frame and the frames that drew it. The cases model a report of Chrome Headless
+# Shell 152, which paints the whole turn from 1.9335 rad without ink and those from pi, 3 pi / 2
+# and -pi / 2 in full.
 TURN = 2 * math.pi
 FAILING = 1.9335
 REMEDY = "ellipse(x, y, r, r, start, 0, 2 * Math.PI)"

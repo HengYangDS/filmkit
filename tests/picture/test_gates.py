@@ -548,7 +548,8 @@ def test_a_declared_motion_finding_is_recorded_and_a_stale_exception_refuses(fil
 
 
 def test_the_browser_draws_each_whole_turn_once_and_a_start_without_ink_refuses(film, monkeypatch):
-    # 1.9335 rad is a start whose whole turn Chrome Headless Shell 152 paints without ink.
+    # The browser's report models Chrome Headless Shell 152, which paints the whole turn from
+    # 1.9335 rad without ink.
     turn, failing = 2 * math.pi, 1.9335
     ring = {"scene": "05", "origin": "film.js:1234", "module": "picture/film/marks.js"}
     ring |= {"start": failing, "end": failing + turn, "from": 12.4, "to": 30.1, "frames": 532}
