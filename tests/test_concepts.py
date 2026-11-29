@@ -2,13 +2,14 @@
 
 import json
 import shutil
-import subprocess
 
 import pytest
+import sourced
 
 import filmkit.concepts as concepts
 import filmkit.repository as repository
 import filmkit.sources as sources
+import filmkit.supply as supply
 from filmkit.concepts import ConceptError, Place
 
 # A contract entry, as TOML, with its id and source path left to fill.
@@ -28,7 +29,6 @@ PINNED = {"commit": "0" * 40, "members": [{"path": "README.md"}]}
 def root(tmp_path, monkeypatch):
     """An empty film root."""
     monkeypatch.setattr(repository, "ROOT", tmp_path)
-    monkeypatch.delenv(sources.CHECKOUT, raising=False)
     return tmp_path
 
 
@@ -48,11 +48,11 @@ def segment(segment_id: str, thoughts: list[str], declared: list[str] | None = N
     return item
 
 
-def test_the_sample_film_passes_and_reports_its_quotations_unchecked():
+def test_the_sample_film_passes_its_contract():
+    # Its quotations are compared where its source is supplied (`tests/test_check.py`).
     report = concepts.check()
     assert report["contract"] == "content/concepts.toml"
     assert report["concepts"] == 2
-    assert report["quotations"] == "not_checked"
     assert report["declarations"] == 6
 
 
@@ -90,42 +90,26 @@ def test_a_concept_renders_every_declared_edition_and_no_other(root):
         concepts.load(write_contract(root, broken), PINNED)
 
 
-def test_quotations_are_found_at_the_pinned_commit_of_a_clone(root, tmp_path, monkeypatch):
-    clone = tmp_path / "source"
-    clone.mkdir()
-    (clone / "README.md").write_text(
-        "It holds **everything needed\nto rebuild** them from `source`.\n"
+def test_quotations_are_found_in_the_supplied_source_and_compared_with_none_without_it(root):
+    readme = "It holds **everything needed\nto rebuild** them from `source`.\n"
+    source = sourced.served(root / "stand-in", {"README.md": readme})
+    pinned = sourced.pin(root, source, ["README.md"])
+    contract = concepts.load(
+        write_contract(root, ENTRY.format(id="rebuild", path="README.md")), pinned
     )
-
-    def git(*arguments):
-        return subprocess.run(
-            ["git", "-C", str(clone), *arguments], capture_output=True, check=True, text=True
-        ).stdout.strip()
-
-    git("init", "-q")
-    git("add", ".")
-    git("-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "docs")
-    pinned = {"commit": git("rev-parse", "HEAD"), "members": [{"path": "README.md"}]}
-    path = write_contract(root, ENTRY.format(id="rebuild", path="README.md"))
-    contract = concepts.load(path, pinned)
-    assert concepts.quotations(contract, pinned) == ("not_checked", [])
-    monkeypatch.setenv(sources.CHECKOUT, str(clone))
-    assert concepts.quotations(contract, pinned) == ("verified", [])
-    # A later working-tree edit does not move the pinned commit.
-    (clone / "README.md").write_text("changed\n")
-    assert concepts.quotations(contract, pinned) == ("verified", [])
-    missing = write_contract(
-        root, ENTRY.format(id="rebuild", path="README.md").replace("them", "it")
+    # None is compared before the supply; the source check names it (`filmkit.sources.check`).
+    assert concepts.quotations(contract, pinned) == (0, [])
+    supply.supply_source()
+    assert concepts.quotations(contract, pinned) == (1, [])
+    missing = ENTRY.format(id="rebuild", path="README.md").replace("them", "it")
+    assert concepts.quotations(concepts.load(write_contract(root, missing), pinned), pinned) == (
+        1,
+        [f"Concept rebuild: the quotation is not in README.md at {source.commit[:12]}"],
     )
-    status, failures = concepts.quotations(concepts.load(missing, pinned), pinned)
-    assert status == "refused"
-    assert failures == [
-        f"Concept rebuild: the quotation is not in README.md at {pinned['commit'][:12]}"
-    ]
-    unread = {**pinned, "commit": "f" * 40}
-    assert concepts.quotations(contract, unread)[1] == [
-        "Concept rebuild: README.md cannot be read at ffffffffffff"
-    ]
+    # A document altered since the supply is read by none.
+    supplied = root / sources.folder(source.commit) / "README.md"
+    supplied.write_text(readme.replace("them", "it"))
+    assert concepts.quotations(contract, pinned) == (0, [])
 
 
 def test_english_matches_whole_words_ignoring_case_and_chinese_any_substring():

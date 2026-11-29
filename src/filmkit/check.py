@@ -6,7 +6,11 @@ It asks, in one run and whatever an earlier question found:
 - `declaration`: every problem of the declaration as the loader reads it (`filmkit.film.read`).
   Where its fields load, the other questions are asked of the film it reads, problems and all;
   where they do not, the questions that read the loaded film are not asked.
-- `concepts`: the concept contract (`filmkit.concepts`).
+- `source`: the pinned source as the supply placed it for the manifest's commit, each document
+  against its receipt and the manifest, and each section a segment names against its document
+  (`filmkit.sources`).
+- `concepts`: the concept contract, each quotation read in the supplied source
+  (`filmkit.concepts`).
 - `register`: the formal register, with the Vale the engine pins (`filmkit.register`).
 - `readings`: each edition's readings and names, and its occurrence plan
   (`filmkit.narration.readings`).
@@ -21,14 +25,16 @@ It asks, in one run and whatever an earlier question found:
 - `runtime`: each line of the review prompt that cites the runtime's field and does not say "This
   edition", since each prompt fills it with its own edition's runtime, read as text.
 
-The verdict is `build/evidence/check/verdict.json`: the outcome, each question's findings and what
-the picture reads did not judge, with no digest and no time, so that a passing run after an edit
-elsewhere writes the same bytes. The line that says the check passes names each question's part
-that was not judged or not compared (`passed`), so that a pass with gaps never reads as a clean
-pass (engine finding 2 of 0.34.0). Each edition's occurrence plan is the readings check's. With
-`write` false nothing is written below the film's root, the tools that draw the pictures copied
-outside it (`filmkit.tools.outside_the_film`): the findings go to the caller alone. It needs no
-model, no browser, no dictionary, no FFmpeg and no build.
+The verdict is `build/evidence/check/verdict.json`: the outcome, each question's findings, what
+the check read of the source (`source`: the commit, and how many documents, section names and
+quotations it read there) and what the picture reads did not judge, with no digest and no time,
+so that a passing run after an edit elsewhere writes the same bytes. The line that says the check
+passes states what it read of the source and names each question's part that was not judged or
+not compared (`passed`), so that a pass with gaps never reads as a clean pass (engine finding 2
+of 0.34.0). Each edition's occurrence plan is the readings check's. With `write` false nothing is
+written below the film's root, the tools that draw the pictures copied outside it
+(`filmkit.tools.outside_the_film`): the findings go to the caller alone. It needs the source
+supplied (`filmkit supply`), and no model, no browser, no dictionary, no FFmpeg and no build.
 """
 
 from __future__ import annotations
@@ -53,6 +59,7 @@ VERDICT = Path("build/evidence/check/verdict.json")
 # The questions, in the order they are asked and reported.
 QUESTIONS = (
     "declaration",
+    "source",
     "concepts",
     "register",
     "readings",
@@ -277,28 +284,42 @@ def loaded(root: Path) -> list[str]:
     return problems
 
 
+def answer(ask: Callable[[], object], *refusals: type[Exception]) -> tuple[list[str], object]:
+    """A question's findings and its report: none and what it returns where it passes, else the
+    lines of its refusal and None."""
+    try:
+        report = ask()
+    except refusals as error:
+        return list(getattr(error, "lines", None) or str(error).splitlines()), None
+    return [], report
+
+
 def lines(ask: Callable[[], object], *refusals: type[Exception]) -> list[str]:
     """A question's findings: none where it passes, else the lines of its refusal."""
-    try:
-        ask()
-    except refusals as error:
-        return list(getattr(error, "lines", None) or str(error).splitlines())
-    return []
+    return answer(ask, *refusals)[0]
 
 
-def words(write: bool) -> tuple[dict[str, list[str]], object]:
-    """The questions of the film's words, each with its findings, and what the picture reads
-    judged, or why it was not asked."""
+def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
+    """The questions of the film's words, each with its findings; what the picture reads judged,
+    or why it was not asked; and what the check read of the source where the questions `source`
+    and `concepts` pass: the commit, and how many documents, section names and quotations."""
     import filmkit.concepts as concepts
     import filmkit.register as register
     import filmkit.sources as sources
     import filmkit.tools as tools
     from filmkit.narration import anchors, readings
     from filmkit.picture import anchor_reads
-    from filmkit.production import CODES
+    from filmkit.production import CODES, Edition
 
+    scripts = {code: repository.read(Edition(code).script) for code in CODES}
+    source, held = answer(lambda: sources.check(scripts), sources.SourceError)
+    quoted, contract = answer(concepts.check, concepts.ConceptError, sources.SourceError)
+    read = None
+    if isinstance(held, dict) and isinstance(contract, dict):
+        read = {**held, "quotations": contract.get("quotations", 0)}
     found = {
-        "concepts": lines(concepts.check, concepts.ConceptError, sources.SourceError),
+        "source": source,
+        "concepts": quoted,
         "register": lines(register.check, register.RegisterError),
         "readings": [
             f"{code}: {line}"
@@ -313,7 +334,7 @@ def words(write: bool) -> tuple[dict[str, list[str]], object]:
             reads = anchor_reads.check(rules=False)
     except anchors.AnchorError as error:
         found["picture_reads"], reads = str(error).splitlines(), "refuse"
-    return found, reads
+    return found, reads, read
 
 
 def tracked(root: Path, not_read: list[str]) -> dict[str, list[str]]:
@@ -338,21 +359,24 @@ def tracked(root: Path, not_read: list[str]) -> dict[str, list[str]]:
 
 def asked(root: Path, *, write: bool = True) -> dict:
     """Every question asked of the film at a root: the verdict, its outcome `pass` or `refuse`,
-    each question's findings and what the picture reads judged. With `write` each edition's
-    occurrence plan is written; nothing else is."""
+    each question's findings, what it read of the source, none where the questions of the source
+    refuse, and what the picture reads judged. With `write` each edition's occurrence plan is
+    written; nothing else is."""
     not_read: list[str] = []
     found = {"declaration": loaded(root)}
     reads: object = NOT_LOADED
+    read = None
     if "FILM" in vars(film):
-        more, reads = words(write)
+        more, reads, read = words(write)
         found |= more
     else:
-        found |= dict.fromkeys(QUESTIONS[1:6], [NOT_LOADED])
+        found |= dict.fromkeys(QUESTIONS[1:7], [NOT_LOADED])
     found |= tracked(root, not_read)
     refused = any(found[name] for name in QUESTIONS)
     return {
         "outcome": "refuse" if refused else "pass",
         "findings": {name: found[name] for name in QUESTIONS},
+        "source": read,
         "picture_reads": reads,
         "not_read": not_read,
     }
@@ -371,12 +395,23 @@ def not_judged(verdict: dict) -> list[str]:
     return [*found, *verdict["not_read"]]
 
 
+def counted(count: int, noun: str) -> str:
+    """A count with its noun, plural unless the count is one."""
+    return f"{count} {noun}{'s' * (count != 1)}"
+
+
 def passed(verdict: dict) -> str:
-    """A passing verdict in one line, naming what it did not judge (`not_judged`)."""
-    gaps = not_judged(verdict)
+    """A passing verdict in one line: what it read of the source, and what it did not judge
+    (`not_judged`)."""
+    source, gaps = verdict["source"], not_judged(verdict)
+    read = (
+        f"it read the source at {source['commit']}: {counted(source['documents'], 'document')}, "
+        f"{counted(source['sections'], 'section name')} and "
+        f"{counted(source['quotations'], 'quotation')}"
+    )
     if not gaps:
-        return "filmkit check passes: no question of the film's sources found anything"
-    return "filmkit check passes the questions it judged; not judged: " + " | ".join(gaps)
+        return f"filmkit check passes: no question of the film's sources found anything; {read}"
+    return f"filmkit check passes the questions it judged; {read}; not judged: " + " | ".join(gaps)
 
 
 def summary(verdict: dict) -> str:

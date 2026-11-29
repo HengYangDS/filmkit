@@ -216,7 +216,8 @@ def timed(entries: list[plan.Entry]) -> str:
 def checked(read_only: bool) -> int:
     """`filmkit check`: the node's run, which records it, or with `read_only` the findings
     printed and no file written; the exit status, 1 where a question found anything. A pass is
-    one line that names what was not judged (`filmkit.check.passed`). The
+    one line that states what it read of the source and names what was not judged
+    (`filmkit.check.passed`). The
     declaration is read before the node table loads: where the loader finds a problem in it, the
     check refuses as the read-only mode does and writes nothing, since no node table loads."""
     import filmkit.check as source_check

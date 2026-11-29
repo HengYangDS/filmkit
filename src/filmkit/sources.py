@@ -184,13 +184,14 @@ def _digests(pinned: dict, held: dict) -> list[str]:
 
 def _sections(pinned: dict, scripts: dict[str, dict]) -> tuple[list[str], int]:
     """Each finding of the section names every segment of the scripts gives, and how many names
-    it read (design decision 5 of check-the-source-at-its-pin)."""
+    it read, each once whatever the segments that give it (design decision 5 of
+    check-the-source-at-its-pin)."""
     commit, members = pinned["commit"][:12], {}
     for member in pinned["members"]:
         members.setdefault(name(member["path"]), []).append(member["path"])
     texts = documents(pinned) or {}
     read = {path: headings(text) for path, text in texts.items()}
-    found, count = [], 0
+    found, names = [], set()
     for code, script in scripts.items():
         for segment in script["segments"]:
             where = f"{code} {segment['id']}"
@@ -198,7 +199,7 @@ def _sections(pinned: dict, scripts: dict[str, dict]) -> tuple[list[str], int]:
             if not named:
                 found.append(f"{where} names no section of the source")
             for section in named:
-                count += 1
+                names.add(section)
                 document, _, heading = section.partition(":")
                 paths = members.get(document, [])
                 if not heading:
@@ -216,7 +217,7 @@ def _sections(pinned: dict, scripts: dict[str, dict]) -> tuple[list[str], int]:
                 else:
                     continue
                 found.append(f"{where}: {section}: {said}")
-    return found, count
+    return found, len(names)
 
 
 def check(scripts: dict[str, dict]) -> dict:

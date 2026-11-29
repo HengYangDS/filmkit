@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import sourced
 
 import filmkit.check as check
 import filmkit.concepts as concepts
@@ -15,6 +16,8 @@ import filmkit.film as film
 import filmkit.register as register
 import filmkit.released as released
 import filmkit.repository as repository
+import filmkit.sources as sources
+import filmkit.supply as supply
 from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records
 from filmkit.narration import anchors, readings
 from filmkit.picture import anchor_reads
@@ -23,13 +26,26 @@ from filmkit.production import Edition
 # The sample's tracked sources, which the check reads.
 SOURCES = ("VERSION", "assets", "content", "picture")
 SAMPLE = repository.ROOT
+# A stand-in for the sample's pinned README: the two headings its segments name and the two
+# passages its concepts quote (design decision 9 of check-the-source-at-its-pin).
+README = (
+    "# Sample\n\n## Layout\n\nThe films and everything needed to rebuild them from source.\n\n"
+    "## Rebuilding the films\n\nEach run works offline and only under `build/`.\n"
+)
+
+
+def supplied(root: Path, stand_in: Path) -> None:
+    """Pin the film at a root, the engine's root for the call, to a stand-in of the sample's
+    source in a new folder, and supply it."""
+    sourced.pin(root, sourced.served(stand_in, {"README.md": README}), ["README.md"])
+    supply.supply_source()
 
 
 @pytest.fixture
 def copied(tmp_path, monkeypatch):
-    """A copy of the sample's sources as the film's root, with the engine's npm packages beside
-    them; the pins and locks, which stand above the sample in the engine's repository, are asked
-    of the sample there."""
+    """A copy of the sample's sources as the film's root, its source pinned to a stand-in and
+    supplied, with the engine's npm packages beside them; the pins and locks, which stand above
+    the sample in the engine's repository, are asked of the sample there."""
     root = (tmp_path / "film").resolve()
     root.mkdir()
     for name in SOURCES:
@@ -40,18 +56,33 @@ def copied(tmp_path, monkeypatch):
             shutil.copy2(source, root / name)
     (root / "node_modules").symlink_to(repository.node_modules())
     monkeypatch.setattr(repository, "ROOT", root)
+    supplied(root, tmp_path / "stand-in")
     npm, lock = check.npm_packages, check.python_lock
     monkeypatch.setattr(check, "npm_packages", lambda _root: npm(SAMPLE))
     monkeypatch.setattr(check, "python_lock", lambda _root, not_read: lock(SAMPLE, not_read))
     return root
 
 
-def test_the_sample_passes_every_question():
+def test_the_sample_passes_every_question(copied):
     verdict = check.asked(repository.ROOT, write=False)
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, [])
     assert verdict["outcome"] == "pass"
+    # One document, two section names and two quotations, read at the stand-in's commit.
+    commit = sources.manifest()["commit"]
+    read = {"commit": commit, "documents": 1, "sections": 2, "quotations": 2}
+    assert verdict["source"] == read
     reads = verdict["picture_reads"]
     assert (reads["verdict"], reads["not_loaded"]) == ("pass", {})
+
+
+def test_a_source_not_supplied_is_one_finding_of_the_source_and_none_of_the_concepts(copied):
+    shutil.rmtree(copied / sources.SUPPLIED)
+    pinned = sources.manifest()
+    said = f"The source {pinned['repository']} at {pinned['commit']} is not supplied"
+    verdict = check.asked(repository.ROOT, write=False)
+    expected = {**dict.fromkeys(check.QUESTIONS, []), "source": [f"{said}: run filmkit supply"]}
+    assert verdict["findings"] == expected
+    assert (verdict["outcome"], verdict["source"]) == ("refuse", None)
 
 
 def refusing(error: type[Exception], line: str):
@@ -64,6 +95,7 @@ def refusing(error: type[Exception], line: str):
 def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     read = film.read
     monkeypatch.setattr(film, "read", lambda root: (read(root)[0], ["declaration finding"]))
+    monkeypatch.setattr(sources, "check", refusing(sources.SourceError, "source finding"))
     monkeypatch.setattr(concepts, "check", refusing(concepts.ConceptError, "concept finding"))
     monkeypatch.setattr(register, "check", refusing(register.RegisterError, "register finding"))
     monkeypatch.setattr(readings, "check", refusing(readings.ReadingError, "reading finding"))
@@ -75,6 +107,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     verdict = check.asked(repository.ROOT, write=False)
     assert verdict["findings"] == {
         "declaration": ["declaration finding"],
+        "source": ["source finding"],
         "concepts": ["concept finding"],
         "register": ["register finding"],
         "readings": ["zh: reading finding", "en: reading finding"],
@@ -89,7 +122,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     with pytest.raises(SystemExit) as refused:
         check.run()
     line = str(refused.value.code)
-    assert "\n" not in line and line.startswith("check: 11 findings: declaration: ")
+    assert "\n" not in line and line.startswith("check: 12 findings: declaration: ")
     assert "| runtime: runtime finding" in line
 
 
@@ -143,21 +176,27 @@ def test_a_pass_with_a_picture_not_judged_names_it_on_the_verdict_s_line(copied,
     cli.main(["check", "--read-only"])
     (line,) = capsys.readouterr().out.splitlines()
     loaded = "The composition does not load: broken"
+    read = f"it read the source at {sources.manifest()['commit']}: 1 document, 2 section names"
     assert line == (
-        "filmkit check passes the questions it judged; not judged: "
+        f"filmkit check passes the questions it judged; {read} and 2 quotations; not judged: "
         f"picture_reads: zh: {loaded} | picture_reads: en: {loaded}"
     )
-    # A scene that throws and a pin not compared are named the same way; a clean pass says so.
+    # A scene that throws and a pin not compared are named the same way; a clean pass says so,
+    # each with what it read of the source.
     scene = {"scene": "03", "segment": "03", "error": "Missing spoken cue", "from": 0, "reads": []}
     reads = {"verdict": "not judged", "not_judged": {"zh": [scene], "en": []}, "not_loaded": {}}
     note = "python_lock: pyproject.toml pins filmkit by something other than one tag"
-    gaps = {"picture_reads": reads, "not_read": [note]}
+    source = {"commit": "c" * 40, "documents": 2, "sections": 1, "quotations": 0}
+    read = f"it read the source at {'c' * 40}: 2 documents, 1 section name and 0 quotations"
+    gaps = {"source": source, "picture_reads": reads, "not_read": [note]}
     assert check.passed(gaps) == (
-        "filmkit check passes the questions it judged; not judged: "
+        f"filmkit check passes the questions it judged; {read}; not judged: "
         f"picture_reads: zh scene 03: Missing spoken cue | {note}"
     )
     clean = {**reads, "verdict": "pass", "not_judged": {"zh": [], "en": []}}
-    assert check.passed({"picture_reads": clean, "not_read": []}).endswith("found anything")
+    assert check.passed({"source": source, "picture_reads": clean, "not_read": []}) == (
+        f"filmkit check passes: no question of the film's sources found anything; {read}"
+    )
 
 
 def test_a_passing_run_writes_the_same_verdict_after_an_edit_of_one_script(copied):
@@ -227,8 +266,8 @@ PINS = ("package.json", "package-lock.json", "pyproject.toml", "uv.lock")
 
 def test_the_check_s_record_names_every_source_it_read_and_what_it_wrote(tmp_path):
     # The sample copied below a folder that holds the engine's pins and stands for its repository,
-    # as the sample stands in the engine's; `filmkit check` runs there in a process of its own,
-    # recorded.
+    # as the sample stands in the engine's, its source pinned to a stand-in and supplied;
+    # `filmkit check` runs there in a process of its own, recorded.
     root, log = (tmp_path / "film").resolve(), tmp_path / "opens.jsonl"
     root.mkdir()
     (tmp_path / ".git").mkdir()
@@ -237,6 +276,9 @@ def test_the_check_s_record_names_every_source_it_read_and_what_it_wrote(tmp_pat
     for name in PINS:
         shutil.copy2(SAMPLE.parents[1] / name, tmp_path / name)
     (root / "node_modules").symlink_to(repository.node_modules())
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(repository, "ROOT", root)
+        supplied(root, tmp_path / "stand-in")
     environment = {**os.environ, repository.ROOT_VARIABLE: str(root), opens.VARIABLE: str(log)}
     environment.pop(opens.NODE, None)
     ran = subprocess.run(

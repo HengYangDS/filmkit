@@ -21,6 +21,7 @@ import filmkit.picture.rendering as rendering
 import filmkit.register as register
 import filmkit.repository as repository
 import filmkit.soundtrack.assembly as assembly
+import filmkit.sources as sources
 import filmkit.tools as tools
 from filmkit.film import FILM
 from filmkit.narration.anchors import AnchorError
@@ -381,6 +382,7 @@ window.renderFrame = (t) => {
 def drawing(editions, tmp_path, monkeypatch):
     """The two editions with a composition and the canvas package, and the source check's other
     questions of the words passing; what the check finds of the pictures' reads (`check.words`)."""
+    monkeypatch.setattr(sources, "check", lambda _scripts: {})
     monkeypatch.setattr(concepts, "check", lambda: {})
     monkeypatch.setattr(register, "check", lambda: {})
     monkeypatch.setattr(readings, "check", lambda code, **_: {})
@@ -390,7 +392,7 @@ def drawing(editions, tmp_path, monkeypatch):
     (tmp_path / "picture/film.js").write_text(COMPOSITION.replace("THROWS", ""))
 
     def drawn() -> tuple[list[str], object]:
-        found, reads = check.words(write=False)
+        found, reads, _source = check.words(write=False)
         return found["picture_reads"], reads
 
     return drawn

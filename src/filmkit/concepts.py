@@ -12,9 +12,10 @@ counterexample appears in any narration, title, caption term, release synopsis, 
 description, the summary the edition's player shows, the text the entry page shows, or picture
 source; the engine renders the rest of the player. The words a viewer meets outside the
 picture are gathered once (`places`), for this check and the register check (`filmkit.register`).
-With a local clone of the source repository, named by `FILM_SOURCE_CHECKOUT`, each quotation
-must be in its document at the pinned commit; without one the quotations are reported as not
-checked. Every failure is reported at once, and thoughts are numbered from 1 within their segment.
+Each quotation must be in its document as the supply placed it for the pinned commit
+(`filmkit.sources`); where no source is supplied for that commit, none is compared, and the
+check's question `source` names the supply. Every failure is reported at once, and thoughts are
+numbered from 1 within their segment.
 
 A Latin-script word keeps its base form in a language that counts by words, as Chinese does, so
 its words must carry the number (`filmkit.languages`, each language's `number`). Each thought of
@@ -31,9 +32,7 @@ a thought and term; an exception that excuses nothing is stale.
 
 from __future__ import annotations
 
-import os
 import re
-import subprocess
 import tomllib
 from html.parser import HTMLParser
 from typing import Annotated, NamedTuple
@@ -269,38 +268,25 @@ def load(path: str, pinned: dict) -> Contract:
     return contract
 
 
-def plain(text: str) -> str:
-    """Text as quotations are compared: no Markdown emphasis or code marks, single spaces."""
-    return " ".join(text.replace("*", "").replace("`", "").split())
-
-
-def quotations(contract: Contract, pinned: dict) -> tuple[str, list[str]]:
-    """Check each quotation in its document at the pinned commit of the named local clone.
+def quotations(contract: Contract, pinned: dict) -> tuple[int, list[str]]:
+    """Check each quotation in its document as the supply placed it for the pinned commit, both
+    read as plain text (`filmkit.sources.plain`); none is compared where no source is supplied
+    for that commit, which the source check names (`filmkit.sources.check`).
 
     Returns:
-        "verified", "refused" or "not_checked", and the failures.
+        How many quotations were compared, and the failures.
     """
-    checkout = os.environ.get(sources.CHECKOUT)
-    if not checkout:
-        return "not_checked", []
-    commit, documents, failures = pinned["commit"], {}, []
-    for concept in contract.concept:
-        path = concept.source.path
-        if path not in documents:
-            shown = subprocess.run(
-                ["git", "-C", checkout, "show", f"{commit}:{path}"],
-                capture_output=True,
-                check=False,
-            )
-            readable = shown.returncode == 0
-            documents[path] = plain(shown.stdout.decode("utf-8", "replace")) if readable else None
-        if documents[path] is None:
-            failures.append(f"Concept {concept.id}: {path} cannot be read at {commit[:12]}")
-        elif plain(concept.source.quote) not in documents[path]:
-            failures.append(
-                f"Concept {concept.id}: the quotation is not in {path} at {commit[:12]}"
-            )
-    return ("refused" if failures else "verified"), failures
+    texts = sources.documents(pinned)
+    if texts is None:
+        return 0, []
+    read = {path: sources.plain(text) for path, text in texts.items()}
+    commit = pinned["commit"][:12]
+    failures = [
+        f"Concept {concept.id}: the quotation is not in {concept.source.path} at {commit}"
+        for concept in contract.concept
+        if sources.plain(concept.source.quote) not in read[concept.source.path]
+    ]
+    return len(contract.concept), failures
 
 
 def found(text: str, phrase: str, code: str) -> list[int]:
@@ -525,13 +511,14 @@ def check() -> dict:
     """Check the film's words against its concept contract, refusing every departure at once.
 
     Returns:
-        The report: the contract, its concepts, the quotation status and the declarations.
+        The report: the contract, its concepts, how many quotations were compared and the
+        declarations.
     """
     if FILM.concepts is None:
         return {"contract": None, "status": "not_declared"}
     pinned = sources.manifest()
     contract = load(FILM.concepts, pinned)
-    status, failures = quotations(contract, pinned)
+    compared, failures = quotations(contract, pinned)
     scripts = {code: repository.read(Edition(code).script) for code in CODES}
     failures += declarations(contract, scripts)
     failures += counterexamples(contract, {**places(scripts), "picture": picture_places()})
@@ -542,7 +529,7 @@ def check() -> dict:
         "contract": FILM.concepts,
         "contract_sha256": repository.sha(FILM.concepts),
         "concepts": len(contract.concept),
-        "quotations": status,
+        "quotations": compared,
         "declarations": sum(
             len(segment.get("concepts", ()))
             for script in scripts.values()

@@ -59,7 +59,8 @@ def test_no_source_supplied_is_one_finding_that_names_the_supply(pinned):
 def test_a_supplied_source_is_read_whole_and_named_as_the_reader_s_source(pinned):
     root, source = pinned
     supply.supply_source()
-    assert sources.check(STANDING) == {"commit": source.commit, "documents": 2, "sections": 6}
+    # Three section names, each read once whatever the segments and editions that name it.
+    assert sources.check(STANDING) == {"commit": source.commit, "documents": 2, "sections": 3}
     assert sources.location() == str(root / sources.folder(source.commit))
     texts = sources.documents(sources.manifest())
     assert texts == DOCUMENTS
