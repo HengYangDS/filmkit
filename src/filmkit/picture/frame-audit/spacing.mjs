@@ -33,9 +33,10 @@ export function readSpacing(path = process.env.FILMKIT_SPACING) {
  *
  * `row`: a run's nearest name to its right on its row (box middles within LEVEL em, faces within FACE, at least JOIN
  * em apart, the first ending in no joining mark, no lit mark or text that is no name between), by the gap across.
- * `stack`: its nearest name below, off its row, overlapping it across, the left, right and centre edges of the two
- * each more than ALIGN px apart, nothing lit between, by the clear down. `column`: the same pair where an edge is
- * shared within ALIGN px and one of the two is painted on two or more lines, by the clear down over that label's line
+ * `stack`: its nearest name below, off its row, overlapping it across, the left, right and centre edges of their two
+ * labels, each the span of its whole's runs in the frame, each more than ALIGN px apart, nothing lit between, by the
+ * clear down. `column`: the same pair where the labels share an edge within ALIGN px and one of the two is painted on
+ * two or more lines, by the clear down over that label's line
  * clear, the least clear between its consecutive lines that stand within LINE_REACH line heights. `mark`: each lit
  * stroke or fill of the run's scene, by the distance from its path (a fill's outline, closed) to the run's box less
  * half its width, a path that enters the box measuring below zero; a mark whose fill or closed path holds the run's
@@ -178,7 +179,20 @@ export function labelSpacing(level, contrast, rules, step) {
           ),
         rails = new Set(railsOf(f.layout.texts).map((r) => `${r.scene}\u0000${r.set}`)),
         railed = (a, b) => a.set && a.set === b.set && rails.has(`${a.scene}\u0000${a.set}`),
+        extents = new Map(),
         seen = new Map();
+      // Each label's extent in the frame, the span of its whole's runs, whose edges a stacked pair shares or not.
+      for (const v of names) {
+        const key = `${v.scene}\u0000${whole(v)}`,
+          [x0, y0, x1, y1] = extents.get(key) ?? v.bounds;
+        extents.set(key, [
+          Math.min(x0, v.bounds[0]),
+          Math.min(y0, v.bounds[1]),
+          Math.max(x1, v.bounds[2]),
+          Math.max(y1, v.bounds[3]),
+        ]);
+      }
+      const extent = (v) => extents.get(`${v.scene}\u0000${whole(v)}`);
       for (const a of names) {
         const em = (b) => Math.min(face(a), face(b));
         const onRow = (b) => Math.abs(middle(b.bounds) - middle(a.bounds)) <= LEVEL * em(b);
@@ -232,11 +246,11 @@ export function labelSpacing(level, contrast, rules, step) {
         }
         if (!below || railed(a, below.b) || !still(a) || !still(below.b)) continue;
         const { b, clear } = below,
-          centre = (v) => (v.bounds[0] + v.bounds[2]) / 2,
+          [p, q] = [extent(a), extent(b)],
           shared =
-            Math.abs(a.bounds[0] - b.bounds[0]) <= ALIGN ||
-            Math.abs(a.bounds[2] - b.bounds[2]) <= ALIGN ||
-            Math.abs(centre(a) - centre(b)) <= ALIGN;
+            Math.abs(p[0] - q[0]) <= ALIGN ||
+            Math.abs(p[2] - q[2]) <= ALIGN ||
+            Math.abs(p[0] + p[2] - q[0] - q[2]) / 2 <= ALIGN;
         const zone = [
           Math.max(a.bounds[0], b.bounds[0]),
           a.bounds[3],

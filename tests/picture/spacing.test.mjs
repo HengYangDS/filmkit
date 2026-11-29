@@ -276,6 +276,22 @@ test("an item run into a wrapped item above it in a column is a column pair, aga
     pairsOf(60, () => aligned, { column: 1.5, stack: 1 }),
     [],
   );
+  // Labels revealed phrase by phrase share their edges as labels: the later runs of the two share none, yet both
+  // labels stand on one left edge, so they are a column, 23 px apart over a line clear of 8 px, which passes.
+  const terms = { whole: "Meaning, facts, limits, who acts, who answers" },
+    next = { whole: "Readers understand it and can act on it" };
+  const phrased = [
+    tall("Meaning, facts, ", 400, 300, 160, terms),
+    tall("limits,", 560, 300, 80, terms),
+    tall("who acts, ", 400, 338, 110, terms),
+    tall("who answers", 510, 338, 130, terms),
+    tall("Readers understand it ", 400, 391, 220, next),
+    tall("and can act on it", 620, 391, 170, next),
+  ];
+  assert.deepEqual(
+    pairsOf(60, () => phrased, { column: 1.5, stack: 1 }),
+    [],
+  );
 });
 
 /* A horizontal line at y across x0..x1, `width` px wide, in the ink at `alpha`. */
