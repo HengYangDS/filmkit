@@ -23,9 +23,7 @@ brew install ffmpeg exiftool rsync
 mise run bootstrap
 ```
 
-`bootstrap` prepares the frozen Python environment and the locked npm packages. Run ETHOS through `mise exec --locked --` or with Mise activated in your shell, so that the declared release answers rather than another installation.
-
-The engine's suite and its proof run Homebrew's FFmpeg with libx264, ExifTool and rsync 3 from the launch path, as a film's build does. Launch the proof under `mise exec --locked --`, which puts the lock's tools first, with `/opt/homebrew/bin` on `PATH` behind them; every launch of the proof holds that folder, the archive's continuation included, and a job that launchd starts sets it itself, since launchd's default path holds none. Without it the tests that run the three tools fail.
+`bootstrap` prepares the frozen Python environment and the locked npm packages. The engine's suite and its proof run Homebrew's FFmpeg with libx264, ExifTool and rsync 3 from the launch path, as a film's build does, so launch ETHOS under `mise exec --locked --` from a shell whose `PATH` holds `/opt/homebrew/bin` before `/usr/bin`, as Homebrew's shell setup puts it: the declared release and the lock's tools come first, then Homebrew's three, ahead of macOS's own `rsync`, which is openrsync. A launchd job, the proof that archiving starts included, sets that `PATH` itself, because launchd's default `PATH` lacks the folder; without it the tests that run the three tools fail.
 
 ## Change the engine
 
@@ -46,7 +44,7 @@ mise run check
 The check confirms that the locks are current, runs the Node suite, runs the Python suite in two workers as [`.config/checks/pytest/pytest.toml`](.config/checks/pytest/pytest.toml) declares for the check and the proof alike, and checks the Markdown format without writing; `mise run fix` applies the Markdown formatter. A committed head must then pass the full proof, which runs every gate the repository declares in [`system/gates.toml`](system/gates.toml):
 
 ```sh
-ethos prove --host --execute --full --json
+mise exec --locked -- ethos prove --host --execute --full --json
 ```
 
 GitHub Actions and GitLab CI run the same full proof, generated from one declaration in [`.config/ci/`](.config/ci/), on Apple-silicon macOS alone: GitHub on its hosted runner `macos-latest`, GitLab on runners tagged `macos-latest` with `review` for proposals and merge requests or `protected` for `dev`, `main` and the version tags. GitHub's job installs FFmpeg, ExifTool and rsync 3 with `brew install ffmpeg exiftool rsync` before `mise run bootstrap`, since its behaviour gates run them as a local proof does. No gate of the proof contacts a remote, so a checkout with no remote, with one or with both checks and proves the same.
