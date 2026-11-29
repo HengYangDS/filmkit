@@ -1,9 +1,11 @@
 /** Exercise the player page's script, src/filmkit/delivery/player-page.js, in a stand-in document whose videos load,
- * seek, play and paint as Chrome Headless Shell 152 does: a video shows its poster until its first frame decodes, a
- * video without a poster paints black from its metadata until then, a seek keeps the last frame until the sought one
- * decodes, a hidden video paints nothing, a transparent one without a frame shows what lies beneath, and a later video
- * of the screen paints over an earlier one. Each test steps the stand-in's clock one animation frame at a time and
- * records what the screen shows. */
+ * seek, play and paint as Chrome Headless Shell 152 does, the build the stand-in was modelled on: a video shows its
+ * poster until its first frame decodes, a video without a poster paints black from its metadata until then, a seek
+ * keeps the last frame until the sought one decodes, a hidden video paints nothing, a transparent one without a frame
+ * shows what lies beneath, and a later video of the screen paints over an earlier one. Each test steps the stand-in's
+ * clock one animation frame at a time and records what the screen shows. The checks' browser is 158 since
+ * move-supply-to-latest-stable, whose sample build passed the player check in it on the cover alone, which plays no
+ * video; the stand-in's videos rest on 152. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
