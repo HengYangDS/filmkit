@@ -353,6 +353,16 @@ As it loads the declaration, the engine SHALL read each edition's script, cast a
 - **WHEN** `[picture.wrapping]` declares `lead_words` as a list
 - **THEN** the loader refuses it, naming `picture.wrapping` and `lead_words` as a list, and says to key the words by the code of the language they lead in; the same key keyed by code loads
 
+#### Scenario: The withdrawn row flag
+
+- **WHEN** a film declares `gate_row_gaps = true` in `[picture]`
+- **THEN** the loader refuses it, naming `picture` and `gate_row_gaps`, and says to declare the row floor as `row` in `[picture.spacing]`, which `gate_row_gaps` applied at 1.5
+
+#### Scenario: The withdrawn row flag set false
+
+- **WHEN** a film declares `gate_row_gaps = false` in `[picture]`
+- **THEN** the loader refuses it, naming `picture` and `gate_row_gaps`, and says to remove it, since no row gap is refused where `[picture.spacing]` declares no `row`
+
 ### Requirement: The loader names each misplaced, missing or retired file
 
 The loader SHALL refuse each edition's file at an old place, with its destination and not as missing; each reference recording missing at its place; each file this release removes; an edition without its own pronunciation and a declaration without `[pronunciation]`; and each source it cannot read.
@@ -568,14 +578,9 @@ The engine SHALL offer a film's tests the module `filmkit.api` and one Node entr
 - **WHEN** the engine's tests of the sample open a composition
 - **THEN** they import the entry and no other module of the picture
 
-### Requirement: A film declares what its task lines passed
+### Requirement: A film declares the editions whose uncaptioned picture has its own stage
 
-A film SHALL declare in `[picture]` whether its geometry check gates names that stand too close on a row (`gate_row_gaps`, false where it states none) and the editions whose uncaptioned picture is rendered from its own stage (`native_uncaptioned`, none where it states none). The loader SHALL refuse an edition there that the film does not declare.
-
-#### Scenario: Row gaps gated
-
-- **WHEN** a film declares `gate_row_gaps = true`
-- **THEN** the geometry check of each edition gates the row gaps
+A film SHALL declare in `[picture]` the editions whose uncaptioned picture is rendered from its own stage (`native_uncaptioned`, none where it states none). The loader SHALL refuse an edition there that the film does not declare.
 
 #### Scenario: A native uncaptioned picture
 
