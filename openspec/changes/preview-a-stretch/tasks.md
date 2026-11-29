@@ -37,7 +37,7 @@ Shown by `tests/graph/test_preview.py`.
 
 ## 6. The words
 
-- [ ] 6.1 Add the verb to `graph/cli.py`'s usage and to `docs/verbs.md`'s table, and the release's entry under `Unreleased` in `CHANGELOG.md`, under `Added`: the verb, its stretch, its judgement, what it prints and its refusals, and the fused film's measure of decision 8 cited or named as not yet taken (design decisions 7 and 8). Done when the Markdown format check and ETHOS's pre-commit hook pass on both pages, and `docs/verbs.md`'s table holds the eleven verbs the film-engine requirement names.
+- [x] 6.1 Add the verb to `graph/cli.py`'s usage and to `docs/verbs.md`'s table, and the release's entry under `Unreleased` in `CHANGELOG.md`, under `Added`: the verb, its stretch, its judgement, what it prints and its refusals, and the fused film's measure of decision 8 cited or named as not yet taken (design decisions 7 and 8). Done when the Markdown format check and ETHOS's pre-commit hook pass on both pages, and `docs/verbs.md`'s table holds the eleven verbs the film-engine requirement names.
 
 ## 7. Acceptance
 

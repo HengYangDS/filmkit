@@ -1,5 +1,5 @@
 """The `filmkit` console command: a film's build by its verbs (design decision 10 of
-record-every-run, 17 of build-a-film-by-its-verbs).
+record-every-run, 17 of build-a-film-by-its-verbs, 1 and 7 of preview-a-stretch).
 
 Usage: filmkit supply
        filmkit check [--read-only]
@@ -7,6 +7,7 @@ Usage: filmkit supply
        filmkit narrate [--edition CODE|all] [--rounds N] [--takes N]
        filmkit plan [TARGET...] [--json]
        filmkit build [TARGET...]
+       filmkit preview CODE [--chapter N | --span S-E] [--audit-only]
        filmkit verify [--technical-only] [--release]
        filmkit review prepare|record|set-aside ...
        filmkit deliver [--to DIR] [--dry-run]
@@ -34,6 +35,13 @@ does:
   the host lacks (`filmkit.graph.build.missing_tools`); it writes nothing.
 - `build` makes the targets fresh, `all` where none is named (`filmkit.graph.build`): it prints
   each node it ran and those it held, and each refusal on standard error.
+- `preview` stages a stretch of an edition at 1920 x 1080, the whole seconds that contain a
+  chapter, a span of whole seconds or the whole edition, judges its frames as the picture gate
+  does, draws it at 60 fps with its sound and scans it for still runs, below
+  `build/runtime/work/preview/` (`filmkit.picture.preview`); with `--audit-only` it stages and
+  judges alone. It is refused while the plan holds what it reads, names before a draw each of
+  FFmpeg and ffprobe that the host lacks, and exits 1 where a gated finding or a still run at the
+  limit stands.
 - `verify` hashes every file a run record states and exits 1 where it refuses
   (`filmkit.graph.verify`); only once the records pass, `--technical-only` runs the verifier's
   technical checks of each edition's delivered films, which decode them
