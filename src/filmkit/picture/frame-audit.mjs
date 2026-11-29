@@ -25,6 +25,7 @@ import { openComposition, readTextMetrics, readTimeline } from "./headless-compo
 import { analysis } from "./rules/frame.mjs";
 import { inkLevel, readingLoad } from "./rules/ink.mjs";
 import { faintLabels, listTracker, nameRules } from "./rules/names.mjs";
+import { sampledRuns } from "./rules/runs.mjs";
 
 const USAGE =
   "Usage: node frame-audit.mjs <timeline.json> [step-seconds] [--from s] [--to s] [--at s]";
@@ -72,12 +73,14 @@ const INK = 0.04,
  * frame may fall below 30 levels (steady scenes reach 150-225). */
 const LEVEL = 30;
 
-/* A measure holds runs of frames per key: the frame at t extends the last run, or starts one after a gap. */
+/* A measure holds runs of frames per key: the frame at t extends the last run, or starts one after a gap of even one
+ * sample (rules/runs.mjs). */
+const sampled = sampledRuns(step);
 function extendRun(runs, key, t) {
   const list = runs.get(key) ?? [];
   const last = list.at(-1);
-  if (last && Math.abs(last[1] - t) < step * 1.5) last[1] = +(t + step).toFixed(2);
-  else list.push([+t.toFixed(2), +(t + step).toFixed(2)]);
+  if (sampled.follows(last, t)) sampled.extend(last, t);
+  else list.push(sampled.open(t));
   runs.set(key, list);
 }
 

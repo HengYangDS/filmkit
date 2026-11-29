@@ -12,6 +12,7 @@ import {
 } from "../rules/balance.mjs";
 import { DECLARED_FRAME_ROLE } from "../headless-composition.mjs";
 import { fillShare, litAtFullSize, litLevel, strokeShare } from "../rules/ink.mjs";
+import { sampledRuns } from "../rules/runs.mjs";
 import { containerFill, FRAME, seatMarks } from "../seat-marks.mjs";
 import { emptyBox, growBox, HEAD, inHead, pointsOf, spanOf, VISIBLE } from "./marks.mjs";
 
@@ -19,7 +20,8 @@ import { emptyBox, growBox, HEAD, inHead, pointsOf, spanOf, VISIBLE } from "./ma
 const BAND = [108, 950];
 
 export function compositionMeasures({ film, step, thoughts }) {
-  const isLit = litLevel(film.palette);
+  const isLit = litLevel(film.palette),
+    sampled = sampledRuns(step);
   const marks = [],
     extents = {},
     drawn = {};
@@ -60,7 +62,7 @@ export function compositionMeasures({ film, step, thoughts }) {
   }
   /* Containers: a group's frame or bracket whose contents fill less than half of it while it stands through more than a
    * second of speech fills in like a form; a container grows with its members instead. Runs are kept per container, by its kind
-   * and its box to 4 px, and end when it leaves, fills or the speech pauses. */
+   * and its box to 4 px, and end when it leaves, fills, the speech pauses or a sample is missing (rules/runs.mjs). */
   const UNDERFILLED = 0.5,
     FORM_SECONDS = 1;
   /* A container that holds a group: any bracket, or a frame of at least 60,000 px², about 300 by 200; smaller frames are
@@ -73,7 +75,7 @@ export function compositionMeasures({ film, step, thoughts }) {
   function closeContainer(key) {
     const run = containerRuns.get(key);
     containerRuns.delete(key);
-    if (run && run.frames * step > FORM_SECONDS) underfilled.push(run);
+    if (run && sampled.exceeds(run, FORM_SECONDS)) underfilled.push(run);
   }
   function containers(f) {
     const seen = new Set();
@@ -83,16 +85,12 @@ export function compositionMeasures({ film, step, thoughts }) {
           key = `${row.kind}:${box}`;
         if (row.fill >= UNDERFILLED || !holdsGroup(row) || seen.has(key)) continue;
         seen.add(key);
-        const run = containerRuns.get(key) ?? {
-          scene: f.speaking.id,
-          kind: row.kind,
-          box,
-          start: f.t,
-          frames: 0,
-          least: 1,
-        };
-        run.frames++;
-        run.end = f.t + step;
+        let run = containerRuns.get(key);
+        if (sampled.follows(run, f.t)) sampled.extend(run, f.t);
+        else {
+          if (run) closeContainer(key);
+          run = sampled.open(f.t, { scene: f.speaking.id, kind: row.kind, box, least: 1 });
+        }
         run.least = Math.min(run.least, row.fill);
         containerRuns.set(key, run);
       }
@@ -276,21 +274,17 @@ export function compositionMeasures({ film, step, thoughts }) {
     }
     const cover = box[2] > box[0] ? bandCover(box) : 0;
     if (f.speaking && cover < SPARSE_COVER) {
-      if (
-        sparseRun &&
-        Math.abs(sparseRun.end - f.t) < step * 1.5 &&
-        sparseRun.scene === f.speaking.id
-      ) {
-        sparseRun.end = f.t + step;
+      if (sampled.follows(sparseRun, f.t) && sparseRun.scene === f.speaking.id) {
+        sampled.extend(sparseRun, f.t);
         sparseRun.least = Math.min(sparseRun.least, cover);
       } else {
         closeSparse();
-        sparseRun = { scene: f.speaking.id, start: f.t, end: f.t + step, least: cover };
+        sparseRun = sampled.open(f.t, { scene: f.speaking.id, least: cover });
       }
     } else closeSparse();
   }
   function closeSparse() {
-    if (sparseRun && sparseRun.end - sparseRun.start >= SPARSE_SECONDS) sparseRuns.push(sparseRun);
+    if (sparseRun && sampled.lasts(sparseRun, SPARSE_SECONDS)) sparseRuns.push(sparseRun);
     sparseRun = null;
   }
   /* The marks and labels the frame's scene paints above 15% opacity, each with its scene and the points it covers. */

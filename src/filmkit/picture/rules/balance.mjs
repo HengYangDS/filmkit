@@ -1,3 +1,5 @@
+import { sampledRuns } from "./runs.mjs";
+
 /** The content centre, from which the reviewers and the fused film's rule 3 measure a picture's balance: x 960, the
  * frame's middle, and y 510, the middle of the content band from 120 to 900 px. The offsets, the reviewers' runs, the
  * mass and the vertical runs read it here; a thought's union box keeps its own centre (frame-audit/report.mjs). */
@@ -29,24 +31,26 @@ export const RUN_SECONDS = 2,
 
 /** Joins frames sampled every `step` seconds into off-centre and thin runs. `frame(t, scene, box)` takes the speaking
  * scene's id, or null between voices, and the frame's lit box in the band, or null when nothing is lit; a frame
- * without speech or of another scene ends a run. `finish()` returns the runs, each with its scene, start, end and worst
+ * without speech or of another scene and a gap in the samples each end a run. `finish()` returns the runs, each with its scene, start, end and worst
  * value: the largest offset of an off-centre run, the least cover of a thin one. */
 export function balanceRuns(step) {
   const runs = { off: [], thin: [] },
-    open = { off: null, thin: null };
+    open = { off: null, thin: null },
+    sampled = sampledRuns(step);
   const close = (kind) => {
     const run = open[kind];
-    if (run && run.end - run.start >= RUN_SECONDS - 1e-9) runs[kind].push(run);
+    if (run && sampled.lasts(run, RUN_SECONDS))
+      runs[kind].push({ scene: run.scene, start: run.start, end: run.end, worst: run.worst });
     open[kind] = null;
   };
   const extend = (kind, t, scene, value, worse) => {
     const run = open[kind];
-    if (run && run.scene === scene && Math.abs(run.end - t) < step * 1.5) {
-      run.end = t + step;
+    if (sampled.follows(run, t) && run.scene === scene) {
+      sampled.extend(run, t);
       run.worst = worse(run.worst, value);
     } else {
       close(kind);
-      open[kind] = { scene, start: t, end: t + step, worst: value };
+      open[kind] = sampled.open(t, { scene, worst: value });
     }
   };
   return {
@@ -105,18 +109,18 @@ export function reviewedRuns(step) {
       settled: REVIEWED_SETTLED.seconds,
       far: REVIEWED_FAR.seconds,
     },
-    { steady: STEADY, glide: GLIDE } = REVIEWED_SETTLED;
+    { steady: STEADY, glide: GLIDE } = REVIEWED_SETTLED,
+    sampled = sampledRuns(step);
   // Close the open run of a kind into its list when it lasted long enough, and say whether it did.
   const close = (kind, into = kind) => {
     const run = open[kind],
-      kept = Boolean(run) && run.end - run.start >= least[kind] - 1e-9;
+      kept = Boolean(run) && sampled.lasts(run, least[kind]);
     if (kept)
       runs[into].push({ scene: run.scene, start: run.start, end: run.end, worst: run.worst });
     open[kind] = null;
     return kept;
   };
-  const follows = (run, t, scene) =>
-    run && run.scene === scene && Math.abs(run.end - t) < step * 1.5;
+  const follows = (run, t, scene) => sampled.follows(run, t) && run.scene === scene;
   const steady = (run, box) =>
     Math.abs(box[0] - run.left) <= STEADY && Math.abs(box[2] - run.right) <= STEADY;
   // The next frame's box grew from the still run's: it holds it and reaches further.
@@ -128,14 +132,16 @@ export function reviewedRuns(step) {
     box[2] - box[0] > run.right - run.left + STEADY;
   // The next frame replaced the still run's picture: a stage cut of its scene, or another scene's lit picture.
   const replaced = (run, t, scene, box, cut) =>
-    Math.abs(run.end - t) < step * 1.5 && box !== null && (cut || run.scene !== scene);
+    sampled.follows(run, t) && box !== null && (cut || run.scene !== scene);
   // The frames more than 50 px off since the last stage cut, gap, change of scene or reported still run, each with its
-  // time, scene and offset: the glide a still run may settle from.
+  // time, the end of its sample, its scene and offset: the glide a still run may settle from.
   let trail = [];
-  // Where the glide that settles into a still run opening at t, dx px off, began: the first of the frames of the trail
-  // just before it on its side, each moving toward dx at GLIDE px/s or more, all one way.
+  // Where the glide that settles into a still run opening at t, dx px off, began, and the samples from there to t: the
+  // first of the frames of the trail just before it on its side, each moving toward dx at GLIDE px/s or more, all one
+  // way. The trail's frames are consecutive samples.
   const glideStart = (t, dx) => {
     let start = t,
+      samples = 1,
       way = 0;
     for (let k = trail.length - 1; k >= 0; k--) {
       const f = trail[k],
@@ -145,8 +151,9 @@ export function reviewedRuns(step) {
       if ((way && toward !== way) || Math.abs(next - f.dx) < GLIDE * step) break;
       way = toward;
       start = f.t;
+      samples++;
     }
-    return start;
+    return { start, samples };
   };
   return {
     frame(t, scene, box, cut = false) {
@@ -156,29 +163,29 @@ export function reviewedRuns(step) {
       if (box && Math.abs(dx) > REVIEWED_BUILD.px) {
         const run = open.builds;
         if (follows(run, t, scene)) {
-          run.end = t + step;
+          sampled.extend(run, t);
           if (Math.abs(dx) > Math.abs(run.worst)) run.worst = dx;
         } else {
           close("builds");
-          open.builds = { scene, start: t, end: t + step, worst: dx };
+          open.builds = sampled.open(t, { scene, worst: dx });
         }
       } else close("builds");
       if (box && Math.abs(dx) > REVIEWED_FAR.px) {
         const run = open.far;
         if (follows(run, t, scene) && Math.sign(run.worst) === Math.sign(dx)) {
-          run.end = t + step;
+          sampled.extend(run, t);
           if (Math.abs(dx) > Math.abs(run.worst)) run.worst = dx;
         } else {
           close("far");
-          open.far = { scene, start: t, end: t + step, worst: dx };
+          open.far = sampled.open(t, { scene, worst: dx });
         }
       } else close("far");
       // A stage cut, a frame not far off, a gap in the samples or another scene ends the trail.
-      const joined = last?.scene === scene && Math.abs(last.t + step - t) < step * 1.5;
+      const joined = last?.scene === scene && sampled.follows(last, t);
       if (cut || !far || !joined) trail = [];
       const run = open.settled;
       if (!cut && far && follows(run, t, scene) && steady(run, box)) {
-        run.end = t + step;
+        sampled.extend(run, t);
         if (Math.abs(dx) > Math.abs(run.worst)) run.worst = dx;
       } else {
         const into =
@@ -189,11 +196,15 @@ export function reviewedRuns(step) {
               : "settled";
         if (close("settled", into)) trail = [];
         if (far) {
-          const start = glideStart(t, dx);
-          open.settled = { scene, start, end: t + step, worst: dx, left: box[0], right: box[2] };
+          const { start, samples } = glideStart(t, dx);
+          open.settled = {
+            ...sampled.open(t, { scene, worst: dx, left: box[0], right: box[2] }),
+            start,
+            samples,
+          };
         }
       }
-      if (far) trail.push({ t, scene, dx });
+      if (far) trail.push({ t, end: t + step, scene, dx });
     },
     finish() {
       close("builds");
@@ -214,15 +225,6 @@ export function reviewedRuns(step) {
  * 713 s the audit stays inside the frame audit's time (design decision 1). */
 export const MASS = { ...REVIEWED_BUILD, cells: 40, step: 0.25 };
 
-/* Whether a run of `samples` samples lasts `limit` seconds: it holds as many as the limit makes at this step, to the
- * nearest whole sample. They are counted, not timed from the first to the last, because the frame audit's step of
- * 0.0333333 s makes 60 samples 1.999998 s, short of the 2 s that they span. */
-const lasts = (run, limit, step) => run.samples >= Math.round(limit / step);
-/* Whether the frame at t is the sample right after the run's last, of the same scene: a gap of even one sample ends
- * the run. */
-const continues = (run, t, scene, step) =>
-  run !== null && run.scene === scene && Math.abs(run.end - t) < step / 2;
-
 /** Joins frames sampled every `step` seconds into runs of the mass off x 960. `frame(t, scene, centre)` takes the
  * scene drawn in the frame, its ids joined by "+" when it draws several, or null when it draws none, and the frame's
  * mass centre, or null when it has none; a frame of another scene, one without a mass and a gap in the samples each end
@@ -235,10 +237,11 @@ export function massRuns(step) {
     if (!(step > 0) || Math.abs(steps - Math.round(steps)) > 1e-9)
       throw RangeError(`A step of ${step} s divides ${limit} s into no whole number of steps`);
   }
-  const runs = [];
+  const runs = [],
+    sampled = sampledRuns(step);
   let open = null;
   const close = () => {
-    if (open && lasts(open, MASS.seconds, step))
+    if (open && sampled.lasts(open, MASS.seconds))
       runs.push({ scene: open.scene, start: open.start, end: open.end, worst: open.worst });
     open = null;
   };
@@ -246,13 +249,12 @@ export function massRuns(step) {
     frame(t, scene, centre) {
       const dx = centre ? centre[0] - CONTENT_CENTRE[0] : 0;
       if (!scene || !centre || Math.abs(dx) <= MASS.px) return close();
-      if (continues(open, t, scene, step)) {
-        open.end = t + step;
-        open.samples++;
+      if (sampled.follows(open, t) && open.scene === scene) {
+        sampled.extend(open, t);
         if (Math.abs(dx) > Math.abs(open.worst)) open.worst = dx;
       } else {
         close();
-        open = { scene, start: t, end: t + step, worst: dx, samples: 1 };
+        open = sampled.open(t, { scene, worst: dx });
       }
     },
     finish() {
@@ -271,10 +273,11 @@ export function massRuns(step) {
  * its scene, start, end and largest signed offset in px, positive below the centre. */
 export function verticalRuns(step) {
   const { px: PX, seconds: SECONDS, steady: STEADY } = REVIEWED_SETTLED,
-    runs = [];
+    runs = [],
+    sampled = sampledRuns(step);
   let open = null;
   const close = () => {
-    if (open && lasts(open, SECONDS, step))
+    if (open && sampled.lasts(open, SECONDS))
       runs.push({ scene: open.scene, start: open.start, end: open.end, worst: open.worst });
     open = null;
   };
@@ -283,13 +286,12 @@ export function verticalRuns(step) {
     frame(t, scene, box, cut = false) {
       const dy = box ? (box[1] + box[3]) / 2 - CONTENT_CENTRE[1] : 0;
       if (!scene || !box || Math.abs(dy) <= PX) return close();
-      if (!cut && continues(open, t, scene, step) && still(open, box)) {
-        open.end = t + step;
-        open.samples++;
+      if (!cut && sampled.follows(open, t) && open.scene === scene && still(open, box)) {
+        sampled.extend(open, t);
         if (Math.abs(dy) > Math.abs(open.worst)) open.worst = dy;
       } else {
         close();
-        open = { scene, start: t, end: t + step, worst: dy, samples: 1, box: box.slice() };
+        open = sampled.open(t, { scene, worst: dy, box: box.slice() });
       }
     },
     finish() {

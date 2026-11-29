@@ -8,6 +8,7 @@
  * rests on exact anchors, sizes and baselines and on the widths the canvas stand-in measures, which are the film's own
  * when the audit is given its faces; a text's height keeps the estimate. breaks.mjs reads each frame's layout records
  * into wrapped labels and judges each one's lines once, when it first stands at rest. */
+import { sampledRuns } from "../../rules/runs.mjs";
 import { mixedCase } from "./case.mjs";
 import { frameLayout } from "./layout.mjs";
 import {
@@ -61,12 +62,12 @@ export const TEXT_LAYOUT = [
  * each measure, its runs of 1 s or more, each with its scene, start, end, texts and the offsets of its worst frame. */
 export function textLayout(step) {
   const open = new Map(),
-    runs = Object.fromEntries(TEXT_LAYOUT.map((kind) => [kind, []]));
+    runs = Object.fromEntries(TEXT_LAYOUT.map((kind) => [kind, []])),
+    sampled = sampledRuns(step);
   const close = (id) => {
     const run = open.get(id);
     open.delete(id);
-    // Within half a step: the gate's step, a thirtieth of a second to seven places, makes 30 frames 0.999999 s.
-    if (run.end - run.start >= RUN_SECONDS - step / 2) runs[run.kind].push(run);
+    if (sampled.lasts(run, RUN_SECONDS)) runs[run.kind].push(run);
   };
   return {
     frame(f) {
@@ -80,14 +81,14 @@ export function textLayout(step) {
           continue;
         }
         seen.add(id);
-        if (run && Math.abs(run.end - f.t) < step / 2) {
-          run.end = f.t + step;
+        if (sampled.follows(run, f.t)) {
+          sampled.extend(run, f.t);
           if (v.severity > run.severity)
             Object.assign(run, { severity: v.severity, detail: v.detail });
           continue;
         }
         if (run) close(id);
-        open.set(id, { ...v, start: f.t, end: f.t + step });
+        open.set(id, sampled.open(f.t, v));
       }
       for (const id of [...open.keys()]) if (!seen.has(id)) close(id);
     },

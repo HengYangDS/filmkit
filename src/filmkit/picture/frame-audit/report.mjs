@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 
 import { BALANCE_LIMITS, COVER_LIMITS } from "../rules/balance.mjs";
+import { sampledRuns } from "../rules/runs.mjs";
 
 /* A chapter's first word needs 90 levels. */
 const FIRST_WORD = 90;
@@ -81,6 +82,19 @@ export function frameReport({
   wrappedLabels,
   wholeTurns,
 }) {
+  // The frame audit's own runs per key, each as its span to the hundredth: those longer than `seconds`, or every one.
+  const sampled = sampledRuns(step),
+    spans = (runs, seconds = 0) =>
+      Object.fromEntries(
+        [...runs]
+          .map(([id, list]) => [
+            id,
+            list
+              .filter((run) => !seconds || sampled.exceeds(run, seconds))
+              .map((run) => [+run.start.toFixed(2), +run.end.toFixed(2)]),
+          ])
+          .filter(([, list]) => list.length),
+      );
   const listsLeft = Object.groupBy(lists.findings(), (v) =>
     v.kind === "list_leaving_early" ? "early" : "dimmed",
   );
@@ -90,33 +104,21 @@ export function frameReport({
     overlaps: [...overlaps].map(([pair, t]) => ({ pair, t })),
     outside_safe_area: [...outside].map(([text, v]) => ({ text, ...v })),
     graphic_collisions: [...collisions].map(([pair, v]) => ({ pair, ...v })),
-    empty_during_speech: Object.fromEntries(
-      [...empty]
-        .map(([id, runs]) => [id, runs.filter(([a, b]) => b - a > 0.5)])
-        .filter(([, runs]) => runs.length),
-    ),
+    empty_during_speech: spans(empty, 0.5),
     /* Near-empty frames longer than 0.15 s around a cut within a chapter, keyed by the incoming scene. */
-    blank_between_scenes: Object.fromEntries(
-      [...blank]
-        .map(([id, runs]) => [id, runs.filter(([a, b]) => b - a > 0.15)])
-        .filter(([, runs]) => runs.length),
-    ),
+    blank_between_scenes: spans(blank, 0.15),
     /* Every frame of bare ground (no scene paint above 4%) within the voiced film, keyed by the speaking or incoming scene;
      * the real-browser gate refuses even one. */
-    bare_frames: Object.fromEntries([...bare].filter(([, runs]) => runs.length)),
+    bare_frames: spans(bare),
     /* Every voiced frame, or frame in a pause within a chapter, whose brightest scene mark rises less than 30 levels
      * above the ground, keyed by the speaking or incoming scene. */
-    dim_frames: Object.fromEntries([...dim].filter(([, runs]) => runs.length)),
+    dim_frames: spans(dim),
     /* Chapter openers whose first scene shows less than 90 levels on the first word. */
     faint_first_words: Object.fromEntries(
       Object.entries(firstWords).filter(([, v]) => v < FIRST_WORD),
     ),
     /* Voiced runs longer than 0.1 s with fewer than three firm marks from all scenes, keyed by the speaking scene. */
-    thin_during_speech: Object.fromEntries(
-      [...thin]
-        .map(([id, runs]) => [id, runs.filter(([a, b]) => b - a > 0.1)])
-        .filter(([, runs]) => runs.length),
-    ),
+    thin_during_speech: spans(thin, 0.1),
     shapes_outside_action_safe: [...shapesOutside].map(([key, v]) => ({ key, ...v })),
     /* Voiced frames with more than twelve names of at least 3:1 contrast, a wrapped or growing name counted once; none
      * may exceed it. DENSITY_ALL=1 lists every scene's peak. */

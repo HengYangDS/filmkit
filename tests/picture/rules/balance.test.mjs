@@ -379,3 +379,70 @@ test("a run more than 400 px off on one side for half a second or more is a far 
   );
   assert.deepEqual(scenes.far, []);
 });
+
+/* Frames at the gate's step, 0.0333333 s, its times added up as the frame audit adds them, for `count` frames: each
+ * with the scene `scene(k)` and the lit box `boxAt(k)` of the k-th frame, a frame whose box is undefined not drawn. */
+const GATE_STEP = 0.0333333;
+function gateSampled(runs, count, scene, boxAt) {
+  let t = 0;
+  for (let k = 0; k < count; k++, t += GATE_STEP)
+    if (boxAt(k) !== undefined) runs.frame(t, scene(k), boxAt(k));
+  return runs.finish();
+}
+
+test("a still state of exactly 60 frames at the gate's step lasts the reviewers' 2 s", () => {
+  // 60 steps add up to 1.999998 s; the run holds the 60 samples that 2 s makes, so it is settled.
+  const still = gateSampled(
+    reviewedRuns(GATE_STEP),
+    90,
+    () => "11",
+    (k) => (k < 60 ? offBy(60) : offBy(0)),
+  );
+  assert.deepEqual(
+    still.settled.map((v) => [v.scene, near(v.start, 0), v.worst]),
+    [["11", true, 60]],
+  );
+  const shorter = gateSampled(
+    reviewedRuns(GATE_STEP),
+    90,
+    () => "11",
+    (k) => (k < 59 ? offBy(60) : offBy(0)),
+  );
+  assert.deepEqual(shorter.settled, []);
+});
+
+test("a sample the audit could not draw splits a far run into two, each judged by its own length", () => {
+  // 500 px left for 12 samples, one sample missing, 12 samples more: two runs of 0.4 s, no far run.
+  const split = gateSampled(
+    reviewedRuns(GATE_STEP),
+    40,
+    () => "27",
+    (k) => (k === 12 ? undefined : k < 25 ? offBy(-500, 200) : offBy(0)),
+  );
+  assert.deepEqual(split.far, []);
+  // Drawn whole, the same 25 samples are one far run.
+  const whole = gateSampled(
+    reviewedRuns(GATE_STEP),
+    40,
+    () => "27",
+    (k) => (k < 25 ? offBy(-500, 200) : offBy(0)),
+  );
+  assert.equal(whole.far.length, 1);
+});
+
+test("balance through speech of exactly 60 frames at the gate's step is a run", () => {
+  const off = gateSampled(
+    balanceRuns(GATE_STEP),
+    90,
+    () => "04",
+    (k) => (k < 60 ? HIGH : CENTRED),
+  );
+  assert.equal(off.off.length, 1);
+  const shorter = gateSampled(
+    balanceRuns(GATE_STEP),
+    90,
+    () => "04",
+    (k) => (k < 59 ? HIGH : CENTRED),
+  );
+  assert.deepEqual(shorter.off, []);
+});
