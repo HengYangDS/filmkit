@@ -71,7 +71,7 @@ carry need the host's FFmpeg or its Metal device, and run in the landing check, 
 
 ## 4. Acceptance
 
-- [ ] 4.1 **Heavy.** On a copy of the sample whose narration this lane's engine made: a copy narrated under 0.39.0
+- [x] 4.1 **Heavy.** On a copy of the sample whose narration this lane's engine made: a copy narrated under 0.39.0
       or later, or one on which `filmkit narrate --edition all` runs first, GPU work that reuses every take and
       transcribes each segment once more (0.39.0's supply move, `CHANGELOG.md`), as the child of a host ticket of its
       own. On that copy, read from `filmkit plan all`, run outside any ticket at nice 10 or more, what
@@ -87,17 +87,21 @@ carry need the host's FFmpeg or its Metal device, and run in the landing check, 
       not so measured enters alone (host rule 7). Done when
       both editions' sound gate records and measurements give every thought a value with `below_floor` null and an
       empty `thoughts_below_floor`, each segment keeps its verdict, and the readings are kept in the Change's
-      evidence. Narration's take record is accepted by task 2.2.
+      evidence. Narration's take record is accepted by task 2.2. On a copy of the sample at `48adabc`, both
+      editions give every thought a value with `below_floor` null and an empty `thoughts_below_floor`, and each
+      segment keeps `false`; after the review's answers, both records and the measurement are byte-identical
+      at `cfdb4fc` (`acceptance.md`).
 - [x] 4.2 One independent review of the whole Change by a reader that has not seen it; its findings answered in the
       code or the design. Done when the review's verdict and each finding's answer are recorded in
       `build/evidence/judge-a-thought-only-by-a-declared-line/`. It passed with findings, 3 material and 7 minor, none
       blocking; each finding's answer and the step that carries it stand in `acceptance.md`.
-- [ ] 4.3 **Heavy.** The landing check on the Change's head, in a host ticket of its own (design decision 2): once
+- [x] 4.3 **Heavy.** The landing check on the Change's head, in a host ticket of its own (design decision 2): once
       `one-proof-per-head`'s last code commit stands beneath that head, the behaviour gates under
       `mise exec --locked --`, with `/opt/homebrew/bin` on `PATH` behind the lock's tools,
       `ethos prove --host --execute --gate native-static --gate native-behavior --gate node-behavior --change judge-a-thought-only-by-a-declared-line --expect-head <head> --json`;
       before it, `mise run check`. Done when the three gates pass, or `mise run check` passes, on the head, and the
-      result stands in the Change's evidence.
+      result stands in the Change's evidence. The three gates pass at `7023fb1`, beneath which stand this
+      Change's last commit and `one-proof-per-head`'s last code commit `b4a59bf` (`acceptance.md`).
 - [x] 4.4 Read, writing nothing there, each released film's current sound gate records and its latest review's
       measurements below its `dev` head's ignored `build/evidence/`: the ETHOS film's, the essentials film's and
       ddwg-film's. List the thoughts each marks under the floor, state whether a gate verdict depended on them, and
