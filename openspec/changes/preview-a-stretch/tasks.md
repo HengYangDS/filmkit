@@ -49,4 +49,4 @@ Shown by `tests/graph/test_preview.py`.
   - 3: `tests/graph/test_preview.py` holds an edit while previewing, a span that ends at the runtime, the whole edition audited alone and a rerun that removes what an earlier run left; finding 1's scenario is answer 1's test.
   - 4: the printed ratio counts the preview's own process with its children, host rule 3's first measure, with a test; design decision 6 holds a preview with its draw heavy whatever its ratio, and decision 4 states the sample's reading: the audit step light at 1.01 and 1.07 cores, a preview with its draw heavy.
   - 5: the design's sources name their files by SHA-256 in the engine maintainer's local evidence or by their place in each preview copy, and the proposal says in its own words what the hand preview's log kept apart.
-- [ ] 7.3 The repository's full check on the landed head, through the release's ticket. Done when it passes.
+- [x] 7.3 The repository's full check on the landed head, through the release's ticket. Done when it passes. Verified by the release's whole check of `7690019` under its ticket, the host's FFmpeg present (check-full passed head 7690019 14:17:58).
