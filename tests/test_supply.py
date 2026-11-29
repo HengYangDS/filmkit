@@ -2,8 +2,10 @@
 installs and checks."""
 
 import json
+import os
 import socket
 import subprocess
+from pathlib import Path
 
 import pronounced
 import pytest
@@ -257,72 +259,108 @@ def test_what_the_supply_cannot_fetch_is_refused_in_one_line(root, stand_in, cas
     assert not (folder / sources.receipt_path(commit)).exists()
 
 
+def planted(tmp_path, monkeypatch, config: str) -> None:
+    """The test's own Git configuration, as the host's global one, which the supply reads not."""
+    (tmp_path / "gitconfig").write_text(config)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+def marking(tmp_path, name: str) -> tuple[Path, Path]:
+    """A program that writes a marker when it runs, and the marker."""
+    program, marker = tmp_path / f"{name}.sh", tmp_path / f"{name}.called"
+    program.write_text(f'#!/bin/sh\necho called >> "{marker}"\nexit 1\n')
+    program.chmod(0o755)
+    return program, marker
+
+
 def test_a_repository_that_asks_for_a_credential_is_refused_and_asks_nothing(
     root, stand_in, tmp_path, monkeypatch
 ):
-    # The test's own Git configuration names a credential helper for every address and one for
-    # the stand-in's address, its port included, as Git matches it; an askpass program; and a
-    # header for every address that carries a credential. Each program writes a marker; the
-    # supply runs none, and no request carries a credential.
+    # The host's Git configuration, here the test's own, names a credential helper for every
+    # address and one for the stand-in's, its port included, as Git matches it, an askpass
+    # program, and a header for every address and one for the stand-in's; the environment holds
+    # a header of Git's own configuration too, and the home folder a credential file. The supply
+    # runs no program and no request carries a credential.
     folder, _calls, _ = root
-    markers = {name: tmp_path / f"{name}.called" for name in ("helper", "scoped", "askpass")}
-    writer, askpass = tmp_path / "mark.sh", tmp_path / "askpass.sh"
-    writer.write_text('#!/bin/sh\necho called >> "$1"\n')
-    askpass.write_text(f'#!/bin/sh\necho called >> "{markers["askpass"]}"\n')
-    for program in (writer, askpass):
-        program.chmod(0o755)
-    config = tmp_path / "gitconfig"
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    programs = {name: marking(tmp_path, name) for name in ("helper", "scoped", "askpass")}
+    header = "Authorization: Basic c3RhbmQtaW46aW4="
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    for name, value in {"COUNT": "1", "KEY_0": "http.extraHeader", "VALUE_0": header}.items():
+        monkeypatch.setenv(f"GIT_CONFIG_{name}", value)
     with sourced.refusing() as (address, carried):
         scope = address.removesuffix("/source.git")
-        config.write_text(
-            f'[credential]\n\thelper = "!{writer} {markers["helper"]}"\n'
-            f'[credential "{scope}"]\n\thelper = "!{writer} {markers["scoped"]}"\n'
-            f"[core]\n\taskPass = {askpass}\n"
-            "[http]\n\textraHeader = Authorization: Basic c3RhbmQtaW46aW4=\n"
+        planted(
+            tmp_path,
+            monkeypatch,
+            f'[credential]\n\thelper = "!{programs["helper"][0]}"\n'
+            f'[credential "{scope}"]\n\thelper = "!{programs["scoped"][0]}"\n'
+            f"[core]\n\taskPass = {programs['askpass'][0]}\n"
+            f"[http]\n\textraHeader = {header}\n"
+            f'[http "{scope}"]\n\textraHeader = {header}\n',
         )
+        (home / ".netrc").write_text("machine 127.0.0.1 login stand-in password in\n")
+        (home / ".netrc").chmod(0o600)
         sourced.pin(folder, stand_in, MEMBERS, address=address)
         with pytest.raises(SystemExit) as refusal:
             cli.main(["supply", "--source-only"])
     said = str(refusal.value.code)
     assert "\n" not in said and address in said and stand_in.commit in said
     assert carried and not any(carried)
-    assert not [name for name, marker in markers.items() if marker.exists()]
+    assert not [name for name, (_, marker) in programs.items() if marker.exists()]
 
 
-def test_an_address_the_host_turns_to_another_transport_is_refused(
+def test_an_address_the_host_rewrites_is_fetched_as_the_manifest_names_it(
     root, stand_in, tmp_path, monkeypatch
 ):
-    # The test's own Git configuration turns the stand-in's address into an SSH one and names an
-    # SSH command that writes a marker; the fetch refuses the transport and runs no SSH command.
+    # The host's Git configuration, here the test's own, turns the stand-in's address into an
+    # SSH one and names an SSH command that writes a marker; the supply reads it not, and fetches
+    # from the address the manifest names.
     folder, _calls, _ = root
-    marker, ssh = tmp_path / "ssh.called", tmp_path / "ssh.sh"
-    ssh.write_text(f'#!/bin/sh\necho called >> "{marker}"\nexit 1\n')
-    ssh.chmod(0o755)
-    config = tmp_path / "gitconfig"
-    config.write_text(
+    ssh, marker = marking(tmp_path, "ssh")
+    planted(
+        tmp_path,
+        monkeypatch,
         f'[url "ssh://stand-in.invalid/source.git"]\n\tinsteadOf = {stand_in.repository}\n'
-        f"[core]\n\tsshCommand = {ssh}\n"
+        f"[core]\n\tsshCommand = {ssh}\n",
     )
-    for name in ("GIT_SSH", "GIT_SSH_COMMAND", "GIT_ALLOW_PROTOCOL"):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
-    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    cli.main(["supply", "--source-only"])
+    assert placed(folder, stand_in.commit) == {
+        path: (stand_in.folder / path).read_bytes() for path in MEMBERS
+    }
+    assert not marker.exists()
+
+
+def test_an_address_of_another_transport_is_refused_and_runs_no_program_of_it(
+    root, stand_in, tmp_path, monkeypatch
+):
+    # The manifest names an SSH address, and an `ssh` that writes a marker stands first on the
+    # path; the supply fetches over https, http or file alone.
+    folder, _calls, _ = root
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    ssh, marker = marking(tmp_path, "ssh")
+    (tools / "ssh").symlink_to(ssh)
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
+    address = "ssh://stand-in.invalid/source.git"
+    sourced.pin(folder, stand_in, MEMBERS, address=address)
     with pytest.raises(SystemExit) as refusal:
         cli.main(["supply", "--source-only"])
     said = str(refusal.value.code)
-    assert "\n" not in said and stand_in.repository in said and stand_in.commit in said
+    assert "\n" not in said and address in said and stand_in.commit in said
     assert not marker.exists()
-    assert not (folder / sources.SUPPLIED / stand_in.commit).exists()
 
 
 @pytest.mark.parametrize("fault", ["missing", "deadline"])
-def test_git_that_cannot_run_or_finish_is_refused_in_one_line(root, stand_in, monkeypatch, fault):
+def test_git_that_cannot_run_or_finish_is_refused_in_one_line(
+    root, stand_in, tmp_path, monkeypatch, fault
+):
     folder, _calls, _ = root
     if fault == "missing":
-        monkeypatch.setattr(supply, "GIT", ("filmkit-test-absent-git", *supply.GIT[1:]))
-        cause = "filmkit-test-absent-git"
+        monkeypatch.setenv("PATH", str(tmp_path / "no-tools"))
+        cause = "Git could not be run"
     else:
         run = subprocess.run
 
@@ -341,9 +379,10 @@ def test_git_that_cannot_run_or_finish_is_refused_in_one_line(root, stand_in, mo
     assert not (folder / sources.SUPPLIED / stand_in.commit).exists()
 
 
-def test_each_git_call_asks_no_credential_and_reads_no_terminal(root, stand_in, monkeypatch):
+def test_each_git_call_runs_in_the_environment_the_supply_gives_it(root, stand_in, monkeypatch):
     seen, run = [], subprocess.run
     ids = {sourced.git(stand_in.folder, "rev-parse", f"{stand_in.commit}:{p}") for p in MEMBERS}
+    monkeypatch.setenv("GIT_DIR", "/nonexistent")
 
     def recorded(command, **options):
         if command[0] == "git":
@@ -353,11 +392,19 @@ def test_each_git_call_asks_no_credential_and_reads_no_terminal(root, stand_in, 
     monkeypatch.setattr(supply.subprocess, "run", recorded)
     cli.main(["supply", "--source-only"])
     assert seen
+    alone = {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_ASKPASS": "",
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_ALLOW_PROTOCOL": "https:http:file",
+        "GIT_NO_LAZY_FETCH": "1",
+    }
     for command, options in seen:
-        assert command[:5] == ["git", "-c", "credential.helper=", "-c", "http.extraHeader="]
+        assert "-c" not in command
         env = options["env"]
-        quiet = (env["GIT_ASKPASS"], env["GIT_TERMINAL_PROMPT"], env["GIT_ALLOW_PROTOCOL"])
-        assert quiet == ("", "0", "https:http:file")
+        assert {name: value for name, value in env.items() if name.startswith("GIT_")} == alone
+        assert Path(env["HOME"]).parent == root[0] / sources.SUPPLIED
         given = options.get("input")
         if given is None:
             assert options["stdin"] == subprocess.DEVNULL

@@ -43,19 +43,24 @@ Read a film's canonical source at the commit its manifest pins, everywhere the f
 - **WHEN** the repository cannot be reached
 - **THEN** the supply exits 1 with one line that names the repository and the commit, and no prompt waits for an answer
 
-### Requirement: The supply's Git asks for no credential and uses https, http or file alone
+### Requirement: The supply's Git reads only the environment the supply gives it
 
-The supply SHALL run Git with no credential helper, askpass program or prompt and over no transport but https, http and file, whatever the host's Git configuration names, and SHALL refuse in one line a repository that asks for a credential, an address that the host's configuration turns to another transport, and a Git that cannot be run or that runs past the supply's deadline.
+The supply SHALL run Git reading none of the host's Git configuration, Git variables or credential files, with no askpass program or prompt and over no transport but https, http and file, and SHALL refuse in one line a repository that asks for a credential, an address of another transport, and a Git that cannot be run or that runs past the supply's deadline.
 
 #### Scenario: A repository that asks for a credential
 
-- **WHEN** the repository answers 401, and the host's Git configuration names a credential helper for every address, one for the repository's address, an askpass program and a header for every address that carries a credential
+- **WHEN** the repository answers 401; the host's Git configuration names a credential helper and a header for every address and for the repository's, and an askpass program; the environment carries a header of Git's configuration; and the home folder holds a credential file for the repository's host
 - **THEN** the supply exits 1 with one line that names the repository and the commit, neither helper nor the askpass program runs, and no request carries a credential
 
-#### Scenario: An address turned to another transport
+#### Scenario: An address the host's configuration rewrites
 
 - **WHEN** the host's Git configuration turns the repository's address into an SSH one
-- **THEN** the supply exits 1 with one line that names the repository and the commit, and no SSH command runs
+- **THEN** the supply fetches from the address the manifest names, and no SSH command runs
+
+#### Scenario: An address of another transport
+
+- **WHEN** the manifest names an SSH address
+- **THEN** the supply exits 1 with one line that names the repository and the commit, and no SSH program runs
 
 #### Scenario: A Git that cannot run or finish
 

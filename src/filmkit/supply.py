@@ -3,9 +3,10 @@ models the engine pins, below the tool cache.
 
 The supply is the only build step that reaches the network. It fetches first, with Git, each
 document the source manifest pins at the pinned commit and no other document: the commit's trees,
-then the members' blobs in one fetch, over https, http or file alone, with no credential helper,
-askpass program, prompt or header of the host's configuration for every address, so that a
-repository that asks for a credential ends the supply in one line (`supply_source`). It
+then the members' blobs in one fetch, in the environment the supply gives Git alone, over https,
+http or file, reading none of the host's Git configuration or credential files and asking no
+askpass program or prompt, so that a repository that asks for a credential ends the supply in one
+line (`supply_source`). It
 places them below the tool cache where `filmkit.sources` reads them, with the receipt of what it
 fetched, and keeps a source whose documents hold their receipt's bytes; `filmkit check` reads the
 source there at its pin. The locked @puppeteer/browsers installs the browser build that the
@@ -45,28 +46,36 @@ BROWSER_INSTALLER = Path(".bin/browsers")
 SNAPSHOTS = (VOICE, RECOGNIZER, ALIGNER)
 # Seconds one installer, download or Git command may take.
 DEADLINE = 3600
-# Git as the source's fetch runs it: no credential helper and no header that the host's
-# configuration adds for every address, and through its environment no askpass program, no
-# terminal prompt and no transport but these, whatever the host's configuration allows or turns
-# an address to (design decision 2 of check-the-source-at-its-pin).
-GIT = ("git", "-c", "credential.helper=", "-c", "http.extraHeader=")
-QUIET = {"GIT_ASKPASS": "", "GIT_TERMINAL_PROMPT": "0"}
+# The transports the source's fetch takes, whatever address the manifest names.
 TRANSPORTS = ("https", "http", "file")
+# Git's own variables as the source's fetch runs it, in place of every Git variable of the host's
+# environment: none of the host's Git configuration, global or system, no askpass program, no
+# terminal prompt, no transport but `TRANSPORTS` and no object fetched on the way (design
+# decision 2 of check-the-source-at-its-pin).
+ALONE = {
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_ASKPASS": "",
+    "GIT_TERMINAL_PROMPT": "0",
+    "GIT_ALLOW_PROTOCOL": ":".join(TRANSPORTS),
+    "GIT_NO_LAZY_FETCH": "1",
+}
 
 
 class SupplyError(ValueError):
     """A supplied tool or model differs from its pin."""
 
 
-def git(*arguments: str, given: bytes | None = None) -> subprocess.CompletedProcess:
-    """A Git command as the source's fetch runs it, over the transports of `TRANSPORTS` alone
-    (`GIT_ALLOW_PROTOCOL`, which no configuration overrides), its standard input closed or
-    carrying `given` alone; a missing object is never fetched on the way (`GIT_NO_LAZY_FETCH`)."""
+def git(home: Path, *arguments: str, given: bytes | None = None) -> subprocess.CompletedProcess:
+    """A Git command as the source's fetch runs it, in the environment the supply gives it: the
+    host's variables but Git's own, which `ALONE` states, and `home` as its home folder, which
+    holds no credential file of the host's (`.netrc`); its standard input closed or carrying
+    `given` alone."""
     feed = {"stdin": subprocess.DEVNULL} if given is None else {"input": given}
-    transports = {"GIT_ALLOW_PROTOCOL": ":".join(TRANSPORTS)}
+    host = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     return subprocess.run(
-        [*GIT, *arguments],
-        env=os.environ | QUIET | transports | {"GIT_NO_LAZY_FETCH": "1"},
+        ["git", *arguments],
+        env=host | ALONE | {"HOME": str(home)},
         capture_output=True,
         timeout=DEADLINE,
         check=False,
@@ -88,7 +97,7 @@ def fetched(work: Path, repo: str, commit: str, paths: list[str]) -> dict[str, b
 
     def ran(*arguments: str, given: bytes | None = None) -> bytes:
         try:
-            done = git("-C", str(store), *arguments, given=given)
+            done = git(work, "-C", str(store), *arguments, given=given)
         except subprocess.TimeoutExpired:
             refused(f"Git ran past the supply's deadline of {DEADLINE} s")
         except OSError as error:
