@@ -24,7 +24,7 @@ The other readers of the word, `narration.spoken_units` (`QUOTATION_MARKS`, `quo
 
 **Goals:**
 
-- `check-picture` judges a label by its spoken words and a caption by its phrase alone: a cue whose words a legible label shows, whole or in part, is neither refused nor recorded.
+- `check-picture` judges a label by its spoken words, and a caption rests on its phrase alone: a cue whose words a legible label shows, whole or in part, is neither refused nor recorded.
 - Every reader of the measure answered, and what served only it removed.
 - Every film's output bytes kept.
 
