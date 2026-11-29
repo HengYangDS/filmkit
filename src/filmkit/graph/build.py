@@ -203,10 +203,15 @@ def refusals(table: nodes.Table, entries: list[plan.Entry]) -> list[str]:
 
 def missing_tools(table: nodes.Table, entries: list[plan.Entry]) -> list[str]:
     """Each host program that the heavy work among the nodes that will run starts by name
-    (`Node.tools`, through `runs.ENCODERS`) and that the host lacks, in one line with its
-    Homebrew install (`child_processes.absent`); none for a light invocation."""
+    (`Node.tools`) and that the host lacks (`lacking`); none for a light invocation."""
     weighty = [entry for entry in will_run(table, entries) if heavy(entry)]
-    named = (tool for entry in weighty for tool in table.node(entry.key)[0].tools)
+    return lacking(tool for entry in weighty for tool in table.node(entry.key)[0].tools)
+
+
+def lacking(named: Iterable[str]) -> list[str]:
+    """Each host program that the tools named start (`runs.ENCODERS`) and the host lacks, once, in
+    one line with its Homebrew install (`child_processes.absent`); `missing_tools` and a preview
+    ask it."""
     programs = dict.fromkeys(runs.ENCODERS[tool][0] for tool in named if tool in runs.ENCODERS)
     return [str(child_processes.absent(p)) for p in programs if shutil.which(p) is None]
 
