@@ -6,9 +6,11 @@ refused before anything is staged while the plan holds what it reads."""
 import json
 import math
 import re
+import resource
 import shutil
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import sample_sound
@@ -335,6 +337,23 @@ def test_a_preview_draws_its_captioned_stage_muxes_its_sound_and_scans_it_from_i
     drawing(monkeypatch, status=1)
     status, _, _ = ended(capsys, "zh", "--span", "2-7")
     assert status == "Native picture render did not complete from the current stage"
+
+
+def test_a_step_measures_the_preview_with_its_children_over_its_wall_time(monkeypatch, capsys):
+    # Host rule 3's first measure: the CPU time, user and system, of the preview's own process
+    # with each child it waited for, over the step's wall time.
+    who = (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN)
+    spent = dict(zip(who, ([1.0, 0.5], [2.0, 1.0]), strict=True))
+    usage = SimpleNamespace(
+        getrusage=lambda w: SimpleNamespace(ru_utime=spent[w][0], ru_stime=spent[w][1]),
+        RUSAGE_SELF=who[0],
+        RUSAGE_CHILDREN=who[1],
+    )
+    monkeypatch.setattr(picture_preview, "resource", usage)
+    monkeypatch.setattr(picture_preview, "time", SimpleNamespace(monotonic=iter([10, 12]).__next__))
+    with picture_preview.measured("audits"):
+        spent.update(zip(who, ([2.0, 1.0], [4.0, 1.5]), strict=True))
+    assert capsys.readouterr().out == "audits: 4.0 s of CPU over 2.0 s of wall time, 2.00\n"
 
 
 @pytest.mark.ffmpeg

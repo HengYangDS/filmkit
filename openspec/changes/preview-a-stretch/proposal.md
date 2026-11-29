@@ -10,7 +10,7 @@ A film's picture is seen first at the end of its build: the one verb that draws 
 - **The preview asks the plan first,** as the narration does: it refuses while something it reads is stale, as a wait on the source check holds a node through what the node reads [S7], naming each node and the verb that runs it.
 - **A chapter's stretch is the engine's own:** the bounds the delivered chapter metadata states, taken as the whole seconds that contain them.
 - **The stretch's sound** is muxed with the audio arguments the film package uses, stated once for both, and its picture is scanned for still runs with the stretch's start given to the scan (findings item 8).
-- **The verb prints what it measured:** the CPU time of its children over its wall time, for its audits and for its draw, as the host rules measure light work; and before it stages it names each host program it would start that the host lacks, as `filmkit build` names them.
+- **The verb prints what it measured:** the CPU time of its own process and its children over its wall time, for its audits and for its draw, as the host rules measure light work; and before it stages it names each host program it would start that the host lacks, as `filmkit build` names them.
 
 Every node, gate, record and delivered byte stays as it is; a film may retire a hand preview script of its own.
 

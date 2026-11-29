@@ -17,9 +17,10 @@ timeline and the declaration by their SHA-256, read before the preview staged an
 judged. Unless it only audits, the folder then holds the picture drawn from the captioned stage at
 60 fps in `renderer.spans()` spans with its receipt, `preview.mp4` with the soundtrack's stretch
 muxed in the film package's audio arguments, and its still scan in the stretch's own times. The
-preview prints each gated finding in the gate's words, each still run at the limit, and the CPU
-time of its children over its wall time for its audits and for its draw; it exits 1 where a
-gated finding or a still run at the limit stands, 0 otherwise.
+preview prints each gated finding in the gate's words, each still run at the limit, and, for its
+audits and for its draw apart, the CPU time of its own process and its children over the step's
+wall time, host rule 3's first measure; it exits 1 where a gated finding or a still run at the
+limit stands, 0 otherwise.
 """
 
 from __future__ import annotations
@@ -175,13 +176,19 @@ def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.
 
 @contextmanager
 def measured(step: str) -> Iterator[None]:
-    """Print the CPU time, user and system, of every child the step waited for, with each of its
-    descendants those waited for, over the step's wall time, both in seconds (host rule 3)."""
-    before, started = resource.getrusage(resource.RUSAGE_CHILDREN), time.monotonic()
+    """Print host rule 3's first measure of a step: the CPU time it spent (`spent`) over its wall
+    time, both in seconds."""
+    before, started = spent(), time.monotonic()
     yield
-    after, wall = resource.getrusage(resource.RUSAGE_CHILDREN), time.monotonic() - started
-    cpu = after.ru_utime - before.ru_utime + after.ru_stime - before.ru_stime
+    cpu, wall = spent() - before, time.monotonic() - started
     print(f"{step}: {cpu:.1f} s of CPU over {wall:.1f} s of wall time, {cpu / wall:.2f}")
+
+
+def spent() -> float:
+    """The CPU time, user and system, of the preview's own process and of every child it waited
+    for, with each descendant those waited for, in seconds."""
+    used = map(resource.getrusage, (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
+    return sum(usage.ru_utime + usage.ru_stime for usage in used)
 
 
 def draw(picture: Rendered, duration: int) -> None:

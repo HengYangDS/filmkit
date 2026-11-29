@@ -122,7 +122,7 @@ The preview SHALL scan its picture for still runs against the timeline with the 
 
 ### Requirement: A preview prints what it measured and what the host lacks
 
-The preview SHALL print, for its audits and for its draw apart, the CPU time of its children, user and system, over its wall time, both in seconds. Before it stages it SHALL name in one line each of FFmpeg and ffprobe that its draw and mux start and the host lacks, as `filmkit build` names a missing program, and exit 2.
+The preview SHALL print, for its audits and for its draw apart, the CPU time, user and system, of its own process with every child it waited for, over the step's wall time, both in seconds. Before it stages it SHALL name in one line each of FFmpeg and ffprobe that its draw and mux start and the host lacks, as `filmkit build` names a missing program, and exit 2.
 
 #### Scenario: The ratios printed
 
