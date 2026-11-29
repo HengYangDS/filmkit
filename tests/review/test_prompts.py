@@ -63,7 +63,7 @@ def test_prompts_cite_the_exact_media_previous_findings_and_round_inputs(
             ],
         },
     )
-    monkeypatch.setenv(sources.CHECKOUT, "/source/guidelines")
+    monkeypatch.setattr(sources, "location", lambda: "/source/guidelines")
     previous = root / "build/evidence/reviews/round-4"
     findings = [
         {"id": "R4-1", "severity": "minor"},
@@ -211,7 +211,7 @@ def test_prompts_name_the_optional_pause_fields_a_script_omits(root, put, monkey
             "members": [{"path": "docs/charter.md"}],
         },
     )
-    monkeypatch.setenv(sources.CHECKOUT, "/source/guidelines")
+    monkeypatch.setattr(sources, "location", lambda: "/source/guidelines")
     out = root / "build/evidence/reviews/round-5"
     context = review_prompts.prompt_context(out, root / "build/evidence/reviews/round-4", None)
     assert context["caps"] == "none declared Chinese; 0.60 s English"
@@ -262,7 +262,7 @@ def round_inputs(root, put, monkeypatch):
         root / sources.MANIFEST,
         {"repository": "https://example.test/readme", "members": [{"path": "README.md"}]},
     )
-    monkeypatch.setenv(sources.CHECKOUT, "/source/readme")
+    monkeypatch.setattr(sources, "location", lambda: "/source/readme")
     out = root / "build/evidence/reviews/round-1"
     for name in review_prompts.ROUND_INPUTS:
         put(out / name, {})

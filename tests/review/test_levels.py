@@ -185,7 +185,7 @@ def prompted(root, put, monkeypatch, template):
         root / sources.MANIFEST,
         {"repository": "https://example.test/readme", "members": [{"path": "README.md"}]},
     )
-    monkeypatch.setenv(sources.CHECKOUT, "/source/readme")
+    monkeypatch.setattr(sources, "location", lambda: "/source/readme")
     out = root / "build/evidence/reviews/round-1"
     for name in review_prompts.ROUND_INPUTS:
         put(out / name, {})

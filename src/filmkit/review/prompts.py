@@ -314,7 +314,7 @@ def prompt_context(out_dir: Path, previous: Path | None, changes: Path | None) -
     return {
         "root": repository.ROOT,
         "source": sources.location(),
-        "documents": ", ".join(Path(member["path"]).stem for member in manifest["members"]),
+        "documents": ", ".join(sources.name(member["path"]) for member in manifest["members"]),
         "concepts": cited(repository.ROOT / FILM.concepts) if FILM.concepts else NOT_DECLARED,
         "readings": " and ".join(cited(repository.ROOT / plan_path(code)) for code in CODES),
         "out": cited(out_dir),

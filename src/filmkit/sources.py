@@ -1,9 +1,13 @@
-"""The canonical sources the films explain: the manifest that pins them and their check.
+"""The canonical source the films explain: the manifest that pins it, the documents the supply
+placed for its commit, and the source check.
 
 The manifest names the source repository, the commit the films explain and each document's
-SHA-256 at that commit. A build never reads the source repository. A local clone of it, named
-by `FILM_SOURCE_CHECKOUT`, lets the check read each document at the pinned commit; without
-one the documents are reported as not checked.
+SHA-256 at that commit. `filmkit supply` fetches each document at that commit into a folder below
+the tool cache, with the receipt of what it fetched (`filmkit.supply`); every reader reads the
+documents there (`documents`, `location`), and none reads the source repository. The source
+check, the question `source` of `filmkit check`, holds each document to its receipt and each
+receipt's SHA-256 to the manifest's, and each section that a segment of an edition's script names
+to a heading of its document (`check`). A build never reads the source.
 """
 
 from __future__ import annotations
@@ -11,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path, PurePosixPath
 
@@ -24,6 +29,14 @@ CHECKOUT = "FILM_SOURCE_CHECKOUT"
 # folder named by the commit, and beside it the receipt of what it fetched, `<commit>.json`
 # (design decision 3 of check-the-source-at-its-pin).
 SUPPLIED = Path("build/runtime/tool-cache/source")
+# A section name's heading that names a document's text before its first heading, or before its
+# second where the first is of level one (design decision 5 of check-the-source-at-its-pin).
+OPENING = "opening"
+# An ATX heading, read without a closing run of marks, and the fence of a code block.
+ATX = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# What a finding of the supply asks the reader to run.
+RUN_SUPPLY = "run filmkit supply"
 
 
 class SourceError(ValueError):
@@ -92,10 +105,140 @@ def supplied(pinned: dict) -> Path | None:
 
 
 def location() -> str:
-    """Where a reader finds the sources: the local clone, or the repository at its commit."""
+    """Where a reader finds the source: the folder the supply placed for the manifest's commit,
+    or, where none stands, the repository at its commit as an address a person opens."""
     pinned = manifest()
-    checkout = os.environ.get(CHECKOUT)
-    return checkout or f"{pinned['repository']}/tree/{pinned['commit']}"
+    place = supplied(pinned)
+    return str(place) if place else f"{pinned['repository']}/tree/{pinned['commit']}"
+
+
+def plain(text: str) -> str:
+    """Text as quotations and headings are compared: no Markdown emphasis or code marks, single
+    spaces."""
+    return " ".join(text.replace("*", "").replace("`", "").split())
+
+
+def name(path: str) -> str:
+    """A document's name, in a section name and in a review prompt: its file name without its
+    last suffix."""
+    return PurePosixPath(path).stem
+
+
+def documents(pinned: dict) -> dict[str, str] | None:
+    """Each member's text as the supply placed it for the manifest's commit, by its path; None
+    where the source is not supplied whole for that commit (`supplied`)."""
+    place = supplied(pinned)
+    if place is None:
+        return None
+    paths = [member["path"] for member in pinned["members"]]
+    return {path: (place / path).read_text("utf-8", "replace") for path in paths}
+
+
+def headings(text: str) -> tuple[list[str], bool]:
+    """A document's ATX headings, each as plain text, read outside fenced code and after any YAML
+    front matter that opens it; and whether it has an opening, a line that is neither blank nor a
+    heading before its first heading, or before its second where the first is of level one."""
+    lines = text.splitlines()
+    closing = [index for index, line in enumerate(lines[1:], 1) if line.strip() == "---"]
+    if lines and lines[0].strip() == "---" and closing:
+        lines = lines[closing[0] + 1 :]
+    found, levels, fence, opening = [], [], None, False
+    for line in lines:
+        mark = FENCE.match(line)
+        if fence:
+            closes = mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence)
+            fence = None if closes else fence
+            continue
+        if mark:
+            fence = mark[1]
+            continue
+        heading = ATX.match(line)
+        if heading:
+            found.append(plain(heading[2] or ""))
+            levels.append(len(heading[1]))
+        elif line.strip() and (not levels or levels == [1]):
+            opening = True
+    return found, opening
+
+
+def _digests(pinned: dict, held: dict) -> list[str]:
+    """Each finding of the supplied documents' bytes: a member missing or altered since the
+    supply, and a receipt's SHA-256 that is not the manifest's."""
+    repo, commit = pinned["repository"], pinned["commit"]
+    base = repository.ROOT / folder(commit)
+    found = []
+    for path in altered(pinned, held):
+        found.append(
+            f"The source {repo} at {commit} is not supplied whole, {path} missing: {RUN_SUPPLY}"
+            if not (base / path).is_file()
+            else f"{path} was altered since the supply of {commit}: {RUN_SUPPLY}"
+        )
+    for member, stated in zip(pinned["members"], held["members"], strict=True):
+        if stated.get("sha256") != member["sha256"]:
+            found.append(
+                f"{member['path']} at {commit} holds the SHA-256 {stated.get('sha256')}, where the "
+                f"manifest states {member['sha256']}"
+            )
+    return found
+
+
+def _sections(pinned: dict, scripts: dict[str, dict]) -> tuple[list[str], int]:
+    """Each finding of the section names every segment of the scripts gives, and how many names
+    it read (design decision 5 of check-the-source-at-its-pin)."""
+    commit, members = pinned["commit"][:12], {}
+    for member in pinned["members"]:
+        members.setdefault(name(member["path"]), []).append(member["path"])
+    texts = documents(pinned) or {}
+    read = {path: headings(text) for path, text in texts.items()}
+    found, count = [], 0
+    for code, script in scripts.items():
+        for segment in script["segments"]:
+            where = f"{code} {segment['id']}"
+            named = segment.get("source_sections") or []
+            if not named:
+                found.append(f"{where} names no section of the source")
+            for section in named:
+                count += 1
+                document, _, heading = section.partition(":")
+                paths = members.get(document, [])
+                if not heading:
+                    said = "a section is named as <document>:<heading>"
+                elif not paths:
+                    said = f"{document} names no document of the source"
+                elif len(paths) > 1:
+                    said = f"{document} names two documents: {', '.join(paths)}"
+                elif paths[0] not in read:
+                    continue
+                elif heading == OPENING and not read[paths[0]][1]:
+                    said = f"{paths[0]} holds no text before its first heading at {commit}"
+                elif heading != OPENING and plain(heading) not in read[paths[0]][0]:
+                    said = f"{paths[0]} holds no such heading at {commit}"
+                else:
+                    continue
+                found.append(f"{where}: {section}: {said}")
+    return found, count
+
+
+def check(scripts: dict[str, dict]) -> dict:
+    """The question `source` of `filmkit check`: each member as the supply placed it for the
+    manifest's commit against its receipt, each receipt's SHA-256 against the manifest's, and each
+    section the scripts' segments name against its document; refused with every finding, one a
+    line, and in one line that names the supply where no source is supplied for that commit.
+
+    Returns:
+        The commit, and how many documents and section names the check read there.
+    """
+    pinned = manifest()
+    held = receipt(pinned)
+    if held is None:
+        repo, commit = pinned["repository"], pinned["commit"]
+        msg = f"The source {repo} at {commit} is not supplied: {RUN_SUPPLY}"
+        raise SourceError(msg)
+    sections, count = _sections(pinned, scripts)
+    found = _digests(pinned, held) + sections
+    if found:
+        raise SourceError("\n".join(found))
+    return {"commit": pinned["commit"], "documents": len(pinned["members"]), "sections": count}
 
 
 def verify() -> dict:
