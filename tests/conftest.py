@@ -309,6 +309,25 @@ def declared(tmp_path):
 
 
 @pytest.fixture
+def copied(tmp_path, monkeypatch):
+    """The one copy of the sample a test takes (`sourced.copy_film`) as the film's root, its
+    source pinned to a stand-in and supplied (`sourced.supplied`); the pins and locks, which stand
+    above the sample in the engine's repository, are asked of the sample there."""
+    import sourced
+
+    import filmkit.check as check
+    import filmkit.repository as repository
+
+    root = sourced.copy_film((tmp_path / "film").resolve())
+    monkeypatch.setattr(repository, "ROOT", root)
+    sourced.supplied(root, tmp_path / "stand-in")
+    npm, lock = check.npm_packages, check.python_lock
+    monkeypatch.setattr(check, "npm_packages", lambda _root: npm(sourced.SAMPLE))
+    monkeypatch.setattr(check, "python_lock", lambda _root, read: lock(sourced.SAMPLE, read))
+    return root
+
+
+@pytest.fixture
 def unleveled(monkeypatch) -> None:
     """The sample film without its review levels, as a film that declares none reads: its
     prompts, records and verification keep the overall and dimension floors alone."""

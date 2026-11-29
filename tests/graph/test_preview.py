@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 import sample_sound
+import sourced
 import stand_ins
 from test_plan import PICTURE, SCRIPT, WORDS
 
@@ -54,7 +55,7 @@ RATIO = re.compile(r"(audits|draw): \d+\.\d s of CPU over \d+\.\d s of wall time
 def assembled(tmp_path_factory):
     """A copy of the sample whose Chinese edition is narrated on stand-in takes, then selected,
     assembled and its captions refreshed as the film's tasks run them (`sample_sound`)."""
-    root = sample_sound.copy_film((tmp_path_factory.mktemp("assembled") / "film").resolve())
+    root = sourced.copy_film((tmp_path_factory.mktemp("assembled") / "film").resolve())
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(repository, "ROOT", root)
         with runs.run("zh", "narrate"):

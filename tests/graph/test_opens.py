@@ -8,6 +8,7 @@ import sys
 
 import pytest
 import sample_sound
+import sourced
 
 import filmkit.repository as repository
 import filmkit.tools as tools
@@ -248,7 +249,7 @@ def test_the_recorder_s_own_reads_of_the_table_are_no_reads_of_the_run(
 
 def fresh_copy(tmp_path):
     """A copy of the sample's sources alone, which a test may write below."""
-    return sample_sound.copy_film((tmp_path / "film").resolve())
+    return sourced.copy_film((tmp_path / "film").resolve())
 
 
 def test_a_failed_packaging_s_receipt_is_an_output_of_package_film(tmp_path, monkeypatch):

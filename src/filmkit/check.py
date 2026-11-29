@@ -14,6 +14,9 @@ It asks, in one run and whatever an earlier question found:
 - `register`: the formal register, with the Vale the engine pins (`filmkit.register`).
 - `readings`: each edition's readings and names, and its occurrence plan
   (`filmkit.narration.readings`).
+- `references`: each edition's reference recording against its cast's SHA-256 and, where the film
+  holds the identity recording, each cast's derivation as the chain from it to that recording
+  (`filmkit.narration.references`).
 - `anchors`: the rules of every script's anchors (`filmkit.narration.anchors`).
 - `picture_reads`: what each edition's picture reads of its anchors over the timeline the engine
   derives from the edition's script (`filmkit.picture.anchor_reads`), whatever the anchors' rules
@@ -67,6 +70,7 @@ QUESTIONS = (
     "concepts",
     "register",
     "readings",
+    "references",
     "anchors",
     "picture_reads",
     "subsets",
@@ -312,7 +316,7 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
     import filmkit.register as register
     import filmkit.sources as sources
     import filmkit.tools as tools
-    from filmkit.narration import anchors, readings
+    from filmkit.narration import anchors, readings, references
     from filmkit.picture import anchor_reads, subsets
     from filmkit.production import CODES, Edition
 
@@ -330,6 +334,11 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
             f"{code}: {line}"
             for code in CODES
             for line in lines(lambda c=code: readings.check(c, write=write), readings.ReadingError)
+        ],
+        "references": [
+            f"{code}: {line}"
+            for code in CODES
+            for line in lines(lambda c=code: references.check(c), references.BindingError)
         ],
         "anchors": lines(anchors.require_editions, anchors.AnchorError),
         "picture_reads": [],
@@ -376,7 +385,7 @@ def asked(root: Path, *, write: bool = True) -> dict:
         more, reads, read = words(write)
         found |= more
     else:
-        found |= dict.fromkeys(QUESTIONS[1:8], [NOT_LOADED])
+        found |= dict.fromkeys(QUESTIONS[1 : QUESTIONS.index("npm_packages")], [NOT_LOADED])
     found |= tracked(root, not_read)
     refused = any(found[name] for name in QUESTIONS)
     return {

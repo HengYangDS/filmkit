@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 import sample_sound
+import sourced
 import stand_ins
 
 import filmkit.repository as repository
@@ -15,7 +16,7 @@ from filmkit.graph import opens, runs
 
 # The samples' folder, below which a sample's `build/` is output that a build in the checkout
 # left: no test of the graph reads it (engine finding 12).
-EXAMPLES = str(sample_sound.SAMPLE.parent) + os.sep
+EXAMPLES = str(sourced.SAMPLE.parent) + os.sep
 # The paths below a sample's `build/` that the running test opened or listed, while one runs.
 watched: dict[str, list[str]] = {}
 
@@ -50,7 +51,7 @@ def writable(root: Path, allowed: bool) -> None:
 def unbuilt(tmp_path_factory):
     """A copy of the sample's tracked sources that no test can write to, the tests after it
     reading it as the first did."""
-    root = sample_sound.copy_film((tmp_path_factory.mktemp("unbuilt") / "film").resolve())
+    root = sourced.copy_film((tmp_path_factory.mktemp("unbuilt") / "film").resolve())
     writable(root, allowed=False)
     yield root
     writable(root, allowed=True)
@@ -73,7 +74,7 @@ def built(tmp_path_factory):
     """A copy of the sample after the commands of `sample_sound.CHAIN`, each run as the film's
     task runs it on stand-in takes, with what each opened recorded: its root and the log."""
     out = tmp_path_factory.mktemp("sample")
-    root = sample_sound.copy_film((out / "film").resolve())
+    root = sourced.copy_film((out / "film").resolve())
     log = out / "opens.jsonl"
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(repository, "ROOT", root)

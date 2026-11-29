@@ -18,52 +18,13 @@ import filmkit.register as register
 import filmkit.released as released
 import filmkit.repository as repository
 import filmkit.sources as sources
-import filmkit.supply as supply
 from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records
-from filmkit.narration import anchors, readings
+from filmkit.narration import anchors, readings, references
 from filmkit.picture import anchor_reads, subsets
 from filmkit.production import Edition
 
-# The sample's tracked sources, which the check reads.
-SOURCES = ("VERSION", "assets", "content", "picture")
-SAMPLE = repository.ROOT
-# A stand-in for the sample's pinned README: the two headings its segments name and the two
-# passages its concepts quote (design decision 9 of check-the-source-at-its-pin).
-README = (
-    "# Sample\n\n## Layout\n\nThe films and everything needed to rebuild them from source.\n\n"
-    "## Rebuilding the films\n\nEach run works offline and only under `build/`.\n"
-)
 # The sample's two subsets, the first of its fonts.
 SUBSETS = film.FILM.picture.fonts[:2]
-
-
-def supplied(root: Path, stand_in: Path) -> None:
-    """Pin the film at a root, the engine's root for the call, to a stand-in of the sample's
-    source in a new folder, and supply it."""
-    sourced.pin(root, sourced.served(stand_in, {"README.md": README}), ["README.md"])
-    supply.supply_source()
-
-
-@pytest.fixture
-def copied(tmp_path, monkeypatch):
-    """A copy of the sample's sources as the film's root, its source pinned to a stand-in and
-    supplied, with the engine's npm packages beside them; the pins and locks, which stand above
-    the sample in the engine's repository, are asked of the sample there."""
-    root = (tmp_path / "film").resolve()
-    root.mkdir()
-    for name in SOURCES:
-        source = SAMPLE / name
-        if source.is_dir():
-            shutil.copytree(source, root / name)
-        else:
-            shutil.copy2(source, root / name)
-    (root / "node_modules").symlink_to(repository.node_modules())
-    monkeypatch.setattr(repository, "ROOT", root)
-    supplied(root, tmp_path / "stand-in")
-    npm, lock = check.npm_packages, check.python_lock
-    monkeypatch.setattr(check, "npm_packages", lambda _root: npm(SAMPLE))
-    monkeypatch.setattr(check, "python_lock", lambda _root, not_read: lock(SAMPLE, not_read))
-    return root
 
 
 def test_the_sample_passes_every_question(copied):
@@ -90,6 +51,17 @@ def test_a_source_not_supplied_is_one_finding_of_the_source_and_none_of_the_conc
     assert (verdict["outcome"], verdict["source"]) == ("refuse", None)
 
 
+def test_a_reference_with_other_bytes_is_refused_at_references_naming_both_digests(copied):
+    # The sample holds no identity recording, so its references are its recordings' digests.
+    place, cast = Edition("zh").places.reference, Edition("zh").cast
+    stated = repository.sha(place)
+    (copied / place).write_bytes((copied / place).read_bytes() + b"\0")
+    verdict = check.asked(repository.ROOT, write=False)
+    said = f"zh: {place} holds SHA-256 {repository.sha(place)}, not {cast}'s {stated}"
+    assert verdict["findings"] == {**dict.fromkeys(check.QUESTIONS, []), "references": [said]}
+    assert verdict["outcome"] == "refuse"
+
+
 def refusing(error: type[Exception], line: str):
     def refuse(*_args, **_options):
         raise error(line)
@@ -104,6 +76,8 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     monkeypatch.setattr(concepts, "check", refusing(concepts.ConceptError, "concept finding"))
     monkeypatch.setattr(register, "check", refusing(register.RegisterError, "register finding"))
     monkeypatch.setattr(readings, "check", refusing(readings.ReadingError, "reading finding"))
+    refused = refusing(references.BindingError, "reference finding")
+    monkeypatch.setattr(references, "check", refused)
     monkeypatch.setattr(anchors, "require_editions", refusing(anchors.AnchorError, "anchor rule"))
     monkeypatch.setattr(anchor_reads, "check", refusing(anchors.AnchorError, "unmarked read"))
     monkeypatch.setattr(subsets, "check", refusing(subsets.SubsetError, "subset finding"))
@@ -117,6 +91,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
         "concepts": ["concept finding"],
         "register": ["register finding"],
         "readings": ["zh: reading finding", "en: reading finding"],
+        "references": ["zh: reference finding", "en: reference finding"],
         "anchors": ["anchor rule"],
         "picture_reads": ["unmarked read"],
         "subsets": ["subset finding"],
@@ -129,7 +104,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     with pytest.raises(SystemExit) as refused:
         check.run()
     line = str(refused.value.code)
-    assert "\n" not in line and line.startswith("check: 13 findings: declaration: ")
+    assert "\n" not in line and line.startswith("check: 15 findings: declaration: ")
     assert "| runtime: runtime finding" in line
 
 
@@ -315,16 +290,13 @@ def test_the_check_s_record_names_every_source_it_read_and_what_it_wrote(tmp_pat
     # as the sample stands in the engine's, its source pinned to a stand-in and supplied;
     # `filmkit check` runs there in a process of its own, recorded.
     root, log = (tmp_path / "film").resolve(), tmp_path / "opens.jsonl"
-    root.mkdir()
     (tmp_path / ".git").mkdir()
-    for name in SOURCES:
-        (shutil.copytree if (SAMPLE / name).is_dir() else shutil.copy2)(SAMPLE / name, root / name)
+    sourced.copy_film(root)
     for name in PINS:
-        shutil.copy2(SAMPLE.parents[1] / name, tmp_path / name)
-    (root / "node_modules").symlink_to(repository.node_modules())
+        shutil.copy2(sourced.SAMPLE.parents[1] / name, tmp_path / name)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(repository, "ROOT", root)
-        supplied(root, tmp_path / "stand-in")
+        sourced.supplied(root, tmp_path / "stand-in")
     environment = {**os.environ, repository.ROOT_VARIABLE: str(root), opens.VARIABLE: str(log)}
     environment.pop(opens.NODE, None)
     ran = subprocess.run(

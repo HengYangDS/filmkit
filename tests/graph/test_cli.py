@@ -12,6 +12,7 @@ import sys
 
 import pytest
 import sample_sound
+import sourced
 
 import filmkit.child_processes as child_processes
 import filmkit.delivery.folder as delivery_folder
@@ -92,7 +93,7 @@ def test_a_review_command_states_its_own_options_under_the_verb(capsys):
 def test_the_edit_writes_or_reports_each_successor_and_takes_no_edits_file_beside(
     capsys, monkeypatch, tmp_path
 ):
-    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     declaration = root / "content/film.toml"
     text = declaration.read_text()
@@ -124,7 +125,7 @@ def test_the_edit_takes_its_sheets_alone(other, capsys):
 def test_a_dry_run_of_the_sheets_prints_the_derived_edits_and_writes_nothing(
     capsys, monkeypatch, tmp_path
 ):
-    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     sheet = root / "sheet.md"
     sheet.write_text(
@@ -269,7 +270,7 @@ def test_the_exit_status_tells_a_refusal_from_a_failure_to_finish(
 def removed_file_held(tmp_path_factory):
     """A copy of the sample that still holds `content/voice-performance.json`, a file this
     release removes and the loader refuses."""
-    root = sample_sound.copy_film((tmp_path_factory.mktemp("removed") / "film").resolve())
+    root = sourced.copy_film((tmp_path_factory.mktemp("removed") / "film").resolve())
     (root / "content/voice-performance.json").write_text("{}\n")
     return root
 

@@ -5,10 +5,10 @@ each stand in for their own whole font (decision 8)."""
 
 import io
 import json
-import shutil
 from pathlib import PurePosixPath
 
 import pytest
+import sourced
 from declaring import declare_subsets
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables import otBase
@@ -19,9 +19,6 @@ from filmkit.graph import cli
 from filmkit.picture import subsets
 from filmkit.production import Edition
 
-# The sample's tracked sources, which the rule reads.
-SOURCES = ("VERSION", "assets", "content", "picture")
-SAMPLE = repository.ROOT
 # The sample's two subsets, the first of its fonts.
 SUBSETS = film.FILM.picture.fonts[:2]
 # A character that one thought of the sample's Chinese edition alone draws.
@@ -30,11 +27,9 @@ ONCE = "写"
 
 @pytest.fixture
 def copied(tmp_path, monkeypatch):
-    """A copy of the sample's sources as the film's root."""
-    root = (tmp_path / "film").resolve()
-    root.mkdir()
-    for name in SOURCES:
-        (shutil.copytree if (SAMPLE / name).is_dir() else shutil.copy2)(SAMPLE / name, root / name)
+    """A copy of the sample's sources as the film's root (`sourced.copy_film`), its source not
+    supplied: no case here reads it."""
+    root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     return root
 

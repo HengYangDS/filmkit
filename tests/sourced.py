@@ -2,12 +2,18 @@
 repository below a test's own folder, served over `file://` with a filtered fetch and any object
 id allowed, so that the supply's own Git fetches from it offline; a manifest that pins it; and a
 server on the loopback address that answers every request with 401. No stand-in reaches past the
-loopback address, and none reads the host's Git configuration."""
+loopback address, and none reads the host's Git configuration.
+
+The one copy of the sample that a test takes (design decision 6 of bind-a-reference-recording):
+`copy_film` copies its tracked sources below a root, with the engine's npm packages linked beside
+them, and `supplied` pins a copy's source to a stand-in and supplies it; the fixture `copied` of
+`tests/conftest.py` calls both."""
 
 import contextlib
 import http.server
 import json
 import os
+import shutil
 import subprocess
 import threading
 from collections.abc import Iterator
@@ -16,9 +22,19 @@ from typing import NamedTuple
 
 import filmkit.repository as repository
 import filmkit.sources as sources
+import filmkit.supply as supply
 
 # The Git configuration a stand-in's own commands read: none of the host's.
 ALONE = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# The sample film, and its tracked sources, which a copy of it holds and its build reads.
+SAMPLE = Path(__file__).resolve().parents[1] / "examples/sample-film"
+SOURCES = ("VERSION", "assets", "content", "picture")
+# A stand-in for the sample's pinned README: the two headings its segments name and the two
+# passages its concepts quote (design decision 9 of check-the-source-at-its-pin).
+README = (
+    "# Sample\n\n## Layout\n\nThe films and everything needed to rebuild them from source.\n\n"
+    "## Rebuilding the films\n\nEach run works offline and only under `build/`.\n"
+)
 
 
 class Source(NamedTuple):
@@ -86,6 +102,27 @@ def pin(root: Path, source: Source, paths: list[str], *, address: str | None = N
     (root / sources.MANIFEST).parent.mkdir(parents=True, exist_ok=True)
     (root / sources.MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
+
+
+def copy_film(root: Path) -> Path:
+    """Copy the sample's tracked sources below `root`, which becomes a film's root, with the
+    repository's npm packages, which the sample's build uses, linked beside them."""
+    root.mkdir(parents=True, exist_ok=True)
+    for name in SOURCES:
+        source = SAMPLE / name
+        if source.is_dir():
+            shutil.copytree(source, root / name)
+        else:
+            shutil.copy2(source, root / name)
+    (root / "node_modules").symlink_to(SAMPLE.parents[1] / "node_modules")
+    return root
+
+
+def supplied(root: Path, stand_in: Path) -> None:
+    """Pin the film at a root, the engine's root for the call, to a stand-in of the sample's
+    source in a new folder, and supply it."""
+    pin(root, served(stand_in, {"README.md": README}), ["README.md"])
+    supply.supply_source()
 
 
 class Refusing(http.server.BaseHTTPRequestHandler):

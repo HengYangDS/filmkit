@@ -1,13 +1,12 @@
 """The sample film's chain on stand-in takes, for the tests of the run records.
 
-`copy_film` copies the sample's tracked sources below a scratch root. `narrate` writes an
-edition's narration there as the engine's synthesis writes it: its receipt, takes, take receipts
-and request files built by the engine's own functions (`filmkit.narration.thought_groups`), from
-a stand-in voice in place of the speech model, and the two checks' outputs, each word placed
-where the voice says it. `run` runs a command of the chain as the film's task runs it, in a
-process of its own with the scratch root as the film's root, recording what it opens where a log
-is named (`filmkit.graph.opens`); `CHAIN` lists the commands the graph's tests build the sample
-with, in the order of its tasks.
+On a copy of the sample (`sourced.copy_film`), `narrate` writes an edition's narration as the
+engine's synthesis writes it: its receipt, takes, take receipts and request files built by the
+engine's own functions (`filmkit.narration.thought_groups`), from a stand-in voice in place of the
+speech model, and the two checks' outputs, each word placed where the voice says it. `run` runs a
+command of the chain as the film's task runs it, in a process of its own with the scratch root as
+the film's root, recording what it opens where a log is named (`filmkit.graph.opens`); `CHAIN`
+lists the commands the graph's tests build the sample with, in the order of its tasks.
 
 The stand-in voice says a Chinese character in 0.17 s and a Latin word in more, with a 180 Hz
 voice and its harmonics, keeps quiet after each mark inside a thought, and dies away at the end of
@@ -18,7 +17,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 import wave
@@ -43,9 +41,6 @@ from filmkit.narration.voice_model import request_fingerprint
 from filmkit.places import places
 from filmkit.production import Edition
 
-SAMPLE = Path(__file__).resolve().parents[2] / "examples/sample-film"
-# The sample's tracked sources, which its build reads.
-SOURCES = ("VERSION", "assets", "content", "picture")
 RATE = 24000
 LEAD, F0, TAIL = 0.1, 180.0, 0.12
 # The quiet the voice keeps after each mark inside a thought, within the floor and the cap that
@@ -70,20 +65,6 @@ CHAIN = (
 )
 # The runs that end refused here, each with its reason.
 REFUSED: dict[tuple[str, str], str] = {}
-
-
-def copy_film(root: Path) -> Path:
-    """Copy the sample's tracked sources below `root`, which becomes a film's root, with the
-    repository's npm packages, which the sample's build uses, linked beside them."""
-    root.mkdir(parents=True, exist_ok=True)
-    for name in SOURCES:
-        source = SAMPLE / name
-        if source.is_dir():
-            shutil.copytree(source, root / name)
-        else:
-            shutil.copy2(source, root / name)
-    (root / "node_modules").symlink_to(SAMPLE.parents[1] / "node_modules")
-    return root
 
 
 def voiced(seconds: float) -> np.ndarray:

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 import sample_sound
+import sourced
 
 import filmkit.film as film
 import filmkit.picture.derivation as derivation
@@ -221,7 +222,7 @@ def test_the_derived_picture_reads_what_the_validation_of_the_captioned_picture_
 
 
 def test_the_table_loads_beside_a_receipt_that_cannot_be_read(tmp_path, monkeypatch):
-    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     receipt = Edition("zh").rendered(captions=False).receipt
     receipt.parent.mkdir(parents=True)
@@ -438,7 +439,7 @@ def test_a_change_no_take_answers_leaves_every_take_reusable_and_the_narration_s
 ):
     # The plan calls the node stale, so that `filmkit narrate` narrates once; no take is due, so
     # the narration reuses every one, and its record is fresh after it.
-    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     monkeypatch.delenv(opens.NODE, raising=False)
     with runs.run("zh", "narrate"):
@@ -456,7 +457,7 @@ def test_a_change_no_take_answers_leaves_every_take_reusable_and_the_narration_s
 
 
 def test_an_edit_of_what_the_chinese_narration_does_not_read_leaves_it_fresh(tmp_path, monkeypatch):
-    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     monkeypatch.delenv(opens.NODE, raising=False)
     with runs.run("zh", "narrate"):
@@ -484,7 +485,7 @@ def test_a_seed_bound_into_one_edition_s_cast_leaves_the_other_narration_ready(
     # The narrate verb asks the plan before any model loads (`narrate.judged`): after the source
     # check and both narrations ran, a seed the Chinese convergence binds leaves the source check
     # fresh, so the English narration is ready and fresh.
-    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     monkeypatch.delenv(opens.NODE, raising=False)
     for key in ("check", "narrate:zh", "narrate:en"):

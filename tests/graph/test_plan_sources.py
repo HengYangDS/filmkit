@@ -6,7 +6,7 @@ until the check has judged it (design decision 3 of bind-the-part-each-node-read
 import json
 
 import pytest
-import sample_sound
+import sourced
 from stand_ins import CODES, entries, texts
 
 import filmkit.graph.chain as engine_chain
@@ -27,7 +27,7 @@ def recorded(tmp_path, monkeypatch):
     and its assembly ran after it, each run recorded as the sources stand; the Chinese narration
     and selection write a stand-in of each output the nodes after them read. The engine's table
     over it."""
-    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     monkeypatch.delenv(opens.NODE, raising=False)
     paths, edition = evidence_paths("zh"), Edition("zh")
