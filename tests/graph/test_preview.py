@@ -197,6 +197,66 @@ def test_a_span_past_the_runtime_is_refused_naming_it_before_anything_is_staged(
     assert not (film / "build/runtime/work/preview").exists()
 
 
+@pytest.mark.ffmpeg
+def test_a_span_that_ends_at_the_runtime_is_previewed(film, monkeypatch, capsys):
+    runtime = repository.read(Edition("zh").timeline)["duration"]
+    calls, _, asked = audits(monkeypatch)
+    status, _, _ = ended(capsys, "zh", "--span", f"{runtime - 4}-{runtime}", "--audit-only")
+    assert status == 0
+    folder = film / "build/runtime/work/preview" / f"zh-{runtime - 4}-{runtime}"
+    staged = repository.read(folder / "stage-uncaptioned" / STAGE_RECORD)
+    assert (staged["start"], staged["duration"]) == (runtime - 4, 4)
+    assert calls[0][1][2:] == ["--from", str(runtime - 4), "--to", str(runtime)]
+    assert asked == [(runtime - 4, runtime)] * 2
+
+
+@pytest.mark.ffmpeg
+def test_the_whole_edition_audited_alone_is_judged_from_0_to_the_runtime(film, monkeypatch, capsys):
+    runtime = repository.read(Edition("zh").timeline)["duration"]
+    _, _, asked = audits(monkeypatch)
+    status, out, _ = ended(capsys, "zh", "--audit-only")
+    assert status == 0
+    folder = film / "build/runtime/work/preview" / f"zh-0-{runtime}"
+    staged = repository.read(folder / "stage-uncaptioned" / STAGE_RECORD)
+    assert (staged["start"], staged["duration"]) == (0, runtime)
+    assert asked == [(0, runtime)] * 2
+    assert json.loads(out.splitlines()[-1])["stretch"] == [0, runtime]
+    assert sorted(path.name for path in folder.iterdir()) == [
+        "audits",
+        "judgement.json",
+        "stage-uncaptioned",
+    ]
+
+
+@pytest.mark.ffmpeg
+def test_a_rerun_of_a_stretch_writes_its_folder_whole(film, monkeypatch, capsys):
+    folder = film / "build/runtime/work/preview/zh-2-7"
+    folder.mkdir(parents=True)
+    (folder / "stale.json").write_text("{}")
+    audits(monkeypatch)
+    assert ended(capsys, "zh", "--span", "2-7", "--audit-only")[0] == 0
+    assert not (folder / "stale.json").exists()
+    assert (folder / "judgement.json").is_file()
+
+
+@pytest.mark.ffmpeg
+def test_an_edit_while_previewing_is_refused_naming_the_file(film, monkeypatch, capsys):
+    composition = gates.bound_inputs(Edition("zh"))["composition_sha256"]
+    audits(monkeypatch)
+    audit = gates.tools.run
+
+    def editing(tool, arguments, **options):
+        status = audit(tool, arguments, **options)
+        if tool == "mass-audit":
+            composition.write_text(composition.read_text() + "\n")
+        return status
+
+    monkeypatch.setattr(gates.tools, "run", editing)
+    status, _, _ = ended(capsys, "zh", "--span", "2-7", "--audit-only")
+    assert status == f"{repository.relative(composition)} changed while the zh preview judged it"
+    assert not (film / "build/runtime/work/preview/zh-2-7/judgement.json").exists()
+
+
 @pytest.mark.parametrize(
     ("key", "reason", "verb"),
     [
