@@ -6,8 +6,11 @@ timeout_minutes = 45
 [supply]
 mise_version = "2026.11.14"
 
+# GitHub's job, on a runner that ends with it, installs Homebrew's FFmpeg, ExifTool and rsync 3,
+# which the behaviour gates' marked tests run, before the bootstrap (design decision 1 of
+# one-proof-per-head).
 [supply.checks]
-github = ["mise run bootstrap", "mise run sample:supply-source"]
+github = ["brew install ffmpeg exiftool rsync", "mise run bootstrap", "mise run sample:supply-source"]
 gitlab = ["mise run bootstrap", "mise run sample:supply-source"]
 
 [github]

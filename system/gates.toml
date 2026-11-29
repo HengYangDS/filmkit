@@ -2,10 +2,11 @@ schema_version = 1
 id = "filmkit-gate-registry"
 source_refs = ["system/gates.toml"]
 
-# The proof sets hold the portable gates that hosted CI also runs, the sample film's source check
-# among them, after each run supplies the sample's pinned source (`mise run sample:supply-source`).
-# The sample film's build needs Apple silicon, the supplied models and the pinned browser build;
-# it stays a local acceptance.
+# The proof sets hold the gates that both forges' jobs run, the sample film's source check among
+# them, after each job supplies the sample's pinned source (`mise run sample:supply-source`). The
+# behaviour gates' marked tests run Homebrew's FFmpeg, ExifTool and rsync 3 from the launch path,
+# which GitHub's job installs first. The sample film's build needs Apple silicon, the supplied
+# models and the pinned browser build; it stays a local acceptance.
 [proof_sets]
 default = ["native-static", "native-behavior", "node-behavior", "source-integrity", "sample-sources"]
 full = ["native-static", "native-behavior", "node-behavior", "source-integrity", "sample-sources"]

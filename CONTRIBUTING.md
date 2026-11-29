@@ -49,7 +49,7 @@ The check confirms that the locks are current, runs the Node suite, runs the Pyt
 ethos prove --host --execute --full --json
 ```
 
-GitHub Actions and GitLab CI run the same portable proof, generated from one declaration in [`.config/ci/`](.config/ci/), on Apple-silicon macOS alone: GitHub on its hosted runner `macos-latest`, GitLab on runners tagged `macos-latest` with `review` for proposals and merge requests or `protected` for `dev`, `main` and the version tags. No gate of the proof contacts a remote, so a checkout with no remote, with one or with both checks and proves the same.
+GitHub Actions and GitLab CI run the same full proof, generated from one declaration in [`.config/ci/`](.config/ci/), on Apple-silicon macOS alone: GitHub on its hosted runner `macos-latest`, GitLab on runners tagged `macos-latest` with `review` for proposals and merge requests or `protected` for `dev`, `main` and the version tags. GitHub's job installs FFmpeg, ExifTool and rsync 3 with `brew install ffmpeg exiftool rsync` before `mise run bootstrap`, since its behaviour gates run them as a local proof does. No gate of the proof contacts a remote, so a checkout with no remote, with one or with both checks and proves the same.
 
 Building the sample film is a local acceptance, because it needs the speech models and the browser build:
 

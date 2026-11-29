@@ -36,6 +36,8 @@ jobs:
       - name: Acquire locked product supply
         run: mise install --locked --jobs=1
       - name: Check locked supply
+        run: brew install ffmpeg exiftool rsync
+      - name: Check locked supply
         run: mise run bootstrap
       - name: Check locked supply
         run: mise run sample:supply-source
