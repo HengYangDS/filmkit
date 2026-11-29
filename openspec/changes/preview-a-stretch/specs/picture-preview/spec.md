@@ -39,7 +39,7 @@ The preview SHALL read the stage's inputs, the composition and its stylesheet, t
 #### Scenario: A picture edit
 
 - **WHEN** the composition is edited after a whole build
-- **THEN** `filmkit preview zh --chapter 1` exits 1 before it stages, naming `filmkit check`, and stages once `filmkit check` has passed
+- **THEN** `filmkit preview zh --chapter 1` exits 1 before it stages, naming the source check with `filmkit build check`, and stages once the source check has passed
 
 ### Requirement: A preview judges its frames as the picture gate does
 

@@ -115,6 +115,16 @@ def arguments() -> argparse.ArgumentParser:
     building.add_argument(
         "targets", nargs="*", metavar="TARGET", help="as plan takes them; all where none"
     )
+    previewing = verbs.add_parser(
+        "preview", help="stage and judge a stretch of an edition at 1080p"
+    )
+    previewing.add_argument("code", metavar="CODE", help="the edition")
+    stretch = previewing.add_mutually_exclusive_group()
+    stretch.add_argument("--chapter", type=int, metavar="N", help="the seconds of chapter N")
+    stretch.add_argument("--span", metavar="S-E", help="whole seconds from S to E")
+    previewing.add_argument(
+        "--audit-only", action="store_true", help="stage and judge the stretch; draw nothing"
+    )
     verifying = verbs.add_parser(
         "verify",
         help="hash every file a run record states and judge every node; exit 1 for a node that "
@@ -304,6 +314,22 @@ def built(targets: list[str]) -> int:
     return done.status
 
 
+def previewed(code: str, chapter: int | None, span: str | None, audit_only: bool) -> int:
+    """`filmkit preview`: the preview's exit status, or its refusal in one line
+    (`filmkit.picture.preview`)."""
+    from filmkit.media import MediaError
+    from filmkit.picture import preview
+    from filmkit.picture.errors import PictureError
+
+    codes = editions(code)
+    if len(codes) != 1:
+        sys.exit(f"filmkit preview takes one edition of {', '.join(codes)}")
+    try:
+        return preview.preview(codes[0], chapter, span, audit_only)
+    except (PictureError, MediaError) as error:
+        sys.exit(str(error))
+
+
 def delivered(to: str | None, dry_run: bool) -> int:
     """`filmkit deliver`: the records, then each edition's films and recorded review, asked
     before anything is copied or planned; then the delivery, or its plan."""
@@ -390,6 +416,9 @@ def ran(options: argparse.Namespace) -> int:
         "edit": lambda: edited(options.edits, options.dry_run),
         "narrate": lambda: narrated(options.edition, options.rounds, options.takes),
         "build": lambda: built(options.targets),
+        "preview": lambda: previewed(
+            options.code, options.chapter, options.span, options.audit_only
+        ),
         "verify": lambda: verified(options.technical_only, options.release),
         "deliver": lambda: delivered(options.to, options.dry_run),
         "release": lambda: released(options.replace, options.dry_run),

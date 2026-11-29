@@ -17,7 +17,7 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 
-from filmkit.graph import nodes, plan
+from filmkit.graph import nodes, plan, target
 
 # What a refusal says of a path, by the kind of reason it refuses.
 SAYS = {
@@ -45,6 +45,12 @@ def unfinished(entry: plan.Entry) -> str:
         return f"{entry.key}: waiting for {held}"
     why = "; ".join(reason.text for reason in entry.reasons)
     return f"{entry.key}: {entry.state}" + (f": {why}" if why else "")
+
+
+def to_build(entry: plan.Entry) -> str:
+    """A node that is not fresh, in one line with the verb that builds it, as a verb that the plan
+    holds names it: `filmkit narrate` and `filmkit preview`."""
+    return f"{unfinished(entry)} ({target(*nodes.split(entry.key))})"
 
 
 def verify(table: nodes.Table | None = None) -> Verified:
