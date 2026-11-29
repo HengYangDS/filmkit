@@ -6,7 +6,7 @@ Read at `813c056` on 29 November 2026 against PyPI, npm, Node's index, the GitHu
 
 ## What Changes
 
-- `pyproject.toml` pins `fonttools` 4.69.1 (from 4.68.0), a dependency of the engine since `cut-a-films-font-subsets`, `mlx-audio` 0.6.8 (from 0.6.6) and `pydantic` 2.14.4 (from 2.14.3), and in the `dev` group `coverage` 7.17.5 (from 7.17.3) and `pyyaml` 6.0.4 (from 6.0.3). The uv lock is written again with every package upgraded; on that reading nine move: `annotated-doc`, `certifi`, `charset-normalizer`, `filelock`, `huggingface-hub`, `packaging`, `regex`, `transformers` and `typer`.
+- `pyproject.toml` pins `fonttools` 4.69.1 (from 4.68.0), a dependency of the engine since `cut-a-films-font-subsets`, `mlx-audio` 0.6.8 (from 0.6.6) and `pydantic` 2.14.4 (from 2.14.3), and in the `dev` group `coverage` 7.17.5 (from 7.17.3) and `pyyaml` 6.0.4 (from 6.0.3). The uv lock is written again with every package upgraded, and the Changelog's entry names each locked package that moves with the pins.
 - `package.json` pins `@napi-rs/canvas` 1.2.1 (from 1.1.1), `@puppeteer/browsers` 3.3.0 (from 3.2.7) and `puppeteer-core` 25.19.0 (from 25.18.1), and npm's lock is written again.
 - The Mise configuration pins `uv` 0.13.10 (from 0.13.9) and `vale` 3.29.0 (from 3.27.0), and Mise's lock is written again.
 - `src/filmkit/picture/browser.py` pins Chrome Headless Shell 158.0.8127.88 (from 152.0.7977.30), Chrome for Testing's Stable build, with its executable's SHA-256; the supply step installs it.
