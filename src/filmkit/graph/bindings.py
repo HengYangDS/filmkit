@@ -20,6 +20,7 @@ import filmkit.picture.derivation as derivation
 import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
+import filmkit.review.clarity as clarity
 from filmkit.declared_sources import CAST_LOADED
 from filmkit.film import FILM
 from filmkit.graph.nodes import Places, stands
@@ -84,9 +85,11 @@ def declared(edition: Edition | None, tables: tuple[str, ...]) -> Places:
 
 def gated(edition: Edition) -> Places:
     """What the sound gate reads of the declaration (`GATED`), with the narration's table, the
-    owner's hearings, where the film declares `review.clarity_thought_margin_db`: only a gate that
-    holds each thought to its line reads them (`soundtrack.gates.thought_findings`)."""
-    heard = ("narration",) if FILM.review.clarity_thought_margin_db is not None else ()
+    owner's hearings, where the film holds the edition's thoughts to a line
+    (`clarity.thought_lines`): only a gate that holds each thought to its line reads them
+    (`soundtrack.gates.thought_findings`)."""
+    held = clarity.thought_lines(edition.code, film=FILM).line is not None
+    heard = ("narration",) if held else ()
     return declared(edition, (*GATED, *heard))
 
 

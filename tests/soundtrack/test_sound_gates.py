@@ -12,6 +12,7 @@ import filmkit.soundtrack.gates as sound_gates
 from filmkit.production import Edition
 from filmkit.soundtrack.assembly import AssemblyError
 
+VOICE_CLARITY = sound_gates.clarity.voice_clarity
 CLEAR = {
     "floor_db": 17.0,
     "soundtrack": {"cpp_db": 17.65, "frames": 9000, "below_floor": False},
@@ -165,6 +166,36 @@ def test_a_segment_whose_thoughts_were_heard_clear_is_still_refused_under_the_fl
     with pytest.raises(AssemblyError, match=message):
         sound_gates.check_sound(edition)
     assert repository.read(edition.sound_gates)["verdict"] == "refuse"
+
+
+def test_a_film_without_a_thought_line_records_each_thought_with_no_verdict(measured, monkeypatch):
+    # The sample declares English's floor of 16 dB and no line for a single thought. Its one
+    # segment holds a clear thought of two seconds and one of breath alone, under the floor.
+    edition, _ = measured
+    rate = sound_gates.clarity.RATE
+    t = np.arange(2 * rate) / rate
+    clear = sum(np.sin(2 * np.pi * k * 150.0 * t) for k in range(1, 27)) / 20
+    samples = np.concatenate([clear, np.random.default_rng(1).normal(0, 0.1, rate)])
+    monkeypatch.setattr(sound_gates.clarity, "decode", lambda _path: samples)
+    monkeypatch.setattr(sound_gates.clarity, "voice_clarity", VOICE_CLARITY)
+    words = [("One.", 0.0, 2.0), ("Two.", 2.0, 3.0)]
+    segment = {
+        "id": "01",
+        "start": 0.0,
+        "end": 3.0,
+        "text": "One. Two. ",
+        "utterance_groups": ["One. ", "Two. "],
+        "words": [{"text": text, "start": start, "end": end} for text, start, end in words],
+    }
+    timeline = {"segments": [segment], "captions": []}
+    edition.timeline.write_text(json.dumps(timeline))
+    record = sound_gates.check_sound(edition)
+    thought = record["clarity"]["thoughts"][1]
+    assert (thought["id"], record["clarity"]["floor_db"]) == ("01.2", 16.0)
+    assert thought["cpp_db"] < 16.0
+    assert thought["below_floor"] is None
+    assert record["clarity"]["thoughts_below_floor"] == []
+    assert (record["gated_findings"], record["verdict"]) == ([], "pass")
 
 
 def soundtrack(path, voiced: list[tuple[float, float]], seconds: float, rate: int = 8000):
