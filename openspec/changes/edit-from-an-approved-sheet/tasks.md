@@ -32,7 +32,7 @@ Shown by the new `tests/narration/test_sheets.py`.
 
 Shown by `tests/graph/test_cli.py`.
 
-- [ ] 5.1 Add `--sheets FILE` to `filmkit edit` in `graph/cli.py`, exclusive with `--edits`, both excluded by `--successors`, and the three forms in the usage and the help (design decision 8). Done when `test_cli.py` holds `filmkit edit --help` naming `--sheets`; `--sheets` with `--edits` and `--sheets` with `--successors` each refused by the parser; and a dry run on a copy of the sample printing the derived edits and writing nothing; and `cli.py` holds at most 500 effective lines by the hook's counter.
+- [x] 5.1 Add `--sheets FILE` to `filmkit edit` in `graph/cli.py`, exclusive with `--edits`, both excluded by `--successors`, and the three forms in the usage and the help (design decision 8). Done when `test_cli.py` holds `filmkit edit --help` naming `--sheets`; `--sheets` with `--edits` and `--sheets` with `--successors` each refused by the parser; and a dry run on a copy of the sample printing the derived edits and writing nothing; and `cli.py` holds at most 500 effective lines by the hook's counter.
 
 ## 6. The words
 

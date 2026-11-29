@@ -3,7 +3,7 @@ record-every-run, 17 of build-a-film-by-its-verbs, 1 and 7 of preview-a-stretch)
 
 Usage: filmkit supply
        filmkit check [--read-only]
-       filmkit edit (--edits FILE | --successors) [--dry-run]
+       filmkit edit (--edits FILE | --sheets FILE | --successors) [--dry-run]
        filmkit narrate [--edition CODE|all] [--rounds N] [--takes N]
        filmkit plan [TARGET...] [--json]
        filmkit build [TARGET...]
@@ -22,8 +22,10 @@ does:
   film-wide node `check`, which writes its record, its verdict and each edition's occurrence
   plan; with `--read-only` it prints each finding and writes no file. Either exits 1 where a
   question found anything.
-- `edit` applies an edits file's exact edits to the scripts and casts, or with `--dry-run`
-  reports them (`filmkit.narration.script_edits`). With `--successors` instead, it writes in the
+- `edit` applies an edits file's exact edits to the editions' sources, or with `--dry-run`
+  reports them (`filmkit.narration.script_edits`); with `--sheets` in its place, the edits that
+  the rows of the sheets put to the owner derive, which the film's table of sheets names
+  (`filmkit.narration.sheets`). With `--successors` instead, it writes in the
   declaration and each edition's sources the new name of each renamed key or value that the
   loader refuses, on a film that does not load for them, or with `--dry-run` reports each
   (`filmkit.declared_sources.successors`).
@@ -99,10 +101,13 @@ def arguments() -> argparse.ArgumentParser:
         "--read-only", action="store_true", help="print the findings and write no file"
     )
     editing = verbs.add_parser(
-        "edit", help="apply exact edits to the scripts and casts, or write each renamed key's name"
+        "edit", help="apply exact edits, an edits file's or the sheets', or write renamed keys"
     )
     asked = editing.add_mutually_exclusive_group(required=True)
     asked.add_argument("--edits", metavar="FILE", help="the edits file, JSON")
+    asked.add_argument(
+        "--sheets", metavar="FILE", help="the film's table of the sheets put to the owner, TOML"
+    )
     asked.add_argument(
         "--successors",
         action="store_true",
@@ -262,10 +267,11 @@ def supplied() -> int:
     return 0
 
 
-def edited(edits: str | None, successors: bool, dry_run: bool) -> int:
-    """`filmkit edit`: the edits applied, or reported, or with `successors` each renamed key's
-    new name written in the film's sources, or reported, before the film loads, since importing
-    `script_edits` loads it; or the refusal of one that does not apply."""
+def edited(edits: str | None, sheets: str | None, successors: bool, dry_run: bool) -> int:
+    """`filmkit edit`: the edits of an edits file, or those the sheets of the film's table
+    derive, applied or reported; or with `successors` each renamed key's new name written in the
+    film's sources, or reported, before the film loads, since importing `script_edits` loads it;
+    or the refusal of one that does not apply."""
     import filmkit.repository as repository
 
     try:
@@ -273,6 +279,10 @@ def edited(edits: str | None, successors: bool, dry_run: bool) -> int:
             import filmkit.declared_sources as declared_sources
 
             report = declared_sources.successors(repository.ROOT, dry_run=dry_run)
+        elif sheets is not None:
+            from filmkit.narration import sheets as derivation
+
+            report = derivation.apply_sheets(sheets, dry_run=dry_run)
         else:
             from filmkit.narration import script_edits
 
@@ -439,7 +449,7 @@ def ran(options: argparse.Namespace) -> int:
     done = {
         "supply": supplied,
         "check": lambda: checked(options.read_only),
-        "edit": lambda: edited(options.edits, options.successors, options.dry_run),
+        "edit": lambda: edited(options.edits, options.sheets, options.successors, options.dry_run),
         "narrate": lambda: narrated(options.edition, options.rounds, options.takes),
         "build": lambda: built(options.targets),
         "preview": lambda: previewed(

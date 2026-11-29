@@ -2,6 +2,7 @@
 asking, one-line refusals, and `plan` on the sample's sound chain (design decision 10 of
 record-every-run, 17 of build-a-film-by-its-verbs, 7 of preview-a-stretch)."""
 
+import hashlib
 import json
 import os
 import re
@@ -33,12 +34,12 @@ VERBS = (
     "deliver",
     "release",
 )
-# Each verb's options as design decision 17 states them, and preview's as decision 1 of
-# preview-a-stretch does.
+# Each verb's options as design decision 17 states them, preview's as decision 1 of
+# preview-a-stretch does, and edit's `--sheets` as decision 8 of edit-from-an-approved-sheet does.
 OPTIONS = {
     "supply": [],
     "check": ["--read-only"],
-    "edit": ["--edits", "--successors", "--dry-run"],
+    "edit": ["--edits", "--sheets", "--successors", "--dry-run"],
     "narrate": ["--edition", "--rounds", "--takes"],
     "plan": ["TARGET", "--json"],
     "build": ["TARGET"],
@@ -106,6 +107,38 @@ def test_the_edit_writes_or_reports_each_successor_and_takes_no_edits_file_besid
         cli.main(["edit", "--edits", "edits.json", "--successors"])
     assert refusal.value.code == 2
     assert "argument --successors: not allowed with argument --edits" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("other", [["--edits", "edits.json"], ["--successors"]])
+def test_the_edit_takes_its_sheets_alone(other, capsys):
+    with pytest.raises(SystemExit) as refusal:
+        cli.main(["edit", "--sheets", "sheets.toml", *other])
+    assert refusal.value.code == 2
+    assert f"argument {other[0]}: not allowed with argument --sheets" in capsys.readouterr().err
+
+
+def test_a_dry_run_of_the_sheets_prints_the_derived_edits_and_writes_nothing(
+    capsys, monkeypatch, tmp_path
+):
+    root = sample_sound.copy_film((tmp_path / "film").resolve())
+    monkeypatch.setattr(repository, "ROOT", root)
+    sheet = root / "sheet.md"
+    sheet.write_text(
+        "# Rows\n\n| Row | Current | Proposed |\n| --- | --- | --- |\n"
+        "| 02 | Narration, **soundtrack** and captions | Narration, **sound** and captions |\n",
+        encoding="utf-8",
+    )
+    digest = hashlib.sha256(sheet.read_bytes()).hexdigest()
+    (root / "sheets.toml").write_text(
+        f'[[sheets]]\nfile = "sheet.md"\nsha256 = "{digest}"\n\n'
+        '[[sheets.tables]]\nheading = "Rows"\nplaces = { "02" = ["en 02 title"] }\n',
+        encoding="utf-8",
+    )
+    before = {path: path.read_bytes() for path in (root / "content").rglob("*.json")}
+    status, said = ended(capsys, "edit", "--sheets", "sheets.toml", "--dry-run")
+    title = ["02 title", "Narration, soundtrack and captions", "Narration, sound and captions"]
+    assert (status, json.loads(said)["derived"]) == (0, {"text": {"en": [title]}})
+    assert {path: path.read_bytes() for path in (root / "content").rglob("*.json")} == before
 
 
 def test_deliver_asks_the_records_then_the_films_and_review_before_it_plans_a_copy(
