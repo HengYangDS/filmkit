@@ -20,9 +20,9 @@ declaring word, which must then have two or more characters, records the reason 
 `dictionary_disagreement`. A declared word the narration never says, and a reason no occurrence
 needs, are refused as stale.
 
-Every Latin word in the narration of a language that does not write Latin script, as Chinese, must
-be one of the names its pronunciation lists in `embedded_english_targets`, and every word written
-with two or more capitals in the narration of one that writes it, as English, one of its targets.
+Every word of a script that an edition's language reads as another's, as Latin script in Chinese,
+must be one of the names its pronunciation lists in `embedded_english_targets`, and every word of
+a script it writes that holds two or more capitals, as English, one of its targets.
 Every language's normalization must give each Latin-script term the film declares in
 `[[narration.terms]]` the term's declared spoken form, whatever the schema version,
 and the text of each edition that says the term must hold its declared reference occurrence
@@ -74,7 +74,6 @@ from filmkit.production import CODES, Edition
 # The schema version of the pronunciations the check applies to.
 SCHEMA = 2
 WATCH_LIST = Path(__file__).with_name("watched-characters.toml")
-LATIN_WORD = re.compile(languages.word("latin"))
 # The characters around an occurrence that a refusal quotes, on each side.
 CONTEXT = 6
 # The combining marks of the four Mandarin tones; a syllable without one is in the neutral tone.
@@ -280,17 +279,24 @@ def resolve(thoughts: list[Thought], words: list[Word]) -> tuple[list[dict], lis
     return rows, failures
 
 
-def undeclared_names(thoughts: list[Thought], declared: set[str], *, embedded: bool) -> list[str]:
-    """Each name the narration says without a declared spoken form, with where it is said: in a
-    language that writes no Latin script (`embedded`), every Latin word; otherwise every word
-    written with two or more capitals."""
+def undeclared_names(
+    thoughts: list[Thought], code: str, *, embedded: set[str], targets: set[str]
+) -> list[str]:
+    """Each name an edition's narration says without a declared spoken form, with where it is
+    said: every word of a script its language reads as another's, a name its pronunciation lists
+    among its embedded names (`embedded`), and every word of a script it writes that holds two or
+    more capitals, one of its targets (`targets`)."""
+    language = languages.language(code)
+    # Each script's word, the names that declare it and the capitals that make a word a name.
+    readers = [(re.compile(languages.word(s)), embedded, 0) for s in language.embedded]
+    readers += [(re.compile(languages.word(s)), targets, 2) for s in language.scripts]
     places: dict[str, list[str]] = {}
     for thought in thoughts:
-        for match in LATIN_WORD.finditer(thought.text):
-            name = match.group()
-            is_name = embedded or sum(char.isupper() for char in name) >= 2
-            if is_name and name not in declared:
-                places.setdefault(name, []).append(thought.where)
+        for word, declared, capitals in readers:
+            for match in word.finditer(thought.text):
+                name = match.group()
+                if sum(char.isupper() for char in name) >= capitals and name not in declared:
+                    places.setdefault(name, []).append(thought.where)
     return [
         f"{name} has no declared spoken form; it is said in {', '.join(sorted(set(where)))}"
         for name, where in sorted(places.items())
@@ -445,16 +451,12 @@ def check(code: str, *, write: bool = True) -> dict:
         words, failures = declared_words(contract)
         rows, gaps = resolve(thoughts, words)
         failures += gaps
-    # A language that reads Latin script as another says every Latin word as a name its
-    # pronunciation lists; any other, each word written with two or more capitals as one of its
-    # targets.
-    embeds = languages.names_embedded(code)
-    names = (
-        set(contract.get("embedded_english_targets", []))
-        if embeds
-        else {target["term"] for target in contract.get("targets", [])}
+    failures += undeclared_names(
+        thoughts,
+        code,
+        embedded=set(contract.get("embedded_english_targets", [])),
+        targets={target["term"] for target in contract.get("targets", [])},
     )
-    failures += undeclared_names(thoughts, names, embedded=embeds)
     failures += declared
     if failures:
         raise ReadingError("\n".join(failures))

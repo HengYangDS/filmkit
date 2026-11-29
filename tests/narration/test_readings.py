@@ -4,10 +4,12 @@ import json
 import shutil
 from pathlib import Path
 
+import derived_languages
 import pytest
 from pypinyin import Style, pinyin
 
 import filmkit.film as film_declaration
+import filmkit.languages as languages
 import filmkit.narration.readings as readings
 import filmkit.narration.recognition as recognition
 import filmkit.repository as repository
@@ -244,20 +246,36 @@ def test_the_cli_proposes_without_changing_the_pronunciation(film, capsys):
 
 
 def test_names_need_one_declared_spoken_form():
+    # Chinese reads Latin script as English: every Latin word is one of its embedded names.
     zh = [Thought("01.1", "一个 Agent 交回来。"), Thought("05.1", "GitLab 和 GitHub 上。")]
-    assert readings.undeclared_names(zh, {"Agent", "GitHub"}, embedded=True) == [
+    assert readings.undeclared_names(zh, "zh", embedded={"Agent", "GitHub"}, targets=set()) == [
         "GitLab has no declared spoken form; it is said in 05.1"
     ]
+    # English writes Latin script: a word of two or more capitals is one of its targets.
     en = [Thought("03.1", "ETHOS keeps One OpenSpec Change. Then ETHOS checks.")]
-    assert readings.undeclared_names(en, {"ETHOS"}, embedded=False) == [
+    assert readings.undeclared_names(en, "en", embedded=set(), targets={"ETHOS"}) == [
         "OpenSpec has no declared spoken form; it is said in 03.1"
     ]
 
 
 def test_a_name_is_read_with_every_latin_letter_and_the_marks_that_join_it():
     zh = [Thought("01.1", "Zoë’s 账本交给 GPT-4。")]
-    assert readings.undeclared_names(zh, {"GPT-4"}, embedded=True) == [
+    assert readings.undeclared_names(zh, "zh", embedded={"GPT-4"}, targets=set()) == [
         "Zoë’s has no declared spoken form; it is said in 01.1"
+    ]
+
+
+def test_a_language_says_every_word_of_a_script_it_reads_as_another_as_a_name(monkeypatch):
+    # A test language derived from English that reads Han as Chinese.
+    source, replaced = derived_languages.DERIVED["xb"]
+    data = {**derived_languages.declaration(source), **replaced, "embedded": {"han": "zh"}}
+    monkeypatch.setitem(languages.LANGUAGES, "xb", languages.parse("xb", data))
+    xb = [Thought("02.1", "The 记录 stays in GitLab and in Git.")]
+    assert readings.undeclared_names(xb, "xb", embedded={"记录"}, targets=set()) == [
+        "GitLab has no declared spoken form; it is said in 02.1"
+    ]
+    assert readings.undeclared_names(xb, "xb", embedded=set(), targets={"GitLab"}) == [
+        "记录 has no declared spoken form; it is said in 02.1"
     ]
 
 

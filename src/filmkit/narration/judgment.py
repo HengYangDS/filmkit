@@ -221,7 +221,7 @@ def bench(code: str, references: list, *, asr, aligner: dict, film=None, pronoun
     # An edition that reads its Han characters by their pinyin compares its words' readings; one
     # whose language reads Latin script as another hears each Latin unit its texts say as a name.
     pinyin = languages.checks(code, languages.PINYIN_READINGS)
-    embeds = languages.names_embedded(code)
+    embeds = "latin" in languages.language(code).embedded
     words, texts = (), []
     if pinyin or embeds:
         contract, _ = pronunciation(code)

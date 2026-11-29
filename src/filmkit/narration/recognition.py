@@ -118,7 +118,7 @@ class Pronunciations(NamedTuple):
 class Names(NamedTuple):
     """What an edition's Latin units are read by beside their letters: the terms the film
     declares (`filmkit.narration.terms`); in an edition whose language reads Latin script as
-    another (`embedded`, `filmkit.languages.names_embedded`), the other Latin units its script
+    another (`embedded`, as its declaration's `embedded` states), the other Latin units its script
     says, by their letters and digits (`others`); and, in one whose language hears its Latin
     units by CMUdict's pronunciations, those pronunciations (`pronounced`)."""
 

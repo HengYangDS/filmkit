@@ -232,11 +232,16 @@ def test_every_python_site_counts_a_character_of_extension_a_as_han():
 def test_a_latin_word_is_an_embedded_name_where_the_language_reads_latin_as_another(
     monkeypatch,
 ):
-    # Chinese reads Latin script as English; English writes it; a language derived from
-    # Chinese's declaration that reads Latin as no other language says no Latin word as a name.
+    # Chinese reads Latin script as English; a language derived from Chinese's declaration that
+    # reads Latin as no other language says no Latin word as a name.
+    from filmkit.narration.readings import Thought, undeclared_names
+
     xd = languages.parse("xd", {**derived_languages.declaration("zh"), "embedded": {}})
     monkeypatch.setitem(languages.LANGUAGES, "xd", xd)
-    assert [languages.names_embedded(code) for code in ("zh", "en", "xd")] == [True, False, False]
+    thoughts = [Thought("01.1", "用 Agent 写。")]
+    assert [
+        undeclared_names(thoughts, code, embedded=set(), targets=set()) for code in ("zh", "xd")
+    ] == [["Agent has no declared spoken form; it is said in 01.1"], []]
     assert languages.written_in("API", "xd") is None
 
 
