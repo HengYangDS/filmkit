@@ -51,14 +51,46 @@ window.renderFrame = (t) => {
 };
 `;
 
-/* The frame report of SPACED from 0.5 to 3 s at the gate's step, with the floors `rules` in FILMKIT_SPACING, or no
- * rules file. */
-async function audited(rules) {
+/* Scene 01 holds "Sources" and "Films" on one row, 40 px apart, each registered at 20 px and painted at 15 px under a
+ * transform that doubles it, as a UHD frame or a camera draws it: a face of 30 px on the screen. */
+const PAINTED = `"use strict";
+const ctx = document.getElementById("picture").getContext("2d");
+var P = { ground: "#0F1519", panel: "#1E2932", line: "#63758B", ink: "#ECE8DF", muted: "#9BA8B1" };
+let texts = [];
+function name(value, x) {
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = P.ink;
+  ctx.font = "15px Sample";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(value, x / 2, 250);
+  const width = 2 * ctx.measureText(value).width;
+  texts.push({ text: value, bounds: [x, 500, x + width, 531], color: P.ink, alpha: 1, role: "label",
+    scene: "01", placed: true, size: 20 });
+  return x + width;
+}
+window.renderFrame = (t) => {
+  texts = [];
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = P.ground;
+  ctx.fillRect(0, 0, 1920, 1080);
+  window.__sceneId = "01";
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  name("Films", name("Sources", 600) + 40);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  window.__sceneId = null;
+  window.__filmLayout = { time: t, texts };
+};
+`;
+
+/* The frame report of a composition, SPACED unless another is named, from 0.5 to 3 s at the gate's step, with the
+ * floors `rules` in FILMKIT_SPACING, or no rules file. */
+async function audited(rules, composition = SPACED) {
   const root = await scratchFolder(),
     path = join(root, "timeline.json"),
     spacing = join(root, "spacing.json");
   await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), SPACED);
+  await writeFile(join(root, "picture/film.js"), composition);
   const segment = {
     id: "01",
     chapter: "sample",
@@ -117,4 +149,10 @@ test("with a mark floor the space a name keeps from a mark is a mark pair, and n
     ["mark", ["Touching"], 2, 0.07, [1100, 300, 1300, 300], 0.5],
   ]);
   assert.deepEqual(report.touching_marks, {});
+});
+
+test("a label's em is its face as painted on the screen, not the size it registers", async () => {
+  // 40 px is 1.33 em of the painted 30 px face, under a row floor of 1.5; of the registered 20 px it would be 2 em.
+  const report = await audited({ row: 1.5 }, PAINTED);
+  assert.deepEqual(measured(report), [["row", ["Sources", "Films"], 40, 1.33, null, 0.5]]);
 });
