@@ -137,8 +137,28 @@ def _held(where: str, value: object, kind: str) -> list[str]:
     form, named where."""
     if not isinstance(value, dict):
         return []
-    rows = withdrawn.rows(kind)
-    return [f"{where} declares {row.said}; {row.instead}" for row in rows if row.held(value)]
+    return [f"{where} declares {row.refusal}" for row in withdrawn.rows(kind) if row.held(value)]
+
+
+def _rule_kinds(where: str, part: object) -> list[str]:
+    """Each normalization rule of a part whose kind the table withdraws, asked of the one-entry
+    table of its kind as a key's row asks a table, named at its place; and a normalization, rule
+    or kind the row cannot ask, named where it stands with what to write."""
+    if not isinstance(part, dict) or "normalization" not in part:
+        return []
+    rules, form = part["normalization"], "an object with display, spoken and kind"
+    if not isinstance(rules, list):
+        return [f"{where} normalization is no list; state its rules as a list, each {form}"]
+    found = []
+    for index, rule in enumerate(rules):
+        place = f"{where} normalization.{index}"
+        if not isinstance(rule, dict):
+            found.append(f"{place} is no object; state the rule as {form}")
+        elif not isinstance(rule.get("kind"), str):
+            found.append(f"{place} states no kind; state the rule's kind as a string")
+        else:
+            found += _held(place, {rule["kind"]: rule}, "normalization-kind")
+    return found
 
 
 def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> list[str]:
@@ -174,8 +194,10 @@ def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> li
             named = segment.get("id") if isinstance(segment, dict) else None
             found += _held(f"{folder}/{SCRIPT} segment {named}", segment, "segment")
         found += _held(f"{folder}/{CAST}", _cast(root / folder / CAST), "cast")
-        part = PurePosixPath(derived.pronunciation).name
-        found += _held(f"{folder}/{part}", _json(root / folder / part), "part")
+        name = PurePosixPath(derived.pronunciation).name
+        part = _json(root / folder / name)
+        found += _held(f"{folder}/{name}", part, "part")
+        found += _rule_kinds(f"{folder}/{name}", part)
     if withdraw:
         tables = [(declared, "declaration"), (declared.get("review"), "review")]
         tables += [(picture, "picture"), (wrapping, "wrapping")]

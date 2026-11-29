@@ -62,6 +62,22 @@ def test_each_withdrawn_runtime_key_is_named_by_the_declaration_question_alone(p
     )
 
 
+def test_a_part_s_former_key_and_name_rule_are_named_by_the_declaration_question_alone(project):
+    declare(project / "content/zh/pronunciation.json", embedded_english_targets=[])
+    rule = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "english-name"}
+    declare(project / "content/en/pronunciation.json", normalization=[rule])
+    (key,) = [row for row in withdrawn.rows("part") if row.key == "embedded_english_targets"]
+    (kind,) = withdrawn.rows("normalization-kind")
+    findings = found(project)
+    assert findings["declaration"] == [
+        f"content/zh/pronunciation.json declares {key.refusal}",
+        f"content/en/pronunciation.json normalization.0 declares {kind.refusal}",
+    ]
+    assert all("filmkit edit --successors" in row.refusal for row in (key, kind))
+    others = [text for name, texts in findings.items() if name != "declaration" for text in texts]
+    assert not [text for text in others if key.key in text or kind.key in text]
+
+
 # How the question names a line of the review prompt that cites the runtime for no one edition.
 UNTIED = (
     'content/review/prompt.md:{line} cites {{duration}} in a line that does not say "This '

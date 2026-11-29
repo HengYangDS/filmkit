@@ -1,0 +1,105 @@
+"""The one table of withdrawn keys: the rows that carry no release, then each release's renamed
+rows of the kinds a part holds, oldest first, the groups the narration's carry undoes
+(`filmkit.withdrawn`), and the loader's reading of every kind of place for them."""
+
+import json
+
+from declaring import rewrite
+
+import filmkit.film as film
+import filmkit.withdrawn as withdrawn
+
+# The keys of each kind of place that the table held at 0.38.0, in its order.
+FORMER = {
+    "declaration": ["documents_folder"],
+    "picture": ["gate_row_gaps", "gate_row_gaps"],
+    "wrapping": ["lead_words"],
+    "script": [
+        "duration",
+        "credits_duration",
+        "language",
+        "author",
+        "fps",
+        "pronunciation_contract",
+    ],
+    "segment": ["chapter_index", "chapter_title", "language"],
+    "performance": ["performance_intent", "energy_curve", "pacing_profile", "provider_notes"],
+    "cast": [
+        "runtime_fit",
+        "narration_language",
+        "language",
+        "reference_language",
+        "performance_recording",
+        "reference_audio",
+        "reference_text_sha256",
+        "provider",
+        "model",
+        "revision",
+        "reference_mode",
+        "scope",
+    ],
+    "part": ["language", "occurrence_plan"],
+    "review": ["readings"],
+    "edition": ["sources", "cover"],
+}
+
+
+def test_the_table_holds_its_former_rows_and_then_each_release_s_group():
+    grouped = tuple(row for group in withdrawn.GROUPS for row in group)
+    assert withdrawn.WITHDRAWN == (*withdrawn.UNGROUPED, *grouped)
+    held: dict[str, list[str]] = {}
+    for row in withdrawn.UNGROUPED:
+        held.setdefault(row.kind, []).append(row.key)
+    assert held == FORMER
+    assert [(row.kind, row.key, row.renamed) for row in grouped] == [
+        ("part", "embedded_english_targets", "embedded_names"),
+        ("normalization-kind", "english-name", "name"),
+    ]
+
+
+def test_every_grouped_row_renames_a_key_or_a_value_of_a_part():
+    for group in withdrawn.GROUPS:
+        assert group
+        for row in group:
+            assert row.renamed is not None
+            assert row.kind in ("part", "normalization-kind")
+
+
+def test_the_renamed_key_of_the_delivery_folder_is_a_row_of_the_withdrawn_table():
+    (row,) = [row for row in withdrawn.WITHDRAWN if row.key == "documents_folder"]
+    assert (row.kind, row.renamed) == ("declaration", "delivery_folder")
+
+
+def test_every_kind_of_place_is_read_for_its_withdrawn_keys(declared, monkeypatch):
+    # The table names no key of a segment yet; each later withdrawal adds its row, and the loader
+    # reads every kind of place for it, a value of a normalization rule's kind among them.
+    rows = [
+        withdrawn.Withdrawn(kind, "held", "remove it")
+        for kind in ("declaration", "review", "edition", "segment", "part", "normalization-kind")
+    ]
+    monkeypatch.setattr(withdrawn, "WITHDRAWN", (*withdrawn.WITHDRAWN, *rows))
+    rewrite(declared, "credits_duration = 3", "credits_duration = 3\nheld = 1")
+    rewrite(declared, "[review]\n", "[review]\nheld = 1\n")
+    rewrite(declared, "[editions.en]\n", "[editions.en]\nheld = 1\n")
+    script = json.loads((declared / "content/zh" / film.SCRIPT).read_text())
+    script["segments"][0]["held"] = 1
+    (declared / "content/zh" / film.SCRIPT).write_text(json.dumps(script, ensure_ascii=False))
+    rule = {"display": "Zo", "spoken": "Zoh", "kind": "held"}
+    part = {"held": 1, "normalization": [rule]}
+    (declared / "content/en/pronunciation.json").write_text(json.dumps(part))
+    segment = script["segments"][0]["id"]
+    assert film.problems(declared)[:6] == [
+        "content/film.toml declares held; remove it",
+        "content/film.toml review declares held; remove it",
+        f"content/zh/film-script.json segment {segment} declares held; remove it",
+        "content/film.toml editions.en declares held; remove it",
+        "content/en/pronunciation.json declares held; remove it",
+        "content/en/pronunciation.json normalization.0 declares held; remove it",
+    ]
+
+
+def test_each_renamed_row_s_refusal_names_the_verb_that_writes_its_successor():
+    for row in withdrawn.WITHDRAWN:
+        named = "filmkit edit --successors writes it" in row.refusal
+        assert named == (row.renamed is not None)
+        assert row.refusal.startswith(f"{row.said}; {row.instead}")

@@ -138,11 +138,6 @@ def test_the_geometry_s_row_flag_is_refused_with_the_floor_to_declare_instead(de
     ]
 
 
-def test_the_renamed_key_of_the_delivery_folder_is_a_row_of_the_withdrawn_table():
-    (row,) = [row for row in withdrawn.WITHDRAWN if row.key == "documents_folder"]
-    assert (row.kind, row.renamed) == ("declaration", "delivery_folder")
-
-
 def test_a_prompt_that_cites_the_former_fields_or_names_an_editions_files_is_refused(declared):
     prompt = declared / film.FILM.review.prompt
     prompt.parent.mkdir(parents=True, exist_ok=True)
@@ -260,31 +255,6 @@ def test_a_cast_that_declares_runtime_fit_is_refused_whatever_it_holds(declared,
     ]
 
 
-def test_every_kind_of_place_is_read_for_its_withdrawn_keys(declared, monkeypatch):
-    # The table names no key of a segment yet; each later withdrawal adds its row, and the loader
-    # reads every kind of place for it.
-    rows = [
-        withdrawn.Withdrawn(kind, "held", "remove it")
-        for kind in ("declaration", "review", "edition", "segment", "part")
-    ]
-    monkeypatch.setattr(withdrawn, "WITHDRAWN", (*withdrawn.WITHDRAWN, *rows))
-    rewrite(declared, "credits_duration = 3", "credits_duration = 3\nheld = 1")
-    rewrite(declared, "[review]\n", "[review]\nheld = 1\n")
-    rewrite(declared, "[editions.en]\n", "[editions.en]\nheld = 1\n")
-    script = json.loads((declared / "content/zh" / film.SCRIPT).read_text())
-    script["segments"][0]["held"] = 1
-    (declared / "content/zh" / film.SCRIPT).write_text(json.dumps(script, ensure_ascii=False))
-    (declared / "content/en/pronunciation.json").write_text('{"held": 1}')
-    segment = script["segments"][0]["id"]
-    assert film.problems(declared)[:5] == [
-        "content/film.toml declares held; remove it",
-        "content/film.toml review declares held; remove it",
-        f"content/zh/film-script.json segment {segment} declares held; remove it",
-        "content/film.toml editions.en declares held; remove it",
-        "content/en/pronunciation.json declares held; remove it",
-    ]
-
-
 @pytest.mark.parametrize("place", ["top", "segment"])
 def test_a_script_that_declares_its_language_is_refused_at_load(declared, place):
     path = declared / "content/zh" / film.SCRIPT
@@ -326,6 +296,46 @@ def test_a_pronunciation_not_split_by_edition_is_refused_at_load(declared, kind,
         path.write_text("{}")
     declare(path, **{key: value})
     assert film.problems(declared) == [f"{file} declares {key}; {instead(kind, key)}"]
+
+
+def test_a_part_s_former_key_and_name_rule_are_refused_at_load_beside_other_problems(declared):
+    chinese, english = (declared / f"content/{code}/pronunciation.json" for code in ("zh", "en"))
+    former = chinese.read_text().replace('"embedded_names"', '"embedded_english_targets"')
+    chinese.write_text(former)
+    rule = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "english-name"}
+    declare(english, normalization=[rule])
+    rewrite(declared, 'slug = "sample-reel"', 'slug = "Two Words"')
+    with pytest.raises(FilmError) as refusal:
+        film.load(declared)
+    key, kind, other = str(refusal.value).split("\n", 2)
+    assert key == (
+        "content/zh/pronunciation.json declares embedded_english_targets; the key is "
+        "embedded_names, the names the edition says in a script its language reads as another; "
+        "filmkit edit --successors writes it"
+    )
+    assert kind == (
+        "content/en/pronunciation.json normalization.0 declares english-name; the kind is name, a "
+        "name respelled as a whole word in any letter case; filmkit edit --successors writes it"
+    )
+    assert "\nslug\n" in other
+
+
+def test_a_normalization_its_row_cannot_ask_is_named_beside_the_former_kind(declared):
+    path, where = declared / "content/en/pronunciation.json", "content/en/pronunciation.json"
+    former = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "english-name"}
+    declare(path, normalization=["OpenSpec", {"display": "Zo", "spoken": "Zoh"}, former])
+    renamed = f"{instead('normalization-kind', 'english-name')}; {withdrawn.SUCCESSORS}"
+    assert film.problems(declared) == [
+        f"{where} normalization.0 is no object; state the rule as an object with display, "
+        "spoken and kind",
+        f"{where} normalization.1 states no kind; state the rule's kind as a string",
+        f"{where} normalization.2 declares english-name; {renamed}",
+    ]
+    declare(path, normalization={"kind": "english-name"})
+    assert film.problems(declared) == [
+        f"{where} normalization is no list; state its rules as a list, each an object with "
+        "display, spoken and kind"
+    ]
 
 
 def test_the_review_tables_readings_are_refused_beside_other_problems(declared):

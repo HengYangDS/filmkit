@@ -5,8 +5,15 @@ problems (`filmkit.declared_sources.withdrawn_problems`), and `filmkit check`'s
 `declaration` question names them so. A key leaves when the engine derives its value from one
 source, as decision 10 of treat-languages-as-equals lists: an edition's code, the layout, the
 engine's own pins, or the declaration. A key renamed is refused under its former name and read
-under its new one, so that the rename hides no other field; a form withdrawn is refused only
-in that form, the key standing in its current one.
+under its new one, so that the rename hides no other field, and its refusal names
+`filmkit edit --successors`, which writes the new name in its place; a form withdrawn is refused
+only in that form, the key standing in its current one.
+
+The table is the rows that carry no release, followed by each release's renamed rows of the kinds
+a part holds, a key of the part or a value of its normalization rules' `kind`, one group a
+release, oldest first. The narration carries a take made under a part's former spelling by
+undoing the groups newest first (`filmkit.narration.carry`); the Changelog names the release of
+each group.
 """
 
 from __future__ import annotations
@@ -16,14 +23,18 @@ from typing import NamedTuple
 from filmkit.places import places
 from filmkit.repository import DECLARATION, EVIDENCE
 
+# What a renamed key's refusal adds: the verb that writes its new name in its place.
+SUCCESSORS = "filmkit edit --successors writes it"
+
 
 class Withdrawn(NamedTuple):
     """A key a film may no longer declare: the kind of place that held it (`declaration`, an
     `edition`'s table there, its `review`, `picture` or `wrapping` table, its `script`, a script's
     `performance` table `voice_performance`, a `segment` of it, its `cast` or its pronunciation
-    `part`), the key, and what to do instead; the name the loader reads its value under where it
-    was `renamed`, the `shape` of a value withdrawn in one form alone, and the one value `when` a
-    row refuses, for a flag whose two values each say another thing."""
+    `part`, or the values a `normalization-kind` rule of a part may take), the key, and what to do
+    instead; the name the loader reads its value under where it was `renamed`, the `shape` of a
+    value withdrawn in one form alone, and the one value `when` a row refuses, for a flag whose
+    two values each say another thing."""
 
     kind: str
     key: str
@@ -47,13 +58,21 @@ class Withdrawn(NamedTuple):
             return f"{self.key} = {str(self.when).lower()}"
         return self.key if self.shape is None else f"{self.key} as a {self.shape.__name__}"
 
+    @property
+    def refusal(self) -> str:
+        """What a refusal says after the place that holds the key: the key as it names it and what
+        to do instead, and for a renamed key the verb that writes its new name."""
+        line = f"{self.said}; {self.instead}"
+        return line if self.renamed is None else f"{line}; {SUCCESSORS}"
+
 
 # Every edition's places, as the place rule gives them, by the code and file prefix they take.
 PLACE = places("<code>", "<slug>")
 # What the refusal of each key an edition's code derives says to do.
 BY_CODE = "remove it: the engine takes the edition's language from its code"
 
-WITHDRAWN = (
+# The rows that carry no release, in the table's order.
+UNGROUPED = (
     Withdrawn(
         "declaration",
         "documents_folder",
@@ -194,6 +213,25 @@ WITHDRAWN = (
         "file prefix and the edition's code derive",
     ),
 )
+# Each release's renamed rows of the kinds a part holds, one group a release, oldest first.
+GROUPS = (
+    (
+        Withdrawn(
+            "part",
+            "embedded_english_targets",
+            "the key is embedded_names, the names the edition says in a script its language "
+            "reads as another",
+            renamed="embedded_names",
+        ),
+        Withdrawn(
+            "normalization-kind",
+            "english-name",
+            "the kind is name, a name respelled as a whole word in any letter case",
+            renamed="name",
+        ),
+    ),
+)
+WITHDRAWN = (*UNGROUPED, *(row for group in GROUPS for row in group))
 
 
 def rows(kind: str) -> list[Withdrawn]:
