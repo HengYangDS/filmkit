@@ -80,10 +80,11 @@ description = "Verify the sample's run records and both editions' films; a rebui
 dir = "{{config_root}}/examples/sample-film"
 run = "uv run --python 3.12 --frozen --offline filmkit verify --technical-only"
 
-# The ETHOS gates resolve these only from this lock, never from PATH: Node for the picture checks,
-# Python and uv for the suite. Python stays on the 3.12 line that the films select. Vale applies
-# the register check's style (`filmkit.register`) at the version ETHOS pins; the engine's record
-# of what it was released on states it.
+# The ETHOS gates take these from this lock: a provider gate from its locked environment, and the
+# suites' commands from the launch path, where `mise exec --locked --` puts them first (Node for
+# the picture checks, Python and uv for the suite). Python stays on the 3.12 line that the films
+# select. Vale applies the register check's style (`filmkit.register`) at the version ETHOS pins;
+# the engine's record of what it was released on states it.
 [tools]
 node = "26.13.1"
 python = "3.12.16"

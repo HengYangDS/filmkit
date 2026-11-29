@@ -7,8 +7,8 @@ source_refs = ["system/gates.toml"]
 # The sample film's build needs Apple silicon, the supplied models and the pinned browser build;
 # it stays a local acceptance.
 [proof_sets]
-default = ["native-static", "native-behavior", "source-integrity", "sample-sources"]
-full = ["native-static", "native-behavior", "source-integrity", "sample-sources"]
+default = ["native-static", "native-behavior", "node-behavior", "source-integrity", "sample-sources"]
+full = ["native-static", "native-behavior", "node-behavior", "source-integrity", "sample-sources"]
 
 [[gates]]
 id = "native-static"
@@ -27,22 +27,124 @@ writes_files = false
 network_policy = "offline"
 version_source = "product"
 
+# The engine's two suites run as verified commands: ETHOS's code-behaviour provider judges the
+# JUnit and coverage reports that each command writes below `{native_output}`. `native-behavior`
+# runs the Python suite with pytest in two workers under branch coverage, and `node-behavior` the
+# Node suite with Node's test runner and its own coverage. Each command starts on the launch path,
+# where `mise exec --locked --` puts the lock's uv, CPython and Node first; uv takes the lock's
+# CPython from it (`--no-managed-python`), and the tests marked `ffmpeg`, `exiftool` and `rsync`
+# run Homebrew's FFmpeg, ExifTool and rsync 3 from the same path, as a film's build does (design
+# decisions 1 to 3 and 8 of one-proof-per-head).
 [[gates]]
 id = "native-behavior"
 kind = "test"
-providers = ["provider.code-behavior"]
+command = [
+  "env",
+  "-u",
+  "VIRTUAL_ENV",
+  "-u",
+  "PYTHONPATH",
+  "-u",
+  "PYTEST_ADDOPTS",
+  "-u",
+  "PYTEST_DISABLE_PLUGIN_AUTOLOAD",
+  "COVERAGE_FILE={scratch}/behavior/coverage",
+  "UV_PROJECT_ENVIRONMENT={scratch}/behavior/venv",
+  "PYTHONPYCACHEPREFIX={scratch}/behavior/pycache",
+  "uv",
+  "run",
+  "--no-managed-python",
+  "--locked",
+  "--offline",
+  "python",
+  "-m",
+  "pytest",
+  "-q",
+  "-W",
+  "error",
+  "-o",
+  "cache_dir={scratch}/behavior/pytest-cache",
+  "--basetemp={scratch}/behavior/pytest",
+  "--junitxml={native_output}/junit.xml",
+  "--report-log={native_output}/events.jsonl",
+  "-c",
+  ".config/checks/pytest/pytest.toml",
+  "--rootdir=.",
+  "--cov=.",
+  "--cov-branch",
+  "--cov-report=xml:{native_output}/coverage.xml",
+  "tests",
+]
+verification_providers = ["provider.code-behavior"]
 policy = "required"
 profile = "repository"
-toolchain = "ethos"
-asset_classes = ["python-code", "javascript-code"]
+toolchain = "uv-python"
+asset_classes = ["python-code"]
 dimensions = ["behavior", "coverage"]
-execution_mode = "provider"
+execution_mode = "verified-command"
+evidence_class = "proof"
+trust_bearing = true
+tool_adapter = "ethos"
+writes_files = true
+cpu_reservation = 2
+network_policy = "offline"
+version_source = "locked-toolchain"
+
+[[gates.native_outputs]]
+path = "junit.xml"
+format = "junit-xml"
+sessions = ["pytest"]
+
+[[gates.native_outputs]]
+path = "events.jsonl"
+format = "pytest-jsonl"
+sessions = ["pytest"]
+
+[[gates.native_outputs]]
+path = "coverage.xml"
+format = "cobertura-xml"
+sessions = ["pytest"]
+
+[[gates]]
+id = "node-behavior"
+kind = "test"
+command = [
+  "node",
+  "--test",
+  "--test-concurrency=2",
+  "--experimental-test-coverage",
+  "--test-reporter=junit",
+  "--test-reporter-destination={native_output}/junit.xml",
+  "--test-reporter=lcov",
+  "--test-reporter-destination={native_output}/lcov.info",
+  "--test-reporter=spec",
+  "--test-reporter-destination=stdout",
+  "tests/**/*.test.mjs",
+]
+verification_providers = ["provider.code-behavior"]
+policy = "required"
+profile = "repository"
+toolchain = "node"
+asset_classes = ["javascript-code"]
+dimensions = ["behavior", "coverage"]
+execution_mode = "verified-command"
 evidence_class = "proof"
 trust_bearing = true
 tool_adapter = "ethos"
 writes_files = false
+cpu_reservation = 2
 network_policy = "offline"
-version_source = "product"
+version_source = "locked-toolchain"
+
+[[gates.native_outputs]]
+path = "junit.xml"
+format = "junit-xml"
+sessions = ["node"]
+
+[[gates.native_outputs]]
+path = "lcov.info"
+format = "lcov"
+sessions = ["node"]
 
 [[gates]]
 id = "source-integrity"
@@ -64,7 +166,8 @@ version_source = "product"
 # --read-only` in the sample's folder, which writes no file and needs the sample's pinned source
 # supplied (`mise run sample:supply-source`) and no model, browser, dictionary or FFmpeg. It
 # stands in `default` and `full`, whose hosted runs supply that source first (design decision 8
-# of check-the-source-at-its-pin).
+# of check-the-source-at-its-pin). Its uv takes the lock's CPython from the launch path
+# (`--no-managed-python`), as the suites' commands do.
 [[gates]]
 id = "sample-sources"
 kind = "test"
@@ -73,8 +176,7 @@ command = [
   "run",
   "--directory",
   "examples/sample-film",
-  "--python",
-  "3.12",
+  "--no-managed-python",
   "--frozen",
   "--offline",
   "filmkit",
