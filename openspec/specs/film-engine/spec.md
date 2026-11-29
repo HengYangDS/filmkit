@@ -448,9 +448,9 @@ Each language's declaration SHALL state how a transcript's Latin-script words ar
 - **WHEN** a language declaration names no way of hearing a transcript's Latin-script words, or one the engine does not hold
 - **THEN** the engine refuses it when it loads, naming the language and the field
 
-### Requirement: A film is built through one command of ten verbs
+### Requirement: A film is built through one command of eleven verbs
 
-The engine SHALL offer a film one console command, `filmkit`, with the verbs `supply`, `check`, `edit`, `narrate`, `plan`, `build`, `verify`, `review`, `deliver` and `release`, and no other command that a film's tasks or gates run. A refusal SHALL be one line on standard error with exit status 1, and a refusal that names a step to run SHALL name it as the verb that runs it.
+The engine SHALL offer a film one console command, `filmkit`, with the verbs `supply`, `check`, `edit`, `narrate`, `plan`, `build`, `preview`, `verify`, `review`, `deliver` and `release`, and no other command that a film's tasks or gates run. A refusal SHALL be one line on standard error with exit status 1, and a refusal that names a step to run SHALL name it as the verb that runs it.
 
 #### Scenario: The surface
 
@@ -461,6 +461,11 @@ The engine SHALL offer a film one console command, `filmkit`, with the verbs `su
 
 - **WHEN** `stage-picture` is asked of an edition whose soundtrack is not assembled
 - **THEN** it refuses in one line that names `filmkit build assemble:<code>`
+
+#### Scenario: The preview among the verbs
+
+- **WHEN** `filmkit --help` runs
+- **THEN** its listing names the eleven verbs, `preview` among them, and `filmkit preview --help` states `--chapter`, `--span` and `--audit-only`
 
 ### Requirement: A command's exit status tells a refusal from a failure to finish
 
