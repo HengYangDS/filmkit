@@ -1,22 +1,44 @@
-"""The supply task: the browser build and model snapshots it installs and checks."""
+"""The supply task: the pinned source it fetches, and the browser build and model snapshots it
+installs and checks."""
 
 import json
 import socket
+import subprocess
 
 import pronounced
 import pytest
+import sourced
 
 import filmkit.narration.cmudict as cmudict
 import filmkit.picture.browser as picture_browser
 import filmkit.repository as repository
+import filmkit.sources as sources
 import filmkit.supply as supply
 from filmkit.graph import cli
 from filmkit.narration.snapshots import DOWNLOAD_RECORDS, Snapshot
 
+# The stand-in source's documents, and the members its manifest pins: the third is no member.
+DOCUMENTS = {
+    "README.md": "# Readme\n\nWords.\n",
+    "docs/guide.md": "# Guide\n\nOpening words.\n\n## Rebuilding\n\nText.\n",
+    "docs/other.md": "other\n",
+}
+MEMBERS = ["README.md", "docs/guide.md"]
+
 
 @pytest.fixture
-def root(tmp_path, monkeypatch):
-    """A repository root whose browser installer and model downloads are stand-ins."""
+def stand_in(tmp_path) -> sourced.Source:
+    """A stand-in source served over file://, which the film below `tmp_path` pins."""
+    source = sourced.served(tmp_path / "stand-in", DOCUMENTS)
+    sourced.pin(tmp_path, source, MEMBERS)
+    return source
+
+
+@pytest.fixture
+def root(tmp_path, monkeypatch, stand_in):
+    """A repository root whose source is a stand-in, and whose browser installer and model
+    downloads are stand-ins."""
+    del stand_in
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     (tmp_path / "node_modules").mkdir()
     monkeypatch.delenv("FILM_CHROMIUM_PATH", raising=False)
@@ -65,7 +87,7 @@ def root(tmp_path, monkeypatch):
     return tmp_path, calls, served
 
 
-def test_the_supply_installs_and_checks_the_browser_and_every_model(root, capsys):
+def test_the_supply_installs_and_checks_the_browser_and_every_model(root, stand_in, capsys):
     folder, calls, _ = root
     cli.main(["supply"])
     product, version = picture_browser.BROWSER
@@ -94,6 +116,12 @@ def test_the_supply_installs_and_checks_the_browser_and_every_model(root, capsys
     }
     assert [model["repo"] for model in report["models"]] == ["org/voice", "org/recognizer"]
     assert (folder / cmudict.PLACE).read_bytes() == pronounced.RAW
+    assert report["source"] == {
+        "repository": stand_in.repository,
+        "commit": stand_in.commit,
+        "documents": 2,
+        "kept": False,
+    }
 
 
 def test_a_download_of_other_bytes_is_refused_and_leaves_nothing_in_the_place(root):
@@ -147,6 +175,135 @@ def test_a_download_that_fails_is_refused_in_one_line_that_names_the_file(root, 
     assert "\n" not in said and cmudict.URL in said and cmudict.PLACE in said
     assert said.endswith("nodename nor servname provided, or not known")
     assert not list((folder / cmudict.PLACE).parent.iterdir())
+
+
+def placed(folder, commit: str) -> dict[str, bytes]:
+    """Every file of a commit's supplied source, by its path below the commit's folder."""
+    base = folder / sources.SUPPLIED / commit
+    files = sorted(path for path in base.rglob("*") if path.is_file())
+    return {path.relative_to(base).as_posix(): path.read_bytes() for path in files}
+
+
+def test_the_source_alone_is_placed_with_its_receipt_and_no_other_document(root, stand_in, capsys):
+    folder, calls, _ = root
+    cli.main(["supply", "--source-only"])
+    held = {path: (stand_in.folder / path).read_bytes() for path in MEMBERS}
+    assert placed(folder, stand_in.commit) == held
+    receipt = json.loads((folder / sources.receipt_path(stand_in.commit)).read_text())
+    assert receipt == {
+        "repository": stand_in.repository,
+        "commit": stand_in.commit,
+        "members": [{"path": path, "sha256": repository.content_sha(held[path])} for path in held],
+    }
+    # Nothing but the commit's folder and receipt stands: no work folder, browser or model.
+    names = sorted(path.name for path in (folder / sources.SUPPLIED).iterdir())
+    assert names == [stand_in.commit, f"{stand_in.commit}.json"]
+    assert calls == []
+    report = json.loads(capsys.readouterr().out)
+    assert report == {
+        "source": {
+            "repository": stand_in.repository,
+            "commit": stand_in.commit,
+            "documents": 2,
+            "kept": False,
+        }
+    }
+
+
+def test_a_source_in_place_is_kept_with_its_repository_gone(root, stand_in, capsys):
+    cli.main(["supply", "--source-only"])
+    capsys.readouterr()
+    stand_in.folder.rename(stand_in.folder.with_name("moved-away"))
+    cli.main(["supply", "--source-only"])
+    assert json.loads(capsys.readouterr().out)["source"]["kept"] is True
+
+
+def test_a_manifest_moved_to_another_commit_replaces_the_first(root, stand_in):
+    folder, _calls, _ = root
+    cli.main(["supply", "--source-only"])
+    moved = sourced.committed(stand_in.folder, {"README.md": "# Readme\n\nNew words.\n"})
+    sourced.pin(folder, moved, MEMBERS)
+    cli.main(["supply", "--source-only"])
+    names = sorted(path.name for path in (folder / sources.SUPPLIED).iterdir())
+    assert names == [moved.commit, f"{moved.commit}.json"]
+    assert placed(folder, moved.commit)["README.md"] == b"# Readme\n\nNew words.\n"
+
+
+@pytest.mark.parametrize("case", ["member", "commit", "repository", "climbs", "absolute"])
+def test_what_the_supply_cannot_fetch_is_refused_in_one_line(root, stand_in, case):
+    folder, _calls, _ = root
+    commit, address = stand_in.commit, stand_in.repository
+    if case == "member":
+        sourced.pin(folder, stand_in, [*MEMBERS, "docs/absent.md"])
+        named = (address, commit, "docs/absent.md")
+    elif case == "commit":
+        commit = "1" * 40
+        pinned = {**sourced.pin(folder, stand_in, MEMBERS), "commit": commit}
+        (folder / sources.MANIFEST).write_text(json.dumps(pinned))
+        named = (address, commit)
+    elif case == "repository":
+        address = (folder / "absent").as_uri()
+        sourced.pin(folder, stand_in, MEMBERS, address=address)
+        named = (address, commit)
+    else:
+        path = "../escape.md" if case == "climbs" else "/docs/guide.md"
+        sourced.pin(folder, stand_in, [MEMBERS[0], path])
+        named = (path,)
+    with pytest.raises(SystemExit) as refusal:
+        cli.main(["supply", "--source-only"])
+    said = str(refusal.value.code)
+    assert "\n" not in said and all(part in said for part in named), said
+    assert not (folder / sources.SUPPLIED / commit).exists()
+    assert not (folder / sources.receipt_path(commit)).exists()
+
+
+def test_a_repository_that_asks_for_a_credential_is_refused_and_asks_nothing(
+    root, stand_in, tmp_path, monkeypatch
+):
+    # The test's own Git configuration names a credential helper and an askpass program, each of
+    # which writes a marker; the supply runs neither.
+    folder, _calls, _ = root
+    markers = {name: tmp_path / f"{name}.called" for name in ("helper", "askpass")}
+    writer, askpass = tmp_path / "mark.sh", tmp_path / "askpass.sh"
+    writer.write_text('#!/bin/sh\necho called >> "$1"\n')
+    askpass.write_text(f'#!/bin/sh\necho called >> "{markers["askpass"]}"\n')
+    for program in (writer, askpass):
+        program.chmod(0o755)
+    config = tmp_path / "gitconfig"
+    helper = f'"!{writer} {markers["helper"]}"'
+    config.write_text(f"[credential]\n\thelper = {helper}\n[core]\n\taskPass = {askpass}\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    with sourced.refusing() as (address, carried):
+        sourced.pin(folder, stand_in, MEMBERS, address=address)
+        with pytest.raises(SystemExit) as refusal:
+            cli.main(["supply", "--source-only"])
+    said = str(refusal.value.code)
+    assert "\n" not in said and address in said and stand_in.commit in said
+    assert carried and not any(carried)
+    assert not [name for name, marker in markers.items() if marker.exists()]
+
+
+def test_each_git_call_asks_no_credential_and_reads_no_terminal(root, stand_in, monkeypatch):
+    seen, run = [], subprocess.run
+    ids = {sourced.git(stand_in.folder, "rev-parse", f"{stand_in.commit}:{p}") for p in MEMBERS}
+
+    def recorded(command, **options):
+        if command[0] == "git":
+            seen.append((command, options))
+        return run(command, **options)
+
+    monkeypatch.setattr(supply.subprocess, "run", recorded)
+    cli.main(["supply", "--source-only"])
+    assert seen
+    for command, options in seen:
+        assert command[:3] == ["git", "-c", "credential.helper="]
+        assert (options["env"]["GIT_ASKPASS"], options["env"]["GIT_TERMINAL_PROMPT"]) == ("", "0")
+        given = options.get("input")
+        if given is None:
+            assert options["stdin"] == subprocess.DEVNULL
+        else:
+            assert set(given.decode().split()) == ids
 
 
 def test_the_test_process_neither_connects_to_nor_looks_up_another_host():

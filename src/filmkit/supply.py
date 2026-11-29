@@ -1,7 +1,13 @@
-"""Install the browser build, the dictionary and the speech models the engine pins, below the
-tool cache.
+"""Fetch the film's pinned source, and install the browser build, the dictionary and the speech
+models the engine pins, below the tool cache.
 
-The supply is the only build step that reaches the network. The locked @puppeteer/browsers installs
+The supply is the only build step that reaches the network. It fetches first, with Git, each
+document the source manifest pins at the pinned commit and no other document: the commit's trees,
+then the members' blobs in one fetch, with no credential helper, askpass program or prompt, so
+that a repository that asks for a credential ends the supply in one line (`supply_source`). It
+places them below the tool cache where `filmkit.sources` reads them, with the receipt of what it
+fetched, and keeps a source whose documents hold their receipt's bytes. The locked
+@puppeteer/browsers installs
 the browser build that the picture's and the players' checks run; the pinned CMUdict, which a
 judgment of an English edition reads (`filmkit.narration.cmudict`), is downloaded from its
 repository at its commit, checked for its size and SHA-256 and only then moved into its place; and
@@ -11,13 +17,15 @@ inputs and runs offline. Installing again keeps what is already in place: a dict
 hold the pin is not downloaded again, wherever it came from. A download that fails is refused in
 one line, which names the file and its place.
 
-Run by `filmkit supply` (`supply`).
+Run by `filmkit supply` (`supply`); `filmkit supply --source-only` fetches the source alone.
 """
 
 from __future__ import annotations
 
 import os
 import shutil
+import subprocess
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -26,18 +34,106 @@ from huggingface_hub import snapshot_download
 import filmkit.narration.cmudict as cmudict
 import filmkit.picture.browser as picture_browser
 import filmkit.repository as repository
+import filmkit.sources as sources
 from filmkit.narration.snapshots import ALIGNER, RECOGNIZER, VOICE, SnapshotError
 
 # The locked browser installer, below the film's npm packages.
 BROWSER_INSTALLER = Path(".bin/browsers")
 # The model snapshots the narration loads, in the order they are supplied.
 SNAPSHOTS = (VOICE, RECOGNIZER, ALIGNER)
-# Seconds one installer or download may take.
+# Seconds one installer, download or Git command may take.
 DEADLINE = 3600
+# Git as the source's fetch runs it: no credential helper, and through its environment no askpass
+# program and no terminal prompt (design decision 2 of check-the-source-at-its-pin).
+GIT = ("git", "-c", "credential.helper=")
+QUIET = {"GIT_ASKPASS": "", "GIT_TERMINAL_PROMPT": "0"}
 
 
 class SupplyError(ValueError):
     """A supplied tool or model differs from its pin."""
+
+
+def git(*arguments: str, given: bytes | None = None) -> subprocess.CompletedProcess:
+    """A Git command as the source's fetch runs it, its standard input closed or carrying
+    `given` alone; a missing object is never fetched on the way (`GIT_NO_LAZY_FETCH`)."""
+    feed = {"stdin": subprocess.DEVNULL} if given is None else {"input": given}
+    return subprocess.run(
+        [*GIT, *arguments],
+        env=os.environ | QUIET | {"GIT_NO_LAZY_FETCH": "1"},
+        capture_output=True,
+        timeout=DEADLINE,
+        check=False,
+        **feed,
+    )
+
+
+def fetched(work: Path, repo: str, commit: str, paths: list[str]) -> dict[str, bytes]:
+    """Each member's bytes at the commit, fetched into a bare repository in `work`: the commit's
+    trees at depth 1, then the members' blobs by their ids in one fetch, as Git's partial clone
+    fetches what it lacks; whatever Git refuses ends the supply in one line."""
+    store = work / "store.git"
+    store.mkdir()
+
+    def ran(*arguments: str, given: bytes | None = None) -> bytes:
+        done = git("-C", str(store), *arguments, given=given)
+        if done.returncode != 0:
+            said = [line for line in done.stderr.decode("utf-8", "replace").splitlines() if line]
+            msg = f"The source {repo} at {commit} could not be fetched: {(said or ['no word'])[-1]}"
+            raise SupplyError(msg)
+        return done.stdout
+
+    ran("init", "-q", "--bare")
+    ran("remote", "add", "origin", repo)
+    ran("fetch", "-q", "--depth", "1", "--filter=blob:none", "--no-tags", "origin", commit)
+    listed = ran("--literal-pathspecs", "ls-tree", "-r", "-z", commit, "--", *paths)
+    ids = {}
+    for entry in filter(None, listed.split(b"\0")):
+        about, path = entry.split(b"\t", 1)
+        if about.split()[1] == b"blob":
+            ids[path.decode("utf-8")] = about.split()[2].decode()
+    missing = [path for path in paths if path not in ids]
+    if missing:
+        msg = f"The source {repo} at {commit} holds no {missing[0]}"
+        raise SupplyError(msg)
+    wanted = "".join(f"{ids[path]}\n" for path in paths).encode()
+    fetch = ("fetch", "-q", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no")
+    ran(*fetch, "--filter=blob:none", "--stdin", "origin", given=wanted)
+    return {path: ran("cat-file", "blob", ids[path]) for path in paths}
+
+
+def supply_source() -> dict:
+    """Place each document the source manifest pins, as Git gives it at the pinned commit, below
+    the tool cache, and then the receipt of what was fetched; keep a source in place that holds
+    its receipt's bytes, and remove every other commit's (design decisions 2 and 3 of
+    check-the-source-at-its-pin)."""
+    pinned = sources.manifest()
+    repo, commit = pinned["repository"], pinned["commit"]
+    paths = [member["path"] for member in pinned["members"]]
+    said = {"repository": repo, "commit": commit, "documents": len(paths)}
+    if sources.supplied(pinned) is not None:
+        return {**said, "kept": True}
+    outside = [path for path in paths if not sources.inside(path)]
+    if outside:
+        msg = f"The source manifest names {outside[0]}, a path outside its commit's folder"
+        raise SupplyError(msg)
+    cache = repository.ROOT / sources.SUPPLIED
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".fetch-", dir=cache) as work:
+        documents = fetched(Path(work), repo, commit, paths)
+        staged = Path(work) / "documents"
+        for path, data in documents.items():
+            (staged / path).parent.mkdir(parents=True, exist_ok=True)
+            (staged / path).write_bytes(data)
+        (repository.ROOT / sources.receipt_path(commit)).unlink(missing_ok=True)
+        shutil.rmtree(repository.ROOT / sources.folder(commit), ignore_errors=True)
+        staged.replace(repository.ROOT / sources.folder(commit))
+    members = [{"path": path, "sha256": repository.content_sha(documents[path])} for path in paths]
+    receipt = {"repository": repo, "commit": commit, "members": members}
+    repository.write(sources.receipt_path(commit), receipt)
+    for other in cache.iterdir():
+        if other.name not in {commit, f"{commit}.json"}:
+            shutil.rmtree(other) if other.is_dir() else other.unlink()
+    return {**said, "kept": False}
 
 
 def supply_browser() -> dict:
@@ -111,10 +207,14 @@ def supply_models() -> list[dict]:
     return models
 
 
-def supply() -> dict:
-    """Supply the browser build, the dictionary and the models, each checked: the report of
-    what each is and where it stands (`filmkit supply`)."""
-    report = {"browser": supply_browser(), "dictionary": supply_dictionary()}
+def supply(*, source_only: bool = False) -> dict:
+    """Supply the pinned source and then the browser build, the dictionary and the models, each
+    checked, or with `source_only` the source alone: the report of what each is and where it
+    stands (`filmkit supply`)."""
+    report = {"source": supply_source()}
+    if source_only:
+        return report
+    report |= {"browser": supply_browser(), "dictionary": supply_dictionary()}
     report["models"] = supply_models()
     return report
 

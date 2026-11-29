@@ -1,0 +1,122 @@
+"""A stand-in for a film's pinned source (design decision 9 of check-the-source-at-its-pin): a Git
+repository below a test's own folder, served over `file://` with a filtered fetch and any object
+id allowed, so that the supply's own Git fetches from it offline; a manifest that pins it; and a
+server on the loopback address that answers every request with 401. No stand-in reaches past the
+loopback address, and none reads the host's Git configuration."""
+
+import contextlib
+import http.server
+import json
+import os
+import subprocess
+import threading
+from collections.abc import Iterator
+from pathlib import Path
+from typing import NamedTuple
+
+import filmkit.repository as repository
+import filmkit.sources as sources
+
+# The Git configuration a stand-in's own commands read: none of the host's.
+ALONE = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+class Source(NamedTuple):
+    """A stand-in source: its address, the commit it holds and its working tree."""
+
+    repository: str
+    commit: str
+    folder: Path
+
+
+def git(folder: Path, *arguments: str) -> str:
+    """A Git command's output in a stand-in's working tree, under no configuration of the host."""
+    return subprocess.run(
+        ["git", "-C", str(folder), *arguments],
+        capture_output=True,
+        check=True,
+        text=True,
+        env=os.environ | ALONE,
+    ).stdout.strip()
+
+
+def committed(folder: Path, documents: dict[str, str]) -> Source:
+    """Write the documents in a stand-in's working tree and commit them: the source at that
+    commit."""
+    for path, text in documents.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(text, encoding="utf-8")
+    git(folder, "add", ".")
+    git(folder, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-qm", "docs")
+    return Source(folder.as_uri(), git(folder, "rev-parse", "HEAD"), folder)
+
+
+def served(folder: Path, documents: dict[str, str]) -> Source:
+    """A Git repository in a new folder that holds the documents at one commit and lets a fetch
+    filter its objects and ask any object id, as GitHub does."""
+    folder.mkdir(parents=True)
+    git(folder, "init", "-q")
+    git(folder, "config", "uploadpack.allowFilter", "true")
+    git(folder, "config", "uploadpack.allowAnySHA1InWant", "true")
+    return committed(folder, documents)
+
+
+def shown(source: Source, path: str) -> bytes | None:
+    """A path's bytes at the stand-in's commit, or None where the commit holds no such file."""
+    done = subprocess.run(
+        ["git", "-C", str(source.folder), "cat-file", "blob", f"{source.commit}:{path}"],
+        capture_output=True,
+        check=False,
+        env=os.environ | ALONE,
+    )
+    return done.stdout if done.returncode == 0 else None
+
+
+def pin(root: Path, source: Source, paths: list[str], *, address: str | None = None) -> dict:
+    """Write the film's source manifest below a root, pinning these paths of the source at its
+    commit, each with its SHA-256 there, a path the commit lacks with zeros; at `address`, where
+    it is given, in place of the stand-in's own."""
+    members = []
+    for path in paths:
+        held = shown(source, path)
+        digest = "0" * 64 if held is None else repository.content_sha(held)
+        members.append({"path": path, "sha256": digest})
+    manifest = {"repository": address or source.repository, "commit": source.commit}
+    manifest["members"] = members
+    (root / sources.MANIFEST).parent.mkdir(parents=True, exist_ok=True)
+    (root / sources.MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+class Refusing(http.server.BaseHTTPRequestHandler):
+    """Answer every request with 401 and a Basic challenge, noting whether it carried a
+    credential."""
+
+    carried: list[bool]
+
+    def refuse(self) -> None:
+        self.carried.append("Authorization" in self.headers)
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="stand-in"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    do_GET = do_POST = refuse
+
+    def log_message(self, *_arguments: object) -> None:
+        pass
+
+
+@contextlib.contextmanager
+def refusing() -> Iterator[tuple[str, list[bool]]]:
+    """A repository's address on the loopback address that answers 401, and the list of whether
+    each request it was sent carried a credential."""
+    carried: list[bool] = []
+    handler = type("Handler", (Refusing,), {"carried": carried})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/source.git", carried
+    finally:
+        server.shutdown()
+        server.server_close()

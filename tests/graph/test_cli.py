@@ -37,7 +37,7 @@ VERBS = (
 # Each verb's options as design decision 17 states them, preview's as decision 1 of
 # preview-a-stretch does, and edit's `--sheets` as decision 8 of edit-from-an-approved-sheet does.
 OPTIONS = {
-    "supply": [],
+    "supply": ["--source-only"],
     "check": ["--read-only"],
     "edit": ["--edits", "--sheets", "--successors", "--dry-run"],
     "narrate": ["--edition", "--rounds", "--takes"],

@@ -1,7 +1,7 @@
 """The `filmkit` console command: a film's build by its verbs (design decision 10 of
 record-every-run, 17 of build-a-film-by-its-verbs, 1 and 7 of preview-a-stretch).
 
-Usage: filmkit supply
+Usage: filmkit supply [--source-only]
        filmkit check [--read-only]
        filmkit edit (--edits FILE | --sheets FILE | --successors) [--dry-run]
        filmkit narrate [--edition CODE|all] [--rounds N] [--takes N]
@@ -16,8 +16,9 @@ Usage: filmkit supply
 Run in a film's folder, where the engine finds the film. Each verb calls the owner of what it
 does:
 
-- `supply` installs the browser build, the dictionary and the speech models the engine pins,
-  the one step that reaches the network (`filmkit.supply`).
+- `supply` fetches the documents the source manifest pins at their commit, and installs the
+  browser build, the dictionary and the speech models the engine pins, the one step that reaches
+  the network (`filmkit.supply`); with `--source-only`, it fetches the source alone.
 - `check` asks every question of the film's sources at once (`filmkit.check`) as the run of the
   film-wide node `check`, which writes its record, its verdict and each edition's occurrence
   plan; with `--read-only` it prints each finding and writes no file. Either exits 1 where a
@@ -90,9 +91,12 @@ def arguments() -> argparse.ArgumentParser:
         prog="filmkit", description="Build a film from its sources, verb by verb."
     )
     verbs = parser.add_subparsers(dest="verb", required=True, metavar="VERB")
-    verbs.add_parser(
+    supplying = verbs.add_parser(
         "supply",
-        help="install the browser build, the dictionary and the models the engine pins",
+        help="fetch the pinned source; install the browser build, dictionary and models pinned",
+    )
+    supplying.add_argument(
+        "--source-only", action="store_true", help="fetch the pinned source alone"
     )
     checking = verbs.add_parser(
         "check", help="ask every question of the film's sources at once; exit 1 on a finding"
@@ -255,12 +259,13 @@ def verified(technical: bool, release: bool) -> int:
     return status
 
 
-def supplied() -> int:
-    """`filmkit supply`: what was supplied, or the refusal of what differs from its pin."""
+def supplied(source_only: bool) -> int:
+    """`filmkit supply`: what was supplied, the source alone with `source_only`, or the refusal
+    of what differs from its pin or could not be fetched."""
     import filmkit.supply as supply
 
     try:
-        report = supply.supply()
+        report = supply.supply(source_only=source_only)
     except supply.SupplyError as error:
         sys.exit(str(error))
     print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -447,7 +452,7 @@ def ran(options: argparse.Namespace) -> int:
         review_round.run([options.command, *options.options], prog="filmkit review")
         return child_processes.FINISHED
     done = {
-        "supply": supplied,
+        "supply": lambda: supplied(options.source_only),
         "check": lambda: checked(options.read_only),
         "edit": lambda: edited(options.edits, options.sheets, options.successors, options.dry_run),
         "narrate": lambda: narrated(options.edition, options.rounds, options.takes),
