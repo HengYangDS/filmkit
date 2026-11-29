@@ -27,7 +27,7 @@ The Chinese caption phrasing SHALL keep each closing quotation mark or bracket t
 
 ### Requirement: The display copy sets typographic quotation marks
 
-The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set a straight quote as a left one at the start or after a space or opening mark before a word, symbol, dash, opening mark or ellipsis, or after a dash before a letter, digit, opening mark or straight quote; a single one only if it closes before another opens, not around one character or before a decade; else a right one, all else unchanged.
+The display copy of captions, subtitles, transcripts and their headings, chapter titles and the films' title, comment, description and synopsis tags SHALL set each straight quote by its role in the marks its edition's language declares: an opening or a closing mark of its kind, or the apostrophe, all else unchanged.
 
 #### Scenario: A quoted sentence in English
 
@@ -54,15 +54,45 @@ The display copy of captions, subtitles, transcripts and their headings, chapter
 - **WHEN** a segment reads 'tis rock 'n' roll from the '90s
 - **THEN** its display copy reads ’tis rock ’n’ roll from the ’90s
 
+#### Scenario: An elision only as a whole word
+
+- **WHEN** a segment reads 'em and 'emphasis'
+- **THEN** its display copy reads ’em and ‘emphasis’
+
+#### Scenario: A single quotation after a plural possessive
+
+- **WHEN** a segment reads the students' 'best' work
+- **THEN** its display copy reads the students’ ‘best’ work
+
 #### Scenario: A leading elision that opens a quotation
 
 - **WHEN** a segment reads 'tis the students'
-- **THEN** its display copy reads ‘tis the students’
+- **THEN** its display copy reads ’tis the students’
 
 #### Scenario: A quotation that ends on a dash
 
 - **WHEN** a segment reads 'I was—' he began, "I was—"—and then she stopped, and 「"等等——"」
 - **THEN** its display copy reads ‘I was—’ he began, “I was—”—and then she stopped, and 「“等等——”」
+
+#### Scenario: A quotation that closes on a dash before a word
+
+- **WHEN** segments read "快跑——"他喊道。, '快跑——'他喊道。 and "Wait—"he said
+- **THEN** their display copy reads “快跑——”他喊道。, ‘快跑——’他喊道。 and “Wait—”he said
+
+#### Scenario: A quotation that opens after a dash
+
+- **WHEN** a segment reads the price—"$5 a month"—and more
+- **THEN** its display copy reads the price—“$5 a month”—and more
+
+#### Scenario: A quotation after a full-width colon
+
+- **WHEN** a segment reads 他说："你好"。
+- **THEN** its display copy reads 他说：“你好”。
+
+#### Scenario: A single quotation after a Han character
+
+- **WHEN** a Chinese segment reads 他说'你好'。
+- **THEN** its display copy reads 他说‘你好’。
 
 #### Scenario: A quotation in a full-width bracket
 
@@ -105,7 +135,7 @@ The English caption phrasing SHALL keep each caption term the film declares on o
 
 ### Requirement: A short English quotation stays on one caption line
 
-The English caption phrasing SHALL NOT end a caption sentence at a sentence mark inside an open quotation while the sentence that the quotation continues into fits on one caption line with it. A quotation opens at “ ‘ 「 or 『 and closes at its closing mark, or opens at a straight double quote and closes at the next one. A longer quotation SHALL divide at its sentences as before.
+The English caption phrasing SHALL NOT end a caption sentence at a sentence mark inside an open quotation while the sentence that the quotation continues into fits on one caption line with it. A quotation opens at “ ‘ 「 or 『 and closes at its closing mark, or opens and closes at a straight quote by the role the display copy reads. A longer quotation SHALL divide at its sentences as before.
 
 #### Scenario: A quoted reply of two sentences
 
@@ -209,3 +239,45 @@ the chapter metadata would hold it.
 - **WHEN** an edition was assembled on a title that ends in a backslash, its script is corrected, and its captions
   are refreshed
 - **THEN** the refresh refuses the edition as not bound to its current script, and says nothing of the title
+
+### Requirement: Each language declares its quotation marks and leading elisions
+
+Each language's declaration SHALL state under `[quotation]` the opening and the closing mark that a straight double and a straight single quote are set as, each one character of the engine's quotation classes, an apostrophe taking the single closing mark, and its leading elisions, the words that begin with an apostrophe. The loader SHALL refuse a declaration without them.
+
+#### Scenario: A declaration without its quotation
+
+- **WHEN** a language declaration holds no `[quotation]`
+- **THEN** the engine refuses it when it loads, naming the language and the table
+
+#### Scenario: A mark of no quotation class
+
+- **WHEN** a language declaration states `<` and `>` as its double marks
+- **THEN** the engine refuses it when it loads, naming the language and the marks
+
+### Requirement: One pairing gives each straight quote its role
+
+Each straight quote SHALL take one role for every reader, read in order over its whole text: a double one closes an open double quotation, else opens one; a single one that no word around it makes an apostrophe closes the open single quotation after a non-space, else opens one at the start or after a space, opening mark, dash or wide character, before a non-space, if the next one closes it, else is an apostrophe.
+
+#### Scenario: One role for every reader
+
+- **WHEN** an English segment's first thought reads She said "Wait. and its second Not yet." and left
+- **THEN** the display copy, the English phrasing and the review's sentences each read the second thought's straight quote as the close of the quotation the first thought opens
+
+#### Scenario: Straight double quotes that leave one open
+
+- **WHEN** a segment's text holds three straight double quotes
+- **THEN** the first opens, the second closes and the third opens, for every reader
+
+### Requirement: A straight single quote is an apostrophe by the word around it
+
+A straight single quote SHALL be an apostrophe between two letters or digits of which neither is wide, at the start of a declared leading elision standing as a whole word, before a decade, or as one of two single quotes around one letter or digit.
+
+#### Scenario: Two single quotes around a letter
+
+- **WHEN** a text reads rock 'n' roll and the students' 'best' work
+- **THEN** the quotes around n and the quote after students are apostrophes, and the quotes around best open and close a quotation
+
+#### Scenario: A single quote beside a wide character
+
+- **WHEN** a Chinese text reads Agent's工具 and 他说'你好'。
+- **THEN** the first single quote is an apostrophe, and the next two open and close a quotation
