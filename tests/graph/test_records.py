@@ -146,12 +146,15 @@ PARTS = [
         CAST,
         [
             lambda c: c["retakes"].update({"01": {"seed": 7}}),
-            lambda c: c.update(reference_text="二"),
+            lambda c: c.update(full_narration_seed=7),
         ],
         [
             lambda c: c["derivation"].update(scope="made otherwise"),
             lambda c: c.update(reference_audio="assets/audio/old.wav"),
             lambda c: c.pop("derivation"),
+            lambda c: c.update(reference_text="二"),
+            lambda c: c.update(reference_sha256="0" * 64),
+            lambda c: c.update(reference_treatment="trimmed"),
         ],
     ),
 ]

@@ -148,3 +148,13 @@ def selecting(monkeypatch):
     """Load the chain that selects (`SELECTING`) in place of the stand-in one; the table."""
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in SELECTING})
     return nodes.load(SELECTING, SELECTING_SHARED, CODES)
+
+
+def entries(table, *targets):
+    """Each entry of the plan of `targets` over a table, by its key."""
+    return {entry.key: entry for entry in plan.plan(table, targets).entries}
+
+
+def texts(entry):
+    """The texts of an entry's reasons, in order."""
+    return [reason.text for reason in entry.reasons]

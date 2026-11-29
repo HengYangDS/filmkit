@@ -1,29 +1,21 @@
 """The plan on stand-in nodes and files: each node's state, reasons, class and readiness, judged
 from its run records as decisions 5 and 6 of record-every-run say, and nothing written."""
 
-import json
 import os
 from dataclasses import replace
 
 import pytest
-import sample_sound
 import stand_ins
-from stand_ins import CODES, chain, ran, selecting
+from stand_ins import CODES, chain, entries, ran, selecting, texts
 
 import filmkit.graph.chain as engine_chain
 import filmkit.repository as repository
-from filmkit.graph import nodes, opens, plan, records, runs, verify
-from filmkit.narration.narrate import evidence_paths
-from filmkit.production import Edition
+from filmkit.graph import nodes, plan, records, runs, verify
 
 
 def judged(table, *targets, full=False):
     planned = plan.plan(table, targets, full=full)
     return planned, {entry.key: entry for entry in planned.entries}
-
-
-def texts(entry):
-    return [reason.text for reason in entry.reasons]
 
 
 def test_a_chain_that_ran_in_order_is_fresh_and_ready_and_nothing_is_hashed(stand_in_table):
@@ -276,10 +268,6 @@ def stating(monkeypatch):
     return stand_ins.judging(monkeypatch, lambda key: said.get(key, [])), said
 
 
-def entries(table, *targets):
-    return {entry.key: entry for entry in plan.plan(table, targets).entries}
-
-
 GATES = (
     "check-sound:zh",
     "player-check-cover:zh",
@@ -408,132 +396,6 @@ def test_a_source_check_that_refused_holds_every_node_that_waits_for_it(stating)
     found = entries(table)
     for key in ("narrate:zh", "narrate:en", "check-picture:zh", "render-picture:en"):
         assert (found[key].state, found[key].ready) == ("waiting", False), key
-
-
-@pytest.fixture
-def recorded(tmp_path, monkeypatch):
-    """A copy of the sample whose source check passed and whose narrations, the Chinese selection
-    and its assembly ran after it, each run recorded as the sources stand; the Chinese narration
-    and selection write a stand-in of each output the nodes after them read. The engine's table
-    over it."""
-    root = sample_sound.copy_film((tmp_path / "film").resolve())
-    monkeypatch.setattr(repository, "ROOT", root)
-    monkeypatch.delenv(opens.NODE, raising=False)
-    paths, edition = evidence_paths("zh"), Edition("zh")
-    narration = [paths[name] for name in ("receipt", "alignment", "asr")]
-    written = {
-        "narrate:zh": [f"{paths['folder']}/01.wav", *narration],
-        "select:zh": [edition.narration_selected, edition.alignment_selected],
-    }
-    narrated = (nodes.key("narrate", code) for code in CODES)
-    for key in ("check", *narrated, "select:zh", "assemble:zh"):
-        with runs.run(nodes.split(key)[1], nodes.split(key)[0]):
-            for path in written.get(key, ()):
-                (root / path).parent.mkdir(parents=True, exist_ok=True)
-                (root / path).write_text("{}")
-    return engine_chain.table()
-
-
-def test_an_edit_of_the_picture_leaves_the_recorded_narration_fresh_and_ready(recorded):
-    film = repository.ROOT / "picture/film.js"
-    film.write_text(film.read_text() + "\n// edited")
-    found = entries(recorded, "narrate:zh")
-    assert [reason.text for reason in found["check"].reasons] == [
-        "input composition_sources changed: picture"
-    ]
-    assert (found["narrate:zh"].state, found["narrate:zh"].ready) == ("fresh", True)
-
-
-CAST = "content/zh/voice-reference.json"
-
-
-def edited(path, edit):
-    """Edit the JSON source at a path below the film's root in place."""
-    held = json.loads((repository.ROOT / path).read_text())
-    edit(held)
-    (repository.ROOT / path).write_text(json.dumps(held, ensure_ascii=False, indent=2) + "\n")
-
-
-@pytest.mark.parametrize(
-    "edit",
-    [
-        lambda script: script["segments"][0].pop("anchored_groups"),
-        lambda script: script["chapters"][0].update(title="从源文件开始（修订）"),
-    ],
-    ids=["anchors", "chapter title"],
-)
-def test_an_edit_of_a_script_the_narration_does_not_read_leaves_it_and_its_selection_fresh(
-    recorded, edit
-):
-    # Design decision 1 of bind-the-part-each-node-reads: the narration and the selection bind
-    # the part of the script they read; the assembly binds it whole and runs again.
-    edited(SCRIPT, edit)
-    found = entries(recorded, "assemble:zh")
-    assert texts(found["check"]) == [f"input script_zh changed: {SCRIPT}"]
-    assert (found["narrate:zh"].state, found["narrate:zh"].ready) == ("fresh", True)
-    assert found["select:zh"].state == "fresh"
-    assert texts(found["assemble:zh"]) == [f"input script changed: {SCRIPT}"]
-
-
-@pytest.mark.parametrize(
-    "edit",
-    [
-        lambda script: script["segments"][0].update(text=script["segments"][0]["text"] + "。"),
-        lambda script: script.pop("voice_performance"),
-    ],
-    ids=["text", "pause policy"],
-)
-def test_an_edit_of_what_the_narration_reads_of_a_script_makes_it_stale_and_not_ready(
-    recorded, edit
-):
-    # The source check, stale by the words, holds the narration that reads them anew.
-    edited(SCRIPT, edit)
-    found = entries(recorded, "select:zh", "narrate:en")
-    assert texts(found["check"]) == [f"input script_zh changed: {SCRIPT}"]
-    for key in ("narrate:zh", "select:zh"):
-        assert texts(found[key])[0] == f"input script changed: {SCRIPT}#spoken", key
-    assert found["narrate:zh"].ready is False
-    assert (found["narrate:en"].state, found["narrate:en"].ready) == ("fresh", True)
-
-
-def test_a_narration_recorded_with_the_whole_script_reads_a_change_of_it_anew(recorded):
-    # A record of 0.36.0 states the script whole, where the narration now declares its spoken
-    # part. Narrated as 0.36.0 after an edit of the marks that the check has not judged, it is
-    # stale by its way's inputs alone and held by the check until the check has judged the edit.
-    edited(SCRIPT, lambda script: script["segments"][0].pop("anchored_groups"))
-    with runs.run("zh", "narrate"):
-        pass
-    place, script = records.place("narrate", "zh"), repository.ROOT / SCRIPT
-    held, found = json.loads(place.read_text()), script.stat()
-    held["inputs"]["script"] = {
-        "path": SCRIPT,
-        "size": found.st_size,
-        "mtime_ns": found.st_mtime_ns,
-        "sha256": records.digest(script),
-    }
-    place.write_text(json.dumps(held))
-    found = entries(recorded, "narrate:zh")
-    assert texts(found["check"]) == [f"input script_zh changed: {SCRIPT}"]
-    declared = "the inputs its way declares differ from those it recorded: script"
-    assert (texts(found["narrate:zh"]), found["narrate:zh"].ready) == ([declared], False)
-
-
-def test_a_seed_bound_into_one_cast_leaves_the_check_and_the_other_narration_fresh_and_ready(
-    recorded,
-):
-    edited(CAST, lambda cast: cast["retakes"]["01"]["groups"]["1"].update(seed=147224))
-    found = entries(recorded, "narrate:zh", "narrate:en")
-    assert found["check"].state == "fresh"
-    assert texts(found["narrate:zh"]) == [f"input cast changed: {CAST}"]
-    assert (found["narrate:en"].state, found["narrate:en"].ready) == ("fresh", True)
-
-
-def test_an_edit_of_what_the_loader_reads_of_a_cast_makes_the_check_stale(recorded):
-    edited(CAST, lambda cast: cast["derivation"].update(scope="A scope, revised."))
-    found = entries(recorded, "narrate:zh", "narrate:en")
-    assert texts(found["check"]) == [f"input cast_zh changed: {CAST}#cast-loaded"]
-    assert found["narrate:zh"].ready is False
-    assert (found["narrate:en"].state, found["narrate:en"].ready) == ("fresh", True)
 
 
 def test_a_film_without_drafts_loads_with_no_wait_on_a_draft(monkeypatch):

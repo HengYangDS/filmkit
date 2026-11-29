@@ -21,6 +21,7 @@ import json
 import re
 
 import filmkit.repository as repository
+from filmkit.declared_sources import cast_loaded
 from filmkit.places import IDENTITY
 from filmkit.production import Edition
 
@@ -101,13 +102,15 @@ def _last(last: dict, cast: dict, named: str) -> list[str]:
 def refusals(cast_path: str, reference: str) -> list[str]:
     """Each refusal of an edition's cast and reference recording, by their places below the
     film's root: the recording against the cast's SHA-256 and, where the film holds the identity
-    recording, the cast's derivation as the chain to it."""
+    recording, the cast's derivation as the chain to it. The cast is read as the source check binds
+    it (`filmkit.declared_sources.cast_loaded`)."""
     try:
         cast = repository.read(cast_path)
     except (OSError, ValueError):
         return []
     if not isinstance(cast, dict):
         return []
+    cast = cast_loaded(cast)
     found = recording(reference, cast.get("reference_sha256"), cast_path)
     if (repository.ROOT / IDENTITY).is_file():
         found += chain(cast, cast_path, repository.sha(IDENTITY))

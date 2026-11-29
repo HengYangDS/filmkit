@@ -28,6 +28,7 @@ from filmkit.graph.records import Folder, Part
 from filmkit.narration import alignment_records, readings, transcript_records
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import SPOKEN
+from filmkit.places import IDENTITY
 from filmkit.production import CODES, Edition
 
 if TYPE_CHECKING:
@@ -132,11 +133,12 @@ def checked_words(edition: Edition) -> Places:
 
 def checked(edition: None) -> Places:
     """What the source check reads (`filmkit.check`): the declaration whole, which the loader
-    reads, and of every edition's cast the part that the loader reads
-    (`declared_sources.cast_loaded`), the words of every edition and its pronunciation and
-    readings, the picture's sources with its template, the entry page and the review prompt, each
-    declared font subset among the picture's fonts, and the film's npm and Python manifests and
-    locks."""
+    reads, and of every edition's cast the part that the loader and the question `references`
+    read (`declared_sources.cast_loaded`), the words of every edition, its pronunciation and
+    readings and its reference recording, the identity recording where it stands, which
+    `references` compares (`filmkit.narration.references`), the picture's sources with its
+    template, the entry page and the review prompt, each declared font subset among the picture's
+    fonts, and the film's npm and Python manifests and locks."""
     del edition
     found = checked_words(None) | {"declaration": root(repository.DECLARATION)}
     for code in CODES:
@@ -145,6 +147,10 @@ def checked(edition: None) -> Places:
         found |= {f"pronunciation_{code}": root(places.pronunciation)}
         if stands(root(places.readings)):
             found |= {f"readings_{code}": root(places.readings)}
+        if stands(root(places.reference)):
+            found |= {f"reference_{code}": root(places.reference)}
+    if stands(root(IDENTITY)):
+        found |= {"identity_recording": root(IDENTITY)}
     found |= {"entry": root(FILM.entry), "prompt": root(FILM.review.prompt)}
     picture = FILM.picture
     for font in (subset.font for subset in picture.subsets if subset.font in picture.fonts):
