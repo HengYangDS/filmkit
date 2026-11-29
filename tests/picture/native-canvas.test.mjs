@@ -1,6 +1,7 @@
 /** Exercise the engine's renderer: how a film is divided into spans, the encoder's arguments, and real renders of the
  * sample film's composition in one process and in several: what they draw, state and write, and how they fail. The
- * tests that render run the host's FFmpeg and are skipped, by name, where it is not on PATH. */
+ * tests that render run the host's FFmpeg and FFprobe from PATH, as a film's build does, and fail where they are
+ * absent, naming `ffmpeg` (design decision 4 of one-proof-per-head). */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
@@ -22,12 +23,6 @@ const ENCODER = [
   ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-g", "15", "-keyint_min", "15"],
   ...["-sc_threshold", "0", "-bf", "0", "-pix_fmt", "yuv420p"],
 ];
-const found = (tool) => spawnSync(tool, ["-version"], { stdio: "ignore" }).status === 0;
-// A render needs the host's FFmpeg and FFprobe, which the locked toolchain does not supply.
-const rendering = {
-  skip: found("ffmpeg") && found("ffprobe") ? false : "the host FFmpeg is not on PATH",
-};
-
 test("a film is divided into contiguous spans of whole groups, the longer first", () => {
   assert.deepEqual(planSpans(3600, 120, 4), [
     [0, 960],
@@ -91,58 +86,48 @@ async function render(folder, name, spans) {
   return { report: JSON.parse(stdout), stderr, frames: packets.length, keyframes, output };
 }
 
-test(
-  "one process and three spans draw the same frames and write the same keyframes",
-  rendering,
-  async () => {
-    const folder = await stage("zh");
-    const whole = await render(folder, "whole", 1),
-      joined = await render(folder, "joined", 3);
-    assert.deepEqual([whole.report.frames, whole.report.spans, whole.frames], [60, 1, 60]);
-    assert.deepEqual([joined.report.frames, joined.report.spans, joined.frames], [60, 3, 60]);
-    assert.match(whole.report.drawn_sha256, /^[0-9a-f]{64}$/);
-    assert.equal(joined.report.drawn_sha256, whole.report.drawn_sha256);
-    assert.deepEqual(whole.keyframes, [0, 15, 30, 45]);
-    assert.deepEqual(joined.keyframes, [0, 15, 30, 45]);
-    // Each report states what its drawing processes ran: the text renderer, and the native library by the path it
-    // was loaded from, its SHA-256 and the package that holds it. The spans state the same as one process.
-    const library = whole.report.binary;
-    assert.equal(whole.report.text_renderer, "system");
-    assert.match(library.package, /^@napi-rs\/canvas-/);
-    assert.equal(dirname(library.path).endsWith(library.package), true);
-    assert.equal(
-      library.sha256,
-      createHash("sha256")
-        .update(await readFile(library.path))
-        .digest("hex"),
-    );
-    assert.deepEqual(joined.report.binary, library);
-    assert.equal(joined.report.text_renderer, "system");
-    // A render that passes writes no line at FFmpeg's error level: not the one about its input's size either.
-    assert.equal(whole.stderr + joined.stderr, "");
-    // The spans' folder is removed once they are joined.
-    assert.deepEqual((await readdir(join(folder, ".."))).sort(), [
-      "joined.mp4",
-      "stage",
-      "whole.mp4",
-    ]);
-    // The encoded picture is 4:2:0 in limited range and states BT.709 as its matrix, primaries and transfer.
-    const entries = "stream=pix_fmt,color_range,color_space,color_primaries,color_transfer";
-    const probed = await run("ffprobe", [
-      ...["-v", "error", "-select_streams", "v:0", "-show_entries", entries],
-      ...["-of", "default=nw=1:nk=1", whole.output],
-    ]);
-    assert.deepEqual(probed.stdout.trim().split("\n"), [
-      "yuv420p",
-      "tv",
-      "bt709",
-      "bt709",
-      "bt709",
-    ]);
-  },
-);
+test("one process and three spans draw the same frames and write the same keyframes", async () => {
+  const folder = await stage("zh");
+  const whole = await render(folder, "whole", 1),
+    joined = await render(folder, "joined", 3);
+  assert.deepEqual([whole.report.frames, whole.report.spans, whole.frames], [60, 1, 60]);
+  assert.deepEqual([joined.report.frames, joined.report.spans, joined.frames], [60, 3, 60]);
+  assert.match(whole.report.drawn_sha256, /^[0-9a-f]{64}$/);
+  assert.equal(joined.report.drawn_sha256, whole.report.drawn_sha256);
+  assert.deepEqual(whole.keyframes, [0, 15, 30, 45]);
+  assert.deepEqual(joined.keyframes, [0, 15, 30, 45]);
+  // Each report states what its drawing processes ran: the text renderer, and the native library by the path it
+  // was loaded from, its SHA-256 and the package that holds it. The spans state the same as one process.
+  const library = whole.report.binary;
+  assert.equal(whole.report.text_renderer, "system");
+  assert.match(library.package, /^@napi-rs\/canvas-/);
+  assert.equal(dirname(library.path).endsWith(library.package), true);
+  assert.equal(
+    library.sha256,
+    createHash("sha256")
+      .update(await readFile(library.path))
+      .digest("hex"),
+  );
+  assert.deepEqual(joined.report.binary, library);
+  assert.equal(joined.report.text_renderer, "system");
+  // A render that passes writes no line at FFmpeg's error level: not the one about its input's size either.
+  assert.equal(whole.stderr + joined.stderr, "");
+  // The spans' folder is removed once they are joined.
+  assert.deepEqual((await readdir(join(folder, ".."))).sort(), [
+    "joined.mp4",
+    "stage",
+    "whole.mp4",
+  ]);
+  // The encoded picture is 4:2:0 in limited range and states BT.709 as its matrix, primaries and transfer.
+  const entries = "stream=pix_fmt,color_range,color_space,color_primaries,color_transfer";
+  const probed = await run("ffprobe", [
+    ...["-v", "error", "-select_streams", "v:0", "-show_entries", entries],
+    ...["-of", "default=nw=1:nk=1", whole.output],
+  ]);
+  assert.deepEqual(probed.stdout.trim().split("\n"), ["yuv420p", "tv", "bt709", "bt709", "bt709"]);
+});
 
-test("the English edition draws other frames than the Chinese one", rendering, async () => {
+test("the English edition draws other frames than the Chinese one", async () => {
   const zh = await render(await stage("zh"), "zh", 1),
     en = await render(await stage("en"), "en", 1);
   assert.notEqual(zh.report.drawn_sha256, en.report.drawn_sha256);
@@ -177,25 +162,21 @@ window.renderFrame = (t) => {
   window.__sceneId = null;
 };`;
 
-test(
-  "a stage draws the same frames with its rails declared as frames and without",
-  rendering,
-  async () => {
-    const declared = await render(await stage("en", { script: railed(true) }), "declared", 1),
-      undeclared = await render(await stage("en", { script: railed(false) }), "undeclared", 1);
-    assert.match(declared.report.drawn_sha256, /^[0-9a-f]{64}$/);
-    assert.equal(declared.report.drawn_sha256, undeclared.report.drawn_sha256);
-  },
-);
+test("a stage draws the same frames with its rails declared as frames and without", async () => {
+  const declared = await render(await stage("en", { script: railed(true) }), "declared", 1),
+    undeclared = await render(await stage("en", { script: railed(false) }), "undeclared", 1);
+  assert.match(declared.report.drawn_sha256, /^[0-9a-f]{64}$/);
+  assert.equal(declared.report.drawn_sha256, undeclared.report.drawn_sha256);
+});
 
-test("a stage draws the same frames with its groups declared and without", rendering, async () => {
+test("a stage draws the same frames with its groups declared and without", async () => {
   const grouped = await render(await stage("en", { script: railed(false, true) }), "grouped", 1),
     ungrouped = await render(await stage("en", { script: railed(false) }), "ungrouped", 1);
   assert.match(grouped.report.drawn_sha256, /^[0-9a-f]{64}$/);
   assert.equal(grouped.report.drawn_sha256, ungrouped.report.drawn_sha256);
 });
 
-test("a known colour is encoded as BT.709 in limited range", rendering, async () => {
+test("a known colour is encoded as BT.709 in limited range", async () => {
   const script = `window.renderFrame = () => {
     const picture = document.getElementById("picture").getContext("2d");
     picture.fillStyle = "#ff0000";
@@ -284,35 +265,31 @@ const failing = (range = false) => `window.renderFrame = (seconds) => {
   if (seconds > 0.05) ${range ? "new Array(-1)" : "picture.noSuchCall()"};
 };`;
 
-test(
-  "a draw that fails midway ends the render at once, in one process and in spans",
-  rendering,
-  async () => {
-    for (const [spans, script] of [
-      [1, failing()],
-      [2, failing()],
-      [1, failing(true)],
-    ]) {
-      const folder = await stage("zh", { script });
-      const began = Date.now();
-      await assert.rejects(
-        run(process.execPath, [
-          ...[MODULE, "render", folder],
-          ...settings(join(folder, "..", "o.mp4"), "--spans", String(spans)),
-        ]),
-        // The status is a failed render's, also for a RangeError of the composition; a span's failure is named.
-        (error) =>
-          error.code === 1 &&
-          (spans === 1 || /Span [12] of 2 ended with 1/.test(error.stderr)) &&
-          /noSuchCall|Invalid array length/.test(error.stderr),
-      );
-      // It ended by itself, well before any deadline, and left no encoder and no span of this stage running.
-      assert.ok(Date.now() - began < 20000);
-      const left = spawnSync("pgrep", ["-f", folder], { encoding: "utf8" }).stdout.trim();
-      assert.equal(left, "");
-    }
-  },
-);
+test("a draw that fails midway ends the render at once, in one process and in spans", async () => {
+  for (const [spans, script] of [
+    [1, failing()],
+    [2, failing()],
+    [1, failing(true)],
+  ]) {
+    const folder = await stage("zh", { script });
+    const began = Date.now();
+    await assert.rejects(
+      run(process.execPath, [
+        ...[MODULE, "render", folder],
+        ...settings(join(folder, "..", "o.mp4"), "--spans", String(spans)),
+      ]),
+      // The status is a failed render's, also for a RangeError of the composition; a span's failure is named.
+      (error) =>
+        error.code === 1 &&
+        (spans === 1 || /Span [12] of 2 ended with 1/.test(error.stderr)) &&
+        /noSuchCall|Invalid array length/.test(error.stderr),
+    );
+    // It ended by itself, well before any deadline, and left no encoder and no span of this stage running.
+    assert.ok(Date.now() - began < 20000);
+    const left = spawnSync("pgrep", ["-f", folder], { encoding: "utf8" }).stdout.trim();
+    assert.equal(left, "");
+  }
+});
 
 test("an encoder that takes fewer frames than the span fails it, though it exits 0", async () => {
   const folder = await stage("zh");
