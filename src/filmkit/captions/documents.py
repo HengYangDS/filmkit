@@ -109,6 +109,14 @@ def _chapters(segments: list[dict]) -> list[_Chapter]:
     return chapters
 
 
+def chapter_bounds(segments: list[dict], runtime: int) -> list[tuple[float, float]]:
+    """Each chapter's start and end in seconds, in order, as the delivered chapter metadata states
+    them (`_chapter_metadata`): from its start (`_chapters`) to the next chapter's, the last to the
+    film's runtime. A preview of a chapter stages the whole seconds that contain them."""
+    starts = [chapter.entry["start"] for chapter in _chapters(segments)]
+    return list(zip(starts, [*starts[1:], runtime], strict=True))
+
+
 def _cue_documents(captions: list[dict]) -> tuple[str, str]:
     """The SRT and VTT documents of the cues."""
     srt = []
@@ -210,18 +218,18 @@ def require_metadata_values(titled: dict, source: str, edition: Edition) -> None
         raise CaptionError(msg)
 
 
-def _chapter_metadata(title: str, comment: str, chapters: list[_Chapter], runtime: int) -> str:
-    """The FFmetadata of the film's tags and chapters, in milliseconds; the last ends with the
-    film's runtime."""
+def _chapter_metadata(title: str, comment: str, segments: list[dict], runtime: int) -> str:
+    """The FFmetadata of the film's tags and chapters, each by its bounds (`chapter_bounds`) in
+    milliseconds."""
     metadata = (
         f";FFMETADATA1\ntitle={_metadata_value(typeset(title))}\nartist={_metadata_value(AUTHOR)}\n"
         f"author={_metadata_value(AUTHOR)}\ncomment={_metadata_value(typeset(comment))}\n"
     )
-    for i, chapter in enumerate(chapters):
-        end = chapters[i + 1].entry["start"] if i + 1 < len(chapters) else runtime
+    bounds = chapter_bounds(segments, runtime)
+    for chapter, (start, end) in zip(_chapters(segments), bounds, strict=True):
         metadata += (
             "\n[CHAPTER]\nTIMEBASE=1/1000\n"
-            f"START={round(chapter.entry['start'] * 1000)}\n"
+            f"START={round(start * 1000)}\n"
             f"END={round(end * 1000)}\ntitle={_metadata_value(chapter.entry['title'])}\n"
         )
     return metadata
@@ -244,5 +252,5 @@ def subtitle_files(timeline: dict, edition: Edition) -> None:
     write(edition.chapters, {"chapters": [chapter.entry for chapter in chapters]})
     transcript = _transcript(timeline["title"], timeline["segments"], edition.code, runtime)
     edition.transcript.write_text(transcript)
-    metadata = _chapter_metadata(timeline["title"], edition.comment, chapters, runtime)
+    metadata = _chapter_metadata(timeline["title"], edition.comment, timeline["segments"], runtime)
     edition.chapter_metadata.write_text(metadata)

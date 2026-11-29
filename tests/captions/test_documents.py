@@ -1,6 +1,7 @@
 """Subtitle documents: the captions, chapters, transcript and chapter metadata of an edition."""
 
 import json
+import re
 import subprocess
 
 import pytest
@@ -200,6 +201,27 @@ def test_ffmpeg_reads_every_value_of_the_chapter_metadata_back_as_declared(tmp_p
         "comment": MARKED["comment"],
     }
     assert [chapter["tags"] for chapter in read["chapters"]] == [{"title": MARKED["chapter_title"]}]
+
+
+def test_a_chapter_s_bounds_are_the_ones_its_delivered_chapter_metadata_states(
+    tmp_path, monkeypatch
+):
+    # A preview of a chapter stages the whole seconds that contain these bounds (design decision
+    # 3 of preview-a-stretch): the second chapter starts once its card is shown after its first
+    # segment, and the last ends at the runtime.
+    timeline, edition = marked(tmp_path, monkeypatch)
+    first = timeline["segments"][0]
+    timeline["segments"].append(
+        {**first, "id": "02", "chapter": "two", "chapter_title": "Two", "start": 20.337}
+    )
+    captions_documents.subtitle_files(timeline, edition)
+    metadata = (edition.artifacts / "chapters.ffmeta").read_text()
+    stated = [
+        (int(a) / 1000, int(b) / 1000) for a, b in re.findall(r"START=(\d+)\nEND=(\d+)", metadata)
+    ]
+    second = round(20.337 + specification.CHAPTER_CARD_SHOWN, 3)
+    bounds = captions_documents.chapter_bounds(timeline["segments"], timeline["duration"])
+    assert bounds == stated == [(0.0, second), (second, 60)]
 
 
 # The edition's script and its timeline, the two files a value of the chapter metadata is read
