@@ -288,11 +288,9 @@ class Picture(Declared):
     pictures (`filmkit.picture.draft`): every render waits for that scan only in a film that
     declares them, since `check-picture` audits every frame.
 
-    `gate_row_gaps` says whether the geometry check also gates the gaps between rows
-    (`picture/geometry-check.mjs`, `--gate-row-gaps`), and `native_uncaptioned` names the
-    editions whose uncaptioned picture is rendered from its own stage, never derived; both are
-    read by their nodes (design decision 14 of build-a-film-by-its-verbs) and retire with the
-    geometry check and the derived picture.
+    `native_uncaptioned` names the editions whose uncaptioned picture is rendered from its own
+    stage, never derived; its node reads it (design decision 14 of build-a-film-by-its-verbs),
+    and it retires with the derived picture.
 
     `qualified_edition` names the edition whose captioned stage the renderer's qualification
     renders again (`filmkit.picture.qualification`), once a build: every engine release qualifies
@@ -314,7 +312,6 @@ class Picture(Declared):
     drafts: bool = False
     qualified_edition: Code | None = None
     capture: Literal["fast", "screenshot", "software"] = "fast"
-    gate_row_gaps: bool = False
     native_uncaptioned: tuple[Code, ...] = ()
 
     @field_validator("fonts")

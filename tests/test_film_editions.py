@@ -121,6 +121,16 @@ def test_a_flat_list_of_lead_words_is_refused_with_what_to_write_instead(declare
     assert film.problems(declared) == []
 
 
+def test_the_geometry_s_row_flag_is_refused_with_the_floor_to_declare_instead(declared):
+    # The row rule reads in the frame audit by the floor the film declares (design decision 6 of
+    # read-the-space-around-a-label): the flag is refused at load in one line, and set aside so
+    # it hides no other field.
+    rewrite(declared, "drafts = true\n", "drafts = true\ngate_row_gaps = true\n")
+    said = instead("picture", "gate_row_gaps")
+    assert film.problems(declared) == [f"content/film.toml picture declares gate_row_gaps; {said}"]
+    assert said == "declare the row floor as row in [picture.spacing]; gate_row_gaps applied 1.5"
+
+
 def test_the_renamed_key_of_the_delivery_folder_is_a_row_of_the_withdrawn_table():
     (row,) = [row for row in withdrawn.WITHDRAWN if row.key == "documents_folder"]
     assert (row.kind, row.renamed) == ("declaration", "delivery_folder")

@@ -347,10 +347,7 @@ def test_a_captioned_render_s_read_of_the_uncaptioned_stage_record_is_aside():
     assert opens.covered(record, judged.aside)
 
 
-@pytest.mark.parametrize("gaps", [False, True])
-def test_the_geometry_check_gates_row_gaps_only_where_the_film_declares_it(
-    gaps, monkeypatch, tmp_path
-):
+def test_the_geometry_check_runs_on_the_stage_at_the_engines_step(monkeypatch, tmp_path):
     ran = []
 
     def run(tool, arguments, stdout=None):
@@ -363,16 +360,11 @@ def test_the_geometry_check_gates_row_gaps_only_where_the_film_declares_it(
     monkeypatch.setattr(chain.verification, "geometry_gaps", lambda edition, record: [])
     monkeypatch.setattr(repository, "ROOT", tmp_path.resolve())
     repository.write(Edition("zh").picture_geometry, {})
-    declaring(monkeypatch, gate_row_gaps=gaps)
     chain.geometry_check(Edition("zh"))
     chain.cover_check(Edition("zh"))
     stage = "build/runtime/work/final-delivery-zh-uhd"
     assert ran == [
-        (
-            "geometry-check",
-            [stage, "build/evidence/editions/zh/picture-geometry.json", "2"]
-            + (["--gate-row-gaps"] if gaps else []),
-        ),
+        ("geometry-check", [stage, "build/evidence/editions/zh/picture-geometry.json", "2"]),
         (
             "player-check",
             ["cover", stage, str(Edition("zh").cover), "build/runtime/work/cover-zh.png"],

@@ -19,7 +19,7 @@ from filmkit.repository import DECLARATION, EVIDENCE
 
 class Withdrawn(NamedTuple):
     """A key a film may no longer declare: the kind of place that held it (`declaration`, an
-    `edition`'s table there, its `review` or `wrapping` table, its `script`, a script's
+    `edition`'s table there, its `review`, `picture` or `wrapping` table, its `script`, a script's
     `performance` table `voice_performance`, a `segment` of it, its `cast` or its pronunciation
     `part`), the key, and what to do instead; the name the loader reads its value under where it
     was `renamed`, and the `shape` of a value withdrawn in one form alone."""
@@ -52,6 +52,11 @@ WITHDRAWN = (
         "the key is delivery_folder, the name of the film's folder below the delivery root, which "
         "is no longer ~/Documents",
         renamed="delivery_folder",
+    ),
+    Withdrawn(
+        "picture",
+        "gate_row_gaps",
+        "declare the row floor as row in [picture.spacing]; gate_row_gaps applied 1.5",
     ),
     Withdrawn(
         "wrapping",

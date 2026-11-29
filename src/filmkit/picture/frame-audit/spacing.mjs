@@ -23,7 +23,7 @@ export function readSpacing(path = process.env.FILMKIT_SPACING) {
   return declared;
 }
 
-/** The reading, as rules/rows.mjs judged a row and the reviews behind it measure the space.
+/** The reading, as the geometry check judged a row before it and the reviews behind it measure the space.
  *
  * A name is a scene's label whose whole holds a letter, at LEGIBLE:1 or more; each painted run of it is read, in em of
  * its face on the screen (`shown`, or its `size`). Two runs, or a run and a mark, belong together when they share a

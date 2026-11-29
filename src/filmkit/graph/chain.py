@@ -90,15 +90,13 @@ def ran(tool: str, arguments: list[str]) -> None:
 
 
 def geometry_check(edition: Edition) -> None:
-    """Check the geometry of the edition's staged picture at the engine's step, gating the gaps
-    between rows where the film declares it (`[picture] gate_row_gaps`), and refuse a record
-    that does not cover the whole current staged film, as the delivery's verification will
-    (`verification.geometry_gaps`), naming the record, what it lacks and the stage to make
+    """Check the geometry of the edition's staged picture at the engine's step, and refuse a
+    record that does not cover the whole current staged film, as the delivery's verification
+    will (`verification.geometry_gaps`), naming the record, what it lacks and the stage to make
     whole."""
     record = repository.relative(edition.picture_geometry)
     stage_folder = repository.relative(edition.rendered().stage)
-    rows = ["--gate-row-gaps"] if FILM.picture.gate_row_gaps else []
-    ran("geometry-check", [stage_folder, record, GEOMETRY_STEP, *rows])
+    ran("geometry-check", [stage_folder, record, GEOMETRY_STEP])
     try:
         lacks = verification.geometry_gaps(edition, repository.read(edition.picture_geometry))
     except (OSError, ValueError):

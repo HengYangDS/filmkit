@@ -143,11 +143,11 @@ def _held(where: str, value: object, kind: str) -> list[str]:
 
 def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> list[str]:
     """Each key of the one table of withdrawn keys (`filmkit.withdrawn`) that the declaration,
-    its review or wrapping table, an edition's table, script, its voice performance, segments,
-    cast or pronunciation part declares,
-    each in one line with what to do instead. An edition's files are read in the folder its
-    declaration still names, and in the folder its code derives where it names none
-    (`filmkit.places.places`), so a film that has not moved them and one that has are read alike.
+    its review, picture or wrapping table, an edition's table, script, its voice performance,
+    segments, cast or pronunciation part declares, each in one line with what to do instead. An
+    edition's files are read in the folder its declaration still names, and in the folder its
+    code derives where it names none (`filmkit.places.places`), so a film that has not moved them
+    and one that has are read alike.
     With `withdraw`, the declaration's and its tables' withdrawn keys are then set aside, and a
     renamed key's value read under its new name where that is not declared too, so that they hide
     none of its other fields' problems."""
@@ -157,6 +157,7 @@ def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> li
     wrapping = picture.get("wrapping") if isinstance(picture, dict) else None
     found = _held(DECLARATION, declared, "declaration")
     found += _held(f"{DECLARATION} review", declared.get("review"), "review")
+    found += _held(f"{DECLARATION} picture", picture, "picture")
     found += _held(f"{DECLARATION} picture.wrapping", wrapping, "wrapping")
     editions = declared.get("editions")
     for code, table in (editions if isinstance(editions, dict) else {}).items():
@@ -177,7 +178,7 @@ def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> li
         found += _held(f"{folder}/{part}", _json(root / folder / part), "part")
     if withdraw:
         tables = [(declared, "declaration"), (declared.get("review"), "review")]
-        tables.append((wrapping, "wrapping"))
+        tables += [(picture, "picture"), (wrapping, "wrapping")]
         if isinstance(editions, dict):
             tables += [(table, "edition") for table in editions.values()]
         for value, kind in tables:
