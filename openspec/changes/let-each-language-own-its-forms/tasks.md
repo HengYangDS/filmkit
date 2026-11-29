@@ -11,7 +11,7 @@ Shown by `research.md` and `texts.md`.
 
 Shown by `tests/languages/test_languages.py`.
 
-- [ ] 2.1 Move `tests/test_languages.py` with `git mv` to `tests/languages/test_languages.py` and let it read the repository's root two parents up (decision 8). Done when `git show --stat --find-renames` lists the move as a rename whose one change is that line, and `tests/languages/test_languages.py` passes.
+- [x] 2.1 Move `tests/test_languages.py` with `git mv` to `tests/languages/test_languages.py` and let it read the repository's root two parents up (decision 8). Done when `git show --stat --find-renames` lists the move as a rename whose one change is that line, and `tests/languages/test_languages.py` passes.
 
 ## 3. One definition of each class and shape
 

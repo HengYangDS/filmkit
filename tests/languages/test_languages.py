@@ -13,7 +13,7 @@ import pytest
 import filmkit.languages as languages
 from filmkit.delivery.player import player_words
 
-REPOSITORY = Path(__file__).resolve().parents[1]
+REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 def test_the_engine_declares_chinese_and_english():
