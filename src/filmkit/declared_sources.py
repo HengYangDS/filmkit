@@ -9,7 +9,8 @@ must keep its rule (`filmkit.delivery.entry`). No place of the film may declare 
 has withdrawn (`filmkit.withdrawn`), read where the declaration names an edition's files
 and where their code derives them (`filmkit.places.places`); `filmkit edit --successors` writes,
 before the film loads, the new name of each renamed key or value that the loader refuses
-(`successors`).
+(`successors`), and a `text` edit of `filmkit edit` writes a phrase of a string the declaration
+states, as the player summary, in the declaration's text the same way (`restated`).
 """
 
 from __future__ import annotations
@@ -355,6 +356,44 @@ def _respelled(text: str, place: Place, row: withdrawn.Withdrawn) -> str:
         found = rf"(?m)^([ \t]*){re.escape(row.key)}(?=[ \t]*=)"
         return re.sub(found, lambda match: match[1] + successor, text)
     return re.sub(rf"{re.escape(quoted(row.key))}(?=\s*:)", lambda _match: quoted(successor), text)
+
+
+def restated(text: str, path: tuple[str, ...], old: str, new: str) -> str:
+    """The declaration's text with the phrase `old` of the string at `path`, its table's keys
+    and then its own, written as `new`, as `successors` writes a rename: the phrase, as a TOML
+    basic string writes it, stands exactly once in the table's text, from its header to the next
+    header, every other byte is kept, and the result loads as the former declaration with that
+    one string changed (`filmkit.edition_texts`, the player summary).
+
+    Raises:
+        ValueError: a table that no one header opens, a phrase that the table's text does not
+            hold exactly once, or a result that loads otherwise; write it by hand.
+    """
+    *table, key = path
+    name = f"[{'.'.join(table)}]"
+    dotted = r"[ \t]*\.[ \t]*".join(map(re.escape, table))
+    heads = list(re.finditer(rf"(?m)^[ \t]*\[[ \t]*{dotted}[ \t]*\][ \t]*(?:#.*)?$", text))
+    if len(heads) != 1:
+        msg = f"{DECLARATION}: no one header opens {name}; write its {key} by hand"
+        raise ValueError(msg)
+    start = heads[0].end()
+    following = re.compile(r"(?m)^[ \t]*\[").search(text, start)
+    end = following.start() if following else len(text)
+    former, written = (json.dumps(words, ensure_ascii=False)[1:-1] for words in (old, new))
+    if text[start:end].count(former) != 1:
+        msg = f"{DECLARATION} {name}: {former} is not written exactly once; write its {key} by hand"
+        raise ValueError(msg)
+    rewritten = text[:start] + text[start:end].replace(former, written) + text[end:]
+    expected = _parsed(DECLARATION, text)
+    held = _at(expected, tuple(table))
+    held[key] = held[key].replace(old, new)
+    if _parsed(DECLARATION, rewritten) != expected:
+        msg = (
+            f"{DECLARATION}: its text with {old} written as {new} does not load as the declaration"
+            f" with that one change of {name} {key}; write it by hand"
+        )
+        raise ValueError(msg)
+    return rewritten
 
 
 def _text(path: Path) -> str | None:
