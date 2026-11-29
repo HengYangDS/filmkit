@@ -334,8 +334,7 @@ function nameLoad(f) {
     else if (v.kind === "type_sizes") for (const size of v.sizes) note(sizes, f.speaking.id, size);
   }
 }
-/* Names set on more than two lines, kept per scene with the first time each was seen. The captions that labels repeat
- * are measured by the sync audit, which reads the cues. */
+/* Names set on more than two lines, kept per scene with the first time each was seen. */
 const longNames = new Map();
 function longLabels(f) {
   if (!f.speaking) return;

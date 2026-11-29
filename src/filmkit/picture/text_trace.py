@@ -7,10 +7,10 @@ opacity and the text, a placed name whole. Two measures read it:
 
 - The opening title. Before the first word, at least one frame must show every word of the title
   the edition's script declares, in texts at reading contrast (3:1, as the sync audit reads a
-  label). Words are compared as the sync audit compares a cue with its labels: each CJK character,
-  or a run of other letters and digits with its apostrophes, lowercased; a text covers the title
-  words it repeats as one run, so a title set on several lines or in parts, with " · " or a colon
-  between them, is shown when its lines together repeat every word.
+  label). Words are compared as the label matcher reads them (`label_matches.words`): each CJK
+  character, or a run of other letters and digits with its apostrophes, lowercased; a text covers
+  the title words it repeats as one run, so a title set on several lines or in parts, with " · "
+  or a colon between them, is shown when its lines together repeat every word.
 - The contrast of text at rest. A text that holds a letter or a digit and shows above 4% opacity,
   keyed by its scene, its role and its whole text, stands below 4.5:1 in a frame when any of its
   instances does. A run of such frames shorter than 0.7 s is a text entering or leaving the
@@ -25,7 +25,8 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, NamedTuple
 
-from filmkit.picture.sync_audit import LEGIBLE_CONTRAST, repeated, words
+from filmkit.picture.label_matches import words
+from filmkit.picture.sync_audit import LEGIBLE_CONTRAST
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -65,6 +66,14 @@ def first_word(timeline: dict) -> float:
         (word["start"] for segment in timeline["segments"] for word in segment["words"]),
         default=timeline.get("duration", 0),
     )
+
+
+def repeated(said: list[str], shown: list[str]) -> set[int]:
+    """The positions of the words of `said` that `shown` repeats as one run of them."""
+    n = len(shown)
+    return {
+        k + i for k in range(len(said) - n + 1) if n and said[k : k + n] == shown for i in range(n)
+    }
 
 
 def opening_title(timeline: dict, texts: list[Text], step: float) -> dict:

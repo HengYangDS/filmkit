@@ -25,8 +25,7 @@ from filmkit.picture.rendering import PictureError
 # Chinese commas close a clause; English commas mostly separate list items, so only
 # stops and colons close one.
 BOUNDARY = set(languages.characters("cue-boundaries"))
-# A cue's and a label's words: each CJK character, or a run of other letters and digits with its
-# apostrophes.
+# A text's words: each CJK character, or a run of other letters and digits with its apostrophes.
 _CJK = languages.pattern("han")
 _WORD = re.compile(rf"[{_CJK}]|[^\W_{_CJK}]+(?:['\u2019][^\W_{_CJK}]+)*")
 # Each stemmer a language may declare, by its kind, as Snowball names its algorithm; it stems
@@ -45,7 +44,7 @@ def units(text: str) -> str:
 
 
 def words(text: str) -> list[str]:
-    """A text's words as a caption cue and a label are compared: lowercased, one apostrophe."""
+    """A text's words as the stemmer and the opening title read them: lowercased, one apostrophe."""
     return [word.lower().replace("\u2019", "'") for word in _WORD.findall(text)]
 
 

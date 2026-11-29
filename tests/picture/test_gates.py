@@ -12,7 +12,6 @@ from gate_reports import (
     BROKEN,
     BROKEN_FINDING,
     CLEAN,
-    ECHO,
     RAGGED_ROW,
     continuity,
     opening,
@@ -22,6 +21,7 @@ from gate_reports import (
 import filmkit.languages as languages
 import filmkit.picture.gates as gates
 import filmkit.picture.rendering as rendering
+import filmkit.picture.sync_audit as sync_audit
 import filmkit.repository as repository
 from filmkit.film import FILM, Motion, Wrapping
 from filmkit.picture.metrics import VARIABLE
@@ -249,10 +249,6 @@ def test_a_clean_picture_writes_a_passing_record_of_what_it_checked(film, monkey
             "sync unnamed speech 03.7 260.82-262.46 s",
         ),
         (
-            continuity(caption_echoes=[{**ECHO, "whole": True, "share": 1.0, "labels": ["x"]}]),
-            "sync caption echo 717.70 s: one label repeats",
-        ),
-        (
             {**CLEAN, "frame": {**CLEAN["frame"], "mixed_case": {"08": [RAGGED_ROW]}}},
             "frame mixed_case",
         ),
@@ -285,33 +281,41 @@ def test_a_gated_finding_writes_a_refused_record_and_refuses(film, monkeypatch, 
     assert len(record["gated_findings"]) == 1 and named in record["gated_findings"][0]
 
 
-def test_a_held_picture_and_a_partial_echo_are_recorded_and_refuse_nothing(film, monkeypatch):
-    # A deliberate index may stay while the first new name arrives, and labels may name the marks
-    # whose words a cue says; the reviewers judge both from the record.
-    labels = ["The people watching the pipeline", "report this back"]
-    echo = {**ECHO, "whole": False, "share": 1.0, "labels": labels}
-    reports = continuity(held_over=[{"thought": "02.2", "held": 2.85}], caption_echoes=[echo])
-    audits(monkeypatch, reports)
+def test_a_held_picture_is_recorded_and_refuses_nothing(film, monkeypatch):
+    # A deliberate index may stay while the first new name arrives; the reviewers judge it from
+    # the record.
+    audits(monkeypatch, continuity(held_over=[{"thought": "02.2", "held": 2.85}]))
     record = gates.check_picture(Edition("zh"))
     assert record["verdict"] == "pass" and record["gated_findings"] == []
-    assert record["recorded_findings"] == [
-        "sync held over 02.2 2.85 s",
-        "sync caption echo 717.70 s: labels repeat 100% of "
-        "'The people watching the pipeline report this back,'",
-    ]
+    assert record["recorded_findings"] == ["sync held over 02.2 2.85 s"]
 
 
-def test_a_quoted_cue_drawn_whole_is_recorded_as_a_quotation(film, monkeypatch):
-    # The narration reads out the document the picture shows; the reviewers judge it.
-    text = "“Deduplicate by stock code and date.”"
-    label = "Deduplicate by stock code and date"
-    echo = {**ECHO, "text": text, "whole": False, "quoted": True, "share": 1.0, "labels": [label]}
-    audits(monkeypatch, continuity(caption_echoes=[echo]))
+def test_a_cue_whose_words_a_legible_label_shows_whole_is_neither_refused_nor_recorded(
+    film, monkeypatch
+):
+    # A caption is the narration's transcript and a label the picture's own text, so the two may
+    # say the same words; the sync audit judges the label by when its words are spoken.
+    said = "Solve the whole problem."
+    words = [("Solve", 4.0, 4.4), ("the", 4.4, 4.6), ("whole", 5.0, 5.5), ("problem.", 6.0, 6.5)]
+    segment = {
+        "id": "01",
+        "text": said,
+        "words": [{"text": text, "start": a, "end": b} for text, a, b in words],
+    }
+    timeline = {
+        "segments": [segment],
+        "captions": [{"start": 4.0, "end": 6.5, "text": said, "segment": "01"}],
+    }
+    # The label stands at 4:1 through the whole cue, sampled every 0.1 s.
+    trace = [f"{4 + k / 10:.2f}\t01\t4.00\t1.000\tSolve the whole problem\n" for k in range(26)]
+    sync = sync_audit.audit(timeline, trace)[0]
+    sync["continuity"] = {**sync_audit.continuity(timeline, trace, step=0.1), "seats": []}
+    assert (sync["labels_judged"], sync["out_of_sync"]) == (1, 0)
+    audits(monkeypatch, {**CLEAN, "sync": sync})
     record = gates.check_picture(Edition("zh"))
-    assert record["verdict"] == "pass" and record["gated_findings"] == []
-    assert record["recorded_findings"] == [
-        f"sync caption echo 717.70 s: labels repeat 100% of {text!r}, a quotation the picture shows"
-    ]
+    assert record["verdict"] == "pass"
+    assert record["gated_findings"] == []
+    assert record["recorded_findings"] == []
 
 
 def test_a_picture_changed_while_it_is_checked_is_refused(film, monkeypatch):

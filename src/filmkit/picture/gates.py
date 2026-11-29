@@ -9,12 +9,11 @@ build/runtime/work/picture-gates/<code>/. The
 edition's gate record binds the SHA-256 of the composition, the timeline, the stylesheet and each
 declared font, the engine version and the frames the frame audit checked; it holds each report's
 SHA-256, every gated finding and every recorded finding, and passes only when there is no gated
-one. Besides the labels out of sync, the sync audit's seats, its unnamed speech and its caption
-cues drawn whole as one label are gated, and so are an opening that shows the declared title for
-less than a second before the first word and every text at rest below 4.5:1; the thoughts that
-hold the previous picture and the cues mostly drawn as labels are recorded. The frame audit also
-judges every wrapped label at rest by the film's `[picture.wrapping]` rules, which it reads from
-the file `FILMKIT_WRAPPING` names: each label that breaks one is gated unless one of the
+one. Besides the labels out of sync, the sync audit's seats and its unnamed speech are gated, and
+so are an opening that shows the declared title for less than a second before the first word and
+every text at rest below 4.5:1; the thoughts that hold the previous picture are recorded. The frame
+audit also judges every wrapped label at rest by the film's `[picture.wrapping]` rules, which it
+reads from the file `FILMKIT_WRAPPING` names: each label that breaks one is gated unless one of the
 edition's declared exceptions names its lines, which records it with the exception's reason,
 and an exception whose lines no frame of the edition paints is gated as stale. The renderer's
 browser computes a clockwise arc through a whole turn in single precision and can paint no ink
@@ -161,11 +160,6 @@ def gated_findings(frame: dict, sync: dict, motion: dict) -> list[str]:
         for row in continuity["unnamed_speech"]
     ]
     findings += [
-        f"sync caption echo {row['start']:.2f} s: one label repeats {row['text']!r}"
-        for row in continuity["caption_echoes"]
-        if row["whole"]
-    ]
-    findings += [
         f"motion still {run['start']:.2f}-{run['end']:.2f} s ({run['seconds']} s)"
         for run in motion["still"]
         if run["seconds"] > STILL_LIMIT
@@ -208,20 +202,12 @@ def recorded_findings(sync: dict) -> list[str]:
     """The findings the record lists for the reviewers and that refuse nothing.
 
     They are the thoughts that hold the previous picture, since a deliberate index may stay
-    while the first new name arrives, and the caption cues mostly drawn as labels, since labels
-    may name the marks whose words a cue says, or a cue may quote what the picture shows.
+    while the first new name arrives.
     """
-    continuity = sync["continuity"]
-    found = [
-        f"sync held over {row['thought']} {row['held']:.2f} s" for row in continuity["held_over"]
+    return [
+        f"sync held over {row['thought']} {row['held']:.2f} s"
+        for row in sync["continuity"]["held_over"]
     ]
-    found += [
-        f"sync caption echo {row['start']:.2f} s: labels repeat {row['share']:.0%} of"
-        f" {row['text']!r}" + (", a quotation the picture shows" if row.get("quoted") else "")
-        for row in continuity["caption_echoes"]
-        if not row["whole"]
-    ]
-    return found
 
 
 def shown_lines(lines: tuple[str, ...]) -> str:

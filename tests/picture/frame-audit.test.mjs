@@ -56,9 +56,7 @@ test("the frame audit reports a stretch of the film, its traces, its marks and i
   assert.ok(report.underfilled_containers && typeof report.underfilled_containers === "object");
   for (const runs of Object.values(report.underfilled_containers))
     assert.ok(runs.every((run) => /^(frame|bracket) [\d,-]+ [\d.]+-[\d.]+ \d+%$/.test(run)));
-  // Thoughts whose lit picture covers too little of the band, and names that run past two lines; the captions that
-  // labels repeat are the sync audit's to measure.
-  assert.equal(report.caption_echoes, undefined);
+  // Thoughts whose lit picture covers too little of the band, and names that run past two lines.
   for (const key of [
     "thin_lit",
     "long_names",

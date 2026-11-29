@@ -27,7 +27,7 @@ CLEAN = {
         "findings": [],
         "out_of_sync": 0,
         "labels_judged": 12,
-        "continuity": {"unnamed_speech": [], "held_over": [], "seats": [], "caption_echoes": []},
+        "continuity": {"unnamed_speech": [], "held_over": [], "seats": []},
     },
     "motion": {
         "still": [{"start": 4.0, "end": 7.2, "seconds": 3.2}],
@@ -62,12 +62,6 @@ CLEAN = {
         },
         "outside_scenes": 0,
     },
-}
-# A caption cue that labels drawn during it repeat, as the sync audit lists it.
-ECHO = {
-    "start": 717.7,
-    "segment": "08",
-    "text": "The people watching the pipeline report this back,",
 }
 
 
