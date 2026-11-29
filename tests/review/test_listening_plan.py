@@ -9,6 +9,7 @@ import pytest
 
 import filmkit.repository as repository
 import filmkit.review.listening_plan as review_listening_plan
+from filmkit.narration.text_map import TextMap
 from filmkit.production import CODES, Edition
 from filmkit.review import ReviewError
 from filmkit.review.listening_plan import Readings
@@ -212,3 +213,68 @@ def test_a_test_languages_occurrence_takes_its_sources_kind_of_entry():
     xa = review_listening_plan.target_entries("xa", target, segments, {})
     assert [entry | {"locale": "zh"} for entry in xa] == zh
     assert zh[0]["target_reading"] == "jì lù"
+
+
+def carry(grammar: dict, former: str, new: str, heteronyms=("record",)) -> tuple[dict, dict | None]:
+    """English grammar readings carried through segment 01's change from `former` to `new`."""
+    mapped = TextMap.of(former, new, "en")
+    return review_listening_plan.carried_grammar("en", grammar, set(heteronyms), "01", new, mapped)
+
+
+def test_a_reading_moves_with_its_word_and_another_segments_stays():
+    grammar = {"record": {"01:3": "verb", "01:18": "noun", "02:5": "noun"}}
+    carried, report = carry(
+        grammar, "We record it. The record stands.", "We record it twice. The record stands."
+    )
+    assert carried == {"record": {"01:3": "verb", "01:24": "noun", "02:5": "noun"}}
+    assert report == {
+        "moved": [{"term": "record", "from": "01:18", "to": "01:24"}],
+        "released": [],
+        "to_record": [],
+    }
+
+
+def test_a_reading_whose_word_changes_is_released():
+    carried, report = carry(
+        {"record": {"01:4": "noun"}}, "The record stands.", "The records stand."
+    )
+    assert carried == {"record": {}}
+    assert report == {"moved": [], "released": [{"term": "record", "key": "01:4"}], "to_record": []}
+
+
+def test_an_added_occurrence_of_a_heteronym_is_named_to_record():
+    carried, report = carry(
+        {"record": {"01:3": "verb"}}, "We record it.", "We record it. The record stands."
+    )
+    assert carried == {"record": {"01:3": "verb"}}
+    assert report == {
+        "moved": [],
+        "released": [],
+        "to_record": [{"term": "record", "key": "01:18"}],
+    }
+
+
+def test_a_reading_of_a_word_the_plan_reads_as_no_heteronym_moves_and_is_never_to_record():
+    carried, report = carry(
+        {"leads": {"01:4": "verb"}}, "She leads. It leads.", "Now she leads. It leads."
+    )
+    assert carried == {"leads": {"01:8": "verb"}}
+    assert report == {
+        "moved": [{"term": "leads", "from": "01:4", "to": "01:8"}],
+        "released": [],
+        "to_record": [],
+    }
+
+
+def test_a_segment_that_no_reading_keys_and_with_nothing_to_record_is_named_by_none():
+    grammar = {"record": {"02:5": "noun"}}
+    assert carry(grammar, "It stands.", "It still stands.") == (grammar, None)
+
+
+def test_the_heteronym_targets_are_the_plans_own():
+    readings = review_listening_plan.edition_readings("en")
+    assert review_listening_plan.heteronym_terms("en", readings) == {"recording"}
+    assert (
+        review_listening_plan.heteronym_terms("zh", review_listening_plan.edition_readings("zh"))
+        == set()
+    )

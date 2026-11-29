@@ -4,8 +4,9 @@ The plan lists every target occurrence of each edition's pronunciation and every
 heteronym of its readings with the part of speech its clause gives it, so a reviewer and the
 later human listening check each one in context. A heteronym occurrence takes the part of speech
 the edition's readings, `content/<code>/readings.json`, record for it, or the derivation refuses,
-so an edit that moves or adds one is re-read before the next review. A refusal
-raises `ReviewError`, which the command reports.
+so an occurrence that an edit adds is recorded before the next review; an edit carries each
+recorded one with its word, or releases it where it changes the word (`carried_grammar`). A
+refusal raises `ReviewError`, which the command reports.
 
 For each assembled edition the plan also names the moments of its soundtrack a person should
 hear, bound to its timeline and soundtrack: the unmarked pauses from 0.15 s up to their limits
@@ -38,6 +39,8 @@ from filmkit.review import ReviewError
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from filmkit.narration.text_map import TextMap
 
 BASIS = (
     "Analyst-stated CMU-convention reading; not read from the pinned dictionary; listening confirms"
@@ -190,12 +193,7 @@ def target_entries(
     takes the reading of the part of speech that `grammar` records for it, or is refused.
     """
     term, stress = target["term"], target.get("lexical_stress", {})
-    heteronym = (
-        isinstance(stress, dict)
-        and bool(stress)
-        and "arpabet" not in stress
-        and "basis" not in stress
-    )
+    heteronym = _heteronym(target)
     entries = []
     for segment in segments:
         text, offset, groups = segment["text"], 0, []
@@ -233,6 +231,78 @@ def target_entries(
                 entry |= {"target_reading": READING, "target_stress": reading}
             entries.append(entry | {"waveform": None, "status": "planned-not-listened"})
     return entries
+
+
+def _heteronym(target: dict) -> bool:
+    """Whether a target is a heteronym: its lexical stress maps each part of speech to a reading."""
+    stress = target.get("lexical_stress", {})
+    return (
+        isinstance(stress, dict)
+        and bool(stress)
+        and "arpabet" not in stress
+        and "basis" not in stress
+    )
+
+
+def heteronym_terms(code: str, readings: Readings) -> set[str]:
+    """The terms of the plan's heteronym targets of an edition, whose occurrences each take a
+    recorded part of speech: its pronunciation's and the analyst's that `analyst_part` adds, in a
+    language whose Han characters the plan does not read by their pinyin."""
+    if languages.checks(code, languages.PINYIN_READINGS):
+        return set()
+    try:
+        part, _ = pronunciation(code)
+    except PronunciationError as error:
+        raise ReviewError(str(error)) from None
+    targets = analyst_part(code, part, readings)["targets"]
+    return {target["term"] for target in targets if _heteronym(target)}
+
+
+def carried_grammar(
+    code: str,
+    grammar: dict[str, dict[str, str]],
+    heteronyms: set[str],
+    segment: str,
+    text: str,
+    mapped: TextMap,
+) -> tuple[dict[str, dict[str, str]], dict | None]:
+    """An edition's grammar readings carried through the change of one segment to `text`.
+
+    A reading keyed in the segment moves to its word's offset where the map moves the occurrence
+    whole and the plan finds the word there (`occurrences`), and is released otherwise; every
+    other stays, in its order. Each occurrence of a heteronym target in `text` that no reading
+    then names is to record.
+
+    Returns:
+        The grammar, and what moved, was released and is to record, or None where no reading
+        keys an offset in the segment and nothing is to record.
+    """
+    carried, moved, released, keyed = {}, [], [], False
+    for term, keys in grammar.items():
+        found = {start for start, _ in occurrences(term, text, code)}
+        carried[term] = {}
+        for key, part in keys.items():
+            named, _, at = key.rpartition(":")
+            if named != segment or not at.isdigit():
+                carried[term][key] = part
+                continue
+            keyed, start = True, int(at)
+            to = mapped.occurrence(start, start + len(term))
+            if to is None or to not in found:
+                released.append({"term": term, "key": key})
+                continue
+            carried[term][f"{segment}:{to}"] = part
+            if to != start:
+                moved.append({"term": term, "from": key, "to": f"{segment}:{to}"})
+    to_record = [
+        {"term": term, "key": f"{segment}:{start}"}
+        for term in sorted(heteronyms)
+        for start, _ in occurrences(term, text, code)
+        if f"{segment}:{start}" not in carried.get(term, {})
+    ]
+    if not (keyed or to_record):
+        return carried, None
+    return carried, {"moved": moved, "released": released, "to_record": to_record}
 
 
 def heard_moments(edition: Edition) -> dict:
