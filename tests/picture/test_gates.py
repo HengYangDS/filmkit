@@ -290,13 +290,28 @@ def test_a_held_picture_is_recorded_and_refuses_nothing(film, monkeypatch):
     assert record["recorded_findings"] == ["sync held over 02.2 2.85 s"]
 
 
-def test_a_cue_whose_words_a_legible_label_shows_whole_is_neither_refused_nor_recorded(
-    film, monkeypatch
+@pytest.mark.parametrize(
+    "labels",
+    [
+        {"Solve the whole problem now": 4.0},
+        {"Solve the whole problem": 4.0},
+        {"Solve the": 4.0, "Whole problem now": 5.0},
+    ],
+    ids=["one-whole", "one-in-part", "two-in-part"],
+)
+def test_a_cue_whose_words_legible_labels_show_whole_or_in_part_is_neither_refused_nor_recorded(
+    film, monkeypatch, labels
 ):
     # A caption is the narration's transcript and a label the picture's own text, so the two may
-    # say the same words; the sync audit judges the label by when its words are spoken.
-    said = "Solve the whole problem."
-    words = [("Solve", 4.0, 4.4), ("the", 4.4, 4.6), ("whole", 5.0, 5.5), ("problem.", 6.0, 6.5)]
+    # say the same words, in one label or in several; each label is judged by when it is spoken.
+    said = "Solve the whole problem now."
+    words = [
+        ("Solve", 4.0, 4.4),
+        ("the", 4.4, 4.6),
+        ("whole", 5.0, 5.5),
+        ("problem", 6.0, 6.5),
+        ("now.", 6.5, 6.8),
+    ]
     segment = {
         "id": "01",
         "text": said,
@@ -304,13 +319,17 @@ def test_a_cue_whose_words_a_legible_label_shows_whole_is_neither_refused_nor_re
     }
     timeline = {
         "segments": [segment],
-        "captions": [{"start": 4.0, "end": 6.5, "text": said, "segment": "01"}],
+        "captions": [{"start": 4.0, "end": 6.8, "text": said, "segment": "01"}],
     }
-    # The label stands at 4:1 through the whole cue, sampled every 0.1 s.
-    trace = [f"{4 + k / 10:.2f}\t01\t4.00\t1.000\tSolve the whole problem\n" for k in range(26)]
+    # Each label stands at 4:1 from its start to the cue's end, sampled every 0.1 s.
+    trace = [
+        f"{t / 10:.2f}\t01\t4.00\t1.000\t{label}\n"
+        for label, start in labels.items()
+        for t in range(round(start * 10), 69)
+    ]
     sync = sync_audit.audit(timeline, trace)[0]
     sync["continuity"] = {**sync_audit.continuity(timeline, trace, step=0.1), "seats": []}
-    assert (sync["labels_judged"], sync["out_of_sync"]) == (1, 0)
+    assert (sync["labels_judged"], sync["out_of_sync"]) == (len(labels), 0)
     audits(monkeypatch, {**CLEAN, "sync": sync})
     record = gates.check_picture(Edition("zh"))
     assert record["verdict"] == "pass"
