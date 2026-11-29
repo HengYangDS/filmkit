@@ -14,4 +14,4 @@ Each task's evidence stands in `build/evidence/move-supply-to-latest-stable/`, n
 ## 3. Acceptance
 
 - [x] 3.1 **Heavy.** Run `mise run check` on the lane's head as the child of one host ticket. Done when it passes. Passed on `bcec6b6` (`accept.md`).
-- [ ] 3.2 **Heavy.** On two copies of the sample, run `filmkit narrate` and `filmkit build all` at the lane's head before the move and after it, each heavy invocation as the child of its own host ticket. Done when the Change's evidence records, per edition, which packaged files keep their SHA-256 and which change, and compares the picture verdicts; the Changelog states the result.
+- [x] 3.2 **Heavy.** On two copies of the sample, run `filmkit narrate` and `filmkit build all` at the lane's head before the move and after it, each heavy invocation as the child of its own host ticket. Done when the Change's evidence records, per edition, which packaged files keep their SHA-256 and which change, and compares the picture verdicts; the Changelog states the result. Recorded, base `0e1c9ae` and head `3570134` (`sample/run/compare.md`, listed in `sample.sha256`).
