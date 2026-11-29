@@ -100,6 +100,11 @@ The characters a film draws SHALL be every character of `picture/film.js` and ev
 - **WHEN** the film draws a character that the whole font does not map
 - **THEN** the verb exits 1 in one line that names the subset and the character, and writes nothing
 
+#### Scenario: A later subset refused
+
+- **WHEN** the verb would write the first subset and the second's whole font is absent
+- **THEN** it exits 1 naming the second, and every subset stands as it stood
+
 #### Scenario: A subset outside the declared fonts
 
 - **WHEN** a subset's `font` is not among `[picture] fonts`

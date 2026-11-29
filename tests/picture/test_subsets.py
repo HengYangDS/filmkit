@@ -215,6 +215,16 @@ def test_a_drawn_character_the_whole_font_does_not_map_is_refused_and_nothing_wr
     assert fonts(copied) == before
 
 
+def test_a_later_subset_refused_leaves_every_subset_as_it_stood(cutting, copied):
+    # The first subset's cut would drop a character; the second's whole font is absent.
+    losing(copied)
+    (copied / subsets.supplied(film.FILM.picture.subsets[1].whole)).unlink()
+    before = fonts(copied)
+    said = refused()
+    assert SUBSETS[1] in said and "filmkit supply" in said
+    assert fonts(copied) == before
+
+
 def test_a_subset_outside_the_declared_fonts_is_refused_naming_it(cutting, monkeypatch):
     whole = film.FILM.picture.subsets[0].whole
     declare_subsets(monkeypatch, film.Subset(font="assets/fonts/elsewhere.otf", whole=whole))
