@@ -619,7 +619,7 @@ def gate_refused(code: str, script: dict, records: list[dict], aligned: dict, fi
     by_id = {record["id"]: record for record in records}
     ordered = [by_id[segment["id"]] for segment in script["segments"]]
     narrated = selection.narrated(script, ordered, aligned)
-    found = [boundary for item in narrated for boundary in flow.boundaries(item)]
+    found = [boundary for item in narrated for boundary in flow.boundaries(item, code)]
     refused: dict[str, list[str]] = {}
     for row in flow.judge(code, found, film.narration.flow).refused:
         refused.setdefault(row["thought"], []).append("pause")

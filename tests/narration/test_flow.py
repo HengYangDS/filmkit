@@ -71,8 +71,8 @@ CLAUSES = segment(
 )
 
 
-def heard(narrated) -> dict:
-    return {(b.left, b.right): b for b in flow.boundaries(narrated)}
+def heard(narrated, code="zh") -> dict:
+    return {(b.left, b.right): b for b in flow.boundaries(narrated, code)}
 
 
 def test_a_pause_at_a_script_switch_is_heard_with_no_mark():
@@ -83,6 +83,29 @@ def test_a_pause_at_a_script_switch_is_heard_with_no_mark():
     assert found["Agent", "来"].switch and not found["换", "成"].switch
     # The quiet between thoughts is heard at their join, which a sentence end marks.
     assert (found["做", "先"].thought, found["做", "先"].marks) == ("05.1", "。")
+
+
+@pytest.mark.usefixtures("test_languages")
+def test_the_script_switches_between_a_script_the_language_writes_and_another():
+    words = [("的", 0.2, 0.4), ("Agent", 0.4, 0.8), ("Git", 0.8, 1.1), ("的", 1.1, 1.3)]
+    words += [("2026", 1.3, 1.7), ("AI模", 1.7, 2.0), ("型", 2.0, 2.2)]
+    chinese = segment(["的 Agent Git 的 2026 AI模型。"], words)
+    # A word that holds a Han character stands on Chinese's side.
+    switches = {
+        ("的", "Agent"): True,
+        ("Agent", "Git"): False,
+        ("Git", "的"): True,
+        ("的", "2026"): True,
+        ("2026", "AI模"): True,
+        ("AI模", "型"): False,
+    }
+    for code in ("zh", "xa"):
+        assert {pair: found.switch for pair, found in heard(chinese, code).items()} == switches
+    # A language that reads no other script as another records no switch.
+    words = [("Ship", 0.2, 0.5), ("it", 0.5, 0.7), ("in", 0.7, 0.9), ("2026", 0.9, 1.4)]
+    english = segment(["Ship it in 2026."], words)
+    for code in ("en", "xb"):
+        assert not any(found.switch for found in heard(english, code).values())
 
 
 def test_a_pause_at_a_comma_is_heard_with_its_mark():
@@ -106,14 +129,14 @@ def test_quiet_is_heard_against_the_speech_median():
     # A stretch 20 dB below the speech is still voice; 30 dB below, it is heard as quiet.
     for below, pause in ((20, 0.0), (30, 0.2)):
         between = voiced([(0.4, 0.6)], 1.1, amplitude=0.3 * 10 ** (-below / 20))
-        assert flow.boundaries(segment(["先看。"], words, mono + between))[0].pause_s == pause
+        assert flow.boundaries(segment(["先看。"], words, mono + between), "zh")[0].pause_s == pause
 
 
 def test_words_meet_their_text_across_hyphens_apostrophes_and_marks():
     words = [("Crossrole", 0.2, 0.7), ("checks", 0.7, 1.0), ("the", 1.2, 1.3)]
     words += [("Agent's", 1.3, 1.7), ("work", 1.7, 2.0)]
     narrated = segment(["Cross-role checks, the Agent's work."], words)
-    found = flow.boundaries(narrated)
+    found = flow.boundaries(narrated, "en")
     assert [(b.left, b.right, b.marks) for b in found] == [
         ("Crossrole", "checks", ""),
         ("checks", "the", ","),
@@ -123,7 +146,7 @@ def test_words_meet_their_text_across_hyphens_apostrophes_and_marks():
     # Words that do not cover their text are refused with their segment.
     narrated.words.pop()
     with pytest.raises(AlignmentError, match="^05: Alignment does not cover exact text"):
-        flow.boundaries(narrated)
+        flow.boundaries(narrated, "en")
 
 
 def test_aligned_items_become_timed_words():
@@ -136,23 +159,23 @@ def keep(code, thought, left, right):
 
 
 def test_an_unmarked_pause_above_its_limit_is_refused_by_name():
-    found = flow.boundaries(SWITCH)
+    found = flow.boundaries(SWITCH, "zh")
     assert flow.refusals("zh", flow.judge("zh", found, Flow())) == [
         "zh 05.1: a 0.49 s pause between 的 and Agent, where the text has no mark and the "
         "script switches, exceeds its 0.20 s limit"
     ]
     # A clause pause the text leaves unmarked stays within 0.4 s, and is listed for listening.
-    judged = flow.judge("en", flow.boundaries(CLAUSES), Flow())
+    judged = flow.judge("en", flow.boundaries(CLAUSES, "en"), Flow())
     assert (judged.refused, [(row["left"], row["right"]) for row in judged.listen]) == (
         [],
         [("commit", "and")],
     )
     # A film may declare other limits.
-    assert flow.judge("en", flow.boundaries(CLAUSES), Flow(unmarked_limit_s=0.3)).refused
+    assert flow.judge("en", flow.boundaries(CLAUSES, "en"), Flow(unmarked_limit_s=0.3)).refused
 
 
 def test_an_exception_keeps_its_boundary_and_a_stale_one_is_refused():
-    found = flow.boundaries(SWITCH)
+    found = flow.boundaries(SWITCH, "zh")
     kept = keep("zh", "05.1", "的", "agent")
     judged = flow.judge("zh", found, Flow(exceptions=(kept, keep("en", "05.1", "a", "b"))))
     assert (judged.refused, judged.stale) == ([], [])

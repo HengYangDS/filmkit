@@ -308,11 +308,12 @@ def declare(monkeypatch, *exceptions: tuple[str, str, str], terms: tuple = ()) -
 
 def test_selection_refuses_an_unmarked_pause_above_its_limit_by_name(edition, monkeypatch):
     speak(edition, monkeypatch, *HALTING)
-    # The pause where the script switches is above its 0.2 s limit; the 0.36 s pause between
-    # two clauses the text leaves unmarked stays within 0.4 s.
+    # English reads no other script as another, so no boundary of its edition switches: the
+    # 0.49 s pause between 的 and Agent is above the 0.4 s limit of an unmarked pause, and the
+    # 0.36 s pause between two clauses the text leaves unmarked stays within it.
     refusal = (
-        "^en 26.1: a 0.49 s pause between 的 and Agent, where the text has no mark and the "
-        "script switches, exceeds its 0.20 s limit$"
+        "^en 26.1: a 0.49 s pause between 的 and Agent, where the text has no mark, exceeds its "
+        "0.40 s limit$"
     )
     with pytest.raises(narration_selection.SelectionError, match=refusal):
         narration_selection.select(Edition("en"))

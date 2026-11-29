@@ -7,7 +7,9 @@ between two words to either of them, and the middles bound it whichever word hol
 meet their text by their spoken units, as `spoken_units.item_joins` matches them, so a hyphen or
 an apostrophe inside a written word stays inside its aligned word ("Crossrole" for "Cross-role"),
 and the text written between two words is the boundary's marks. Each boundary also records
-whether its words switch between Chinese characters and Latin letters or digits.
+whether the script switches there: in an edition whose language reads another script as another
+language, as Chinese reads Latin script as English, where exactly one of its two words holds a
+character of a script the language writes; in any other edition no boundary switches.
 
 A boundary whose marks hold no pause mark joins its words inside a phrase; a quotation mark is not
 a pause of its own. Its heard pause may not exceed its limit: by default 0.2 s where the script
@@ -75,7 +77,6 @@ PAUSE_MARKS = PHRASE_END_MARKS | frozenset("…—–()（）[]【】")
 LISTENING_SECONDS = 0.15
 # The largest steps of each continuity measure that the listening plan lists.
 LISTED_STEPS = 5
-LATIN = re.compile(r"[A-Za-z0-9]")
 HAN_CHARACTER = languages.compiled("han")
 LATIN_WORD = re.compile(languages.word("latin"))
 VOWEL_GROUP = re.compile(r"[aeiouy]+")
@@ -200,7 +201,7 @@ class Boundary:
     """The pause heard between two adjacent aligned words, the marks between them, and their script.
 
     `thought` names the thought that holds the left word, `at` is where that word ends in its
-    recording, and `switch` tells whether one word is Latin and the other is not.
+    recording, and `switch` tells whether the script switches between the two words.
     """
 
     thought: str
@@ -212,13 +213,18 @@ class Boundary:
     switch: bool
 
 
-def _latin(word: str) -> bool:
-    return bool(LATIN.search(word))
+def _switch(written: re.Pattern[str] | None, left: str, right: str) -> bool:
+    """Whether exactly one of two words holds a character of `written`, the scripts an edition's
+    language writes; None where its language reads no other script as another, and no boundary
+    switches."""
+    return written is not None and bool(written.search(left)) != bool(written.search(right))
 
 
-def boundaries(narrated: Narrated) -> list[Boundary]:
-    """The heard pause at every boundary between adjacent aligned words of a segment."""
+def boundaries(narrated: Narrated, code: str) -> list[Boundary]:
+    """The heard pause at every boundary between adjacent aligned words of an edition's segment."""
     words, recording = narrated.words, narrated.recording
+    language = languages.language(code)
+    written = languages.compiled(*language.scripts) if language.embedded else None
     try:
         joins = item_joins(narrated.text, words, narrated.groups)
     except AlignmentError as error:
@@ -239,7 +245,7 @@ def boundaries(narrated: Narrated) -> list[Boundary]:
                 at=round(left["end"], 2),
                 pause_s=round(frames * FRAME_SECONDS, 2),
                 marks=join.marks,
-                switch=_latin(left["text"]) != _latin(right["text"]),
+                switch=_switch(written, left["text"], right["text"]),
             )
         )
     return found
@@ -331,7 +337,7 @@ def take_flow(
     """
     segment, number = thought.rsplit(".", 1)
     try:
-        found = boundaries(Narrated(segment, text, [text], words, recording, int(number)))
+        found = boundaries(Narrated(segment, text, [text], words, recording, int(number)), code)
     except AlignmentError:
         return {"longest_unmarked_pause": None, "nearest_unmarked_pause": None, "fluent": False}
     unmarked = [boundary for boundary in found if limit(boundary, policy) is not None]
@@ -357,7 +363,7 @@ def take_flow(
 
 def gate(code: str, narrated: list[Narrated], policy: Flow) -> list[str]:
     """The refusals of a whole narration's boundaries under the film's limits."""
-    found = [boundary for item in narrated for boundary in boundaries(item)]
+    found = [boundary for item in narrated for boundary in boundaries(item, code)]
     return refusals(code, judge(code, found, policy))
 
 
@@ -379,7 +385,7 @@ def flow_record(code: str, narrated: list[Narrated], policy: Flow) -> dict:
     switches; the boundaries above their limits, those an exception keeps and those to hear
     are listed in full.
     """
-    found = [boundary for item in narrated for boundary in boundaries(item)]
+    found = [boundary for item in narrated for boundary in boundaries(item, code)]
     judged = judge(code, found, policy)
     marked: dict[str, list[float]] = {}
     unmarked: dict[str, list[float]] = {"switch": [], "other": []}
@@ -532,7 +538,7 @@ def listening(code: str, narrated: list[Narrated], policy: Flow) -> dict:
     They are the pauses that exceptions keep above their limits, the unmarked pauses from
     0.15 s up to their limits, longest first, and the largest steps between thoughts.
     """
-    found = [boundary for item in narrated for boundary in boundaries(item)]
+    found = [boundary for item in narrated for boundary in boundaries(item, code)]
     judged = judge(code, found, policy)
     return {
         "pauses": sorted(judged.declared + judged.listen, key=lambda row: -row["pause_s"]),
