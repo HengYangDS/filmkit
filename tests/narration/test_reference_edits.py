@@ -220,6 +220,70 @@ def test_a_dry_run_reports_the_same_binding_and_writes_nothing(root, capsys, hea
     assert held(root) != files
 
 
+def test_a_record_that_cites_the_identity_where_the_film_holds_none_is_refused(copied):
+    # The review's P7: the sample holds no identity recording, and a shared voice's record
+    # starts its chain at the identity recording, as every such record does.
+    paths = voice(copied, VOICE_BYTES, TEXT)
+    files = held(copied)
+    assert refused(copied, {"reference": {"zh": [paths]}}) == (
+        f"filmkit edit: zh: {paths[0]} derivation cites {IDENTITY}, where the film holds no "
+        "recording; put the identity recording there first"
+    )
+    assert held(copied) == files
+
+
+def test_two_records_that_cite_the_identity_where_the_film_holds_none_are_refused(copied):
+    # The review's P8: both editions bound from records citing the identity recording, the
+    # English record's chain broken; the film holds no identity recording to read it from.
+    english = voice(copied, b"another film's English reference", "Evidence.", code="en")
+    record = json.loads((copied / english[0]).read_text(encoding="utf-8"))
+    record["derivation"]["identity_root"]["sha256"] = "0" * 64
+    record["derivation"]["steps"][-1]["made_sha256"] = "1" * 64
+    (copied / english[0]).write_text(json.dumps(record), encoding="utf-8")
+    files = held(copied)
+    refusal = refused(
+        copied, {"reference": {"zh": [voice(copied, VOICE_BYTES, TEXT)], "en": [english]}}
+    )
+    assert f"derivation cites {IDENTITY}, where the film holds no recording" in refusal
+    assert len(refusal.splitlines()) == 1
+    assert held(copied) == files
+
+
+@pytest.mark.parametrize("placed", [True, False], ids=["P2", "P1"])
+def test_a_record_whose_derivation_cites_another_recording_is_refused_in_one_line(copied, placed):
+    # The review's P2, in a film that holds the identity recording at its place, and P1, in one
+    # that holds none: a step's prose names a recording other than the identity recording and
+    # the editions' references, which the loader would refuse in the cast.
+    if placed:
+        (copied / IDENTITY).parent.mkdir(parents=True, exist_ok=True)
+        (copied / IDENTITY).write_bytes(IDENTITY_BYTES)
+    paths = voice(copied, VOICE_BYTES, TEXT)
+    stray = "assets/audio/narration-reference.wav" if placed else "assets/audio/zh/former-take.wav"
+    record = json.loads((copied / paths[0]).read_text(encoding="utf-8"))
+    record["derivation"]["steps"][0]["made"] = f"the take kept at {stray}"
+    (copied / paths[0]).write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    files = held(copied)
+    assert refused(copied, {"reference": {"zh": [paths]}}) == (
+        f"filmkit edit: zh: {paths[0]} derivation cites {stray}, which is neither {IDENTITY} "
+        "nor an edition's reference recording"
+    )
+    assert held(copied) == files
+
+
+def test_a_record_s_chain_refusal_is_one_line_naming_each_finding(root):
+    # The review's P4: a record with neither an identity_root nor a step, in a film that holds
+    # the identity recording, is refused in one line, its findings joined by "; ".
+    paths = voice(root, VOICE_BYTES, TEXT)
+    record = json.loads((root / paths[0]).read_text(encoding="utf-8"))
+    record["derivation"] = {"scope": "history alone"}
+    (root / paths[0]).write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    assert refused(root, {"reference": {"zh": [paths]}}) == (
+        f"filmkit edit: zh: {paths[0]}: derivation.identity_root states no path {IDENTITY} with "
+        f"sha256 {repository.content_sha(IDENTITY_BYTES)}, the identity recording's; "
+        f"{paths[0]}: derivation.steps states no step from {IDENTITY} to the reference"
+    )
+
+
 def test_a_refused_binding_beside_valid_edits_leaves_every_file_as_it_was(root):
     # The Chinese binding and replacement apply, and the English binding's record states no
     # chain from the identity recording, so nothing is written, the recording among them.

@@ -4,9 +4,11 @@ bind-a-reference-recording): the rule that the check's question `references` ask
 
 A reference recording holds the SHA-256 that its owner states, its cast's `reference_sha256`:
 the one comparison of a recording with that digest (`recording_against_digest`), which narration,
-selection and the edit ask too. Where the film holds the identity recording
-(`filmkit.places.IDENTITY`), the cast's `derivation` states it under `identity_root`, with its
-`path` and `sha256`, and its `steps`, a list in order from it to the reference: each step states
+selection and the edit ask too. The film holds the identity recording as the loader reads it
+(`filmkit.declared_sources.holds_identity`): at its place (`filmkit.places.IDENTITY`), or only
+where a cast's derivation cites it, which is refused here, naming that place. Where the film
+holds it at its place, the cast's `derivation` states it under `identity_root`, with its `path`
+and `sha256`, and its `steps`, a list in order from it to the reference: each step states
 its request, `mode`, `text` and `seed` with any other settings, or `recorded`, where the recording
 it made was approved. A step may state `made_sha256`, the SHA-256 of the recording it
 made, and the last step states it, the cast's `reference_sha256`; where the last step states its
@@ -20,11 +22,13 @@ An edits file's kind `reference` binds an edition's recording from the record of
 `[record, recording]` per edition (`bind`, design decisions 3 and 9): a JSON object stating
 `reference_sha256`, `reference_text`, `derivation` and, where the voice has one,
 `reference_treatment`, as another film's cast does, and the recording of that SHA-256, each path
-below the film's root or outside it. The record passes the chain where the film holds the identity
-recording; the recording is written at the edition's place and the four keys into its cast, every
-other key kept. Where the digest, the transcript or the treatment changes, every retake of the
-cast is released, and the report names each with its seed and each hearing and term reference of
-the edition (`filmkit.narration.hearings.revoiced`); where all three stand, every retake is kept.
+read from the film's root, below it or outside it. The record's derivation cites no recording but
+the identity recording and the editions' references, and the identity recording only where it
+stands at its place; where the film holds it, the record passes the chain; a refusal is one line.
+The recording is written at the edition's place and the four keys into its cast, every other key
+kept. Where the digest, the transcript or the treatment changes, every retake of the cast is
+released, and the report names each with its seed and each hearing and term reference of the
+edition (`filmkit.narration.hearings.revoiced`); where all three stand, every retake is kept.
 """
 
 from __future__ import annotations
@@ -34,11 +38,11 @@ import json
 import re
 
 import filmkit.repository as repository
-from filmkit.declared_sources import REFERENCE_KEYS, cast_loaded
+from filmkit.declared_sources import REFERENCE_KEYS, cast_loaded, cited_recordings, holds_identity
 from filmkit.film import FILM
 from filmkit.narration import hearings
 from filmkit.places import IDENTITY
-from filmkit.production import Edition
+from filmkit.production import CODES, Edition
 
 # What a step states of the request that made its recording, with any other settings.
 _REQUEST = ("mode", "text", "seed")
@@ -119,11 +123,33 @@ def _last(last: dict, cast: dict, named: str) -> list[str]:
     return found
 
 
+def _references() -> set[str]:
+    """Each edition's reference recording, by its place below the film's root."""
+    return {Edition(code).places.reference for code in CODES}
+
+
+def _holds_identity() -> bool:
+    """Whether the film holds the identity recording, as the loader reads it
+    (`filmkit.declared_sources.holds_identity`), of each edition's cast at its place."""
+    casts = [Edition(code).cast for code in CODES]
+    return holds_identity(repository.ROOT, casts, _references())
+
+
+def _unplaced(owner: str) -> str:
+    """The refusal of an owner's chain where the film holds the identity recording only where a
+    derivation cites it: no file stands at its place to read the chain from."""
+    return (
+        f"{owner}: no identity recording stands at {IDENTITY}, though a derivation cites one; "
+        "put it there"
+    )
+
+
 def _refusals(cast_path: str, reference: str) -> list[str]:
     """Each refusal of an edition's cast and reference recording, by their places below the
     film's root: the recording against the cast's SHA-256 and, where the film holds the identity
-    recording, the cast's derivation as the chain to it. The cast is read as the source check binds
-    it (`filmkit.declared_sources.cast_loaded`)."""
+    recording (`_holds_identity`), the cast's derivation as the chain to it, or where it holds it
+    only by a citation, that place. The cast is read as the source check binds it
+    (`filmkit.declared_sources.cast_loaded`)."""
     try:
         cast = repository.read(cast_path)
     except (OSError, ValueError):
@@ -135,7 +161,9 @@ def _refusals(cast_path: str, reference: str) -> list[str]:
         held, stated = repository.sha(reference), cast.get("reference_sha256")
         if refusal := recording_against_digest(reference, held, stated, cast_path):
             found.append(refusal)
-    if (repository.ROOT / IDENTITY).is_file():
+    if _holds_identity():
+        if not (repository.ROOT / IDENTITY).is_file():
+            return [*found, _unplaced(cast_path)]
         found += _chain(cast, cast_path, repository.sha(IDENTITY))
     return found
 
@@ -159,11 +187,13 @@ def _seeds(retakes: dict) -> dict[str, int]:
     return found
 
 
-def _record(code: str, path: str) -> dict:
-    """The record of a voice at a path, below the film's root or outside it, refused where it is
-    no JSON object stating the reference's SHA-256, transcript and derivation."""
+def _record(code: str, path: str) -> tuple[dict, str]:
+    """The record of a voice at a path, read from the film's root, below it or outside it, with
+    the SHA-256 of the bytes it was read from; refused where it is no JSON object stating the
+    reference's SHA-256, transcript and derivation."""
     try:
-        record = json.loads((repository.ROOT / path).read_text(encoding="utf-8"))
+        data = (repository.ROOT / path).read_bytes()
+        record = json.loads(data.decode("utf-8"))
     except (OSError, ValueError) as error:
         msg = f"{code}: the reference's record {path} cannot be read as JSON: {error}"
         raise BindingError(msg) from error
@@ -172,7 +202,27 @@ def _record(code: str, path: str) -> dict:
     if lacking:
         msg = f"{code}: the reference's record {path} states no {', '.join(lacking)}"
         raise BindingError(msg)
-    return record
+    return record, repository.content_sha(data)
+
+
+def _cited(code: str, record: dict, path: str) -> None:
+    """Refuse, in one line naming the record and the recording, a record whose derivation cites a
+    recording other than the identity recording and the editions' references, as the loader
+    refuses a cast's, and one that cites the identity recording where none stands at its
+    place."""
+    cited = cited_recordings(record) - _references()
+    if strays := sorted(cited - {IDENTITY}):
+        msg = (
+            f"{code}: {path} derivation cites {', '.join(strays)}, which is neither {IDENTITY} "
+            "nor an edition's reference recording"
+        )
+        raise BindingError(msg)
+    if cited and not (repository.ROOT / IDENTITY).is_file():
+        msg = (
+            f"{code}: {path} derivation cites {IDENTITY}, where the film holds no recording; "
+            "put the identity recording there first"
+        )
+        raise BindingError(msg)
 
 
 def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes], dict]:
@@ -185,7 +235,7 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
         )
         raise BindingError(msg)
     (record_path, recording_path), place = entries[0], Edition(code).places.reference
-    record = _record(code, record_path)
+    record, record_sha256 = _record(code, record_path)
     try:
         data = (repository.ROOT / recording_path).read_bytes()
     except OSError as error:
@@ -194,9 +244,12 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
     sha256, stated = repository.content_sha(data), record["reference_sha256"]
     if refusal := recording_against_digest(recording_path, sha256, stated, record_path):
         raise BindingError(f"{code}: {refusal}")
-    if (repository.ROOT / IDENTITY).is_file():
+    _cited(code, record, record_path)
+    if _holds_identity():
+        if not (repository.ROOT / IDENTITY).is_file():
+            raise BindingError(f"{code}: {_unplaced(record_path)}")
         if found := _chain(record, record_path, repository.sha(IDENTITY)):
-            raise BindingError("\n".join(f"{code}: {line}" for line in found))
+            raise BindingError(f"{code}: " + "; ".join(found))
     bound = copy.deepcopy(cast) | {
         key: record[key] for key in ("derivation", *REFERENCE_KEYS) if key in record
     }
@@ -208,7 +261,7 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
         bound["retakes"] = {}
     stands = (repository.ROOT / place).is_file() and repository.sha(place) == sha256
     entry = {
-        "record": {"path": record_path, "sha256": repository.sha(record_path)},
+        "record": {"path": record_path, "sha256": record_sha256},
         "recording": {"path": recording_path, "sha256": sha256},
         "reference_sha256": {"before": cast.get("reference_sha256"), "after": sha256},
         "retakes_released": released,

@@ -84,12 +84,30 @@ def test_a_cast_that_states_no_reference_sha256_is_refused_in_those_words(root):
 def test_a_film_without_the_identity_recording_compares_each_reference_and_reads_no_derivation(
     root,
 ):
+    # No file stands at the identity recording's place and no derivation cites one, so the film
+    # holds none (`declared_sources.holds_identity`) and no chain is read.
     (root / IDENTITY).unlink()
-    assert found(cast({"note": "no request and nothing recorded"})) == []
+    value = cast({"note": "no request and nothing recorded"})
+    del value["derivation"]["identity_root"]
+    assert found(value) == []
     (root / ZH.places.reference).write_bytes(b"another voice")
-    assert found(cast({"note": "no request and nothing recorded"})) == [
+    assert found(value) == [
         f"{ZH.places.reference} holds SHA-256 {repository.content_sha(b'another voice')}, "
         f"not {ZH.cast}'s {repository.content_sha(REFERENCE_BYTES)}"
+    ]
+
+
+@pytest.mark.parametrize("cited", [IDENTITY, "assets/audio/narration-reference.wav"])
+def test_a_film_that_holds_the_identity_recording_only_by_a_citation_is_refused(root, cited):
+    # The review's P8 as the check finds it: the loader holds that the film holds the identity
+    # recording, since a derivation cites it, here or at a former place, and no file stands at
+    # its place, so no chain can be read; the refusal names the place to put it.
+    (root / IDENTITY).unlink()
+    value = cast()
+    value["derivation"]["identity_root"]["path"] = cited
+    assert found(value) == [
+        f"{ZH.cast}: no identity recording stands at {IDENTITY}, though a derivation cites one; "
+        "put it there"
     ]
 
 

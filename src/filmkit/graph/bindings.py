@@ -21,7 +21,7 @@ import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
 import filmkit.review.clarity as clarity
-from filmkit.declared_sources import CAST_LOADED
+from filmkit.declared_sources import CAST_LOADED, holds_identity
 from filmkit.film import FILM
 from filmkit.graph.nodes import Places, stands
 from filmkit.graph.records import Folder, Part
@@ -135,21 +135,23 @@ def checked(edition: None) -> Places:
     """What the source check reads (`filmkit.check`): the declaration whole, which the loader
     reads, and of every edition's cast the part that the loader and the question `references`
     read (`declared_sources.cast_loaded`), the words of every edition, its pronunciation and
-    readings and its reference recording, the identity recording where it stands, which
-    `references` compares (`filmkit.narration.references`), the picture's sources with its
+    readings and its reference recording, the identity recording where the film holds it
+    (`declared_sources.holds_identity`) and it stands at its place, which `references` compares
+    (`filmkit.narration.references`), the picture's sources with its
     template, the entry page and the review prompt, each declared font subset among the picture's
     fonts, and the film's npm and Python manifests and locks."""
     del edition
     found = checked_words(None) | {"declaration": root(repository.DECLARATION)}
-    for code in CODES:
-        places = Edition(code).places
+    editions = [Edition(code) for code in CODES]
+    for code, places in ((edition.code, edition.places) for edition in editions):
         found |= {f"cast_{code}": Part(root(places.cast), CAST_LOADED)}
         found |= {f"pronunciation_{code}": root(places.pronunciation)}
         if stands(root(places.readings)):
             found |= {f"readings_{code}": root(places.readings)}
         if stands(root(places.reference)):
             found |= {f"reference_{code}": root(places.reference)}
-    if stands(root(IDENTITY)):
+    casts, references = [e.cast for e in editions], {e.places.reference for e in editions}
+    if holds_identity(repository.ROOT, casts, references) and stands(root(IDENTITY)):
         found |= {"identity_recording": root(IDENTITY)}
     found |= {"entry": root(FILM.entry), "prompt": root(FILM.review.prompt)}
     picture = FILM.picture

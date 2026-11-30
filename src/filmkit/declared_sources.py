@@ -30,7 +30,7 @@ from filmkit.places import IDENTITY, places
 from filmkit.repository import ARTIFACTS, DECLARATION, EVIDENCE
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator
+    from collections.abc import Callable, Collection, Iterable, Iterator
     from pathlib import Path
 
     from filmkit.film import Film
@@ -483,6 +483,18 @@ def cited_recordings(cast: dict) -> set[str]:
     return set(RECORDING.findall(json.dumps(cast.get("derivation", ""))))
 
 
+def holds_identity(root: Path, casts: Iterable[str], references: Collection[str]) -> bool:
+    """Whether the film at a root holds the recording every reference derives from: a file at its
+    place, `IDENTITY`, or a recording other than the editions' `references` that the derivation
+    of one of its `casts`, each by its place below the root, cites (`cited_recordings`), wherever
+    that recording stands, which the loader asks to move to its place. The one reading of it,
+    which the loader, the check's question `references`, the edit's binding of a reference and
+    the source check ask (design decision 1 of bind-a-reference-recording)."""
+    return (root / IDENTITY).is_file() or any(
+        cited_recordings(_cast(root / cast)) - set(references) for cast in casts
+    )
+
+
 def _unreadable(root: Path, path: str) -> str | None:
     """Why a source that stands below a root cannot be read as JSON, or None."""
     try:
@@ -563,7 +575,7 @@ def placement_problems(root: Path, declared: dict) -> list[str]:
     # The film holds the identity recording where it stands at its place or where any cast's
     # derivation cites it, wherever it stands now, so that the run that names its move also names
     # each cast whose derivation names none.
-    if (root / IDENTITY).is_file() or any(identities.values()):
+    if holds_identity(root, identities, references):
         found += [
             f"{cast_path} has no derivation that names {IDENTITY}, the recording every reference "
             "derives from; record there how the reference was made from it"
