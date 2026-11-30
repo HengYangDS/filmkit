@@ -33,8 +33,11 @@ the schema version: its takes are compared and said as the term's.
 
 The check writes each edition's occurrence plan, a view derived on every check, below
 build/evidence/readings/; the film-wide node `check` runs it (`filmkit check`, `filmkit.check`),
-and nothing else writes the plan. Every failure is reported at once, and thoughts are numbered
-from 1 within their segment.
+and nothing else writes the plan. Whatever the schema version, it names each heteronym occurrence
+whose part of speech the edition's readings do not record, or record as one the heteronym does
+not read, each recorded key that names no current occurrence, and a readings file of another
+form, as the listening plan derives them (`filmkit.review.listening_plan.derivation`). Every
+failure is reported at once, and thoughts are numbered from 1 within their segment.
 
 With --propose, the command writes proposed declarations for the narration of each edition
 whose language declares `pinyin-readings`, as `<code>-proposals.json`: for each
@@ -436,6 +439,8 @@ def check(code: str, *, write: bool = True) -> dict:
     Returns:
         The report: the edition's pronunciation, the schema version and the occurrences resolved.
     """
+    from filmkit.review.listening_plan import derivation
+
     edition = Edition(code)
     script = repository.read(edition.script)
     path = edition.places.pronunciation
@@ -444,10 +449,10 @@ def check(code: str, *, write: bool = True) -> dict:
     except PronunciationError as error:
         raise ReadingError(str(error)) from None
     thoughts = edition_thoughts(script, contract)
-    declared = term_failures(code, thoughts, contract)
+    owed = term_failures(code, thoughts, contract) + derivation(code, contract, script).gaps
     version = FILM.pronunciation.schema_version
-    if version != SCHEMA and declared:
-        raise ReadingError("\n".join(declared))
+    if version != SCHEMA and owed:
+        raise ReadingError("\n".join(owed))
     if version != SCHEMA:
         return {
             "edition": code,
@@ -466,7 +471,7 @@ def check(code: str, *, write: bool = True) -> dict:
         embedded=set(contract.get("embedded_names", [])),
         targets={target["term"] for target in contract.get("targets", [])},
     )
-    failures += declared
+    failures += owed
     if failures:
         raise ReadingError("\n".join(failures))
     report = {

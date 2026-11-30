@@ -15,6 +15,7 @@ from declaring import declare_subsets, rewrite
 import filmkit.check as check
 import filmkit.concepts as concepts
 import filmkit.film as film
+import filmkit.narration.script_edits as script_edits
 import filmkit.register as register
 import filmkit.released as released
 import filmkit.repository as repository
@@ -26,6 +27,14 @@ from filmkit.production import CODES, Edition
 
 # The sample's two subsets, the first of its fonts.
 SUBSETS = film.FILM.picture.fonts[:2]
+# The English readings, which record the part of speech of `recording` at 01:105, the one
+# occurrence of a heteronym in the sample, and what the check names of each key they lack.
+READINGS = Edition("en").places.readings
+UNRECORDED = f"en: recording at 01:105: record its part of speech in {READINGS}"
+STALE = (
+    "en: recording at 01:140: the recorded part of speech names no current occurrence; remove the "
+    "key or key it at its word's offset"
+)
 
 
 def test_the_sample_passes_every_question(copied):
@@ -279,6 +288,52 @@ def test_a_pronunciation_refused_in_a_film_with_terms_is_named_under_its_own_edi
     )
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [refusal]}
     assert verdict["outcome"] == "refuse"
+
+
+def test_an_occurrence_an_edit_adds_is_named_by_its_report_and_then_by_the_check(copied):
+    edits = {"replace": {"en": [["01.2", "draws", "draws, as the recording plays,"]]}}
+    report = script_edits.apply_edits(edits)
+    segments = repository.read(Edition("en").script)["segments"]
+    key = f"01:{next(s['text'] for s in segments if s['id'] == '01').rindex('recording')}"
+    (entry,) = [entry for entry in report["editions"]["en"] if entry["segment"] == "01"]
+    assert entry["readings"]["to_record"] == [{"term": "recording", "key": key}]
+    verdict = check.asked(repository.ROOT, write=False)
+    said = f"en: recording at {key}: record its part of speech in {READINGS}"
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
+
+
+@pytest.mark.parametrize(
+    ("grammar", "named"),
+    [
+        ({}, [UNRECORDED]),
+        ({"01:105": "noun", "01:140": "noun"}, [STALE]),
+        (
+            {"01:105": "verb"},
+            [
+                "en: recording at 01:105: the recorded part of speech verb is not one recording "
+                "reads (noun)"
+            ],
+        ),
+        ({"01:140": "noun"}, [UNRECORDED, STALE]),
+    ],
+)
+def test_each_heteronym_occurrence_the_readings_do_not_hold_is_named_under_readings(
+    copied, grammar, named
+):
+    held = json.loads((copied / READINGS).read_text(encoding="utf-8"))
+    (copied / READINGS).write_text(json.dumps(held | {"grammar": {"recording": grammar}}))
+    verdict = check.asked(repository.ROOT, write=False)
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": named}
+
+
+def test_a_readings_file_of_another_form_is_one_finding_and_every_other_question_is_asked(copied):
+    (copied / READINGS).write_text(json.dumps({"grammar": {"recording": ["noun"]}}))
+    verdict = check.asked(repository.ROOT, write=False)
+    said = (
+        f"en: {READINGS} is not an edition's readings: grammar.recording: Input should be an object"
+    )
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
+    assert verdict["source"]["quotations"] == 2
 
 
 def test_a_drawn_character_the_subsets_do_not_map_is_a_finding_of_each(copied):

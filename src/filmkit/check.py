@@ -12,7 +12,8 @@ It asks, in one run and whatever an earlier question found:
 - `concepts`: the concept contract, each quotation read in the supplied source
   (`filmkit.concepts`).
 - `register`: the formal register, with the Vale the engine pins (`filmkit.register`).
-- `readings`: each edition's readings and names, and its occurrence plan
+- `readings`: each edition's readings and names, its occurrence plan, and the part of speech its
+  readings record for each heteronym occurrence, as the listening plan derives it
   (`filmkit.narration.readings`).
 - `references`: each edition's reference recording against its cast's SHA-256 and, where the film
   holds the identity recording, each cast's derivation as the chain from it to that recording
