@@ -26,7 +26,7 @@
 
 ### Requirement: The picture reads draw each edition whose anchors keep their rules
 
-Where `filmkit check` asks the picture reads, they SHALL draw and judge each edition whose script keeps its anchors' rules, and SHALL record each other edition as not loaded, whatever rule its script breaks, with the reason that the question `anchors` names it; `picture_reads` SHALL name only the anchors that a drawn picture reads and its edition does not mark.
+Where `filmkit check` asks the picture reads, they SHALL draw each edition whose script keeps its anchors' rules and judge each such edition whose picture loads, and SHALL record each other edition as not loaded, whatever rule its script breaks, with the reason that the question `anchors` names it; `picture_reads` SHALL name nothing that `anchors` names.
 
 #### Scenario: A mark that opens and does not close
 
