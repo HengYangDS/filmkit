@@ -171,6 +171,19 @@ def test_a_record_that_started_before_the_clone_is_refused_by_its_path(
     refused(f"{repository.relative(place)} started before the clone at {at}", capsys)
 
 
+@pytest.mark.parametrize("started", ["2099-01-01T00:00:00.000", "yesterday"])
+def test_a_record_whose_start_is_no_time_with_an_offset_is_refused_by_its_path(
+    made, cloned, table_of, capsys, started
+):
+    rebuilt(made, table_of)
+    place = records.place("assemble", "en")
+    record = json.loads(place.read_text())
+    record["started_at"] = started
+    place.write_text(json.dumps(record))
+    said = f"does not state its start as a time with an offset: {started!r}"
+    refused(f"{repository.relative(place)} {said}", capsys)
+
+
 def test_a_worktree_is_refused_in_one_line(made, table_of, capsys, tmp_path_factory, monkeypatch):
     folder = tmp_path_factory.mktemp("worktrees") / "film"
     git(made, "worktree", "add", "-q", "--detach", str(folder), TAG)

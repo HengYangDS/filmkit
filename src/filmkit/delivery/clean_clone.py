@@ -131,15 +131,24 @@ def address(cloned: str) -> str:
 
 def run_starts(root: Path) -> dict[str, datetime]:
     """Each run record below the film's root, by its path below it, with its start as
-    `filmkit.graph.records` reads it; a record that cannot be read is refused by its line."""
+    `filmkit.graph.records` reads it; a record that cannot be read, or whose start is no time with
+    an offset, is refused in one line that names it."""
     found = {}
     for folder in (root / records.FOLDER, root / records.FILM_FOLDER):
         for path in sorted(folder.rglob("*.json")):
+            below = path.relative_to(root).as_posix()
             try:
-                started = records.read(path).started_at
+                stated = records.read(path).started_at
             except records.Unreadable as error:
                 raise CleanCloneError(str(error)) from None
-            found[path.relative_to(root).as_posix()] = datetime.fromisoformat(started)
+            try:
+                start = datetime.fromisoformat(stated)
+            except ValueError:
+                start = None
+            if start is None or start.utcoffset() is None:
+                said = f"{below} does not state its start as a time with an offset: {stated!r}"
+                raise CleanCloneError(said)
+            found[below] = start
     return found
 
 
