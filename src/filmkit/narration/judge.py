@@ -13,6 +13,13 @@ Latin-script words by CMUdict's pronunciations, it names the dictionary's URL an
 the edition's pronunciation by its SHA-256 (`pronunciations`). Judging unchanged takes again writes
 the same record.
 
+The record also names each term reference the edition declares (`term_references`): its term and
+place, its take by path and audio SHA-256, and the owner's hearing of that take that names
+`reference`, with the listener and the date, or that it is to be heard, beside any record of
+another take of its thought that names `reference`. It counts those to be heard (`to_be_heard`), as
+the summary on standard output does; neither changes the exit status, and no line is printed for
+them.
+
 A thought is refused when a line fails. A thought whose take reads under its clarity line, with
 no hearing of that take that settles it, is for the owner's ear (`judgment.for_the_ear`): the
 record names it apart, with its take's path, audio SHA-256, clarity and line. The command exits 1

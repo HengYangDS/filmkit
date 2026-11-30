@@ -13,12 +13,13 @@ The command needs no targets file, no phrase and no seed from a person:
    they will measure it (`filmkit.narration.judge`).
 3. For each refused thought it generates --takes candidates a round, at the audition's seeds
    (`filmkit.narration.candidates`: the segment's seed + k * 7919, k counted on from 11 across
-   the rounds), judges each by the same lines, and chooses among those no line refuses the
-   one with the widest margin (`judgment.choose`). It binds the choices into the cast's
-   retakes as `audition apply` does, narrates again and judges again. A segment's request
-   names its thoughts' seeds, so that narration generates each segment that holds a retaken
-   thought whole and reuses every other; a thought the gates then refuse goes to the next
-   round. It does so for --rounds rounds, or until none is refused.
+   the rounds), judges each by the same lines, its own term reference held to the median of the
+   edition's other occurrences on the receipt's takes (`judgment.with_medians`), and chooses
+   among those no line refuses the one with the widest margin (`judgment.choose`). It binds
+   the choices into the cast's retakes as `audition apply` does, narrates again and judges
+   again. A segment's request names its thoughts' seeds, so that narration generates each
+   segment that holds a retaken thought whole and reuses every other; a thought the gates then
+   refuse goes to the next round. It does so for --rounds rounds, or until none is refused.
 4. For what is still refused it tries one round of run-on takes: the thought narrated on into
    the thought that follows it and cut in the quiet between them (`narration.run_on`).
 5. When no thought is refused or waits for the ear it counts the settled edition by the
@@ -39,9 +40,11 @@ line, records it apart (`for_the_ear`) and exits 1 while it waits.
 
 The record, convergence.json beside the receipt, binds the receipt, the script and the cast it
 was made from, states the rounds and takes asked for and names each run-on retake the run
-released before it first narrated (`retakes_released`). It holds for each thought that was
-ever refused the take it had, every candidate with its request, its measures and the lines it
-failed, each choice, and the take it has now. A thought that is still refused after its
+released before it first narrated (`retakes_released`). It names each term reference heard or to
+be heard and counts those to be heard, as `judge`'s record does (`judge.heard_references`), with
+no change of the exit status. It holds for each thought that was ever refused the take it had,
+every candidate with its request, its measures and the lines it failed, each choice, and the take
+it has now. A thought that is still refused after its
 candidates is named there as not narratable as written: no line is lowered for it, and the
 text or the film's declarations are its owner's to change. A thought first refused by the
 last narration, when no round is left, is named as refused with no candidate tried. The

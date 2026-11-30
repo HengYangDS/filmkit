@@ -5,14 +5,24 @@ A record says that the film's owner, the author it declares, heard one take of a
 the SHA-256 of the take's audio, and that the take says its words (`units`) or is clear (`clarity`)
 to his ear. It settles those lines of that take alone (`filmkit.narration.judgment`): any other take
 of the thought, and every other line, is judged as if no record stood, and no hearing settles a
-soundtrack or a segment (`filmkit.soundtrack.gates` reads no record). The declaration binds no
-take's request, so a record narrates nothing again.
+soundtrack or a segment. The declaration binds no take's request, so a record narrates nothing
+again.
+
+A record may also name `reference`: the owner heard the take that holds a declared term's
+reference occurrence (`filmkit.narration.terms`), the occurrence every other is measured against.
+It settles no line, and every terms line keeps the verdict its measures give. Each term reference
+is heard where a record names `reference` for the take that holds it, and to be heard until then
+(`references`), as `judge`, the convergence and the listening plan name it; no step waits for it.
 
 A record is refused when the declaration loads where it names an edition the film does not
 declare, a take that is no SHA-256, no line or another, a line twice, a listener other than the
-film's author, or a take that another record names; the selection refuses one whose take is not
-its thought's selected take (`stale`), and binding an audition names, before any narration, each
-record whose thought it gives another take (`replaced`). The sound gate counts a thought's
+film's author, a take that another record names, or `reference` on a thought that holds no term
+reference of its edition. A record whose take is not its thought's selected take is stale: the
+selection refuses, before it writes anything, one that settles a line or names a thought the
+script does not hold (`stale`), and binding an audition names, before any narration, each record
+whose thought it gives another take (`replaced`), as a new voice names each record of its edition
+(`revoiced`). A stale record that names `reference` alone refuses nothing: each of them names it,
+with its reference to be heard on the take that replaces it. The sound gate counts a thought's
 selected take as heard only where the soundtrack was assembled from that selection
 (`filmkit.soundtrack.gates.thought_findings`).
 """

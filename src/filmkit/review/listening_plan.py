@@ -13,8 +13,10 @@ one with its word, or releases it where it changes the word (`carried_grammar`).
 For each assembled edition the plan also names the moments of its soundtrack a person should
 hear, bound to its timeline and soundtrack: the unmarked pauses from 0.15 s up to their limits
 and those the film keeps by an exception, the largest rate, pitch and level steps between
-adjacent thoughts (`filmkit.narration.flow`), and each declared Latin-script term's
-occurrences with their first vowels (`filmkit.narration.terms`).
+adjacent thoughts (`filmkit.narration.flow`), each declared Latin-script term's occurrences
+with their first vowels and its reference held to the median of the others
+(`filmkit.narration.terms`), and beside them each term reference heard or to be heard on the take
+the selection bound, heard only where the soundtrack holds that take (`term_references`).
 
 Usage: python -m filmkit.review.listening_plan --out <file>
 """

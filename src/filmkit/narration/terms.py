@@ -3,8 +3,8 @@
 A film declares in `[[narration.terms]]` each Latin-script term its narration says: the `term`,
 the one `spoken` form that every language's normalization in the pronunciation contract must give
 it, its pronunciation in `ipa`, and, for each edition that says it, a `reference` occurrence, by
-`thought` and by `index`, its place from 0 among the term's occurrences in that thought, whose
-take a person heard correct:
+`thought` and by `index`, its place from 0 among the term's occurrences in that thought, against
+which every other is measured:
 
     [[narration.terms]]
     term = "NAME"
@@ -12,7 +12,10 @@ take a person heard correct:
     ipa = "ˈneɪm"
     reference = { zh = { thought = "01.6", index = 0 }, en = { thought = "03.7", index = 0 } }
 
-The declaration lives in the film, not in the contract, whose SHA-256 binds every recording.
+The declaration lives in the film, not in the contract, whose SHA-256 binds every recording. It
+states the reference's place alone: the owner's hearing of the take that holds it is a record of
+that take (`filmkit.narration.hearings`), and until he records it the engine's records name the
+reference to be heard.
 
 A narrator given two spellings of a term may say it two ways, so the readings check, which runs
 before any narration, refuses a language whose normalization gives a declared term another spoken
@@ -35,10 +38,17 @@ and a Hamming window, that lie between 200 Hz and 4 kHz and are narrower than 40
 two being F1 and F2. An occurrence is said unlike
 its reference where its F1 exceeds 1.5 times the reference's or its F2 falls below 0.85 times:
 an open vowel raises F1 and lowers F2, and the reference is the narrator's own, so no absolute
-vowel target needs a calibration for each narrator. Each occurrence records both ratios.
+vowel target needs a calibration for each narrator. Each occurrence records both ratios. The
+reference stands for the narrator's usual sound for the term, so it is held by the same bounds to
+the median first vowel of the edition's other occurrences that show two formants (`Median`), which
+the term's record states as `median` with the reference's ratios to it; an edition that says the
+term nowhere else, or whose other occurrences show no two formants, holds it to nothing more.
 Selection and assembly refuse an occurrence said unlike its reference, naming the occurrence and
-both measurements, and a reference the narration does not hold; an audition prefers a take whose
-occurrences are said like the reference.
+both measurements, a reference said more openly than that median, naming both ratios and the
+count, and a reference the narration does not hold. The judgment holds a take's own reference to
+the median of the other occurrences on the receipt's takes (`with_medians`), so that a
+convergence chooses a candidate whose reference is said like them; an audition prefers a take
+whose occurrences are said like the reference.
 """
 
 from __future__ import annotations
