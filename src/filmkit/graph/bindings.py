@@ -134,7 +134,11 @@ def checked_words(edition: Edition) -> Places:
 def checked(edition: None) -> Places:
     """What the source check reads (`filmkit.check`): the declaration whole, which the loader
     reads, and of every edition's cast the part that the loader and the question `references`
-    read (`declared_sources.cast_loaded`), the words of every edition, its pronunciation and
+    read (`declared_sources.cast_loaded`), though the question `written` reads the cast whole: the
+    convergence and the audition write the cast after the check, so a change outside that part,
+    its layout among them, leaves the check fresh, and `written` meets it where `filmkit check` or
+    the proof's gate runs (design decision 3 of declare-the-sources-the-engine-writes); the words
+    of every edition, its pronunciation and
     readings and its reference recording, the identity recording where the film holds it
     (`declared_sources.holds_identity`) and it stands at its place, which `references` compares
     (`filmkit.narration.references`), the picture's sources with its
