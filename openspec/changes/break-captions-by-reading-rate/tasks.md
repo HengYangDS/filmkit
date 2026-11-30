@@ -18,7 +18,7 @@ Shown by `tests/captions/test_cue_gaps.py`, new, and `tests/captions/test_timing
 
 Shown by `tests/captions/test_phrasing.py`.
 
-- [ ] 3.1 Write the cases first: each scenario of the requirement "A Chinese caption line ends inside no list that other lines avoid", the R11-2 case's expectation and comment turned to the new lines, and the other five R11-2 passages as they are (design decision 5). Done when the new and turned cases fail on the base and every other case passes there.
+- [x] 3.1 Write the cases first: each scenario of the requirement "A Chinese caption line ends inside no list that other lines avoid", the R11-2 case's expectation and comment turned to the new lines, and the other five R11-2 passages as they are (design decision 5). Done when the new and turned cases fail on the base and every other case passes there. Held: `test_a_chinese_line_ends_inside_no_list_that_other_lines_avoid` holds the three scenarios, and the R11-2 case keeps 没人用的…规则， whole before 就废止。, its comments turned; the file holds 177 effective lines. At the base the new case and the R11-2 case fail, and the other 21 cases of it and `test_carried_phrases.py` pass.
 - [ ] 3.2 Keep a sentence's lines in `full_width_punctuation` unless one ends inside a list where other lines end fewer, then take the fewest such ends, the enumeration marks read from the language registry (design decision 5). Done when `test_phrasing.py` and `tests/captions/test_carried_phrases.py` pass.
 
 ## 4. The rate and the record

@@ -66,7 +66,8 @@ def test_chinese_captions_keep_closing_quotes_on_the_line_they_close():
 def test_chinese_captions_end_lists_at_their_own_punctuation():
     # Round-11 review R11-2: a cue does not end inside an enumeration at 、 when a
     # comma, semicolon or colon break keeps the cues within the limit, and a brief
-    # closing clause rides on its line instead of standing alone.
+    # closing clause rides on its line instead of standing alone, unless only its own
+    # line keeps a list whole.
     passages = {
         "智能体自己也要先确认任务、目标、现状和负责人，"
         "按可逆、可核验的小步推进，不顺手改无关的内容；": [
@@ -85,15 +86,36 @@ def test_chinese_captions_end_lists_at_their_own_punctuation():
         "目标、事实来源、负责人、权限或者不可逆的后果说不清，就停下来问。": [
             "目标、事实来源、负责人、权限或者不可逆的后果说不清，就停下来问。"
         ],
-        # A list with no other break still ends at 、 rather than leaving a brief
-        # line, and a passage without such a choice keeps its earlier lines.
+        # A list is kept whole before a brief closing line rather than ended at 、,
+        # and a passage without such a choice keeps its earlier lines.
         "没人用的、失去适用对象的、重复事实来源的、成本高过收益的规则，就废止。": [
-            "没人用的、失去适用对象的、重复事实来源的、",
-            "成本高过收益的规则，就废止。",
+            "没人用的、失去适用对象的、重复事实来源的、成本高过收益的规则，",
+            "就废止。",
         ],
         "如果发布准时，任务却启动得晚，问题就可能出在调度上，这是推论，还要排除别的解释。": [
             "如果发布准时，任务却启动得晚，问题就可能出在调度上，",
             "这是推论，还要排除别的解释。",
+        ],
+    }
+    for passage, expected in passages.items():
+        assert chinese_phrases(passage) == expected
+
+
+def test_a_chinese_line_ends_inside_no_list_that_other_lines_avoid():
+    # A line that ends at 、 while its list goes on is kept only where no lines within the limits
+    # end fewer; the lines then taken are the ones the phrasing prefers among those, a brief
+    # opening or closing line among them.
+    passages = {
+        "第二，守边界：不越过对象、时间、专业能力、权限、数据、安全、合规和行动的限度。": [
+            "第二，守边界：",
+            "不越过对象、时间、专业能力、权限、数据、安全、合规和行动的限度。",
+        ],
+        "没人用的、失去适用对象的、重复事实来源的、成本高过收益的规则，就废止。": [
+            "没人用的、失去适用对象的、重复事实来源的、成本高过收益的规则，",
+            "就废止。",
+        ],
+        "改动之前，核对实际的目标、版本、环境、现状、并行的工作和恢复路径。": [
+            "改动之前，核对实际的目标、版本、环境、现状、并行的工作和恢复路径。"
         ],
     }
     for passage, expected in passages.items():
