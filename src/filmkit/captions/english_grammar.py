@@ -416,6 +416,8 @@ def said(text: str, limit: int, code: str, terms: tuple[str, ...]) -> set[str]:
     """The terms of `terms` that a caption sentence of `text` says, at the caption limit `limit` of
     the language of `code`: the term's words in a row, each read as a caption's
     (`caption_term_words`). A term with no non-empty word keeps nothing whole and is said by none.
+    The white space that opens a sentence, such as a no-break space after a full stop, holds no
+    word and is read past.
     """
     bound = {
         term: words
@@ -424,7 +426,7 @@ def said(text: str, limit: int, code: str, terms: tuple[str, ...]) -> set[str]:
     }
     found = set()
     for sentence in sentences(text, limit, code):
-        words = _tokens(sentence)[1]
+        words = _tokens(sentence.lstrip())[1]
         found |= {
             term
             for term, held in bound.items()
