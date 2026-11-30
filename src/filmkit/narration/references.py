@@ -15,9 +15,11 @@ it made was approved. A step may state `made_sha256`, the SHA-256 of the recordi
 made, and the last step states it, the cast's `reference_sha256`; where the last step states its
 request, its `text` is the cast's `reference_text`; and the last step states the cast's
 `reference_treatment`, or neither states one. Every other key of the derivation is history for a
-person, which no rule here reads, a digest written in its prose among it. Each refusal names the
-cast, the step and what it lacks. A cast or a recording that is missing or cannot be read is the
-declaration's to name (`filmkit.declared_sources`), and nothing of it is found here.
+person, of which no rule here reads anything but the recordings it cites, which the loader's
+reading of the identity recording counts (`filmkit.declared_sources.cited_outside`); a digest
+written in its prose is read by none. Each refusal names the cast, the step and what it lacks.
+A cast or a recording that is missing or cannot be read is the declaration's to name
+(`filmkit.declared_sources`), and nothing of it is found here.
 
 An edits file's kind `reference` binds an edition's recording from the record of its voice, one
 `[record, recording]` per edition (`bind`, design decisions 3 and 9): a JSON object stating

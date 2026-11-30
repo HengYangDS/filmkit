@@ -86,9 +86,7 @@ def test_a_cast_that_states_no_reference_sha256_is_refused_in_those_words(root):
         ]
 
 
-def test_a_film_without_the_identity_recording_compares_each_reference_and_reads_no_derivation(
-    root,
-):
+def test_a_film_without_the_identity_recording_compares_each_reference_and_reads_no_chain(root):
     # No file stands at the identity recording's place and no derivation cites one, so the film
     # holds none (`declared_sources.holds_identity`) and no chain is read.
     (root / IDENTITY).unlink()
