@@ -79,7 +79,7 @@ A script's voice performance MAY declare `segment_level_tolerance_db` from 0.1 t
 
 ### Requirement: The sound gate judges each thought against the film's thought line
 
-A film MAY declare a margin of zero or more under its clarity floor. `check-sound` SHALL then refuse a thought the sound gate reads under the floor less that margin, and one between that line and the floor the film does not declare by name with a reason, unless the owner heard its selected take clear; and it SHALL refuse a declared thought reading at or over the floor. With a margin of zero no thought MAY be declared. Without a margin it SHALL report that single thoughts are not judged.
+A film MAY declare a margin of zero or more under its clarity floor. `check-sound` SHALL then refuse a thought the sound gate reads under the floor less that margin, and one between that line and the floor the film does not declare by name with a reason, unless the owner heard its selected take clear; and it SHALL refuse a declared thought reading at or over the floor. With a margin of zero no thought MAY be declared. Without a margin it SHALL refuse no thought.
 
 #### Scenario: A thought under the thought line
 
@@ -103,8 +103,8 @@ A film MAY declare a margin of zero or more under its clarity floor. `check-soun
 
 #### Scenario: A film without a thought line
 
-- **WHEN** a film declares no margin and its sound gate record lists thoughts under the floor
-- **THEN** the gate reports that single thoughts are not judged and refuses nothing for them
+- **WHEN** a film declares no margin and one of its thoughts reads under the floor
+- **THEN** the gate's record holds that thought's reading without marking it against the floor and lists no thought under the floor, and the gate refuses nothing for it
 
 ### Requirement: The sound gate takes the owner's hearing of the selected take
 

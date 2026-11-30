@@ -118,7 +118,7 @@ Where a film declares a clarity floor and a thought margin, a take that reads un
 #### Scenario: A film with a floor and no thought line
 
 - **WHEN** a film declares a floor of 17.0 dB for an edition and no thought margin, and a take reads 15.0 dB
-- **THEN** the take's record states 15.0 dB and that a single thought has no line, and the clarity line refuses nothing
+- **THEN** the take's record states 15.0 dB with no verdict against the floor and that a single thought has no line, and the clarity line refuses nothing
 
 #### Scenario: A kept thought above its line
 

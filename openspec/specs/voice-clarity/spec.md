@@ -27,7 +27,7 @@ The review's measurement SHALL record each edition's cepstral peak prominence ov
 
 ### Requirement: A film declares its voice-clarity floors
 
-A film MAY declare `review.clarity_minimum_db`, a floor in dB for each edition; the engine SHALL refuse a table that omits an edition, names another or holds a value outside 0 to 60. The measurement SHALL record each value to 0.01 dB beside its edition's floor and whether that value stands below it, list the segments and the thoughts below it, and the prompts SHALL state the floors in `{clarity}`.
+A film MAY declare `review.clarity_minimum_db`, a floor in dB for each edition; the engine SHALL refuse a table that omits an edition, names another or holds a value outside 0 to 60. The measurement SHALL record each value to 0.01 dB beside its edition's floor and, for the soundtrack and each segment, whether that value stands below it, list the segments below it, and the prompts SHALL state the floors in `{clarity}`.
 
 #### Scenario: A segment below its floor
 
@@ -79,5 +79,19 @@ The measurement SHALL record each thought's clarity as the median of its medians
 
 #### Scenario: Below the floor by its median
 
-- **WHEN** a thought's grids read from 17.88 to 18.72 dB with a median of 18.3 dB against a floor of 18 dB
+- **WHEN** a film declares a line for a single thought and a thought's grids read from 17.88 to 18.72 dB with a median of 18.3 dB against a floor of 18 dB
 - **THEN** the thought records 18.3 dB and does not stand below its floor
+
+### Requirement: A thought is judged only where the film declares a line for it
+
+The measurement SHALL mark whether a thought stands below its edition's floor, and list it among the thoughts below the floor, only where the film declares a line for a single thought, `review.clarity_thought_margin_db`. Where the film declares none, each thought SHALL record its value with no verdict, as narration and the sound gate then judge none.
+
+#### Scenario: A film without a line for a single thought
+
+- **WHEN** the Chinese floor is 18 dB, the film declares no `review.clarity_thought_margin_db`, and one Chinese segment and one of its thoughts measure below 18 dB
+- **THEN** the measurement marks the segment below its floor, records the thought's value with no verdict, and lists no thought below the floor
+
+#### Scenario: A film with a line for a single thought
+
+- **WHEN** the same film declares `review.clarity_thought_margin_db = 1.0`
+- **THEN** the measurement marks that thought below its floor and lists it among the thoughts below the floor
