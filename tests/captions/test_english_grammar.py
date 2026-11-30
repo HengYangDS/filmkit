@@ -493,3 +493,46 @@ def test_english_caption_reflow_refuses_straddled_complete_thoughts():
     assert any("e.g." in cue for cue in cues)
     assert any("1.5:" in cue for cue in cues)
     assert not any("matter. Verify" in cue for cue in cues)
+
+
+HEAD = (
+    "It holds. "
+    "Whether the result goes into the internal report is the head of research's own decision."
+)
+INFERENCE = "The inference is that the vendor can correct a value more than once."
+
+
+def test_a_judge_breaks_a_sentence_again_at_a_phrase_boundary_where_fewer_lines_read_too_fast():
+    # The judge names each line read too fast by where it starts and ends in the whole text. A
+    # sentence keeps the grammar's lines unless lines that end where they end or at a phrase
+    # boundary leave fewer read too fast; it then takes the cheapest of those.
+    grammar = english_phrases(HEAD)
+    assert grammar[1:] == [
+        "Whether the result goes into the internal report is the head ",
+        "of research's own decision.",
+    ]
+    fast = {"of research's own decision.", "Whether the result goes "}
+    assert english_grammar.phrases(HEAD, LIMIT, "en", judge=lambda a, b: HEAD[a:b] in fast) == [
+        "It holds. ",
+        "Whether the result goes into the internal report ",
+        "is the head of research's own decision.",
+    ]
+    # A judge that finds no line too fast keeps the grammar's lines, as no judge does.
+    assert english_grammar.phrases(HEAD, LIMIT, "en", judge=lambda a, b: False) == grammar
+
+
+def test_a_judge_never_takes_a_break_inside_a_phrase():
+    # Only a break before the adjunct "more than once", which the grammar reads as inside a
+    # phrase, would leave no line read too fast; the grammar's lines stay.
+    kept = {"The inference is that the vendor can correct a value ", "more than once."}
+    judged = english_grammar.phrases(
+        INFERENCE, LIMIT, "en", judge=lambda a, b: INFERENCE[a:b] not in kept
+    )
+    assert (
+        judged
+        == english_phrases(INFERENCE)
+        == [
+            "The inference is that the vendor ",
+            "can correct a value more than once.",
+        ]
+    )

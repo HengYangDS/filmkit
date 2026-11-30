@@ -5,8 +5,10 @@ from itertools import accumulate, pairwise
 from pathlib import Path
 
 import pytest
+from fit_bench import PERFORMANCE
 
 import filmkit.captions as captions
+import filmkit.captions.phrasing as captions_phrasing
 import filmkit.captions.timing as captions_timing
 import filmkit.narration.spoken_units as spoken_units
 
@@ -480,3 +482,138 @@ def test_a_test_language_is_timed_as_its_source(code, source):
     if source == "zh":
         with pytest.raises(captions.CaptionError, match=f"declared for {code}, whose language"):
             captions_timing.timed_caption_cues(held, code)
+
+
+ENGLISH = {"tail_seconds": 0.25, "short_cue_lead_seconds": 0.1, "hold_mode": "full-interval"}
+
+
+def spoken(text: str, times: list[tuple], end: float, **changes) -> dict:
+    """An English segment of `text`, each of its words at the next (start, end) of `times`."""
+    words = [
+        {"text": w, "start": s, "end": e} for w, (s, e) in zip(text.split(), times, strict=True)
+    ]
+    return {
+        **segment(text=text, utterance_groups=[text], voice_start=0.0, words=words),
+        "voice_end": times[-1][1],
+        "end": end,
+        **changes,
+    }
+
+
+def shown(*segments, **declared) -> list[str]:
+    """The text of each cue of English `segments` on one timeline, with its `declared` fields."""
+    cues = captions_timing.timed_caption_cues(
+        {"caption_timing": ENGLISH, "segments": list(segments), **declared}, "en"
+    )
+    return [cue["text"] for cue in cues]
+
+
+# The grammar's lines are "… is the head " and "of research's own decision.".
+HEAD = "Whether the result goes into the internal report is the head of research's own decision."
+# The first four words quick, the next four slower, then three at 0.3 s and four at 0.2 s.
+HEAD_TIMES = [(0.2 * n, 0.2 * n + 0.18) for n in range(4)]
+HEAD_TIMES += [(0.8 + 0.4 * n, 1.15 + 0.4 * n) for n in range(4)]
+HEAD_TIMES += [(2.4 + 0.3 * n, 2.65 + 0.3 * n) for n in range(3)]
+HEAD_TIMES += [(3.3 + 0.2 * n, 3.45 + 0.2 * n) for n in range(4)]
+REBROKEN = [
+    "Whether the result goes into the internal report ",
+    "is the head of research’s own decision.",
+]
+
+
+def test_a_line_read_too_fast_is_broken_again_at_a_phrase_boundary():
+    # "of research's own decision." shows for 0.9 s, under its 1.08 s; broken before "is the
+    # head", the lines show 2.4 s and 1.8 s, over their 1.92 s and 1.56 s, where a break before
+    # "into" would leave "Whether the result goes " 0.8 s, under its second.
+    assert shown(spoken(HEAD, HEAD_TIMES, 4.2)) == REBROKEN
+    # Shown 1.3 s, its 1.08 s, the grammar's lines stay, though the break before "is the head"
+    # would read in time too.
+    assert shown(spoken(HEAD, HEAD_TIMES, 4.6)) == [
+        "Whether the result goes into the internal report is the head ",
+        "of research’s own decision.",
+    ]
+
+
+SERVICE = "Every vendor contract states the quality of service that operations must hold each day."
+SERVICE_TIMES = [(0.3 * n, 0.3 * n + 0.25) for n in range(6)]
+SERVICE_TIMES += [(1.8, 2.1), (2.1, 2.5), (2.5, 2.65), (2.67, 3.0), (3.02, 3.15)]
+SERVICE_TIMES += [(3.17, 3.35), (3.37, 3.5), (3.52, 3.7)]
+
+
+def test_a_declared_term_outweighs_the_rate(monkeypatch):
+    # "that operations must hold each day." shows 1.3 s, under its 1.4 s; only a break before
+    # "of service", inside the term, would read in time, so the term stays whole and the line
+    # is recorded at its rate.
+    monkeypatch.setattr(captions_phrasing, "caption_terms", lambda _code: ("quality of service",))
+    timeline = {"caption_timing": ENGLISH, "segments": [spoken(SERVICE, SERVICE_TIMES, 3.8)]}
+    cues = captions_timing.timed_caption_cues(timeline, "en")
+    assert [cue["text"] for cue in cues] == [
+        "Every vendor contract states the quality of service ",
+        "that operations must hold each day.",
+    ]
+    fast = captions_timing.captions_above_rate(cues, 25)
+    assert [(cue["text"], cue["characters_per_second"]) for cue in fast] == [
+        ("that operations must hold each day.", 26.9)
+    ]
+
+
+INFERENCE_08 = "The inference is that the vendor can correct a value more than once."
+INFERENCE_TIMES = [(0.0, 0.15), (0.17, 0.55), (0.6, 0.75), (0.8, 1.0), (1.05, 1.15), (1.2, 1.65)]
+INFERENCE_TIMES += [(1.75, 1.82), (1.84, 1.95), (1.96, 1.99), (2.0, 2.1)]
+INFERENCE_TIMES += [(2.13, 2.4), (2.42, 2.6), (2.62, 3.0)]
+
+
+def test_no_break_inside_a_phrase_is_taken_for_the_rate():
+    # "can correct a value more than once." shows 1.38 s, under its 1.4 s. Only a break before
+    # the adjunct "more than once", inside a phrase as the grammar reads it, shows both lines in
+    # time; at the phrase boundary before "is", "The inference " would show 0.6 s.
+    assert shown(spoken(INFERENCE_08, INFERENCE_TIMES, 3.13)) == [
+        "The inference is that the vendor ",
+        "can correct a value more than once.",
+    ]
+
+
+def test_a_thoughts_last_line_is_measured_to_the_least_quiet_after_it():
+    # The thought's last line reads in time up to the next thought's first word, 4.6 s, but not
+    # to the end of the least quiet after it, its last word's end and 0.07 s, the thought range's
+    # 0.3 s less two join margins and the lead, since "Next one. " ends a sentence.
+    after = [(4.6, 4.8), (4.82, 5.1), (5.3, 5.5), (5.52, 5.7), (5.72, 6.0), (6.02, 6.3)]
+    after += [(6.32, 6.7)]
+    both = spoken(
+        HEAD + " Next one. Then more words follow here.",
+        [*HEAD_TIMES[:11], *[(3.3 + 0.175 * n, 3.45 + 0.175 * n) for n in range(4)], *after],
+        7.2,
+        utterance_groups=[HEAD + " ", "Next one. Then more words follow here."],
+    )
+    assert shown(both, voice_performance=PERFORMANCE)[:2] == [REBROKEN[0], REBROKEN[1] + " "]
+    # Measured as any line, to the next word, it stays.
+    assert shown(both)[1] == "of research’s own decision. "
+
+
+def test_a_language_without_a_rate_keeps_its_phrasing():
+    # Chinese declares no reading rate: its lines are its phrasing's, whatever their times.
+    tail, chinese = {"tail_seconds": 0.25}, segment()
+    timeline = {"caption_timing": tail, "segments": [chinese], "voice_performance": PERFORMANCE}
+    cues = captions_timing.timed_caption_cues(timeline, "zh")
+    assert [cue["text"] for cue in cues] == captions_phrasing.segment_caption_phrases(chinese, "zh")
+
+
+GUIDELINES = [
+    "Reading the guidelines, ",
+    "or watching this film, proves no adoption; ",
+    "it shows where to look.",
+]
+
+
+def test_authored_lines_stay_at_timing():
+    # "Reading the guidelines, " shows 0.8 s, under its second; the segment's own lines stay.
+    times = [(0.0, 0.2), (0.22, 0.3), (0.32, 0.75), (0.8, 1.0), (1.02, 1.4), (1.42, 1.6)]
+    times += [(1.62, 2.0), (2.02, 2.4), (2.42, 2.6), (2.62, 3.2), (3.5, 3.6), (3.62, 3.9)]
+    times += [(3.92, 4.1), (4.12, 4.3), (4.32, 4.8)]
+    authored = spoken("".join(GUIDELINES), times, 5.2, caption_phrases=GUIDELINES)
+    assert shown(authored) == GUIDELINES
+    # Unauthored, the rate breaks the sentence again after the second comma.
+    assert shown({**authored, "caption_phrases": None})[:2] == [
+        "Reading the guidelines, or watching this film, ",
+        "proves no adoption; ",
+    ]

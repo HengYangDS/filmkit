@@ -20,25 +20,36 @@ TIMING = FIXTURE["caption_timing"]
 # 0.6 s, which its one question join's 0.585 s of quiet holds, and gaps after its segments no
 # longer than they were laid out: segment 09 ends 0.48 s past its voice, 0.4 of a 1.2 s
 # paragraph gap, and segment 25 1.08 s, 0.4 of a 2.7 s chapter gap.
-POLICY = soundtrack_policy.designed_pause_policy(
-    {
-        "assembly_mode": "native-speech-designed-pauses",
-        "designed_pauses": {
-            "thought": 0.45,
-            "question": 0.6,
-            "opening": 3.0,
-            "paragraph": 1.6,
-            "chapter": 2.6,
-            "closing": 2.6,
-        },
-        "designed_pause_limits": {"opening": 9.0, "paragraph": 5.5, "chapter": 9.0},
-        "designed_pause_weights": {"opening": 2.0, "paragraph": 1.0, "chapter": 2.5},
-        "tail_guard_seconds": 0.3,
-        "thought_pause_range": [0.36, 0.6],
-        "paragraph_pause_range": [0.9, 2.0],
-    }
-)
+PERFORMANCE = {
+    "assembly_mode": "native-speech-designed-pauses",
+    "designed_pauses": {
+        "thought": 0.45,
+        "question": 0.6,
+        "opening": 3.0,
+        "paragraph": 1.6,
+        "chapter": 2.6,
+        "closing": 2.6,
+    },
+    "designed_pause_limits": {"opening": 9.0, "paragraph": 5.5, "chapter": 9.0},
+    "designed_pause_weights": {"opening": 2.0, "paragraph": 1.0, "chapter": 2.5},
+    "tail_guard_seconds": 0.3,
+    "thought_pause_range": [0.36, 0.6],
+    "paragraph_pause_range": [0.9, 2.0],
+}
+POLICY = soundtrack_policy.designed_pause_policy(PERFORMANCE)
 AFTER = {"09": "paragraph", "25": "chapter"}
+# After segment 25, a chapter's first segment, which the edition holds so that 25's gap is a
+# chapter's.
+CHAPTER = {
+    "id": "26",
+    "text": "Next.",
+    "utterance_groups": ["Next."],
+    "words": [{"text": "Next.", "start": 1240.0, "end": 1240.4}],
+    "voice_start": 1240.0,
+    "voice_end": 1240.5,
+    "end": 1241.0,
+    "gap_kind": "chapter",
+}
 
 
 def fixture_segments() -> list[dict]:
@@ -46,6 +57,14 @@ def fixture_segments() -> list[dict]:
         {**segment, "words": [{"text": t, "start": a, "end": b} for t, a, b in segment["words"]]}
         for segment in FIXTURE["segments"]
     ]
+
+
+def edition_of(segments: list[dict]) -> list[dict]:
+    """The cues of `segments` as the edition times them under the pause contract, segment 25
+    followed by a chapter, as the line's bound reads it."""
+    laid = [{**segment, "gap_kind": "paragraph"} for segment in segments]
+    timeline = {"caption_timing": TIMING, "voice_performance": PERFORMANCE}
+    return captions_timing.timed_caption_cues({**timeline, "segments": [*laid, CHAPTER]}, "en")
 
 
 def by_thought(segment: dict, cues: list[dict]) -> dict[str, list[dict]]:
@@ -62,26 +81,22 @@ def by_thought(segment: dict, cues: list[dict]) -> dict[str, list[dict]]:
     return found
 
 
-def alone(segment: dict) -> dict[str, list[dict]]:
+def alone(segment: dict, following: str) -> dict[str, list[dict]]:
     """Each thought's cues as the line times them: on the thought alone, its words as the fixture
-    laid them out, its last cue held by `least_quiet_after`."""
+    laid them out, its last cue held by the least quiet the edition's timing measures after it,
+    `following` the gap after the segment."""
     items = [
         {"text": w["text"], "start_time": w["start"], "end_time": w["end"]}
         for w in segment["words"]
     ]
     groups, found = segment["utterance_groups"], {}
+    holds = captions_timing.thought_holds(
+        segment, policy=POLICY, following=following, timing=TIMING, code="en"
+    )
     for index, span in enumerate(thought_spans(segment["text"], items, groups), 1):
         words = segment["words"][span.first : span.last + 1]
-        if index < len(groups):
-            leads = captions_timing.leads_after(segment, index, "en")
-            lead = TIMING["short_cue_lead_seconds"] if leads else 0.0
-            hold = soundtrack_pauses.least_quiet_after(POLICY, groups[index - 1], None, lead=lead)
-        else:
-            left = segment["voice_end"] - words[-1]["end"]
-            following = AFTER[segment["id"]]
-            hold = soundtrack_pauses.least_quiet_after(POLICY, groups[-1], following, left=left)
         found[f"{segment['id']}.{index}"] = captions_timing.thought_cues(
-            segment, index, words, hold=hold, timing=TIMING, code="en"
+            segment, index, words, hold=holds[index - 1], timing=TIMING, code="en"
         )
     return found
 
@@ -94,16 +109,14 @@ def test_every_thought_whose_cue_the_fixtures_timing_finds_fast_is_refused_by_th
     # second it finds some, and its joins and holds read that rate too.
     monkeypatch.setattr(captions_timing, "reading_rate", lambda _code: rate)
     segments = fixture_segments()
-    edition = captions_timing.timed_caption_cues(
-        {"caption_timing": TIMING, "segments": segments}, "en"
-    )
+    edition = edition_of(segments)
     fast_at_the_gate, refused = set(), set()
     for segment in segments:
         gate = by_thought(segment, edition)
         fast_at_the_gate |= {
             name for name, cues in gate.items() if captions_timing.fast_cues(cues, "en", ())
         }
-        line = alone(segment)
+        line = alone(segment, AFTER[segment["id"]])
         refused |= {
             name for name, cues in line.items() if captions_timing.fast_cues(cues, "en", ())
         }
@@ -308,3 +321,87 @@ def test_the_least_quiet_after_a_thought_is_what_the_pause_contract_gives_at_the
     assert least(POLICY, "Last.", "paragraph", left=0.20) == pytest.approx(0.56)
     assert least(POLICY, "Last.", "chapter", left=0.40) == pytest.approx(0.30 + 0.4 * 2.6)
     assert least(POLICY, "Last.", "closing", left=0.40) == pytest.approx(2.9)
+
+
+# The grammar's lines of the first thought are "… is the head " and "of research's own decision.".
+HEAD = "Whether the result goes into the internal report is the head of research's own decision. "
+HEAD_WORDS = [(w, 0.2 * n, 0.2 * n + 0.18) for n, w in enumerate(HEAD.split()[:4])]
+HEAD_WORDS += [(w, 0.8 + 0.4 * n, 1.15 + 0.4 * n) for n, w in enumerate(HEAD.split()[4:8])]
+HEAD_WORDS += [(w, 2.4 + 0.3 * n, 2.65 + 0.3 * n) for n, w in enumerate(HEAD.split()[8:11])]
+HEAD_WORDS += [(w, 3.3 + 0.175 * n, 3.45 + 0.175 * n) for n, w in enumerate(HEAD.split()[11:])]
+NEXT = "Next one. Then more words follow here."
+NEXT_WORDS = [("Next", 4.6, 4.8), ("one.", 4.82, 5.1), ("Then", 5.3, 5.5), ("more", 5.52, 5.7)]
+NEXT_WORDS += [("words", 5.72, 6.0), ("follow", 6.02, 6.3), ("here.", 6.32, 6.7)]
+
+
+def unauthored(groups: list[str], words: list[tuple], end: float) -> dict:
+    """One segment of `groups`, its thoughts, that authors no caption lines."""
+    return {
+        "id": "01",
+        "text": "".join(groups),
+        "utterance_groups": groups,
+        "words": [{"text": t, "start": s, "end": e} for t, s, e in words],
+        "voice_start": 0.0,
+        "voice_end": words[-1][2],
+        "end": end,
+    }
+
+
+def test_a_thought_that_authors_no_lines_shows_the_lines_its_edition_chooses():
+    # Its last line, "of research's own decision.", reads in time to the next thought's first
+    # word, 4.6 s, but not to the least quiet after the thought, 0.13 s past its last word, since
+    # the next thought's brief first line ends a sentence and may start early. The edition and
+    # the thought alone both break the sentence again before "is the head".
+    segment = unauthored([HEAD, NEXT], [*HEAD_WORDS, *NEXT_WORDS], 7.2)
+    holds = captions_timing.thought_holds(
+        segment, policy=POLICY, following="paragraph", timing=TIMING, code="en"
+    )
+    assert holds[0] == pytest.approx(0.13)
+    rebroken = [
+        "Whether the result goes into the internal report ",
+        "is the head of research’s own decision. ",
+    ]
+    edition = edition_of([segment])
+    assert [cue["text"] for cue in edition[:2]] == rebroken
+    cues = captions_timing.thought_cues(
+        segment, 1, segment["words"][:15], hold=holds[0], timing=TIMING, code="en"
+    )
+    assert [cue["text"] for cue in cues] == rebroken
+    assert (
+        captions_timing.fast_cues(cues, "en", ())
+        == captions_timing.fast_cues(edition[:2], "en", ())
+        == []
+    )
+
+
+SECOND = "Then, second; the team that owns the source corrects it at the source. "
+SECOND_WORDS = [("Then,", 1.6, 1.9), ("second;", 1.95, 2.4), ("the", 2.7, 2.8)]
+SECOND_WORDS += [("team", 2.82, 3.1), ("that", 3.12, 3.25), ("owns", 3.27, 3.55)]
+SECOND_WORDS += [("the", 3.57, 3.65), ("source", 3.67, 4.1), ("corrects", 4.2, 4.45)]
+SECOND_WORDS += [("it", 4.47, 4.53), ("at", 4.55, 4.61), ("the", 4.63, 4.69)]
+SECOND_WORDS += [("source.", 4.71, 4.9)]
+
+
+def test_a_thoughts_last_cue_is_held_by_the_next_thoughts_first_line_as_the_timing_breaks_it():
+    # The grammar breaks the second thought before "corrects", so its first line ends no line;
+    # "corrects it at the source. " then shows 0.83 s, under its second, and the timing breaks
+    # the sentence after "second;" instead, a first line that ends at a semicolon and may start
+    # early. The first thought's last cue is held by the least quiet that line gives.
+    first = [("One", 0.0, 0.2), ("thing", 0.22, 0.45), ("came", 0.47, 0.7), ("first.", 0.72, 1.1)]
+    last = [("And", 5.5, 5.6), ("so", 5.62, 5.8), ("on.", 5.82, 6.2)]
+    groups = ["One thing came first. ", SECOND, "And so on."]
+    segment = unauthored(groups, [*first, *SECOND_WORDS, *last], 6.8)
+    assert not captions_timing.leads_after(segment, 1, "en")
+    holds = captions_timing.thought_holds(
+        segment, policy=POLICY, following="paragraph", timing=TIMING, code="en"
+    )
+    assert holds[:2] == [pytest.approx(0.13), pytest.approx(0.13)]
+    edition = edition_of([segment])
+    assert [cue["text"] for cue in edition[1:3]] == [
+        "Then, second; ",
+        "the team that owns the source corrects it at the source. ",
+    ]
+    (cue,) = captions_timing.thought_cues(
+        segment, 1, segment["words"][:4], hold=holds[0], timing=TIMING, code="en"
+    )
+    assert (cue["start"], cue["end"]) == (0.0, pytest.approx(1.23))
