@@ -6,8 +6,9 @@ several sentences, and its lines take the cheapest breaks: after a phrase mark o
 clause, phrase or predicate, never after a word that binds to what follows, at a comfortable
 line length, and never inside a declared term where the term fits on a line. Where a judge of each
 line's reading time is given, a sentence keeps those lines unless lines that end where they end or
-at a phrase boundary leave fewer read too fast. A caption sentence says a term where its words,
-read as the lines read them, hold the term's in a row (`said`).
+at a phrase boundary leave fewer read too fast; a line the judge rules out is never taken, and a
+sentence whose own lines hold one keeps them. A caption sentence says a term where its words, read
+as the lines read them, hold the term's in a row (`said`).
 """
 
 from __future__ import annotations
@@ -557,7 +558,7 @@ def _cheapest_lines(
     costs: dict[int, int],
     splits: set[int],
     limit: int,
-    fast: Callable[[int, int], bool] | None = None,
+    fast: Callable[[int, int], bool | None] | None = None,
     ends: set[int] | None = None,
 ) -> tuple[tuple[int, int, float], list[int]]:
     """The cheapest lines of a sentence's tokens, each within the caption limit, by the token
@@ -565,10 +566,10 @@ def _cheapest_lines(
 
     Lines that split fewer declared terms win, the breaks before the tokens in `splits`
     splitting one each; then, where `fast` names each line read too fast by its first token and
-    the token it ends before, fewer such lines; among those, a line costs 16, the cost of its
-    break, 90 more when it holds fewer than three tokens or 16 characters, and the square of its
-    distance from 48 characters over 80. A line ends only before a token of `ends`, where given.
-    A tie keeps the shortest early line.
+    the token it ends before, fewer such lines, and none holds a line it names None; among those,
+    a line costs 16, the cost of its break, 90 more when it holds fewer than three tokens or 16
+    characters, and the square of its distance from 48 characters over 80. A line ends only
+    before a token of `ends`, where given. A tie keeps the shortest early line.
     """
     best: dict[int, tuple[tuple[int, int, float], list[int]]] = {len(tokens): ((0, 0, 0), [])}
     for first in range(len(tokens) - 1, -1, -1):
@@ -580,11 +581,13 @@ def _cheapest_lines(
             if last not in best or (ends is not None and last not in ends):
                 continue
             tail = cue.rstrip()
+            weight = False if fast is None else fast(first, last)
+            if weight is None:
+                continue
             short = 90 if last - first < 3 or len(tail) < 16 else 0
             (split, slow, rest), after = best[last]
             cost = rest + 16 + costs[last] + short + (len(tail) - 48) ** 2 / 80
-            slow += fast is not None and fast(first, last)
-            candidates.append(((split + (last in splits), slow, cost), [last, *after]))
+            candidates.append(((split + (last in splits), slow + weight, cost), [last, *after]))
         if candidates:
             best[first] = min(candidates, key=lambda item: item[0])
     if 0 not in best:
@@ -598,16 +601,18 @@ def phrases(
     limit: int,
     code: str,
     terms: tuple[str, ...] = (),
-    judge: Callable[[int, int], bool] | None = None,
+    judge: Callable[[int, int], bool | None] | None = None,
 ) -> list[str]:
     """Prefer grammatical boundaries over equally sized fragments of a phrase. A line holds at
     most `limit` characters, the caption limit of the language of `code`, and a term of `terms`,
     the ones the edition declares as it writes them, stays on one line where it fits.
 
-    `judge`, where given, names each line read too fast by where it starts and ends in `text`. A
-    sentence then keeps its lines unless lines that split no more terms and end only where those
-    end or at a phrase boundary (`_phrase_ends`) leave fewer read too fast; it takes the cheapest
-    of the lines that leave the fewest.
+    `judge`, where given, names each line read too fast by where it starts and ends in `text`,
+    and with None each line that may not stand at all. A sentence then keeps its lines unless
+    lines that split no more terms, end only where those end or at a phrase boundary
+    (`_phrase_ends`) and hold no line that may not stand leave fewer read too fast; it takes the
+    cheapest of the lines that leave the fewest. A sentence whose own lines hold a line that may
+    not stand keeps them.
     """
     bound, lines, at = caption_term_words(terms), [], 0
     for sentence in sentences(text, limit, code):
@@ -618,13 +623,14 @@ def phrases(
         if judge is not None:
             edges = list(accumulate(map(len, tokens), initial=at))
 
-            def fast(first: int, last: int, edges: list[int] = edges) -> bool:
+            def fast(first: int, last: int, edges: list[int] = edges) -> bool | None:
                 return judge(edges[first], edges[last])
 
-            slow = sum(fast(first, last) for first, last in pairwise([0, *ends]))
-            allowed = _phrase_ends(tokens, words) | set(ends)
-            (_, fewer, _), timed = _cheapest_lines(tokens, costs, splits, limit, fast, allowed)
-            ends = timed if fewer < slow else ends
+            marks = [fast(first, last) for first, last in pairwise([0, *ends])]
+            if None not in marks:
+                allowed = _phrase_ends(tokens, words) | set(ends)
+                (_, fewer, _), timed = _cheapest_lines(tokens, costs, splits, limit, fast, allowed)
+                ends = timed if fewer < sum(marks) else ends
         lines.extend("".join(tokens[first:last]) for first, last in pairwise([0, *ends]))
         at += len(sentence)
     if "".join(lines) != text:

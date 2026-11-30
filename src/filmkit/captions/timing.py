@@ -187,42 +187,47 @@ def _shown(
 
 
 def _timed_lines(
-    display: str,
-    part: tuple[int, int],
+    segment: dict,
+    index: int,
     times: list[tuple[float, float]],
     floor: float,
     close: float,
     timing: CaptionTiming,
     code: str,
 ) -> list[str]:
-    """The lines of a thought whose `part` of a segment's typeset copy `display` holds the units of
-    `times`, as the phrasing chooses them from the whole copy, so that its caption sentences are the
-    segment's, each line of the thought weighed by its reading time: a line shown (`_shown`) from
-    its first word, never before `floor`, to the next line's first word, or the thought's last line
-    to `close`, for less than its reading time at the language's rate, a second at least
-    (`reading_time`), reads too fast. A line wholly outside the thought is another thought's to
-    weigh; a line across the thought's edge reads too fast, since no cue crosses a thought."""
-    (start, end), rate = part, reading_rate(code)
+    """The lines of thought `index` (from 0) of a segment, whose units `times` holds, as the
+    phrasing chooses them from the segment's whole typeset copy, so that its caption sentences are
+    the segment's, each line of the thought weighed by its reading time: a line shown (`_shown`)
+    from its first word, never before `floor`, to the next line's first word, or the thought's
+    last line to `close`, for less than its reading time at the language's rate, a second at
+    least (`reading_time`), reads too fast. A line belongs to the thought its units begin in. A
+    line wholly outside the thought is another thought's to weigh, and a line across the
+    thought's edge is never taken, since no cue crosses a thought; where the phrasing's own line
+    crosses it, its sentence keeps that line and the segment is refused (`_across`)."""
+    display, rate = typeset(segment["text"], code), reading_rate(code)
+    ends = thought_ends(segment["text"], segment["utterance_groups"])
+    before, count = (ends[index - 1] if index else 0), len(times)
+    # The thought's units spoken before each character of the copy, below 0 before the thought.
+    spoken = list(accumulate((len(units(char)) for char in display), initial=-before))
 
-    def too_fast(first: int, last: int) -> bool:
-        if last <= start or first >= end:
+    def too_fast(first: int, last: int) -> bool | None:
+        at, after = spoken[first], spoken[last]
+        if after <= 0 or at >= count:
             return False
-        if first < start or last > end:
-            return True
-        at, after = len(units(display[start:first])), len(units(display[start:last]))
-        bound = close if last == end else times[after][0]
+        if at < 0 or after > count:
+            return None
+        bound = close if after == count else times[after][0]
         begin, until = _shown(
             times, at, after - at, bound, floor, timing.tail, timing.full_interval
         )
         cue = {"text": display[first:last]}
         return until - begin < reading_time(cue, BRIEF_CUE_SECONDS, rate) - 1e-9
 
-    lines, at, found = segment_caption_phrases({"text": display}, code, too_fast), 0, []
-    for line in lines:
-        if start <= at < end:
-            found.append(line)
-        at += len(line)
-    return found
+    lines = segment_caption_phrases({"text": display}, code, too_fast)
+    edges = [spoken[at] for at in accumulate(map(len, lines), initial=0)]
+    if any(at < edge < after for at, after in pairwise(edges) for edge in (0, count)):
+        raise _across(segment)
+    return [line for line, at in zip(lines, edges[:-1], strict=True) if 0 <= at < count]
 
 
 def _thought_edges(groups: list[str]) -> list[int]:
@@ -233,6 +238,11 @@ def _thought_edges(groups: list[str]) -> list[int]:
         at + len(group) - len(group.lstrip()) for at, group in zip(offsets, groups, strict=True)
     ]
     return [*starts, len("".join(groups))]
+
+
+def _across(segment: dict) -> CaptionError:
+    """The timing's refusal of a segment that has a caption line across a thought's edge."""
+    return CaptionError(f"Caption crosses a thought-group boundary: {segment['id']}")
 
 
 def _given(segment: dict, code: str) -> bool:
@@ -258,7 +268,8 @@ def _thoughts(
     phrasing's of the segment's typeset copy, each line of the thought weighed by its reading
     time (`_timed_lines`), its last line shown to the end of that quiet, or where it is not given,
     to the next word or the segment's end as any line: only then is the segment's end read, which
-    a segment laid out without a timeline, as `thought_holds` reads it, does not hold.
+    a segment laid out without a timeline, as `thought_holds` reads it, does not hold. Either way
+    a line across a thought's edge refuses the segment (`_across`), so every thought has its own.
     """
     groups, display = segment["utterance_groups"], typeset(segment["text"], code)
     ends, edges = thought_ends(segment["text"], groups), _thought_edges(groups)
@@ -284,8 +295,7 @@ def _thoughts(
                 after = times[ends[index]][0] if ends[index] < len(times) else segment["end"]
                 close = min(after, segment["end"])
             own = times[ends[index - 1] if index else 0 : ends[index]]
-            part, floor = (edges[index], edges[index + 1]), segment["voice_start"]
-            lines = _timed_lines(display, part, own, floor, close, timing, code)
+            lines = _timed_lines(segment, index, own, segment["voice_start"], close, timing, code)
         found.insert(0, (lines, hold))
     return found
 
@@ -366,8 +376,7 @@ def _segment_cues(
             msg = "Caption differs from its exact aligned word range"
             raise CaptionError(msg)
         if any(position < end < position + length for end in ends):
-            msg = f"Caption crosses a thought-group boundary: {segment['id']}"
-            raise CaptionError(msg)
+            raise _across(segment)
         next_word_start = (
             times[position + length][0] if position + length < len(times) else segment["end"]
         )
@@ -470,14 +479,18 @@ def _quiet(timeline: dict, code: str) -> list[tuple[dict, str] | None]:
 
 def _thought_lines(segment: dict, code: str) -> list[tuple[int, list[str]]]:
     """Each thought's caption lines (`segment_caption_phrases`), with where its first line begins
-    in the segment's text; a line belongs to the thought its units begin in."""
+    in the segment's text; a line belongs to the thought its units begin in, and a line across a
+    thought's edge refuses the segment (`_across`)."""
     ends = thought_ends(segment["text"], segment["utterance_groups"])
     found, position, offset = [(0, [])], 0, 0
     for phrase in segment_caption_phrases(segment, code):
+        after = position + len(units(phrase))
+        if any(position < end < after for end in ends):
+            raise _across(segment)
         if position >= ends[len(found) - 1]:
             found.append((offset, []))
         found[-1][1].append(phrase)
-        position, offset = position + len(units(phrase)), offset + len(phrase)
+        position, offset = after, offset + len(phrase)
     return found
 
 
@@ -509,8 +522,9 @@ def thought_cues(
     bound, as the edition's timing chooses them by the same bound (`thought_holds`). Its last cue,
     which ends at that bound, may be brief there where it is not in the edition and start early:
     it is counted instead from its first word, found by the cue's own place in the thought, and
-    the cue before it keeps the end that the early start gave it. Raises `CaptionError`, or
-    `AlignmentError` for words that are not the thought's, where the timing cannot place them.
+    the cue before it keeps the end that the early start gave it. Raises `CaptionError` where a
+    line crosses a thought's edge (`_across`) or the timing cannot place the words, or
+    `AlignmentError` for words that are not the thought's.
 
     The lines are the segment's, which its phrasing holds to the segment's caption sentences, and
     are not held to the thought's own: on the thought alone a quotation that an earlier thought
@@ -531,7 +545,7 @@ def thought_cues(
         start, end = _thought_edges(segment["utterance_groups"])[index - 1 : index + 1]
         _, times = aligned_lookup(display[start:end], _items(words))
         timed = _caption_timing({"caption_timing": timing}, code)
-        phrases = _timed_lines(display, (start, end), times, floor, close, timed, code)
+        phrases = _timed_lines(segment, index - 1, times, floor, close, timed, code)
     text = display[start:end]
     alone = {
         "id": segment["id"],

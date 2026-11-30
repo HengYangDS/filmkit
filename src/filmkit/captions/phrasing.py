@@ -140,11 +140,11 @@ def require_said_terms(scripts: dict[str, dict]) -> None:
 
 
 def segment_caption_phrases(
-    segment: dict, code: str, judge: Callable[[int, int], bool] | None = None
+    segment: dict, code: str, judge: Callable[[int, int], bool | None] | None = None
 ) -> list[str]:
     """Keep authored cue boundaries and preserve the complete spoken copy of an edition; else
     phrase its text, weighing `judge`, which names each line read too fast by where it starts and
-    ends in the text, where given."""
+    ends in the text, and with None each line that may not stand, where given."""
     captions = languages.language(code).captions
     phrase, limit = _phrasing(code).phrases, captions.limit
     text, timed = segment["text"], {"judge": judge} if judge else {}
