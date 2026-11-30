@@ -108,6 +108,21 @@ def test_a_segment_that_states_no_text_is_timed_as_an_empty_text():
     assert second["voice_start"] == second["voice_end"] == first["end"] + 1.0
 
 
+def test_the_timeline_draws_the_words_the_concepts_read_of_a_segment_whose_thoughts_do_not_read():
+    # Its thoughts do not join to its text, which both read as one thought.
+    unread = {
+        "id": "02",
+        "chapter": "one",
+        "text": "依据有先后。再补一句。",
+        "utterance_groups": ["依据有先后。", "另说一句。"],
+    }
+    derived = anchors.derived_timeline(script(segment("01", "依据有先后。"), unread), "zh")
+    words = derived["segments"][1]["words"]
+    read = "".join(text for _, text in concepts.thoughts(unread))
+    assert "".join(units(word["text"]) for word in words) == units(read)
+    assert {round(b["start"] - a["end"], 3) for a, b in pairwise(words)} == {0.0}
+
+
 @pytest.mark.parametrize(
     ("written", "named"),
     [

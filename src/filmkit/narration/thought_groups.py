@@ -121,6 +121,18 @@ def authored_groups(section: dict) -> list[str]:
     return groups
 
 
+def segment_words(section: dict) -> list[str]:
+    """A segment's words: its thoughts, two or more, where `authored_groups` reads them; else its
+    text as one where it states a text; else none. The check's judgment of its words and the
+    timeline the picture is drawn over before narration read them here alike
+    (`filmkit.concepts.thoughts`, `filmkit.narration.anchors.derived_timeline`)."""
+    try:
+        return authored_groups(section)
+    except ThoughtsError:
+        text = section.get("text")
+        return [text] if isinstance(text, str) else []
+
+
 def _worded(thought: object) -> bool:
     """Whether a thought is a text with words: more than white space."""
     return isinstance(thought, str) and bool(thought.strip())

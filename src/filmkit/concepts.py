@@ -54,7 +54,7 @@ import filmkit.repository as repository
 import filmkit.sources as sources
 from filmkit.declared import Declared
 from filmkit.film import FILM
-from filmkit.narration.thought_groups import ThoughtsError, authored_groups
+from filmkit.narration.thought_groups import segment_words
 from filmkit.production import CODES, Edition
 
 # The folder of picture sources, and the files below it that hold words a viewer may see.
@@ -339,14 +339,12 @@ def edition_places(code: str, script: dict) -> list[Place]:
 
 
 def thoughts(segment: dict) -> list[tuple[str, str]]:
-    """A segment's words, each with the name of its place: its thoughts, `<id>.<n>`, where
-    `authored_groups` reads them; else its text as one, `<id>`, where it states one; else none."""
-    try:
-        groups = authored_groups(segment)
-    except ThoughtsError:
-        text = segment.get("text")
-        return [(segment["id"], text)] if isinstance(text, str) else []
-    return [(f"{segment['id']}.{number}", thought) for number, thought in enumerate(groups, 1)]
+    """A segment's words (`segment_words`), each with the name of its place: each thought's,
+    `<id>.<n>`, where its thoughts read, which are two or more; else the segment's, `<id>`."""
+    words = segment_words(segment)
+    if len(words) < 2:
+        return [(segment["id"], text) for text in words]
+    return [(f"{segment['id']}.{number}", thought) for number, thought in enumerate(words, 1)]
 
 
 def standing(name: str, names: Collection[str]) -> str:
