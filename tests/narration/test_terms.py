@@ -4,8 +4,10 @@ import numpy as np
 import pytest
 
 import filmkit.narration.flow as flow
+import filmkit.narration.readings as readings
 import filmkit.narration.terms as terms
-from filmkit.film import NarrationTerm
+from filmkit.film import Narration, NarrationTerm
+from filmkit.narration.readings import Thought
 
 # Two vowels by their four formants and bandwidths in Hz: /iː/ as in "ether" and /ɛ/ as in "ever".
 CLOSE = ((280, 70), (2700, 120), (3300, 200), (3900, 250))
@@ -449,14 +451,20 @@ def test_a_takes_own_reference_is_held_to_the_median_of_the_receipts_other_occur
     assert terms.held_to_median(takes[0], [held]) == {**takes[0], "terms_pass": True}
 
 
-def test_a_reference_before_any_narration_is_held_to_the_text_alone():
-    # The readings check runs before any narration: the edition says ETHOS and declares the
-    # second ETHOS of 03.7 its reference, with no take and no record of its hearing.
+def test_a_reference_before_any_narration_is_held_to_the_text_alone(monkeypatch):
+    # The readings check runs before any narration: the film declares the second ETHOS of 03.7
+    # its English reference and records no hearing, and the edition says ETHOS with no take.
     ethos = NarrationTerm(
         term="ETHOS",
         spoken="Eethos",
         ipa="ˈiːθɒs",
         reference={"en": {"thought": "03.7", "index": 1}},
     )
-    said = [("03.6", "ETHOS keeps the record."), ("03.7", "ETHOS reads what ETHOS wrote.")]
-    assert terms.declaration_failures((ethos,), said, "en") == []
+    declared = readings.FILM.model_copy(update={"narration": Narration(terms=(ethos,))})
+    monkeypatch.setattr(readings, "FILM", declared)
+    said = [
+        Thought("03.6", "Eethos keeps the record."),
+        Thought("03.7", "Eethos reads, Eethos writes."),
+    ]
+    contract = {"normalization": [{"display": "ETHOS", "spoken": "Eethos", "kind": "name"}]}
+    assert readings.term_failures("en", said, contract) == []
