@@ -61,7 +61,7 @@ does:
   (`filmkit.delivery.verification`), and `--release` compares the build with the release's
   assets in the folder it names, the release folder where it names none
   (`filmkit.delivery.reproduction`). With `--release`, `--clean-clone` first refuses a checkout
-  that is no clean clone of a tag built in place (`filmkit.delivery.clean_clone`), and `--report`
+  that is not a clean clone of a tag built in place (`filmkit.delivery.clean_clone`), and `--report`
   writes the comparison's whole report to the file it names, the one file the verb writes.
 - `review` prepares, records or sets aside a review round (`filmkit.review.round`).
 - `deliver` asks the records, then each edition's films and recorded review, before it fills the
@@ -194,13 +194,13 @@ def arguments() -> argparse.ArgumentParser:
         "--clean-clone",
         action="store_true",
         help="before the records, refuse unless the film's checkout is a clean clone of a tag "
-        "built in place; asked only with --release",
+        "built in place; needs --release",
     )
     verifying.add_argument(
         "--report",
         metavar="FILE",
-        help="write the comparison's whole report to FILE as JSON before its verdict; asked only "
-        "with --release",
+        help="write the comparison's whole report to FILE as JSON before its verdict; needs "
+        "--release",
     )
     reviewing = verbs.add_parser("review", help="prepare, record or set aside a review round")
     reviewing.add_argument("command", choices=REVIEW_COMMANDS)
@@ -292,7 +292,7 @@ def verified(
 
     for option, asked in (("--clean-clone", clean_clone), ("--report", report is not None)):
         if asked and release is None:
-            sys.exit(f"filmkit verify: {option} is asked only with --release")
+            sys.exit(f"filmkit verify: {option} needs --release")
     folder = checkout = written = None
     if release is not None:
         import filmkit.delivery.reproduction as reproduction

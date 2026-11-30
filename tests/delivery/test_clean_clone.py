@@ -30,6 +30,8 @@ pytestmark = pytest.mark.ffmpeg
 TAG = "v1.0.0"
 # The untracked path that the host's Git files hide in two of the cases.
 NOTES = "notes.txt"
+# How a refusal of HEAD's reflog opens: the cause and the remedy.
+AGAIN = "The checkout is not a fresh clone of the tag; clone the tag again: "
 
 
 @pytest.fixture
@@ -202,9 +204,8 @@ def test_a_worktree_is_refused_in_one_line(made, table_of, capsys, tmp_path_fact
     monkeypatch.setattr(repository, "ROOT", folder)
     rebuilt(made, table_of)
     # Git states no subject for a worktree's first entry.
-    refused(
-        "HEAD's reflog holds other than Git's clone entry alone: an entry with no subject", capsys
-    )
+    held = "an entry with no subject, as a worktree's first"
+    refused(f"{AGAIN}HEAD's reflog holds {held}, not Git's clone entry alone", capsys)
 
 
 def test_a_head_moved_and_returned_is_refused_in_one_line(made, cloned, table_of, capsys):
@@ -213,7 +214,7 @@ def test_a_head_moved_and_returned_is_refused_in_one_line(made, cloned, table_of
     git(cloned, "checkout", "-q", "--detach", TAG)
     assert git(cloned, "status", "--porcelain") == ""
     entries = "; ".join(git(cloned, "reflog", "--format=%gs").splitlines())
-    refused(f"HEAD's reflog holds other than Git's clone entry alone: {entries}", capsys)
+    refused(f"{AGAIN}HEAD's reflog holds {entries}, not Git's clone entry alone", capsys)
 
 
 def test_a_commit_no_tag_points_at_is_refused_in_one_line(
@@ -265,7 +266,7 @@ def test_the_stand_in_s_clone_reads_no_git_file_of_the_host(
 
 
 def test_the_clean_clone_check_belongs_to_the_release(capsys):
-    said = "filmkit verify: --clean-clone is asked only with --release"
+    said = "filmkit verify: --clean-clone needs --release"
     with pytest.raises(SystemExit, match=f"^{said}$"):
         cli.main(["verify", "--clean-clone"])
     assert capsys.readouterr().out == ""

@@ -671,7 +671,7 @@ def assets_folder(named: str | None) -> Path:
     command's one line, naming it, where no folder stands there."""
     folder = repository.ROOT / (RELEASE if named is None else named)
     if not folder.is_dir():
-        raise SystemExit(f"No folder of the release's assets stands at {folder}")
+        raise SystemExit(f"No folder of release assets at {folder}")
     return folder
 
 

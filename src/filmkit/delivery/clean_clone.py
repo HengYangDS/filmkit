@@ -42,11 +42,11 @@ QUESTIONS = (
 # How Git's own clone entry in HEAD's reflog opens; the address follows.
 CLONED = "clone: from "
 # A reflog entry that states no subject, as a worktree's first entry.
-UNSTATED = "an entry with no subject"
+UNSTATED = "an entry with no subject, as a worktree's first"
 
 
 class CleanCloneError(ValueError):
-    """The film's checkout is no clean clone of a tag built in place: a line for each condition
+    """The film's checkout is not a clean clone of a tag built in place: a line for each condition
     it fails."""
 
 
@@ -62,7 +62,8 @@ def checkout(root: Path) -> dict:
     cloned = clone_entry(reflog)
     if cloned is None:
         held = "; ".join(entry.partition("\t")[2] or UNSTATED for entry in reflog) or "no entry"
-        found.append(f"HEAD's reflog holds other than Git's clone entry alone: {held}")
+        said = f"HEAD's reflog holds {held}, not Git's clone entry alone"
+        found.append(f"The checkout is not a fresh clone of the tag; clone the tag again: {said}")
     starts = run_starts(root)
     early = sorted(path for path, start in starts.items() if cloned and start < cloned[0])
     if cloned and early:

@@ -162,7 +162,7 @@ def test_the_release_alone_reads_the_release_folder(release, released, tmp_path_
     status, lines = released()
     assert (status, json.loads(lines[1])) == (0, {"verdict": "pass", "release": "1.0.0"})
     kept_outside(release, tmp_path_factory)
-    said = f"No folder of the release's assets stands at {release.folder}"
+    said = f"No folder of release assets at {release.folder}"
     with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
         released()
 
@@ -172,7 +172,7 @@ def test_a_folder_that_does_not_stand_is_refused_naming_it_before_the_records(
 ):
     missing = release.root.parent / "no-such-folder"
     table_of()
-    said = f"No folder of the release's assets stands at {missing}"
+    said = f"No folder of release assets at {missing}"
     with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
         cli.main(["verify", "--release", str(missing)])
     # The records were not read: their verdict's line was never printed.
@@ -240,7 +240,7 @@ def test_records_that_refuse_write_no_report(release, decodes, tmp_path_factory)
 
 
 def test_a_report_asked_without_the_comparison_is_refused(release, capsys):
-    said = "filmkit verify: --report is asked only with --release"
+    said = "filmkit verify: --report needs --release"
     with pytest.raises(SystemExit, match=f"^{said}$"):
         cli.main(["verify", "--report", "report.json"])
     assert capsys.readouterr().out == ""
