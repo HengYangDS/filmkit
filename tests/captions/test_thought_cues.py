@@ -241,6 +241,34 @@ def test_a_quote_that_closes_in_a_later_thought_keeps_the_role_that_its_segment_
     assert captions_timing.fast_cues(cues, "en", ()) == gate
 
 
+OPENED = ['She said: "Go.', ' It ends here, at once and for good. And there."']
+OPENED_WORDS = [("She", 0.00, 0.20), ("said", 0.25, 0.50), ("Go", 0.60, 1.00)]
+# The second thought's ten words, one every 0.09 s from 1.6 s.
+OPENED_WORDS += [
+    (word, 1.6 + 0.09 * n, 1.68 + 0.09 * n) for n, word in enumerate(OPENED[1][:-2].split())
+]
+
+
+def test_a_line_inside_a_quotation_that_an_earlier_thought_opens_is_timed_as_its_segment_reads_it():
+    # The quotation opened in the first thought is still open in the second, whose one line
+    # crosses the end of a sentence inside it: the segment's phrasing keeps that line, since a
+    # short quotation of several sentences stays together. Read alone, the second thought would
+    # find the quotation closed and refuse the line, so that every take of it went unplaced; its
+    # cue is timed as the gate times it, at 30.3 characters per second, and refused for that.
+    hold = soundtrack_pauses.least_quiet_after(POLICY, OPENED[1], "paragraph", left=0.3)
+    segment = segment_of(OPENED, OPENED_WORDS, 1, OPENED_WORDS[-1][2] + hold)
+    edition = captions_timing.timed_caption_cues(
+        {"caption_timing": TIMING, "segments": [segment]}, "en"
+    )
+    gate = captions_timing.fast_cues(edition, "en", ())
+    assert [(cue["text"], cue["characters_per_second"]) for cue in gate] == [
+        ("It ends here, at once and for good. And there.\u201d", 30.3)
+    ]
+    words = segment["words"][3:]
+    cues = captions_timing.thought_cues(segment, 2, words, hold=hold, timing=TIMING, code="en")
+    assert captions_timing.fast_cues(cues, "en", ()) == gate
+
+
 def test_fast_cues_names_each_cue_above_the_rate_that_the_film_does_not_declare_for_its_edition():
     fast = "There is a market-data pipeline"
     cues = [

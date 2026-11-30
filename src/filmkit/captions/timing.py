@@ -21,6 +21,7 @@ import math
 import re
 from dataclasses import dataclass
 from itertools import pairwise
+from typing import TYPE_CHECKING
 
 import filmkit.languages as languages
 import filmkit.languages.quotation as quotation
@@ -34,6 +35,9 @@ from filmkit.narration.spoken_units import (
     thought_ends,
     units,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # How the assembly receipt describes the cues it counts.
 CAPTION_TIMING = (
@@ -136,9 +140,10 @@ def _caption_timing(timeline: dict, code: str) -> CaptionTiming:
 
 
 def _segment_cues(
-    segment: dict, timing: CaptionTiming, code: str
+    segment: dict, lines: list[str], timing: CaptionTiming, code: str
 ) -> tuple[list[dict], list[tuple[float, float]]]:
-    """A segment's cues on its exact aligned words, and the speech span each one may show.
+    """A segment's cues on its exact aligned words, one for each of its caption `lines`, and the
+    speech span each one may show.
 
     A cue starts on its first word, within the voice, and holds the declared tail after its
     last word, but not into the next word or past the segment. Its text is its phrase as the
@@ -155,7 +160,7 @@ def _segment_cues(
     ends = thought_ends(segment["text"], segment["utterance_groups"])
     display = typeset(segment["text"], code)
     cues, spans, position, offset = [], [], 0, 0
-    for phrase in segment_caption_phrases(segment, code):
+    for phrase in lines:
         length = len(units(phrase))
         if stream[position : position + length] != units(phrase):
             msg = "Caption differs from its exact aligned word range"
@@ -223,10 +228,15 @@ def _hold_full_interval(cues: list[dict], segments: list[dict]) -> None:
 
 def timed_caption_cues(timeline: dict, code: str) -> list[dict]:
     """Bind an edition's exact semantic cues to current words without changing the waveform."""
+    return _timed(timeline, code, segment_caption_phrases)
+
+
+def _timed(timeline: dict, code: str, lines: Callable[[dict, str], list[str]]) -> list[dict]:
+    """`timed_caption_cues`, each segment's caption lines as `lines` gives them."""
     timing = _caption_timing(timeline, code)
     cues, spans = [], []
     for segment in timeline["segments"]:
-        segment_cues, segment_spans = _segment_cues(segment, timing, code)
+        segment_cues, segment_spans = _segment_cues(segment, lines(segment, code), timing, code)
         cues.extend(segment_cues)
         spans.extend(segment_spans)
     for cue, following in pairwise(cues):
@@ -282,6 +292,11 @@ def thought_cues(
     instead, and the cue before it keeps the end that the early start gave it. Raises
     `CaptionError`, or `AlignmentError` for words that are not the thought's, where the timing
     cannot place them.
+
+    The lines are the segment's, which its phrasing holds to the segment's caption sentences, and
+    are not held to the thought's own: on the thought alone a quotation that an earlier thought
+    opens reads as closed, so that a line crossing a sentence's end inside it, which the segment
+    keeps, would be refused.
     """
     offset, script_lines = _thought_lines(segment, code)[index - 1]
     display, lines = typeset(segment["text"], code), []
@@ -298,7 +313,7 @@ def thought_cues(
         "voice_start": words[0]["start"],
         "end": words[-1]["end"] + hold,
     }
-    cues = timed_caption_cues({"caption_timing": timing, "segments": [alone]}, code)
+    cues = _timed({"caption_timing": timing, "segments": [alone]}, code, lambda *_: lines)
     first, shown = len(lines), 0
     while shown < len(cues[-1]["text"]):
         first -= 1
