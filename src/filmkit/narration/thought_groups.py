@@ -91,23 +91,39 @@ class RetainedUtteranceError(RuntimeError):
     """A retained recording, its receipt, request file or joins differ from what binds them."""
 
 
+class ThoughtsError(ValueError):
+    """A segment whose thoughts or spoken text do not read, named by its id with every rule it
+    breaks, in one line (design decision 1 of name-a-segment-whose-thoughts-do-not-read)."""
+
+
 def authored_groups(section: dict) -> list[str]:
-    """The section's authored thoughts: two or more, joining to its text, each one complete.
+    """The section's authored thoughts: two or more texts with words, joining to its text, each
+    ending a sentence.
 
     Raises:
-        ValueError: The section holds no such partition.
+        ThoughtsError: the section states no text or holds no such thoughts, named with every
+            rule it breaks.
     """
-    groups = section.get("utterance_groups")
-    if (
-        not isinstance(groups, list)
-        or len(groups) < 2
-        or any(not isinstance(text, str) or not text.strip() for text in groups)
-        or "".join(groups) != section["text"]
-        or any(not THOUGHT_ENDING.search(text.rstrip()) for text in groups)
-    ):
-        msg = "Utterance groups require exact text and complete thought endings"
-        raise ValueError(msg)
+    groups, text = section.get("utterance_groups"), section.get("text")
+    broken = [] if isinstance(text, str) else ["it states no text"]
+    if not isinstance(groups, list) or len(groups) < 2 or not all(_worded(t) for t in groups):
+        broken.append("its utterance_groups are not a list of two or more texts with words")
+    else:
+        if isinstance(text, str) and "".join(groups) != text:
+            broken.append("its utterance_groups do not join to its text")
+        broken += [
+            f"its thought {number} ends no sentence"
+            for number, thought in enumerate(groups, 1)
+            if not THOUGHT_ENDING.search(thought.rstrip())
+        ]
+    if broken:
+        raise ThoughtsError(f"segment {section.get('id')}: {'; '.join(broken)}")
     return groups
+
+
+def _worded(thought: object) -> bool:
+    """Whether a thought is a text with words: more than white space."""
+    return isinstance(thought, str) and bool(thought.strip())
 
 
 def cast_speech(

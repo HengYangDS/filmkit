@@ -30,7 +30,7 @@ import filmkit.languages as languages
 import filmkit.narration.cmudict as cmudict
 import filmkit.repository as repository
 from filmkit.declared import named_fields
-from filmkit.narration.thought_groups import authored_groups
+from filmkit.narration.thought_groups import ThoughtsError, authored_groups
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -373,12 +373,24 @@ def validate_language_reference(narration: dict, cast: dict, code: str) -> str:
 
 
 def native_utterance_plan(section: dict, contract: dict) -> list[dict]:
-    """The section's authored thoughts and their spoken text, before any model or write."""
+    """The section's authored thoughts and their spoken text, before any model or write.
+
+    Raises:
+        ThoughtsError: the section's thoughts do not read (`authored_groups`), or it states no
+            spoken text or one other than its edition's normalization gives its thoughts, named
+            with the one they are given.
+    """
     plans = [
         {"text": text, "spoken_text": pronunciation_text({"text": text}, contract)}
         for text in authored_groups(section)
     ]
-    if "".join(item["spoken_text"] for item in plans) != section["spoken_text"]:
-        msg = "Utterance groups change the declared speech mapping"
-        raise ValueError(msg)
+    derived, spoken = "".join(item["spoken_text"] for item in plans), section.get("spoken_text")
+    if not isinstance(spoken, str):
+        raise ThoughtsError(f"segment {section.get('id')}: it states no spoken_text")
+    if derived != spoken:
+        msg = (
+            f"segment {section.get('id')}: its spoken_text is not “{derived}”, which its "
+            "edition's normalization gives its thoughts"
+        )
+        raise ThoughtsError(msg)
     return plans
