@@ -2,7 +2,7 @@
 
 ### Requirement: The sync audit judges each line and part of a name against its own words
 
-The frame audit SHALL trace each painted text of a name beside its whole. The sync audit SHALL judge each line or part of a name at its own first legible frame against its own words, inside the occurrence its name was judged by, or as a name is matched where the name has none, and `check-picture` SHALL refuse each one out of sync, naming it and its name. A part that begins its name, that holds fewer than two letters or digits, or that is a " · " part already judged SHALL NOT be judged again.
+The frame audit SHALL trace each painted text of a name beside its whole. The sync audit SHALL judge each line or part of a name at its own first legible frame against its own words, inside the exact occurrence its name was judged by, or as a name is matched where it has none, and `check-picture` SHALL refuse each one out of sync, naming it and its name. A part that begins its name or a " · " piece, holds fewer than two letters or digits, or is a " · " piece SHALL NOT be judged again.
 
 #### Scenario: A second line before its words
 
@@ -26,8 +26,22 @@ The frame audit SHALL trace each painted text of a name beside its whole. The sy
 
 #### Scenario: A line that is also a part of its name
 
-- **WHEN** the name "rules · records" paints "records" on a line of its own
-- **THEN** the sync report holds one row of "records"
+- **WHEN** the name "rules · records" paints "rules" from 1.00 s, on its words, and "records" on a line of its own from 3.95 s, its words said at 4.00 s within the clause "rules" opens
+- **THEN** the sync report holds one row of "records", judged in sync at 3.95 s
+
+### Requirement: A line or part of a " · " piece is judged inside that piece's words
+
+The sync audit SHALL take each " · " piece of a name as legible from the first frame of a text that paints some of its letters or digits, and SHALL judge a line or part of a piece inside the exact occurrence that the piece was judged by, at the place of its letters there whose words start nearest the line or part's first legible frame. A name without " · " is its own one piece.
+
+#### Scenario: A line of a piece whose words are said nearer elsewhere
+
+- **WHEN** the name "rules · every record kept" paints "record kept" on a line of its own from 3.00 s, the piece "every record kept" is said from 5.90 s in a clause that opens at 5.50 s, and "record kept" alone at 2.00 s in an earlier clause
+- **THEN** the audit judges the line `before-clause` against its words in the piece, at 6.30 s, and `check-picture` refuses it
+
+#### Scenario: A part whose letters stand twice in its name
+
+- **WHEN** the name "one step then step two" paints "step" from 2.25 s, and its two steps are said at 1.30 s and 2.30 s
+- **THEN** the audit judges the part in sync against 2.30 s
 
 ### Requirement: A film declares the lead of a name over its words
 
@@ -79,7 +93,7 @@ The frame audit SHALL trace each painted text of a name beside its whole. The sy
 
 #### Scenario: A film without a floor
 
-- **WHEN** the film declares no `[picture.lit]`
+- **WHEN** the film declares no `[picture.lit]`, whatever `FILMKIT_LIT` the shell sets
 - **THEN** the mass audit reports no run of a thought's speech, and `check-picture` judges the frame audit's runs alone
 
 ### Requirement: A film declares its lit floor and the thoughts it keeps
