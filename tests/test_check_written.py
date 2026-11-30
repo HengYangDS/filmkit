@@ -4,6 +4,7 @@ engine writes it in (`filmkit.repository.serialized`); one in another form named
 first line that differs, the declaration that keeps ETHOS's formatter from it and the command that
 writes it back (design decision 3 of declare-the-sources-the-engine-writes)."""
 
+import json
 import os
 import shlex
 import subprocess
@@ -41,6 +42,12 @@ RECORD = Release.model_validate(
         "assets": [{"name": "sample.mp4", "bytes": 1, "sha256": "d" * 64}],
     }
 )
+
+
+# A form of the engine's and the ways a text can first differ from it that no other case meets: in
+# its ending alone, at a line past the form's end, and on a line longer than a finding quotes.
+FORM = repository.serialized({"text": "x" * 80})
+ONE_LINE = json.dumps({"text": "x" * 80}) + "\n"
 
 
 def findings(**found) -> dict:
@@ -89,6 +96,20 @@ def test_sources_as_the_engine_wrote_them_leave_nothing_to_name(copied):
     repository.write_text(repository.RELEASE_RECORD, release.serialized(RECORD))
     assert "，" in (copied / Edition("zh").script).read_text(encoding="utf-8")
     assert check.asked(repository.ROOT, write=False)["findings"] == findings()
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        (FORM[:-1], "from its line 3, '}', where the engine writes '}\\n'"),
+        (FORM.replace("\n", "\r\n"), "from its line 1, '{\\r', where the engine writes '{'"),
+        (FORM + "\n", "from its line 4, '', where the engine writes no line"),
+        (ONE_LINE, f"from its line 1, {ONE_LINE[:71] + '…'!r}, where the engine writes '{{'"),
+    ],
+    ids=["no-final-newline", "carriage-returns", "a-line-past-the-end", "a-line-cut"],
+)
+def test_the_first_line_that_differs_is_quoted_as_it_stands(text, said):
+    assert check.first_difference(text, FORM) == said
 
 
 @pytest.mark.parametrize(
