@@ -1,14 +1,16 @@
 /** Exercise the mass audit: the grey it reads a frame on, the lit cells of the scene drawn and their mass centre, the
- * runs of the mass off x 960 and each scene's summary, on stages the renderer would draw. */
+ * runs of the mass off x 960, each scene's summary and the runs of a thought's speech under a declared lit floor, on
+ * stages the renderer would draw. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 
 import { measureMass } from "../../src/filmkit/picture/mass-audit.mjs";
-import { SAMPLE, stage } from "./sample-film.mjs";
+import { SAMPLE, scratchFolder, stage } from "./sample-film.mjs";
 
 const TOOL = fileURLToPath(new URL("../../src/filmkit/picture/mass-audit.mjs", import.meta.url));
 // The module `filmkit.tools.run` imports before every tool, which ends a crash with status 2.
@@ -272,4 +274,57 @@ test("a frame that paints only declared frame strokes is the scene's, and a fill
       'window.__sceneId = "01"; box(200, 400, 600, 600);',
   );
   assert.ok(near(outside.frames[0].centre[0], 400, 4), String(outside.frames[0].centre));
+});
+
+// A declared lit floor of 0.7 % of the content band's 96,000 cells, 672, held for 2 s; a box of 40 x 15 whole cells,
+// 600 lit, under it, and one of 5,000 over it.
+const FLOOR = { least: 0.007, seconds: 2 },
+  THIN = "box(400, 400, 560, 460);",
+  FULL = "box(200, 400, 600, 600);";
+
+/* The mass report of a stage of six seconds that draws THIN from `from` to `to` seconds and FULL otherwise, with the
+ * floor and each thought's span in the stage's seconds, `rules`, in the file FILMKIT_LIT names, or with no file. */
+async function underFloor(from, to, rules) {
+  const folder = await stage("en", {
+    script: composition(`if (t >= ${from} && t < ${to}) ${THIN} else ${FULL}`),
+    record: { duration: 6 },
+  });
+  const named = process.env.FILMKIT_LIT;
+  delete process.env.FILMKIT_LIT;
+  if (rules) {
+    process.env.FILMKIT_LIT = join(await scratchFolder(), "lit.json");
+    await writeFile(process.env.FILMKIT_LIT, JSON.stringify(rules));
+  }
+  try {
+    return await measureMass(folder, "system");
+  } finally {
+    if (named === undefined) delete process.env.FILMKIT_LIT;
+    else process.env.FILMKIT_LIT = named;
+  }
+}
+const SPOKEN = { 28.5: [0.5, 5.5] };
+
+test("speech over a stage under the declared lit floor for 2.75 s is one run of its thought", async () => {
+  // A clause over one word and a line: 600 lit cells from 1 s to 3.75 s of thought 28.5's speech.
+  const report = await underFloor(1, 3.75, { ...FLOOR, thoughts: SPOKEN });
+  assert.deepEqual(report.thin_during_speech, [
+    { thought: "28.5", start: 1, end: 3.75, cells: 600 },
+  ]);
+});
+
+test("a thought under the floor for exactly its 2 s, 8 samples, is a run; a dip of 7 samples, 1.75 s, is none", async () => {
+  const exactly = await underFloor(1, 3, { ...FLOOR, thoughts: SPOKEN });
+  assert.deepEqual(exactly.thin_during_speech, [{ thought: "28.5", start: 1, end: 3, cells: 600 }]);
+  const dip = await underFloor(1, 2.75, { ...FLOOR, thoughts: SPOKEN });
+  assert.deepEqual(dip.thin_during_speech, []);
+});
+
+test("a thought pause ends a run: 1.5 s at one thought's end and 1 s at the next's start are none", async () => {
+  // The stage stays under the floor for 3 s, from 1 s to 4 s; thought 28.4 ends at 2.5 s and 28.5 starts at 3 s.
+  const thoughts = { 28.4: [0.5, 2.5], 28.5: [3, 5.5] };
+  assert.deepEqual((await underFloor(1, 4, { ...FLOOR, thoughts })).thin_during_speech, []);
+});
+
+test("a stage whose film declares no lit floor reports no run of a thought's speech", async () => {
+  assert.deepEqual((await underFloor(1, 3.75, null)).thin_during_speech, []);
 });
