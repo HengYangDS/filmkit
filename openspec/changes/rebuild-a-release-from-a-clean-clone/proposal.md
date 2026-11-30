@@ -24,6 +24,7 @@ None.
 
 - `film-package`: the comparison reads the assets from the folder it is given, refuses any checkout but a clean clone of a tag when asked, reading the checkout as the supply runs Git, and writes its whole report where asked.
 - `run-records`: `filmkit verify` writes no file but the report it is asked for.
+- `pinned-source`: the supply's Git reads none of the host's per-user Git files either, such as those Git finds through `XDG_CONFIG_HOME`.
 
 ## Impact
 
