@@ -6,9 +6,11 @@ marks, while the segment's narration and aligned words stay as the script and th
 them. The declared caption timing gives a cue's tail after its last word, the early start a
 brief cue that ends a line may take, and, for English, the full-interval hold. A brief cue, or
 an English cue read faster than 25 characters per second, then joins its sentence or holds into
-the quiet after it. The assembly receipt lists each English cue still read faster, with its
-rate, and the cues above the rate that the film does not declare are the sound gate's and the
-narration's one rule (`fast_cues`).
+the quiet after it. Last, each pause under half a second between two cues becomes two of the
+film's frames, unless that would put the earlier cue above its language's rate or show it under
+4/5 s, when the two touch (`captions_left_touching`). The assembly receipt lists each English cue
+still read faster, with its rate, and the cues above the rate that the film does not declare are
+the sound gate's and the narration's one rule (`fast_cues`).
 
 `thought_cues` times one thought's cues by the same timing on a timeline of that thought alone,
 which ends where its caller bounds the quiet after it; the narration's judgment holds each take to
@@ -27,6 +29,7 @@ import filmkit.languages as languages
 import filmkit.languages.quotation as quotation
 from filmkit.captions import CaptionError
 from filmkit.captions.phrasing import segment_caption_phrases
+from filmkit.film import FPS
 from filmkit.narration.spoken_units import (
     CLOSING_MARKS,
     LINE_ENDS,
@@ -52,6 +55,12 @@ _LINE_END = re.compile(rf"[{re.escape(LINE_ENDS)}][{re.escape(CLOSING_MARKS)}]*[
 BRIEF_CUE_SECONDS = 1.0
 # A brief cue joins its neighbour only across less quiet than this.
 CUE_JOIN_QUIET_SECONDS = 0.25
+# Between two cues, a pause of half a second or more stays; a shorter one becomes two of the
+# film's frames, and no cue is shown under 4/5 s for it (Netflix's Timed Text Style Guide:
+# Subtitle Timing Guidelines, sections 5 and 3).
+PAUSE_SECONDS = 0.5
+GAP_SECONDS = 2 / FPS
+LEAST_SECONDS = 0.8
 
 
 def reading_rate(code: str) -> int | None:
@@ -246,6 +255,7 @@ def _timed(timeline: dict, code: str, lines: Callable[[dict, str], list[str]]) -
         _hold_full_interval(cues, timeline["segments"])
     limit = languages.language(code).captions.limit
     cues = steady_short_cues(cues, limit, rate=reading_rate(code))
+    _two_frames(cues, reading_rate(code))
     if any(cue["end"] <= cue["start"] for cue in cues):
         msg = "Caption alignment must have a positive readable interval"
         raise CaptionError(msg)
@@ -416,3 +426,38 @@ def steady_short_cues(
                 cue["end"] += min(needed - (cue["end"] - cue["start"]), quiet)
             index += 1
     return result
+
+
+def _touching(cue: dict, following: dict, rate: float | None) -> str | None:
+    """What keeps a cue touching the next where two frames between them would end it sooner: its
+    reading rate (`reading_rate`), where it would then read above `rate`, or the least duration
+    (`least_duration`), where it would then be shown under 4/5 s; None where neither does."""
+    shown = following["start"] - GAP_SECONDS - cue["start"]
+    if shown < reading_time(cue, 0, rate) - 1e-9:
+        return "reading_rate"
+    return "least_duration" if shown < LEAST_SECONDS - 1e-9 else None
+
+
+def _two_frames(cues: list[dict], rate: float | None) -> None:
+    """Make each pause under half a second between consecutive cues two frames, in place: a wider
+    one by ending the earlier cue later, a narrower one, none included, by ending it sooner unless
+    that keeps it touching (`_touching`), when it ends where the next begins. No cue's start moves.
+    """
+    for cue, following in pairwise(cues):
+        gap = following["start"] - cue["end"]
+        if gap >= PAUSE_SECONDS - 1e-9:
+            continue
+        held = gap < GAP_SECONDS - 1e-9 and _touching(cue, following, rate)
+        cue["end"] = following["start"] if held else following["start"] - GAP_SECONDS
+
+
+def captions_left_touching(captions: list[dict], rate: float | None) -> list[dict]:
+    """Each cue that ends where the next begins because two frames would put it above `rate` or
+    show it under 4/5 s, as the sound gate names it (`rated`), with the next cue's shown text and
+    the bound that kept it (`_touching`)."""
+    return [
+        {**rated(cue), "next": shown_text(following).strip(), "bound": bound}
+        for cue, following in pairwise(captions)
+        if abs(following["start"] - cue["end"]) < 1e-9
+        and (bound := _touching(cue, following, rate))
+    ]

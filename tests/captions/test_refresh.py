@@ -216,7 +216,8 @@ def test_a_refresh_over_a_reviewed_build_waits_for_its_set_aside(edition):
 
 
 # An English edition assembled before cues were typeset: each cue's text is the script's, and a
-# cue with a straight mark carries its display copy beside it.
+# cue with a straight mark carries its display copy beside it. Its first cue ends two frames
+# before the next, as the timing ends it.
 ENGLISH_GROUPS = ["It isn't done. ", 'The film\'s record says "Done."']
 ENGLISH_WORDS = (
     ("It", 2.0, 2.2),
@@ -228,7 +229,10 @@ ENGLISH_WORDS = (
     ("says", 4.7, 5.0),
     ('"Done."', 5.0, 5.6),
 )
-ENGLISH_CUES = [(2.0, 3.45, "It isn’t done. "), (3.8, 5.85, "The film’s record says “Done.”")]
+ENGLISH_CUES = [
+    (2.0, 3.8 - 2 / 60, "It isn’t done. "),
+    (3.8, 5.85, "The film’s record says “Done.”"),
+]
 
 
 def test_a_refresh_typesets_the_cues_and_keeps_the_subtitles(tmp_path, monkeypatch):

@@ -159,9 +159,10 @@ def test_a_last_cue_that_the_bound_makes_brief_is_counted_from_its_first_word():
         segment, 1, words, hold=hold, timing=TIMING, code="en"
     )
     # Alone, the last cue is brief at the bound and starts 0.07 s early; it is counted from its
-    # first word, as the gate times it, and the cue before keeps the end the early start gave it.
+    # first word, as the gate times it, and the cue before keeps the end the early start gave it,
+    # two frames before it.
     assert (last["text"], last["start"], last["end"]) == (EARLY[1], 1.0, pytest.approx(1.93))
-    assert first["end"] == pytest.approx(0.93)
+    assert first["end"] == pytest.approx(0.93 - 2 / 60)
     fast = captions_timing.fast_cues([first, last], "en", ())
     assert [(cue["text"], cue["characters_per_second"]) for cue in fast] == [
         (EARLY[1].strip(), 25.8)
@@ -189,8 +190,11 @@ def test_a_thought_alone_may_join_two_cues_the_edition_keeps_apart_and_passes_as
     edition = captions_timing.timed_caption_cues(
         {"caption_timing": TIMING, "segments": [segment]}, "en"
     )
-    kept = [(cue["text"], round(cue["start"], 2), round(cue["end"], 2)) for cue in edition[1:3]]
-    assert kept == [(JOINED[1], 1.0, 2.05), (JOINED[2], 2.05, 3.2)]
+    kept = [(cue["text"], cue["start"], cue["end"]) for cue in edition[1:3]]
+    assert kept == [
+        (JOINED[1], 1.0, pytest.approx(2.05 - 2 / 60)),
+        (JOINED[2], 2.05, pytest.approx(3.2 - 2 / 60)),
+    ]
     hold = soundtrack_pauses.least_quiet_after(
         POLICY, segment["utterance_groups"][0], None, lead=0.1
     )

@@ -194,7 +194,8 @@ def test_a_pause_inside_a_cue_is_timed_at_the_scripts_inner_cap_as_the_assembly_
     judged, voiced
 ):
     # Half a second of quiet with no mark inside the first cue: kept whole, the cue shows its 31
-    # characters for 1.50 s; capped at the script's 0.2 s, as the assembly caps it, for 1.20 s.
+    # characters for 1.50 s, ending two frames before the next; capped at the script's 0.2 s, as
+    # the assembly caps it, for 1.20 s.
     pcm = voiced(seconds=4.0).copy()
     pcm[round(0.75 * RATE) : round(1.25 * RATE)] = 0
     first = [("There", 0.15, 0.35), ("is", 0.37, 0.45), ("a", 0.47, 0.50)]
@@ -204,7 +205,7 @@ def test_a_pause_inside_a_cue_is_timed_at_the_scripts_inner_cap_as_the_assembly_
     kept = judged(words, pcm=pcm)
     assert (kept["lines"]["rate"], kept["caption_rate"]["cues"][0]["end"]) == (
         {"passes": True},
-        1.65,
+        round(1.65 - 2 / 60, 3),
     )
     script(lines=LINES, inner_pause_cap_seconds=0.2)
     capped = judged(words, pcm=pcm, name="01-capped.wav")
@@ -223,7 +224,7 @@ def test_a_respelled_names_cues_are_timed_on_the_take_aligned_with_its_display_t
     words = {SPOKEN: placed(1.35, "Naim"), DISPLAY: placed(1.6, "NAME")}
     row = judged(words, spoken=SPOKEN)
     assert (row["failed"], row["lines"]["rate"]) == ([], {"passes": True})
-    assert row["caption_rate"]["cues"][0]["end"] == 1.6
+    assert row["caption_rate"]["cues"][0]["end"] == round(1.6 - 2 / 60, 3)
 
 
 def test_a_take_whose_alignment_with_its_display_text_misses_a_word_fails_the_rate_line(judged):
@@ -244,12 +245,13 @@ def test_a_take_that_ends_abruptly_and_reads_too_fast_fails_both_lines_at_once(j
 
 def test_a_choice_takes_the_calmer_of_two_accepted_takes_as_clear_as_each_other(judged):
     # Both read 1.8 dB above an 18.0 dB line, a margin of 0.10; their fastest cues read at 24.5
-    # and 22.5 characters per second under English's 25.
+    # and 22.5 characters per second under English's 25. The first stays touching the next line,
+    # which two frames would put above the rate; the second ends two frames before it.
     script(lines=LINES)
     clear = {"passes": True, "line_db": 18.0, "floor_db": 18.0}
     takes = []
-    for seed, rate in ((1, 24.5), (2, 22.5)):
-        row = judged({THOUGHT: placed(0.15 + 31 / rate)}, name=f"01-{seed}.wav")
+    for seed, rate, gap in ((1, 24.5, 0.0), (2, 22.5, 2 / 60)):
+        row = judged({THOUGHT: placed(0.15 + 31 / rate + gap)}, name=f"01-{seed}.wav")
         lines = {**row["lines"], "clarity": clear}
         takes.append({**row, "seed": seed, "clarity": {"cpp_db": 19.8}, "lines": lines})
     assert [take["failed"] for take in takes] == [[], []]
