@@ -6,6 +6,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
+# A text of one or more characters, as a declared form states a name, a term or a spoken form.
+Words = Annotated[str, StringConstraints(min_length=1)]
+
 
 class Declared(BaseModel):
     """A declared table: every field is stated and known, and none changes after loading."""

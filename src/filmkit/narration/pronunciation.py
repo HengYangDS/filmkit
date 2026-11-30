@@ -1,12 +1,12 @@
 """Spoken text, pronunciation targets, narration language and the thoughts each segment speaks.
 
 Each edition's pronunciation, `content/<code>/pronunciation.json` (`filmkit.places.places`), owns
-how its display text is spoken: its normalization rules derive every spoken text. It holds the
-form its readers read (`Pronunciation`) wherever it is read. Before any speech provider loads,
-its lexical stress targets must agree with their ARPAbet phones, in a language that holds its
-stress to CMUdict, and every source its targets and its normalization rules cite must stand in it
-or among the sources every edition shares, in the declaration's `[pronunciation]` table. A
-recording's request binds the SHA-256 of its own edition's pronunciation and of no other.
+how its display text is spoken: its normalization rules derive every spoken text. It holds the form
+its readers read (`EditionPronunciation`) wherever it is read. Before any speech provider loads, its
+lexical stress targets must agree with their ARPAbet phones, in a language that holds its stress to
+CMUdict, and every source its targets and its normalization rules cite must stand in it or among the
+sources every edition shares, in the declaration's `[pronunciation]` table. A recording's request
+binds the SHA-256 of its own edition's pronunciation and of no other.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from pydantic import (
     BaseModel,
     BeforeValidator,
     ConfigDict,
-    StringConstraints,
     ValidationError,
     ValidationInfo,
     model_validator,
@@ -29,7 +28,7 @@ import filmkit.declared_sources as declared_sources
 import filmkit.languages as languages
 import filmkit.narration.cmudict as cmudict
 import filmkit.repository as repository
-from filmkit.declared import named_fields
+from filmkit.declared import Words, named_fields
 from filmkit.narration.thought_groups import ThoughtsError, authored_groups
 
 if TYPE_CHECKING:
@@ -57,10 +56,6 @@ class UnreadablePronunciation(PronunciationError):
     words (design decision 4 of name-each-pronunciation-fault-once)."""
 
 
-# A text of one or more characters.
-Text = Annotated[str, StringConstraints(min_length=1)]
-
-
 def _citation(value: object) -> object:
     """A target's or a normalization rule's citation: none, a source's id, or a list of them."""
     if value is None or isinstance(value, str) and value:
@@ -81,14 +76,14 @@ class _Form(BaseModel):
 class Source(_Form):
     """A source a pronunciation lists, cited by its id."""
 
-    id: Text
+    id: Words
 
 
 class Target(_Form):
     """A pronunciation target: its term and kind, its reading in a language read by its pinyin
     (`filmkit.languages`), and the source it cites."""
 
-    term: Text
+    term: Words
     kind: str
     target_reading: str | None = None
     source: Annotated[object, BeforeValidator(_citation)] = None
@@ -106,8 +101,8 @@ class Rule(_Form):
     """A normalization rule: a homophone, which respells two or more characters one for one, or a
     name, which respells a whole word; and the source it cites."""
 
-    display: Text
-    spoken: Text
+    display: Words
+    spoken: Words
     kind: Literal["homophone", "name"]
     source: Annotated[object, BeforeValidator(_citation)] = None
 
@@ -120,7 +115,7 @@ class Rule(_Form):
         return self
 
 
-class Pronunciation(_Form):
+class EditionPronunciation(_Form):
     """An edition's pronunciation as its readers read it: its normalization rules, which every
     spoken text reads, and the sources, targets and embedded names that it states, none where it
     states none."""
@@ -128,7 +123,7 @@ class Pronunciation(_Form):
     normalization: list[Rule]
     sources: list[Source] = []
     targets: list[Target] = []
-    embedded_names: list[Text] = []
+    embedded_names: list[Words] = []
 
 
 def pronunciation(code: str) -> tuple[dict, str]:
@@ -139,9 +134,9 @@ def pronunciation(code: str) -> tuple[dict, str]:
     Raises:
         UnreadablePronunciation: the file does not exist or cannot be read as JSON, named in one
             line by the file alone.
-        PronunciationError: the part is not of the form its readers read (`Pronunciation`), named
-            in one line with every field of another form; a stress target contradicts itself; or
-            a target or a normalization rule cites a source that neither the file nor the
+        PronunciationError: the part is not of the form its readers read (`EditionPronunciation`),
+            named in one line with every field of another form; a stress target contradicts itself;
+            or a target or a normalization rule cites a source that neither the file nor the
             declaration lists.
     """
     # The film is read here, when a pronunciation is, and not as the module loads: a command
@@ -164,7 +159,7 @@ def pronunciation(code: str) -> tuple[dict, str]:
     part = declared_sources.under_successors(path, read)
     pinyin = languages.checks(code, languages.PINYIN_READINGS)
     try:
-        Pronunciation.model_validate(part, context={"pinyin": pinyin})
+        EditionPronunciation.model_validate(part, context={"pinyin": pinyin})
     except ValidationError as error:
         msg = f"{path} is not an edition's pronunciation: {named_fields(error)}"
         raise PronunciationError(msg) from None

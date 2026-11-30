@@ -206,7 +206,7 @@ def _rules(where: str, part: object) -> Iterator[Place]:
     """Each normalization rule of a part whose kind is a string, as the place of its kind: the
     one-entry table of that kind, which a withdrawn value's row asks as a key's row asks a table.
     A normalization, a rule or a kind of another form is the pronunciation's form's to name
-    wherever the part is read (`filmkit.narration.pronunciation.Pronunciation`)."""
+    wherever the part is read (`filmkit.narration.pronunciation.EditionPronunciation`)."""
     rules = part.get("normalization") if isinstance(part, dict) else None
     for index, rule in enumerate(rules if isinstance(rules, list) else ()):
         if isinstance(rule, dict) and isinstance(rule.get("kind"), str):
