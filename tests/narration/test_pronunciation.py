@@ -219,22 +219,6 @@ def test_a_normalization_rule_maps_whole_words(rule, text, spoken):
     assert narration_pronunciation.pronunciation_text({"text": text}, contract) == spoken
 
 
-@pytest.mark.parametrize(
-    ("rule", "message"),
-    [
-        ({"display": "", "spoken": "x", "kind": "homophone"}, "requires complete words"),
-        ({"display": "行", "spoken": "航", "kind": "homophone"}, "word-scoped and 1:1"),
-        ({"display": "重新", "spoken": "从新的", "kind": "homophone"}, "word-scoped and 1:1"),
-        ({"display": "a", "spoken": "b", "kind": "phoneme"}, "Unknown pronunciation"),
-    ],
-)
-def test_a_malformed_normalization_rule_is_refused(rule, message):
-    with pytest.raises(ValueError, match=message):
-        narration_pronunciation.pronunciation_text(
-            {"text": "请重新判断。"}, {"normalization": [rule]}
-        )
-
-
 def test_stale_spoken_copy_is_refused():
     section = {"text": "保存在OpenSpec中。", "spoken_text": "保存在OpenSpec中。"}
     with pytest.raises(ValueError, match="Speech text differs from the declared pronunciation"):
@@ -253,12 +237,106 @@ def test_each_edition_reads_its_own_pronunciation(tmp_path, monkeypatch):
 
 
 def test_a_pronunciation_with_a_contradictory_target_is_not_read(tmp_path, monkeypatch):
-    monkeypatch.setattr(repository, "ROOT", tmp_path)
-    targets = [{"term": "data", "lexical_stress": {"syllable_count": 0}}]
-    (tmp_path / "content/en").mkdir(parents=True)
-    (tmp_path / PART).write_text(json.dumps({"targets": targets}))
+    targets = [{"term": "data", "kind": "lexical", "lexical_stress": {"syllable_count": 0}}]
+    written(tmp_path, monkeypatch, {"normalization": [], "targets": targets})
     with pytest.raises(ValueError, match="Invalid lexical stress target for data"):
         narration_pronunciation.pronunciation("en")
+
+
+def written(root, monkeypatch, part: object, path: str = PART) -> None:
+    """`part` written as an edition's pronunciation below a test root, the engine's root."""
+    monkeypatch.setattr(repository, "ROOT", root)
+    (root / path).parent.mkdir(parents=True, exist_ok=True)
+    (root / path).write_text(json.dumps(part, ensure_ascii=False))
+
+
+def test_a_pronunciation_that_states_its_normalization_alone_is_read_as_holding_nothing_else(
+    tmp_path, monkeypatch
+):
+    written(tmp_path, monkeypatch, {"normalization": []})
+    part, _ = narration_pronunciation.pronunciation("en")
+    assert part == {"normalization": []}
+
+
+# A target of each language's form, and the faults of the pronunciation's form, each with the part
+# it stands in, the edition that reads it, the field the refusal names and the start of its error.
+TERM = {"term": "data", "kind": "lexical"}
+FAULTS = [
+    ([OPEN_SPEC], "en", "the file", "Input should be a valid dictionary"),
+    ({"targets": []}, "en", "normalization", "Field required"),
+    ({"normalization": {"kind": "name"}}, "en", "normalization", "Input should be a valid list"),
+    ({"normalization": ["OpenSpec"]}, "en", "normalization.0", "Input should be a valid dict"),
+    (
+        {"normalization": [{"display": "Zo", "spoken": "Zoh"}]},
+        "en",
+        "normalization.0.kind",
+        "Field",
+    ),
+    (
+        {"normalization": [{"display": "a", "spoken": "b", "kind": "phoneme"}]},
+        "en",
+        "normalization.0.kind",
+        "Input should be 'homophone' or 'name'",
+    ),
+    (
+        {"normalization": [{"display": "行", "spoken": "航", "kind": "homophone"}]},
+        "zh",
+        "normalization.0",
+        "Value error, a homophone respells two or more characters one for one",
+    ),
+    (
+        {"normalization": [{"display": "重新", "spoken": "从新的", "kind": "homophone"}]},
+        "zh",
+        "normalization.0",
+        "Value error, a homophone respells two or more characters one for one",
+    ),
+    (
+        {"normalization": [{"display": "", "spoken": "x", "kind": "homophone"}]},
+        "zh",
+        "normalization.0.display",
+        "String should have at least 1 character",
+    ),
+    ({"normalization": [], "targets": ["data"]}, "en", "targets.0", "Input should be a valid dict"),
+    ({"normalization": [], "targets": [{"kind": "lexical"}]}, "en", "targets.0.term", "Field"),
+    (
+        {"normalization": [], "targets": [{"term": "调度", "kind": "contextual-mandarin-word"}]},
+        "zh",
+        "targets.0",
+        "Value error, a target of a language read by its pinyin states its target_reading",
+    ),
+    ({"normalization": [], "sources": [{"provider": "a"}]}, "en", "sources.0.id", "Field required"),
+    (
+        {"normalization": [], "targets": [{**TERM, "source": {"id": "cmudict"}}]},
+        "en",
+        "targets.0.source",
+        "Value error, a citation names a source's id or a list of them",
+    ),
+    ({"normalization": [], "embedded_names": [3]}, "zh", "embedded_names.0", "Input should be"),
+    ({"normalization": [], "embedded_names": [""]}, "zh", "embedded_names.0", "String should"),
+]
+
+
+@pytest.mark.parametrize(("part", "code", "field", "error"), FAULTS)
+def test_a_pronunciation_of_another_form_is_refused_naming_the_file_and_the_field(
+    tmp_path, monkeypatch, part, code, field, error
+):
+    path = Edition(code).places.pronunciation
+    written(tmp_path, monkeypatch, part, path)
+    with pytest.raises(narration_pronunciation.PronunciationError) as refusal:
+        narration_pronunciation.pronunciation(code)
+    line = str(refusal.value)
+    assert line.startswith(f"{path} is not an edition's pronunciation: ")
+    assert f"{field}: {error}" in line and "\n" not in line
+
+
+def test_two_faults_of_a_pronunciation_are_named_in_one_line(tmp_path, monkeypatch):
+    target = {"term": "调度", "kind": "contextual-mandarin-word"}
+    part = {"normalization": [], "targets": [target], "sources": [{"provider": "a"}]}
+    written(tmp_path, monkeypatch, part, ZH_PART)
+    with pytest.raises(narration_pronunciation.PronunciationError) as refusal:
+        narration_pronunciation.pronunciation("zh")
+    (line,) = str(refusal.value).splitlines()
+    assert "sources.0.id: Field required" in line and "targets.0: Value error, " in line
 
 
 @pytest.mark.parametrize("code", CODES)
