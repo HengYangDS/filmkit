@@ -1,5 +1,6 @@
 """Exercise the pronunciation listening plan on the current scripts and on small fixtures."""
 
+import copy
 import json
 import re
 import wave
@@ -14,6 +15,35 @@ from filmkit.production import CODES, Edition
 from filmkit.review import ReviewError
 from filmkit.review.listening_plan import Readings
 
+NOUN, VERB = (
+    review_listening_plan.arpabet("Y UW1 S", 1),
+    review_listening_plan.arpabet("Y UW1 Z", 1),
+)
+USE = {
+    "term": "use",
+    "kind": "contextual-homograph",
+    "lexical_stress": {"noun": NOUN, "verb": VERB},
+}
+DATA = {
+    "term": "data",
+    "kind": "lexical",
+    "lexical_stress": review_listening_plan.arpabet("D EY1 T AH0", 1),
+}
+UNRECORDED = "use at 01:3: record its part of speech in content/en/readings.json"
+
+
+def stale(term: str, key: str) -> str:
+    """The gap of a recorded part of speech whose key names no current occurrence."""
+    return (
+        f"{term} at {key}: the recorded part of speech names no current occurrence; remove the "
+        "key or key it at its word's offset"
+    )
+
+
+def thoughts(sid: str, *groups: str) -> dict:
+    """A script's segment of the thoughts given, as the plan reads it."""
+    return {"id": sid, "text": "".join(groups), "utterance_groups": list(groups)}
+
 
 def test_the_listening_plan_derives_for_the_current_scripts(tmp_path):
     # Every heteronym occurrence of the current scripts has its part of speech recorded in
@@ -27,23 +57,10 @@ def test_the_listening_plan_derives_for_the_current_scripts(tmp_path):
     assert set(written["heard_moments"]) == {"zh", "en"}
 
 
-def test_listening_plan_binds_each_occurrence_and_refuses_unrecorded_readings(root, put):
-    noun, verb = (
-        review_listening_plan.arpabet("Y UW1 S", 1),
-        review_listening_plan.arpabet("Y UW1 Z", 1),
-    )
-    english = [
-        {
-            "term": "use",
-            "kind": "contextual-homograph",
-            "lexical_stress": {"noun": noun, "verb": verb},
-        },
-        {
-            "term": "data",
-            "kind": "lexical",
-            "lexical_stress": review_listening_plan.arpabet("D EY1 T AH0", 1),
-        },
-    ]
+def planned_film(root, put) -> tuple:
+    """Both editions' pronunciations, scripts, casts and readings, and the source manifest, in a
+    small film whose plan derives; the English readings' path and its readings."""
+    english = [USE, DATA]
     chinese = [{"term": "调度", "kind": "contextual-mandarin-word", "target_reading": "diàodù"}]
     parts = {"zh": {"targets": chinese}, "en": {"sources": [{"id": "cmudict"}], "targets": english}}
     for code, part in parts.items():
@@ -54,14 +71,12 @@ def test_listening_plan_binds_each_occurrence_and_refuses_unrecorded_readings(ro
     }
     for code, groups in scripts.items():
         script, cast = Edition(code).script, Edition(code).cast
-        segment = {"id": "01", "text": "".join(groups), "utterance_groups": groups}
-        put(root / script, {"segments": [segment]})
+        put(root / script, {"segments": [thoughts("01", *groups)]})
         put(
             root / cast,
             {"reference_sha256": "a" * 64, "reference_text": f"{code} reference"},
         )
     put(root / "content/source-manifest.json", {"members": []})
-    lead = {"noun": review_listening_plan.arpabet("L IY1 D", 1)}
     # Each edition's analyst readings stand in its folder: the Chinese words' readings, and the
     # English heteronyms with the part of speech of each occurrence.
     put(root / Edition("zh").places.readings, {"mandarin": {"重新": "chóngxīn"}})
@@ -71,6 +86,12 @@ def test_listening_plan_binds_each_occurrence_and_refuses_unrecorded_readings(ro
     }
     english = root / Edition("en").places.readings
     put(english, readings)
+    return english, readings
+
+
+def test_listening_plan_binds_each_occurrence_and_refuses_unrecorded_readings(root, put):
+    english, readings = planned_film(root, put)
+    lead = {"noun": review_listening_plan.arpabet("L IY1 D", 1)}
     out = root / "plan.json"
     assert review_listening_plan.listening_plan(out) == {
         "output": "plan.json",
@@ -89,7 +110,7 @@ def test_listening_plan_binds_each_occurrence_and_refuses_unrecorded_readings(ro
         ("en", [28, 32], "noun", "Data takes the lead."),
     ]
     assert entries[2]["target_reading"] == "chóngxīn"
-    assert entries[3]["target_stress"] == verb
+    assert entries[3]["target_stress"] == VERB
     assert entries[6]["target_stress"] == lead["noun"]
     assert {e["status"] for e in entries} == {"planned-not-listened"}
     assert plan["languages"]["English"]["targets"][-1]["source"] == "analyst-inference"
@@ -106,20 +127,78 @@ def test_listening_plan_binds_each_occurrence_and_refuses_unrecorded_readings(ro
     ]
 
     put(english, {**readings, "grammar": {"lead": {"01:28": "noun"}}})
-    with pytest.raises(ReviewError, match="use at 01:3: record its part of speech"):
+    with pytest.raises(ReviewError, match=f"^{re.escape(f'en: {UNRECORDED}')}$"):
         review_listening_plan.listening_plan(out)
     grammar = {"use": {"01:3": "verb"}, "lead": {"01:28": "noun", "01:40": "verb"}}
     put(english, {**readings, "grammar": grammar})
-    stale = re.escape("no current occurrence: {'lead': ['01:40']}")
-    with pytest.raises(ReviewError, match=stale):
+    line = re.escape(f"en: {stale('lead', '01:40')}")
+    with pytest.raises(ReviewError, match=f"^{line}$"):
         review_listening_plan.listening_plan(out)
     # The command reports its refusals, and lets any other fault show in full.
-    refused = f"listening plan: en: recorded parts of speech name {stale}"
-    with pytest.raises(SystemExit, match=refused):
+    with pytest.raises(SystemExit, match=f"^listening plan: {line}$"):
         review_listening_plan.main(["--out", str(out)])
     put(root / Edition("en").places.pronunciation, "{")
     with pytest.raises(json.JSONDecodeError):
         review_listening_plan.main(["--out", str(out)])
+
+
+def test_the_plan_refuses_every_gap_of_every_edition_and_writes_no_plan(root, put):
+    english, readings = planned_film(root, put)
+    put(root / Edition("zh").places.readings, {"grammar": {"调度": {"01:40": "noun"}}})
+    put(english, {**readings, "grammar": {"lead": {"01:28": "noun"}}})
+    out = root / "plan.json"
+    with pytest.raises(ReviewError) as refused:
+        review_listening_plan.listening_plan(out)
+    assert str(refused.value).splitlines() == [f"zh: {stale('调度', '01:40')}", f"en: {UNRECORDED}"]
+    assert not out.exists()
+
+
+def test_one_editions_derivation_binds_its_occurrences_and_leaves_its_pronunciation(root, put):
+    lead = {"noun": {"phones": "L IY1 D", "primary": 1}}
+    grammar = {"use": {"01:3": "verb"}, "lead": {"01:18": "noun"}}
+    put(root / Edition("en").places.readings, {"heteronyms": {"lead": lead}, "grammar": grammar})
+    part = {"targets": [USE, DATA]}
+    given = copy.deepcopy(part)
+    script = {"segments": [thoughts("01", "We use data. ", "They lead.")]}
+    found = review_listening_plan.derivation("en", part, script)
+    assert part == given
+    assert [target["term"] for target in found.part["targets"]] == ["use", "data", "lead"]
+    assert [(e["display_span"], e["grammar"]) for e in found.entries] == [
+        ([3, 6], "verb"),
+        ([7, 11], "lexical"),
+        ([18, 22], "noun"),
+    ]
+    assert found.gaps == []
+
+
+def test_one_editions_derivation_names_every_gap_at_once(root, put):
+    grammar = {"use": {"01:18": "adjective", "01:40": "verb"}, "lead": {"01:0": "noun"}}
+    put(root / Edition("en").places.readings, {"grammar": grammar})
+    outside = {"id": "02", "text": "Data and use.", "utterance_groups": ["Data and "]}
+    script = {"segments": [thoughts("01", "We use data. ", "They use it. "), outside]}
+    found = review_listening_plan.derivation("en", {"targets": [USE, DATA]}, script)
+    assert found.gaps == [
+        UNRECORDED,
+        "use at 01:18: the recorded part of speech adjective is not one use reads (noun, verb)",
+        "02: use at 9 lies outside every thought",
+        stale("use", "01:40"),
+        stale("lead", "01:0"),
+    ]
+    assert [(e["section"], e["display_span"]) for e in found.entries] == [
+        ("01", [7, 11]),
+        ("02", [0, 4]),
+    ]
+
+
+def test_a_readings_file_of_another_form_is_one_gap_and_nothing_more_is_asked(root, put):
+    put(root / Edition("en").places.readings, {"grammar": {"use": ["verb"]}})
+    script = {"segments": [thoughts("01", "We use data. ")]}
+    found = review_listening_plan.derivation("en", {"targets": [USE]}, script)
+    assert found.gaps == [
+        "content/en/readings.json is not an edition's readings: grammar.use: Input should be an "
+        "object"
+    ]
+    assert found.entries == []
 
 
 def test_an_edition_without_its_pronunciation_refuses_the_plan(root):
@@ -151,11 +230,13 @@ def test_an_extra_variant_is_labelled_only_where_it_is_added():
     assert "variant_sources" not in kept
 
 
-def test_an_occurrence_outside_every_thought_is_refused():
+def test_an_occurrence_outside_every_thought_is_a_gap_and_has_no_entry():
     target = {"term": "调度", "kind": "contextual-mandarin-word", "target_reading": "diàodù"}
     segment = {"id": "07", "text": "先看调度。", "utterance_groups": ["先看"]}
-    with pytest.raises(ReviewError, match="07: 调度 at 2 lies outside every thought"):
-        review_listening_plan.target_entries("zh", target, [segment], {})
+    assert review_listening_plan.target_entries("zh", target, [segment], {}) == (
+        [],
+        ["07: 调度 at 2 lies outside every thought"],
+    )
 
 
 def test_the_plan_names_the_pauses_and_steps_of_each_assembled_soundtrack(root, put):
@@ -218,8 +299,8 @@ def test_a_test_language_finds_a_term_as_its_source():
 def test_a_test_languages_occurrence_takes_its_sources_kind_of_entry():
     target = {"term": "记录", "kind": "contextual-mandarin-word", "target_reading": "jì lù"}
     segments = [{"id": "01", "text": "记录了。", "utterance_groups": ["记录了。"]}]
-    zh = review_listening_plan.target_entries("zh", target, segments, {})
-    xa = review_listening_plan.target_entries("xa", target, segments, {})
+    zh, _ = review_listening_plan.target_entries("zh", target, segments, {})
+    xa, _ = review_listening_plan.target_entries("xa", target, segments, {})
     assert [entry | {"locale": "zh"} for entry in xa] == zh
     assert zh[0]["target_reading"] == "jì lù"
 

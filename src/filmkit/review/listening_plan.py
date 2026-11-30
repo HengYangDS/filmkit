@@ -3,10 +3,12 @@
 The plan lists every target occurrence of each edition's pronunciation and every English
 heteronym of its readings with the part of speech its clause gives it, so a reviewer and the
 later human listening check each one in context. A heteronym occurrence takes the part of speech
-the edition's readings, `content/<code>/readings.json`, record for it, or the derivation refuses,
-so an occurrence that an edit adds is recorded before the next review; an edit carries each
-recorded one with its word, or releases it where it changes the word (`carried_grammar`). A
-refusal raises `ReviewError`, which the command reports.
+the edition's readings, `content/<code>/readings.json`, record for it. `filmkit check` names first
+each occurrence without one and each recorded one that names no current occurrence
+(`derivation`, which `filmkit.narration.readings` asks), and the plan refuses them all at once, so
+an occurrence that an edit adds is recorded before the next review; an edit carries each recorded
+one with its word, or releases it where it changes the word (`carried_grammar`). A refusal raises
+`ReviewError`, which the command reports.
 
 For each assembled edition the plan also names the moments of its soundtrack a person should
 hear, bound to its timeline and soundtrack: the unmarked pauses from 0.15 s up to their limits
@@ -20,12 +22,13 @@ Usage: python -m filmkit.review.listening_plan --out <file>
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 import filmkit.languages as languages
 import filmkit.narration.flow as narration_flow
@@ -91,8 +94,8 @@ class Readings(Declared):
     part of speech of each heteronym occurrence, keyed by "<segment>:<offset>" in the
     edition's segment text. A script edit moves each key with its word, releases the key of a
     word it changes and names each occurrence it adds as to record
-    (`filmkit.narration.script_edits`); the plan refuses until each released or added
-    occurrence's entry is recorded.
+    (`filmkit.narration.script_edits`); `filmkit check` names each released or added occurrence,
+    and the plan refuses, until its entry is recorded (`derivation`).
     """
 
     mandarin: dict[str, str] = {}
@@ -186,17 +189,57 @@ def _add_heteronyms(english: dict, readings: Readings) -> None:
                 }
 
 
+class Derivation(NamedTuple):
+    """One edition's part of the plan: its pronunciation with the analyst readings added, the
+    occurrences of every target, and every gap that keeps them from the plan, one line each."""
+
+    part: dict
+    entries: list[dict]
+    gaps: list[str]
+
+
+def derivation(code: str, part: dict, script: dict) -> Derivation:
+    """Derive one edition's part of the plan from its pronunciation, its script and the readings
+    it records.
+
+    The analyst readings are added to a copy of `part`, which stays as it is given. The gaps are
+    each heteronym occurrence without a recorded part of speech or with one its heteronym does not
+    read and each occurrence outside every thought (`target_entries`), then each recorded key that
+    names no current occurrence. A readings file of another form is one gap, which names the file
+    and the model's error, and nothing more is asked of its readings.
+    """
+    part = copy.deepcopy(part)
+    try:
+        readings = edition_readings(code)
+    except ValidationError as error:
+        problems = "; ".join(
+            f"{'.'.join(str(step) for step in item['loc']) or 'the file'}: {item['msg']}"
+            for item in error.errors()
+        )
+        path = Edition(code).places.readings
+        return Derivation(part, [], [f"{path} is not an edition's readings: {problems}"])
+    targets = analyst_part(code, part, readings)["targets"]
+    entries, gaps = [], []
+    for target in targets:
+        found, missing = target_entries(code, target, script["segments"], readings.grammar)
+        entries += found
+        gaps += missing
+    return Derivation(part, entries, gaps + _stale(code, targets, script["segments"], readings))
+
+
 def target_entries(
     code: str, target: dict, segments: list[dict], grammar: dict[str, dict[str, str]]
-) -> list[dict]:
-    """Every occurrence of one pronunciation target in a script, with its clause.
+) -> tuple[list[dict], list[str]]:
+    """Every occurrence of one pronunciation target in a script, with its clause, and its gaps.
 
-    A heteronym's lexical stress maps each part of speech to a reading; an occurrence
-    takes the reading of the part of speech that `grammar` records for it, or is refused.
+    A heteronym's lexical stress maps each part of speech to a reading; an occurrence takes the
+    reading of the part of speech that `grammar` records for it. An occurrence outside every
+    thought, and a heteronym occurrence without a recorded part of speech or with one that its
+    heteronym does not read, has no entry and is a gap of one line.
     """
     term, stress = target["term"], target.get("lexical_stress", {})
     heteronym = _heteronym(target)
-    entries = []
+    entries, gaps = [], []
     for segment in segments:
         text, offset, groups = segment["text"], 0, []
         for group in segment["utterance_groups"]:
@@ -205,8 +248,8 @@ def target_entries(
         for start, end in occurrences(term, text, code):
             clause = next((group for a, b, group in groups if a <= start < b), None)
             if clause is None:
-                msg = f"{segment['id']}: {term} at {start} lies outside every thought"
-                raise ReviewError(msg)
+                gaps.append(f"{segment['id']}: {term} at {start} lies outside every thought")
+                continue
             entry = {
                 "locale": code,
                 "section": segment["id"],
@@ -226,13 +269,40 @@ def target_entries(
                 if heteronym:
                     key = f"{segment['id']}:{start}"
                     entry["grammar"] = grammar.get(term, {}).get(key)
+                    if entry["grammar"] is None:
+                        path = Edition(code).places.readings
+                        gaps.append(f"{term} at {key}: record its part of speech in {path}")
+                        continue
                     if entry["grammar"] not in stress:
-                        msg = f"{term} at {key}: record its part of speech before rebinding"
-                        raise ReviewError(msg)
+                        gaps.append(
+                            f"{term} at {key}: the recorded part of speech {entry['grammar']} is "
+                            f"not one {term} reads ({', '.join(stress)})"
+                        )
+                        continue
                     reading = stress[entry["grammar"]]
                 entry |= {"target_reading": READING, "target_stress": reading}
             entries.append(entry | {"waveform": None, "status": "planned-not-listened"})
-    return entries
+    return entries, gaps
+
+
+def _stale(code: str, targets: list[dict], segments: list[dict], readings: Readings) -> list[str]:
+    """Each recorded part of speech whose key names no occurrence of its term among an edition's
+    targets, one line each; in an edition that does not hold stress to CMUdict, every key."""
+    current = set()
+    if languages.checks(code, languages.CMUDICT_STRESS):
+        current = {
+            (target["term"], f"{segment['id']}:{start}")
+            for target in targets
+            for segment in segments
+            for start, _ in occurrences(target["term"], segment["text"], code)
+        }
+    return [
+        f"{term} at {key}: the recorded part of speech names no current occurrence; remove the "
+        "key or key it at its word's offset"
+        for term, keys in readings.grammar.items()
+        for key in sorted(keys)
+        if (term, key) not in current
+    ]
 
 
 def _heteronym(target: dict) -> bool:
@@ -333,13 +403,13 @@ def listening_plan(out: Path) -> dict:
     context-dependent Chinese readings and the English heteronyms with analyst-stated
     CMU-convention readings that the edition's readings record, and each occurrence in the
     current spoken text with its clause and, for a heteronym, the part of speech its readings
-    record for that clause, bound to the current script, cast and reference hashes. An occurrence
-    without a recorded part of speech, or a recorded one that names no current occurrence, is
-    refused, so a script edit cannot silently inherit a stale reading.
+    record for that clause, bound to the current script, cast and reference hashes. Every gap of
+    every edition (`derivation`) is refused at once, each line naming its edition, before the plan
+    is written, so a script edit cannot silently inherit a stale reading.
     """
     shared = FILM.pronunciation
     manifest = repository.ROOT / sources.MANIFEST
-    entries, bindings, derived, parts = [], [], [], {}
+    entries, bindings, derived, parts, gaps = [], [], [], {}, []
     for code in CODES:
         edition = Edition(code)
         try:
@@ -348,8 +418,10 @@ def listening_plan(out: Path) -> dict:
             raise ReviewError(str(error)) from None
         script_path, cast_path = edition.script, edition.cast
         script, cast = repository.read(script_path), repository.read(cast_path)
-        readings = edition_readings(code)
-        parts[edition.language] = analyst_part(code, part, readings)
+        found = derivation(code, part, script)
+        parts[edition.language] = found.part
+        entries += found.entries
+        gaps += [f"{code}: {gap}" for gap in found.gaps]
         derived.append({"path": edition.places.pronunciation, "sha256": digest})
         bindings.append(
             {
@@ -369,13 +441,8 @@ def listening_plan(out: Path) -> dict:
                 "status": "planned-not-listened",
             }
         )
-        found = [
-            entry
-            for target in part["targets"]
-            for entry in target_entries(code, target, script["segments"], readings.grammar)
-        ]
-        entries += found
-        _refuse_stale(code, found, readings)
+    if gaps:
+        raise ReviewError("\n".join(gaps))
     repository.write(
         out,
         {
@@ -400,23 +467,6 @@ def listening_plan(out: Path) -> dict:
             if languages.checks(code, languages.CMUDICT_STRESS)
         ),
     }
-
-
-def _refuse_stale(code: str, entries: list[dict], readings: Readings) -> None:
-    """Refuse an edition's recorded part of speech that names no current heteronym occurrence."""
-    current = {
-        (entry["target_owner_term"], f"{entry['section']}:{entry['display_span'][0]}")
-        for entry in entries
-        if languages.checks(code, languages.CMUDICT_STRESS)
-    }
-    stale = {
-        term: sorted(key for key in keys if (term, key) not in current)
-        for term, keys in readings.grammar.items()
-    }
-    stale = {term: keys for term, keys in stale.items() if keys}
-    if stale:
-        msg = f"{code}: recorded parts of speech name no current occurrence: {stale}"
-        raise ReviewError(msg)
 
 
 def main(argv: list[str] | None = None) -> None:
