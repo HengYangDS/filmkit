@@ -533,10 +533,6 @@ path, and the forges' Homebrew steps; the release chain then needs its separate 
    `examples/sample-film/build/`? Task 5.2 records what the run leaves there; the answer decides
    whether that copy needs a home outside the lane.
 4. For the owner: may the CI guests take Homebrew's FFmpeg, ExifTool and rsync 3 (task 1.2)? The
-   guests' maintainer answered on 30 November 2026 that the guests' software is the owner's to
-   decide. **Answered by the owner on 30 November 2026: yes.** The engine's maintainer installs the
-   three through the guest's Homebrew owner: a read-only inventory first, then one host ticket in a
-   window with no guest job, nothing on the guest changed beyond the install's own formulae. The
-   owner also allowed the one upgrade that the inventory found the install would make, zstd 1.5.7_1
-   to 1.6.0; Homebrew made none, since rsync's bottle links the guest's zstd. Decision 1's fallback
-   for the guests does not arise.
+   guests' maintainer left their software to him. **Answered on 30 November 2026: yes**; the
+   engine's maintainer installed them through the guest's Homebrew owner in a window with no guest
+   job, and nothing else on the guest changed. Decision 1's fallback for the guests does not arise.
