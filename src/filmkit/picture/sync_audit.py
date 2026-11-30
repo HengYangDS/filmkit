@@ -26,11 +26,10 @@ within 1 s of where the trace starts, where that is after 0, since a label legib
 have stood before it.
 
 Usage: python -m filmkit.picture.sync_audit <timeline.json> <trace.tsv> [--out report.json]
-    [--tolerance 0.3] [--lead 1.5] [--step 0.0333333] [--marks marks.tsv]
---lead is the film's lead of a label over its words. --step is the trace's sampling step, as given
-to frame-audit.mjs. A report binds nothing itself: `check-picture` runs the same audit, and its
-gate record binds the report it judged to the timeline and the composition
-(`filmkit.picture.gates`).
+    [--tolerance SECONDS] [--lead SECONDS] [--step SECONDS] [--marks marks.tsv]
+`--help` states each option and its default, read from the constant it stands in. A report binds
+nothing itself: `check-picture` runs the same audit, and its gate record binds the report it
+judged to the timeline and the composition (`filmkit.picture.gates`).
 """
 
 from __future__ import annotations
@@ -637,10 +636,26 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("timeline", type=Path, help="the timeline the trace ran on")
     parser.add_argument("trace", type=Path, help="the label trace frame-audit.mjs wrote")
     parser.add_argument("--out", type=Path, metavar="FILE", help="the report to write")
-    parser.add_argument("--tolerance", type=float, default=BEFORE_CLAUSE, metavar="SECONDS")
-    parser.add_argument("--lead", type=float, default=LEAD, metavar="SECONDS")
     parser.add_argument(
-        "--step", type=float, default=1 / 30, metavar="SECONDS", help="the trace's sampling step"
+        "--tolerance",
+        type=float,
+        default=BEFORE_CLAUSE,
+        metavar="SECONDS",
+        help="how long a label may be legible before its clause opens (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--lead",
+        type=float,
+        default=LEAD,
+        metavar="SECONDS",
+        help="the film's lead of a label over its words (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--step",
+        type=float,
+        default=1 / 30,
+        metavar="SECONDS",
+        help="the trace's sampling step, as given to frame-audit.mjs (default: %(default).7f)",
     )
     parser.add_argument("--marks", type=Path, metavar="FILE", help="the mark trace to judge")
     parser.add_argument("--language", help="the edition's code, where the timeline states none")

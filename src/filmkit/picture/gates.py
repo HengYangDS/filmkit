@@ -473,8 +473,9 @@ def motion_findings(
 def bound_inputs(edition: Edition) -> dict[str, Path]:
     """The inputs a gate record binds besides the faces, by the key of each one's SHA-256: the
     composition, the timeline, the film's declaration, whose wrapping, motion and detail
-    exceptions the gates apply, and the record of the uncaptioned stage the mass audit draws,
-    which binds the stage's inputs and each member it copies."""
+    exceptions, spacing floors, lead of a name over its words and lit floor the gates apply, and
+    the record of the uncaptioned stage the mass audit draws, which binds the stage's inputs and
+    each member it copies."""
     return {
         "composition_sha256": repository.ROOT / COMPOSITION_SCRIPT,
         "timeline_sha256": edition.timeline,

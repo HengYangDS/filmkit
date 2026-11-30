@@ -36,7 +36,8 @@ def left_over(exceptions: list[str], reason: str, whole: bool) -> tuple[list[str
     """The gated and the recorded lines of the declared exceptions, each as named, that matched
     nothing, `reason` saying what with `{}` for where: over the whole edition each is stale and
     gated; over a preview's stretch each is unmatched and recorded, since a frame outside the
-    stretch may hold its finding. The wrapping, motion, detail and spacing gates word them so."""
+    stretch may hold its finding. The wrapping, motion, detail, spacing and lit gates word them
+    so."""
     if whole:
         return [f"{e} is stale: {reason.format('edition')}" for e in exceptions], []
     return [], [f"{e} is unmatched: {reason.format('stretch')}" for e in exceptions]
