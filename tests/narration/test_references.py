@@ -9,7 +9,7 @@ import filmkit.repository as repository
 from filmkit.places import IDENTITY
 from filmkit.production import Edition
 
-ZH = Edition("zh")
+ZH, EN = Edition("zh"), Edition("en")
 IDENTITY_BYTES, REFERENCE_BYTES = b"the identity recording", b"the Chinese reference"
 TEXT = "我们以证据连接人的判断与智能体的行动。"
 REQUEST = {"mode": "icl", "text": TEXT, "seed": 55847, "temperature": 0.46}
@@ -101,13 +101,31 @@ def test_a_film_without_the_identity_recording_compares_each_reference_and_reads
 def test_a_film_that_holds_the_identity_recording_only_by_a_citation_is_refused(root, cited):
     # The review's P8 as the check finds it: the loader holds that the film holds the identity
     # recording, since a derivation cites it, here or at a former place, and no file stands at
-    # its place, so no chain can be read; the refusal names the place to put it.
+    # its place, so no chain can be read; the refusal names the place and the citing cast.
     (root / IDENTITY).unlink()
     value = cast()
     value["derivation"]["identity_root"]["path"] = cited
     assert found(value) == [
-        f"{ZH.cast}: no identity recording stands at {IDENTITY}, though a derivation cites one; "
-        "put it there"
+        f"no identity recording stands at {IDENTITY}, though {ZH.cast} derivation cites "
+        f"{cited}; put the identity recording there"
+    ]
+
+
+def test_an_edition_whose_cast_cites_nothing_is_refused_naming_the_casts_that_do(root):
+    # The second reading's Q1 and Q4: the English cast's derivation cites the identity recording,
+    # the Chinese cast's nothing, and no file stands at its place; the Chinese line names the
+    # English cast, and both where both cite it.
+    (root / IDENTITY).unlink()
+    repository.write(EN.cast, cast())
+    value = cast()
+    del value["derivation"]["identity_root"]
+    assert found(value) == [
+        f"no identity recording stands at {IDENTITY}, though {EN.cast} derivation cites "
+        f"{IDENTITY}; put the identity recording there"
+    ]
+    assert found(cast()) == [
+        f"no identity recording stands at {IDENTITY}, though {ZH.cast} derivation cites "
+        f"{IDENTITY} and {EN.cast} derivation cites {IDENTITY}; put the identity recording there"
     ]
 
 

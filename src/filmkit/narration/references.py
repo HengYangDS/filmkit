@@ -6,7 +6,8 @@ A reference recording holds the SHA-256 that its owner states, its cast's `refer
 the one comparison of a recording with that digest (`recording_against_digest`), which narration,
 selection and the edit ask too. The film holds the identity recording as the loader reads it
 (`filmkit.declared_sources.holds_identity`): at its place (`filmkit.places.IDENTITY`), or only
-where a cast's derivation cites it, which is refused here, naming that place. Where the film
+where a cast's derivation cites it, which is refused here, naming that place and each derivation
+that cites a recording outside the editions' references, with what it cites. Where the film
 holds it at its place, the cast's `derivation` states it under `identity_root`, with its `path`
 and `sha256`, and its `steps`, a list in order from it to the reference: each step states
 its request, `mode`, `text` and `seed` with any other settings, or `recorded`, where the recording
@@ -136,28 +137,35 @@ def _references() -> set[str]:
     return {Edition(code).places.reference for code in CODES}
 
 
-def _holds_identity() -> bool:
-    """Whether the film holds the identity recording, as the loader reads it
-    (`filmkit.declared_sources.holds_identity`), of each edition's cast at its place."""
-    cited = citations(repository.ROOT, [Edition(code).places for code in CODES])
-    return holds_identity(repository.ROOT, cited.values())
+def _citations() -> dict[str, set[str]]:
+    """Each edition's cast, by its place, with the recordings its derivation cites outside the
+    editions' references (`filmkit.declared_sources.citations`), the sets that the loader's
+    reading of the identity recording asks (`filmkit.declared_sources.holds_identity`)."""
+    return citations(repository.ROOT, [Edition(code).places for code in CODES])
 
 
-def _unplaced(owner: str) -> str:
-    """The refusal of an owner's chain where the film holds the identity recording only where a
-    derivation cites it: no file stands at its place to read the chain from."""
+def _unplaced(cited: dict[str, set[str]]) -> str:
+    """The one refusal, the check's and the binding's, where the film holds the identity recording
+    only by a citation: no file stands at its place to read a chain from, and each cast's
+    derivation that cites a recording outside the editions' references (`cited`) is named with
+    what it cites, whichever edition is asked."""
+    citing = " and ".join(
+        f"{cast} derivation cites {', '.join(sorted(paths))}"
+        for cast, paths in cited.items()
+        if paths
+    )
     return (
-        f"{owner}: no identity recording stands at {IDENTITY}, though a derivation cites one; "
-        "put it there"
+        f"no identity recording stands at {IDENTITY}, though {citing}; put the identity recording "
+        "there"
     )
 
 
 def _refusals(cast_path: str, reference: str) -> list[str]:
     """Each refusal of an edition's cast and reference recording, by their places below the
     film's root: the recording against the cast's SHA-256 and, where the film holds the identity
-    recording (`_holds_identity`), the cast's derivation as the chain to it, or where it holds it
-    only by a citation, that place. The cast is read as the source check binds it
-    (`filmkit.declared_sources.cast_loaded`)."""
+    recording (`holds_identity`), the cast's derivation as the chain to it, or where it holds it
+    only by a citation, the one refusal of that (`_unplaced`). The cast is read as the source
+    check binds it (`filmkit.declared_sources.cast_loaded`)."""
     try:
         cast = repository.read(cast_path)
     except (OSError, ValueError):
@@ -169,9 +177,9 @@ def _refusals(cast_path: str, reference: str) -> list[str]:
         held, stated = repository.sha(reference), cast.get("reference_sha256")
         if refusal := recording_against_digest(reference, held, stated, cast_path):
             found.append(refusal)
-    if _holds_identity():
+    if holds_identity(repository.ROOT, (cited := _citations()).values()):
         if not (repository.ROOT / IDENTITY).is_file():
-            return [*found, _unplaced(cast_path)]
+            return [*found, _unplaced(cited)]
         found += _chain(cast, cast_path, repository.sha(IDENTITY))
     return found
 
@@ -255,9 +263,9 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
     if refusal := recording_against_digest(recording_path, sha256, stated, record_path):
         raise BindingError(f"{code}: {refusal}")
     _cited(code, record, record_path)
-    if _holds_identity():
+    if holds_identity(repository.ROOT, (cited := _citations()).values()):
         if not (repository.ROOT / IDENTITY).is_file():
-            raise BindingError(f"{code}: {_unplaced(record_path)}")
+            raise BindingError(f"{code}: {_unplaced(cited)}")
         if found := _chain(record, record_path, repository.sha(IDENTITY)):
             raise BindingError(f"{code}: " + "; ".join(found))
     bound = copy.deepcopy(cast) | {
