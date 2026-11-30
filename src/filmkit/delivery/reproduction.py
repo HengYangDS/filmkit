@@ -1,6 +1,7 @@
 """Compare a rebuild with the published release under the reproduction standard.
 
-The published assets lie in build/artifacts/release under the names that the release manifest
+The published assets lie in build/artifacts/release, or in the folder that
+`filmkit verify --release` names, under the names that the release manifest
 content/release.json records with each asset's size and SHA-256; an asset that
 differs from the manifest, or a film-bound source that differs from the bytes the manifest
 records, refuses the comparison before any layer is compared. Each edition's soundtrack and
@@ -31,10 +32,11 @@ uncaptioned films as unpublished and compares the rest.
 holds a manifest to are also asked of a record that is not yet written (`check`), so that the
 writer asks them before it changes a file.
 
-`filmkit verify --release` compares after the records and writes nothing (`compared`, `judge`);
-each edition's comparison is measured as a run (`filmkit.graph.runs`), which writes nothing of
-its own. A comparison that does not pass refuses with "<edition>: <asset>: <layer>" for each
-failing layer.
+`filmkit verify --release` compares after the records (`compared`, `judge`) and writes no file
+but the report that `--report` names, the comparison whole with the running engine's version and,
+with `--clean-clone`, the checkout (`write_report`); each edition's comparison is measured as a
+run (`filmkit.graph.runs`), which writes no file of its own. A comparison that does not pass
+refuses with "<edition>: <asset>: <layer>" for each failing layer.
 """
 
 from __future__ import annotations

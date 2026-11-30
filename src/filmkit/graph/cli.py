@@ -9,7 +9,7 @@ Usage: filmkit supply [--source-only]
        filmkit plan [TARGET...] [--json]
        filmkit build [TARGET...]
        filmkit preview CODE [--chapter N | --span S-E] [--audit-only]
-       filmkit verify [--technical-only] [--release]
+       filmkit verify [--technical-only] [--release [DIR] [--clean-clone] [--report FILE]]
        filmkit review prepare|record|set-aside ...
        filmkit deliver [--to DIR] [--dry-run]
        filmkit release [--replace] [--dry-run]
@@ -58,8 +58,11 @@ does:
 - `verify` hashes every file a run record states and exits 1 where it refuses
   (`filmkit.graph.verify`); only once the records pass, `--technical-only` runs the verifier's
   technical checks of each edition's delivered films, which decode them
-  (`filmkit.delivery.verification`), and `--release` compares the build with the published
-  release (`filmkit.delivery.reproduction`). It writes nothing in any mode.
+  (`filmkit.delivery.verification`), and `--release` compares the build with the release's
+  assets in the folder it names, the release folder where it names none
+  (`filmkit.delivery.reproduction`). With `--release`, `--clean-clone` first refuses a checkout
+  that is no clean clone of a tag built in place (`filmkit.delivery.clean_clone`), and `--report`
+  writes the comparison's whole report to the file it names, the one file the verb writes.
 - `review` prepares, records or sets aside a review round (`filmkit.review.round`).
 - `deliver` asks the records, then each edition's films and recorded review, before it fills the
   film's delivery folder or the one `--to` names, or with `--dry-run` plans the copy
@@ -171,7 +174,8 @@ def arguments() -> argparse.ArgumentParser:
     verifying = verbs.add_parser(
         "verify",
         help="hash every file a run record states and judge every node; exit 1 for a node that "
-        "is not fresh and passed and for bytes no declared writer accounts for; writes nothing",
+        "is not fresh and passed and for bytes no declared writer accounts for; writes no file but "
+        "the report --report names",
     )
     verifying.add_argument(
         "--technical-only",
@@ -280,9 +284,9 @@ def verified(
     is `True`, each refusing in its own words. With `clean_clone`, which belongs to `release`, the
     film's checkout is first held to be a clean clone of a tag built in place
     (`filmkit.delivery.clean_clone`); it and a folder that does not stand are refused before the
-    records are read, a refusal of the records stops before any film is decoded, and nothing is
-    written but, with `report`, which also belongs to `release`, the comparison's whole report,
-    once the comparison ends and before its verdict is judged."""
+    records are read, and a refusal of the records stops before any film is decoded. The verb
+    writes no file but, with `report`, which also belongs to `release`, the comparison's whole
+    report, once the comparison ends and before its verdict is judged."""
     from filmkit.graph import verify
 
     for option, asked in (("--clean-clone", clean_clone), ("--report", report is not None)):
