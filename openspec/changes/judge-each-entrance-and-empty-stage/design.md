@@ -149,16 +149,14 @@ Each decision states what it rests on, what was considered and why the option ta
 
 ## Sources
 
-Task 1.2 copies the files of [S1], [S2], [S4], [S7] and [S8] into `build/evidence/judge-each-entrance-and-empty-stage/sources/` with a `SHA256SUMS`; the Change then cites the copies.
+Task 1.2 copied the files of [S1], [S2], [S4], [S5], [S7] and [S8] below `build/evidence/judge-each-entrance-and-empty-stage/` of the lane, each folder with its `SHA256SUMS`; each copy keeps the path its original took in the maintainer's work folder, which `measure/runs.md` names.
 
-- [S1] The engine's queue, `report-drafts/triage-engine-drafts-2026-11-28.md`, which is still edited, so its SHA-256 is the one task 1.2 records at its copy: section "The queue", row 7; section 3, findings 16 and 17; section 5, item 5.
-- [S2] `draft-changes/engine-findings-0.34.0.md` (`cc195584…`), sections 16 and 17.
+- [S1] The engine's queue, `sources/report-drafts/triage-engine-drafts-2026-11-28.md` (`1bfb74da…` at its copy): section "The queue", row 7; section 3, findings 16 and 17; section 5, item 5.
+- [S2] `sources/draft-changes/engine-findings-0.34.0.md` (`cc195584…`), sections 16 and 17.
 - [S3] Decision 1 of the retired `decide-before-heavy-work`: `git show 38d2c60a:openspec/changes/decide-before-heavy-work/design.md`, lines 47-52.
-- [S4] The fused film's readings and design: `reading-preview-035b-ch6-11-zh.md` (`8c34d7eb…`) findings 1 and 2; `reading-preview-035r-ch1-5-en.md` (`52791268…`), finding 1; `reading-preview-035s-ch1-5-zh.md` (`30085e06…`), the table of early parts; `proto-r1-11c-01-1011-j4-wrap15-a/DESIGN-035t.md` (`58320238…`), the table of thirteen early parts and the parts left under 0.3 s; `design.md` (`ce9e688b…`), line 713.
-- [S5] This draft's measure, `measure/` beside it: `runs.md` with each command, its engine and its output.
+- [S4] The fused film's readings and design, below `sources/fused-picture/`: `reading-preview-035b-ch6-11-zh.md` (`8c34d7eb…`) findings 1 and 2; `reading-preview-035r-ch1-5-en.md` (`52791268…`), finding 1; `reading-preview-035s-ch1-5-zh.md` (`30085e06…`), the table of early parts; `proto-r1-11c-01-1011-j4-wrap15-a/DESIGN-035t.md` (`58320238…`), the table of thirteen early parts and the parts left under 0.3 s; `design.md` (`ce9e688b…`), line 713.
+- [S5] This draft's measure, `measure/`: `runs.md` with each command, its engine and its output.
 - [S6] The owner's record, `build/evidence/owner-words.md` of the canonical checkout, item C-14.
-- [S7] The 035b reader's scan of the build 28.5's reader read: `reading-preview-035b-ch6-11-zh-scratch/scan.tsv` (`bb692426…`), written by `scan.py` (`1cf8bf5c…`) through `scanchunk.sh` (`7f09ec40…`), and the frame `f868.50.png` (`9bb8118d…`).
-- [S8] The second reading of this draft, `reading-7/findings.md` (`8838b8f8…`): findings 1, 3 and 4, and the appendix.
+- [S7] The 035b reader's scan of the build 28.5's reader read, below `sources/fused-picture/reading-preview-035b-ch6-11-zh-scratch/`: `scan.tsv` (`bb692426…`), written by `scan.py` (`1cf8bf5c…`) through `scanchunk.sh` (`7f09ec40…`), and the frame `f868.50.png` (`9bb8118d…`).
+- [S8] The second reading of this draft, `sources/draft-0.41/reading-7/findings.md` (`8838b8f8…`): findings 1, 3 and 4, and the appendix; the re-check of the answers to it stands in `sources/draft-0.41/reading-7-9-recheck/`.
 - [S9] ETHOS 0.2.0-beta.12 as installed on the host, whose counter gives every count here: `ethos/repository/paradigm/size.py`, lines 44-49.
-
-The work folder these paths stand in is named in `measure/runs.md`.
