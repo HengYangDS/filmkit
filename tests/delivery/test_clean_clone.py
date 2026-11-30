@@ -159,6 +159,17 @@ def test_a_tracked_file_edited_is_refused_by_its_path(made, cloned, table_of, ca
     refused("Git reports changed or untracked paths: .gitignore", capsys)
 
 
+def test_an_untracked_path_is_named_as_the_film_names_it(made, cloned, table_of, capsys):
+    rebuilt(made, table_of)
+    (cloned / "content/旁白.txt").write_text("a narration's notes\n")
+    refused("Git reports changed or untracked paths: content/旁白.txt", capsys)
+
+
+def test_a_renamed_path_is_named_once_by_its_new_name():
+    status = ["R  content/new.txt", "content/old.txt", "?? notes.txt"]
+    assert clean_clone.changed(status) == ["content/new.txt", "notes.txt"]
+
+
 def test_a_record_that_started_before_the_clone_is_refused_by_its_path(
     made, cloned, table_of, capsys
 ):

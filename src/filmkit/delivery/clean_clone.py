@@ -31,11 +31,12 @@ from filmkit.picture.browser import TOOL_CACHE
 # Seconds one Git command of the check may take.
 DEADLINE = 60
 # What the check asks Git, in order: HEAD's commit, the tags at it, every changed or untracked
-# path, and HEAD's reflog with each entry's time in seconds.
+# path, each as Git holds it, unquoted, after a NUL, and HEAD's reflog with each entry's time in
+# seconds.
 QUESTIONS = (
     ("rev-parse", "HEAD"),
     ("tag", "--points-at", "HEAD"),
-    ("status", "--porcelain", "--untracked-files=all"),
+    ("status", "--porcelain", "-z", "--untracked-files=all"),
     ("reflog", "show", "--date=unix", "--format=%gd%x09%gs", "HEAD"),
 )
 # How Git's own clone entry in HEAD's reflog opens; the address follows.
@@ -57,8 +58,7 @@ def checkout(root: Path) -> dict:
         commit, tags, status, reflog = (asked(Path(home), root, *what) for what in QUESTIONS)
     found = [] if tags else [f"No tag points at HEAD, commit {commit[0]}"]
     if status:
-        paths = ", ".join(line[3:] for line in status)
-        found.append(f"Git reports changed or untracked paths: {paths}")
+        found.append(f"Git reports changed or untracked paths: {', '.join(changed(status))}")
     cloned = clone_entry(reflog)
     if cloned is None:
         held = "; ".join(entry.partition("\t")[2] or UNSTATED for entry in reflog) or "no entry"
@@ -90,8 +90,9 @@ def checkout(root: Path) -> dict:
 
 
 def asked(home: Path, root: Path, *arguments: str) -> list[str]:
-    """The lines Git prints for a question of the repository that holds `root`; one that fails,
-    cannot be run or runs past the check's deadline is refused in one line."""
+    """The lines Git prints for a question of the repository that holds `root`, or with `-z` the
+    fields it ends with a NUL; one that fails, cannot be run or runs past the check's deadline is
+    refused in one line."""
     command = " ".join(("git", *arguments))
     try:
         done = git(home, "--no-optional-locks", "-C", str(root), *arguments, deadline=DEADLINE)
@@ -102,7 +103,21 @@ def asked(home: Path, root: Path, *arguments: str) -> list[str]:
     if done.returncode != 0:
         said = done.stderr.decode("utf-8", "replace").strip().splitlines() or ["no word"]
         raise CleanCloneError(f"{command} failed: {said[-1]}")
-    return done.stdout.decode("utf-8", "replace").splitlines()
+    printed = done.stdout.decode("utf-8", "replace")
+    if "-z" in arguments:
+        return [field for field in printed.split("\0") if field]
+    return printed.splitlines()
+
+
+def changed(status: list[str]) -> list[str]:
+    """The path of each entry of `git status --porcelain -z`, a rename's or a copy's source,
+    which follows the entry as a field of its own, left out."""
+    paths, fields = [], iter(status)
+    for field in fields:
+        paths.append(field[3:])
+        if field[0] in "RC":
+            next(fields, None)
+    return paths
 
 
 def clone_entry(reflog: list[str]) -> tuple[datetime, str] | None:
