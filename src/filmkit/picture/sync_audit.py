@@ -99,18 +99,25 @@ def pieces(text: str) -> list[tuple[str, int, int]]:
 
 
 def showing(whole: str, painted: str) -> set[str]:
-    """The " · " pieces of a name that a text it paints shows: the pieces the text is or holds
-    whole, alone; for any other text, each piece that the first place of its units in the name's
-    overlaps, or every piece where they stand nowhere in it."""
+    """The " · " pieces of a name that a text it paints shows, read by the text's own pieces: one
+    that is a piece of the name shows that piece, and any other each piece of the name that its
+    first place in the name's units overlaps; a text with a piece that stands nowhere in the name,
+    or that shows none, shows every piece."""
     spans = pieces(whole)
-    held = {piece for piece, _, _ in spans} & {piece for piece, _, _ in pieces(painted)}
-    if held:
-        return held
-    needle = units(painted)
-    at = units(whole).find(needle) if needle else -1
-    if at < 0:
-        return {piece for piece, _, _ in spans}
-    return {piece for piece, start, end in spans if start < at + len(needle) and at < end}
+    names = {piece for piece, _, _ in spans}
+    shown: set[str] = set()
+    for part, _, _ in pieces(painted):
+        if part in names:
+            shown.add(part)
+            continue
+        needle = units(part)
+        if not needle:
+            continue
+        at = units(whole).find(needle)
+        if at < 0:
+            return names
+        shown |= {piece for piece, start, end in spans if start < at + len(needle) and at < end}
+    return shown or names
 
 
 def legible_labels(
