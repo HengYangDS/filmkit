@@ -11,6 +11,7 @@ import pytest
 
 import filmkit.media as media
 import filmkit.narration.anchors as anchors
+import filmkit.narration.caption_rate as caption_rate
 import filmkit.production as production
 import filmkit.repository as repository
 import filmkit.soundtrack.assembly as soundtrack_assembly
@@ -399,3 +400,119 @@ def test_a_timeline_whose_script_marks_no_anchor_holds_none():
     timeline = {"segments": [{**unmarked, "text": "甲乙。", "words": words}]}
     anchors.place(timeline, "zh")
     assert "anchors" not in timeline["segments"][0]
+
+
+# An English edition of one chapter: each thought's last line reads at 25.2 characters per second
+# to the least quiet after it, which the design gives at its statement join, from the thought
+# range's low end, and at its question join, and the line's bound gives before the paragraph gap.
+# Each thought is its first line, its last line, and the quiet after it, or None.
+LEAST = {"statement": 0.36, "question": 0.6, "paragraph": 0.3 + 0.4 * 0.9}
+TIMING = {"tail_seconds": 0.25, "short_cue_lead_seconds": 0.1}
+SPOKEN = {
+    "01": [
+        (
+            "Every value that the ledger holds is read ",
+            "again and kept in its own place.",
+            "statement",
+        ),
+        ("Each change that follows it is named in ", "the record beside the value.", "paragraph"),
+    ],
+    "02": [
+        (
+            "Why does a value that was read once need ",
+            "to be read a second time again?",
+            "question",
+        ),
+        ("Because the record must show what it was ", "when the change was first made.", None),
+    ],
+}
+
+
+def laid(thoughts: list[tuple]) -> tuple[list[tuple[str, float, float]], list[tuple], float]:
+    """A segment's words with their times, each thought's span and its recording's seconds: 0.4 s
+    of quiet, each thought's first line over 1.8 s, 0.5 s of quiet at a join, 0.6 s after."""
+    words, spans, at = [], [], 0.4
+    for index, (first, last, after) in enumerate(thoughts):
+        at += 0.5 if index else 0.0
+        begin = at
+        for line, span in ((first, 1.8), (last, len(last) / 25.2 - LEAST[after] if after else 1.5)):
+            names, step = line.split(), span / len(line.split())
+            words += [
+                (n.strip(".?"), at + step * k, at + step * (k + 1)) for k, n in enumerate(names)
+            ]
+            at += span
+        spans.append((begin, at))
+    return words, spans, at + 0.6
+
+
+def english_edition(tmp_path, monkeypatch, performance) -> production.Edition:
+    """The English edition of SPOKEN, staged as `two_chapters` stages its Chinese one, each
+    thought's speech a tone, under a pause contract whose statement and paragraph pauses are the
+    low ends of their ranges."""
+    release = repository.read(production.Edition("en").script)["release"]
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    monkeypatch.setattr(soundtrack_assembly, "CREDITS_DURATION", 4)
+    monkeypatch.setattr(soundtrack_assembly, "validate_group_inputs", lambda *_, **__: set())
+    edition = production.Edition("en")
+    edition.evidence.mkdir(parents=True)
+    segments, records, alignments = [], [], []
+    for name, thoughts in SPOKEN.items():
+        words, spans, seconds = laid(thoughts)
+        groups = [" " * bool(k) + first + last for k, (first, last, _) in enumerate(thoughts)]
+        lines = [line for first, last, _ in thoughts for line in (first, last + " ")]
+        segments.append(
+            {"id": name, "chapter": "a", "title": name, "text": "".join(groups)}
+            | {"utterance_groups": groups, "caption_phrases": [*lines[:-1], lines[-1].strip()]}
+        )
+        pcm = np.zeros(round(seconds * RATE))
+        for begin, end in spans:
+            time = np.arange(round(end * RATE) - round(begin * RATE)) / RATE
+            pcm[round(begin * RATE) : round(end * RATE)] = 6000 * np.sin(2 * np.pi * 220 * time)
+        path = tmp_path / f"take-{name}.wav"
+        with wave.open(str(path), "wb") as audio:
+            audio.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+            audio.writeframes(np.rint(pcm).astype("<i2").tobytes())
+        digest = repository.content_sha(segments[-1]["text"])
+        row = {"id": name, "text_sha256": digest, "wav_sha256": repository.sha(path)}
+        records.append({**row, "text": segments[-1]["text"], "path": path.name})
+        items = [{"text": w, "start_time": s, "end_time": e} for w, s, e in words]
+        alignments.append({**row, "items": items})
+    pauses = {**performance["designed_pauses"], "thought": 0.36, "question": 0.6, "paragraph": 0.9}
+    contract = {**performance, "designed_pauses": pauses, "thought_pause_range": [0.36, 0.6]}
+    contract |= {"paragraph_pause_range": [0.9, 2.0], "thought_level_tolerance_db": 0.75}
+    script = {
+        "title": "Sample Reel",
+        "voice_performance": contract,
+        "caption_timing": {**TIMING, "hold_mode": "full-interval"},
+        "release": release,
+        "chapters": [{"id": "a", "title": "A"}],
+        "segments": segments,
+    }
+    repository.write(edition.script, script)
+    repository.write(edition.narration_selected, {"records": records})
+    repository.write(edition.alignment_selected, {"records": alignments})
+    return edition
+
+
+@pytest.mark.ffmpeg
+def test_the_sound_gate_refuses_no_cue_that_the_rate_line_passes(
+    tmp_path, monkeypatch, performance
+):
+    edition = english_edition(tmp_path, monkeypatch, performance)
+    soundtrack_assembly.assemble(edition)
+    fast = json.loads(edition.audio_assembly.read_text())["captions_above_reading_rate"]
+    script = repository.read(edition.script)
+    groups = {segment["id"]: segment["utterance_groups"] for segment in script["segments"]}
+    gate = {
+        f"{cue['segment']}.{k}"
+        for cue in fast
+        for k, group in enumerate(groups[cue["segment"]], 1)
+        if cue["text"] in group
+    }
+    records = repository.read(edition.narration_selected)["records"]
+    aligned = {row["id"]: row for row in repository.read(edition.alignment_selected)["records"]}
+    plan = caption_rate.plan("en", script, FILM)
+    # The joins' last cues are laid out at 25.2 and the paragraph's end, which the allocation may
+    # give more than its least gap, here at 25.1; the line refuses each thought the gate's timing
+    # finds fast.
+    assert {"01.1", "02.1"} <= gate <= set(caption_rate.refused(plan, records, aligned))

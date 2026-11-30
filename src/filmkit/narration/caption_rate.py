@@ -13,6 +13,14 @@ which the assembly lays out nothing, the line is not judged. No hearing settles 
 
 A take's margin from the line is its fastest cue that the film does not declare, below the rate,
 as a share of the rate (`share`).
+
+`refused` asks the line of each segment of the narration's alignment, as the sound gate will time
+it: the segment's recording decoded and shaped as the assembly does it, and each thought's first
+cue after a join shortened by the quiet the design may remove before it. Where the next thought's
+first word is aligned before the middle of the join's heard quiet and the native quiet passes the
+join's least designed pause, the word keeps its start while the words after it move up to the heard
+quiet's length earlier (`soundtrack.pauses.design_thought_pauses`,
+`soundtrack.quiet.shifted_items`).
 """
 
 from __future__ import annotations
@@ -22,6 +30,7 @@ import tempfile
 from pathlib import Path
 
 import filmkit.media as media
+import filmkit.repository as repository
 from filmkit.captions import CaptionError
 from filmkit.captions.timing import (
     captions_above_rate,
@@ -31,8 +40,15 @@ from filmkit.captions.timing import (
     reading_rate,
     thought_cues,
 )
-from filmkit.narration.spoken_units import AlignmentError
-from filmkit.soundtrack.pauses import gap_kinds, least_quiet_after
+from filmkit.narration.spoken_units import AlignmentError, thought_spans
+from filmkit.soundtrack.pauses import (
+    PauseError,
+    ThoughtJoin,
+    gap_kinds,
+    least_join_pause,
+    least_quiet_after,
+    thought_joins,
+)
 from filmkit.soundtrack.policy import designed_pause_policy
 from filmkit.soundtrack.quiet import shape_inner_quiet
 from filmkit.specification import RATE
@@ -107,17 +123,26 @@ def measured(plan: Plan, thought: str, path: Path, items: list[dict]) -> dict:
         return {"why": plan.why}
     segment, index = _place(plan, thought)
     text = segment["utterance_groups"][index - 1]
-    with tempfile.TemporaryDirectory(prefix="filmkit-caption-rate-") as work:
-        audio = media.decoded_recording(path, Path(work) / "take.wav")
     try:
-        shaped = shape_inner_quiet(audio, items, text, [text], RATE, plan.policy)
-        words = [
-            {"text": item["text"], "start": item["start_time"], "end": item["end_time"]}
-            for item in shaped.items
-        ]
+        shaped = shape_inner_quiet(_decoded(path), items, text, [text], RATE, plan.policy)
+        words = _words(shaped.items)
         return timed(plan, segment, index, words, len(shaped.samples) / RATE - words[-1]["end"])
     except (AlignmentError, CaptionError) as error:
         return {"rate": reading_rate(plan.code), "unplaced": str(error)}
+
+
+def _decoded(path: Path):
+    """A recording decoded as the assembly decodes it, through a work file removed after."""
+    with tempfile.TemporaryDirectory(prefix="filmkit-caption-rate-") as work:
+        return media.decoded_recording(path, Path(work) / "recording.wav")
+
+
+def _words(items: list[dict]) -> list[dict]:
+    """Aligned items as a timeline's words."""
+    return [
+        {"text": item["text"], "start": item["start_time"], "end": item["end_time"]}
+        for item in items
+    ]
 
 
 def timed(plan: Plan, segment: dict, index: int, words: list[dict], left: float) -> dict:
@@ -163,3 +188,65 @@ def share(measure: dict | None) -> float | None:
         cue["characters_per_second"] for cue in measure["cues"] if cue["text"] not in declared
     ]
     return (measure["rate"] - max(speeds)) / measure["rate"] if speeds else None
+
+
+def refused(plan: Plan, ordered: list[dict], aligned: dict) -> dict[str, dict]:
+    """Each thought of the narration that the line refuses on its segment's recording `ordered`
+    holds and its alignment `aligned` holds by id, by name, with its measure."""
+    if plan.why:
+        return {}
+    found = {}
+    for record in ordered:
+        measures = _segment(plan, record, aligned[record["id"]]["items"])
+        for index, measure in enumerate(measures, 1):
+            if line(measure)["passes"] is False:
+                found[f"{record['id']}.{index}"] = measure
+    return found
+
+
+def _segment(plan: Plan, record: dict, items: list[dict]) -> list[dict]:
+    """Each thought's measure on a segment's recording, decoded and shaped as the assembly
+    does it."""
+    segment = plan.segments[record["id"]]
+    text, groups = segment["text"], segment["utterance_groups"]
+    unplaced = {"rate": reading_rate(plan.code)}
+    try:
+        audio = _decoded(repository.ROOT / record["path"])
+        shaped = shape_inner_quiet(audio, items, text, groups, RATE, plan.policy)
+        spans = thought_spans(text, shaped.items, groups)
+    except (AlignmentError, CaptionError) as error:
+        return [{**unplaced, "unplaced": str(error)}] * len(groups)
+    try:
+        joins = thought_joins(shaped.samples, shaped.items, text, groups, RATE)
+    except PauseError:
+        # The assembly refuses a join without quiet; the gate then reads its words as aligned.
+        joins = []
+    measures, end = [], len(shaped.samples) / RATE
+    for index, span in enumerate(spans, 1):
+        words = _words(shaped.items[span.first : span.last + 1])
+        if 1 < index <= len(joins) + 1:
+            words = _moved(words, _loss(plan.policy, groups[index - 2], joins[index - 2]))
+        try:
+            measures.append(timed(plan, segment, index, words, end - words[-1]["end"]))
+        except (AlignmentError, CaptionError) as error:
+            measures.append({**unplaced, "unplaced": str(error)})
+    return measures
+
+
+def _loss(policy: dict, before: str, join: ThoughtJoin) -> float:
+    """The seconds the design may remove after the next thought's first word at a join: the heard
+    quiet's length, where that word is aligned before its middle and the native quiet passes the
+    join's least designed pause after the thought `before`; else none."""
+    if join.heard is None or join.spoken_start >= (join.heard[0] + join.heard[1]) // 2:
+        return 0.0
+    if (join.end - join.begin) / RATE <= least_join_pause(policy, before):
+        return 0.0
+    return (join.heard[1] - join.heard[0]) / RATE
+
+
+def _moved(words: list[dict], loss: float) -> list[dict]:
+    """A thought's words with every time after its first word's start `loss` seconds earlier, as
+    the layout moves them, no word ending before it starts."""
+    first, *rest = words
+    moved = [{**word, "start": word["start"] - loss, "end": word["end"] - loss} for word in rest]
+    return [{**first, "end": max(first["start"], first["end"] - loss)}, *moved]

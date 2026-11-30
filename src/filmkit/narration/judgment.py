@@ -127,6 +127,8 @@ SAID = {
     "rate": "shows a caption cue faster than its language's reading rate",
     "gate-pause": "holds an unmarked pause above its limit as the selection measures its segment",
     "gate-terms": "says a declared term beyond its bounds as the selection measures its segment",
+    "gate-rate": "shows a caption cue faster than its language's reading rate as the sound gate "
+    "will time its segment",
 }
 # What the clarity line says of a take under its line that no hearing settles: it is neither
 # passed nor refused, and waits for the owner's ear.
@@ -680,6 +682,9 @@ def gate_refused(code: str, script: dict, records: list[dict], aligned: dict, fi
                 refused.setdefault(occurrence["thought"], []).append("terms")
     if lost:
         raise SystemExit("\n".join(lost))
+    plan = caption_rate.plan(code, repository.read(edition.script), film)
+    for name in caption_rate.refused(plan, ordered, aligned):
+        refused.setdefault(name, []).append("rate")
     return {name: sorted(set(lines)) for name, lines in refused.items()}
 
 

@@ -12,8 +12,10 @@ from fit_bench import PERFORMANCE
 
 import filmkit.film as film
 import filmkit.media as media
+import filmkit.narration.caption_rate as caption_rate
 import filmkit.narration.judgment as narration_judgment
 import filmkit.repository as repository
+from filmkit.narration.pronunciation import read_spoken
 from filmkit.production import Edition
 
 RATE = 24000
@@ -26,13 +28,11 @@ TIMING = {"tail_seconds": 0.25, "short_cue_lead_seconds": 0.1, "hold_mode": "ful
 SAID = "rate: it shows a caption cue faster than its language's reading rate"
 
 
-def placed(where: float, said: str = "it") -> list[tuple[str, float, float]]:
-    """The thought's words as the aligner places them: its first line from 0.15 s to 1.05 s and
-    its second from `where`, so that its first cue holds from 0.15 s until `where`."""
-    first = [
-        ("There", 0.15, 0.35), ("is", 0.37, 0.45), ("a", 0.47, 0.50),
-        ("market-data", 0.52, 0.85), ("pipeline", 0.87, 1.05),
-    ]  # fmt: skip
+def placed(where: float, said: str = "it", line: str = FAST) -> list[tuple[str, float, float]]:
+    """The thought's words as the aligner places them: its first line, of five words, from 0.15 s
+    to 1.05 s and its second from `where`, so that its first cue holds from 0.15 s until `where`."""
+    times = [(0.15, 0.35), (0.37, 0.45), (0.47, 0.50), (0.52, 0.85), (0.87, 1.05)]
+    first = [(word, *time) for word, time in zip(line.split(), times, strict=True)]
     rest = ["where", said, "begins", "and", "where", "every", "value", "is", "checked"]
     return first + [(word, where + 0.2 * n, where + 0.2 * n + 0.18) for n, word in enumerate(rest)]
 
@@ -51,11 +51,12 @@ def write(path, pcm: np.ndarray) -> None:
         take.writeframes(pcm.tobytes())
 
 
-def script(*, text: str = THOUGHT, lines: list | None = None, **performance) -> None:
-    """The English script of one segment of one thought, 26.1, with its caption timing and pause
-    contract, the segment's caption lines authored where `lines` names them."""
+def script(*, text: str = THOUGHT, lines: list | None = None, groups=None, **performance) -> None:
+    """The English script of one segment, 26, of one thought or of `groups`, with its caption
+    timing and pause contract, the segment's caption lines authored where `lines` names them."""
     segment = {"id": "26", "chapter": "a", "title": "A scene", "text": text}
-    segment |= {"utterance_groups": [text], **({"caption_phrases": lines} if lines else {})}
+    segment |= {"utterance_groups": groups or [text]}
+    segment |= {"caption_phrases": lines} if lines else {}
     repository.write(
         Edition("en").script,
         {
@@ -244,3 +245,73 @@ def test_a_choice_takes_the_calmer_of_two_accepted_takes_as_clear_as_each_other(
     assert narration_judgment.margin(takes[0]) == pytest.approx(0.02)
     assert narration_judgment.margin(takes[1]) == pytest.approx(0.10)
     assert narration_judgment.choose(takes)["seed"] == 2
+
+
+def items(words: list[tuple[str, float, float]]) -> list[dict]:
+    return [{"text": word, "start_time": start, "end_time": end} for word, start, end in words]
+
+
+HERE = "Here is one market-data pipeline"
+
+
+def test_a_cue_only_the_segments_alignment_shows_fast_is_refused_by_the_gate(judged, voiced):
+    # Aligned alone, the take's first cue shows its 32 characters for 1.45 s; the segment's own
+    # alignment places the second line from 1.40 s, so that the cue shows for 1.25 s.
+    text = f"{HERE} {REST}"
+    script(text=text, lines=[f"{HERE} ", REST])
+    alone = judged({text: placed(1.6, line=HERE)}, spoken=text)
+    assert alone["lines"]["rate"] == {"passes": True}
+    write(repository.ROOT / "26.wav", voiced(seconds=4.0))
+    record, aligned = (
+        {"id": "26", "path": "26.wav"},
+        {"26": {"items": items(placed(1.4, line=HERE))}},
+    )
+    spoken = read_spoken(Edition("en").script)
+    gate = narration_judgment.gate_refused("en", spoken, [record], aligned)
+    assert gate == {"26.1": ["rate"]}
+    plan = caption_rate.plan("en", repository.read(Edition("en").script), narration_judgment.FILM)
+    (cue,) = caption_rate.refused(plan, [record], aligned)["26.1"]["fast"]
+    assert (cue["text"], cue["characters_per_second"]) == (HERE, 25.6)
+    (row,) = narration_judgment.with_gates([{"thought": "26.1", **alone}], gate)
+    assert row["failed"] == ["gate-rate"]
+    said = f"  26.1: gate-{SAID} as the sound gate will time its segment"
+    assert narration_judgment.refusal([row]) == [said]
+
+
+FIRST = "First it is set. "
+KEPT = "Then every value is kept in place "
+NAMED = "and every change that follows is named in the record."
+
+
+def joined(start: float) -> list[dict]:
+    """The words of segment 26, FIRST and then KEPT and NAMED, the second thought's first word
+    aligned at `start`, in the quiet of the join."""
+    first = [("First", 0.15, 0.6), ("it", 0.62, 0.9), ("is", 0.92, 1.2), ("set", 1.22, 2.0)]
+    kept = [(w, 2.62 + 0.15 * n, 2.75 + 0.15 * n) for n, w in enumerate(KEPT.split()[1:])]
+    named = [(w, 3.72 + 0.2 * n, 3.9 + 0.2 * n) for n, w in enumerate(NAMED[:-1].split())]
+    return items([*first, ("Then", start, 2.6), *kept, *named])
+
+
+def test_a_first_word_inside_the_joins_quiet_shortens_its_cue_by_that_quiet(judged):
+    # The join holds 0.405 s of native quiet up to 65 ms into the next word, 0.10 s of it heard
+    # as quiet, from 2.30 s; the design may take it down to the thought range's 0.3 s. A first
+    # word aligned before the heard quiet's middle keeps its start, while the words after it may
+    # move 0.10 s earlier: the first cue's 33 characters then show for 1.28 s, too fast.
+    script(
+        text=FIRST + KEPT + NAMED,
+        lines=[FIRST, KEPT, NAMED],
+        groups=[FIRST[:-1], " " + KEPT + NAMED],
+    )
+    pcm = (0.3 * 32767 * np.sin(2 * np.pi * 180 * np.arange(6 * RATE) / RATE)).astype(np.int16)
+    pcm[: round(0.1 * RATE)] = 0
+    noise = np.random.default_rng(0).integers(-200, 201, round(0.45 * RATE))
+    pcm[round(2.0 * RATE) : round(2.45 * RATE)] = noise
+    pcm[round(2.3 * RATE) : round(2.4 * RATE)] = 0
+    write(repository.ROOT / "26.wav", pcm)
+    plan = caption_rate.plan("en", repository.read(Edition("en").script), narration_judgment.FILM)
+    record = {"id": "26", "path": "26.wav"}
+    inside = caption_rate.refused(plan, [record], {"26": {"items": joined(2.34)}})
+    (cue,) = inside["26.2"]["fast"]
+    assert (cue["start"], cue["end"], cue["characters_per_second"]) == (2.34, 3.62, 25.8)
+    # Aligned after the middle, the first word moves with the words after it: 1.36 s, in time.
+    assert caption_rate.refused(plan, [record], {"26": {"items": joined(2.36)}}) == {}
