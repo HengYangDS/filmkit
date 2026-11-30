@@ -7,6 +7,7 @@ import json
 import pytest
 
 import filmkit.narration.pronunciation as narration_pronunciation
+import filmkit.narration.thought_groups as narration_thought_groups
 import filmkit.repository as repository
 from filmkit.production import CODES, Edition
 
@@ -413,6 +414,7 @@ def test_a_chinese_text_that_holds_english_words_is_accepted(test_languages):
 
 def test_authored_utterance_groups_refuse_source_or_pronunciation_drift():
     section = {
+        "id": "01",
         "text": "OpenSpec 保存意图。然后核验事实。",
         "spoken_text": "Open Spec 保存意图。然后核验事实。",
         "utterance_groups": ["OpenSpec 保存意图。", "然后核验事实。"],
@@ -423,14 +425,32 @@ def test_authored_utterance_groups_refuse_source_or_pronunciation_drift():
         {"text": "OpenSpec 保存意图。", "spoken_text": "Open Spec 保存意图。"},
         {"text": "然后核验事实。", "spoken_text": "然后核验事实。"},
     ]
-    for groups in (
-        None,
-        ["OpenSpec 保存意图。", "然后核验。"],
-        ["Open", "Spec 保存意图。然后核验事实。"],
+    for groups, rule in (
+        (None, "its utterance_groups are not a list of two or more texts with words"),
+        (["OpenSpec 保存意图。", "然后核验。"], "its utterance_groups do not join to its text"),
+        (["Open", "Spec 保存意图。然后核验事实。"], "its thought 1 ends no sentence"),
     ):
-        with pytest.raises(ValueError, match="exact text and complete thought endings"):
+        with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
             narration_pronunciation.native_utterance_plan(
                 {**section, "utterance_groups": groups}, contract
             )
-    with pytest.raises(ValueError, match="change the declared speech mapping"):
+        assert str(refusal.value) == f"segment 01: {rule}"
+
+
+def test_a_spoken_text_its_thoughts_are_not_given_is_named_with_the_one_they_are_given():
+    section = {
+        "id": "01",
+        "text": "OpenSpec 保存意图。然后核验事实。",
+        "spoken_text": "Open Spec 保存意图。然后核验事实。",
+        "utterance_groups": ["OpenSpec 保存意图。", "然后核验事实。"],
+    }
+    with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
         narration_pronunciation.native_utterance_plan(section, {"normalization": []})
+    assert str(refusal.value) == (
+        "segment 01: its spoken_text is not “OpenSpec 保存意图。然后核验事实。”, which its "
+        "edition's normalization gives its thoughts"
+    )
+    section.pop("spoken_text")
+    with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
+        narration_pronunciation.native_utterance_plan(section, {"normalization": [OPEN_SPEC]})
+    assert str(refusal.value) == "segment 01: it states no spoken_text"

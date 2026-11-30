@@ -172,3 +172,61 @@ def test_a_retained_run_on_take_that_is_cut_while_voiced_is_refused(run_on_recor
     root, record, _, _ = run_on_record(natural=False)
     with pytest.raises(RuntimeError, match="run-on take does not end naturally"):
         narration_thought_groups.validate_group_inputs(record, root=root)
+
+
+# A segment whose two thoughts read: each has words and ends a sentence, and they join to its text.
+THOUGHTS = ["We check the facts.", " Then we judge."]
+SEGMENT = {"id": "01", "text": "".join(THOUGHTS), "utterance_groups": THOUGHTS}
+LIST = "its utterance_groups are not a list of two or more texts with words"
+
+
+def test_a_segment_whose_thoughts_read_gives_them():
+    assert narration_thought_groups.authored_groups(SEGMENT) == THOUGHTS
+
+
+def test_the_refusal_of_a_segment_s_thoughts_is_a_value_error_as_before():
+    assert issubclass(narration_thought_groups.ThoughtsError, ValueError)
+
+
+@pytest.mark.parametrize(
+    ("segment", "rules"),
+    [
+        ({"id": "01", "utterance_groups": THOUGHTS}, "it states no text"),
+        ({**SEGMENT, "utterance_groups": "".join(THOUGHTS)}, LIST),
+        ({**SEGMENT, "utterance_groups": ["".join(THOUGHTS)]}, LIST),
+        (
+            {
+                **SEGMENT,
+                "text": "We check the facts.  Then we judge.",
+                "utterance_groups": [THOUGHTS[0], " ", THOUGHTS[1]],
+            },
+            LIST,
+        ),
+        (
+            {**SEGMENT, "text": "We check the facts. Then we decide."},
+            "its utterance_groups do not join to its text",
+        ),
+        (
+            {
+                "id": "01",
+                "text": "We check the facts Then we judge.",
+                "utterance_groups": ["We check the facts", " Then we judge."],
+            },
+            "its thought 1 ends no sentence",
+        ),
+        (
+            {
+                "id": "01",
+                "text": "Other.",
+                "utterance_groups": ["We check the facts", " Then we judge"],
+            },
+            "its utterance_groups do not join to its text; its thought 1 ends no sentence; "
+            "its thought 2 ends no sentence",
+        ),
+        ({"id": "01", "utterance_groups": None}, f"it states no text; {LIST}"),
+    ],
+)
+def test_a_segment_whose_thoughts_do_not_read_is_named_with_each_rule_it_breaks(segment, rules):
+    with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
+        narration_thought_groups.authored_groups(segment)
+    assert str(refusal.value) == f"segment 01: {rules}"
