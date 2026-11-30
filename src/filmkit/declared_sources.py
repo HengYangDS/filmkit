@@ -547,15 +547,21 @@ def placement_problems(root: Path, declared: dict) -> list[str]:
             f"{old} is the {code} edition's file at its old place; move it to {place}"
             for place, old in moved.items()
         ]
-        found += [
-            f"{DECLARATION} names a missing file: editions.{code}: {place}"
+        missing = [
+            place
             for place in edition_files(code, slug)
             if place not in moved and not (root / place).is_file()
         ]
         found += [
+            f"{DECLARATION} names a missing file: editions.{code}: {place}" for place in missing
+        ]
+        # A place named missing, a folder standing there or nothing, is not named unreadable too.
+        found += [
             problem
             for path in (*edition_files(code, slug)[:3], derived.readings, *moved.values())
-            if path.endswith(".json") and (problem := _unreadable(root, path))
+            if path.endswith(".json")
+            and path not in missing
+            and (problem := _unreadable(root, path))
         ]
         identities[cast_path] = cited_outside(cast, references)
         found += [

@@ -314,18 +314,21 @@ def test_a_pronunciation_of_another_form_is_named_once_under_its_own_edition(cop
     assert verdict["outcome"] == "refuse"
 
 
-def test_a_missing_pronunciation_is_named_by_the_loader_alone(copied):
-    (copied / CHINESE).unlink()
-    verdict = check.asked(repository.ROOT, write=False)
-    missing = f"{film.DECLARATION} names a missing file: editions.zh: {CHINESE}"
-    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"declaration": [missing]}
+# How the Chinese pronunciation cannot be read, each with what the loader's one line says of it.
+CANNOT_READ = {
+    "missing": (lambda part: part.unlink(), "names a missing file"),
+    "not-json": (lambda part: part.write_text("{"), "cannot be read"),
+    "a-folder": (lambda part: part.unlink() or part.mkdir(), "names a missing file"),
+    "closed": (lambda part: part.chmod(0), "cannot be read"),
+}
 
 
-def test_a_pronunciation_that_is_not_json_is_named_by_the_loader_alone(copied):
-    (copied / CHINESE).write_text("{")
+@pytest.mark.parametrize(("unread", "said"), CANNOT_READ.values(), ids=CANNOT_READ)
+def test_a_pronunciation_that_cannot_be_read_is_named_by_the_loader_alone(copied, unread, said):
+    unread(copied / CHINESE)
     verdict = check.asked(repository.ROOT, write=False)
     (named,) = verdict["findings"]["declaration"]
-    assert named.startswith(f"{CHINESE} cannot be read: ")
+    assert said in named and CHINESE in named
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"declaration": [named]}
 
 

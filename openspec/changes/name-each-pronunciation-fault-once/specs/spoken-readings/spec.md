@@ -45,7 +45,7 @@ Wherever an edition's pronunciation is read, the engine SHALL refuse each normal
 
 ### Requirement: Each fault of an edition's pronunciation is named once
 
-In `filmkit check`, a pronunciation that is missing or is not JSON SHALL be named under `declaration` alone; every other fault of a pronunciation SHALL be named once, under its own edition's `readings`; and the check SHALL reach its verdict.
+In `filmkit check`, a pronunciation that is missing or cannot be read as JSON SHALL be named once, under `declaration` alone; every other fault of a pronunciation SHALL be named once, under its own edition's `readings`; and the check SHALL reach its verdict.
 
 #### Scenario: A rule that is no object
 
@@ -61,6 +61,11 @@ In `filmkit check`, a pronunciation that is missing or is not JSON SHALL be name
 
 - **WHEN** `content/zh/pronunciation.json` is not JSON
 - **THEN** the question `declaration` names the file that cannot be read, the question `readings` names nothing of it, and the check reaches its verdict
+
+#### Scenario: A pronunciation that cannot be opened
+
+- **WHEN** a folder stands at `content/zh/pronunciation.json`, or a file that the check cannot open
+- **THEN** the question `declaration` names it once, the question `readings` names nothing of it, and the check reaches its verdict
 
 ## MODIFIED Requirements
 

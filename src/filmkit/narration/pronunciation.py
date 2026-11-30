@@ -45,14 +45,15 @@ SPOKEN_SEGMENT = ("id", "text", "spoken_text", "utterance_groups")
 
 
 class PronunciationError(ValueError):
-    """An edition's pronunciation is missing or not JSON (`UnreadablePronunciation`), is not of the
-    form its readers read, contradicts its own stress, or one of its targets or normalization rules
-    cites a source that no list holds."""
+    """An edition's pronunciation is missing or cannot be read as JSON (`UnreadablePronunciation`),
+    is not of the form its readers read, contradicts its own stress, or one of its targets or
+    normalization rules cites a source that no list holds."""
 
 
 class UnreadablePronunciation(PronunciationError):
-    """An edition's pronunciation that is missing or is not JSON, which the loader names, as it
-    names every source of an edition (`filmkit.declared_sources.placement_problems`), in the same
+    """An edition's pronunciation that is missing, or that cannot be read as JSON: a file it cannot
+    open, or one that is not JSON. The loader names it, as it names every source of an edition
+    (`filmkit.declared_sources.placement_problems`), and where the file cannot be read in the same
     words (design decision 4 of name-each-pronunciation-fault-once)."""
 
 
@@ -136,8 +137,8 @@ def pronunciation(code: str) -> tuple[dict, str]:
     (`filmkit.declared_sources.under_successors`).
 
     Raises:
-        UnreadablePronunciation: the file does not exist or is not JSON, named in one line by the
-            file alone.
+        UnreadablePronunciation: the file does not exist or cannot be read as JSON, named in one
+            line by the file alone.
         PronunciationError: the part is not of the form its readers read (`Pronunciation`), named
             in one line with every field of another form; a stress target contradicts itself; or
             a target or a normalization rule cites a source that neither the file nor the
@@ -154,6 +155,8 @@ def pronunciation(code: str) -> tuple[dict, str]:
     except FileNotFoundError:
         msg = f"{path} does not exist; write the edition's pronunciation there"
         raise UnreadablePronunciation(msg) from None
+    except OSError as error:
+        raise UnreadablePronunciation(f"{path} cannot be read: {error}") from None
     try:
         read = json.loads(raw)
     except ValueError as error:

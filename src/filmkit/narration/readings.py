@@ -6,9 +6,9 @@ and the kind `cmudict-stress` holds its stress targets to CMUdict's ARPAbet, as 
 
 An edition's pronunciation, of the schema version 2 that the declaration's `[pronunciation]` table
 states, declares how its narration is read wherever a narrator could read it more than one way. Each
-edition's check reads its own pronunciation alone: one that is missing or not JSON is the loader's
-to name, and one of another form, or with a target or a normalization rule that cites a source
-neither it nor that table lists, is refused under its edition. The watch list that a language
+edition's check reads its own pronunciation alone: one that is missing or cannot be read as JSON is
+the loader's to name, and one of another form, or with a target or a normalization rule that cites a
+source neither it nor that table lists, is refused under its edition. The watch list that a language
 declares for `pinyin-readings` names the characters whose readings a narrator confuses, in two
 classes: an occurrence of a word character must lie in a declared word of two or more characters,
 and one of the other class may also lie in a declared single character. Each watched occurrence in
@@ -451,8 +451,9 @@ def check(code: str, *, write: bool = True) -> dict:
     Returns:
         The report: the edition's pronunciation, the schema version and the occurrences resolved;
         the edition and its pronunciation's path alone, with no plan written, where the
-        pronunciation is missing or not JSON, which the loader names under `declaration`, or
-        where each segment whose thoughts do not read is the question `anchors`'s to name.
+        pronunciation is missing or cannot be read as JSON, which the loader names under
+        `declaration`, or where each segment whose thoughts do not read is the question `anchors`'s
+        to name.
     """
     from filmkit.review.listening_plan import UnreadableReadings, derivation
 
