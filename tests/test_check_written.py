@@ -2,7 +2,9 @@
 writes whole, each edition's script, cast and readings and the release record, held to the form the
 engine writes it in (`filmkit.repository.serialized`); one in another form named once, with its
 first line that differs, the declaration that keeps ETHOS's formatter from it and the command that
-writes it back (design decision 3 of declare-the-sources-the-engine-writes)."""
+writes it back; and an edition's source that cannot be read as the JSON object it holds named once,
+by the loader, the check reaching its verdict (design decision 3 of
+declare-the-sources-the-engine-writes)."""
 
 import json
 import os
@@ -28,8 +30,8 @@ PRETTIER = '"weak": [1, 3]'
 # What a finding asks of a file in another form, after the first line that differs.
 REMEDY = (
     "declare it in .config/checks/format-selection/policy.toml as docs/film-layout.md states, so "
-    "that ETHOS's format gate leaves it, and write it back with python -m json.tool --indent 2 "
-    "--no-ensure-ascii {path} {path}"
+    "that ETHOS's format gate leaves it, and write it back in the film's folder with uv run "
+    "python -m json.tool --indent 2 --no-ensure-ascii {path} {path}"
 )
 # A release record of both editions, as `filmkit release` writes one.
 RECORD = Release.model_validate(
@@ -48,6 +50,9 @@ RECORD = Release.model_validate(
 # its ending alone, at a line past the form's end, and on a line longer than a finding quotes.
 FORM = repository.serialized({"text": "x" * 80})
 ONE_LINE = json.dumps({"text": "x" * 80}) + "\n"
+# Why a source cannot be read as the JSON object it holds: another JSON value, or no JSON.
+NO_OBJECT = "it holds no JSON object"
+NOT_JSON = "Expecting property name enclosed in double quotes: line 2 column 1 (char 2)"
 
 
 def findings(**found) -> dict:
@@ -79,9 +84,10 @@ def test_readings_in_another_layout_are_named_with_the_declaration_and_the_comma
 def test_the_command_a_finding_names_writes_the_engine_s_bytes_back(copied):
     engine = laid_out_by_prettier(copied)
     (said,) = check.asked(repository.ROOT, write=False)["findings"]["written"]
-    command = shlex.split(said.rpartition(" write it back with ")[2])
-    assert command[:3] == ["python", "-m", "json.tool"]
-    subprocess.run([sys.executable, "-I", *command[1:]], cwd=copied, check=True, timeout=60)
+    command = shlex.split(said.rpartition(" write it back in the film's folder with ")[2])
+    assert command[:5] == ["uv", "run", "python", "-m", "json.tool"]
+    # The test's Python stands in for the film's own, which `uv run` gives in the film's folder.
+    subprocess.run([sys.executable, "-I", *command[3:]], cwd=copied, check=True, timeout=60)
     assert (copied / READINGS).read_bytes() == engine
     assert check.asked(repository.ROOT, write=False)["findings"] == findings()
 
@@ -115,25 +121,87 @@ def test_the_first_line_that_differs_is_quoted_as_it_stands(text, said):
 @pytest.mark.parametrize(
     ("path", "text", "why"),
     [
-        (repository.RELEASE_RECORD, "[]\n", "it holds no JSON object"),
+        (repository.RELEASE_RECORD, "[]\n", NO_OBJECT),
         (repository.RELEASE_RECORD, "released\n", "Expecting value: line 1 column 1 (char 0)"),
-        (Edition("zh").cast, "[]\n", "it holds no JSON object"),
     ],
-    ids=["record-array", "record-not-json", "cast-array"],
+    ids=["record-array", "record-not-json"],
 )
-def test_a_written_source_that_holds_no_object_is_named_once_with_why(copied, path, text, why):
+def test_a_release_record_that_holds_no_object_is_named_once_with_why(copied, path, text, why):
     (copied / path).write_text(text, encoding="utf-8")
     verdict = check.asked(repository.ROOT, write=False)
-    said = f"{path} cannot be read as the object the engine writes: {why}"
-    assert verdict["findings"] == findings(written=[said])
+    assert verdict["findings"] == findings(written=[f"{path} cannot be read: {why}"])
 
 
-def test_an_edition_s_source_that_does_not_parse_is_the_loader_s_alone(copied):
-    (copied / READINGS).write_text("{\n", encoding="utf-8")
-    found = check.asked(repository.ROOT, write=False)["findings"]
-    assert found["written"] == []
-    (named,) = found["declaration"]
-    assert named.startswith(f"{READINGS} cannot be read: ")
+@pytest.mark.parametrize(
+    ("path", "text", "why"),
+    [
+        (Edition("en").script, "[]\n", NO_OBJECT),
+        (Edition("en").script, "{\n", NOT_JSON),
+        (Edition("zh").cast, "[]\n", NO_OBJECT),
+        (READINGS, "[]\n", NO_OBJECT),
+        (READINGS, "{\n", NOT_JSON),
+    ],
+    ids=["script-array", "script-not-json", "cast-array", "readings-array", "readings-not-json"],
+)
+def test_an_edition_s_source_that_is_no_object_is_named_once_by_the_loader(copied, path, text, why):
+    (copied / path).write_text(text, encoding="utf-8")
+    verdict = check.asked(repository.ROOT, write=False)
+    said = f"{path} cannot be read: {why}"
+    assert verdict["findings"] == findings(declaration=[said])
+    assert check.summary(verdict) == f"check: 1 finding: declaration: {said}"
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("[]\n", f"{Edition('en').script} cannot be read: {NO_OBJECT}"),
+        ("{\n", f"{Edition('en').script} cannot be read: {NOT_JSON}"),
+        (
+            None,
+            f"{repository.DECLARATION} names a missing file: editions.en: {Edition('en').script}",
+        ),
+    ],
+    ids=["array", "not-json", "missing"],
+)
+def test_a_fresh_run_whose_script_cannot_be_read_reaches_its_verdict(copied, text, said):
+    # `filmkit.specification`, which the questions of the scripts import, reads every script as it
+    # loads, so a run in a process of its own meets the script there first.
+    script = copied / Edition("en").script
+    if text is None:
+        script.unlink()
+    else:
+        script.write_text(text, encoding="utf-8")
+    code = (
+        "import json, filmkit.check as c, filmkit.repository as r; "
+        "print(json.dumps(c.asked(r.ROOT, write=False)['findings']['declaration']))"
+    )
+    ran = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", code],
+        env={**os.environ, repository.ROOT_VARIABLE: str(copied)},
+        cwd=copied,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert ran.returncode == 0, ran.stderr
+    assert json.loads(ran.stdout) == [said]
+
+
+def test_a_missing_script_is_named_once_by_the_loader(copied):
+    script = Edition("en").script
+    (copied / script).unlink()
+    said = f"{repository.DECLARATION} names a missing file: editions.en: {script}"
+    assert check.asked(repository.ROOT, write=False)["findings"] == findings(declaration=[said])
+
+
+def test_a_pronunciation_that_holds_no_object_stays_the_readings_question_s(copied):
+    # A pronunciation's form, an object or not, is the question `readings`'s
+    # (name-each-pronunciation-fault-once); the loader reads it as JSON alone.
+    path = Edition("en").places.pronunciation
+    (copied / path).write_text("[]\n", encoding="utf-8")
+    said = f"en: {path} is not an edition's pronunciation: the file: Input should be an object"
+    assert check.asked(repository.ROOT, write=False)["findings"] == findings(readings=[said])
 
 
 def test_the_check_reads_the_release_record_aside_and_binds_it_not(copied, tmp_path):

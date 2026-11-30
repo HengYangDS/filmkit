@@ -5,7 +5,9 @@ It asks, in one run and whatever an earlier question found:
 
 - `declaration`: every problem of the declaration as the loader reads it (`filmkit.film.read`).
   Where its fields load, the other questions are asked of the film it reads, problems and all;
-  where they do not, the questions that read the loaded film are not asked.
+  where they do not, the questions that read the loaded film are not asked, and where the loader
+  names an edition's script, missing or not the JSON object it holds, the questions that read the
+  scripts are not asked, the loader's finding refusing the run.
 - `source`: the pinned source as the supply placed it for the manifest's commit, each document
   against its receipt and the manifest, and each section a segment names against its document
   (`filmkit.sources`).
@@ -27,8 +29,10 @@ It asks, in one run and whatever an earlier question found:
   readings (`filmkit.places.WRITTEN`) and the release record, against the engine's bytes of the
   JSON object it holds (`filmkit.repository.serialized`): one in another form is named once, with
   its first line that differs, the declaration that keeps ETHOS's formatter from it
-  (`docs/film-layout.md`) and the command that writes it back. An edition's source that does not
-  parse is the loader's to name; the node reads the release record aside (`filmkit.graph.chain`).
+  (`docs/film-layout.md`) and the command that writes it back. An edition's source that cannot be
+  read as the JSON object it holds is the loader's to name, and the release record, which the
+  loader does not read, is named with why; the node reads the release record aside
+  (`filmkit.graph.chain`).
 - `anchors`: the rules of every script's anchors (`filmkit.narration.anchors`).
 - `picture_reads`: what each edition's picture reads of its anchors over the timeline the engine
   derives from the edition's script (`filmkit.picture.anchor_reads`). An edition whose script
@@ -96,12 +100,15 @@ QUESTIONS = (
 )
 # What a question says that the declaration's fields keep it from asking.
 NOT_LOADED = "not asked: the declaration's fields do not load"
+# What the picture reads report where the loader names an edition's script, which keeps the
+# questions that read the scripts from asking.
+SCRIPTS_UNREAD = "not asked: the loader names an edition's script under declaration"
 # What `written` asks of a source in another form than the engine writes: the declaration that
 # keeps ETHOS's formatter from it, and the command that writes it back in that form.
 REWRITE = (
     "declare it in .config/checks/format-selection/policy.toml as docs/film-layout.md states, so "
-    "that ETHOS's format gate leaves it, and write it back with python -m json.tool --indent 2 "
-    "--no-ensure-ascii {path} {path}"
+    "that ETHOS's format gate leaves it, and write it back in the film's folder with uv run "
+    "python -m json.tool --indent 2 --no-ensure-ascii {path} {path}"
 )
 # How many characters of a line a finding of `written` quotes.
 QUOTED = 72
@@ -197,7 +204,7 @@ def runtime(root: Path) -> list[str]:
     return untied_runtime(root, read_toml(root / film.DECLARATION))
 
 
-def quoted(line: str | None) -> str:
+def shown(line: str | None) -> str:
     """A line as a finding of `written` quotes it, cut to `QUOTED` characters; `no line` for a
     line past the text's end."""
     if line is None:
@@ -209,38 +216,36 @@ def first_difference(text: str, form: str) -> str:
     """The first line at which a text differs from the engine's form of it: its number, and the
     line as it stands and as the engine writes it, each with its newline where the two differ in
     their ending alone."""
-    held, wanted = (re.findall(r"[^\n]*\n|[^\n]+\Z", each) for each in (text, form))
-    index = next(i for i, pair in enumerate(zip_longest(held, wanted)) if pair[0] != pair[1])
-    lines = [each[index] if index < len(each) else None for each in (held, wanted)]
+    as_held, as_written = (re.findall(r"[^\n]*\n|[^\n]+\Z", each) for each in (text, form))
+    pairs = enumerate(zip_longest(as_held, as_written))
+    index = next(i for i, pair in pairs if pair[0] != pair[1])
+    lines = [each[index] if index < len(each) else None for each in (as_held, as_written)]
     bare = [None if line is None else line.removesuffix("\n") for line in lines]
-    stands, writes = (quoted(line) for line in (lines if bare[0] == bare[1] else bare))
+    stands, writes = (shown(line) for line in (lines if bare[0] == bare[1] else bare))
     return f"from its line {index + 1}, {stands}, where the engine writes {writes}"
 
 
 def written(root: Path) -> list[str]:
     """Each source the engine writes whole that stands at a film's root in another form than the
     engine writes: each edition's script, cast and readings and the release record, each held to
-    the engine's bytes of the JSON object it holds. One that holds another JSON value is named
-    with why, and so is a release record that does not parse; an edition's source that does not
-    parse is left to the loader, which names it under `declaration`."""
+    the engine's bytes of the JSON object it holds. A release record that cannot be read as that
+    object is named with why; an edition's source that cannot be is left to the loader, which
+    names it under `declaration` (`filmkit.declared_sources.unreadable`)."""
+    from filmkit.declared_sources import unreadable
     from filmkit.places import WRITTEN
     from filmkit.production import CODES, Edition
 
     paths = [getattr(Edition(code).places, field) for code in CODES for field in WRITTEN]
-    found, unread = [], "cannot be read as the object the engine writes"
+    found = []
     for path in [*paths, repository.RELEASE_RECORD]:
         if not (root / path).exists():
             continue
-        try:
-            text = (root / path).read_bytes().decode("utf-8")
-            value = json.loads(text)
-        except (OSError, ValueError) as error:
+        if why := unreadable(root, path):
             if path == repository.RELEASE_RECORD:
-                found.append(f"{path} {unread}: {error}")
+                found.append(why)
             continue
-        if not isinstance(value, dict):
-            found.append(f"{path} {unread}: it holds no JSON object")
-        elif text != (form := repository.serialized(value)):
+        text = (root / path).read_bytes().decode("utf-8")
+        if text != (form := repository.serialized(json.loads(text))):
             found.append(
                 f"{path} stands in another form than the engine writes: "
                 f"{first_difference(text, form)}; {REWRITE.format(path=path)}"
@@ -386,15 +391,38 @@ def lines(ask: Callable[[], object], *refusals: type[Exception]) -> list[str]:
 def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
     """The questions of the film's words, each with its findings; what the picture reads judged,
     or why it was not asked; and what the check read of the source where the questions `source`
-    and `concepts` pass: the commit, and how many documents, section names and quotations."""
+    and `concepts` pass: the commit, and how many documents, section names and quotations. Where
+    the loader names an edition's script, missing or not the JSON object it holds, the questions
+    that read the scripts are not asked and find nothing, the loader's finding refusing the run,
+    and `references` and `written`, which read no script, are asked (design decision 3 of
+    declare-the-sources-the-engine-writes)."""
+    from filmkit.declared_sources import unreadable
+    from filmkit.narration import references
+    from filmkit.production import CODES, Edition
+
+    def referenced() -> list[str]:
+        """The findings of `references`, each with its edition."""
+        return [
+            f"{code}: {line}"
+            for code in CODES
+            for line in lines(lambda c=code: references.check(c), references.BindingError)
+        ]
+
+    script_paths = [Edition(code).script for code in CODES]
+    root = repository.ROOT
+    if any(not (root / path).is_file() or unreadable(root, path) for path in script_paths):
+        unasked = dict.fromkeys(QUESTIONS[1 : QUESTIONS.index("npm_packages")], [])
+        reading_no_script = {"references": referenced(), "written": written(root)}
+        return unasked | reading_no_script, SCRIPTS_UNREAD, None
+    # The modules of the questions that read the scripts load here, after the scripts are known to
+    # read: `filmkit.specification`, which several of them import, reads every script as it loads.
     import filmkit.concepts as concepts
     import filmkit.register as register
     import filmkit.sources as sources
     import filmkit.tools as tools
     from filmkit.captions import CaptionError, phrasing
-    from filmkit.narration import anchors, readings, references
+    from filmkit.narration import anchors, readings
     from filmkit.picture import anchor_reads, subsets
-    from filmkit.production import CODES, Edition
 
     scripts = {code: repository.read(Edition(code).script) for code in CODES}
     source, held = answer(lambda: sources.check(scripts), sources.SourceError)
@@ -412,11 +440,7 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
             for line in lines(lambda c=code: readings.check(c, write=write), readings.ReadingError)
         ],
         "captions": lines(lambda: phrasing.require_said_terms(scripts), CaptionError),
-        "references": [
-            f"{code}: {line}"
-            for code in CODES
-            for line in lines(lambda c=code: references.check(c), references.BindingError)
-        ],
+        "references": referenced(),
         "written": written(repository.ROOT),
         "anchors": lines(anchors.require_editions, anchors.AnchorError),
         "picture_reads": [],

@@ -478,7 +478,7 @@ def check(code: str, *, write: bool = True) -> dict:
             raise ReadingError("\n".join(named))
         return {"edition": code, "contract": path}
     owed = term_failures(code, thoughts, contract)
-    # The loader names a readings file that is not JSON, under the question `declaration`.
+    # The loader names a readings file that is not the JSON object it holds, under `declaration`.
     with contextlib.suppress(UnreadableReadings):
         owed += derivation(code, contract, script).gaps
     version = FILM.pronunciation.schema_version

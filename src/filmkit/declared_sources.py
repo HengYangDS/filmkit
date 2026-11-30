@@ -486,14 +486,24 @@ def holds_identity(root: Path, cited: Iterable[Collection[str]]) -> bool:
     return (root / IDENTITY).is_file() or any(cited)
 
 
-def _unreadable(root: Path, path: str) -> str | None:
-    """Why a source that stands below a root cannot be read as JSON, or None."""
+def unreadable(root: Path, path: str, *, as_object: bool = True) -> str | None:
+    """Why a source that stands below a root cannot be read as the JSON object it holds, or None:
+    one that is not JSON, and, unless `as_object` is false, one that holds another JSON value. The
+    one reading of it for each source the engine writes (`filmkit.places.WRITTEN`), which holds an
+    object: the loader names an edition's such source under the check's question `declaration`,
+    and the question `written`, the readers of an edition's readings and the check's questions of
+    the scripts leave it to the loader (design decision 3 of
+    declare-the-sources-the-engine-writes). A pronunciation's form, an object or not, is the
+    question `readings`'s (`filmkit.narration.pronunciation`), so the loader reads it as JSON
+    alone."""
     try:
-        json.loads((root / path).read_text(encoding="utf-8"))
+        value = json.loads((root / path).read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
     except (OSError, UnicodeDecodeError, ValueError) as error:
         return f"{path} cannot be read: {error}"
+    if as_object and not isinstance(value, dict):
+        return f"{path} cannot be read: it holds no JSON object"
     return None
 
 
@@ -561,7 +571,7 @@ def placement_problems(root: Path, declared: dict) -> list[str]:
             for path in (*edition_files(code, slug)[:3], derived.readings, *moved.values())
             if path.endswith(".json")
             and path not in missing
-            and (problem := _unreadable(root, path))
+            and (problem := unreadable(root, path, as_object=path != derived.pronunciation))
         ]
         identities[cast_path] = cited_outside(cast, references)
         found += [

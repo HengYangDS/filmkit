@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from pydantic import Field, ValidationError
 
+import filmkit.declared_sources as declared_sources
 import filmkit.languages as languages
 import filmkit.narration.flow as narration_flow
 import filmkit.narration.hearings as hearings
@@ -110,7 +111,8 @@ class Readings(Declared):
 
 
 class UnreadableReadings(ReviewError):
-    """An edition's readings file that is not JSON. The loader names it, under the check's
+    """An edition's readings file that cannot be read as the JSON object it holds
+    (`filmkit.declared_sources.unreadable`). The loader names it, under the check's
     question `declaration` (`filmkit.declared_sources`), so the question `readings` names nothing
     more of it; the plan and an edit refuse it in this one line."""
 
@@ -119,7 +121,7 @@ def edition_readings(code: str) -> Readings:
     """The analyst readings an edition records in its folder, or none where it records none.
 
     Raises:
-        UnreadableReadings: the file is not JSON.
+        UnreadableReadings: the file cannot be read as the JSON object it holds.
         ReviewError: the file holds a field of another form, in one line that names the file and
             each such field, which `derivation` names as its gap and `filmkit edit` as its
             refusal.
@@ -127,13 +129,10 @@ def edition_readings(code: str) -> Readings:
     path = Edition(code).places.readings
     if not (repository.ROOT / path).is_file():
         return Readings()
-    raw = (repository.ROOT / path).read_bytes()
+    if why := declared_sources.unreadable(repository.ROOT, path):
+        raise UnreadableReadings(why)
     try:
-        json.loads(raw.decode("utf-8"))
-    except ValueError as error:
-        raise UnreadableReadings(f"{path} cannot be read: {error}") from None
-    try:
-        return Readings.model_validate_json(raw)
+        return Readings.model_validate_json((repository.ROOT / path).read_bytes())
     except ValidationError as error:
         raise ReviewError(f"{path} is not an edition's readings: {named_fields(error)}") from None
 
@@ -233,8 +232,9 @@ def derivation(code: str, part: dict, script: dict) -> Derivation:
     read, each occurrence outside every thought (`target_entries`) and each recorded key that
     names no heteronym occurrence (`_stale`), in the script's order: by the segment's place in the
     script, then by the offset. A readings file of another form is one gap, the line of
-    `edition_readings`, and nothing more is asked of its readings; one that is not JSON is the
-    loader's to name, and `edition_readings` raises it here (`UnreadableReadings`).
+    `edition_readings`, and nothing more is asked of its readings; one that cannot be read as the
+    JSON object it holds is the loader's to name, and `edition_readings` raises it here
+    (`UnreadableReadings`).
     """
     part = copy.deepcopy(part)
     try:
