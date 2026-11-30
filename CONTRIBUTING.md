@@ -63,7 +63,7 @@ mise run sample:verify
 
 ## Commit
 
-Sign every commit with your own SSH key; ETHOS's hooks check each commit's signature, subject and admission. Set `ETHOS_ACTOR` to the Lease holder and `ETHOS_CHANGE` to the Change's name when you commit. The subject is a Conventional Commit whose type is `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert` or `test`, with an optional kebab-case scope and `!` for a breaking change, as in `fix(soundtrack): name every abrupt thought`.
+Sign every commit with your own SSH key; ETHOS's hooks check each commit's signature, subject and admission. Set `ETHOS_ACTOR` to the Lease holder and `ETHOS_CHANGE` to the Change's name when you commit. The subject is a Conventional Commit whose type is `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert` or `test`, with an optional kebab-case scope, as in `fix(soundtrack): name every abrupt thought`. A breaking change is recorded once, by the **Breaking:** mark of its entry in `CHANGELOG.md`.
 
 ## Release
 
