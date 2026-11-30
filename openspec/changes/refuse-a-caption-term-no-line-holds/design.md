@@ -38,12 +38,12 @@ The engine at `fd7388bb` (tag `v0.40.0`), read on 30 November 2026 [S2]. Paths a
 
 ## Decisions
 
-The drafter took these decisions on 30 November 2026 for the engine's maintainer, who confirms or changes them when the Change opens in the 0.41.0 lane; the coordinator of the 0.41.0 drafts confirmed decisions 4 and 6 the same day, on the independent reading's recommendation [S10].
+The drafter took these decisions on 30 November 2026 for the engine's maintainer, who confirmed them on 30 November 2026, when the Change opened in the 0.41.0 lane; the coordinator of the 0.41.0 drafts confirmed decisions 4 and 6 the same day, on the independent reading's recommendation [S10].
 
 ### 1. What it is for a line to hold a term
 
 - **Options:** (a) a caption sentence of the edition's narration says the term's words in a row, read as the phrasing reads a caption's words, whether or not the segment authors its lines; (b) a segment that the phrasing breaks says it, so that the term binds a break; (c) a caption line holds the term whole.
-- **Chosen:** (a). A term with no non-empty word (Context) is said by none.
+- **Chosen:** (a). A term with no non-empty word (Context) is said by none. A segment says a term only through a `text` that is a string (`require_said_terms`), so a segment that states no text, which `readings` names, says none.
 - **Reason:** a term whose words the edition says states something true of its captions wherever their lines come from, and one it does not say states nothing; the reader's three terms are of that kind [S3]. (b) refuses the ETHOS film's 8 terms and the full DDWG film's 11 that only segments authoring their lines say [S4], which the phrasing reads again as soon as such a segment's lines are dropped. (c) refuses a said term longer than a line, which caption-text lets the phrasing split, and judges authored lines, a Non-Goal. A term with no non-empty word would otherwise pass (a) in any sentence, or wherever a dash stands alone, while it keeps nothing whole.
 - **Scope:** every edition whose phrasing keeps terms.
 
@@ -110,6 +110,7 @@ The drafter took these decisions on 30 November 2026 for the engine's maintainer
 - [A term's removal outside an engine adoption restales both editions' narration, since `narrate` binds the editions table whole (Context)] → at an adoption every node is stale anyway; narration binding a field it does not read is the graph's own matter, for which the engine's maintainer opens a queue row at the planning of the release after 0.41.0.
 - [A chapter copy of a film declares the whole film's terms] → it is refused, once bound to 0.41.0, until it keeps its own chapters' terms; the fused film's preview copies are such copies (decision 7).
 - [A term said only across a caption sentence's end is named] → the phrasing could not keep it whole there either.
+- [A segment that states no text, which `readings` names, says no term] → `captions` names a term that only it said; restoring the text clears both findings.
 
 ## Migration Plan
 
