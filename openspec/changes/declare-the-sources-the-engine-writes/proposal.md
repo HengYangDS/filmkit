@@ -19,9 +19,9 @@ None.
 
 ### Modified Capabilities
 
-- `film-engine`: `filmkit check` holds each source the engine writes to the form it writes, and names it among the check's findings.
+- `film-engine`: `filmkit check` holds each source the engine writes to the form it writes, and names it among the check's findings; the loader names each source it cannot read as the JSON object it holds, and the check reaches its verdict where a script cannot be read.
 - `engine-distribution`: the release states the sources the engine writes and their carrier, and the engine's own sample declares that carrier as the page states it.
-- `spoken-readings`: a readings file that holds no JSON object is named once, under `declaration`, as one that is not JSON is.
+- `spoken-readings`: the readings check names nothing of a readings file that the loader cannot read, one that holds no JSON object among them.
 
 ## Impact
 

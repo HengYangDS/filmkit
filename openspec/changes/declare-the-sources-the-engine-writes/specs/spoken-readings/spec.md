@@ -2,7 +2,7 @@
 
 ### Requirement: The readings check holds each heteronym occurrence to its recorded part of speech
 
-Whatever the pronunciation's schema version, for every edition, the readings check SHALL read the listening plan's derivation of its occurrences and SHALL name at once, in the script's order, each heteronym occurrence whose part of speech the readings leave out or record as one the heteronym does not read, each recorded key that names no heteronym occurrence, and readings of another form. A readings file that cannot be read as a JSON object SHALL be named once, under `declaration`.
+Whatever the pronunciation's schema version, for every edition, the readings check SHALL read the listening plan's derivation of its occurrences and SHALL name at once, in the script's order, each heteronym occurrence whose part of speech the readings leave out or record as one the heteronym does not read, each recorded key that names no heteronym occurrence, and readings of another form. The readings check SHALL name nothing of a readings file that the loader cannot read.
 
 #### Scenario: An occurrence an edit adds
 

@@ -24,30 +24,11 @@
 - **WHEN** the command a finding names runs on the file it names
 - **THEN** the file holds the engine's bytes of its value, and `written` finds nothing of it
 
-### Requirement: An edition's written source that cannot be read is named once
-
-`filmkit check` SHALL name once, under `declaration`, an edition's script, cast or readings that does not parse as JSON or holds another JSON value than an object, and no other question SHALL name it. Where such a script, or a missing one, keeps the questions that read the scripts from asking, the check SHALL reach its verdict.
-
-#### Scenario: A script that holds no object
-
-- **WHEN** the English script holds `[]`, or does not parse as JSON
-- **THEN** `filmkit check --read-only` names it once, under `declaration`, with why it cannot be read, and exits 1 with its verdict
-
-#### Scenario: A cast or readings that hold no object
-
-- **WHEN** the Chinese cast or the English readings hold `[]`
-- **THEN** the check names that file once, under `declaration`, and `written` and `readings` name nothing of it
-
-#### Scenario: A missing script
-
-- **WHEN** the English script is missing
-- **THEN** the check names it once, under `declaration`, as a missing file, and exits 1 with its verdict
-
 ## MODIFIED Requirements
 
 ### Requirement: One command checks a film's sources at once
 
-`filmkit check` SHALL report at once every problem of the declaration as the loader reads it, every finding of the pinned source as the supply placed it, every source the engine writes that stands in another form, and, for every edition, every finding of the concept contract, the register, the readings, the caption terms, the references, the anchors and what the picture reads over the edition's derived timeline. It SHALL refuse while one stands, and a pass SHALL name what it did not judge.
+`filmkit check` SHALL report at once every problem of the declaration as the loader reads it, every finding of the pinned source as supplied, every written source in another form, and, for every edition, every finding of the concept contract, the register, the readings, the caption terms, the references, the anchors and what the picture reads over its derived timeline. It SHALL refuse while one stands, reach its verdict where a script cannot be read, and name in a pass what it did not judge.
 
 #### Scenario: Every finding at once
 
@@ -68,3 +49,42 @@
 
 - **WHEN** every question judges and none finds anything
 - **THEN** the passing line says that no question of the film's sources found anything
+
+### Requirement: The loader names each misplaced, missing or retired file
+
+The loader SHALL refuse each edition's file at an old place, with its destination and not as missing; each reference recording missing at its place; each file this release removes; an edition without its own pronunciation and a declaration without `[pronunciation]`; and each source it cannot read as the JSON object it holds, a pronunciation as JSON alone.
+
+#### Scenario: A film that has not moved
+
+- **WHEN** the declaration states `sources = "content"` for its Chinese edition, the Chinese script and cast stand in `content/`, the Chinese reference recording in `assets/audio/` and the Chinese cover without a code
+- **THEN** one refusal at load names `editions.zh.sources` and each of those files with its destination
+
+#### Scenario: A script at its old place
+
+- **WHEN** the Chinese script stands at `content/film-script.json` and not at `content/zh/film-script.json`
+- **THEN** the refusal names it with its destination, and not as missing
+
+#### Scenario: A contract key removed without the split
+
+- **WHEN** both scripts no longer declare `pronunciation_contract`, `content/voice-performance.json` still holds both languages and no edition holds `pronunciation.json`
+- **THEN** the refusal names the common contract to split, each edition without its pronunciation and the declaration without `[pronunciation]`
+
+#### Scenario: A reference the cast no longer names
+
+- **WHEN** the Chinese cast no longer declares `reference_audio` and `assets/audio/zh/narration-reference.wav` does not exist
+- **THEN** the refusal names the missing recording and its place
+
+#### Scenario: A script that holds no object
+
+- **WHEN** the English script holds `[]`, or does not parse as JSON
+- **THEN** `filmkit check --read-only` names it once, under `declaration`, with why it cannot be read, and exits 1 with its verdict
+
+#### Scenario: A cast or readings that hold no object
+
+- **WHEN** the Chinese cast or the English readings hold `[]`
+- **THEN** the check names that file once, under `declaration`, and `written` and `readings` name nothing of it
+
+#### Scenario: A missing script
+
+- **WHEN** the English script is missing
+- **THEN** the check names it once, under `declaration`, as a missing file, and exits 1 with its verdict
