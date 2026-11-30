@@ -58,11 +58,18 @@ PHRASINGS: dict[str, Phrasing] = {
 }
 
 
-def _crossing(sentences: Callable, text: str, phrases: list[str], code: str) -> str | None:
+def caption_sentences(text: str, code: str) -> list[str]:
+    """The caption sentences of a text that no phrase may cross, as the phrasing of the language
+    of `code` reads them; the text whole where that phrasing is bounded by none."""
+    sentences = _phrasing(code).sentences
+    return sentences(text, languages.language(code).captions.limit, code) if sentences else [text]
+
+
+def _crossing(text: str, phrases: list[str], code: str) -> str | None:
     """The first phrase whose words cross the end of a caption sentence of the language of `code`,
     or None."""
     boundaries, position = [], 0
-    for sentence in sentences(text, languages.language(code).captions.limit, code):
+    for sentence in caption_sentences(text, code):
         boundaries.append(position + len(sentence.rstrip()))
         position += len(sentence)
     position = 0
@@ -139,8 +146,7 @@ def segment_caption_phrases(
     phrase its text, weighing `judge`, which names each line read too fast by where it starts and
     ends in the text, where given."""
     captions = languages.language(code).captions
-    phrase, sentences, _ = _phrasing(code)
-    limit = captions.limit
+    phrase, limit = _phrasing(code).phrases, captions.limit
     text, timed = segment["text"], {"judge": judge} if judge else {}
     phrases = segment.get("caption_phrases") or phrase(
         text, limit, code, caption_terms(code), **timed
@@ -155,7 +161,7 @@ def segment_caption_phrases(
                 f"{limit} characters: {line}"
             )
             raise CaptionError(msg)
-    crossing = _crossing(sentences, text, phrases, code) if sentences is not None else None
+    crossing = _crossing(text, phrases, code)
     if crossing is not None:
         msg = f"Authored captions cross a caption sentence's boundary: {crossing}"
         raise CaptionError(msg)

@@ -58,10 +58,16 @@ def _fits(run: list[str], first: int, last: int, cap: int, limit: int) -> bool:
     return len(line) <= limit and (last == first + 1 or len(units(body)) <= cap)
 
 
+def ends_at_enumeration(line: str) -> bool:
+    """Whether a line ends at the enumeration mark, before any closing quotes and brackets: inside
+    an enumeration, where its sentence goes on."""
+    return _mark_end(line.rstrip()).endswith(ENUMERATION_MARK)
+
+
 def _ends_inside(run: list[str], last: int, line: str) -> bool:
     """Whether a line of a sentence's clauses to `last` ends inside an enumeration: at its mark,
     while the sentence goes on."""
-    return last < len(run) and _mark_end(line).endswith(ENUMERATION_MARK)
+    return last < len(run) and ends_at_enumeration(line)
 
 
 def _line_cost(run: list[str], last: int, line: str) -> int:
@@ -79,7 +85,7 @@ def _line_cost(run: list[str], last: int, line: str) -> int:
 def _inside(lines: list[str]) -> int:
     """How many of a sentence's lines end at an enumeration mark: those that end inside an
     enumeration, and its last where the passage itself ends there, which every choice shares."""
-    return sum(_mark_end(line).endswith(ENUMERATION_MARK) for line in lines)
+    return sum(map(ends_at_enumeration, lines))
 
 
 def _partition(run: list[str], cap: int, limit: int, lists_first: bool = False) -> list[str]:

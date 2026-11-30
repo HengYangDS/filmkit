@@ -13,7 +13,8 @@ between two cues becomes two of the film's frames, unless that would put the ear
 its language's rate or show it under 4/5 s, when the two touch (`captions_left_touching`). The
 assembly receipt lists each English cue still read faster, with its rate, and the cues above the
 rate that the film does not declare are the sound gate's and the narration's one rule
-(`fast_cues`).
+(`fast_cues`); it lists too, refusing nothing, each sentence whose lines the times chose, each cue
+that ends inside a list and each pair of cues left touching (`caption_receipt_fields`).
 
 `thought_cues` times one thought's cues by the same timing on a timeline of that thought alone,
 which ends where its caller bounds the quiet after it, the least that the edition's pause contract
@@ -32,7 +33,8 @@ from typing import TYPE_CHECKING
 import filmkit.languages as languages
 import filmkit.languages.quotation as quotation
 from filmkit.captions import CaptionError
-from filmkit.captions.phrasing import segment_caption_phrases
+from filmkit.captions.full_width_punctuation import ends_at_enumeration
+from filmkit.captions.phrasing import caption_sentences, segment_caption_phrases
 from filmkit.film import FPS
 from filmkit.narration.spoken_units import (
     CLOSING_MARKS,
@@ -101,13 +103,21 @@ def shown_text(cue: dict) -> str:
 
 
 def caption_receipt_fields(timeline: dict, code: str) -> dict:
-    """The assembly receipt's caption fields: the number of cues, how they are timed, and each
-    cue still read faster than the edition's reading rate, with its rate."""
-    captions = timeline["captions"]
+    """The assembly receipt's caption fields, which its assembly and the refreshing of its captions
+    both write whole: the number of cues, how they are timed, each cue still read faster than the
+    edition's reading rate, with its rate, each caption sentence whose lines the times chose
+    (`captions_rebroken_for_rate`), each cue that ends inside a list, and each pair of cues left
+    touching (`captions_left_touching`)."""
+    captions, rate = timeline["captions"], reading_rate(code)
     return {
         "caption_count": len(captions),
         "caption_timing": CAPTION_TIMING,
-        "captions_above_reading_rate": captions_above_rate(captions, reading_rate(code)),
+        "captions_above_reading_rate": captions_above_rate(captions, rate),
+        "captions_rebroken_for_rate": captions_rebroken_for_rate(timeline, code),
+        "captions_ending_inside_a_list": [
+            rated(cue) for cue in captions if ends_at_enumeration(shown_text(cue))
+        ],
+        "captions_left_touching": captions_left_touching(captions, rate),
     }
 
 
@@ -277,6 +287,37 @@ def thought_holds(
     _, times = aligned_lookup(segment["text"], _items(segment["words"]))
     timed = _caption_timing({"caption_timing": timing}, code)
     return [hold for _, hold in _thoughts(segment, times, timed, code, (policy, following))]
+
+
+def captions_rebroken_for_rate(timeline: dict, code: str) -> list[dict]:
+    """Each caption sentence of a timeline whose lines the timing chose by its words' times
+    otherwise than its phrasing chooses them from the text (`_thoughts`), with both, as the
+    display copy shows them; none where the language declares no reading rate."""
+    if reading_rate(code) is None:
+        return []
+    timing, found = _caption_timing(timeline, code), []
+    for segment, quiet in zip(timeline["segments"], _quiet(timeline, code), strict=True):
+        if segment.get("caption_phrases"):
+            continue
+        _, times = aligned_lookup(segment["text"], _items(segment["words"]))
+        timed = [
+            line for lines, _ in _thoughts(segment, times, timing, code, quiet) for line in lines
+        ]
+        display = typeset(segment["text"], code)
+        edges = accumulate(map(len, caption_sentences(segment["text"], code)), initial=0)
+        given = segment_caption_phrases(segment, code)
+        for start, end in pairwise(edges):
+            texts, chosen = _within(display, given, start, end), _within(display, timed, start, end)
+            if texts != chosen:
+                found.append({"segment": segment["id"], "from_text": texts, "timed": chosen})
+    return found
+
+
+def _within(display: str, lines: list[str], start: int, end: int) -> list[str]:
+    """The lines that begin between `start` and `end` of a segment, as its typeset copy `display`
+    shows them."""
+    edges = list(accumulate(map(len, lines), initial=0))
+    return [display[at:until].strip() for at, until in pairwise(edges) if start <= at < end]
 
 
 def _segment_cues(

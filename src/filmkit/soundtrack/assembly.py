@@ -496,7 +496,6 @@ def _receipt(
 ) -> dict:
     """The assembly receipt: the policy, the gaps, each record, the runtime and the credits as
     laid out, the program level and the caption fields, the times in seconds."""
-    captions = caption_receipt_fields(timeline, edition.code)
     return {
         "script_sha256": sha(edition.script),
         "assembly_mode": "native-speech-designed-pauses",
@@ -515,10 +514,8 @@ def _receipt(
         "pitch_shift": 0,
         "music": False,
         "soundtrack_sha256": sha(edition.soundtrack),
-        "caption_count": captions["caption_count"],
         "alignment_limits": ALIGNMENT_LIMITS,
-        "caption_timing": captions["caption_timing"],
-        "captions_above_reading_rate": captions["captions_above_reading_rate"],
+        **caption_receipt_fields(timeline, edition.code),
     }
 
 
