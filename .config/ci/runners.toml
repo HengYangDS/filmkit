@@ -7,5 +7,5 @@ references = ["github"]
 
 [[runner]]
 forge = "gitlab"
-executables = ["mise", "mkdir"]
+executables = ["brew", "mise", "mkdir"]
 references = ["gitlab"]
