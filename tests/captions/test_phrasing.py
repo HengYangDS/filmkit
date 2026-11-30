@@ -184,6 +184,17 @@ def test_a_term_said_only_where_a_segment_authors_its_lines_is_said(monkeypatch)
     assert unsaid(monkeypatch, {"en": ("work lane",)}, {"en": segments}) == []
 
 
+def test_a_sentence_that_opens_with_white_space_says_its_words(monkeypatch):
+    # An English sentence ends at its spaces and tabs, so a no-break or thin space after a full
+    # stop, or a space before the text, opens the next sentence; the build keeps such authored
+    # lines, and the reading reads the sentence's words without that white space.
+    held = "The work lane holds what was admitted."
+    for lines in (["It ends here.\u00a0", held], ["It ends here.\u2009", held], [f" {held}"]):
+        authored = {"id": "01", "text": "".join(lines), "caption_phrases": lines}
+        assert captions_phrasing.segment_caption_phrases(authored, "en") == lines
+        assert unsaid(monkeypatch, {"en": ("work lane",)}, {"en": [authored]}) == []
+
+
 def test_every_term_of_a_phrasing_that_keeps_none_is_named_with_the_phrasing(monkeypatch):
     # The Chinese phrasing binds no term, so a Chinese term is named though its narration says
     # it; each edition is asked in the film's order.
