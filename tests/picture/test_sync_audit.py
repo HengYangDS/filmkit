@@ -500,6 +500,27 @@ def test_a_line_of_a_piece_is_judged_inside_its_pieces_words_not_nearer_ones():
     ]
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "said"),
+    [
+        ("data", "metadata", [("metadata", 4.0, 4.6)]),
+        ("rule", "every rule kept", [("every", 4.0, 4.3), ("rule", 4.3, 4.6), ("kept", 4.6, 5.0)]),
+    ],
+    ids=["data", "rule"],
+)
+def test_a_piece_whose_letters_stand_inside_a_later_one_paints_itself_alone(first, second, said):
+    # The first piece's letters stand again inside the second, which its own line paints from
+    # 4.0 s, on its words; the line of the first piece, from 1.0 s, shows that piece alone.
+    whole = f"{first} · {second}"
+    said = [(first.title(), 1.0, 1.4), ("first,", 1.4, 1.8), *said, ("follows.", 5.0, 5.4)]
+    trace = painted(1.0, 5.5, whole, first, "15") + painted(4.0, 5.5, whole, second, "15")
+    judged = picture_sync_audit.audit(scene("15", said), trace)[1]
+    assert [(row["label"], row["legible"], row["verdict"]) for row in judged] == [
+        (first, 1.0, "in-sync"),
+        (second, 4.0, "in-sync"),
+    ]
+
+
 def test_a_part_whose_units_stand_twice_in_its_name_takes_the_place_nearest_its_frame():
     said = [("One", 1.0, 1.2), ("step,", 1.3, 1.6), ("then", 2.0, 2.2), ("step", 2.3, 2.6)]
     said += [("two.", 2.7, 3.0)]
