@@ -8,9 +8,11 @@ starts nearest its first legible frame, within 8 s, and that no earlier appearan
 English label with no such occurrence is matched by the Snowball stems of its words in its
 thought, and the match is recorded as inflected (`filmkit.picture.label_matches`). A label is
 out of sync when it is legible more than 0.3 s before the clause that speaks it begins, more
-than 1.5 s ahead of its words within that clause, or more than 0.5 s after its words end. Labels
-with no spoken match are listed and counted, not judged, as is a first appearance whose words
-are said only farther away; a later appearance without its words is listed as a recall. The
+than 1.5 s ahead of its words within that clause, or more than 0.5 s after its words end. Each
+line or part a name paints, which the trace names beside the name's whole, is judged the same way
+at its own appearances, against its own words inside the occurrence its name took (`audit`).
+Labels with no spoken match are listed and counted, not judged, as is a first appearance whose
+words are said only farther away; a later appearance without its words is listed as a recall. The
 report also lists speech that runs over 1.0 s without a legible name and thoughts that keep the
 previous picture over 1.0 s.
 Given the mark trace that frame-audit.mjs writes (MARKS=<file>), it also lists seats: a
@@ -50,7 +52,7 @@ from filmkit.picture.rendering import PictureError
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
-    from filmkit.picture.label_matches import Occurrence
+    from filmkit.picture.label_matches import Occurrence, SpokenIndex
 
 # A label is legible from the first frame its contrast reaches this ratio.
 LEGIBLE_CONTRAST = 3
@@ -72,9 +74,10 @@ SUMMARY_KEYS = ("tolerance", "labels_judged", "labels_unmatched", "out_of_sync",
 def trace_rows(lines: Iterable[str], width: int) -> Iterator[tuple[float, str, list[str]]]:
     """Each trace line's time, scene and remaining tab-separated fields.
 
-    A label row continues with its contrast, a field this audit does not read and its text;
-    a mark row with its box and whether a name stands at it. A line with fewer than `width`
-    fields, such as a partial last line, is skipped.
+    A label row continues with its contrast, a field this audit does not read, its text, a
+    placed name whole, and, in a trace that writes it, the text the label paints; a mark row with
+    its box and whether a name stands at it. A line with fewer than `width` fields, such as a
+    partial last line, is skipped.
     """
     for line in lines:
         parts = line.rstrip("\n").split("\t")
@@ -82,31 +85,97 @@ def trace_rows(lines: Iterable[str], width: int) -> Iterator[tuple[float, str, l
             yield float(parts[0]), parts[1], parts[2:]
 
 
-def legible_labels(trace_lines: Iterable[str]) -> dict[tuple[str, str], list[float]]:
+def pieces(text: str) -> set[str]:
+    """A label's " · " parts, each without its outer spaces; spacing is not part of a name."""
+    return {piece.strip() for piece in text.split("·") if piece.strip()}
+
+
+def legible_labels(
+    trace_lines: Iterable[str],
+) -> tuple[dict[tuple[str, str], list[float]], dict[tuple[str, str, str], list[float]]]:
     """The first legible time of each appearance of each label of each scene, whole and by its
-    " · " parts: of each run of its legible frames that begins after at least 1 s illegible."""
-    seen: dict[tuple[str, str], set[float]] = {}
+    " · " parts: of each run of its legible frames that begins after at least 1 s illegible; and
+    of each text a name paints that is not its whole, keyed by its scene, its name's whole and its
+    own text, where the trace names the text a label paints."""
+    seen: dict[tuple[str, ...], set[float]] = {}
     for t, scene, fields in trace_rows(trace_lines, 5):
-        contrast, text = float(fields[0]), fields[2]
+        contrast, text = float(fields[0]), fields[2].strip()
         if contrast < LEGIBLE_CONTRAST:
             continue
-        # A label is judged whole and by its " · " parts; spacing is not part of a name.
-        pieces = {text.strip()} | {p.strip() for p in text.split("·") if p.strip()}
-        for piece in pieces:
+        # A label is judged whole and by its " · " parts.
+        for piece in {text} | pieces(text):
             seen.setdefault((scene, piece), set()).add(t)
-    appearances = {}
+        painted = fields[3].strip() if len(fields) > 3 else text
+        if painted != text:
+            seen.setdefault((scene, text, painted), set()).add(t)
+    appearances: dict[tuple[str, ...], list[float]] = {}
     for key, times in seen.items():
         ordered = sorted(times)
         appearances[key] = [
             t for k, t in enumerate(ordered) if not k or t - ordered[k - 1] > APPEARANCE_GAP + 1e-9
         ]
-    return appearances
+    names = {key: times for key, times in appearances.items() if len(key) == 2}
+    return names, {key: times for key, times in appearances.items() if len(key) == 3}
 
 
-def nearest(found: list[Occurrence], shown: float, taken: set[Occurrence]) -> Occurrence | None:
-    """The occurrence that starts nearest `shown`, within 8 s, of those no appearance took."""
-    free = [o for o in found if o not in taken and abs(shown - o[0]) <= FAR_FROM_WORDS]
+def nearest(found: list[Occurrence], shown: float, taken: set[tuple]) -> Occurrence | None:
+    """The occurrence that starts nearest `shown`, within 8 s, of those no appearance took, each
+    taken by its times."""
+    free = [o for o in found if o[:3] not in taken and abs(shown - o[0]) <= FAR_FROM_WORDS]
     return min(free, key=lambda occurrence: abs(shown - occurrence[0]), default=None)
+
+
+def matcher(segment: dict, index: SpokenIndex, label: str, edition: str | None):
+    """A label's exact occurrences in its scene, and what takes an appearance's occurrence: given
+    when the appearance is legible, the nearest exact occurrence within 8 s that no earlier
+    appearance took, or, where the label's language declares a stemmer, the nearest inflected one
+    in its thought; the occurrence or None, how it matched and the occurrences it chose from."""
+    exact, taken = exact_matches(index, units(label)), set()
+    stemming = stemmer(label, edition) if edition else None
+
+    def take(shown: float) -> tuple[Occurrence | None, str, list[Occurrence]]:
+        kind, found = "exact", exact
+        match = nearest(found, shown, taken)
+        if match is None and stemming is not None:
+            kind, found = "inflected", inflected_matches(segment, index, label, shown, stemming)
+            match = nearest(found, shown, taken)
+        if match is not None:
+            taken.add(match[:3])
+        return match, kind, found
+
+    return exact, take
+
+
+def latest(placed: list[tuple[float, Occurrence | None, str]], shown: float) -> Occurrence | None:
+    """The exact occurrence that the latest appearance of a name at or before `shown` took, of its
+    appearances each with the occurrence it took and how; None where that one took no exact one."""
+    before = [(match, kind) for at, match, kind in placed if at <= shown]
+    return before[-1][0] if before and before[-1][1] == "exact" else None
+
+
+def apart(whole: str, part: str) -> bool:
+    """Whether a text a name paints is judged apart from the name: one of two units or more that
+    does not begin the name and is not one of its " · " parts, which are judged as labels."""
+    needle = units(part)
+    return len(needle) >= 2 and units(whole).find(needle) != 0 and part not in pieces(whole)
+
+
+def within(
+    index: SpokenIndex, name: Occurrence | None, whole: str, part: str, shown: float
+) -> Occurrence | None:
+    """Where a part's words stand inside the exact occurrence its name took: from the unit where
+    its units first stand in its name's, counted from the unit the occurrence begins at. None where
+    the name took no exact occurrence, the part's units stand nowhere in its name's, or the words
+    start farther than 8 s from `shown`, where they name something else."""
+    needle = units(part)
+    at = units(whole).find(needle)
+    if name is None or at < 0:
+        return None
+    _, starts, ends, opens = index
+    h = name[3] + at
+    if abs(shown - starts[h]) > FAR_FROM_WORDS:
+        return None
+    return starts[h], ends[h + len(needle) - 1], starts[opens[h]], h
 
 
 def verdict(shown: float, start: float, end: float, clause: float, tolerance: float) -> str:
@@ -163,7 +232,8 @@ def audit(
     stretch: tuple[float, float] | None = None,
     traced: float | None = None,
 ) -> tuple[dict, list[dict]]:
-    """Judge each appearance of each legible label against its spoken words; return a report.
+    """Judge each appearance of each legible label, and of each line or part of a name, against
+    its spoken words; return a report.
 
     An appearance takes the nearest exact occurrence of its label's words within 8 s that no
     earlier appearance took, and a label without one whose language declares a stemmer its
@@ -175,57 +245,82 @@ def audit(
     its start, or within `APPEARANCE_GAP` of where the trace starts (`traced`, the stretch's
     start unless the lead-in is traced) where that is after 0, takes its words all the same and
     is not judged, so that a later appearance of its label is judged as over the whole timeline.
+
+    A line or part a name paints is judged apart from it where `apart` says so, at each of its
+    own appearances: against its words inside the exact occurrence that the latest appearance of
+    its name at or before it took (`within`), or, where that appearance took none, as a label is
+    matched. Its row names its name (`part_of`), and the report counts it as a label.
     """
     segments = {segment["id"]: segment for segment in timeline["segments"]}
     index = {key: spoken_index(segment) for key, segment in segments.items()}
     edition = code or timeline.get("edition")
     judged, far, unmatched, recalls = [], [], [], []
-    for (scene, label), appearances in legible_labels(trace_lines).items():
-        needle = units(label)
+
+    def judge(row: dict, shown: float, number: int, took: tuple, exact: list[Occurrence]) -> None:
+        """File the row of an appearance legible at `shown`, the `number`th of its label, as
+        judged, far from its words, unspoken or a recall, by what it `took`: the occurrence or
+        None, how it matched and the occurrences it chose from."""
+        match, kind, found = took
+        if unjudged(shown, stretch, traced):
+            return
+        if match is None:
+            # A spoken match more than 8 s away names something else: a recap, a heading or
+            # another reference. It is listed, because a cue taken from an earlier occurrence of
+            # its words shows the same way.
+            if number:
+                recalls.append(row)
+            elif exact:
+                far.append({**row, "spoken": [round(o[0], 3) for o in exact]})
+            else:
+                unmatched.append(row)
+            return
+        start, end, clause, _ = match
+        judged.append(
+            {
+                **row,
+                "spoken": round(start, 3),
+                "spoken_end": round(end, 3),
+                "clause_start": round(clause, 3),
+                "delta": round(shown - start, 3),
+                "occurrences": len(found),
+                "verdict": verdict(shown, start, end, clause, tolerance),
+                "match": kind,
+            }
+        )
+
+    names, parts = legible_labels(trace_lines)
+    placed: dict[tuple[str, str], list[tuple[float, Occurrence | None, str]]] = {}
+    for (scene, label), appearances in names.items():
         # A label grown part by part is judged by its parts, each at its own first
         # legible frame.
-        if scene not in index or len(needle) < 2 or "·" in label:
+        if scene not in index or len(units(label)) < 2 or "·" in label:
             continue
-        exact, taken = exact_matches(index[scene], needle), set()
+        exact, take = matcher(segments[scene], index[scene], label, edition)
         for number, shown in enumerate(appearances):
+            took = take(shown)
+            placed.setdefault((scene, label), []).append((shown, took[0], took[1]))
             row = {"scene": scene, "label": label, "legible": round(shown, 3)}
-            kind, found = "exact", exact
-            match = nearest(found, shown, taken)
-            stemming = stemmer(label, edition) if edition else None
-            if match is None and stemming is not None:
-                kind = "inflected"
-                found = inflected_matches(segments[scene], index[scene], label, shown, stemming)
-                match = nearest(found, shown, taken)
-            if match is not None:
-                taken.add(match)
-            if unjudged(shown, stretch, traced):
-                continue
-            if match is None:
-                # A spoken match more than 8 s away names something else: a recap, a heading
-                # or another reference. It is listed, because a cue taken from an earlier
-                # occurrence of its words shows the same way.
-                if number:
-                    recalls.append(row)
-                elif exact:
-                    far.append({**row, "spoken": [round(o[0], 3) for o in exact]})
-                else:
-                    unmatched.append(row)
-                continue
-            start, end, clause = match
-            judged.append(
-                {
-                    **row,
-                    "spoken": round(start, 3),
-                    "spoken_end": round(end, 3),
-                    "clause_start": round(clause, 3),
-                    "delta": round(shown - start, 3),
-                    "occurrences": len(found),
-                    "verdict": verdict(shown, start, end, clause, tolerance),
-                    "match": kind,
-                }
-            )
+            judge(row, shown, number, took, exact)
+    for (scene, whole, part), appearances in parts.items():
+        if scene not in index or not apart(whole, part):
+            continue
+        exact, take = matcher(segments[scene], index[scene], part, edition)
+        for number, shown in enumerate(appearances):
+            name = latest(placed.get((scene, whole), []), shown)
+            inside = within(index[scene], name, whole, part, shown)
+            took = (inside, "exact", [inside]) if inside else take(shown)
+            row = {"scene": scene, "label": part, "part_of": whole, "legible": round(shown, 3)}
+            judge(row, shown, number, took, exact)
     lists = [
-        sorted(rows, key=lambda row: (row["scene"], row["legible"], row["label"]))
+        sorted(
+            rows,
+            key=lambda row: (
+                row["scene"],
+                row["legible"],
+                row.get("part_of", row["label"]),
+                "part_of" in row,
+            ),
+        )
         for rows in (judged, far, unmatched, recalls)
     ]
     return summarize(*lists, tolerance), lists[0]
@@ -427,6 +522,11 @@ def seats(
     return sorted(found, key=lambda row: (row["at"], row["box"]))
 
 
+def named(row: dict) -> str:
+    """A row's label as a finding names it, with the name it is a line or part of."""
+    return row["label"] + (f" (of {row['part_of']})" if "part_of" in row else "")
+
+
 def print_report(report: dict) -> None:
     """Print the report's counts as JSON, then one line per finding."""
     lists = ("findings", "far_from_words", "recalls", "continuity")
@@ -437,8 +537,7 @@ def print_report(report: dict) -> None:
     for row in report["findings"]:
         print(
             f"{row['scene']}  {row['verdict']:15s} {row['delta']:+.2f}s"
-            f"  legible {row['legible']:.2f}  spoken {row['spoken']:.2f}"
-            f"  {row['label']}"
+            f"  legible {row['legible']:.2f}  spoken {row['spoken']:.2f}  {named(row)}"
         )
     for row in report["far_from_words"]:
         spoken = ", ".join(f"{t:.2f}" for t in row["spoken"])

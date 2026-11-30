@@ -9,9 +9,10 @@ build/runtime/work/picture-gates/<code>/. The
 edition's gate record binds the SHA-256 of the composition, the timeline, the stylesheet and each
 declared font, the engine version and the frames the frame audit checked; it holds each report's
 SHA-256, every gated finding and every recorded finding, and passes only when there is no gated
-one. Besides the labels out of sync, the sync audit's seats and its unnamed speech are gated, and
-so are an opening that shows the declared title for less than a second before the first word and
-every text at rest below 4.5:1; the thoughts that hold the previous picture are recorded. The frame
+one. Besides the labels out of sync, each line or part of a name named with its name, the sync
+audit's seats and its unnamed speech are gated, and so are an opening that shows the declared
+title for less than a second before the first word and every text at rest below 4.5:1; the
+thoughts that hold the previous picture are recorded. The frame
 audit also judges every wrapped label at rest by the film's `[picture.wrapping]` rules, which it
 reads from the file `FILMKIT_WRAPPING` names: each label that breaks one is gated unless one of the
 edition's declared exceptions names its lines, which records it with the exception's reason,
@@ -183,7 +184,7 @@ def gated_findings(frame: dict, sync: dict, motion: dict) -> list[str]:
         if frame.get(key)
     ]
     findings += [
-        f"sync {row['scene']} {row['label']}: {row['verdict']} at {row['legible']:.2f} s"
+        f"sync {row['scene']} {sync_audit.named(row)}: {row['verdict']} at {row['legible']:.2f} s"
         for row in sync["findings"]
     ]
     continuity = sync["continuity"]

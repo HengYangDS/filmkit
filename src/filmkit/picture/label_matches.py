@@ -6,9 +6,9 @@ language registry reads the label in its edition (`languages.written_in`), is al
 that stemmer's stems of its words, in order, among the words of one thought, so the English
 "Availability" is found in "available" while "Publish" and "public" stay apart; English labels
 of a Chinese edition are stemmed as English, since Chinese reads Latin script as English. Each
-occurrence is its start, its end and the start of its clause; a clause opens after each stop of
-the segment text. A segment whose
-aligned words do not spell its text raises `PictureError`.
+occurrence is its start, its end, the start of its clause and the spoken unit it begins at; a
+clause opens after each stop of the segment text. A segment whose aligned words do not spell its
+text raises `PictureError`.
 """
 
 from __future__ import annotations
@@ -37,8 +37,9 @@ STEMMERS = {"snowball-english": "english"}
 
 # A scene's spoken units, each unit's start and end, and the unit its clause opens at.
 SpokenIndex = tuple[str, list[float], list[float], list[int]]
-# A spoken occurrence of a label's words: its start, its end and its clause's start, in seconds.
-Occurrence = tuple[float, float, float]
+# A spoken occurrence of a label's words: its start, its end and its clause's start, in seconds,
+# and the unit of its scene's spoken units it begins at.
+Occurrence = tuple[float, float, float, int]
 
 
 def units(text: str) -> str:
@@ -86,10 +87,10 @@ def occurrences(haystack: str, needle: str) -> list[int]:
 
 
 def exact_matches(index: SpokenIndex, needle: str) -> list[Occurrence]:
-    """Every spoken occurrence of a label's units in its scene."""
+    """Every spoken occurrence of a label's units in its scene, with the unit it begins at."""
     spoken, starts, ends, opens = index
     return [
-        (starts[h], ends[h + len(needle) - 1], starts[opens[h]])
+        (starts[h], ends[h + len(needle) - 1], starts[opens[h]], h)
         for h in occurrences(spoken, needle)
     ]
 
@@ -159,6 +160,7 @@ def inflected_matches(
             spoken[said[i][1]]["start"],
             spoken[said[i + n - 1][1]]["end"],
             starts[opens[begins[said[i][1]]]],
+            begins[said[i][1]],
         )
         for i in range(len(said) - n + 1)
         if [stem for stem, _ in said[i : i + n]] == needle
