@@ -40,7 +40,13 @@ import json
 import re
 
 import filmkit.repository as repository
-from filmkit.declared_sources import REFERENCE_KEYS, cast_loaded, cited_recordings, holds_identity
+from filmkit.declared_sources import (
+    REFERENCE_KEYS,
+    cast_loaded,
+    citations,
+    cited_outside,
+    holds_identity,
+)
 from filmkit.film import FILM
 from filmkit.narration import hearings
 from filmkit.places import IDENTITY
@@ -133,8 +139,8 @@ def _references() -> set[str]:
 def _holds_identity() -> bool:
     """Whether the film holds the identity recording, as the loader reads it
     (`filmkit.declared_sources.holds_identity`), of each edition's cast at its place."""
-    casts = [Edition(code).cast for code in CODES]
-    return holds_identity(repository.ROOT, casts, _references())
+    cited = citations(repository.ROOT, [Edition(code).places for code in CODES])
+    return holds_identity(repository.ROOT, cited.values())
 
 
 def _unplaced(owner: str) -> str:
@@ -214,7 +220,7 @@ def _cited(code: str, record: dict, path: str) -> None:
     recording other than the identity recording and the editions' references, as the loader
     refuses a cast's, and one that cites the identity recording where none stands at its
     place."""
-    cited = cited_recordings(record) - _references()
+    cited = cited_outside(record, _references())
     if strays := sorted(cited - {IDENTITY}):
         msg = (
             f"{code}: {path} derivation cites {', '.join(strays)}, which is neither {IDENTITY} "

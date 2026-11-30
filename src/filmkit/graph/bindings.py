@@ -21,7 +21,7 @@ import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
 import filmkit.review.clarity as clarity
-from filmkit.declared_sources import CAST_LOADED, holds_identity
+from filmkit.declared_sources import CAST_LOADED, citations, holds_identity
 from filmkit.film import FILM
 from filmkit.graph.nodes import Places, stands
 from filmkit.graph.records import Folder, Part
@@ -150,8 +150,8 @@ def checked(edition: None) -> Places:
             found |= {f"readings_{code}": root(places.readings)}
         if stands(root(places.reference)):
             found |= {f"reference_{code}": root(places.reference)}
-    casts, references = [e.cast for e in editions], {e.places.reference for e in editions}
-    if holds_identity(repository.ROOT, casts, references) and stands(root(IDENTITY)):
+    cited = citations(repository.ROOT, [edition.places for edition in editions])
+    if holds_identity(repository.ROOT, cited.values()) and stands(root(IDENTITY)):
         found |= {"identity_recording": root(IDENTITY)}
     found |= {"entry": root(FILM.entry), "prompt": root(FILM.review.prompt)}
     picture = FILM.picture

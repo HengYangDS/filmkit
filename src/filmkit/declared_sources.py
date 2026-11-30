@@ -26,7 +26,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import filmkit.withdrawn as withdrawn
-from filmkit.places import IDENTITY, places
+from filmkit.places import IDENTITY, Places, places
 from filmkit.repository import ARTIFACTS, DECLARATION, EVIDENCE
 
 if TYPE_CHECKING:
@@ -478,21 +478,21 @@ def _cast(path: Path) -> dict:
     return cast_loaded(cast) if isinstance(cast, dict) else {}
 
 
-def cited_recordings(cast: dict) -> set[str]:
-    """Each recording a cast's derivation cites, by its path below the film's root."""
-    return set(RECORDING.findall(json.dumps(cast.get("derivation", ""))))
+def cited_outside(cast: dict, references: Collection[str]) -> set[str]:
+    """Each recording a cast's or a record's derivation cites outside the editions' `references`,
+    by its path below the film's root: `IDENTITY`, and each other, which the loader asks to move
+    there (design decision 1 of bind-a-reference-recording)."""
+    return set(RECORDING.findall(json.dumps(cast.get("derivation", "")))) - set(references)
 
 
-def holds_identity(root: Path, casts: Iterable[str], references: Collection[str]) -> bool:
+def holds_identity(root: Path, cited: Iterable[Collection[str]]) -> bool:
     """Whether the film at a root holds the recording every reference derives from: a file at its
-    place, `IDENTITY`, or a recording other than the editions' `references` that the derivation
-    of one of its `casts`, each by its place below the root, cites (`cited_recordings`), wherever
-    that recording stands, which the loader asks to move to its place. The one reading of it,
-    which the loader, the check's question `references`, the edit's binding of a reference and
-    the source check ask (design decision 1 of bind-a-reference-recording)."""
-    return (root / IDENTITY).is_file() or any(
-        cited_recordings(_cast(root / cast)) - set(references) for cast in casts
-    )
+    place, `IDENTITY`, or a recording that a cast's derivation cites outside the editions'
+    references (`cited`, each cast's set by `cited_outside`), wherever it stands, which the loader
+    asks to move to its place. The one reading of it, which the loader, the check's question
+    `references`, the edit's binding of a reference and the source check ask (design decision 1
+    of bind-a-reference-recording)."""
+    return (root / IDENTITY).is_file() or any(cited)
 
 
 def _unreadable(root: Path, path: str) -> str | None:
@@ -566,7 +566,7 @@ def placement_problems(root: Path, declared: dict) -> list[str]:
             for path in (*edition_files(code, slug)[:3], derived.readings, *moved.values())
             if path.endswith(".json") and (problem := _unreadable(root, path))
         ]
-        identities[cast_path] = cited_recordings(cast) - references
+        identities[cast_path] = cited_outside(cast, references)
         found += [
             f"{cast_path} derivation cites {path}; move the recording every reference derives "
             f"from to {IDENTITY} and cite it there"
@@ -575,7 +575,7 @@ def placement_problems(root: Path, declared: dict) -> list[str]:
     # The film holds the identity recording where it stands at its place or where any cast's
     # derivation cites it, wherever it stands now, so that the run that names its move also names
     # each cast whose derivation names none.
-    if holds_identity(root, identities, references):
+    if holds_identity(root, identities.values()):
         found += [
             f"{cast_path} has no derivation that names {IDENTITY}, the recording every reference "
             "derives from; record there how the reference was made from it"
@@ -599,6 +599,16 @@ def placement_problems(root: Path, declared: dict) -> list[str]:
             "version, control boundary and acceptance every edition's pronunciation shares"
         )
     return found
+
+
+def citations(root: Path, editions: Iterable[Places]) -> dict[str, set[str]]:
+    """Each edition's cast at a root, by its place, with the recordings its derivation cites
+    outside the editions' references (`cited_outside`), each cast read once as the loader reads it,
+    for a caller that holds no loaded film: the check's question `references`, the edit's binding
+    of a reference and the source check, which ask `holds_identity` of these sets."""
+    editions = list(editions)
+    references = {edition.reference for edition in editions}
+    return {e.cast: cited_outside(_cast(root / e.cast), references) for e in editions}
 
 
 # The player template a sources folder once held; the engine renders each edition's player now.
