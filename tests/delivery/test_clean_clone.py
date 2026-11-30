@@ -1,0 +1,190 @@
+"""The clean-clone check of `filmkit verify --release --clean-clone` (design decision 2 of
+rebuild-a-release-from-a-clean-clone), on the release fixture's film committed to a Git
+repository below the test's folder, tagged, and cloned over `file://` with
+`clone --branch <tag> --depth 1` as the guide clones, all by the stand-in's Git (design decision
+9, `tests/sourced.py`). A clone is built in place by each edition's assembly, whose run writes
+the fixture's build after the clone."""
+
+import json
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+from reproducing import listing
+from sourced import committed, git
+
+import filmkit.production as production
+import filmkit.repository as repository
+from filmkit.graph import cli, records, runs
+from filmkit.picture.browser import TOOL_CACHE
+
+pytestmark = pytest.mark.ffmpeg
+
+TAG = "v1.0.0"
+# The untracked path that the host's Git files hide in two of the cases.
+NOTES = "notes.txt"
+
+
+@pytest.fixture
+def made(release) -> Path:
+    """The release fixture's film committed with its build ignored, and tagged."""
+    git(release.root, "init", "-q")
+    committed(release.root, {".gitignore": "build/\n"})
+    git(release.root, "tag", TAG)
+    return release.root
+
+
+def clone(made: Path, folder: Path, monkeypatch, *options: str) -> Path:
+    """A clone of the film's repository over `file://` at depth 1, the film's root from now."""
+    git(folder.parent, "clone", "-q", *options, "--depth", "1", made.as_uri(), folder.name)
+    monkeypatch.setattr(repository, "ROOT", folder)
+    return folder
+
+
+@pytest.fixture
+def cloned(made, tmp_path_factory, monkeypatch) -> Path:
+    """A clone of the tag, as the guide clones it."""
+    return clone(made, tmp_path_factory.mktemp("clones") / "film", monkeypatch, "--branch", TAG)
+
+
+def rebuilt(made: Path, table_of) -> None:
+    """The film built in place: each edition's assembly writes the fixture's build in its run."""
+    table_of("assemble")
+    for code in production.CODES:
+        with runs.run(code, "assemble"):
+            build = (made / "build", repository.ROOT / "build")
+            shutil.copytree(*build, copy_function=shutil.copyfile, dirs_exist_ok=True)
+
+
+def refused(said: str, capsys) -> None:
+    """`filmkit verify --release --clean-clone` refused in the one line said, before the records
+    are read: their verdict's line is never printed."""
+    with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
+        cli.main(["verify", "--release", "--clean-clone"])
+    assert capsys.readouterr().out == ""
+
+
+def passes(capsys) -> None:
+    cli.main(["verify", "--release", "--clean-clone"])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("filmkit verify passes")
+    assert json.loads(lines[1]) == {"verdict": "pass", "release": "1.0.0"}
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_a_clone_built_in_place_after_the_clone_is_compared(made, cloned, table_of, capsys):
+    rebuilt(made, table_of)
+    before = listing(cloned)
+    passes(capsys)
+    # Git's reads took no optional lock, and the comparison wrote nothing.
+    assert listing(cloned) == before
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_a_tool_cache_copied_in_before_the_supply_is_accepted(made, cloned, table_of, capsys):
+    cache = cloned / TOOL_CACHE
+    cache.parent.mkdir(parents=True)
+    subprocess.run(["cp", "-cR", str(made / "content"), str(cache)], check=True)
+    rebuilt(made, table_of)
+    passes(capsys)
+
+
+@pytest.mark.parametrize("copy", [("cp", "-cR"), ("cp", "-R")])
+def test_a_narration_folder_copied_in_before_the_first_run_is_refused_by_a_file(
+    made, cloned, table_of, capsys, copy, tmp_path_factory
+):
+    takes = tmp_path_factory.mktemp("canonical") / "ear-first"
+    takes.mkdir()
+    (takes / "take-1.wav").write_bytes(b"a take")
+    place = production.Edition("zh").ear_first
+    place.parent.mkdir(parents=True)
+    subprocess.run([*copy, str(takes), str(place)], check=True)
+    # The records state their start to the millisecond.
+    time.sleep(0.002)
+    rebuilt(made, table_of)
+    take = repository.relative(place / "take-1.wav")
+    refused(f"{take} was placed below build/ before the first run record started", capsys)
+
+
+def test_a_tracked_file_edited_is_refused_by_its_path(made, cloned, table_of, capsys):
+    rebuilt(made, table_of)
+    (cloned / ".gitignore").write_text("build/\n*.log\n")
+    refused("Git reports changed or untracked paths: .gitignore", capsys)
+
+
+def test_a_record_that_started_before_the_clone_is_refused_by_its_path(
+    made, cloned, table_of, capsys
+):
+    rebuilt(made, table_of)
+    place = records.place("assemble", "en")
+    record = json.loads(place.read_text())
+    record["started_at"] = "2026-01-01T00:00:00.000+00:00"
+    place.write_text(json.dumps(record))
+    (cloned_at,) = git(cloned, "reflog", "--date=unix", "--format=%gd").splitlines()
+    at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(int(cloned_at[6:-1])))
+    refused(f"{repository.relative(place)} started before the clone at {at}", capsys)
+
+
+def test_a_worktree_is_refused_in_one_line(made, table_of, capsys, tmp_path_factory, monkeypatch):
+    folder = tmp_path_factory.mktemp("worktrees") / "film"
+    git(made, "worktree", "add", "-q", "--detach", str(folder), TAG)
+    monkeypatch.setattr(repository, "ROOT", folder)
+    rebuilt(made, table_of)
+    # Git states no subject for a worktree's first entry.
+    refused(
+        "HEAD's reflog holds other than Git's clone entry alone: an entry with no subject", capsys
+    )
+
+
+def test_a_head_moved_and_returned_is_refused_in_one_line(made, cloned, table_of, capsys):
+    rebuilt(made, table_of)
+    committed(cloned, {"content/moved.txt": "HEAD moved\n"})
+    git(cloned, "checkout", "-q", "--detach", TAG)
+    assert git(cloned, "status", "--porcelain") == ""
+    entries = "; ".join(git(cloned, "reflog", "--format=%gs").splitlines())
+    refused(f"HEAD's reflog holds other than Git's clone entry alone: {entries}", capsys)
+
+
+def test_a_commit_no_tag_points_at_is_refused_in_one_line(
+    made, table_of, capsys, tmp_path_factory, monkeypatch
+):
+    later = committed(made, {"content/later.txt": "a commit after the tag\n"})
+    clone(made, tmp_path_factory.mktemp("clones") / "film", monkeypatch)
+    rebuilt(made, table_of)
+    refused(f"No tag points at HEAD, commit {later.commit}", capsys)
+
+
+def test_an_untracked_path_only_the_global_git_configuration_hides_is_refused(
+    made, cloned, table_of, capsys, tmp_path, monkeypatch
+):
+    rebuilt(made, table_of)
+    (tmp_path / "ignore").write_text(f"{NOTES}\n")
+    (tmp_path / "gitconfig").write_text(f"[core]\n\texcludesFile = {tmp_path / 'ignore'}\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    (cloned / NOTES).write_text("notes\n")
+    host = subprocess.run(["git", "-C", str(cloned), "status", "--porcelain"], capture_output=True)
+    assert host.stdout == b""
+    refused(f"Git reports changed or untracked paths: {NOTES}", capsys)
+
+
+def test_an_untracked_path_only_a_per_user_ignore_file_hides_is_refused(
+    made, cloned, table_of, capsys, tmp_path, monkeypatch
+):
+    rebuilt(made, table_of)
+    (tmp_path / "config/git").mkdir(parents=True)
+    (tmp_path / "config/git/ignore").write_text(f"{NOTES}\n")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    (cloned / NOTES).write_text("notes\n")
+    # The stand-in's Git, which reads no global configuration, reads the per-user ignore file.
+    assert git(cloned, "status", "--porcelain") == ""
+    refused(f"Git reports changed or untracked paths: {NOTES}", capsys)
+
+
+def test_the_clean_clone_check_belongs_to_the_release(capsys):
+    said = "filmkit verify: --clean-clone is asked only with --release"
+    with pytest.raises(SystemExit, match=f"^{said}$"):
+        cli.main(["verify", "--clean-clone"])
+    assert capsys.readouterr().out == ""

@@ -186,6 +186,12 @@ def arguments() -> argparse.ArgumentParser:
         help="then compare the build with the release's assets in DIR, build/artifacts/release "
         "where none is named, under the reproduction standard",
     )
+    verifying.add_argument(
+        "--clean-clone",
+        action="store_true",
+        help="before the records, refuse unless the film's checkout is a clean clone of a tag "
+        "built in place; asked only with --release",
+    )
     reviewing = verbs.add_parser("review", help="prepare, record or set aside a review round")
     reviewing.add_argument("command", choices=REVIEW_COMMANDS)
     reviewing.add_argument(
@@ -259,19 +265,27 @@ def checked(read_only: bool) -> int:
     return 0
 
 
-def verified(technical: bool, release: str | bool | None) -> int:
+def verified(technical: bool, release: str | bool | None, clean_clone: bool) -> int:
     """`filmkit verify`: the records, and once they pass, with `technical` the verifier's
     technical checks of each edition's delivered films and with `release` the comparison with the
     published release, its assets in the folder `release` names, or the release folder where it
-    is `True`, each refusing in its own words; a folder that does not stand is refused before the
+    is `True`, each refusing in its own words. With `clean_clone`, which belongs to `release`, the
+    film's checkout is first held to be a clean clone of a tag built in place
+    (`filmkit.delivery.clean_clone`); it and a folder that does not stand are refused before the
     records are read, a refusal of the records stops before any film is decoded, and nothing is
     written."""
     from filmkit.graph import verify
 
+    if clean_clone and release is None:
+        sys.exit("filmkit verify: --clean-clone is asked only with --release")
     folder = None
     if release is not None:
         import filmkit.delivery.reproduction as reproduction
 
+        if clean_clone:
+            import filmkit.delivery.clean_clone as clean_clones
+
+            clean_clones.checked()
         folder = reproduction.assets_folder(None if release is True else release)
     status = verify.run()
     if status == 0 and technical:
@@ -499,7 +513,7 @@ def ran(options: argparse.Namespace) -> int:
         "preview": lambda: previewed(
             options.code, options.chapter, options.span, options.audit_only
         ),
-        "verify": lambda: verified(options.technical_only, options.release),
+        "verify": lambda: verified(options.technical_only, options.release, options.clean_clone),
         "deliver": lambda: delivered(options.to, options.dry_run),
         "release": lambda: released(options.replace, options.dry_run),
     }.get(verb)

@@ -494,6 +494,7 @@ def test_each_git_call_runs_in_the_environment_the_supply_gives_it(root, stand_i
     seen, run = [], subprocess.run
     ids = {sourced.git(stand_in.folder, "rev-parse", f"{stand_in.commit}:{p}") for p in MEMBERS}
     monkeypatch.setenv("GIT_DIR", "/nonexistent")
+    monkeypatch.setenv("XDG_CONFIG_HOME", "/nonexistent")
 
     def recorded(command, **options):
         if command[0] == "git":
@@ -515,6 +516,7 @@ def test_each_git_call_runs_in_the_environment_the_supply_gives_it(root, stand_i
         assert "-c" not in command
         env = options["env"]
         assert {name: value for name, value in env.items() if name.startswith("GIT_")} == alone
+        assert "XDG_CONFIG_HOME" not in env
         assert Path(env["HOME"]).parent == root[0] / sources.SUPPLIED
         given = options.get("input")
         if given is None:

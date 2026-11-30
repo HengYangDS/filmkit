@@ -1,0 +1,151 @@
+"""Whether the film's checkout is a clean clone of a tag, built in place: read from what Git
+records of it, from the run records' starts and from the birth time of each file the build placed
+(design decision 2 of rebuild-a-release-from-a-clean-clone), and asked by
+`filmkit verify --release --clean-clone` before any file is hashed.
+
+The checkout is held to five conditions, each refused in one line that names what fails it: HEAD
+is at a commit that a tag points at; Git reports no changed or untracked path; HEAD's reflog holds
+Git's clone entry alone; no run record below `build/evidence/records/` started before that entry's
+time; and no file below `build/`, the tool cache aside, was born before the earliest run record
+started, nor at all where no record stands. The supply's pins and the source check hold the tool
+cache. Git runs through the engine's one Git runner (`filmkit.git`), in the repository that holds
+the film's root, with a home folder of its own that holds nothing, a deadline of the check's own
+and no optional lock, so that it writes nothing in the checkout.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+import filmkit.repository as repository
+from filmkit.git import git
+from filmkit.graph import records
+from filmkit.picture.browser import TOOL_CACHE
+
+# Seconds one Git command of the check may take.
+DEADLINE = 60
+# What the check asks Git, in order: HEAD's commit, the tags at it, every changed or untracked
+# path, and HEAD's reflog with each entry's time in seconds.
+QUESTIONS = (
+    ("rev-parse", "HEAD"),
+    ("tag", "--points-at", "HEAD"),
+    ("status", "--porcelain", "--untracked-files=all"),
+    ("reflog", "show", "--date=unix", "--format=%gd%x09%gs", "HEAD"),
+)
+# How Git's own clone entry in HEAD's reflog opens; the address follows.
+CLONED = "clone: from "
+# A reflog entry that states no subject, as a worktree's first entry.
+UNSTATED = "an entry with no subject"
+
+
+class CleanCloneError(ValueError):
+    """The film's checkout is no clean clone of a tag built in place: a line for each condition
+    it fails."""
+
+
+def checkout(root: Path) -> dict:
+    """What Git records of the checkout that holds the film at `root`, refused unless it is a
+    clean clone of a tag built in place: its tags, its commit, the clone's time and address as
+    Git states them, and the earliest run record's start, where one stands."""
+    with tempfile.TemporaryDirectory(prefix="filmkit-git-") as home:
+        commit, tags, status, reflog = (asked(Path(home), root, *what) for what in QUESTIONS)
+    found = [] if tags else [f"No tag points at HEAD, commit {commit[0]}"]
+    if status:
+        paths = ", ".join(line[3:] for line in status)
+        found.append(f"Git reports changed or untracked paths: {paths}")
+    cloned = clone_entry(reflog)
+    if cloned is None:
+        held = "; ".join(entry.partition("\t")[2] or UNSTATED for entry in reflog) or "no entry"
+        found.append(f"HEAD's reflog holds other than Git's clone entry alone: {held}")
+    starts = run_starts(root)
+    early = sorted(path for path, start in starts.items() if cloned and start < cloned[0])
+    if cloned and early:
+        found.append(f"{early[0]} started before the clone at {cloned[0].isoformat()}{more(early)}")
+    first = min(starts.values(), default=None)
+    placed = placed_before(root, first)
+    if placed:
+        after = "the first run record started" if first else "any run record stands"
+        found.append(f"{placed[0]} was placed below build/ before {after}{more(placed)}")
+    if found:
+        raise CleanCloneError("\n".join(found))
+    assert cloned is not None
+    return {
+        "tags": tags,
+        "commit": commit[0],
+        "cloned_at": cloned[0].isoformat(),
+        "cloned_from": cloned[1],
+        "first_run_started_at": None if first is None else first.isoformat(),
+    }
+
+
+def asked(home: Path, root: Path, *arguments: str) -> list[str]:
+    """The lines Git prints for a question of the repository that holds `root`; one that fails,
+    cannot be run or runs past the check's deadline is refused in one line."""
+    command = " ".join(("git", *arguments))
+    try:
+        done = git(home, "--no-optional-locks", "-C", str(root), *arguments, deadline=DEADLINE)
+    except subprocess.TimeoutExpired:
+        raise CleanCloneError(f"{command} ran past {DEADLINE} s") from None
+    except OSError as error:
+        raise CleanCloneError(f"{command} could not be run: {error}") from None
+    if done.returncode != 0:
+        said = done.stderr.decode("utf-8", "replace").strip().splitlines() or ["no word"]
+        raise CleanCloneError(f"{command} failed: {said[-1]}")
+    return done.stdout.decode("utf-8", "replace").splitlines()
+
+
+def clone_entry(reflog: list[str]) -> tuple[datetime, str] | None:
+    """The time and address of Git's clone entry where it is HEAD's reflog's one entry."""
+    if len(reflog) != 1:
+        return None
+    selector, _, subject = reflog[0].partition("\t")
+    seconds = selector.partition("@{")[2].removesuffix("}")
+    if not subject.startswith(CLONED) or not seconds.isdigit():
+        return None
+    return datetime.fromtimestamp(int(seconds), UTC), subject.removeprefix(CLONED)
+
+
+def run_starts(root: Path) -> dict[str, datetime]:
+    """Each run record below the film's root, by its path below it, with its start as
+    `filmkit.graph.records` reads it; a record that cannot be read is refused by its line."""
+    found = {}
+    for folder in (root / records.FOLDER, root / records.FILM_FOLDER):
+        for path in sorted(folder.rglob("*.json")):
+            try:
+                started = records.read(path).started_at
+            except records.Unreadable as error:
+                raise CleanCloneError(str(error)) from None
+            found[path.relative_to(root).as_posix()] = datetime.fromisoformat(started)
+    return found
+
+
+def placed_before(root: Path, first: datetime | None) -> list[str]:
+    """Each file below `build/`, the tool cache aside, by its path below the root, born before
+    the earliest run record started at `first`, or every such file where `first` is None."""
+    cache, early = root / TOOL_CACHE, []
+    for folder, names, files in os.walk(root / "build"):
+        if Path(folder) == cache:
+            names.clear()
+            continue
+        for name in files:
+            path = Path(folder) / name
+            if first is None or os.lstat(path).st_birthtime < first.timestamp():
+                early.append(path.relative_to(root).as_posix())
+    return sorted(early)
+
+
+def more(paths: list[str]) -> str:
+    """How many more than the first a refusal's line names."""
+    return f", with {len(paths) - 1} more" if len(paths) > 1 else ""
+
+
+def checked() -> dict:
+    """The checkout of the film's root (`checkout`), or the command's refusal."""
+    try:
+        return checkout(repository.ROOT)
+    except CleanCloneError as error:
+        raise SystemExit(str(error)) from None

@@ -3,10 +3,10 @@ models the engine pins, below the tool cache.
 
 The supply is the only build step that reaches the network. It fetches first, with Git, each
 document the source manifest pins at the pinned commit and no other document: the commit's trees,
-then the members' blobs in one fetch, in the environment the supply gives Git alone, over https,
-http or file, reading none of the host's Git configuration or credential files and asking no
-askpass program or prompt, so that a repository that asks for a credential ends the supply in one
-line (`supply_source`). It
+then the members' blobs in one fetch, through the engine's one Git runner (`filmkit.git`), over
+https, http or file, reading none of the host's Git configuration, per-user Git files or credential
+files and asking no askpass program or prompt, so that a repository that asks for a credential ends
+the supply in one line (`supply_source`). It
 places them below the tool cache where `filmkit.sources` reads them, with the receipt of what it
 fetched, and keeps a source whose documents hold their receipt's bytes; `filmkit check` reads the
 source there at its pin. The locked @puppeteer/browsers installs the browser build that the
@@ -42,6 +42,7 @@ import filmkit.picture.browser as picture_browser
 import filmkit.repository as repository
 import filmkit.sources as sources
 from filmkit.declared import Pin
+from filmkit.git import git
 from filmkit.narration.snapshots import ALIGNER, RECOGNIZER, VOICE, SnapshotError
 from filmkit.picture import subsets
 
@@ -51,41 +52,10 @@ BROWSER_INSTALLER = Path(".bin/browsers")
 SNAPSHOTS = (VOICE, RECOGNIZER, ALIGNER)
 # Seconds one installer, download or Git command may take.
 DEADLINE = 3600
-# The transports the source's fetch takes, whatever address the manifest names.
-TRANSPORTS = ("https", "http", "file")
-# Git's own variables as the source's fetch runs it, in place of every Git variable of the host's
-# environment: none of the host's Git configuration, global or system, no askpass program, no
-# terminal prompt, no transport but `TRANSPORTS` and no object fetched on the way (design
-# decision 2 of check-the-source-at-its-pin).
-ALONE = {
-    "GIT_CONFIG_GLOBAL": os.devnull,
-    "GIT_CONFIG_NOSYSTEM": "1",
-    "GIT_ASKPASS": "",
-    "GIT_TERMINAL_PROMPT": "0",
-    "GIT_ALLOW_PROTOCOL": ":".join(TRANSPORTS),
-    "GIT_NO_LAZY_FETCH": "1",
-}
 
 
 class SupplyError(ValueError):
     """A supplied tool or model differs from its pin."""
-
-
-def git(home: Path, *arguments: str, given: bytes | None = None) -> subprocess.CompletedProcess:
-    """A Git command as the source's fetch runs it, in the environment the supply gives it: the
-    host's variables but Git's own, which `ALONE` states, and `home` as its home folder, which
-    holds no credential file of the host's (`.netrc`); its standard input closed or carrying
-    `given` alone."""
-    feed = {"stdin": subprocess.DEVNULL} if given is None else {"input": given}
-    host = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
-    return subprocess.run(
-        ["git", *arguments],
-        env=host | ALONE | {"HOME": str(home)},
-        capture_output=True,
-        timeout=DEADLINE,
-        check=False,
-        **feed,
-    )
 
 
 def fetched(work: Path, repo: str, commit: str, paths: list[str]) -> dict[str, bytes]:
@@ -102,7 +72,7 @@ def fetched(work: Path, repo: str, commit: str, paths: list[str]) -> dict[str, b
 
     def ran(*arguments: str, given: bytes | None = None) -> bytes:
         try:
-            done = git(work, "-C", str(store), *arguments, given=given)
+            done = git(work, "-C", str(store), *arguments, deadline=DEADLINE, given=given)
         except subprocess.TimeoutExpired:
             refused(f"Git ran past the supply's deadline of {DEADLINE} s")
         except OSError as error:
