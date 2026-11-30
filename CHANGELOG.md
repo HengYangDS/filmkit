@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-11-30
+
 ### Added
 
 - **`filmkit check` asks `references`: each edition's reference recording against its cast and, where the film holds the identity recording, the cast's derivation as the chain from it** (OpenSpec Change `bind-a-reference-recording`). The question follows `readings`. Each reference recording holds its cast's `reference_sha256`. A film that holds `assets/audio/narrator-identity.wav` states in each cast's `derivation` an `identity_root` with that path and the recording's SHA-256, then `steps` from it to the reference, each stating its request (`mode`, `text`, `seed`) or `recorded`; the last step states `made_sha256`, the reference's SHA-256, asks for the cast's `reference_text` where it states its request, and states the cast's `reference_treatment`, or neither states one. Each refusal names the cast, the step and what it lacks; where a cast's derivation cites the identity recording and none stands at its place, `references` names that place. The source check now binds each reference recording, the identity recording where it stands, and each cast's digest, transcript and treatment, so a new voice holds the narration until the check passes. Narration and selection word a reference recording that differs from its cast's digest as the check does, naming both digests, from the one comparison of the two.
@@ -896,7 +898,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/HengYangDS/filmkit/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/HengYangDS/filmkit/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/HengYangDS/filmkit/compare/v0.37.1...v0.38.0
 [0.37.1]: https://github.com/HengYangDS/filmkit/compare/v0.37.0...v0.37.1
