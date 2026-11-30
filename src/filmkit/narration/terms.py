@@ -133,8 +133,8 @@ def times_said(text: str, forms: frozenset[str]) -> int:
 
 
 def parity_failures(terms: tuple[NarrationTerm, ...], parts: dict[str, dict]) -> list[str]:
-    """Each edition's pronunciation whose normalization gives a declared term another spoken
-    form, or none; `parts` holds every edition's pronunciation by its file."""
+    """Each pronunciation of `parts` whose normalization gives a declared term another spoken
+    form, or none; `parts` holds the pronunciations to judge, by their files."""
     failures = []
     for term in terms:
         for path, declared in parts.items():
