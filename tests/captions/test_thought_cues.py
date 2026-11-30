@@ -11,6 +11,7 @@ import filmkit.captions.timing as captions_timing
 import filmkit.film as film
 import filmkit.soundtrack.pauses as soundtrack_pauses
 import filmkit.soundtrack.policy as soundtrack_policy
+from filmkit.captions import CaptionError
 from filmkit.narration.spoken_units import thought_spans
 
 # The full DDWG film's English segments 09 and 25, with the cues its assembly timed for them.
@@ -426,3 +427,50 @@ def test_a_thoughts_last_cue_is_held_by_the_next_thoughts_first_line_as_the_timi
         segment, 1, segment["words"][:4], hold=holds[0], timing=TIMING, code="en"
     )
     assert (cue["start"], cue["end"]) == (0.0, pytest.approx(1.23))
+
+
+# Two random cases of the independent review's search (seed 20261201): unauthored English
+# segments whose first thought ends inside a caption sentence, as that search laid them out.
+EDGES = json.loads((Path(__file__).parent / "thought-edge-segments.json").read_text())
+CROSSING = "Caption crosses a thought-group boundary: 01"
+
+
+def closing(segment: dict) -> dict:
+    """A timeline of `segment` alone, the film's last, under the pause contract."""
+    return {"caption_timing": TIMING, "voice_performance": PERFORMANCE, "segments": [segment]}
+
+
+def test_no_line_across_a_thoughts_edge_ties_the_fewest_lines_read_too_fast():
+    # Case 986: the grammar breaks the first thought after "the value, ", and both its lines read
+    # too fast, the last measured to the least quiet after the thought. A longer first line reads
+    # in time and leaves "of the source has read it again, " too fast, one line; a line across the
+    # thought's edge would leave one as well, and is no candidate. The edition and the gate time
+    # the segment alike, each thought on lines of its own.
+    segment = EDGES["986"]
+    edition = [cue["text"] for cue in captions_timing.timed_caption_cues(closing(segment), "en")]
+    assert edition == [
+        "Once the vendor has corrected the value, and the owner ",
+        "of the source has read it again, ",
+        "each line is broken again at a phrase boundary ",
+        "when it reads too fast and the film follows.",
+    ]
+    gate = alone(segment, "closing")
+    assert [cue["text"] for cues in gate.values() for cue in cues] == edition
+
+
+def test_a_thought_that_a_line_of_its_phrasing_spans_is_refused_on_every_path():
+    # Case 41: the grammar's line "and found nothing amiss, in the first week, it stops." holds
+    # all of the second thought and crosses both its edges. The edition, the gate's holds on the
+    # segment as it lays it out, and a take of the last thought alone each refuse it as a line
+    # across a thought's edge, and none leaves a thought without a line of its own.
+    segment = EDGES["41"]
+    with pytest.raises(CaptionError, match=CROSSING):
+        captions_timing.timed_caption_cues(closing(segment), "en")
+    with pytest.raises(CaptionError, match=CROSSING):
+        captions_timing.thought_holds(
+            laid(segment), policy=POLICY, following="closing", timing=TIMING, code="en"
+        )
+    script = {key: segment[key] for key in ("id", "text", "utterance_groups")}
+    take = [{"text": "it", "start": 0.1, "end": 0.2}, {"text": "stops.", "start": 0.3, "end": 0.6}]
+    with pytest.raises(CaptionError, match=CROSSING):
+        captions_timing.thought_cues(script, 3, take, hold=2.9, timing=TIMING, code="en")

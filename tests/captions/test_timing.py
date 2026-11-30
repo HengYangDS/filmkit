@@ -605,11 +605,25 @@ LATE = [
 def test_no_line_across_a_thoughts_edge_is_chosen_for_the_rate():
     # "When the data arrives late, " shows to the end of the least quiet after its thought, 0.75 s,
     # under its 1.08 s. A line across the thought's edge would show longer, but no cue may cross a
-    # thought: it counts as read too fast, and the two thoughts keep the grammar's lines.
+    # thought: no such line is a candidate, and the two thoughts keep the grammar's lines.
     times = [(0.14 * n, 0.14 * n + 0.12) for n in range(5)]
     times += [(1.1 + 0.3 * n, 1.37 + 0.3 * n) for n in range(12)]
     late = spoken("".join(LATE), times, 5.37, utterance_groups=LATE)
     assert shown(late, voice_performance=PERFORMANCE) == LATE
+
+
+def test_a_sentence_whose_phrasing_crosses_a_thoughts_edge_is_refused():
+    # Spoken slowly, "When the data arrives late, it stops." is one line of its phrasing, across
+    # the first thought's edge. The sentence keeps that line, and the timing refuses it as it
+    # refuses any line across a thought; the caption record's reading of the timeline refuses it
+    # alike, so no record lists the sentence as broken again.
+    groups = ["When the data arrives late, ", "it stops."]
+    times = [(0.4 * n, 0.4 * n + 0.35) for n in range(5)] + [(2.6, 2.95), (3.0, 3.4)]
+    late = spoken("".join(groups), times, 4.5, utterance_groups=groups)
+    timeline = {"caption_timing": ENGLISH, "voice_performance": PERFORMANCE, "segments": [late]}
+    for read in (captions_timing.timed_caption_cues, captions_timing.captions_rebroken_for_rate):
+        with pytest.raises(captions.CaptionError, match="crosses a thought-group boundary: 01"):
+            read(timeline, "en")
 
 
 def test_a_language_without_a_rate_keeps_its_phrasing():
