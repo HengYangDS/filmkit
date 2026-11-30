@@ -521,6 +521,35 @@ def test_a_piece_whose_letters_stand_inside_a_later_one_paints_itself_alone(firs
     ]
 
 
+@pytest.mark.parametrize(
+    ("whole", "lines", "said", "rows"),
+    [
+        (
+            "rules · every record kept",
+            [(1.0, "rules · every"), (5.6, "record kept")],
+            [("Rules", 1.0, 1.3), ("come", 1.3, 1.6), ("first.", 1.6, 2.0), ("Then", 5.5, 5.7)]
+            + [("every", 5.9, 6.2), ("record", 6.3, 6.6), ("kept.", 6.7, 7.0)],
+            [("every record kept", 1.0, "before-clause"), ("rules", 1.0, "in-sync")]
+            + [("record kept", 5.6, "in-sync")],
+        ),
+        (
+            "rule · every rule",
+            [(1.0, "rule · every"), (4.0, "rule")],
+            [("Rule", 1.0, 1.4), ("first.", 1.4, 1.8), ("Then", 3.5, 3.7), ("every", 3.9, 4.2)]
+            + [("rule", 4.2, 4.6), ("follows.", 4.6, 5.0)],
+            [("every rule", 1.0, "before-clause"), ("rule", 1.0, "in-sync")],
+        ),
+    ],
+    ids=["record", "rule"],
+)
+def test_a_line_that_holds_one_piece_and_opens_the_next_shows_both(whole, lines, said, rows):
+    # The first line paints the first piece whole and the second's first word from 1.0 s, before
+    # the clause that says the second piece opens: the second piece is legible from that frame.
+    trace = [row for at, text in lines for row in painted(at, 7.5, whole, text, "16")]
+    judged = picture_sync_audit.audit(scene("16", said), trace)[1]
+    assert [(row["label"], row["legible"], row["verdict"]) for row in judged] == rows
+
+
 def test_a_part_whose_units_stand_twice_in_its_name_takes_the_place_nearest_its_frame():
     said = [("One", 1.0, 1.2), ("step,", 1.3, 1.6), ("then", 2.0, 2.2), ("step", 2.3, 2.6)]
     said += [("two.", 2.7, 3.0)]
