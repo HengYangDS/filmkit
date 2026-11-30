@@ -43,7 +43,7 @@ REPORTS = {
         "racing_tips": [],
         "rails": [],
     },
-    "mass": {"off_centre_mass": {}},
+    "mass": {"off_centre_mass": {}, "thin_during_speech": []},
 }
 SYNC = {"findings": [], "continuity": {"unnamed_speech": [], "held_over": [], "seats": []}}
 TEXTS = {"opening_title": None, "low_contrast": []}

@@ -1,6 +1,7 @@
 """The declared tables' base and a pinned file, which the film's declaration, the concept
 contract and the languages' declarations read (design decision 4 of cut-a-films-font-subsets),
-and the words in which a declared file of another form is refused."""
+the name of a thought that the film's tables name, and the words in which a declared file of
+another form is refused."""
 
 from typing import Annotated
 
@@ -8,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 
 # A text of one or more characters, as a declared form states a name, a term or a spoken form.
 Words = Annotated[str, StringConstraints(min_length=1)]
+# A thought by its segment and its number from 1, as "05.4".
+ThoughtName = Annotated[str, StringConstraints(pattern=r"^[^.\s]+\.[1-9][0-9]*$")]
 
 
 class Declared(BaseModel):

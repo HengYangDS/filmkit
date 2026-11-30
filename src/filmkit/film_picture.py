@@ -1,7 +1,8 @@
 """The film declaration's `[picture]` table, which `filmkit.film` reads as `Film.picture`: the fonts
 the picture stages and the subsets among them, how its wrapped labels break, the motion, detail and
-spacing findings it keeps, how far a name may lead its words, whether it makes drafts, and how its
-uncaptioned picture is made."""
+spacing findings it keeps, how far a name may lead its words, the least lit picture it holds under
+speech and the thoughts it keeps under it, whether it makes drafts, and how its uncaptioned picture
+is made."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
-from filmkit.declared import Declared, Pin
+from filmkit.declared import Declared, Pin, ThoughtName
 from filmkit.languages import Code, Stated
 
 # A share of the widest line of one size in a wrapped label.
@@ -214,6 +215,38 @@ class Sync(Declared):
     lead: Annotated[float, Field(gt=0, le=FAR_FROM_WORDS)] = LEAD
 
 
+class LitException(Declared):
+    """One thought of an edition whose speech the film keeps under its lit floor, and why."""
+
+    edition: Code
+    thought: ThoughtName
+    reason: Stated
+
+
+class Lit(Declared):
+    """The least lit picture the film holds under speech (`filmkit.picture.lit_gates`).
+
+    The mass audit keeps each run of `seconds` or more of one thought's speech through which the
+    uncaptioned stage's lit cells over the content band stay under `least` of the band's cells.
+    A run of a thought that one of its edition's exceptions names is recorded with the reason
+    instead of refused, and an exception that no run of its edition matches is refused.
+    """
+
+    least: Annotated[float, Field(gt=0, lt=1)]
+    seconds: Annotated[float, Field(gt=0)]
+    exceptions: tuple[LitException, ...] = ()
+
+    @field_validator("exceptions")
+    @classmethod
+    def distinct_thoughts(cls, exceptions: tuple[LitException, ...]) -> tuple[LitException, ...]:
+        """Refuse two exceptions of one thought."""
+        keys = [(e.edition, e.thought) for e in exceptions]
+        if len(set(keys)) != len(keys):
+            message = "two exceptions name the same thought of one edition"
+            raise ValueError(message)
+        return exceptions
+
+
 class Subset(Declared):
     """A declared font that is a subset of a whole font, which the film pins and the supply places
     (`filmkit.picture.subsets`)."""
@@ -225,8 +258,8 @@ class Subset(Declared):
 class Picture(Declared):
     """The font files the picture stages below fonts/, in their order, how its wrapped labels
     break, the motion and the detail findings it keeps, the space it keeps around a label, how far
-    a name may lead its words (`Sync`), whether it makes drafts, and how the renderer captures its
-    frames.
+    a name may lead its words (`Sync`), the least lit picture it holds under speech where it
+    declares one (`Lit`), whether it makes drafts, and how the renderer captures its frames.
 
     `subsets` names each declared font that is a subset of a whole font, with that font's pin;
     `filmkit subset` cuts it, and `filmkit check` asks that it map every character the film draws
@@ -259,6 +292,7 @@ class Picture(Declared):
     detail: Detail = Field(default_factory=Detail)
     spacing: Spacing = Field(default_factory=Spacing)
     sync: Sync = Field(default_factory=Sync)
+    lit: Lit | None = None
     drafts: bool = False
     qualified_edition: Code | None = None
     capture: Literal["fast", "screenshot", "software"] = "fast"

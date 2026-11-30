@@ -50,6 +50,7 @@ CLEAN = {
         "step": 0.25,
         "frames": [],
         "off_centre_mass": {},
+        "thin_during_speech": [],
         "mass_balance": {
             "03": {
                 "frames": 30,

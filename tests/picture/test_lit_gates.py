@@ -7,13 +7,13 @@ seconds, for a film that declares a floor alone."""
 
 from pathlib import Path
 
-import filmkit.picture.lit_gates as lit_gates
 import pytest
 import test_gates
 from test_gates import CLEAN, audits, put
 
 import filmkit.film_picture as film_picture
 import filmkit.picture.gates as gates
+import filmkit.picture.lit_gates as lit_gates
 import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.picture.rendering import PictureError

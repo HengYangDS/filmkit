@@ -30,7 +30,7 @@ import filmkit.declared_sources as declared_sources
 import filmkit.languages as languages
 import filmkit.narration.hearings as hearings
 import filmkit.repository as repository
-from filmkit.declared import Declared
+from filmkit.declared import Declared, ThoughtName
 from filmkit.declared_sources import copied_players, named_files
 from filmkit.film_picture import Picture
 from filmkit.places import CAST, SCRIPT
@@ -102,10 +102,6 @@ LEVELS = ("信", "达", "雅")
 LevelName = Literal["信", "达", "雅"]
 # The severity of a finding that no review may hold, the one severity the engine names.
 MATERIAL = "material"
-
-
-# A thought by its segment and its number from 1, as "05.4".
-ThoughtName = Annotated[str, StringConstraints(pattern=r"^[^.\s]+\.[1-9][0-9]*$")]
 
 
 class ClarityException(Declared):
@@ -493,11 +489,13 @@ class Film(Declared):
         """Refuse an exception, a floor, a term reference or a record of hearing that names an
         edition the film does not declare, a record of hearing whose listener is not the film's
         author, and clarity floors without one for each declared edition."""
+        lit = self.picture.lit.exceptions if self.picture.lit else ()
         named = {
             "picture.wrapping.exceptions": [e.edition for e in self.picture.wrapping.exceptions],
             "picture.motion.exceptions": [e.edition for e in self.picture.motion.exceptions],
             "picture.detail.exceptions": [e.edition for e in self.picture.detail.exceptions],
             "picture.spacing.exceptions": [e.edition for e in self.picture.spacing.exceptions],
+            "picture.lit.exceptions": [e.edition for e in lit],
             "picture.qualified_edition": [
                 self.picture.qualified_edition or next(iter(self.editions))
             ],

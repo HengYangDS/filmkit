@@ -43,10 +43,11 @@ edition's uncaptioned stage as the renderer draws it, with the renderer's text r
 run through which the mass of a scene's lit paints stands more than 90 px off x 960 is gated by its
 scene, span and offset, as is each still state the frame audit finds more than 50 px off y 510
 (`off_centre_vertical`); each scene's mass summary and the declared frame strokes stand in the
-reports the record binds and refuse nothing. A check refuses, before any audit starts, an
-uncaptioned stage that is not the complete current one (`rendering.require_current_stage`), and
-the record binds the stage by its record's SHA-256, so that a render refuses a stage staged again
-after the check.
+reports the record binds and refuse nothing. A thought's speech over a stage lit under the floor
+the film declares is gated or kept as `filmkit.picture.lit_gates` states. A check refuses, before
+any audit starts, an uncaptioned stage that is not the complete current one
+(`rendering.require_current_stage`), and the record binds the stage by its record's SHA-256, so
+that a render refuses a stage staged again after the check.
 `render-picture` reads the record before it starts the renderer
 (`filmkit.picture.rendering.require_passing_gates`). `check_picture` calls `audited`, which sets
 up and runs the audits, and `audit_findings`, which judges their reports. A preview
@@ -75,6 +76,7 @@ from filmkit.graph import target
 from filmkit.narration import anchors
 from filmkit.picture import anchor_reads, metrics, renderer, rendering, sync_audit, text_trace
 from filmkit.picture.detail_gates import detail_findings, left_over
+from filmkit.picture.lit_gates import lit_findings, lit_rules
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, PictureError, face_bindings
 from filmkit.picture.spacing_gates import spacing_findings, spacing_rules
 from filmkit.production import STAGE_RECORD
@@ -145,6 +147,8 @@ WORK = Path("build/runtime/work/picture-gates")
 WRAPPING_VARIABLE = "FILMKIT_WRAPPING"
 # The variable that names the film's spacing floors to the frame audit (frame-audit/spacing.mjs).
 SPACING_VARIABLE = "FILMKIT_SPACING"
+# The variable that names the film's lit floor and its thoughts' speech to the mass audit.
+LIT_VARIABLE = "FILMKIT_LIT"
 # The files the audits write below an edition's folder, by name (`audited`, `audit_findings`).
 AUDIT_FILES = {
     "frame": "frame.json",
@@ -155,6 +159,7 @@ AUDIT_FILES = {
     "anchors": "anchors.json",
     "wrapping": "wrapping.json",
     "spacing": "spacing.json",
+    "lit": "lit.json",
     "motion": "motion.json",
     "motion_summary": "motion-summary.json",
     "detail": "detail.json",
@@ -541,7 +546,9 @@ def audited(
     """Run the frame, motion and detail audits over the edition's timeline and the mass audit
     over the uncaptioned stage `uncaptioned`, each in a process of its own (`run_audits`), their
     reports and the frame audit's traces written below `work` (`AUDIT_FILES`), with the film's
-    rules for wrapped labels and its spacing floors, which the frame audit reads. Over a
+    rules for wrapped labels and its spacing floors, which the frame audit reads, and its lit
+    floor with each thought's speech in the stage's seconds, which the mass audit reads where the
+    film declares one (`lit_gates.lit_rules`). Over a
     preview's `stretch`, from its start to its end in seconds, the frame, motion and detail
     audits run over it (`--from`, `--to`) and the four run one after another, so that the
     preview's audits stay light, after the frame audit has traced the labels of the stretch's
@@ -553,6 +560,11 @@ def audited(
     faces = {metrics.VARIABLE: str(metrics.current_table())}
     repository.write(at["wrapping"], wrapping_rules(FILM.picture.wrapping, edition.code))
     repository.write(at["spacing"], spacing_rules(FILM.picture.spacing))
+    lit = FILM.picture.lit
+    if lit is not None:
+        start = stretch[0] if stretch is not None else 0
+        repository.write(at["lit"], lit_rules(lit, repository.read(edition.timeline), start))
+    floor = None if lit is None else {LIT_VARIABLE: str(at["lit"])}
     at["anchors"].unlink(missing_ok=True)
     traces = {key: str(at[name]) for key, name in TRACES.items()}
     rules = {WRAPPING_VARIABLE: str(at["wrapping"]), SPACING_VARIABLE: str(at["spacing"])}
@@ -572,7 +584,7 @@ def audited(
         ("frame-audit", [timeline, f"{FRAME_STEP:.7f}", *bounds], at["frame"], frame_faces),
         ("motion-audit", motion, at["motion_summary"], faces),
         ("detail-audit", detail, at["detail_summary"], faces),
-        ("mass-audit", mass, at["mass"], None),
+        ("mass-audit", mass, at["mass"], floor),
     ]
     try:
         if stretch is None:
@@ -644,10 +656,12 @@ def audit_findings(
         whole,
     )
     start = stretch[0] if stretch is not None else 0
+    mass = repository.read(at["mass"])
+    thin, kept_thin = lit_findings(mass, FILM.picture.lit, code, whole, start)
     gated = gated_findings(frame, sync, motion) + turned + text_findings(texts)
-    gated += wrapped + spaced + moved + detailed + mass_findings(repository.read(at["mass"]), start)
+    gated += wrapped + spaced + moved + detailed + mass_findings(mass, start) + thin
     gated += unread
-    recorded = recorded_findings(sync) + painting + declared + spared + kept + noted
+    recorded = recorded_findings(sync) + painting + declared + spared + kept + noted + kept_thin
     names = ["frame", "sync", "texts", "motion", "detail", "mass"] + (
         ["whole_turns"] if draws else []
     )
