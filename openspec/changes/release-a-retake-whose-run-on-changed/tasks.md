@@ -22,7 +22,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 5. Acceptance
 
-- [ ] 5.1 **Light.** In a scratch clone of the lane's head below `build/runtime/work/release-a-retake-whose-run-on-changed/`, seed the sample's Chinese cast with `measure/seed_run_ons.py` and run `filmkit edit --edits measure/edits-6m.json`, first with `--dry-run`, then without. Done when `acceptance.md` states both reports and the cast's diff beside the draft's run on `b7b0669f` (design [S5]): both run-on retakes, 01.1 and 03.2, released and named, 04.1's own released as before, and every other retake kept.
+- [x] 5.1 **Light.** In a scratch clone of the lane's head below `build/runtime/work/release-a-retake-whose-run-on-changed/`, seed the sample's Chinese cast with `measure/seed_run_ons.py` and run `filmkit edit --edits measure/edits-6m.json`, first with `--dry-run`, then without. Done when `acceptance.md` states both reports and the cast's diff beside the draft's run on `b7b0669f` (design [S5]): both run-on retakes, 01.1 and 03.2, released and named, 04.1's own released as before, and every other retake kept. Held: run in a scratch clone of the build's head with every code step applied, below the builder's round folder, where the builder writes; the dry run reported what the run did and wrote nothing, and the run released 01.1 and 03.2, an entry of segment 03, which no edit changed, naming 03.2, and 04.1 as before, the Chinese cast holding no other retake (`acceptance.md`, task 5.1).
 - [ ] 5.2 One independent review of the whole Change by a reader that has not seen it; its findings answered in the code or the design. Done when the review's verdict and each finding's answer stand in `acceptance.md`.
 
 ## 6. Landing
