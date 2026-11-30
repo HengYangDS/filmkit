@@ -22,7 +22,7 @@ Binding an audition's proposals, or the choices of a narration's convergence, SH
 #### Scenario: A proposal made before its neighbour was edited
 
 - **WHEN** an audition proposed a seed of the Chinese 03.6 with a run-on into 03.7, and an edit changed 03.7 after it
-- **THEN** binding the proposals refuses, names 03.6 and leaves the cast unwritten
+- **THEN** binding the proposals refuses with `zh 03.6: the auditioned run-on is not the spoken text that follows the thought; audition the thought again`, and leaves the cast unwritten
 
 #### Scenario: A run-on that still follows
 

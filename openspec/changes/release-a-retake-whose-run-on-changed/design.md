@@ -56,9 +56,9 @@ The engine at `b7b0669f`, read on 30 November 2026 [S4]. Paths are below `src/fi
 ### 4. The binding refuses a run-on that no longer follows
 
 - **Rests on:** the binding refuses a proposal whose spoken text is not current (Context), and an audition made before an edit of the following thought proposes a run-on that the edit has made stale.
-- **Chosen:** `bind_proposals` refuses a proposal whose `proposed_run_on` is not the spoken text that follows its thought in the current script, naming the thought, as it refuses stale spoken text; a convergence binds its choices at once, so its run-ons are current. The requirement that owns the binding's refusals, "An audition's proposal binds the speech it narrated", states it.
-- **Scope:** `bind_proposals`, which an audition's `apply` and a convergence call.
-- **Decided by:** the engine's maintainer, on opening the lane (drafted 30 November 2026).
+- **Chosen:** `bind_proposals` refuses a proposal whose `proposed_run_on` is not the spoken text that follows its thought in the current script, naming the thought, as it refuses stale spoken text, and ends with the next step, `audition the thought again`, as synthesis's refusal of a retake auditioned on other spoken text does (`narration/retakes.py:66-73`); `candidates.bind`, through which an audition's `apply` and a convergence bind, puts the edition's code before each of the binding's refusals. A convergence binds its choices at once, so its run-ons are current. The requirement that owns the binding's refusals, "An audition's proposal binds the speech it narrated", states it.
+- **Scope:** `bind_proposals` and `candidates.bind`, through which an audition's `apply` and a convergence call it.
+- **Decided by:** the engine's maintainer, on opening the lane (drafted 30 November 2026); the edition's code and the next step in the refusal, by the films' coordinator, 30 November 2026, on the independent review of this Change (task 5.2).
 
 ### 5. What each film's adoption costs
 

@@ -2,6 +2,7 @@
 
 import copy
 import hashlib
+import re
 
 import pytest
 
@@ -242,6 +243,13 @@ TURNED = {
 }
 
 
+# The binding's refusal of a run-on that no longer follows, after the thought it names.
+STALE_RUN_ON = (
+    ": the auditioned run-on is not the spoken text that follows the thought; "
+    "audition the thought again"
+)
+
+
 def reading_on(index: int, text: str, words: str) -> dict:
     return {**row(index, text, 31), "proposed_run_on": {"spoken_text": words, "cut_sample": 52800}}
 
@@ -259,9 +267,20 @@ def test_a_proposal_whose_run_on_no_longer_follows_its_thought_is_refused(
     script, proposal, thought
 ):
     cast = {"reference_sha256": "0" * 64}
-    with pytest.raises(ValueError, match=rf"^{thought}: the auditioned run-on is not the spoken"):
+    with pytest.raises(ValueError, match=f"^{re.escape(thought + STALE_RUN_ON)}$"):
         narration_retakes.bind_proposals(script, cast, [proposal], CONTRACT)
     assert cast == {"reference_sha256": "0" * 64}
+
+
+def test_the_binding_of_an_edition_names_it_before_a_refused_run_on(write_edition):
+    import filmkit.narration.candidates as narration_candidates
+
+    paths = write_edition("zh", {"06": ["决定由有权的人作出。", "最后验收。"]}, {})
+    held = paths["cast"].read_bytes()
+    proposal = reading_on(1, "决定由有权的人作出。", "按标准，这次交付不合格。")
+    with pytest.raises(ValueError, match=f"^{re.escape('zh 06.1' + STALE_RUN_ON)}$"):
+        narration_candidates.bind("zh", [proposal])
+    assert paths["cast"].read_bytes() == held
 
 
 def test_a_run_on_into_the_spoken_text_that_follows_binds_with_its_cut():

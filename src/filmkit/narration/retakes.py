@@ -171,7 +171,10 @@ def bind_proposals(
         if stale_run_ons(
             {"retakes": {row["segment"]: {"groups": {str(row["index"]): entry}}}}, thoughts
         ):
-            msg = f"{key}: the auditioned run-on is not the spoken text that follows the thought"
+            msg = (
+                f"{key}: the auditioned run-on is not the spoken text that follows the thought; "
+                "audition the thought again"
+            )
             raise ValueError(msg)
         retakes.setdefault(row["segment"], {}).setdefault("groups", {})[str(row["index"])] = entry
         bound.append(f"{key}={row['proposed_seed']}")

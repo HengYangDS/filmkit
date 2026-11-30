@@ -98,11 +98,18 @@ def bind(code: str, rows: list[dict], *, dry_run: bool = False) -> tuple[list[st
 
     Returns:
         The bound "segment.index=seed" entries and the thoughts without a proposal.
+
+    Raises:
+        ValueError: the binding refuses a proposal (`retakes.bind_proposals`), named after the
+            edition's code; nothing is written.
     """
     edition = Edition(code)
     script, cast = read_spoken(edition.script), repository.read(edition.cast)
     contract, _ = pronunciation(code)
-    cast, bound, skipped = bind_proposals(script, cast, rows, contract)
+    try:
+        cast, bound, skipped = bind_proposals(script, cast, rows, contract)
+    except ValueError as refusal:
+        raise ValueError(f"{code} {refusal}") from None
     if not dry_run:
         repository.write(edition.cast, cast)
     return bound, skipped
