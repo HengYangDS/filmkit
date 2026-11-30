@@ -19,6 +19,7 @@ import filmkit.narration.script_edits as script_edits
 import filmkit.register as register
 import filmkit.released as released
 import filmkit.repository as repository
+import filmkit.review.listening_plan as listening_plan
 import filmkit.sources as sources
 from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records
 from filmkit.narration import anchors, readings, references
@@ -30,11 +31,16 @@ SUBSETS = film.FILM.picture.fonts[:2]
 # The English readings, which record the part of speech of `recording` at 01:105, the one
 # occurrence of a heteronym in the sample, and what the check names of each key they lack.
 READINGS = Edition("en").places.readings
-UNRECORDED = f"en: recording at 01:105: record its part of speech in {READINGS}"
+UNRECORDED = (
+    f"en: recording at 01:105: record its part of speech (noun) under grammar.recording in "
+    f"{READINGS}"
+)
 STALE = (
     "en: recording at 01:140: the recorded part of speech names no current occurrence; remove the "
     "key or key it at its word's offset"
 )
+# An edit that adds a second `recording` to the English segment 01.
+SECOND_RECORDING = {"replace": {"en": [["01.2", "draws", "draws, as the recording plays,"]]}}
 
 
 def test_the_sample_passes_every_question(copied):
@@ -291,14 +297,16 @@ def test_a_pronunciation_refused_in_a_film_with_terms_is_named_under_its_own_edi
 
 
 def test_an_occurrence_an_edit_adds_is_named_by_its_report_and_then_by_the_check(copied):
-    edits = {"replace": {"en": [["01.2", "draws", "draws, as the recording plays,"]]}}
-    report = script_edits.apply_edits(edits)
+    report = script_edits.apply_edits(SECOND_RECORDING)
     segments = repository.read(Edition("en").script)["segments"]
     key = f"01:{next(s['text'] for s in segments if s['id'] == '01').rindex('recording')}"
     (entry,) = [entry for entry in report["editions"]["en"] if entry["segment"] == "01"]
     assert entry["readings"]["to_record"] == [{"term": "recording", "key": key}]
     verdict = check.asked(repository.ROOT, write=False)
-    said = f"en: recording at {key}: record its part of speech in {READINGS}"
+    said = (
+        f"en: recording at {key}: record its part of speech (noun) under grammar.recording in "
+        f"{READINGS}"
+    )
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
 
 
@@ -334,6 +342,44 @@ def test_a_readings_file_of_another_form_is_one_finding_and_every_other_question
     )
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
     assert verdict["source"]["quotations"] == 2
+    # The edit's carry reads the same readings and refuses them in the same words.
+    with pytest.raises(ValueError) as refused:
+        script_edits.apply_edits(SECOND_RECORDING)
+    assert str(refused.value) == said.removeprefix("en: ")
+
+
+def test_readings_that_are_not_json_are_named_once_by_the_loader(copied):
+    (copied / READINGS).write_text("{")
+    verdict = check.asked(repository.ROOT, write=False)
+    assert verdict["findings"]["readings"] == []
+    (named,) = verdict["findings"]["declaration"]
+    assert named.startswith(f"{READINGS} cannot be read: ")
+
+
+def test_a_version_1_pronunciation_still_holds_each_heteronym_occurrence(copied, monkeypatch):
+    # The question `readings` holds each heteronym occurrence whatever the pronunciation's schema
+    # version, as the readings module reads the declaration.
+    shared = film.FILM.pronunciation.model_copy(update={"schema_version": 1})
+    monkeypatch.setattr(readings, "FILM", film.FILM.model_copy(update={"pronunciation": shared}))
+    held = json.loads((copied / READINGS).read_text(encoding="utf-8"))
+    (copied / READINGS).write_text(json.dumps(held | {"grammar": {"recording": {}}}))
+    verdict = check.asked(repository.ROOT, write=False)
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [UNRECORDED]}
+
+
+def test_a_key_at_an_occurrence_that_a_lexical_target_reads_is_named_with_both_remedies(copied):
+    # As the ETHOS film's `leads`: the English pronunciation declares `recording` a lexical
+    # target, so its heteronym reading does not apply and the key at 01:105 is never read.
+    stress = listening_plan.arpabet("R AH0 K AO1 R D IH0 NG", 2, weak=[1, 3])
+    target = {"term": "recording", "kind": "lexical", "lexical_stress": stress}
+    pronounced("en", lambda part: part.update(targets=[target]))
+    verdict = check.asked(repository.ROOT, write=False)
+    said = (
+        "en: recording at 01:105: the lexical target recording reads this occurrence, which no "
+        "heteronym reads; remove the key, or drop the target from the edition's pronunciation so "
+        "that its heteronym reading applies"
+    )
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
 
 
 def test_a_drawn_character_the_subsets_do_not_map_is_a_finding_of_each(copied):

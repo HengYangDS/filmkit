@@ -13,7 +13,7 @@ It asks, in one run and whatever an earlier question found:
   (`filmkit.concepts`).
 - `register`: the formal register, with the Vale the engine pins (`filmkit.register`).
 - `readings`: each edition's readings and names, its occurrence plan, and the part of speech its
-  readings record for each heteronym occurrence, as the listening plan derives it
+  readings record for each heteronym occurrence, as the listening plan derives the occurrences
   (`filmkit.narration.readings`).
 - `references`: each edition's reference recording against its cast's SHA-256 and, where the film
   holds the identity recording, each cast's derivation as the chain from it to that recording

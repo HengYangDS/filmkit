@@ -4,7 +4,7 @@ The plan lists every target occurrence of each edition's pronunciation and every
 heteronym of its readings with the part of speech its clause gives it, so a reviewer and the
 later human listening check each one in context. A heteronym occurrence takes the part of speech
 the edition's readings, `content/<code>/readings.json`, record for it. `filmkit check` names first
-each occurrence without one and each recorded one that names no current occurrence
+each occurrence without one and each recorded one that names no heteronym occurrence
 (`derivation`, which `filmkit.narration.readings` asks), and the plan refuses them all at once, so
 an occurrence that an edit adds is recorded before the next review; an edit carries each recorded
 one with its word, or releases it where it changes the word (`carried_grammar`). A refusal raises
@@ -104,12 +104,37 @@ class Readings(Declared):
     grammar: dict[str, dict[str, str]] = {}
 
 
+class UnreadableReadings(ReviewError):
+    """An edition's readings file that is not JSON. The loader names it, under the check's
+    question `declaration` (`filmkit.declared_sources`), so the question `readings` names nothing
+    more of it; the plan and an edit refuse it in this one line."""
+
+
 def edition_readings(code: str) -> Readings:
-    """The analyst readings an edition records in its folder, or none where it records none."""
-    path = repository.ROOT / Edition(code).places.readings
-    if not path.is_file():
+    """The analyst readings an edition records in its folder, or none where it records none.
+
+    Raises:
+        UnreadableReadings: the file is not JSON.
+        ReviewError: the file holds a field of another form, in one line that names the file and
+            each such field, which `derivation` names as its gap and `filmkit edit` as its
+            refusal.
+    """
+    path = Edition(code).places.readings
+    if not (repository.ROOT / path).is_file():
         return Readings()
-    return Readings.model_validate_json(path.read_bytes())
+    raw = (repository.ROOT / path).read_bytes()
+    try:
+        json.loads(raw.decode("utf-8"))
+    except ValueError as error:
+        raise UnreadableReadings(f"{path} cannot be read: {error}") from None
+    try:
+        return Readings.model_validate_json(raw)
+    except ValidationError as error:
+        problems = "; ".join(
+            f"{'.'.join(str(step) for step in item['loc']) or 'the file'}: {item['msg']}"
+            for item in error.errors()
+        )
+        raise ReviewError(f"{path} is not an edition's readings: {problems}") from None
 
 
 def occurrences(term: str, text: str, code: str) -> Iterator[tuple[int, int]]:
@@ -204,27 +229,29 @@ def derivation(code: str, part: dict, script: dict) -> Derivation:
 
     The analyst readings are added to a copy of `part`, which stays as it is given. The gaps are
     each heteronym occurrence without a recorded part of speech or with one its heteronym does not
-    read and each occurrence outside every thought (`target_entries`), then each recorded key that
-    names no current occurrence. A readings file of another form is one gap, which names the file
-    and the model's error, and nothing more is asked of its readings.
+    read, each occurrence outside every thought (`target_entries`) and each recorded key that
+    names no heteronym occurrence (`_stale`), in the script's order: by the segment's place in the
+    script, then by the offset. A readings file of another form is one gap, the line of
+    `edition_readings`, and nothing more is asked of its readings; one that is not JSON is the
+    loader's to name, and `edition_readings` raises it here (`UnreadableReadings`).
     """
     part = copy.deepcopy(part)
     try:
         readings = edition_readings(code)
-    except ValidationError as error:
-        problems = "; ".join(
-            f"{'.'.join(str(step) for step in item['loc']) or 'the file'}: {item['msg']}"
-            for item in error.errors()
-        )
-        path = Edition(code).places.readings
-        return Derivation(part, [], [f"{path} is not an edition's readings: {problems}"])
+    except UnreadableReadings:
+        raise
+    except ReviewError as error:
+        return Derivation(part, [], [str(error)])
+    segments = script["segments"]
     targets = analyst_part(code, part, readings)["targets"]
-    entries, gaps = [], []
+    entries, gaps = [], _stale(code, targets, segments, readings)
     for target in targets:
-        found, missing = target_entries(code, target, script["segments"], readings.grammar)
+        found, missing = target_entries(code, target, segments, readings.grammar)
         entries += found
         gaps += missing
-    return Derivation(part, entries, gaps + _stale(code, targets, script["segments"], readings))
+    place = {segment["id"]: index for index, segment in enumerate(segments)}
+    gaps.sort(key=lambda gap: (place.get(gap[0], len(place)), gap[1]))
+    return Derivation(part, entries, [line for _, _, line in gaps])
 
 
 def target_entries(
@@ -232,13 +259,14 @@ def target_entries(
 ) -> tuple[list[dict], list[str]]:
     """Every occurrence of one pronunciation target in a script, with its clause, and its gaps.
 
-    A heteronym's lexical stress maps each part of speech to a reading; an occurrence takes the
-    reading of the part of speech that `grammar` records for it. An occurrence outside every
-    thought, and a heteronym occurrence without a recorded part of speech or with one that its
-    heteronym does not read, has no entry and is a gap of one line.
+    A heteronym's lexical stress maps each part of speech to a reading; in an edition that keys
+    them (`_keyed`), an occurrence takes the reading of the part of speech that `grammar` records
+    for it. An occurrence outside every thought, and a heteronym occurrence without a recorded
+    part of speech or with one that its heteronym does not read, has no entry and is a gap: its
+    segment, its offset and its line.
     """
     term, stress = target["term"], target.get("lexical_stress", {})
-    heteronym = _heteronym(target)
+    heteronym = _heteronym(target) and _keyed(code)
     entries, gaps = [], []
     for segment in segments:
         text, offset, groups = segment["text"], 0, []
@@ -248,7 +276,8 @@ def target_entries(
         for start, end in occurrences(term, text, code):
             clause = next((group for a, b, group in groups if a <= start < b), None)
             if clause is None:
-                gaps.append(f"{segment['id']}: {term} at {start} lies outside every thought")
+                line = f"{segment['id']}: {term} at {start} lies outside every thought"
+                gaps.append((segment["id"], start, line))
                 continue
             entry = {
                 "locale": code,
@@ -271,13 +300,18 @@ def target_entries(
                     entry["grammar"] = grammar.get(term, {}).get(key)
                     if entry["grammar"] is None:
                         path = Edition(code).places.readings
-                        gaps.append(f"{term} at {key}: record its part of speech in {path}")
+                        line = (
+                            f"{term} at {key}: record its part of speech ({', '.join(stress)}) "
+                            f"under grammar.{term} in {path}"
+                        )
+                        gaps.append((segment["id"], start, line))
                         continue
                     if entry["grammar"] not in stress:
-                        gaps.append(
+                        line = (
                             f"{term} at {key}: the recorded part of speech {entry['grammar']} is "
                             f"not one {term} reads ({', '.join(stress)})"
                         )
+                        gaps.append((segment["id"], start, line))
                         continue
                     reading = stress[entry["grammar"]]
                 entry |= {"target_reading": READING, "target_stress": reading}
@@ -285,24 +319,43 @@ def target_entries(
     return entries, gaps
 
 
-def _stale(code: str, targets: list[dict], segments: list[dict], readings: Readings) -> list[str]:
-    """Each recorded part of speech whose key names no occurrence of its term among an edition's
-    targets, one line each; in an edition that does not hold stress to CMUdict, every key."""
-    current = set()
-    if languages.checks(code, languages.CMUDICT_STRESS):
-        current = {
-            (target["term"], f"{segment['id']}:{start}")
-            for target in targets
-            for segment in segments
-            for start, _ in occurrences(target["term"], segment["text"], code)
-        }
-    return [
-        f"{term} at {key}: the recorded part of speech names no current occurrence; remove the "
-        "key or key it at its word's offset"
-        for term, keys in readings.grammar.items()
-        for key in sorted(keys)
-        if (term, key) not in current
-    ]
+def _stale(
+    code: str, targets: list[dict], segments: list[dict], readings: Readings
+) -> list[tuple[str, int, str]]:
+    """Each recorded part of speech whose key names no heteronym occurrence of its term, as a gap:
+    its segment, its offset and its line. A key at an occurrence that another target reads, as a
+    lexical one, is never read, and its line names that target; in an edition that does not key
+    its heteronyms (`_keyed`), every key is stale."""
+    read = {}
+    for target in targets if _keyed(code) else []:
+        for segment in segments:
+            for start, _ in occurrences(target["term"], segment["text"], code):
+                read[target["term"], f"{segment['id']}:{start}"] = target
+    gaps = []
+    for term, keys in readings.grammar.items():
+        for key in keys:
+            target = read.get((term, key))
+            if target is not None and _heteronym(target):
+                continue
+            if target is None:
+                line = (
+                    f"{term} at {key}: the recorded part of speech names no current occurrence; "
+                    "remove the key or key it at its word's offset"
+                )
+            else:
+                line = (
+                    f"{term} at {key}: the {target['kind']} target {term} reads this occurrence, "
+                    "which no heteronym reads; remove the key, or drop the target from the "
+                    "edition's pronunciation so that its heteronym reading applies"
+                )
+            gaps.append((key.rpartition(":")[0], _offset(key), line))
+    return gaps
+
+
+def _offset(key: str) -> int:
+    """The offset a key "<segment>:<offset>" names, or 0 where it names none."""
+    at = key.rpartition(":")[2]
+    return int(at) if at.isdigit() else 0
 
 
 def _heteronym(target: dict) -> bool:
@@ -316,11 +369,17 @@ def _heteronym(target: dict) -> bool:
     )
 
 
+def _keyed(code: str) -> bool:
+    """Whether an edition keys each heteronym occurrence's part of speech in its readings: where
+    its language holds its stress to CMUdict."""
+    return languages.checks(code, languages.CMUDICT_STRESS)
+
+
 def heteronym_terms(code: str, readings: Readings) -> set[str]:
     """The terms of the plan's heteronym targets of an edition, whose occurrences each take a
-    recorded part of speech: its pronunciation's and the analyst's that `analyst_part` adds, in a
-    language whose Han characters the plan does not read by their pinyin."""
-    if languages.checks(code, languages.PINYIN_READINGS):
+    recorded part of speech: its pronunciation's and the analyst's that `analyst_part` adds, in an
+    edition that keys them (`_keyed`)."""
+    if not _keyed(code):
         return set()
     try:
         part, _ = pronunciation(code)
@@ -374,7 +433,12 @@ def carried_grammar(
     ]
     if not (keyed or to_record):
         return carried, None
-    return carried, {"moved": moved, "released": released, "to_record": to_record}
+    # Each list in the segment's order, by the offset, as the check names its gaps.
+    return carried, {
+        "moved": sorted(moved, key=lambda item: _offset(item["from"])),
+        "released": sorted(released, key=lambda item: _offset(item["key"])),
+        "to_record": sorted(to_record, key=lambda item: _offset(item["key"])),
+    }
 
 
 def heard_moments(edition: Edition) -> dict:

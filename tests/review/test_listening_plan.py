@@ -29,7 +29,13 @@ DATA = {
     "kind": "lexical",
     "lexical_stress": review_listening_plan.arpabet("D EY1 T AH0", 1),
 }
-UNRECORDED = "use at 01:3: record its part of speech in content/en/readings.json"
+UNRECORDED = (
+    "use at 01:3: record its part of speech (noun, verb) under grammar.use in "
+    "content/en/readings.json"
+)
+FORM = (
+    "content/en/readings.json is not an edition's readings: grammar.use: Input should be an object"
+)
 
 
 def stale(term: str, key: str) -> str:
@@ -178,11 +184,11 @@ def test_one_editions_derivation_names_every_gap_at_once(root, put):
     script = {"segments": [thoughts("01", "We use data. ", "They use it. "), outside]}
     found = review_listening_plan.derivation("en", {"targets": [USE, DATA]}, script)
     assert found.gaps == [
+        stale("lead", "01:0"),
         UNRECORDED,
         "use at 01:18: the recorded part of speech adjective is not one use reads (noun, verb)",
-        "02: use at 9 lies outside every thought",
         stale("use", "01:40"),
-        stale("lead", "01:0"),
+        "02: use at 9 lies outside every thought",
     ]
     assert [(e["section"], e["display_span"]) for e in found.entries] == [
         ("01", [7, 11]),
@@ -190,15 +196,52 @@ def test_one_editions_derivation_names_every_gap_at_once(root, put):
     ]
 
 
+def test_an_editions_gaps_follow_the_script_by_segment_and_offset(root, put):
+    # The second segment of the script comes first; its keys sort by their offsets as numbers.
+    grammar = {"use": {"01:1000": "noun", "01:140": "noun", "02:3": "noun", "02:9": "noun"}}
+    put(root / Edition("en").places.readings, {"grammar": grammar})
+    script = {"segments": [thoughts("02", "We use it. "), thoughts("01", "They use it. ")]}
+    found = review_listening_plan.derivation("en", {"targets": [USE]}, script)
+    assert found.gaps == [
+        stale("use", "02:9"),
+        "use at 01:5: record its part of speech (noun, verb) under grammar.use in "
+        "content/en/readings.json",
+        stale("use", "01:140"),
+        stale("use", "01:1000"),
+    ]
+
+
+def test_a_key_that_a_target_reads_as_no_heteronym_is_a_gap_naming_that_target(root, put):
+    grammar = {"use": {"01:3": "verb"}, "data": {"01:7": "noun"}}
+    put(root / Edition("en").places.readings, {"grammar": grammar})
+    script = {"segments": [thoughts("01", "We use data. ")]}
+    found = review_listening_plan.derivation("en", {"targets": [USE, DATA]}, script)
+    assert found.gaps == [
+        "data at 01:7: the lexical target data reads this occurrence, which no heteronym reads; "
+        "remove the key, or drop the target from the edition's pronunciation so that its "
+        "heteronym reading applies"
+    ]
+
+
 def test_a_readings_file_of_another_form_is_one_gap_and_nothing_more_is_asked(root, put):
     put(root / Edition("en").places.readings, {"grammar": {"use": ["verb"]}})
     script = {"segments": [thoughts("01", "We use data. ")]}
     found = review_listening_plan.derivation("en", {"targets": [USE]}, script)
-    assert found.gaps == [
-        "content/en/readings.json is not an edition's readings: grammar.use: Input should be an "
-        "object"
-    ]
+    assert found.gaps == [FORM]
     assert found.entries == []
+    # The one reader of the readings refuses them in the same line, as `filmkit edit` does.
+    with pytest.raises(ReviewError, match=f"^{re.escape(FORM)}$"):
+        review_listening_plan.edition_readings("en")
+
+
+def test_readings_that_are_not_json_refuse_the_plan_in_one_line(root, put):
+    english, _ = planned_film(root, put)
+    put(english, "{")
+    out = root / "plan.json"
+    with pytest.raises(review_listening_plan.UnreadableReadings) as refused:
+        review_listening_plan.listening_plan(out)
+    assert re.fullmatch(r"content/en/readings\.json cannot be read: [^\n]+", str(refused.value))
+    assert not out.exists()
 
 
 def test_an_edition_without_its_pronunciation_refuses_the_plan(root):
@@ -235,7 +278,7 @@ def test_an_occurrence_outside_every_thought_is_a_gap_and_has_no_entry():
     segment = {"id": "07", "text": "先看调度。", "utterance_groups": ["先看"]}
     assert review_listening_plan.target_entries("zh", target, [segment], {}) == (
         [],
-        ["07: 调度 at 2 lies outside every thought"],
+        [("07", 2, "07: 调度 at 2 lies outside every thought")],
     )
 
 
@@ -354,6 +397,14 @@ def test_a_reading_of_a_word_the_plan_reads_as_no_heteronym_moves_and_is_never_t
         "released": [],
         "to_record": [],
     }
+
+
+def test_the_edit_report_lists_its_occurrences_in_the_segments_order():
+    carried, report = carry({}, "We record it.", "We record it. They lead.", ("record", "lead"))
+    assert report["to_record"] == [
+        {"term": "record", "key": "01:3"},
+        {"term": "lead", "key": "01:19"},
+    ]
 
 
 def test_a_segment_that_no_reading_keys_and_with_nothing_to_record_is_named_by_none():
