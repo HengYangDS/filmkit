@@ -89,10 +89,10 @@ None.
 
 ## Sources
 
-- **[S1]** The engine's queue of 28 November 2026, section "The queue", row 6h, and section "Added on 29 November 2026, evening", copied at opening to `build/evidence/check-the-readings-at-check/sources/` (task 1.2).
+- **[S1]** The engine's queue of 28 November 2026, section "The queue", row 6h, and section "Added on 29 November 2026, evening", in its copy `build/evidence/check-the-readings-at-check/sources/triage-engine-drafts-2026-11-28.md`, made whole by task 1.2 and listed in that folder's `SHA256SUMS`.
 - **[S2]** The engine at `b0e9eb9` (tag `v0.39.0`), read through Git on 30 November 2026, with its main specs.
 - **[S3]** The ETHOS film's repository, `ethos-film`, read through Git on 30 November 2026 at the commits of its December lane: `tests/test_film.py` at `800e7b1`; commit `d82ee49` and its message; at `52a50a0`, `content/en/readings.json` and tasks 4.4 and 6.5 of `openspec/changes/ethos-film-december-edition/tasks.md` (`:157-163`, `:231-236`).
 - **[S4]** The Change `bind-a-reference-recording`, in `openspec/changes/` of the 0.40.0 lane: its proposal, design decisions 1 and 6, task 3.1 and its film-engine delta.
 - **[S5]** Item D-72 of the engine maintainer's record of the owner's words, `build/evidence/owner-words.md`; the films' forms as `openspec/changes/archive/2026-11-29-check-the-source-at-its-pin/tasks.md` task 7.4 records them.
-- **[S6]** This Change's measure, copied at opening to `build/evidence/check-the-readings-at-check/measure/` (task 1.2): `room.py` and its output, the effective lines by ETHOS `0.2.0-beta.12`'s interpreter on a clone at `b0e9eb9`; and `probe_outside_thought.py` and its output, the question's call on a copy of the sample at `b0e9eb9` through the engine's own environment; both run on 30 November 2026.
+- **[S6]** This Change's measure, in its copy `build/evidence/check-the-readings-at-check/measure/`, made whole by task 1.2 and listed in that folder's `SHA256SUMS`: `room.py` and its output, the effective lines by ETHOS `0.2.0-beta.12`'s interpreter on a clone at `b0e9eb9`; and `probe_outside_thought.py` and its output, the question's call on a copy of the sample at `b0e9eb9` through the engine's own environment; both run on 30 November 2026.
 - **[S7]** The Change `one-proof-per-head`, in `openspec/changes/` of the 0.40.0 lane or its archive: design decision 6, each Change's landing check, and decision 8, its place in 0.40.0.
