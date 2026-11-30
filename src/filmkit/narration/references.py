@@ -66,10 +66,12 @@ class BindingError(ValueError):
 def recording_against_digest(reference: str, held: str, sha256: object, owner: str) -> str | None:
     """The one comparison of a reference recording with the SHA-256 that its owner states: the
     refusal of the recording at `reference`, whose bytes hash to `held`, where `owner`, a cast, a
-    record or a take, states `sha256`, another SHA-256 or none; None where the two agree."""
+    record or a take, states `sha256`: another SHA-256, a value that is none, or none at all;
+    None where the two agree."""
+    if sha256 is None:
+        return f"{owner} states no reference_sha256"
     if not (isinstance(sha256, str) and _DIGEST.fullmatch(sha256)):
-        stated = "" if sha256 is None else f", only {json.dumps(sha256)}"
-        return f"{owner} states no reference_sha256{stated}"
+        return f"{owner} states a reference_sha256 that is no SHA-256: {json.dumps(sha256)}"
     return None if held == sha256 else f"{reference} holds SHA-256 {held}, not {owner}'s {sha256}"
 
 

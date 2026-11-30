@@ -204,6 +204,20 @@ def test_a_recording_that_is_not_the_record_s_is_refused_naming_both_digests(roo
     assert held(root) == files
 
 
+def test_a_record_whose_digest_is_in_another_form_is_refused_naming_its_value(root):
+    # The second reading's Q3: the record states its recording's SHA-256 in upper case.
+    paths = voice(root, VOICE_BYTES, TEXT)
+    record = json.loads((root / paths[0]).read_text(encoding="utf-8"))
+    upper = record["reference_sha256"].upper()
+    record["reference_sha256"] = upper
+    (root / paths[0]).write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    files = held(root)
+    assert refused(root, {"reference": {"zh": [paths]}}) == (
+        f'filmkit edit: zh: {paths[0]} states a reference_sha256 that is no SHA-256: "{upper}"'
+    )
+    assert held(root) == files
+
+
 def test_a_new_voice_names_the_hearings_term_references_and_retakes_it_replaces(
     root, capsys, heard
 ):

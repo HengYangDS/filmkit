@@ -2,6 +2,8 @@
 chain from the identity recording (`filmkit.narration.references`), on stand-in recordings and
 casts below a test's own root."""
 
+import json
+
 import pytest
 
 import filmkit.narration.references as references
@@ -70,15 +72,18 @@ def test_a_reference_with_other_bytes_is_refused_naming_the_recording_and_both_d
 
 
 def test_a_cast_that_states_no_reference_sha256_is_refused_in_those_words(root):
-    # The review's P5 and P6: a cast without the key, and one whose key holds no SHA-256 as the
-    # engine writes it; the derivation's last step is not compared with either.
+    # The review's P5 and P6: a cast without the key or with null states none, and one whose key
+    # holds no SHA-256 as the engine writes it, upper case among them, is refused as a step's
+    # made_sha256 is; the derivation's last step is not compared with any of them.
     value = cast()
     del value["reference_sha256"]
     assert found(value) == [f"{ZH.cast} states no reference_sha256"]
+    assert found(cast(reference_sha256=None)) == [f"{ZH.cast} states no reference_sha256"]
     upper = repository.content_sha(REFERENCE_BYTES).upper()
-    assert found(cast(reference_sha256=upper)) == [
-        f'{ZH.cast} states no reference_sha256, only "{upper}"'
-    ]
+    for stated in (upper, 7):
+        assert found(cast(reference_sha256=stated)) == [
+            f"{ZH.cast} states a reference_sha256 that is no SHA-256: {json.dumps(stated)}"
+        ]
 
 
 def test_a_film_without_the_identity_recording_compares_each_reference_and_reads_no_derivation(
