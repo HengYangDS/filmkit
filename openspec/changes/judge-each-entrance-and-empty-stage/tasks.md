@@ -26,7 +26,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 5. The words
 
-- [ ] 5.1 Name `[picture.sync]` and `[picture.lit]` with its exceptions in `docs/film-layout.md`'s `[picture]` row. Done when the Markdown format check and the pre-commit hook pass on the page.
+- [x] 5.1 Name `[picture.sync]` and `[picture.lit]` with its exceptions in `docs/film-layout.md`'s `[picture]` row. Done when the Markdown format check and the pre-commit hook pass on the page. Held: Prettier's check and the pre-commit hook's staged checks pass on the page, and `tests/test_gates_registry.py`, which reads it, passes, 3 cases.
 - [ ] 5.2 Add under `Unreleased` in `CHANGELOG.md`: under `Added`, the judgement of each line and part of a name, `[picture.sync] lead` and `[picture.lit]` with its exceptions; under `Changed`, **Breaking:** `check-picture` judges each line and part of a name and may refuse a picture it passed, with how a film adopts it (design Migration Plan), and the `[picture]` table's move into `film_picture.py`. Done when the Markdown format check passes on the Changelog.
 
 ## 6. Acceptance
