@@ -254,14 +254,24 @@ def reading_on(index: int, text: str, words: str) -> dict:
     return {**row(index, text, 31), "proposed_run_on": {"spoken_text": words, "cut_sample": 52800}}
 
 
+def cut_at_zero(proposal: dict) -> dict:
+    """A proposal whose run-on reads into the words that follow, cut at no positive sample."""
+    return {**proposal, "proposed_run_on": {**proposal["proposed_run_on"], "cut_sample": 0}}
+
+
 @pytest.mark.parametrize(
     ("script", "proposal", "thought"),
     [
         (EDITED, reading_on(1, "按标准，这次交付不合格。", "决定由有权的人作出。"), "06.1"),
         (TURNED, reading_on(1, "决定由有权的人作出。", "按标准，这次交付不合格。"), "06.1"),
         (EDITED, reading_on(2, "决定由负责人作出。", "最后验收。"), "06.2"),
+        (
+            TURNED,
+            cut_at_zero(reading_on(1, "决定由有权的人作出。", "按标准，这次交附不合格。")),
+            "06.1",
+        ),
     ],
-    ids=["neighbour edited", "display text", "none follows"],
+    ids=["neighbour edited", "display text", "none follows", "no run-on's form"],
 )
 def test_a_proposal_whose_run_on_no_longer_follows_its_thought_is_refused(
     script, proposal, thought
@@ -317,14 +327,24 @@ def test_a_run_on_retake_that_reads_into_what_follows_is_not_stale(key, words):
 def test_a_run_on_retake_that_no_longer_reads_into_what_follows_is_stale():
     cast = {
         "retakes": {
-            "24": {"seed": 3, "groups": {"2": run_on_take("旧。"), "3": run_on_take("丙。")}},
+            "24": {
+                "seed": 3,
+                "groups": {
+                    "1": {
+                        **run_on_take("乙。"),
+                        "run_on": {"spoken_text": "乙。", "cut_sample": 0},
+                    },
+                    "2": run_on_take("旧。"),
+                    "3": run_on_take("丙。"),
+                },
+            },
             "25": {"groups": {"1": run_on_take("甲。")}},
             "26": {"groups": {"1": run_on_take("甲。")}},
         }
     }
-    # Other words, an index no thought has and the edition's last thought; a segment that the
-    # thoughts do not hold is narrated by nothing and not read.
-    stale = [("24", "2"), ("24", "3"), ("25", "1")]
+    # No run-on's form, other words, an index no thought has and the edition's last thought; a
+    # segment that the thoughts do not hold is narrated by nothing and not read.
+    stale = [("24", "1"), ("24", "2"), ("24", "3"), ("25", "1")]
     assert narration_retakes.stale_run_ons(cast, THOUGHTS) == stale
 
 

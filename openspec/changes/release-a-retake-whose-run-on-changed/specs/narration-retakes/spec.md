@@ -2,7 +2,7 @@
 
 ### Requirement: An audition's proposal binds the speech it narrated
 
-Binding an audition's proposals, or the choices of a narration's convergence, SHALL record each proposed seed with the display text and the spoken text that the take was narrated from. It SHALL refuse a proposal that records no spoken text, whose spoken text is no longer the thought's current spoken text, or whose run-on is not the spoken text that follows its thought in the current script.
+Binding an audition's proposals, or the choices of a narration's convergence, SHALL record each proposed seed with the display text and the spoken text that the take was narrated from. It SHALL refuse a proposal that records no spoken text, whose spoken text is no longer the thought's current spoken text, or whose run-on is no run-on in form or not the spoken text that follows its thought in the current script.
 
 #### Scenario: Proposals from a stale audition
 
@@ -28,3 +28,8 @@ Binding an audition's proposals, or the choices of a narration's convergence, SH
 
 - **WHEN** a proposal's run-on is the spoken text that follows its thought in the current script
 - **THEN** binding records the seed with that run-on, both texts' SHA-256 and its cut
+
+#### Scenario: A run-on in no run-on's form
+
+- **WHEN** a proposal's run-on is the spoken text that follows its thought, with its cut at sample 0
+- **THEN** binding refuses it in the words of a run-on that no longer follows, and leaves the cast unwritten

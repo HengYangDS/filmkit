@@ -2,7 +2,7 @@
 
 ### Requirement: An edit releases a run-on retake whose words no longer follow its thought
 
-After an edition's edits, `filmkit edit` SHALL release every run-on retake of the edition whose run-on is not the spoken text that follows its thought in the edited script through the current pronunciation, none following included, in whichever segment it stands, and name each in its segment's entry under `retakes_released`; a segment whose thoughts no edit changed SHALL get an entry for it. Every other retake SHALL be kept, and a dry run SHALL report the same and write nothing.
+After an edition's edits, `filmkit edit` SHALL release every run-on retake of a segment the edited script holds whose run-on is no run-on in form or not the spoken text that follows its thought there through the current pronunciation, none following included, and name each under its segment's `retakes_released`, a segment no edit changed among them. It SHALL NOT read a retake of a segment the script lacks. Every other retake SHALL be kept; a dry run SHALL report the same and write nothing.
 
 #### Scenario: A neighbour in the same segment
 
@@ -28,6 +28,16 @@ After an edition's edits, `filmkit edit` SHALL release every run-on retake of th
 
 - **WHEN** a retake of the last segment's first thought reads on into its second, and an edit rewrites that segment to its first thought alone
 - **THEN** the retake, which no thought now follows, is released and named under its segment's `retakes_released`
+
+#### Scenario: A run-on in no run-on's form
+
+- **WHEN** a retake of 03.2 reads on into the words of 04.1 with its cut at sample 0, and an edit changes 01.2 alone
+- **THEN** 03.2's retake is released and named under segment 03's `retakes_released`
+
+#### Scenario: A segment the script does not hold
+
+- **WHEN** the cast holds a run-on retake of a segment 09 that the script does not hold, and an edit changes 01.2 alone
+- **THEN** that retake is kept as it stands, and no entry of segment 09 is written
 
 #### Scenario: A dry run
 

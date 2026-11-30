@@ -238,6 +238,22 @@ def test_an_edit_elsewhere_keeps_a_run_on_only_while_its_words_follow(
     assert groups == ({"2": taken} if kept else {})
 
 
+def test_a_run_on_in_no_run_on_s_form_is_released_and_a_segment_the_script_lacks_is_not_read(
+    tmp_path, write_edition, capsys
+):
+    # 03.2 reads on into the words that follow it, cut at no positive sample; segment 09, which
+    # the script does not hold, keeps a run-on retake that nothing narrates.
+    formless = {
+        **retake(7, "再说明。"),
+        "run_on": {"spoken_text": "最后逐项核对。", "cut_sample": 0},
+    }
+    unread = {"groups": {"1": reading_on(9, "旧句。", "旧话。")}}
+    paths = write_edition("zh", RUNS, {"03": {"groups": {"2": formless}}, "09": unread})
+    report = apply(tmp_path, capsys, {"replace": {"zh": [["01.2", "第二", "次"]]}})
+    assert report["zh"] == [entry("01", 2, [], [2]), entry("03", 2, ["2"])]
+    assert repository.read(paths["cast"])["retakes"] == {"03": {"groups": {}}, "09": unread}
+
+
 def test_a_rewrite_that_leaves_a_retaken_thought_last_releases_its_run_on(
     tmp_path, write_edition, capsys
 ):

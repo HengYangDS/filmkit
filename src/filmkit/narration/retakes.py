@@ -110,10 +110,11 @@ def stale_run_ons(cast: dict, thoughts: list[tuple[str, int, str]]) -> list[tupl
     as its segment and its key, in the cast's order.
 
     `thoughts` are the edition's thoughts in narration order (`run_on.receipt_thoughts` or
-    `run_on.script_thoughts`). A retake of a segment they hold is stale where its run-on is not
-    the spoken text that follows its thought among them (`run_on.following_spoken_text`), where
-    they hold no thought of its key, and where no thought follows its own; the retakes of a
-    segment they do not hold, which nothing narrates, are not read.
+    `run_on.script_thoughts`). A retake of a segment they hold is stale where its run-on is no
+    run-on in form (`run_on.valid_run_on`), where it is not the spoken text that follows its
+    thought among them (`run_on.following_spoken_text`), where they hold no thought of its key,
+    and where no thought follows its own; the retakes of a segment they do not hold, which
+    nothing narrates, are not read.
     """
     places = {(sid, str(index)): place for place, (sid, index, _) in enumerate(thoughts)}
     held = {sid for sid, _, _ in thoughts}
@@ -140,8 +141,8 @@ def bind_proposals(
 
     Each proposal must record the spoken text its audition narrated, and that text must be the
     one the edition's pronunciation contract derives from the thought's current text; a run-on
-    it proposes must be the spoken text that follows the thought in the current script
-    (`stale_run_ons`).
+    it proposes must be a run-on in form and the spoken text that follows the thought in the
+    current script (`stale_run_ons`), and is refused in the same words where it is neither.
 
     Returns:
         The cast with the bound retakes, the bound "segment.index=seed" entries and the

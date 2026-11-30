@@ -2,7 +2,7 @@
 
 ### Requirement: A convergence releases a run-on retake whose words no longer follow before it narrates
 
-Before it first narrates, a convergence SHALL release each run-on retake of the edition whose run-on is not the spoken text that follows its thought in the current script through the current pronunciation, and name each in its record; synthesis SHALL NOT refuse such a retake for its run-on's words.
+Before it first narrates, a convergence SHALL release each run-on retake that `filmkit edit` would release over the current script through the current pronunciation, by the same rule, and name each in its record; synthesis SHALL NOT refuse such a retake for its run-on's words.
 
 #### Scenario: A neighbour changed by the pronunciation alone
 
