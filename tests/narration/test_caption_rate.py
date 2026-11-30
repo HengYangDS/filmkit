@@ -292,26 +292,42 @@ def joined(start: float) -> list[dict]:
     return items([*first, ("Then", start, 2.6), *kept, *named])
 
 
-def test_a_first_word_inside_the_joins_quiet_shortens_its_cue_by_that_quiet(judged):
-    # The join holds 0.405 s of native quiet up to 65 ms into the next word, 0.10 s of it heard
-    # as quiet, from 2.30 s; the design may take it down to the thought range's 0.3 s. A first
-    # word aligned before the heard quiet's middle keeps its start, while the words after it may
-    # move 0.10 s earlier: the first cue's 33 characters then show for 1.28 s, too fast.
+def joined_take(seconds: float) -> tuple[caption_rate.Plan, dict]:
+    """Segment 26's script, FIRST and then KEPT and NAMED, and its take of `seconds`: a tone from
+    0.1 s, with 0.45 s of noise at the join from 2.0 s, 0.10 s of it silent from 2.30 s."""
     script(
         text=FIRST + KEPT + NAMED,
         lines=[FIRST, KEPT, NAMED],
         groups=[FIRST[:-1], " " + KEPT + NAMED],
     )
-    pcm = (0.3 * 32767 * np.sin(2 * np.pi * 180 * np.arange(6 * RATE) / RATE)).astype(np.int16)
+    tone = np.sin(2 * np.pi * 180 * np.arange(round(seconds * RATE)) / RATE)
+    pcm = (0.3 * 32767 * tone).astype(np.int16)
     pcm[: round(0.1 * RATE)] = 0
     noise = np.random.default_rng(0).integers(-200, 201, round(0.45 * RATE))
     pcm[round(2.0 * RATE) : round(2.45 * RATE)] = noise
     pcm[round(2.3 * RATE) : round(2.4 * RATE)] = 0
     write(repository.ROOT / "26.wav", pcm)
     plan = caption_rate.plan("en", repository.read(Edition("en").script), narration_judgment.FILM)
-    record = {"id": "26", "path": "26.wav"}
+    return plan, {"id": "26", "path": "26.wav"}
+
+
+def test_a_first_word_inside_the_joins_quiet_shortens_its_cue_by_that_quiet(judged):
+    # The join holds 0.405 s of native quiet up to 65 ms into the next word, 0.10 s of it heard
+    # as quiet, from 2.30 s; the design may take it down to the thought range's 0.3 s. A first
+    # word aligned before the heard quiet's middle keeps its start, while the words after it may
+    # move 0.10 s earlier: the first cue's 33 characters then show for 1.28 s, too fast.
+    plan, record = joined_take(6.0)
     inside = caption_rate.refused(plan, [record], {"26": {"items": joined(2.34)}})
     (cue,) = inside["26.2"]["fast"]
     assert (cue["start"], cue["end"], cue["characters_per_second"]) == (2.34, 3.62, 25.8)
     # Aligned after the middle, the first word moves with the words after it: 1.36 s, in time.
     assert caption_rate.refused(plan, [record], {"26": {"items": joined(2.36)}}) == {}
+
+
+def test_a_last_cue_after_a_shortened_join_is_held_as_long_as_the_layout_holds_it(judged):
+    # The take ends 0.15 s after its last word, inside the tail guard's 0.3 s. The layout moves the
+    # last word 0.10 s earlier with the take's end, so that its clip still ends 0.15 s past the
+    # word, and the closing pause's 2.6 s follow: the segment's last cue is held 2.75 s.
+    plan, record = joined_take(5.85)
+    inside = caption_rate.refused(plan, [record], {"26": {"items": joined(2.34)}})
+    assert inside["26.2"]["hold_seconds"] == 2.75

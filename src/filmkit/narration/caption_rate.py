@@ -227,7 +227,10 @@ def _segment(plan: Plan, record: dict, items: list[dict]) -> list[dict]:
         if 1 < index <= len(joins) + 1:
             words = _moved(words, _loss(plan.policy, groups[index - 2], joins[index - 2]))
         try:
-            measures.append(timed(plan, segment, index, words, end - words[-1]["end"]))
+            # The layout moves the recording's end with its last word: its seconds past the word
+            # are read before the move.
+            left = end - shaped.items[span.last]["end_time"]
+            measures.append(timed(plan, segment, index, words, left))
         except (AlignmentError, CaptionError) as error:
             measures.append({**unplaced, "unplaced": str(error)})
     return measures
