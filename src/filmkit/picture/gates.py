@@ -548,7 +548,8 @@ def audited(
     reports and the frame audit's traces written below `work` (`AUDIT_FILES`), with the film's
     rules for wrapped labels and its spacing floors, which the frame audit reads, and its lit
     floor with each thought's speech in the stage's seconds, which the mass audit reads where the
-    film declares one (`lit_gates.lit_rules`). Over a
+    film declares one (`lit_gates.lit_rules`), and an empty `FILMKIT_LIT` where it declares none,
+    so that one set in the shell reaches no film without a floor. Over a
     preview's `stretch`, from its start to its end in seconds, the frame, motion and detail
     audits run over it (`--from`, `--to`) and the four run one after another, so that the
     preview's audits stay light, after the frame audit has traced the labels of the stretch's
@@ -564,7 +565,7 @@ def audited(
     if lit is not None:
         start = stretch[0] if stretch is not None else 0
         repository.write(at["lit"], lit_rules(lit, repository.read(edition.timeline), start))
-    floor = None if lit is None else {LIT_VARIABLE: str(at["lit"])}
+    floor = {LIT_VARIABLE: "" if lit is None else str(at["lit"])}
     at["anchors"].unlink(missing_ok=True)
     traces = {key: str(at[name]) for key, name in TRACES.items()}
     rules = {WRAPPING_VARIABLE: str(at["wrapping"]), SPACING_VARIABLE: str(at["spacing"])}
