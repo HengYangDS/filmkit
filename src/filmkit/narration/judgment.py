@@ -62,6 +62,7 @@ from mlx_audio.audio_io import write
 from mlx_audio.stt.utils import load_model
 
 import filmkit.languages as languages
+import filmkit.narration.caption_rate as caption_rate
 import filmkit.narration.cmudict as cmudict
 import filmkit.narration.flow as flow
 import filmkit.narration.hearings as hearings
@@ -105,7 +106,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-LINES = ("length", "ending", "phrase", "opening", "pause", "terms", "units", "clarity")
+LINES = ("length", "ending", "phrase", "opening", "pause", "terms", "units", "clarity", "rate")
 # The units of a take's transcript that may differ from its text by reading. A take says its
 # text: by reading, a homophone, a spelling and a spacing of the recognizer's are no differences
 # (`filmkit.narration.recognition`), so a unit that still differs is a word a listener hears as
@@ -123,6 +124,7 @@ SAID = {
     "terms": "says a declared term beyond its reference's bounds",
     "units": "is heard to say other words than its text",
     "clarity": "reads under its clarity line",
+    "rate": "shows a caption cue faster than its language's reading rate",
     "gate-pause": "holds an unmarked pause above its limit as the selection measures its segment",
     "gate-terms": "says a declared term beyond its bounds as the selection measures its segment",
 }
@@ -154,8 +156,8 @@ class Bench:
     The recognizer, the pinned aligner with its identity, each declared term's reference vowel,
     the Chinese words a transcript is compared by (`readings.compared_words`), the film's flow
     limits, the names a transcript's Latin units are read by (`recognition.Names`, with the
-    pronunciations they are heard by), and what the record names of those pronunciations, or
-    None (`pronunciations`).
+    pronunciations they are heard by), what the record names of those pronunciations, or None
+    (`pronunciations`), and what its caption cues are timed by (`caption_rate.Plan`).
     """
 
     code: str
@@ -167,6 +169,7 @@ class Bench:
     flow: object = None
     names: Names = NO_NAMES
     pronounced: dict | None = None
+    captions: caption_rate.Plan = caption_rate.NO_PLAN
 
 
 @dataclasses.dataclass(frozen=True)
@@ -230,8 +233,18 @@ def bench(code: str, references: list, *, asr, aligner: dict, film=None, pronoun
     found, named = (pronounced.pronunciations, pronounced.record) if pronounced else (None, None)
     names = edition_names(film.narration.terms, texts, embedded=embeds, pronounced=found)
     flows = film.narration.flow
+    captions = caption_rate.plan(code, repository.read(edition.script), film)
     return Bench(
-        code, edition.language, asr, aligner, measured_standards, words, flows, names, named
+        code,
+        edition.language,
+        asr,
+        aligner,
+        measured_standards,
+        words,
+        flows,
+        names,
+        named,
+        captions=captions,
     )
 
 
@@ -376,7 +389,7 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
 
     The take's alignment places its first item for the opening and its phrase ends, and gives
     its flow and the terms it says; its transcript is compared with its text by unit and by
-    reading.
+    reading; and its alignment with its display text times its caption cues (`caption_rate`).
     """
     with wave.open(str(path)) as source:
         rate = source.getframerate()
@@ -400,7 +413,19 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
         **flow.take_flow(bench.code, thought, spoken_text, words, recording, bench.flow),
         **terms.take_terms(bench.standards, words, recording, thought),
         "short": too_short(len(pcm), rate),
+        "caption_rate": caption_rate.measured(
+            bench.captions, thought, path, _shown(path, thought, spoken_text, items, bench)
+        ),
     }
+
+
+def _shown(path: Path, thought: str, spoken_text: str, items: list[dict], bench: Bench) -> list:
+    """The take's alignment with its thought's display text: its own where it says that text."""
+    shown = caption_rate.display_text(bench.captions, thought)
+    if shown is None or shown == spoken_text:
+        return items
+    found = bench.aligner["model"].generate(str(path), text=shown, language=bench.language)
+    return [dataclasses.asdict(item) for item in found.items]
 
 
 def _phrase_stops(pcm, rate: int, items: list[dict], spoken_text: str):
@@ -511,6 +536,7 @@ def judge(take: dict, segment: str, index: int, held: Held) -> dict:
             {"passes": by_reading <= UNIT_LIMIT, "limit": UNIT_LIMIT}, records.get("units")
         ),
         "clarity": hearings.settled(clarity_line(voice, thought, held), records.get("clarity")),
+        "rate": caption_rate.line(take.get("caption_rate")),
     }
     if lines["clarity"]["passes"] is False:
         lines["clarity"] = {**lines["clarity"], "passes": None, "ear": FOR_THE_EAR}
@@ -599,7 +625,8 @@ def margin(take: dict) -> float:
     pause = take.get("nearest_unmarked_pause")
     if pause is not None and pause["limit_s"]:
         found.append((pause["limit_s"] - pause["pause_s"]) / pause["limit_s"])
-    return min(found, default=math.inf)
+    rate = caption_rate.share(take.get("caption_rate"))
+    return min([*found, *([] if rate is None else [rate])], default=math.inf)
 
 
 def choose(takes: list[dict]) -> dict | None:
