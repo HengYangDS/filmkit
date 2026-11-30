@@ -32,9 +32,11 @@ does not qualify. Its proposal records the run-on that a retake binds with its s
 apply binds each proposed seed into the cast's group retakes while the thought's
 current text is still the auditioned text. The retake records that text's SHA-256, so
 a later script edit releases it. Rows without a proposal are reported and left alone. It
-names, in a dry run too, each record of the owner's hearing that the binding makes stale,
-which the selection would refuse after the narration (`hearings.replaced`): the film removes
-the record, or records the hearing of the bound take, before the narration's ticket.
+names, in a dry run too, each record of the owner's hearing that the binding makes stale
+(`hearings.replaced`). The selection would refuse such a record after the narration where it
+settles a line, so the film removes it, or records the hearing of the bound take, before the
+narration's ticket; one that names `reference` alone refuses nothing, and its term reference is
+to be heard on the bound take.
 
 Usage: python -m filmkit.narration.audition audition
     --language <code> --targets FILE [--takes 8] [--first 11]
