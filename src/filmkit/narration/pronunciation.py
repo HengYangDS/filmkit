@@ -374,15 +374,23 @@ def native_utterance_plan(section: dict, contract: dict) -> list[dict]:
     """The section's authored thoughts and their spoken text, before any model or write.
 
     Raises:
-        ThoughtsError: the section's thoughts do not read (`authored_groups`), or it states no
-            spoken text or one other than its edition's normalization gives its thoughts, named
-            with the one they are given.
+        ThoughtsError: the section's thoughts do not read (`authored_groups`), named in one line
+            with its missing spoken text where it states none; or it states no spoken text or one
+            other than its edition's normalization gives its thoughts, named with the one they are
+            given.
     """
+    spoken = section.get("spoken_text")
+    try:
+        thoughts = authored_groups(section)
+    except ThoughtsError as error:
+        if isinstance(spoken, str):
+            raise
+        raise ThoughtsError(f"{error}; it states no spoken_text") from error
     plans = [
         {"text": text, "spoken_text": pronunciation_text({"text": text}, contract)}
-        for text in authored_groups(section)
+        for text in thoughts
     ]
-    derived, spoken = "".join(item["spoken_text"] for item in plans), section.get("spoken_text")
+    derived = "".join(item["spoken_text"] for item in plans)
     if not isinstance(spoken, str):
         raise ThoughtsError(f"segment {section.get('id')}: it states no spoken_text")
     if derived != spoken:

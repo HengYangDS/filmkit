@@ -466,3 +466,23 @@ def test_a_spoken_text_its_thoughts_are_not_given_is_named_with_the_one_they_are
     with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
         narration_pronunciation.native_utterance_plan(section, {"normalization": [OPEN_SPEC]})
     assert str(refusal.value) == "segment 01: it states no spoken_text"
+
+
+@pytest.mark.parametrize(
+    ("section", "rules"),
+    [
+        (
+            {"id": "01"},
+            "it states no text; its utterance_groups are not a list of two or more "
+            "texts with words",
+        ),
+        (
+            {"id": "01", "text": "Open.", "utterance_groups": ["Open.", " Spec."]},
+            "its utterance_groups do not join to its text",
+        ),
+    ],
+)
+def test_a_segment_whose_thoughts_do_not_read_is_named_with_its_missing_spoken_text(section, rules):
+    with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
+        narration_pronunciation.native_utterance_plan(section, {"normalization": [OPEN_SPEC]})
+    assert str(refusal.value) == f"segment 01: {rules}; it states no spoken_text"
