@@ -108,14 +108,20 @@ def settled(line: dict, record: Heard | None) -> dict:
     return {**line, "passes": True, "heard": {"listener": record.listener, "date": record.date}}
 
 
-def selected_takes(records: Sequence[dict]) -> dict[str, str]:
-    """Each thought's selected take by its audio SHA-256, among the selected segments'
-    `records` (`narration-selected.json`)."""
+def thought_takes(records: Sequence[dict]) -> dict[str, dict]:
+    """Each thought's take by its name, with its `path` and `wav_sha256`, among segments'
+    `records`, a receipt's or the selection's (`narration-selected.json`)."""
     return {
-        f"{record['id']}.{child['index']}": child["wav_sha256"]
+        f"{record['id']}.{child['index']}": {key: child.get(key) for key in ("path", "wav_sha256")}
         for record in records
         for child in record.get("utterance_groups", {}).get("records", [])
     }
+
+
+def selected_takes(records: Sequence[dict]) -> dict[str, str]:
+    """Each thought's selected take by its audio SHA-256, among the selected segments'
+    `records` (`narration-selected.json`)."""
+    return {name: take["wav_sha256"] for name, take in thought_takes(records).items()}
 
 
 def stale(heard: Sequence[Heard], records: Sequence[dict]) -> tuple[list[str], list[str]]:

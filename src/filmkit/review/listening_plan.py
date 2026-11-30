@@ -32,8 +32,10 @@ from pydantic import Field, ValidationError
 
 import filmkit.languages as languages
 import filmkit.narration.flow as narration_flow
+import filmkit.narration.hearings as hearings
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
+import filmkit.soundtrack.gates as sound_gates
 import filmkit.sources as sources
 from filmkit.declared import named_fields
 from filmkit.film import FILM, Declared
@@ -438,6 +440,17 @@ def carried_grammar(
     }
 
 
+def term_references(edition: Edition) -> list[dict]:
+    """Each term reference of an assembled edition, heard or to be heard on the take the selection
+    bound (`hearings.references`): heard only where the soundtrack holds that take, as the sound
+    gate counts a heard thought (`soundtrack.gates.selected_takes`)."""
+    _, assembled = sound_gates.selected_takes(edition)
+    path = repository.ROOT / edition.narration_selected
+    takes = hearings.thought_takes(repository.read(path)["records"] if path.is_file() else [])
+    film = FILM.narration
+    return hearings.references(film.heard, film.terms, edition.code, takes, assembled)
+
+
 def heard_moments(edition: Edition) -> dict:
     """The moments of an edition's assembled soundtrack a person should hear, bound to it."""
     if not (edition.timeline.is_file() and edition.soundtrack.is_file()):
@@ -452,6 +465,7 @@ def heard_moments(edition: Edition) -> dict:
         },
         **narration_flow.listening(edition.code, narrated, FILM.narration.flow),
         "narration_terms": narration_terms.records(edition.code, FILM.narration.terms, narrated),
+        "term_references": term_references(edition),
     }
 
 

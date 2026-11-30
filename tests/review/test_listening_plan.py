@@ -8,6 +8,8 @@ import wave
 import numpy as np
 import pytest
 
+import filmkit.film as film
+import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
 import filmkit.review.listening_plan as review_listening_plan
 from filmkit.narration.text_map import TextMap
@@ -317,6 +319,79 @@ def test_the_plan_names_the_pauses_and_steps_of_each_assembled_soundtrack(root, 
     assert moments["steps"] == {"rate_ratio": [], "pitch_semitones": [], "level_db": []}
     assert moments["narration_terms"] == []
     assert review_listening_plan.heard_moments(Edition("en")) == {"status": "not-assembled"}
+
+
+def assembled_with_a_reference(put, monkeypatch, source: str, *heard: str) -> dict:
+    """An assembled English edition whose segment 01 says Agent in both thoughts, its reference
+    in 01.2, whose selected take of 01.2 has the audio SHA-256 `2` * 64; the assembly's source of
+    the segment is `source` * 64, and the film records the owner's hearing of each take `heard`
+    names, naming `reference`. The edition's moments, as the plan names them."""
+    edition = Edition("en")
+    words = [("The", 0.2, 0.4), ("Agent", 0.4, 0.8), ("works", 0.8, 1.2)]
+    words += [("Each", 1.4, 1.6), ("Agent", 1.6, 2.0), ("checks", 2.0, 2.4)]
+    segment = thoughts("01", "The Agent works. ", "Each Agent checks.")
+    segment["words"] = [{"text": text, "start": start, "end": end} for text, start, end in words]
+    put(edition.timeline, {"segments": [segment]})
+    mono = np.zeros(round(2.6 * 48000))
+    for _, start, end in words:
+        span = np.arange(round(start * 48000), round(end * 48000))
+        mono[span] = 9000 * np.sin(2 * np.pi * 200 * span / 48000)
+    with wave.open(str(edition.soundtrack), "wb") as audio:
+        audio.setnchannels(2)
+        audio.setsampwidth(2)
+        audio.setframerate(48000)
+        audio.writeframes(np.repeat(mono, 2).astype("<i2").tobytes())
+    children = [{"index": n, "path": f"build/0{n}.wav", "wav_sha256": f"{n}" * 64} for n in (1, 2)]
+    record = {"id": "01", "wav_sha256": "s" * 64, "utterance_groups": {"records": children}}
+    put(edition.narration_selected, {"records": [record]})
+    put(edition.audio_assembly, {"records": [{"id": "01", "source_sha256": source * 64}]})
+    reference = {"en": {"thought": "01.2", "index": 0}}
+    term = film.NarrationTerm(term="Agent", spoken="Agent", ipa="ˈeɪdʒənt", reference=reference)
+    records = tuple(
+        film.Heard(
+            edition="en",
+            thought="01.2",
+            take=take,
+            lines=("reference",),
+            listener=film.FILM.author,
+            date="2026-11-30",
+            note="Heard on the narration.",
+        )
+        for take in heard
+    )
+    declared = film.FILM.model_copy(
+        update={"narration": film.Narration(terms=(term,), heard=records)}
+    )
+    monkeypatch.setattr(review_listening_plan, "FILM", declared)
+    like = narration_terms.Vowel(250.0, 2750.0, 6)
+    monkeypatch.setattr(narration_terms, "first_vowel", lambda *_: like)
+    return review_listening_plan.heard_moments(edition)
+
+
+REFERENCE = {"term": "Agent", "thought": "01.2", "index": 0}
+REFERENCE |= {"path": "build/02.wav", "wav_sha256": "2" * 64}
+
+
+def test_the_plan_names_a_reference_to_be_heard_beside_its_occurrences(root, put, monkeypatch):
+    moments = assembled_with_a_reference(put, monkeypatch, "s")
+    (term,) = moments["narration_terms"]
+    assert [(row["thought"], row["passes"]) for row in term["occurrences"]] == [
+        ("01.1", True),
+        ("01.2", True),
+    ]
+    assert moments["term_references"] == [{**REFERENCE, "heard": "to be heard"}]
+    # The owner's hearing of the selected take, which the soundtrack holds, names it heard.
+    moments = assembled_with_a_reference(put, monkeypatch, "s", "2" * 64)
+    heard = {"listener": film.FILM.author, "date": "2026-11-30"}
+    assert moments["term_references"] == [{**REFERENCE, "heard": heard}]
+
+
+def test_a_heard_take_the_soundtrack_does_not_hold_leaves_its_reference_to_be_heard(
+    root, put, monkeypatch
+):
+    # The soundtrack was assembled from another selection of segment 01.
+    moments = assembled_with_a_reference(put, monkeypatch, "o", "2" * 64)
+    assert moments["term_references"] == [{**REFERENCE, "heard": "to be heard"}]
 
 
 def test_an_english_term_is_found_as_a_whole_word_of_every_latin_letter():
