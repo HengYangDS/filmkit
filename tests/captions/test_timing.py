@@ -596,6 +596,22 @@ def test_a_thoughts_last_line_is_measured_to_the_least_quiet_after_it():
     assert shown(both)[1] == "of research’s own decision. "
 
 
+LATE = [
+    "When the data arrives late, ",
+    "the team checks every value before it is stored in the archive.",
+]
+
+
+def test_no_line_across_a_thoughts_edge_is_chosen_for_the_rate():
+    # "When the data arrives late, " shows to the end of the least quiet after its thought, 0.75 s,
+    # under its 1.08 s. A line across the thought's edge would show longer, but no cue may cross a
+    # thought: it counts as read too fast, and the two thoughts keep the grammar's lines.
+    times = [(0.14 * n, 0.14 * n + 0.12) for n in range(5)]
+    times += [(1.1 + 0.3 * n, 1.37 + 0.3 * n) for n in range(12)]
+    late = spoken("".join(LATE), times, 5.37, utterance_groups=LATE)
+    assert shown(late, voice_performance=PERFORMANCE) == LATE
+
+
 def test_a_language_without_a_rate_keeps_its_phrasing():
     # Chinese declares no reading rate: its lines are its phrasing's, whatever their times.
     tail, chinese = {"tail_seconds": 0.25}, segment()

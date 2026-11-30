@@ -380,6 +380,21 @@ def test_a_thought_that_authors_no_lines_shows_the_lines_its_edition_chooses():
     )
 
 
+def test_a_thought_in_a_language_without_a_rate_is_timed_on_its_phrasing_lines():
+    # Chinese declares no reading rate: a thought of a segment that authors no lines is timed on
+    # the lines its phrasing chooses from the text, as the edition's cues are.
+    words = [(c, 0.2 * n, 0.2 * n + 0.18) for n, c in enumerate("这是开始然后结束")]
+    segment, tail = unauthored(["这是开始。", "然后结束。"], words, 2.0), {"tail_seconds": 0.25}
+    edition = captions_timing.timed_caption_cues(
+        {"caption_timing": tail, "segments": [segment]}, "zh"
+    )
+    assert [cue["text"] for cue in edition] == ["这是开始。", "然后结束。"]
+    cues = captions_timing.thought_cues(
+        segment, 1, segment["words"][:4], hold=0.3, timing=tail, code="zh"
+    )
+    assert [cue["text"] for cue in cues] == ["这是开始。"]
+
+
 SECOND = "Then, second; the team that owns the source corrects it at the source. "
 SECOND_WORDS = [("Then,", 1.6, 1.9), ("second;", 1.95, 2.4), ("the", 2.7, 2.8)]
 SECOND_WORDS += [("team", 2.82, 3.1), ("that", 3.12, 3.25), ("owns", 3.27, 3.55)]
