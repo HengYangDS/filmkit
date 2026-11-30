@@ -27,7 +27,7 @@ import filmkit.supply as supply
 # The Git configuration a stand-in's own commands read: none of the host's.
 ALONE = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 # The sample film, and its tracked sources, which a copy of it holds and its build reads.
-SAMPLE = Path(__file__).resolve().parents[1] / "examples/sample-film"
+SAMPLE = repository.ROOT
 SOURCES = ("VERSION", "assets", "content", "picture")
 # A stand-in for the sample's pinned README: the two headings its segments name and the two
 # passages its concepts quote (design decision 9 of check-the-source-at-its-pin).
