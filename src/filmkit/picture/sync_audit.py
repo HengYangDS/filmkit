@@ -3,18 +3,19 @@
 Reads a label trace written by frame-audit.mjs (TRACE=<file>) and the timeline it ran
 on. A label is legible in a frame where its contrast reaches 3:1, and each run of its legible
 frames that begins after at least 1 s illegible in its scene is an appearance. Labels and their
-" · " parts are judged at each appearance against the spoken occurrence of their letters that
-starts nearest its first legible frame, within 8 s, and that no earlier appearance took; an
-English label with no such occurrence is matched by the Snowball stems of its words in its
-thought, and the match is recorded as inflected (`filmkit.picture.label_matches`). A label is
-out of sync when it is legible more than 0.3 s before the clause that speaks it begins, more than
-the film's lead ahead of its words within that clause (`filmkit.film_picture.Sync`), or more than
-0.5 s after its words end. Each line or part a name paints, which the trace names beside the name's
-whole, is judged the same way at its own appearances, against its own words inside the occurrence
-its name took (`audit`). Labels with no spoken match are listed and counted, not judged, as is a
-first appearance whose words are said only farther away; a later appearance without its words is
-listed as a recall. The report also lists speech that runs over 1.0 s without a legible name and
-thoughts that keep the previous picture over 1.0 s.
+" · " pieces, each legible in a frame that paints some of its letters, are judged at each
+appearance against the spoken occurrence of their letters that starts nearest its first legible
+frame, within 8 s, and that no earlier appearance took; an English label with no such occurrence is
+matched by the Snowball stems of its words in its thought, and the match is recorded as inflected
+(`filmkit.picture.label_matches`). A label is out of sync when it is legible more than 0.3 s before
+the clause that speaks it begins, more than the film's lead ahead of its words within that clause
+(`filmkit.film_picture.Sync`), or more than 0.5 s after its words end. Each line or part a name
+paints, which the trace names beside the name's whole, is judged the same way at its own
+appearances, against its own words inside the exact occurrence that its name, or the " · " piece of
+it that holds them, took (`audit`). Labels with no spoken match are listed and counted, not judged,
+as is a first appearance whose words are said only farther away; a later appearance without its
+words is listed as a recall. The report also lists speech that runs over 1.0 s without a legible
+name and thoughts that keep the previous picture over 1.0 s.
 Given the mark trace that frame-audit.mjs writes (MARKS=<file>), it also lists seats: a
 mark that stands in speech for more than 0.6 s before a name is legible at it. A segment
 whose aligned words do not spell its text raises `PictureError`. Over a stretch of the timeline,
@@ -44,6 +45,7 @@ from filmkit.film_picture import FAR_FROM_WORDS, LEAD
 from filmkit.picture.label_matches import (
     exact_matches,
     inflected_matches,
+    occurrences,
     spoken_index,
     stemmer,
     thought_words,
@@ -85,27 +87,52 @@ def trace_rows(lines: Iterable[str], width: int) -> Iterator[tuple[float, str, l
             yield float(parts[0]), parts[1], parts[2:]
 
 
-def pieces(text: str) -> set[str]:
-    """A label's " · " parts, each without its outer spaces; spacing is not part of a name."""
-    return {piece.strip() for piece in text.split("·") if piece.strip()}
+def pieces(text: str) -> list[tuple[str, int, int]]:
+    """A label's " · " pieces in order, each without its outer spaces, since spacing is not part of
+    a name, with the units of the label's where it starts and ends."""
+    found, at = [], 0
+    for piece in (raw.strip() for raw in text.split("·")):
+        width = len(units(piece))
+        if piece:
+            found.append((piece, at, at + width))
+        at += width
+    return found
+
+
+def showing(whole: str, painted: str) -> set[str]:
+    """The " · " pieces of a name that a text it paints shows: each that holds a unit of a place
+    where the text's units stand in the name's, or every piece where they stand nowhere in it, as
+    where the name is painted whole."""
+    needle = units(painted)
+    places = occurrences(units(whole), needle) if needle else []
+    spans = pieces(whole)
+    if not places:
+        return {piece for piece, _, _ in spans}
+    return {
+        piece
+        for piece, start, end in spans
+        if any(start < at + len(needle) and at < end for at in places)
+    }
 
 
 def legible_labels(
     trace_lines: Iterable[str],
 ) -> tuple[dict[tuple[str, str], list[float]], dict[tuple[str, str, str], list[float]]]:
     """The first legible time of each appearance of each label of each scene, whole and by its
-    " · " parts: of each run of its legible frames that begins after at least 1 s illegible; and
-    of each text a name paints that is not its whole, keyed by its scene, its name's whole and its
-    own text, where the trace names the text a label paints."""
+    " · " pieces, each piece in the frames of the texts that show it (`showing`): of each run of
+    its legible frames that begins after at least 1 s illegible; and of each text a name paints
+    that is not its whole, keyed by its scene, its name's whole and its own text, where the trace
+    names the text a label paints."""
     seen: dict[tuple[str, ...], set[float]] = {}
     for t, scene, fields in trace_rows(trace_lines, 5):
         contrast, text = float(fields[0]), fields[2].strip()
         if contrast < LEGIBLE_CONTRAST:
             continue
-        # A label is judged whole and by its " · " parts.
-        for piece in {text} | pieces(text):
-            seen.setdefault((scene, piece), set()).add(t)
         painted = fields[3].strip() if len(fields) > 3 else text
+        # A label is judged whole, from any text it paints, and by its " · " pieces, each from
+        # the texts that paint some of its units.
+        for piece in {text} | showing(text, painted):
+            seen.setdefault((scene, piece), set()).add(t)
         if painted != text:
             seen.setdefault((scene, text, painted), set()).add(t)
     appearances: dict[tuple[str, ...], list[float]] = {}
@@ -153,27 +180,37 @@ def latest(placed: list[tuple[float, Occurrence | None, str]], shown: float) -> 
     return before[-1][0] if before and before[-1][1] == "exact" else None
 
 
-def apart(whole: str, part: str) -> bool:
-    """Whether a text a name paints is judged apart from the name: one of two units or more that
-    does not begin the name and is not one of its " · " parts, which are judged as labels."""
+def holder(whole: str, part: str) -> str:
+    """The " · " piece of a name whose units hold a part's, the first where several do, or the
+    whole where none does; a name without " · " is its own one piece."""
     needle = units(part)
-    return len(needle) >= 2 and units(whole).find(needle) != 0 and part not in pieces(whole)
+    return next((piece for piece, _, _ in pieces(whole) if needle in units(piece)), whole)
+
+
+def apart(whole: str, piece: str, part: str) -> bool:
+    """Whether a text a name paints is judged apart from the name: one of two units or more that
+    does not begin the piece that holds it (`holder`) and is not one of the name's " · " pieces,
+    which are judged as labels."""
+    needle = units(part)
+    named = {name for name, _, _ in pieces(whole)}
+    return len(needle) >= 2 and not units(piece).startswith(needle) and part not in named
 
 
 def within(
-    index: SpokenIndex, name: Occurrence | None, whole: str, part: str, shown: float
+    index: SpokenIndex, name: Occurrence | None, piece: str, part: str, shown: float
 ) -> Occurrence | None:
-    """Where a part's words stand inside the exact occurrence its name took: from the unit where
-    its units first stand in its name's, counted from the unit the occurrence begins at. None where
-    the name took no exact occurrence, the part's units stand nowhere in its name's, or the words
-    start farther than 8 s from `shown`, where they name something else."""
-    needle = units(part)
-    at = units(whole).find(needle)
-    if name is None or at < 0:
+    """Where a part's words stand inside the exact occurrence that the piece of its name that
+    holds it took: of the places its units stand in the piece's, counted from the unit the
+    occurrence begins at, the one whose words start nearest `shown`. None where the piece took no
+    exact occurrence, the part's units stand nowhere in the piece's, or the words start farther
+    than 8 s from `shown`, where they name something else."""
+    if name is None:
         return None
     _, starts, ends, opens = index
-    h = name[3] + at
-    if abs(shown - starts[h]) > FAR_FROM_WORDS:
+    needle = units(part)
+    places = [name[3] + at for at in occurrences(units(piece), needle)]
+    h = min(places, key=lambda place: abs(shown - starts[place]), default=None)
+    if h is None or abs(shown - starts[h]) > FAR_FROM_WORDS:
         return None
     return starts[h], ends[h + len(needle) - 1], starts[opens[h]], h
 
@@ -251,9 +288,10 @@ def audit(
     is not judged, so that a later appearance of its label is judged as over the whole timeline.
 
     A line or part a name paints is judged apart from it where `apart` says so, at each of its
-    own appearances: against its words inside the exact occurrence that the latest appearance of
-    its name at or before it took (`within`), or, where that appearance took none, as a label is
-    matched. Its row names its name (`part_of`), and the report counts it as a label.
+    own appearances: against its words inside the exact occurrence that the latest appearance at
+    or before it of the piece of its name that holds it (`holder`) took (`within`), or, where that
+    appearance took none, as a label is matched. Its row names its name (`part_of`), and the
+    report counts it as a label.
     """
     segments = {segment["id"]: segment for segment in timeline["segments"]}
     index = {key: spoken_index(segment) for key, segment in segments.items()}
@@ -295,8 +333,7 @@ def audit(
     names, parts = legible_labels(trace_lines)
     placed: dict[tuple[str, str], list[tuple[float, Occurrence | None, str]]] = {}
     for (scene, label), appearances in names.items():
-        # A label grown part by part is judged by its parts, each at its own first
-        # legible frame.
+        # A name of " · " pieces is judged by its pieces, each at its own first legible frame.
         if scene not in index or len(units(label)) < 2 or "·" in label:
             continue
         exact, take = matcher(segments[scene], index[scene], label, edition)
@@ -306,12 +343,13 @@ def audit(
             row = {"scene": scene, "label": label, "legible": round(shown, 3)}
             judge(row, shown, number, took, exact)
     for (scene, whole, part), appearances in parts.items():
-        if scene not in index or not apart(whole, part):
+        piece = holder(whole, part)
+        if scene not in index or not apart(whole, piece, part):
             continue
         exact, take = matcher(segments[scene], index[scene], part, edition)
         for number, shown in enumerate(appearances):
-            name = latest(placed.get((scene, whole), []), shown)
-            inside = within(index[scene], name, whole, part, shown)
+            name = latest(placed.get((scene, piece), []), shown)
+            inside = within(index[scene], name, piece, part, shown)
             took = (inside, "exact", [inside]) if inside else take(shown)
             row = {"scene": scene, "label": part, "part_of": whole, "legible": round(shown, 3)}
             judge(row, shown, number, took, exact)
