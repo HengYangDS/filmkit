@@ -76,7 +76,7 @@ A segment's authored caption lines SHALL be its cues' lines whatever its languag
 
 ### Requirement: The caption record names the lines the times or a list decided
 
-An edition's caption record SHALL list each caption sentence whose timed lines differ from the lines its phrasing chooses from the text alone, with both; each cue that ends inside a list because no lines within the limits avoid it; and each pair of cues left touching because two frames would put the earlier above its rate or under 4/5 s, with that bound. The assembly and the refreshing of captions SHALL write the same lists, and none SHALL refuse a build.
+An edition's caption record SHALL list each caption sentence whose timed lines differ from the lines its phrasing chooses from the text alone, with both; every cue that ends at an enumeration mark inside a list, authored lines included; and each pair of cues left touching because two frames would put the earlier above its rate or under 4/5 s, with that bound. The assembly and the refreshing of captions SHALL write the same lists, and none SHALL refuse a build.
 
 #### Scenario: A sentence the rate broke again
 
