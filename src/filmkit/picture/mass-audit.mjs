@@ -16,10 +16,11 @@
  * caption. A frame of MASS.cells lit cells or more has a mass centre, the mean of their centres, and the frames are
  * joined per scene drawn by `massRuns` (rules/balance.mjs). Where the file that FILMKIT_LIT names declares a lit floor
  * (`readLit`), each sample within a thought's speech whose lit cells stay under the floor's share of the cells the band
- * holds joins its thought's run, and each run of the floor's seconds or more is kept (`thinRuns`, rules/runs.mjs); a
- * sample outside every thought, or of another thought, ends a run. The audit lets the event loop turn every YIELD_EVERY
- * frames: each frame's readback is native memory that Node frees only then, and a loop that never turned kept every one
- * of them, 8.29 MB a frame (34 GiB over the 4,356 frames of an English edition of 1,089 s; engine finding 11).
+ * holds joins its thought's run, and each run of the floor's seconds or more is kept (`litFloorRuns`, rules/runs.mjs);
+ * a sample outside every thought, or of another thought, ends a run. The audit lets the event loop turn every
+ * YIELD_EVERY frames: each frame's readback is native memory that Node frees only then, and a loop that never turned
+ * kept every one of them, 8.29 MB a frame (34 GiB over the 4,356 frames of an English edition of 1,089 s; engine
+ * finding 11).
  *
  * The report states the canvas, the step and `band`, the cells the band holds, of which a lit floor is a share; each
  * frame, with its time, the scene drawn (its ids joined by "+" where a frame draws several), its lit cells and its mass
@@ -127,7 +128,7 @@ export function readLit(path = process.env.FILMKIT_LIT) {
  * `frame(t, cells, band)` takes a sample's lit cells and the cells the band holds; `finish()` returns each run of
  * `lit.seconds` or more with its thought, start, end and fewest lit cells. A report's `frames` and `band` count again
  * through it at another floor by the same run rule. */
-export function thinRuns(lit, step) {
+export function litFloorRuns(lit, step) {
   const runs = [],
     sampled = sampledRuns(step),
     spans = Object.entries(lit?.thoughts ?? {});
@@ -172,7 +173,7 @@ export async function measureMass(stage, textRenderer, floor = readLit()) {
   const weighed = weighOnly(canvas.getContext("2d", { alpha: false }), window);
   const [cx, cy] = CONTENT_CENTRE,
     runs = massRuns(MASS.step),
-    thin = thinRuns(floor, MASS.step),
+    thin = litFloorRuns(floor, MASS.step),
     frames = [],
     scenes = {};
   let outside = 0,

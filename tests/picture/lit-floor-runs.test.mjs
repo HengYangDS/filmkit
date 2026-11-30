@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { thinRuns } from "../../src/filmkit/picture/mass-audit.mjs";
+import { litFloorRuns } from "../../src/filmkit/picture/mass-audit.mjs";
 
 // The mass audit's step, and the cells of the content band of a frame 1,920 px wide, as its report states them.
 const STEP = 0.25,
@@ -15,7 +15,7 @@ const frames = (cells) =>
   Array.from({ length: 24 }, (_, k) => ({ t: k * STEP, cells: cells(k * STEP) }));
 /* The runs of `samples` under `least` of the band held for 2 s, thought 28.5 spoken from 0.5 s to 5.5 s. */
 function runs(samples, least) {
-  const thin = thinRuns({ least, seconds: 2, thoughts: { 28.5: [0.5, 5.5] } }, STEP);
+  const thin = litFloorRuns({ least, seconds: 2, thoughts: { 28.5: [0.5, 5.5] } }, STEP);
   for (const { t, cells } of samples) thin.frame(t, cells, BAND);
   return thin.finish();
 }
