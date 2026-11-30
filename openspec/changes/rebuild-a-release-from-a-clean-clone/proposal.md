@@ -33,7 +33,7 @@ None.
 - **Films:** none changes. A film that pins 0.40.0 or later rebuilds a release by the guide; the ETHOS film's 2.1.0 is the first, in its workflow follow-up [S1]. Releases whose tags pin an earlier engine, every released film's today, are rebuilt as 2.0.1 was.
 - **The kit:** its `proof.sh` is the procedure the guide replaces for films on 0.40.0 or later; it retires with the kit [S3; S8].
 - **Time:** the new checks read Git, the run records and the build's files' birth times in seconds before anything is hashed; the rebuild itself is the film's build and comparison. 2.0.1's took 78 minutes of admitted work in six host tickets [S6].
-- **Release:** 0.40.0, a minor release, as the engine's maintainer decided, since `bind-a-reference-recording`, which ships in it, marks itself **Breaking:** and every Breaking entry of the engine's Changelog stands in a minor release, 0.39.0 the latest [S2]; it is the last of 0.40.0's four Changes (design decision 7), and the Changelog lists the options under Added.
+- **Release:** 0.40.0, a minor release, as the engine's maintainer decided, since `bind-a-reference-recording`, which ships in it, marks itself **Breaking:** and every Breaking entry of the engine's Changelog stands in a minor release, 0.39.0 the latest [S2]. Of 0.40.0's six Changes it comes after `bind-a-reference-recording`, beside `check-each-normalizations-source` and `check-the-readings-at-check` (design decision 7), and the Changelog lists the options under Added.
 
 Owner: the engine's maintainer.
 
