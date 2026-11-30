@@ -35,6 +35,7 @@ import filmkit.narration.flow as narration_flow
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
 import filmkit.sources as sources
+from filmkit.declared import named_fields
 from filmkit.film import FILM, Declared
 from filmkit.narration.pronunciation import PronunciationError, pronunciation
 from filmkit.production import CODES, Edition
@@ -130,11 +131,7 @@ def edition_readings(code: str) -> Readings:
     try:
         return Readings.model_validate_json(raw)
     except ValidationError as error:
-        problems = "; ".join(
-            f"{'.'.join(str(step) for step in item['loc']) or 'the file'}: {item['msg']}"
-            for item in error.errors()
-        )
-        raise ReviewError(f"{path} is not an edition's readings: {problems}") from None
+        raise ReviewError(f"{path} is not an edition's readings: {named_fields(error)}") from None
 
 
 def occurrences(term: str, text: str, code: str) -> Iterator[tuple[int, int]]:

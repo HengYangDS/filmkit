@@ -160,7 +160,7 @@ class Place(NamedTuple):
     field: str | None = None
 
 
-def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place | str]:
+def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place]:
     """Each place the loader reads for withdrawn keys, in the order it names them: the
     declaration and its review, picture and wrapping tables, and for each edition its table, its
     script with the script's voice performance and segments, its cast as the loader reads one
@@ -202,40 +202,31 @@ def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place | s
         yield from _rules(named, part)
 
 
-def _rules(where: str, part: object) -> Iterator[Place | str]:
-    """Each normalization rule of a part as the place of its kind: the one-entry table of that
-    kind, which a withdrawn value's row asks as a key's row asks a table; and a line for each
-    normalization, rule or kind that no row can ask, named where it stands with what to write."""
-    if not isinstance(part, dict) or "normalization" not in part:
-        return
-    rules, form = part["normalization"], "an object with display, spoken and kind"
-    if not isinstance(rules, list):
-        yield f"{where} normalization is no list; state its rules as a list, each {form}"
-        return
-    for index, rule in enumerate(rules):
-        place = f"{where} normalization.{index}"
-        if not isinstance(rule, dict):
-            yield f"{place} is no object; state the rule as {form}"
-        elif not isinstance(rule.get("kind"), str):
-            yield f"{place} states no kind; state the rule's kind as a string"
-        else:
+def _rules(where: str, part: object) -> Iterator[Place]:
+    """Each normalization rule of a part whose kind is a string, as the place of its kind: the
+    one-entry table of that kind, which a withdrawn value's row asks as a key's row asks a table.
+    A normalization, a rule or a kind of another form is the pronunciation's form's to name
+    wherever the part is read (`filmkit.narration.pronunciation.Pronunciation`)."""
+    rules = part.get("normalization") if isinstance(part, dict) else None
+    for index, rule in enumerate(rules if isinstance(rules, list) else ()):
+        if isinstance(rule, dict) and isinstance(rule.get("kind"), str):
             table, path = {rule["kind"]: rule}, ("normalization", index)
+            place = f"{where} normalization.{index}"
             yield Place(where, place, "normalization-kind", table, path, "kind")
 
 
 def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> list[str]:
     """Each key or value of the one table of withdrawn keys (`filmkit.withdrawn`) that a place of
-    the film declares (`_places`), and each normalization its row cannot ask, each in one line
-    with what to do instead.
+    the film declares (`_places`), each in one line with what to do instead.
     With `withdraw`, the declaration's and its tables' withdrawn keys are then set aside, and a
     renamed key's value read under its new name where that is not declared too, so that they hide
     none of its other fields' problems."""
     read = list(_places(declared, lambda path: _json(root / path)))
     found = []
     for place in read:
-        found += [place] if isinstance(place, str) else _held(place.where, place.table, place.kind)
+        found += _held(place.where, place.table, place.kind)
     for place in read if withdraw else ():
-        if isinstance(place, str) or place.source != DECLARATION:
+        if place.source != DECLARATION:
             continue
         for row in withdrawn.rows(place.kind) if isinstance(place.table, dict) else ():
             if not row.held(place.table):
@@ -275,7 +266,7 @@ def successors(root: Path, *, dry_run: bool = False) -> dict:
     for row in (row for row in withdrawn.WITHDRAWN if row.renamed is not None):
         declared = value(DECLARATION)
         for place in list(_places(declared, value)) if isinstance(declared, dict) else ():
-            if isinstance(place, str) or place.kind != row.kind or not row.held(place.table):
+            if place.kind != row.kind or not row.held(place.table):
                 continue
             table = _at(values[place.source], place.path)
             if place.field is None and row.renamed in table:
@@ -329,7 +320,7 @@ def under_successors(source: str, part: object) -> object:
     value = copy.deepcopy(part)
     for row in (row for row in withdrawn.WITHDRAWN if row.renamed is not None):
         for place in [Place(source, source, "part", value), *_rules(source, value)]:
-            if isinstance(place, Place) and place.kind == row.kind and row.held(place.table):
+            if place.kind == row.kind and row.held(place.table):
                 _succeed(value, place, row)
     return value
 

@@ -70,7 +70,7 @@ def planned_film(root, put) -> tuple:
     chinese = [{"term": "调度", "kind": "contextual-mandarin-word", "target_reading": "diàodù"}]
     parts = {"zh": {"targets": chinese}, "en": {"sources": [{"id": "cmudict"}], "targets": english}}
     for code, part in parts.items():
-        put(root / Edition(code).places.pronunciation, part)
+        put(root / Edition(code).places.pronunciation, {"normalization": [], **part})
     scripts = {
         "zh": ["先看调度。", "再改调度表，重新跑。"],
         "en": ["We use data. ", "Data takes the lead."],

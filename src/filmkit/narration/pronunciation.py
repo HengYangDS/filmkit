@@ -1,7 +1,8 @@
 """Spoken text, pronunciation targets, narration language and the thoughts each segment speaks.
 
 Each edition's pronunciation, `content/<code>/pronunciation.json` (`filmkit.places.places`), owns
-how its display text is spoken: its normalization rules derive every spoken text. Before any
+how its display text is spoken: its normalization rules derive every spoken text. It holds the
+form its readers read (`Pronunciation`) wherever it is read. Before any
 speech provider loads, its lexical stress targets must agree with their ARPAbet phones, in a
 language that holds its stress to CMUdict, and every source its targets and its normalization
 rules cite must stand in it or among the sources every edition shares, in the declaration's
@@ -13,12 +14,23 @@ from __future__ import annotations
 
 import json
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, Literal
+
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    StringConstraints,
+    ValidationError,
+    ValidationInfo,
+    model_validator,
+)
 
 import filmkit.declared_sources as declared_sources
 import filmkit.languages as languages
 import filmkit.narration.cmudict as cmudict
 import filmkit.repository as repository
+from filmkit.declared import named_fields
 from filmkit.narration.thought_groups import authored_groups
 
 if TYPE_CHECKING:
@@ -34,8 +46,82 @@ SPOKEN_SEGMENT = ("id", "text", "spoken_text", "utterance_groups")
 
 
 class PronunciationError(ValueError):
-    """An edition's pronunciation is missing, contradicts its own stress, or one of its targets or
-    normalization rules cites a source that no list holds."""
+    """An edition's pronunciation is missing, is not of the form its readers read, contradicts its
+    own stress, or one of its targets or normalization rules cites a source that no list holds."""
+
+
+# A text of one or more characters.
+Text = Annotated[str, StringConstraints(min_length=1)]
+
+
+def _citation(value: object) -> object:
+    """A target's or a normalization rule's citation: none, a source's id, or a list of them."""
+    if value is None or isinstance(value, str) and value:
+        return value
+    if isinstance(value, list) and all(isinstance(item, str) and item for item in value):
+        return value
+    msg = "a citation names a source's id or a list of them"
+    raise ValueError(msg)
+
+
+class _Form(BaseModel):
+    """An entry of an edition's pronunciation as its readers read it, its other fields kept as they
+    stand (design decision 2 of name-each-pronunciation-fault-once)."""
+
+    model_config = ConfigDict(extra="allow")
+
+
+class Source(_Form):
+    """A source a pronunciation lists, cited by its id."""
+
+    id: Text
+
+
+class Target(_Form):
+    """A pronunciation target: its term and kind, its reading in a language read by its pinyin
+    (`filmkit.languages`), and the source it cites."""
+
+    term: Text
+    kind: str
+    target_reading: str | None = None
+    source: Annotated[object, BeforeValidator(_citation)] = None
+
+    @model_validator(mode="after")
+    def read_by_pinyin(self, info: ValidationInfo) -> Target:
+        """Refuse a target without its reading in a language read by its pinyin."""
+        if (info.context or {}).get("pinyin") and self.target_reading is None:
+            msg = "a target of a language read by its pinyin states its target_reading"
+            raise ValueError(msg)
+        return self
+
+
+class Rule(_Form):
+    """A normalization rule: a homophone, which respells two or more characters one for one, or a
+    name, which respells a whole word; and the source it cites."""
+
+    display: Text
+    spoken: Text
+    kind: Literal["homophone", "name"]
+    source: Annotated[object, BeforeValidator(_citation)] = None
+
+    @model_validator(mode="after")
+    def one_for_one(self) -> Rule:
+        """Refuse a homophone that does not respell two or more characters one for one."""
+        if self.kind == "homophone" and not 2 <= len(self.display) == len(self.spoken):
+            msg = "a homophone respells two or more characters one for one"
+            raise ValueError(msg)
+        return self
+
+
+class Pronunciation(_Form):
+    """An edition's pronunciation as its readers read it: its normalization rules, which every
+    spoken text reads, and the sources, targets and embedded names that it states, none where it
+    states none."""
+
+    normalization: list[Rule]
+    sources: list[Source] = []
+    targets: list[Target] = []
+    embedded_names: list[Text] = []
 
 
 def pronunciation(code: str) -> tuple[dict, str]:
@@ -44,9 +130,10 @@ def pronunciation(code: str) -> tuple[dict, str]:
     (`filmkit.declared_sources.under_successors`).
 
     Raises:
-        PronunciationError: the file does not exist, a stress target contradicts itself, or a target
-            or a normalization rule cites a source that neither the file nor the declaration
-            lists.
+        PronunciationError: the file does not exist, is not of the form its readers read
+            (`Pronunciation`), named in one line with every field of another form, a stress target
+            contradicts itself, or a target or a normalization rule cites a source that neither
+            the file nor the declaration lists.
     """
     # The film is read here, when a pronunciation is, and not as the module loads: a command
     # that stands in for the narration imports it with no film below its root.
@@ -60,6 +147,12 @@ def pronunciation(code: str) -> tuple[dict, str]:
         msg = f"{code}: {path} does not exist; write the edition's pronunciation there"
         raise PronunciationError(msg) from None
     part = declared_sources.under_successors(path, json.loads(raw))
+    pinyin = languages.checks(code, languages.PINYIN_READINGS)
+    try:
+        Pronunciation.model_validate(part, context={"pinyin": pinyin})
+    except ValidationError as error:
+        msg = f"{path} is not an edition's pronunciation: {named_fields(error)}"
+        raise PronunciationError(msg) from None
     shared = FILM.pronunciation.sources
     validate_part(code, part, path, {source.id for source in shared})
     return part, repository.content_sha(raw)
@@ -222,23 +315,15 @@ def pronunciation_text(section: dict, contract: dict) -> str:
 
 
 def _normalized(text: str, rule: dict) -> str:
-    """Apply one normalization rule: a 1:1 homophone, or a name respelled as a whole word in any
-    letter case, a digit beside it, as a version, no part of it."""
+    """Apply one normalization rule of the pronunciation's form (`Rule`): a homophone, one for one,
+    or a name respelled as a whole word in any letter case, a digit beside it, as a version, no
+    part of it."""
     display, spoken = rule["display"], rule["spoken"]
-    if not display or not spoken:
-        msg = "Pronunciation normalization requires complete words"
-        raise ValueError(msg)
     if rule["kind"] == "homophone":
-        if len(display) < 2 or len(display) != len(spoken):
-            msg = "Homophone normalization must be word-scoped and 1:1"
-            raise ValueError(msg)
         return text.replace(display, spoken)
-    if rule["kind"] == "name":
-        scripts = languages.scripts_in(display)
-        whole = languages.whole(display, *scripts, flags=re.IGNORECASE, digits=False)
-        return whole.sub(lambda _match: spoken, text)
-    msg = "Unknown pronunciation normalization kind"
-    raise ValueError(msg)
+    scripts = languages.scripts_in(display)
+    whole = languages.whole(display, *scripts, flags=re.IGNORECASE, digits=False)
+    return whole.sub(lambda _match: spoken, text)
 
 
 def validate_language_reference(narration: dict, cast: dict, code: str) -> str:

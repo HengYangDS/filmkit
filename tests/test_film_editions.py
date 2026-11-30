@@ -320,22 +320,16 @@ def test_a_part_s_former_key_and_name_rule_are_refused_at_load_beside_other_prob
     assert "\nslug\n" in other
 
 
-def test_a_normalization_its_row_cannot_ask_is_named_beside_the_former_kind(declared):
+def test_the_loader_names_a_rule_s_former_kind_and_leaves_the_rule_s_form_to_the_pronunciation(
+    declared,
+):
     path, where = declared / "content/en/pronunciation.json", "content/en/pronunciation.json"
     former = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "english-name"}
     declare(path, normalization=["OpenSpec", {"display": "Zo", "spoken": "Zoh"}, former])
     renamed = f"{instead('normalization-kind', 'english-name')}; {withdrawn.SUCCESSORS}"
-    assert film.problems(declared) == [
-        f"{where} normalization.0 is no object; state the rule as an object with display, "
-        "spoken and kind",
-        f"{where} normalization.1 states no kind; state the rule's kind as a string",
-        f"{where} normalization.2 declares english-name; {renamed}",
-    ]
+    assert film.problems(declared) == [f"{where} normalization.2 declares english-name; {renamed}"]
     declare(path, normalization={"kind": "english-name"})
-    assert film.problems(declared) == [
-        f"{where} normalization is no list; state its rules as a list, each an object with "
-        "display, spoken and kind"
-    ]
+    assert film.problems(declared) == []
 
 
 def test_the_review_tables_readings_are_refused_beside_other_problems(declared):
