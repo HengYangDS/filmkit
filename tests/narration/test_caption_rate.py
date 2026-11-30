@@ -307,15 +307,19 @@ def joined(start: float) -> list[dict]:
 
 
 def joined_take(
-    seconds: float, louder_db: float = 0.0, noise: tuple[int, int] = (200, 200), **performance
+    seconds: float,
+    louder_db: float = 0.0,
+    noise: tuple[int, int] = (200, 200),
+    lines: tuple[str, ...] = (FIRST, KEPT, NAMED),
+    **performance,
 ) -> tuple[caption_rate.Plan, dict]:
-    """Segment 26's script, FIRST and then KEPT and NAMED, under `performance`, and its take of
-    `seconds`: a tone from 0.1 s, `louder_db` louder up to 2.0 s, with 0.45 s of noise at the join
-    from 2.0 s, at a peak of `noise[0]` up to 2.17 s and `noise[1]` after, 0.10 s of it silent
-    from 2.30 s."""
+    """Segment 26's script, FIRST and then KEPT and NAMED, its authored `lines` or none, under
+    `performance`, and its take of `seconds`: a tone from 0.1 s, `louder_db` louder up to 2.0 s,
+    with 0.45 s of noise at the join from 2.0 s, at a peak of `noise[0]` up to 2.17 s and
+    `noise[1]` after, 0.10 s of it silent from 2.30 s."""
     script(
         text=FIRST + KEPT + NAMED,
-        lines=[FIRST, KEPT, NAMED],
+        lines=list(lines),
         groups=[FIRST[:-1], " " + KEPT + NAMED],
         **performance,
     )
@@ -365,3 +369,23 @@ def test_a_join_is_read_on_the_thoughts_as_the_assembly_levels_them(judged):
     inside = caption_rate.refused(plan, [record], {"26": {"items": joined(2.34)}})
     (cue,) = inside["26.2"]["fast"]
     assert (cue["start"], cue["end"], cue["characters_per_second"]) == (2.34, 3.62, 25.8)
+
+
+def test_the_gate_times_a_segment_that_authors_no_lines_on_the_lines_its_timing_chooses(judged):
+    # The sample's English segments author no lines, and the gate lays each out with its words,
+    # its voice's start and end and no end on a timeline. The phrasing breaks the second thought
+    # after "kept"; a break after "place" would leave its first line too fast as well, so the
+    # timing keeps the phrasing's lines. Its first word inside the join's quiet keeps its start
+    # while the words after it move 0.10 s earlier, so the first line's 24 characters show from
+    # 2.34 s to 3.12 s, touching the next: the gate refuses the thought and passes the first.
+    plan, record = joined_take(6.0, lines=())
+    aligned = {"26": {"items": joined(2.34)}}
+    spoken = read_spoken(Edition("en").script)
+    assert narration_judgment.gate_refused("en", spoken, [record], aligned) == {"26.2": ["rate"]}
+    measure = caption_rate.refused(plan, [record], aligned)["26.2"]
+    assert [cue["text"] for cue in measure["cues"]] == [
+        "Then every value is kept",
+        "in place and every change that follows is named in the record.",
+    ]
+    (cue,) = measure["fast"]
+    assert (cue["start"], cue["end"], cue["characters_per_second"]) == (2.34, 3.12, 30.8)

@@ -81,6 +81,12 @@ def by_thought(segment: dict, cues: list[dict]) -> dict[str, list[dict]]:
     return found
 
 
+def laid(segment: dict) -> dict:
+    """A segment as the gate lays it out for `thought_holds`: its words, its voice's start and
+    end, and no end on a timeline, which only the edition gives it."""
+    return {key: value for key, value in segment.items() if key != "end"}
+
+
 def alone(segment: dict, following: str) -> dict[str, list[dict]]:
     """Each thought's cues as the line times them: on the thought alone, its words as the fixture
     laid them out, its last cue held by the least quiet the edition's timing measures after it,
@@ -91,7 +97,7 @@ def alone(segment: dict, following: str) -> dict[str, list[dict]]:
     ]
     groups, found = segment["utterance_groups"], {}
     holds = captions_timing.thought_holds(
-        segment, policy=POLICY, following=following, timing=TIMING, code="en"
+        laid(segment), policy=POLICY, following=following, timing=TIMING, code="en"
     )
     for index, span in enumerate(thought_spans(segment["text"], items, groups), 1):
         words = segment["words"][span.first : span.last + 1]
@@ -354,7 +360,7 @@ def test_a_thought_that_authors_no_lines_shows_the_lines_its_edition_chooses():
     # the thought alone both break the sentence again before "is the head".
     segment = unauthored([HEAD, NEXT], [*HEAD_WORDS, *NEXT_WORDS], 7.2)
     holds = captions_timing.thought_holds(
-        segment, policy=POLICY, following="paragraph", timing=TIMING, code="en"
+        laid(segment), policy=POLICY, following="paragraph", timing=TIMING, code="en"
     )
     assert holds[0] == pytest.approx(0.13)
     rebroken = [
@@ -393,7 +399,7 @@ def test_a_thoughts_last_cue_is_held_by_the_next_thoughts_first_line_as_the_timi
     segment = unauthored(groups, [*first, *SECOND_WORDS, *last], 6.8)
     assert not captions_timing.leads_after(segment, 1, "en")
     holds = captions_timing.thought_holds(
-        segment, policy=POLICY, following="paragraph", timing=TIMING, code="en"
+        laid(segment), policy=POLICY, following="paragraph", timing=TIMING, code="en"
     )
     assert holds[:2] == [pytest.approx(0.13), pytest.approx(0.13)]
     edition = edition_of([segment])
