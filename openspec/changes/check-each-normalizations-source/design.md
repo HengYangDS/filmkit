@@ -56,7 +56,7 @@ The drafter took these decisions on 30 November 2026 for the engine's maintainer
 
 ### 5. No film's output bytes change, and how the Change shows it
 
-- **Chosen:** the check only refuses: every rule derives the same spoken text and every take's request is the same, and a film whose pronunciations read compares its terms as before. The sample holds no rule (`examples/sample-film/content/<code>/pronunciation.json`), so its verdict and occurrence plans keep their bytes; task 1.3 hashes them at the base and task 4.1 at the head, and task 4.2 shows that nothing below `examples/` changed.
+- **Chosen:** the check only refuses: every rule derives the same spoken text and every take's request is the same, and a film whose pronunciations read compares its terms as before. The sample holds no rule (`examples/sample-film/content/<code>/pronunciation.json`), so its verdict and occurrence plans keep their bytes; task 1.3 hashes them at the base and task 5.1 at the head, and task 5.2 shows that nothing below `examples/` changed.
 - **Reason:** the engine contract keeps every film's output bytes unless a release says otherwise (`AGENTS.md`, "Engine Contract").
 - **Scope:** every film.
 
@@ -89,10 +89,10 @@ None.
 
 ## Sources
 
-- **[S1]** The engine's queue of 28 November 2026, section "The queue", row 6i, and section "Added on 29 November 2026, evening", copied at opening to `build/evidence/check-each-normalizations-source/sources/` (task 1.2).
+- **[S1]** The engine's queue of 28 November 2026, section "The queue", row 6i, and section "Added on 29 November 2026, evening", in its copy `build/evidence/check-each-normalizations-source/sources/triage-engine-drafts-2026-11-28.md`, made whole by task 1.2 and listed in that folder's `SHA256SUMS`.
 - **[S2]** The engine at `b0e9eb9` (tag `v0.39.0`), read through Git on 30 November 2026, with its main specs and its `CHANGELOG.md`.
 - **[S3]** The ETHOS film's repository, `ethos-film`, read through Git on 30 November 2026: `content/voice-performance.json` at `800e7b1`; `a1a7a14` (3 November 2026), which added the three homophones, and `cde4f46` (9 November 2026), which removed the third; `content/zh/pronunciation.json` at `d82ee49` and at `8c033b5`, and the message of `8c033b5`; at `52a50a0`, `content/film.toml` and tasks 6.5, 7.1 and 7.2 of `openspec/changes/ethos-film-december-edition/tasks.md`.
 - **[S4]** The Change `bind-a-reference-recording`, in `openspec/changes/` of the 0.40.0 lane: design decision 6 and task 3.1, the move of the check's copy of the sample.
 - **[S5]** Item D-72 of the engine maintainer's record of the owner's words, `build/evidence/owner-words.md`; the films' forms as `openspec/changes/archive/2026-11-29-check-the-source-at-its-pin/tasks.md` task 7.4 records them.
-- **[S6]** This Change's measure, copied at opening to `build/evidence/check-each-normalizations-source/measure/` (task 1.2), each script with its output, run on 30 November 2026: `room.py`, the effective lines by ETHOS `0.2.0-beta.12`'s interpreter on a clone at `b0e9eb9`; `probe_sources.py`, each film's rules and their sources, through Git on the ETHOS film at `65a7519`, `800e7b1`, `d82ee49` and `8c033b5`, the full DDWG film at `697f793`, the essentials film at `52483aa` and the sample at `b0e9eb9`, and as files on the fused film's two preview copies; and `probe_terms_escape.py`, the question's call on a copy of the sample at `b0e9eb9` through the engine's own environment.
+- **[S6]** This Change's measure, in its copy `build/evidence/check-each-normalizations-source/measure/`, made whole by task 1.2 and listed in that folder's `SHA256SUMS`, each script with its output, run on 30 November 2026: `room.py`, the effective lines by ETHOS `0.2.0-beta.12`'s interpreter on a clone at `b0e9eb9`; `probe_sources.py`, each film's rules and their sources, through Git on the ETHOS film at `65a7519`, `800e7b1`, `d82ee49` and `8c033b5`, the full DDWG film at `697f793`, the essentials film at `52483aa` and the sample at `b0e9eb9`, and as files on the fused film's two preview copies; and `probe_terms_escape.py`, the question's call on a copy of the sample at `b0e9eb9` through the engine's own environment.
 - **[S7]** The Change `one-proof-per-head`, in `openspec/changes/` of the 0.40.0 lane or its archive: design decision 6, each Change's landing check, and decision 8, its place in 0.40.0.
