@@ -30,7 +30,7 @@ Each edition's files stand where its language's code and the film's file prefix 
 
 ## The sources the engine writes
 
-The engine writes four of a film's sources whole: each edition's script, cast and readings, which `filmkit edit` writes, and the binding of an audition's or a convergence's choices writes the cast too; and the release record, which `filmkit release` writes. It writes each as the JSON object it holds, indented by two spaces, with characters outside ASCII as themselves and a final newline. `filmkit check` holds each one that stands to that form under its question `written`, and names a file in another form with its first line that differs and the command that writes it back, run in the film's folder: `python -m json.tool --indent 2 --no-ensure-ascii <path> <path>`.
+The engine writes four of a film's sources whole: each edition's script, cast and readings, which `filmkit edit` writes, and the binding of an audition's or a convergence's choices writes the cast too; and the release record, which `filmkit release` writes. It writes each as the JSON object it holds, indented by two spaces, with characters outside ASCII as themselves and a final newline. `filmkit check` holds each one that stands to that form under its question `written`, and names a file in another form with its first line that differs and the command that writes it back, run in the film's folder with the film's own Python: `uv run python -m json.tool --indent 2 --no-ensure-ascii <path> <path>`. An edition's script, cast or readings that does not parse, or holds no JSON object, is named once, under `declaration`.
 
 A film that ETHOS governs keeps these files from ETHOS's formatter, which would lay them out otherwise, by declaring them as a byte-bound carrier in its `.config/checks/format-selection/policy.toml`:
 
@@ -51,7 +51,7 @@ validation_command = "ethos prove --full --execute --json"
 mutation_policy = "forbidden"
 ```
 
-Each path stands below the repository's root, so a film in a folder of its repository writes that folder before each. `validation_owner` names the film's gate that runs `filmkit check`, `film-sources` in the films the engine knows. A file that another carrier of the film already selects is left out of `paths`, since ETHOS refuses two carriers that select one path; the check holds its form all the same. The engine's own sample declares this increment with its paths below `examples/sample-film/` and its gate `sample-sources` as the validation owner.
+Each path stands below the repository's root, so a film in a folder of its repository writes that folder before each. `validation_owner` names the gate of the film's proof that runs `filmkit check --read-only`, as the ETHOS film's `film-sources` or the sample's `sample-sources`; a film whose proof has no such gate adds one and names it there. A file that another carrier of the film already selects is left out of `paths`, since ETHOS refuses two carriers that select one path; the check holds its form all the same. The engine's own sample declares this increment with its paths below `examples/sample-film/` and its gate `sample-sources` as the validation owner.
 
 ## The languages
 

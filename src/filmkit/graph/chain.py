@@ -449,7 +449,10 @@ SHARED = {
 # the release record, whose form it holds and which `filmkit release` writes after the check it
 # runs, so that as an input it would leave the check stale after every release (design decision 3
 # of declare-the-sources-the-engine-writes). The check of each run's opens allows them and reports
-# each as an exemption.
+# each as an exemption. The check's read of each cast whole, whose form it holds too, needs no
+# entry: the node binds the part of the cast the loader reads (`bindings.checked`), which covers
+# its path, and a change outside that part leaves the check fresh, as the convergence and the
+# audition need, since they write the cast after the check.
 # A render holds the picture gate's record to what the gate binds and the render does not read
 # itself (`rendering.require_passing_gates`): the declaration, which the gate binds whole, and the
 # uncaptioned stage's record, on which the mass audit measured. The render binds the gate's record
