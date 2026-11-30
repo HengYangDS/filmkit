@@ -7,6 +7,11 @@ run_on). It binds while the thought's text and spoken text have those SHA-256: a
 it to the text and the speech it narrated, synthesis refuses it for any other text or speech, and
 a script edit moves it with its exact text to the thought's new index or releases it. An entry
 bound before filmkit 0.6.0 records no spoken text and binds by its text alone.
+
+A run-on retake also holds only while its run-on is the spoken text that follows its thought in
+the edition, by the one rule of what follows a thought (`run_on.following_spoken_text`): a
+binding refuses a proposal whose run-on is not, and an edit and a convergence release each such
+retake (`stale_run_ons`), so that narration makes the thought's take anew.
 """
 
 from __future__ import annotations

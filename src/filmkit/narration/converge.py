@@ -27,13 +27,19 @@ The command needs no targets file, no phrase and no seed from a person:
    no pause policy. An edition lasts as long as its narration, so the count states its runtime
    and never misses one.
 
+Before its first narration, the command releases each run-on retake of the cast whose run-on is
+not the spoken text that follows its thought in the current script through the current
+pronunciation (`filmkit.narration.retakes.stale_run_ons`), as after a change of the
+pronunciation alone, so that the narration makes those thoughts' takes anew.
+
 A thought whose take reads under its clarity line, with no hearing of that take that settles it,
 is for the owner's ear (`judgment.for_the_ear`): it is refused by no line, so it gets no candidate,
 and it is not settled; the convergence names it with its take's path, audio SHA-256, clarity and
 line, records it apart (`for_the_ear`) and exits 1 while it waits.
 
 The record, convergence.json beside the receipt, binds the receipt, the script and the cast it
-was made from and states the rounds and takes asked for. It holds for each thought that was
+was made from, states the rounds and takes asked for and names each run-on retake the run
+released before it first narrated (`retakes_released`). It holds for each thought that was
 ever refused the take it had, every candidate with its request, its measures and the lines it
 failed, each choice, and the take it has now. A thought that is still refused after its
 candidates is named there as not narratable as written: no line is lowered for it, and the

@@ -28,7 +28,13 @@ Marks that an edit places stand immediately before their first unit and after th
 Each segment whose thoughts changed has its text rebuilt from its plain thoughts and its spoken
 text derived through the edition's pronunciation, and each bound retake follows its
 exact text to its new index; a retake whose text no longer occurs exactly once is released. An
-edit of marks alone is written and keeps the text, the speech and every retake. Where an edit
+edit of marks alone is written and keeps the text, the speech and every retake. After the edits,
+each run-on retake of the edition, in whichever segment it stands, is released too where its
+run-on is not the spoken text that follows its thought in the edited script through the
+edition's pronunciation, or where nothing follows its thought
+(`filmkit.narration.retakes.stale_run_ons`); it is named among its segment's released retakes
+by its index before the edits, and a segment whose thoughts no edit changed gets an entry for
+it. Where an edit
 changes a segment's text, one map of its former text to its new (`filmkit.narration.text_map`)
 carries its authored caption lines, each break with the words around it, which must then pass
 the caption rules (`filmkit.captions.phrasing`), and its readings keyed by offset, each moved
