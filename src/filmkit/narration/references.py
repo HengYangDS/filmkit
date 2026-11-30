@@ -2,23 +2,23 @@
 chain from the film's identity recording to that recording (design decisions 1, 2 and 9 of
 bind-a-reference-recording): the rule that the check's question `references` asks of every edition.
 
-A reference recording holds the SHA-256 that its owner states, its cast's `reference_sha256`:
-the one comparison of a recording with that digest (`recording_against_digest`), which narration,
+A reference recording holds the SHA-256 that its owner states, its cast's `reference_sha256`: the
+one comparison of a recording with that digest (`recording_against_digest`), which narration,
 selection and the edit ask too. The film holds the identity recording as the loader reads it
 (`filmkit.declared_sources.holds_identity`): at its place (`filmkit.places.IDENTITY`), or only
-where a cast's derivation cites it, which is refused here, naming that place and each derivation
-that cites a recording outside the editions' references, with what it cites. Where the film
-holds it at its place, the cast's `derivation` states it under `identity_root`, with its `path`
-and `sha256`, and its `steps`, a list in order from it to the reference: each step states
-its request, `mode`, `text` and `seed` with any other settings, or `recorded`, where the recording
-it made was approved. A step may state `made_sha256`, the SHA-256 of the recording it
+where a cast's derivation cites it, which the check and the binding refuse alike, naming that place
+and each derivation that cites a recording outside the editions' references, with what it cites.
+Where the film holds it at its place, the cast's `derivation` states it under `identity_root`, with
+its `path` and `sha256`, and its `steps`, a list in order from it to the reference: each step
+states its request, `mode`, `text` and `seed` with any other settings, or `recorded`, where the
+recording it made was approved. A step may state `made_sha256`, the SHA-256 of the recording it
 made, and the last step states it, the cast's `reference_sha256`; where the last step states its
 request, its `text` is the cast's `reference_text`; and the last step states the cast's
 `reference_treatment`, or neither states one. Every other key of the derivation is history for a
 person, of which no rule here reads anything but the recordings it cites, which the loader's
 reading of the identity recording counts (`filmkit.declared_sources.cited_outside`); a digest
-written in its prose is read by none. Each refusal names the cast, the step and what it lacks.
-A cast or a recording that is missing or cannot be read is the declaration's to name
+written in its prose is read by none. Each refusal names the cast, the step and what it lacks. A
+cast or a recording that is missing or cannot be read is the declaration's to name
 (`filmkit.declared_sources`), and nothing of it is found here.
 
 An edits file's kind `reference` binds an edition's recording from the record of its voice, one
@@ -26,8 +26,8 @@ An edits file's kind `reference` binds an edition's recording from the record of
 `reference_sha256`, `reference_text`, `derivation` and, where the voice has one,
 `reference_treatment`, as another film's cast does, and the recording of that SHA-256, each path
 read from the film's root, below it or outside it. The record's derivation cites no recording but
-the identity recording and the editions' references, and the identity recording only where it
-stands at its place; where the film holds it, the record passes the chain; a refusal is one line.
+the identity recording and the editions' references, and the identity recording only where the
+film holds one; where it stands at its place, the record passes the chain; a refusal is one line.
 The recording is written at the edition's place and the four keys into its cast, every other key
 kept. Where the digest, the transcript or the treatment changes, every retake of the cast is
 released, and the report names each under `released_retakes`, a segment's by its id and a
@@ -227,11 +227,11 @@ def _record(code: str, path: str) -> tuple[dict, str]:
     return record, repository.content_sha(data)
 
 
-def _cited(code: str, record: dict, path: str) -> None:
+def _cited(code: str, record: dict, path: str, held: bool) -> None:
     """Refuse, in one line naming the record and the recording, a record whose derivation cites a
     recording other than the identity recording and the editions' references, as the loader
-    refuses a cast's, and one that cites the identity recording where none stands at its
-    place."""
+    refuses a cast's, and one that cites the identity recording where the film holds none by the
+    loader's reading (`held`), since the film would then hold it only by that citation."""
     cited = cited_outside(record, _references())
     if strays := sorted(cited - {IDENTITY}):
         msg = (
@@ -239,7 +239,7 @@ def _cited(code: str, record: dict, path: str) -> None:
             "nor an edition's reference recording"
         )
         raise BindingError(msg)
-    if cited and not (repository.ROOT / IDENTITY).is_file():
+    if cited and not held:
         msg = (
             f"{code}: {path} derivation cites {IDENTITY}, where the film holds no recording; "
             "put the identity recording there first"
@@ -266,8 +266,9 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
     sha256, stated = repository.content_sha(data), record["reference_sha256"]
     if refusal := recording_against_digest(recording_path, sha256, stated, record_path):
         raise BindingError(f"{code}: {refusal}")
-    _cited(code, record, record_path)
-    if holds_identity(repository.ROOT, (cited := _citations()).values()):
+    held = holds_identity(repository.ROOT, (cited := _citations()).values())
+    _cited(code, record, record_path, held)
+    if held:
         if not (repository.ROOT / IDENTITY).is_file():
             raise BindingError(f"{code}: {_unplaced(cited)}")
         if found := _chain(record, record_path, repository.sha(IDENTITY)):

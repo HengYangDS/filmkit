@@ -268,18 +268,21 @@ def test_two_records_that_cite_the_identity_where_the_film_holds_none_are_refuse
     assert held(copied) == files
 
 
-def test_a_binding_where_the_film_holds_the_identity_only_by_a_citation_is_refused(copied):
-    # The second reading's Q2 and Q4: both casts' derivations cite the identity recording and no
-    # file stands there, and the record cites nothing; the refusal names the place and each cast
-    # that cites it, as the check does, and nothing is written.
+@pytest.mark.parametrize("cites", [False, True], ids=["Q2", "R1"])
+def test_a_binding_where_the_film_holds_the_identity_only_by_a_citation_is_refused(copied, cites):
+    # The second reading's Q2 and Q4 and the third reading's R1: both casts' derivations cite the
+    # identity recording and no file stands there, and the record cites nothing or starts its chain
+    # there, as a shared voice's record does; the refusal names the place and each cast that cites
+    # it, as the check does, and nothing is written.
     for code in ("zh", "en"):
         cast = repository.read(Edition(code).cast)
         cast["derivation"]["identity_root"] = {"path": IDENTITY, "sha256": "0" * 64}
         repository.write(Edition(code).cast, cast)
     paths = voice(copied, VOICE_BYTES, TEXT)
-    record = json.loads((copied / paths[0]).read_text(encoding="utf-8"))
-    del record["derivation"]["identity_root"]
-    (copied / paths[0]).write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    if not cites:
+        record = json.loads((copied / paths[0]).read_text(encoding="utf-8"))
+        del record["derivation"]["identity_root"]
+        (copied / paths[0]).write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
     files = held(copied)
     assert refused(copied, {"reference": {"zh": [paths]}}) == (
         f"filmkit edit: zh: no identity recording stands at {IDENTITY}, though {ZH.cast} "
