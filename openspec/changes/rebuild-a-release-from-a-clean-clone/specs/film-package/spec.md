@@ -26,7 +26,7 @@
 
 ### Requirement: A comparison asked of a clean clone refuses any other checkout
 
-With `--clean-clone`, `filmkit verify --release` SHALL refuse, before it hashes any file, unless the film's Git checkout has HEAD at a commit that a tag points at, no changed or untracked path, Git's clone entry alone in HEAD's reflog, no run record started before that entry, and, below `build/` but the tool cache, no file born before the earliest run record started. It SHALL name each failing condition in one line and leave the tool cache to the supply's checks.
+With `--clean-clone`, `filmkit verify --release` SHALL refuse, before it hashes any file, unless the film's Git checkout has HEAD at a commit that a tag points at, no changed or untracked path, Git's clone entry alone in HEAD's reflog, no run record started before that entry, and, below `build/` but the tool cache, no symbolic link and no file born before the earliest run record started. It SHALL name each failing condition in one line and leave the tool cache to the supply's checks.
 
 #### Scenario: A clone of a tag, built in place
 
@@ -52,6 +52,11 @@ With `--clean-clone`, `filmkit verify --release` SHALL refuse, before it hashes 
 
 - **WHEN** a narration folder is copied into the clone's `build/` before its first run, and the film is then narrated and built there
 - **THEN** the command refuses in one line that names a copied file, and no file is hashed
+
+#### Scenario: A folder or a take linked into the clone
+
+- **WHEN** a symbolic link to a folder or to a file stands below the clone's `build/` outside the tool cache, made before or after the first run
+- **THEN** the command refuses in one line that names the link and its target, and no file is hashed
 
 #### Scenario: A checkout that Git did not clone at this commit
 

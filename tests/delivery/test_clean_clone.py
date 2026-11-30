@@ -127,6 +127,32 @@ def test_a_narration_folder_copied_in_before_the_first_run_is_refused_by_a_file(
     refused(f"{take} was placed below build/ before the first run record started", capsys)
 
 
+@pytest.mark.parametrize("kind", ["folder", "file"])
+@pytest.mark.parametrize("when", ["before", "after"])
+def test_a_narration_folder_or_take_linked_in_is_refused_by_the_link_and_its_target(
+    made, cloned, table_of, capsys, kind, when, tmp_path_factory
+):
+    takes = tmp_path_factory.mktemp("canonical") / "ear-first"
+    takes.mkdir()
+    (takes / "take-1.wav").write_bytes(b"a take")
+    place, target = production.Edition("zh").ear_first, takes
+    if kind == "file":
+        place, target = place / "take-1.wav", takes / "take-1.wav"
+    if when == "after":
+        rebuilt(made, table_of)
+    place.parent.mkdir(parents=True, exist_ok=True)
+    # A link to a folder is not descended by a walk, whatever its time (the reviewer's probe).
+    place.symlink_to(target, target_is_directory=kind == "folder")
+    if when == "before":
+        rebuilt(made, table_of)
+    # The link's own path below the root: `repository.relative` would follow it.
+    link = place.relative_to(cloned).as_posix()
+    refused(
+        f"Symbolic links stand below build/, where a build in place makes none: {link} -> {target}",
+        capsys,
+    )
+
+
 def test_a_tracked_file_edited_is_refused_by_its_path(made, cloned, table_of, capsys):
     rebuilt(made, table_of)
     (cloned / ".gitignore").write_text("build/\n*.log\n")

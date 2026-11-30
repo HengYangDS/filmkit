@@ -6,11 +6,12 @@ records of it, from the run records' starts and from the birth time of each file
 The checkout is held to five conditions, each refused in one line that names what fails it: HEAD
 is at a commit that a tag points at; Git reports no changed or untracked path; HEAD's reflog holds
 Git's clone entry alone; no run record below `build/evidence/records/` started before that entry's
-time; and no file below `build/`, the tool cache aside, was born before the earliest run record
-started, nor at all where no record stands. The supply's pins and the source check hold the tool
-cache. Git runs through the engine's one Git runner (`filmkit.git`), in the repository that holds
-the film's root, with a home folder of its own that holds nothing, a deadline of the check's own
-and no optional lock, so that it writes nothing in the checkout.
+time; and below `build/`, the tool cache aside, no symbolic link stands, whatever its time, since
+a build in place makes none, and no file was born before the earliest run record started, nor at
+all where no record stands. The supply's pins and the source check hold the tool cache. Git runs
+through the engine's one Git runner (`filmkit.git`), in the repository that holds the film's
+root, with a home folder of its own that holds nothing, a deadline of the check's own and no
+optional lock, so that it writes nothing in the checkout.
 """
 
 from __future__ import annotations
@@ -67,7 +68,12 @@ def checkout(root: Path) -> dict:
     if cloned and early:
         found.append(f"{early[0]} started before the clone at {cloned[0].isoformat()}{more(early)}")
     first = min(starts.values(), default=None)
-    placed = placed_before(root, first)
+    links, placed = placed_before(root, first)
+    if links:
+        stated = ", ".join(links)
+        found.append(
+            f"Symbolic links stand below build/, where a build in place makes none: {stated}"
+        )
     if placed:
         after = "the first run record started" if first else "any run record stands"
         found.append(f"{placed[0]} was placed below build/ before {after}{more(placed)}")
@@ -137,19 +143,26 @@ def run_starts(root: Path) -> dict[str, datetime]:
     return found
 
 
-def placed_before(root: Path, first: datetime | None) -> list[str]:
-    """Each file below `build/`, the tool cache aside, by its path below the root, born before
-    the earliest run record started at `first`, or every such file where `first` is None."""
-    cache, early = root / TOOL_CACHE, []
+def placed_before(root: Path, first: datetime | None) -> tuple[list[str], list[str]]:
+    """Below `build/`, the tool cache's folder aside: each symbolic link, to a folder or a file,
+    by its path below the root and its target; and each other file, by its path, born before the
+    earliest run record started at `first`, or every such file where `first` is None. A walk does
+    not descend a linked folder, so a link is refused whatever its time; one that stands where the
+    tool cache's folder would is refused as any other."""
+    cache, links, early = root / TOOL_CACHE, [], []
     for folder, names, files in os.walk(root / "build"):
-        if Path(folder) == cache:
+        here = Path(folder)
+        if here == cache:
             names.clear()
             continue
-        for name in files:
-            path = Path(folder) / name
+        linked = [here / name for name in (*names, *files) if (here / name).is_symlink()]
+        links += [f"{path.relative_to(root).as_posix()} -> {os.readlink(path)}" for path in linked]
+        for path in (here / name for name in files):
+            if path in linked:
+                continue
             if first is None or os.lstat(path).st_birthtime < first.timestamp():
                 early.append(path.relative_to(root).as_posix())
-    return sorted(early)
+    return sorted(links), sorted(early)
 
 
 def more(paths: list[str]) -> str:
