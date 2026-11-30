@@ -308,6 +308,19 @@ def test_a_form_is_excused_within_its_declared_text_and_nowhere_else(words, monk
     )
 
 
+def test_an_exception_at_a_thought_of_a_segment_whose_thoughts_do_not_read_is_read_there(
+    words, monkeypatch
+):
+    monkeypatch.setattr(register, "FILM", with_register(QUOTED))
+    say(words, "zh", "「先搞清楚」是一个例子。")
+    # The segment's text then holds more than its thoughts, which no longer read.
+    path = words / Edition("zh").script
+    script = json.loads(path.read_text(encoding="utf-8"))
+    script["segments"][0]["text"] += "再补一句。"
+    path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    assert register.check()["excused"] == [QUOTED]
+
+
 def test_a_standard_word_is_refused_until_the_film_declares_it(words, monkeypatch):
     say(words, "zh", title="示例跑道")
     refusal = refused()

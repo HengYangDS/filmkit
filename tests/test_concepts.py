@@ -451,6 +451,55 @@ def test_the_check_refuses_an_unnumbered_term_until_it_is_declared_and_a_stale_e
     )
 
 
+def unread(root, code: str, added: str) -> str:
+    """Add words to the text of an edition's first segment in a copy of the sample, so that its
+    thoughts no longer join to its text; the segment's text."""
+    path = root / f"content/{code}/film-script.json"
+    script = json.loads(path.read_text(encoding="utf-8"))
+    first = script["segments"][0]
+    first["text"] += added
+    path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return first["text"]
+
+
+def test_a_counterexample_in_a_segment_whose_thoughts_do_not_read_is_named_at_the_segment(
+    tmp_path, monkeypatch
+):
+    shutil.copytree(repository.ROOT / "content", tmp_path / "content")
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    text = unread(tmp_path, "en", " Then remake it.")
+    with pytest.raises(ConceptError) as refused:
+        concepts.check()
+    assert str(refused.value).splitlines() == [
+        f"en 01 at {text.index('remake')}: 'remake', a counterexample of rebuild"
+    ]
+
+
+def test_a_number_exception_at_a_thought_of_a_segment_whose_thoughts_do_not_read_is_read_there(
+    tmp_path, monkeypatch
+):
+    shutil.copytree(repository.ROOT / "content", tmp_path / "content")
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    thoughts = {
+        "zh": "脚本写着要说的话，运行 Agent 的应用画出画面。",
+        "en": "The script holds what is said; the apps Agents run in draw.",
+    }
+    for code, thought in thoughts.items():
+        path = tmp_path / f"content/{code}/film-script.json"
+        script = json.loads(path.read_text(encoding="utf-8"))
+        first = script["segments"][0]
+        first["utterance_groups"][1] = thought
+        first["text"] = "".join(first["utterance_groups"])
+        path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    unread(tmp_path, "zh", "再补一句。")
+    contract = tmp_path / "content/concepts.toml"
+    generic = GENERIC.format(reason="Any Agent's apps: a generic use.")
+    declared = contract.read_text(encoding="utf-8")
+    contract.write_text(declared + NUMBER.format(words="[]", exceptions=generic), encoding="utf-8")
+    # The exception at 01.2 excuses the term in segment 01's clauses, and is not stale.
+    assert concepts.check()["number_exceptions"] == 1
+
+
 @pytest.mark.usefixtures("test_languages")
 def test_a_test_language_matches_and_numbers_as_its_source():
     assert (
