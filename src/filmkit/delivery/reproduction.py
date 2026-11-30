@@ -55,6 +55,7 @@ import filmkit.delivery.verification as verification
 import filmkit.graph.runs as seam
 import filmkit.media as media
 import filmkit.production as production
+import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.delivery.player import COVER
 from filmkit.film import Declared
@@ -650,6 +651,7 @@ def compare(folder: Path | None = None) -> dict:
     report = {
         "release": release.version,
         "ffmpeg": running,
+        "assets": [{"name": asset.name, "sha256": asset.sha256} for asset in release.assets],
         "editions": compare_editions(release.editions, assets, listed, running),
     }
     verdicts = [
@@ -677,6 +679,17 @@ def compared(folder: Path | None = None) -> dict:
         return compare(folder)
     except ReproductionError as error:
         raise SystemExit(str(error)) from None
+
+
+def write_report(report: dict, named: str, checkout: dict | None = None) -> None:
+    """Write the comparison's whole report as JSON to the file `named`, below the film's root
+    where it is relative: the running engine's version, the report as `compare` builds it, which
+    names each asset by its name and SHA-256, and with `checkout` what
+    `filmkit.delivery.clean_clone` read of the checkout; whole, beside the file and then renamed
+    (`repository.write`), before the verdict is judged, so that a comparison that fails keeps
+    its report (design decision 4 of rebuild-a-release-from-a-clean-clone)."""
+    stated = {"engine": released.version(), **report}
+    repository.write(named, stated if checkout is None else {**stated, "checkout": checkout})
 
 
 def judge(report: dict) -> None:

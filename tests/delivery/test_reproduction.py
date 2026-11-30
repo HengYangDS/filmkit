@@ -12,6 +12,7 @@ import filmkit.delivery.reproduction as reproduction
 import filmkit.production as production
 import filmkit.repository as repository
 from filmkit.graph import cli
+from filmkit.released import version
 
 pytestmark = pytest.mark.ffmpeg
 
@@ -176,6 +177,53 @@ def test_a_folder_that_does_not_stand_is_refused_naming_it_before_the_records(
         cli.main(["verify", "--release", str(missing)])
     # The records were not read: their verdict's line was never printed.
     assert (capsys.readouterr().out, decodes) == ("", [])
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_a_comparison_that_passes_writes_its_whole_report_where_it_is_asked(
+    release, table_of, capsys, tmp_path_factory
+):
+    report = release.compare()
+    named = tmp_path_factory.mktemp("reports") / "report.json"
+    before = listing(release.root)
+    table_of()
+    cli.main(["verify", "--release", "--report", str(named)])
+    verdict = capsys.readouterr().out.splitlines()[1]
+    assert json.loads(verdict) == {"verdict": "pass", "release": "1.0.0"}
+    assert json.loads(named.read_text()) == {"engine": version(), **report}
+    manifest = json.loads((release.root / reproduction.MANIFEST).read_text())
+    held = [{"name": asset["name"], "sha256": asset["sha256"]} for asset in manifest["assets"]]
+    assert report["assets"] == held
+    assert listing(release.root) == before
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_a_comparison_that_fails_writes_its_report_and_then_refuses(
+    release, table_of, tmp_path_factory
+):
+    shutil.copyfile(release.films["picture"], production.Edition("en").film("1080p-captioned"))
+    named = tmp_path_factory.mktemp("reports") / "report.json"
+    table_of()
+    with pytest.raises(SystemExit, match=r"^en: sample-reel-en-1080p-captioned\.mp4: picture$"):
+        cli.main(["verify", "--release", "--report", str(named)])
+    written = json.loads(named.read_text())
+    assert written["verdict"] == "fail"
+    assert written["editions"]["en"]["films"][1]["failing"] == ["picture"]
+
+
+def test_records_that_refuse_write_no_report(release, decodes, tmp_path_factory):
+    named = tmp_path_factory.mktemp("reports") / "report.json"
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["verify", "--release", "--report", str(named)])
+    assert (stopped.value.code, decodes, named.exists()) == (1, [], False)
+
+
+def test_a_report_asked_without_the_comparison_is_refused(release, capsys):
+    said = "filmkit verify: --report is asked only with --release"
+    with pytest.raises(SystemExit, match=f"^{said}$"):
+        cli.main(["verify", "--report", "report.json"])
+    assert capsys.readouterr().out == ""
+    assert not (release.root / "report.json").exists()
 
 
 @pytest.mark.usefixtures("unleveled")

@@ -192,6 +192,12 @@ def arguments() -> argparse.ArgumentParser:
         help="before the records, refuse unless the film's checkout is a clean clone of a tag "
         "built in place; asked only with --release",
     )
+    verifying.add_argument(
+        "--report",
+        metavar="FILE",
+        help="write the comparison's whole report to FILE as JSON before its verdict; asked only "
+        "with --release",
+    )
     reviewing = verbs.add_parser("review", help="prepare, record or set aside a review round")
     reviewing.add_argument("command", choices=REVIEW_COMMANDS)
     reviewing.add_argument(
@@ -265,7 +271,9 @@ def checked(read_only: bool) -> int:
     return 0
 
 
-def verified(technical: bool, release: str | bool | None, clean_clone: bool) -> int:
+def verified(
+    technical: bool, release: str | bool | None, clean_clone: bool, report: str | None
+) -> int:
     """`filmkit verify`: the records, and once they pass, with `technical` the verifier's
     technical checks of each edition's delivered films and with `release` the comparison with the
     published release, its assets in the folder `release` names, or the release folder where it
@@ -273,19 +281,21 @@ def verified(technical: bool, release: str | bool | None, clean_clone: bool) -> 
     film's checkout is first held to be a clean clone of a tag built in place
     (`filmkit.delivery.clean_clone`); it and a folder that does not stand are refused before the
     records are read, a refusal of the records stops before any film is decoded, and nothing is
-    written."""
+    written but, with `report`, which also belongs to `release`, the comparison's whole report,
+    once the comparison ends and before its verdict is judged."""
     from filmkit.graph import verify
 
-    if clean_clone and release is None:
-        sys.exit("filmkit verify: --clean-clone is asked only with --release")
-    folder = None
+    for option, asked in (("--clean-clone", clean_clone), ("--report", report is not None)):
+        if asked and release is None:
+            sys.exit(f"filmkit verify: {option} is asked only with --release")
+    folder = checkout = None
     if release is not None:
         import filmkit.delivery.reproduction as reproduction
 
         if clean_clone:
             import filmkit.delivery.clean_clone as clean_clones
 
-            clean_clones.checked()
+            checkout = clean_clones.checked()
         folder = reproduction.assets_folder(None if release is True else release)
     status = verify.run()
     if status == 0 and technical:
@@ -293,7 +303,10 @@ def verified(technical: bool, release: str | bool | None, clean_clone: bool) -> 
 
         delivery_verification.verify_editions(technical_only=True)
     if status == 0 and folder is not None:
-        reproduction.judge(reproduction.compared(folder))
+        compared = reproduction.compared(folder)
+        if report is not None:
+            reproduction.write_report(compared, report, checkout)
+        reproduction.judge(compared)
     return status
 
 
@@ -513,7 +526,9 @@ def ran(options: argparse.Namespace) -> int:
         "preview": lambda: previewed(
             options.code, options.chapter, options.span, options.audit_only
         ),
-        "verify": lambda: verified(options.technical_only, options.release, options.clean_clone),
+        "verify": lambda: verified(
+            options.technical_only, options.release, options.clean_clone, options.report
+        ),
         "deliver": lambda: delivered(options.to, options.dry_run),
         "release": lambda: released(options.replace, options.dry_run),
     }.get(verb)

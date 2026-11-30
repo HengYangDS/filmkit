@@ -39,8 +39,8 @@ VERBS = (
 )
 # Each verb's options as design decision 17 states them, preview's as decision 1 of
 # preview-a-stretch does, edit's `--sheets` as decision 8 of edit-from-an-approved-sheet does,
-# subset's as decision 6 of cut-a-films-font-subsets does, and verify's `--clean-clone` as
-# decision 2 of rebuild-a-release-from-a-clean-clone does.
+# subset's as decision 6 of cut-a-films-font-subsets does, and verify's `--clean-clone` and
+# `--report` as decisions 2 and 4 of rebuild-a-release-from-a-clean-clone do.
 OPTIONS = {
     "supply": ["--source-only"],
     "check": ["--read-only"],
@@ -50,7 +50,7 @@ OPTIONS = {
     "plan": ["TARGET", "--json"],
     "build": ["TARGET"],
     "preview": ["CODE", "--chapter", "--span", "--audit-only"],
-    "verify": ["--technical-only", "--release", "--clean-clone"],
+    "verify": ["--technical-only", "--release", "--clean-clone", "--report"],
     "review": ["{prepare,record,set-aside}"],
     "deliver": ["--to", "--dry-run"],
     "release": ["--replace", "--dry-run"],

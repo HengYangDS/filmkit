@@ -10,12 +10,15 @@ import re
 import shutil
 import subprocess
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 from reproducing import listing
 from sourced import committed, git
 
+import filmkit.delivery.clean_clone as clean_clone
+import filmkit.delivery.reproduction as reproduction
 import filmkit.production as production
 import filmkit.repository as repository
 from filmkit.graph import cli, records, runs
@@ -57,6 +60,21 @@ def rebuilt(made: Path, table_of) -> None:
         with runs.run(code, "assemble"):
             build = (made / "build", repository.ROOT / "build")
             shutil.copytree(*build, copy_function=shutil.copyfile, dirs_exist_ok=True)
+
+
+def cloned_at(folder: Path) -> datetime:
+    """When the clone was made, as HEAD's reflog states it in whole seconds."""
+    (entry,) = git(folder, "reflog", "--date=unix", "--format=%gd").splitlines()
+    return datetime.fromtimestamp(int(entry.removeprefix("HEAD@{").removesuffix("}")), UTC)
+
+
+def absolute(value) -> list[str]:
+    """Each string of a report that names an absolute path."""
+    if isinstance(value, dict):
+        return [found for item in value.values() for found in absolute(item)]
+    if isinstance(value, list):
+        return [found for item in value for found in absolute(item)]
+    return [value] if isinstance(value, str) and value.startswith("/") else []
 
 
 def refused(said: str, capsys) -> None:
@@ -123,8 +141,7 @@ def test_a_record_that_started_before_the_clone_is_refused_by_its_path(
     record = json.loads(place.read_text())
     record["started_at"] = "2026-01-01T00:00:00.000+00:00"
     place.write_text(json.dumps(record))
-    (cloned_at,) = git(cloned, "reflog", "--date=unix", "--format=%gd").splitlines()
-    at = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(int(cloned_at[6:-1])))
+    at = cloned_at(cloned).isoformat()
     refused(f"{repository.relative(place)} started before the clone at {at}", capsys)
 
 
@@ -188,3 +205,55 @@ def test_the_clean_clone_check_belongs_to_the_release(capsys):
     with pytest.raises(SystemExit, match=f"^{said}$"):
         cli.main(["verify", "--clean-clone"])
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_the_report_of_a_clean_clone_names_its_tag_commit_time_and_address(
+    made, cloned, table_of, tmp_path_factory
+):
+    log = cloned / ".git/logs/HEAD"
+    entry = log.read_text().partition("\tclone: from ")[0]
+    log.write_text(f"{entry}\tclone: from https://user:token@example.test/film.git\n")
+    rebuilt(made, table_of)
+    named = tmp_path_factory.mktemp("reports") / "report.json"
+    cli.main(["verify", "--release", "--clean-clone", "--report", str(named)])
+    starts = [records.read(path).started_at for path in (cloned / records.FOLDER).rglob("*.json")]
+    assert json.loads(named.read_text())["checkout"] == {
+        "tags": [TAG],
+        "commit": git(cloned, "rev-parse", "HEAD"),
+        "cloned_at": cloned_at(cloned).isoformat(),
+        "cloned_from": "https://example.test/film.git",
+        "first_run_started_at": min(starts),
+    }
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_a_report_of_assets_kept_outside_a_local_clone_holds_no_folder_of_the_host(
+    made, cloned, table_of, tmp_path_factory
+):
+    rebuilt(made, table_of)
+    kept = tmp_path_factory.mktemp("kept") / "release"
+    shutil.move(cloned / reproduction.RELEASE, kept)
+    named = tmp_path_factory.mktemp("reports") / "report.json"
+    before = listing(cloned)
+    cli.main(["verify", "--release", str(kept), "--clean-clone", "--report", str(named)])
+    written = json.loads(named.read_text())
+    manifest = json.loads((cloned / reproduction.MANIFEST).read_text())
+    held = [{"name": asset["name"], "sha256": asset["sha256"]} for asset in manifest["assets"]]
+    assert (written["assets"], written["checkout"]["cloned_from"]) == (held, "local")
+    assert absolute(written) == []
+    assert listing(cloned) == before
+
+
+@pytest.mark.parametrize(
+    ("cloned_from", "stated"),
+    [
+        ("https://user:token@example.test/film.git", "https://example.test/film.git"),
+        ("ssh://git@example.test:2222/film.git", "ssh://example.test:2222/film.git"),
+        ("git@example.test:owner/film.git", "example.test:owner/film.git"),
+        ("file:///srv/film", "local"),
+        ("/srv/film", "local"),
+    ],
+)
+def test_an_address_is_stated_without_its_user_part(cloned_from, stated):
+    assert clean_clone.address(cloned_from) == stated

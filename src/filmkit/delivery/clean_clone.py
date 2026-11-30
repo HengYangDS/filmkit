@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import subprocess
 import tempfile
+import urllib.parse
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -49,8 +50,8 @@ class CleanCloneError(ValueError):
 
 def checkout(root: Path) -> dict:
     """What Git records of the checkout that holds the film at `root`, refused unless it is a
-    clean clone of a tag built in place: its tags, its commit, the clone's time and address as
-    Git states them, and the earliest run record's start, where one stands."""
+    clean clone of a tag built in place: its tags, its commit, the clone's time, the address it
+    was cloned from (`address`) and the earliest run record's start, where one stands."""
     with tempfile.TemporaryDirectory(prefix="filmkit-git-") as home:
         commit, tags, status, reflog = (asked(Path(home), root, *what) for what in QUESTIONS)
     found = [] if tags else [f"No tag points at HEAD, commit {commit[0]}"]
@@ -77,8 +78,8 @@ def checkout(root: Path) -> dict:
         "tags": tags,
         "commit": commit[0],
         "cloned_at": cloned[0].isoformat(),
-        "cloned_from": cloned[1],
-        "first_run_started_at": None if first is None else first.isoformat(),
+        "cloned_from": address(cloned[1]),
+        "first_run_started_at": None if first is None else first.isoformat(timespec="milliseconds"),
     }
 
 
@@ -107,6 +108,19 @@ def clone_entry(reflog: list[str]) -> tuple[datetime, str] | None:
     if not subject.startswith(CLONED) or not seconds.isdigit():
         return None
     return datetime.fromtimestamp(int(seconds), UTC), subject.removeprefix(CLONED)
+
+
+def address(cloned: str) -> str:
+    """The address a clone was made from, as a report states it: a network address, written as
+    a URL or as Git's `[user@]host:path`, without its user part, and `local` for a folder of the
+    host, written as a path or a `file://` URL."""
+    if "://" in cloned:
+        parts = urllib.parse.urlsplit(cloned)
+        if parts.scheme == "file":
+            return "local"
+        return urllib.parse.urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2]))
+    host, colon, path = cloned.partition(":")
+    return f"{host.rpartition('@')[2]}:{path}" if colon and "/" not in host else "local"
 
 
 def run_starts(root: Path) -> dict[str, datetime]:
