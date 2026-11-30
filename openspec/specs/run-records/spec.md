@@ -401,7 +401,7 @@ A run record SHALL state the engine's version, the SHA-256 of the engine's `rele
 
 ### Requirement: Verification requires every node fresh and passing, and every byte accounted for
 
-`filmkit verify` SHALL hash every input and output of every standing record and write no file. It SHALL exit with status 1, naming each path or node, for bytes that no record of a declared writer accounts for; for a node that size and time call fresh whose digests differ; for a node of the table without a record; and for a node that is stale, behind or waiting, or whose outcome is not `pass`.
+`filmkit verify` SHALL hash every input and output of every standing record and write no file but the report that `--report` names. It SHALL exit with status 1, naming each path or node, for bytes that no record of a declared writer accounts for; for a node that size and time call fresh whose digests differ; for a node of the table without a record; and for a node that is stale, behind or waiting, or whose outcome is not `pass`.
 
 #### Scenario: A change that keeps size and time is caught
 

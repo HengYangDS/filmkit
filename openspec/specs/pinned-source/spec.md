@@ -47,7 +47,7 @@ Read a film's canonical source at the commit its manifest pins, everywhere the f
 
 ### Requirement: The supply's Git reads only the environment the supply gives it
 
-The supply SHALL run Git reading none of the host's Git configuration, Git variables or credential files, with no askpass program or prompt and over no transport but https, http and file, and SHALL refuse in one line a repository that asks for a credential, an address of another transport, and a Git that cannot be run or that runs past the supply's deadline.
+The supply SHALL run Git reading none of the host's Git configuration, Git variables, per-user Git files, such as the ignore and attributes files that Git finds through `XDG_CONFIG_HOME`, or credential files, with no askpass program or prompt and over no transport but https, http and file, and SHALL refuse in one line a repository that asks for a credential, an address of another transport, and a Git that cannot be run or that runs past the supply's deadline.
 
 #### Scenario: A repository that asks for a credential
 
@@ -68,6 +68,11 @@ The supply SHALL run Git reading none of the host's Git configuration, Git varia
 
 - **WHEN** no Git can be run, or a Git command runs past the supply's deadline
 - **THEN** the supply exits 1 with one line that names the repository, the commit and the cause
+
+#### Scenario: The host's per-user Git files
+
+- **WHEN** the host's environment names an `XDG_CONFIG_HOME`, below which Git would find its per-user ignore and attributes files, and a Git variable
+- **THEN** no Git command of the supply is given either, and each runs with a home folder of the supply's own that holds no file of the host
 
 ### Requirement: The source check holds each document to its digest
 
