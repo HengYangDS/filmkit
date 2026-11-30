@@ -3,7 +3,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 ## 1. The base
 
 - [x] 1.1 Read again at the head of `bind-a-reference-recording`, the Change before this one in 0.40.0 (design decision 7), every site the design's Context cites, and count with ETHOS's pre-commit counter the effective lines of each file design decision 8 names. Done when each site stands there as cited, or the design names its moved line, and decision 8 states each file's lines at that head. Read at `af272d7`: each site stands as cited but the stand-in of `tests/sourced.py`, cited `:20-62`, which stands at `:27-78` and which the design names there; and decision 8 states the two counts that changed, `tests/sourced.py` and `tests/graph/test_cli.py` (`acceptance.md`).
-- [x] 1.2 Copy the measure of 29 November 2026 whole from `build/runtime/work/films-session/draft-0.39/rebuild-a-release-from-a-clean-clone/measure/` to `build/evidence/rebuild-a-release-from-a-clean-clone/measure/` (design [S6]). Done when a SHA-256 list of the copy matches the draft folder's file for file. Held: `measure/` holds the five files, and its SHA-256 list equals the draft folder's file for file (`acceptance.md`).
+- [x] 1.2 Copy the measure of 29 November 2026 whole, from the draft's working folder, to `build/evidence/rebuild-a-release-from-a-clean-clone/measure/` (design [S6]). Done when a SHA-256 list of the copy matches the draft folder's file for file. Held: `measure/` holds the five files, and its SHA-256 list equals the draft folder's file for file (`acceptance.md`).
 
 ## 2. The release's assets where they are kept
 
