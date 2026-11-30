@@ -79,7 +79,9 @@ None.
 
 - **Configuration:** `system/gates.toml` (the two behaviour gates, the proof sets and
   `sample-sources`' command); `.config/ci/verification.toml` and the two CI files it
-  projects; the comments of `.config/mise/config.toml` and `.config/ci/pipeline.cue`.
+  projects; `.config/ci/runners.toml`, which names `brew` for each forge's runners, since ETHOS
+  admits an executable that a job calls only when the declaration beneath names it; the comments of
+  `.config/mise/config.toml` and `.config/ci/pipeline.cue`.
 - **Tests:** `tests/conftest.py`, `tests/test_host_probes.py`, `tests/test_gates_registry.py`,
   `tests/delivery/test_reproduction_manifest.py`, `tests/delivery/test_real_films.py`,
   `tests/picture/native-canvas.test.mjs`.
