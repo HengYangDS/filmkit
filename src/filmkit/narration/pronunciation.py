@@ -2,12 +2,11 @@
 
 Each edition's pronunciation, `content/<code>/pronunciation.json` (`filmkit.places.places`), owns
 how its display text is spoken: its normalization rules derive every spoken text. It holds the
-form its readers read (`Pronunciation`) wherever it is read. Before any
-speech provider loads, its lexical stress targets must agree with their ARPAbet phones, in a
-language that holds its stress to CMUdict, and every source its targets and its normalization
-rules cite must stand in it or among the sources every edition shares, in the declaration's
-`[pronunciation]` table. A recording's request binds the SHA-256 of its own edition's
-pronunciation and of no other.
+form its readers read (`Pronunciation`) wherever it is read. Before any speech provider loads,
+its lexical stress targets must agree with their ARPAbet phones, in a language that holds its
+stress to CMUdict, and every source its targets and its normalization rules cite must stand in it
+or among the sources every edition shares, in the declaration's `[pronunciation]` table. A
+recording's request binds the SHA-256 of its own edition's pronunciation and of no other.
 """
 
 from __future__ import annotations
@@ -46,8 +45,15 @@ SPOKEN_SEGMENT = ("id", "text", "spoken_text", "utterance_groups")
 
 
 class PronunciationError(ValueError):
-    """An edition's pronunciation is missing, is not of the form its readers read, contradicts its
-    own stress, or one of its targets or normalization rules cites a source that no list holds."""
+    """An edition's pronunciation is missing or not JSON (`UnreadablePronunciation`), is not of the
+    form its readers read, contradicts its own stress, or one of its targets or normalization rules
+    cites a source that no list holds."""
+
+
+class UnreadablePronunciation(PronunciationError):
+    """An edition's pronunciation that is missing or is not JSON, which the loader names, as it
+    names every source of an edition (`filmkit.declared_sources.placement_problems`), in the same
+    words (design decision 4 of name-each-pronunciation-fault-once)."""
 
 
 # A text of one or more characters.
@@ -130,10 +136,12 @@ def pronunciation(code: str) -> tuple[dict, str]:
     (`filmkit.declared_sources.under_successors`).
 
     Raises:
-        PronunciationError: the file does not exist, is not of the form its readers read
-            (`Pronunciation`), named in one line with every field of another form, a stress target
-            contradicts itself, or a target or a normalization rule cites a source that neither
-            the file nor the declaration lists.
+        UnreadablePronunciation: the file does not exist or is not JSON, named in one line by the
+            file alone.
+        PronunciationError: the part is not of the form its readers read (`Pronunciation`), named
+            in one line with every field of another form; a stress target contradicts itself; or
+            a target or a normalization rule cites a source that neither the file nor the
+            declaration lists.
     """
     # The film is read here, when a pronunciation is, and not as the module loads: a command
     # that stands in for the narration imports it with no film below its root.
@@ -144,9 +152,13 @@ def pronunciation(code: str) -> tuple[dict, str]:
     try:
         raw = (repository.ROOT / path).read_bytes()
     except FileNotFoundError:
-        msg = f"{code}: {path} does not exist; write the edition's pronunciation there"
-        raise PronunciationError(msg) from None
-    part = declared_sources.under_successors(path, json.loads(raw))
+        msg = f"{path} does not exist; write the edition's pronunciation there"
+        raise UnreadablePronunciation(msg) from None
+    try:
+        read = json.loads(raw)
+    except ValueError as error:
+        raise UnreadablePronunciation(f"{path} cannot be read: {error}") from None
+    part = declared_sources.under_successors(path, read)
     pinyin = languages.checks(code, languages.PINYIN_READINGS)
     try:
         Pronunciation.model_validate(part, context={"pinyin": pinyin})

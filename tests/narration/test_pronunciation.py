@@ -232,7 +232,13 @@ def test_each_edition_reads_its_own_pronunciation(tmp_path, monkeypatch):
         {"normalization": [OPEN_SPEC]},
         hashlib.sha256((tmp_path / PART).read_bytes()).hexdigest(),
     )
-    with pytest.raises(ValueError, match=r"^zh: content/zh/pronunciation\.json does not exist"):
+    # A pronunciation that is missing or not JSON is named by its file alone, in the loader's words.
+    unreadable = narration_pronunciation.UnreadablePronunciation
+    with pytest.raises(unreadable, match=r"^content/zh/pronunciation\.json does not exist; "):
+        narration_pronunciation.pronunciation("zh")
+    (tmp_path / ZH_PART).parent.mkdir(parents=True)
+    (tmp_path / ZH_PART).write_text("{")
+    with pytest.raises(unreadable, match=r"^content/zh/pronunciation\.json cannot be read: "):
         narration_pronunciation.pronunciation("zh")
 
 

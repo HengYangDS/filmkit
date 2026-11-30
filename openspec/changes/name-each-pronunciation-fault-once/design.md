@@ -62,7 +62,7 @@ The drafter took these decisions on 30 November 2026 for the engine's maintainer
 
 - **Chosen:** `term_failures` compares the declared terms with the edition's own pronunciation, the one `readings.check` has read; it reads no other edition's.
 - **Reason:** the check asks every edition (`check.py:336`), so each part is judged once, under its own edition, where today it is judged under every edition. The guard of `check-each-normalizations-source`'s decision 3 (`narration/readings.py:425-428`) then has nothing to guard and leaves with the loop; its outcome holds: a refused pronunciation is named once, under its own edition, and the verdict is reached. The requirement that owns the rule, "Every language speaks a declared term by its declared form", says so.
-- **Scope:** `term_failures`; `terms.parity_failures` stays as it is.
+- **Scope:** `term_failures`; `terms.parity_failures` stays as it is. The case of `tests/narration/test_readings.py` that compared every edition's part is restated so that each edition's check names its own part.
 
 ### 6. Not Breaking, and no film's output bytes change
 

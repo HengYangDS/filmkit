@@ -140,10 +140,18 @@ def test_listening_plan_binds_each_occurrence_and_refuses_unrecorded_readings(ro
     line = re.escape(f"en: {stale('lead', '01:40')}")
     with pytest.raises(ReviewError, match=f"^{line}$"):
         review_listening_plan.listening_plan(out)
-    # The command reports its refusals, and lets any other fault show in full.
+    # The command reports its refusals, a pronunciation that is not JSON among them, and lets any
+    # other fault show in full.
     with pytest.raises(SystemExit, match=f"^listening plan: {line}$"):
         review_listening_plan.main(["--out", str(out)])
-    put(root / Edition("en").places.pronunciation, "{")
+    part = root / Edition("en").places.pronunciation
+    kept = part.read_text()
+    put(part, "{")
+    unreadable = r"^listening plan: content/en/pronunciation\.json cannot be read: "
+    with pytest.raises(SystemExit, match=unreadable):
+        review_listening_plan.main(["--out", str(out)])
+    put(part, kept)
+    put(root / Edition("en").script, "{")
     with pytest.raises(json.JSONDecodeError):
         review_listening_plan.main(["--out", str(out)])
 
@@ -245,7 +253,7 @@ def test_readings_that_are_not_json_refuse_the_plan_in_one_line(root, put):
 
 
 def test_an_edition_without_its_pronunciation_refuses_the_plan(root):
-    with pytest.raises(ReviewError, match=r"^zh: content/zh/pronunciation\.json does not exist"):
+    with pytest.raises(ReviewError, match=r"^content/zh/pronunciation\.json does not exist"):
         review_listening_plan.listening_plan(root / "plan.json")
 
 

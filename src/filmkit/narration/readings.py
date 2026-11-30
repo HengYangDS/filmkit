@@ -5,13 +5,14 @@ Each edition runs the reading checks its language declares (`filmkit.languages`)
 and the kind `cmudict-stress` holds its stress targets to CMUdict's ARPAbet, as English declares.
 
 An edition's pronunciation, of the schema version 2 that the declaration's `[pronunciation]` table
-states, declares how its narration is read wherever a narrator could read it more than one way; a
-target or a normalization rule that cites a source neither its pronunciation nor that table lists is
-refused. The watch list that a language declares for `pinyin-readings` names the characters whose
-readings a narrator confuses, in two classes: an occurrence of a word character must lie in a
-declared word of two or more characters, and one of the other class may also lie in a declared
-single character. Each watched occurrence in such an edition's narration takes its reading from the
-longest declared word that covers it.
+states, declares how its narration is read wherever a narrator could read it more than one way. Each
+edition's check reads its own pronunciation alone: one that is missing or not JSON is the loader's
+to name, and one of another form, or with a target or a normalization rule that cites a source
+neither it nor that table lists, is refused under its edition. The watch list that a language
+declares for `pinyin-readings` names the characters whose readings a narrator confuses, in two
+classes: an occurrence of a word character must lie in a declared word of two or more characters,
+and one of the other class may also lie in a declared single character. Each watched occurrence in
+such an edition's narration takes its reading from the longest declared word that covers it.
 
 pypinyin checks the declarations. A declared word's reading must divide into one dictionary
 reading per character, or after a word's first character that reading in the neutral tone,
@@ -70,6 +71,7 @@ from filmkit.film import FILM
 from filmkit.narration.pronunciation import (
     HAN,
     PronunciationError,
+    UnreadablePronunciation,
     native_utterance_plan,
     pronunciation,
 )
@@ -412,20 +414,17 @@ def propose() -> list[dict]:
 
 
 def term_failures(code: str, thoughts: list[Thought], contract: dict) -> list[str]:
-    """What the editions' pronunciations and an edition's text leave wrong in the film's declared
+    """What an edition's pronunciation, `contract`, and its text leave wrong in the film's declared
     terms, and each name the edition says that its normalization respells in other letters and
-    no term declares. Every edition's normalization must give a term its spoken form, so each
-    edition's pronunciation is read; one that the engine refuses is left out of the comparison,
-    since its own edition's question names the refusal, and the check refuses until it reads."""
+    no term declares. The edition's own normalization must give each term its spoken form; every
+    edition's question judges its own part, so a part's fault is named once, under its edition
+    (design decision 5 of name-each-pronunciation-fault-once)."""
     declared = FILM.narration.terms
     said = [tuple(thought) for thought in thoughts]
     owed = terms.respelling_failures(declared, contract, said, code)
     if not declared:
         return owed
-    parts = {}
-    for other in CODES:
-        with contextlib.suppress(PronunciationError):
-            parts[Edition(other).places.pronunciation] = pronunciation(other)[0]
+    parts = {Edition(code).places.pronunciation: contract}
     return (
         terms.parity_failures(declared, parts)
         + terms.declaration_failures(declared, said, code)
@@ -438,7 +437,9 @@ def check(code: str, *, write: bool = True) -> dict:
     refuse every gap.
 
     Returns:
-        The report: the edition's pronunciation, the schema version and the occurrences resolved.
+        The report: the edition's pronunciation, the schema version and the occurrences resolved;
+        the edition and its pronunciation's path alone, with no plan written, where the
+        pronunciation is missing or not JSON, which the loader names under `declaration`.
     """
     from filmkit.review.listening_plan import UnreadableReadings, derivation
 
@@ -447,6 +448,8 @@ def check(code: str, *, write: bool = True) -> dict:
     path = edition.places.pronunciation
     try:
         contract, digest = pronunciation(code)
+    except UnreadablePronunciation:
+        return {"edition": code, "contract": path}
     except PronunciationError as error:
         raise ReadingError(str(error)) from None
     thoughts = edition_thoughts(script, contract)

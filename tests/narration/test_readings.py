@@ -407,25 +407,27 @@ def test_a_declared_term_is_spelled_alike_and_its_reference_is_in_the_text(film,
         edit(spelled)
 
     declare(zh={"thought": "03.1", "index": 0})
-    # Every language's normalization must give the term its declared spoken form.
-    with pytest.raises(readings.ReadingError) as refusal:
-        readings.check("en")
-    assert str(refusal.value).splitlines() == [
-        f"{path}: its normalization gives HyperFrames no spoken form; the film declares "
-        "HyperFrames in [[narration.terms]]"
-        for path in PARTS.values()
-    ]
+    # Every language's normalization must give the term its declared spoken form, and each
+    # edition's check judges its own.
+    for code, path in zip(("zh", "en"), PARTS.values(), strict=True):
+        with pytest.raises(readings.ReadingError) as refusal:
+            readings.check(code)
+        assert str(refusal.value).splitlines() == [
+            f"{path}: its normalization gives HyperFrames no spoken form; the film declares "
+            "HyperFrames in [[narration.terms]]"
+        ]
     spell("HyperFrames", "HyperFrames")
     assert readings.check("zh")["occurrences"] == 38
     assert readings.check("en")["occurrences"] == 0
     spell("HyperFrames", "Hyperframes")
     other = "content/en/pronunciation.json: its normalization gives HyperFrames the spoken form"
+    assert readings.check("zh")["occurrences"] == 38
     with pytest.raises(readings.ReadingError, match=other):
-        readings.check("zh")
+        readings.check("en")
     # The contract's schema version does not spare a term its spelling.
     edit(lambda contract: contract.update(schema_version=1))
     with pytest.raises(readings.ReadingError, match=other):
-        readings.check("zh")
+        readings.check("en")
     edit(lambda contract: contract.update(schema_version=readings.SCHEMA))
     spell("HyperFrames", "HyperFrames")
     declare(zh={"thought": "03.1", "index": 1})
