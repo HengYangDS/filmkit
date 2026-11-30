@@ -50,7 +50,7 @@ Where the film holds the identity recording, a cast's derivation SHALL state the
 #### Scenario: The chain's form
 
 - **WHEN** the Chinese derivation's `identity_root` states the identity recording's `path` and `sha256`, its first step states `mode`, `text` and `seed` with its other settings, and its last step `recorded`, where its recording was approved, and `made_sha256`, the reference's digest
-- **THEN** the chain stands, and `references` reads no other key
+- **THEN** the chain stands
 
 #### Scenario: A step without its making
 

@@ -11,7 +11,7 @@ A `reference` edit, one per edition, SHALL bind an edition's reference from a re
 
 #### Scenario: A film that holds the identity recording only by a citation
 
-- **WHEN** both casts' derivations cite `assets/audio/narrator-identity.wav`, no file stands there, and the record cites no recording outside the editions' references
+- **WHEN** both casts' derivations cite `assets/audio/narrator-identity.wav`, no file stands there, and the record's chain starts there or the record cites no recording outside the editions' references
 - **THEN** the edit refuses in one line that names that place and each cast with what it cites, as `filmkit check` refuses at `references`, and writes no file
 
 #### Scenario: Two bindings of one edition
@@ -50,7 +50,7 @@ Where a `reference` edit changes the cast's digest, transcript or treatment, it 
 
 ### Requirement: An edit refuses a record that cites a recording the film does not hold
 
-A `reference` edit SHALL refuse, in one line that names the record and the path, a record whose derivation cites a recording other than the identity recording and the editions' references, as the loader refuses a cast that cites one, and one that cites the identity recording where none stands at its place, as `references` refuses each cast of such a film.
+A `reference` edit SHALL refuse, in one line that names the record and the path, a record whose derivation cites a recording other than the identity recording and the editions' references, as the loader refuses a cast that cites one, and one that cites the identity recording where the film holds none, since the film would then hold it only by that citation, which `filmkit check` refuses.
 
 #### Scenario: A record that cites another recording
 
@@ -59,5 +59,5 @@ A `reference` edit SHALL refuse, in one line that names the record and the path,
 
 #### Scenario: A record that cites the identity recording where the film holds none
 
-- **WHEN** the record's chain starts at `assets/audio/narrator-identity.wav` and no file stands there
+- **WHEN** the record's chain starts at `assets/audio/narrator-identity.wav` and the film holds none: no file stands there and no cast's derivation cites it
 - **THEN** the edit refuses in one line that names the record and that place, and writes no file
