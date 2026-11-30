@@ -203,12 +203,13 @@ def test_a_fast_english_cue_joins_its_neighbour_in_its_sentence():
 
 
 def test_a_fast_english_cue_at_a_sentence_end_holds_to_the_rate():
-    # 26 characters end their sentence after 0.9 s, and the next cue starts 0.6 s later.
+    # 26 characters end their sentence after 0.9 s, and the next cue starts 0.8 s later, so that
+    # the hold leaves a pause of half a second or more.
     held = captions_timing.steady_short_cues(
         [
             cue_at(0.0, 2.0, "Each record keeps its source. "),
             cue_at(2.0, 2.9, "No one else may change it. "),
-            cue_at(3.5, 5.5, "The review reads it back. "),
+            cue_at(3.7, 5.5, "The review reads it back. "),
         ],
         66,
         rate=25,
@@ -216,7 +217,7 @@ def test_a_fast_english_cue_at_a_sentence_end_holds_to_the_rate():
     assert [cue["text"] for cue in held][1] == "No one else may change it. "
     assert held[1]["start"] == 2.0
     assert held[1]["end"] == pytest.approx(3.04)
-    assert held[2]["start"] == 3.5
+    assert held[2]["start"] == 3.7
     # 30 characters shown for 1.1 s with 0.04 s of quiet after them hold to the next cue's start.
     capped = captions_timing.steady_short_cues(
         [cue_at(0.0, 1.1, "And this one got it all wrong. "), cue_at(1.14, 3.0, "It goes back. ")],
@@ -229,11 +230,12 @@ def test_a_fast_english_cue_at_a_sentence_end_holds_to_the_rate():
 
 
 def test_an_english_cue_within_the_rate_is_unchanged():
-    # 40 characters shown for 2 s read at 20 characters per second, and 30 shown for 1.2 s at 25.
+    # 40 characters shown for 2 s read at 20 characters per second, half a second before the next
+    # cue, and 30 shown for 1.2 s at 25.
     cues = [
         cue_at(0.0, 2.0, "Every change names the record it changes "),
-        cue_at(2.0, 3.2, "And if it got something wrong, "),
-        cue_at(3.2, 5.0, "the review sends it back. "),
+        cue_at(2.5, 3.7, "And if it got something wrong, "),
+        cue_at(3.7, 5.0, "the review sends it back. "),
     ]
     assert captions_timing.steady_short_cues(cues, 66, rate=25) == cues
 
@@ -408,9 +410,10 @@ QUOTED_WORDS = [
     ("It", 3.8, 4.0),
     ("stays.", 4.0, 5.0),
 ]
+# Each pause under half a second after a cue closes to two frames (`test_cue_gaps.py`).
 QUOTED_CUES = [
-    (0.0, 1.7, "They don’t guess at the film’s state. "),
-    (2.0, 3.4, "It says “Done. All tests pass.” "),
+    (0.0, 2.0 - 2 / 60, "They don’t guess at the film’s state. "),
+    (2.0, 3.8 - 2 / 60, "It says “Done. All tests pass.” "),
     (3.8, 5.0, "It stays."),
 ]
 
