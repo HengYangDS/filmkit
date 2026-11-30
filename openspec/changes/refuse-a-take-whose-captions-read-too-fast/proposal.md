@@ -1,0 +1,38 @@
+## Why
+
+The ETHOS film's December English edition cannot pass its sound gate on the engine it pins, filmkit 0.40.0: `check-sound` refuses five caption cues above English's reading rate of 25 characters per second, none declared, in the thoughts 03.7, 04.2, 04.3, 08.8 and 09.3, at 25.8 to 26.7 [S3]. Every re-break of each cue's caption sentence was tried [S3]. 08.8 breaks where its two phrases meet into cues of 25.0 and 11.7, within the rate, and the film's lane now authors that break [S9]. The other four need a calmer take: for 04.2, 04.3 and 09.3 no re-break reads in time, and 03.7's segment authors its lines, whose re-breaks within the rate fall only inside a phrase [S3]. The film's Change answers a cue that no split at a phrase boundary slows by a calmer take of its thought with `filmkit narrate`, with no rate exception (its tasks 2.8 and 7.3, design decision 10) [S4]. The engine holds no such mechanism. The convergence judges a take by eight lines: length, ending, phrase, opening, pause, terms, units and clarity (`narration/judgment.py:1-34`, `:107`). None of them reads a caption's rate, so it neither refuses a fast take nor prefers a calmer one. The queue names the gap inside row 11 [S2]. The engine's contract for narration is that it converges by itself, needing "no targets file, no phrase and no seed from a person" (`narration/converge.py:3`): the remedy is a line the convergence judges, not a seed a person picks.
+
+## What Changes
+
+- **A ninth line, `rate`: a take's caption cues read within its language's rate.** For an edition whose language declares a reading rate (English, 25 characters per second; Chinese declares none), the judgment times each caption cue of a take's thought as the assembly and `check-sound` will time it: the edition's caption lines that fall in the thought, the take's words aligned with its display text, its inner pauses shaped as the assembly shapes them, the edition's own caption timing (the early start of a brief line, the full-interval hold, the joins and holds of a brief or fast cue), and the thought's last cue counted from its first word and held only by the least quiet that the script's pause policy gives after the thought. A take with a cue above the rate fails the line, unless the film declares that cue's text for the edition in `[[captions.rate_exceptions]]`.
+- **The same measure on the narration's own alignment, `gate-rate`.** Where the narration's alignment stands beside the receipt, each segment's recording, decoded and shaped as the assembly does it, gives each thought's cues by the same function and the same bound; a thought refused there goes to the next round, as `gate-pause` and `gate-terms` do. On that basis the line never accepts a thought whose cue `check-sound` then refuses.
+- **A calmer take is preferred.** A take's margin counts its fastest undeclared cue's distance below the rate, as a share of the rate, so the convergence chooses the calmest take among those no line refuses.
+- **No new loop.** A refused thought gets candidates, choices and run-on takes as any refused thought does (`narration/converge.py:11-23`); a thought that no take reads in time is named not narratable as written (`:44-48`). The sound gate keeps its rule, so its refusal of a fast cue stands only where no take reads in time and the film declares nothing.
+- **One rule and one timing.** The gate and the line ask one function which cues read above the rate undeclared; one function times a thought's cues, the edition's own timing on that thought alone.
+- **Converged before the release.** A copy of the ETHOS film's English edition is converged on the lane's engine, then assembled and gated, before 0.41.0 is released (design decision 11).
+
+No film's declaration changes form. The measure of this draft [S1] times each film's English narration as it is laid out, the basis of `gate-rate`: the sample refuses none of 10 thoughts; the ETHOS film's December lane 5 of 57, the five its gate refuses at 0.40.0, four once 08.8's authored break is in; the full DDWG film 1 of 160 and the essentials film 1 of 46, each a cue that their 0.22.3 assembly receipts already list above the rate and that the sound gate refuses since 0.34.0. On every film measured the line refuses no thought whose cues the gate passes, and passes none whose cue it refuses. The line on each take alone, `rate`, was not run on these films: the essentials film's 02.4 and the ETHOS film's 08.8 with its authored break read exactly 25.0 as laid out, so a take alone of either may read just above the rate and be retaken though its gate passes. A film whose cues all read within the rate, or are declared, by both lines narrates nothing new; its judgment and convergence records gain the line.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `narration-convergence`: a take is held to its language's reading rate as its captions will be timed, on the take and on the narration's alignment; "A take is judged by every line the film holds for a take" names the line; "The selection's gates are asked about the narration" times the cues as the sound gate will; "A choice takes the widest margin" counts the rate.
+
+## Impact
+
+- **Engine:** `captions/timing.py` (`thought_cues`, the edition's timing on one thought; `fast_cues`, the cues above the rate that a film does not declare); `soundtrack/gates.py` (`rate_findings` asks `fast_cues`); `soundtrack/pauses.py` (`least_quiet_after`, and `PICTURE_LEAD`, moved there from the assembly); `soundtrack/quiet.py` (`shape_inner_quiet` and `ShapedRecording`, the shaping of a thought's inner pauses, moved there from the assembly); `media.py` (the assembly's decoding of a recording, moved there); `soundtrack/assembly.py` (reads the three there); a new module `narration/caption_rate.py` (the line's plan, measure, verdict and margin share, for a take and for a segment); `narration/judgment.py` (`LINES`, `SAID`, the bench's caption plan, the display alignment where the spoken text differs, `judge`, `margin`, `gate_refused`); the module descriptions of `narration/judge.py` and `narration/converge.py`.
+- **Tests:** new `tests/captions/test_thought_cues.py`, `tests/narration/test_caption_rate.py` and `tests/narration/test_converge_rate.py`; `tests/soundtrack/test_assembly.py` (the agreement of the line and the gate on a laid-out edition, and the stand-ins for the decoding renamed). `tests/soundtrack/test_pauses.py`, `tests/narration/test_judgment.py` and `tests/narration/test_converge.py` take no new case, for want of room (design Context).
+- **Documentation:** `CHANGELOG.md` under `Changed`. The rows of `filmkit narrate` in `docs/verbs.md` and of `[captions]` in `docs/film-layout.md` stay true as they stand.
+- **Films:** the ETHOS film's December edition adopts 0.41.0 and narrates its English edition again; its convergence retakes the four thoughts 03.7, 04.2, 04.3 and 09.3 by itself, and 08.8 too if its take alone reads above the rate (its tasks 2.8 and 7.3). Its `dev` build at `65a7519`, on 0.22.3, whose English assembly receipt lists two cues above the rate, is superseded by that edition (design decision 9). The full DDWG film and the essentials film pin 0.22.3; each meets the line when it adopts, and retakes one thought, 19.3 and 05.4, the essentials film perhaps also 02.4.
+- **Release:** filmkit 0.41.0, after the Changes already open in its lane and before `break-captions-by-reading-rate`, whose boundary with this Change design decision 8 draws (design decisions 8, 9 and 11).
+
+Owner of the Change: the engine's maintainer.
+
+## Sources
+
+Numbered as in the design.
