@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 
+import filmkit.narration.hearings as hearings
 import filmkit.narration.judgment as judgment
 import filmkit.repository as repository
 from filmkit.narration.narrate import evidence_paths
@@ -83,6 +84,15 @@ def current(code: str) -> list[dict]:
     return records
 
 
+def heard_references(code: str, rows: list[dict], bench, held) -> dict:
+    """Each term reference of the edition, heard or to be heard on its judged take, and how many
+    are to be heard (`hearings.references`): the terms of the bench's standards, which hold every
+    reference the edition declares, and the owner's hearings of the edition's takes."""
+    takes = {row["thought"]: row for row in rows}
+    found = hearings.references(held.heard, [s.term for s in bench.standards], code, takes)
+    return {"term_references": found, "to_be_heard": hearings.to_be_heard(found)}
+
+
 def judged(code: str, records: list[dict], bench, held) -> dict:
     """The edition's judgment record, written beside its receipt."""
     gate = gate_of(code, records)
@@ -103,6 +113,7 @@ def judged(code: str, records: list[dict], bench, held) -> dict:
         "thoughts": rows,
         "refused": {row["thought"]: row["failed"] for row in rows if row["failed"]},
         "for_the_ear": judgment.ear(rows),
+        **heard_references(code, rows, bench, held),
     }
     repository.write(Edition(code).ear_first / RECORD, record)
     return record
@@ -120,6 +131,7 @@ def main(argv: list[str] | None = None) -> None:
         "thoughts": len(rows),
         "refused": len(record["refused"]),
         "for_the_ear": len(record["for_the_ear"]),
+        "to_be_heard": record["to_be_heard"],
         "differing_by_reading": sum(1 for row in rows if row["differing_units_by_reading"]),
         "record": repository.relative(Edition(code).ear_first / RECORD),
     }

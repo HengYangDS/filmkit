@@ -8,6 +8,7 @@ import pytest
 from converging import (
     SEED,
     THOUGHTS,
+    converge,
     counts,
     measured_of,
     record_of,
@@ -553,3 +554,24 @@ def test_a_thought_under_its_line_that_another_line_refuses_gets_candidates(
     # A thought that waits for the ear is not settled, in the record or in the counts.
     assert entry["settled"] is False
     assert counts(capsys)["settled_after"] == {"first take": 1, "round 1": 1}
+
+
+def test_a_convergence_with_a_reference_to_be_heard_settles_and_names_it(count, monkeypatch):
+    import filmkit.film as film
+    import filmkit.narration.judgment as narration_judgment
+    import filmkit.narration.terms as narration_terms
+
+    # The film declares the term `thought`, its reference in 26.2, and records no hearing of it.
+    reference = {"en": {"thought": "26.2", "index": 0}}
+    term = film.NarrationTerm(term="thought", spoken="thought", ipa="θɔːt", reference=reference)
+    update = {"narration": film.Narration(terms=(term,))}
+    declared = narration_judgment.FILM.model_copy(update=update)
+    monkeypatch.setattr(narration_judgment, "FILM", declared)
+    like = narration_terms.Vowel(250.0, 2750.0, 6)
+    monkeypatch.setattr(narration_terms, "first_vowel", lambda *_: like)
+    converge()
+    record = record_of()
+    assert (record["unsettled"], record["for_the_ear"], record["to_be_heard"]) == ({}, {}, 1)
+    (entry,) = record["term_references"]
+    assert (entry["thought"], entry["heard"]) == ("26.2", "to be heard")
+    assert entry["wav_sha256"] == thought_of(2)["wav_sha256"]

@@ -327,16 +327,18 @@ def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
 def write_record(
     code: str,
     found: dict,
-    rows: list[dict],
+    state: tuple,
     asked: dict,
     released: list[str],
     *,
     ended: bool,
     fit: dict | None = None,
 ) -> dict:
-    """Write the convergence record as the thoughts stand, with the run-on retakes the run
-    released (`released_run_ons`); only an ended run names the unsettled and holds `fit`, what
+    """Write the convergence record as the thoughts of the last judgment, `state`, stand, with the
+    run-on retakes the run released (`released_run_ons`) and each term reference heard or to be
+    heard (`judge.heard_references`); only an ended run names the unsettled and holds `fit`, what
     the count said of the settled edition."""
+    _, rows, bench, held = state
     final = {row["thought"]: row for row in rows}
     unsettled = {}
     for name, row in final.items():
@@ -360,6 +362,7 @@ def write_record(
         "thoughts": [found[name] for name in final if name in found],
         "unsettled": unsettled,
         "for_the_ear": judgment.ear(rows),
+        **judge.heard_references(code, rows, bench, held),
         **({"fit": fit} if fit else {}),
     }
     repository.write(Edition(code).ear_first / RECORD, record)
@@ -466,7 +469,7 @@ def converge(
         with seam.phase("candidates"):
             proposals = round_of(session, state, found, number, ks, run_on=number == RUN_ON)
         # The candidates are recorded before a narration that a request to end may cut short.
-        write_record(code, found, state[1], asked, released, ended=False)
+        write_record(code, found, state, asked, released, ended=False)
         if proposals:
             bound, _ = bind(code, proposals)
             report(code, step="bind", round=number, bound=bound)
@@ -486,11 +489,9 @@ def converge(
         except Exception as fault:
             # A fault of the count is no refusal and keeps its traceback; the record of the
             # thoughts, which are settled, is ended first.
-            write_record(
-                code, found, state[1], asked, released, ended=True, fit=fitting.failed(fault)
-            )
+            write_record(code, found, state, asked, released, ended=True, fit=fitting.failed(fault))
             raise
-    record = write_record(code, found, state[1], asked, released, ended=True, fit=fit)
+    record = write_record(code, found, state, asked, released, ended=True, fit=fit)
     counts = {
         "thoughts": len(state[1]),
         "settled_after": counted,
