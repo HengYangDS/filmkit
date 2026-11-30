@@ -84,7 +84,8 @@ from filmkit.film import FILM
 from filmkit.narration import anchors, references
 from filmkit.narration.anchors import Mark, Thought
 from filmkit.narration.pronunciation import pronunciation, pronunciation_text
-from filmkit.narration.retakes import rebind
+from filmkit.narration.retakes import rebind, stale_run_ons
+from filmkit.narration.run_on import script_thoughts
 from filmkit.narration.spoken_units import units
 from filmkit.narration.text_map import TextMap
 from filmkit.production import CODES, Edition
@@ -518,6 +519,7 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     cast = repository.read(edition.cast)
     thoughts = {kind: asked[kind] for kind in THOUGHT_KINDS}
     edited, recast, changed = edit(script, cast, contract=contract, code=code, **thoughts)
+    changed = _release_run_ons(edited, cast, recast, contract, changed)
     entries = {entry["segment"]: entry for entry in changed}
     _carry_lines(code, script, edited, asked["captions"], entries)
     readings = _carry_readings(code, script, edited, entries)
@@ -541,6 +543,29 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     }
     order = [entries[segment["id"]] for segment in edited["segments"] if segment["id"] in entries]
     return Edited(edited, sources, order, recordings, bound), declared, texts
+
+
+def _release_run_ons(
+    script: dict, former: dict, cast: dict, contract: dict, changed: list[dict]
+) -> list[dict]:
+    """Release from the edited cast each run-on retake of the edition that no longer reads on into
+    what follows its thought in the edited script, through the edition's pronunciation
+    (`retakes.stale_run_ons`), and name it under its segment's `retakes_released` by its index
+    in the cast before the edit (`former`), out of `retakes_moved` where it had moved; a segment
+    whose thoughts no edit changed gets an entry for it.
+
+    Returns:
+        The changed segments' entries, in the script's order.
+    """
+    entries = {entry["segment"]: entry for entry in changed}
+    segments = {segment["id"]: segment for segment in script["segments"]}
+    for sid, key in stale_run_ons(cast, script_thoughts(script, contract)):
+        take = cast["retakes"][sid]["groups"].pop(key)
+        entry = entries.setdefault(sid, _unchanged_report(segments[sid]))
+        if entry["retakes_moved"].pop(key, None) is not None:
+            key = next(k for k, t in former["retakes"][sid]["groups"].items() if t == take)
+        entry["retakes_released"].append(key)
+    return [entries[sid] for sid in segments if sid in entries]
 
 
 def _carry_lines(code: str, former: dict, script: dict, rebreaks: list, entries: dict) -> None:

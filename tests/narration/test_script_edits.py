@@ -179,6 +179,106 @@ def refused(tmp_path, paths, edits: dict, named: str) -> None:
     assert [path.read_bytes() for path in paths.values()] == before
 
 
+# Segments whose thoughts read on into the next one's, across a segment's end too.
+RUNS = {
+    "01": ["第一句。", "第二句。"],
+    "03": ["先核对。", "再说明。"],
+    "04": ["最后逐项核对。", "全部对上。"],
+}
+
+
+def reading_on(seed: int, text: str, words: str) -> dict:
+    """A thought's retake that reads on into `words`."""
+    return {**retake(seed, text), "run_on": {"spoken_text": words, "cut_sample": 48000}}
+
+
+def entry(segment: str, count: int, released: list, new: list = (), moved: dict | None = None):
+    """A segment's entry in an edit's report, its number of thoughts unchanged."""
+    return {
+        "segment": segment,
+        "thoughts_before": count,
+        "thoughts_after": count,
+        "new_thoughts": list(new),
+        "retakes_moved": moved or {},
+        "retakes_released": released,
+    }
+
+
+def test_an_edit_of_the_next_segment_releases_a_run_on_into_its_former_words(
+    tmp_path, write_edition, capsys
+):
+    paths = write_edition(
+        "zh", RUNS, {"03": {"groups": {"2": reading_on(7, "再说明。", "最后逐项核对。")}}}
+    )
+    script = repository.read(paths["script"])
+    script["segments"][1]["caption_phrases"] = ["先核对。", "再说明。"]
+    repository.write(paths["script"], script)
+    report = apply(tmp_path, capsys, {"replace": {"zh": [["04.1", "逐项", "逐一"]]}})
+    # Segment 03's thoughts did not change: its entry names the release, and its lines, which it
+    # authors, as every entry of such a segment does.
+    assert report["zh"] == [{**entry("03", 2, ["2"]), "caption_lines": []}, entry("04", 2, [], [1])]
+    assert repository.read(paths["cast"])["retakes"] == {"03": {"groups": {}}}
+
+
+@pytest.mark.parametrize(
+    ("words", "kept"),
+    [("最后逐项核对。", True), ("最后核对。", False)],
+    ids=["words that still follow", "words an earlier edit left"],
+)
+def test_an_edit_elsewhere_keeps_a_run_on_only_while_its_words_follow(
+    tmp_path, write_edition, capsys, words, kept
+):
+    taken = reading_on(7, "再说明。", words)
+    paths = write_edition("zh", RUNS, {"03": {"groups": {"2": taken}}})
+    report = apply(tmp_path, capsys, {"replace": {"zh": [["01.2", "第二", "次"]]}})
+    edited = entry("01", 2, [], [2])
+    assert report["zh"] == ([edited] if kept else [edited, entry("03", 2, ["2"])])
+    groups = repository.read(paths["cast"])["retakes"]["03"]["groups"]
+    assert groups == ({"2": taken} if kept else {})
+
+
+def test_a_rewrite_that_leaves_a_retaken_thought_last_releases_its_run_on(
+    tmp_path, write_edition, capsys
+):
+    retakes = {"04": {"groups": {"1": reading_on(7, "最后逐项核对。", "全部对上。")}}}
+    paths = write_edition("zh", RUNS, retakes)
+    report = apply(tmp_path, capsys, {"rewrite": {"zh": [["04", ["最后逐项核对。"]]]}})
+    (changed,) = report["zh"]
+    assert (changed["segment"], changed["thoughts_after"]) == ("04", 1)
+    assert (changed["retakes_moved"], changed["retakes_released"]) == ({}, ["1"])
+    assert repository.read(paths["cast"])["retakes"] == {"04": {"groups": {}}}
+
+
+def test_a_dry_run_reports_the_release_of_a_run_on_into_a_neighbour_and_writes_nothing(
+    tmp_path, write_edition, capsys
+):
+    paths = write_edition(
+        "zh", RUNS, {"03": {"groups": {"1": reading_on(7, "先核对。", "再说明。")}}}
+    )
+    write_edits(tmp_path, {"replace": {"zh": [["03.2", "说明", "解释"]]}})
+    before = {name: path.read_bytes() for name, path in paths.items()}
+    cli.main(["edit", "--edits", "edits.json", "--dry-run"])
+    planned = json.loads(capsys.readouterr().out)
+    assert {name: path.read_bytes() for name, path in paths.items()} == before
+    assert planned["editions"] == {"zh": [entry("03", 2, ["1"], [2])]}
+    cli.main(["edit", "--edits", "edits.json"])
+    assert json.loads(capsys.readouterr().out)["editions"] == planned["editions"]
+    assert repository.read(paths["cast"])["retakes"] == {"03": {"groups": {}}}
+
+
+def test_a_released_retake_that_had_moved_is_named_by_its_index_before_the_edit(
+    tmp_path, write_edition, capsys
+):
+    retakes = {"05": {"groups": {"2": retake(5, "乙句。"), "3": reading_on(9, "丙句。", "丁句。")}}}
+    paths = write_edition("zh", {"05": ["甲句。", "乙句。", "丙句。", "丁句。"]}, retakes)
+    rewritten = ["甲句。", "丙句。", "戊句。"]
+    report = apply(tmp_path, capsys, {"rewrite": {"zh": [["05", rewritten]]}})
+    # 2 is gone; 3 moved to 2, where 戊句 now follows it: both are named as before the edit.
+    (changed,) = report["zh"]
+    assert (changed["retakes_moved"], changed["retakes_released"]) == ({}, ["2", "3"])
+    assert repository.read(paths["cast"])["retakes"]["05"]["groups"] == {}
+
+
 ANCHORED = {
     "03": ["依据{order}有先后{/order}。", "最先是{law}法律{/law}。"],
     "04": ["如果{reversible}后果是否可逆{/reversible}，就选{tier}轻量档{/tier}。"],
