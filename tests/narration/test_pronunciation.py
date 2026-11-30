@@ -265,6 +265,19 @@ FAULTS = [
     ([OPEN_SPEC], "en", "the file", "Input should be a valid dictionary"),
     ({"targets": []}, "en", "normalization", "Field required"),
     ({"normalization": {"kind": "name"}}, "en", "normalization", "Input should be a valid list"),
+    (
+        {"normalization": [], "sources": {"id": "cmudict"}},
+        "en",
+        "sources",
+        "Input should be a valid list",
+    ),
+    ({"normalization": [], "targets": TERM}, "en", "targets", "Input should be a valid list"),
+    (
+        {"normalization": [], "embedded_names": "OpenSpec"},
+        "zh",
+        "embedded_names",
+        "Input should be a valid list",
+    ),
     ({"normalization": ["OpenSpec"]}, "en", "normalization.0", "Input should be a valid dict"),
     (
         {"normalization": [{"display": "Zo", "spoken": "Zoh"}]},

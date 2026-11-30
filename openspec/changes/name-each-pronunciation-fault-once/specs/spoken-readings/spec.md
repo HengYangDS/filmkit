@@ -2,7 +2,7 @@
 
 ### Requirement: An edition's pronunciation holds the form its readers read
 
-Wherever an edition's pronunciation is read, the engine SHALL refuse it, naming the file and every fault at once, where it is no object or states no `normalization` list, or where a source lacks an `id` of one or more characters, a target lacks a `term` of one or more characters or a `kind` (or, where its language reads Han characters by pinyin, a `target_reading`), a citation is neither a source's id nor a list of them, or an entry of `embedded_names` is no text of one or more characters.
+Wherever an edition's pronunciation is read, the engine SHALL refuse it, naming the file and every fault at once, where it is no object, states no `normalization` list or states `sources`, `targets` or `embedded_names` as no list, or where a source's `id`, a target's `term` or an embedded name is no text of one or more characters, a target lacks a `kind` (or, where its language reads Han characters by pinyin, a `target_reading`), or a citation is neither a source's id nor a list of them.
 
 #### Scenario: Two entries of another form
 
@@ -13,6 +13,11 @@ Wherever an edition's pronunciation is read, the engine SHALL refuse it, naming 
 
 - **WHEN** the English pronunciation states an empty normalization and no sources, targets or embedded names
 - **THEN** it is read as holding none of them, and no refusal names it
+
+#### Scenario: Targets stated as no list
+
+- **WHEN** the English pronunciation states its `targets` as one object
+- **THEN** the refusal names the file and `targets`
 
 #### Scenario: A citation that is no source's id
 
