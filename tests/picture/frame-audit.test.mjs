@@ -108,7 +108,7 @@ test("the frame audit reports a stretch of the film, its traces, its marks and i
     .split("\n")
     .map((line) => line.split("\t"));
   assert.ok(
-    rows.length > 0 && rows.every((row) => row.length === 5 && Number.isFinite(Number(row[2]))),
+    rows.length > 0 && rows.every((row) => row.length === 6 && Number.isFinite(Number(row[2]))),
   );
   // Every text of every frame, whatever its role: its time, scene, role, contrast, opacity and whole text. The
   // captions are traced with the scene's names, and every label of the label trace is among them.

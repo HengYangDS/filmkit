@@ -302,11 +302,12 @@ function thinSpeech(f) {
 function emptySpeech(f) {
   if (f.speaking && f.sceneMarks + f.sceneTexts < 2) extendRun(empty, f.speaking.id, f.t);
 }
-/* TRACE: each scene name of every frame, a placed name whole, with its contrast and opacity. */
+/* TRACE: each scene name of every frame, a placed name whole, with its contrast and opacity, and last the text the
+ * label paints, a line or a part of its name, so that each is judged against its own words (sync_audit.py). */
 function labelTrace(f) {
   for (const v of f.labels)
     trace.push(
-      `${f.t.toFixed(2)}\t${v.scene}\t${contrast(v.color, v.alpha).toFixed(2)}\t${v.alpha.toFixed(3)}\t${v.whole ?? v.text}`,
+      `${f.t.toFixed(2)}\t${v.scene}\t${contrast(v.color, v.alpha).toFixed(2)}\t${v.alpha.toFixed(3)}\t${v.whole ?? v.text}\t${v.text}`,
     );
 }
 /* TEXTS: every text of every frame, in or out of a scene and whatever its role, a placed name whole, with its role, its
