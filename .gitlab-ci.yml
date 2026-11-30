@@ -12,6 +12,7 @@ stages:
 verify:macos:review:
   before_script:
     - mise install --locked --jobs=1
+    - brew list --versions ffmpeg exiftool rsync
     - mise run bootstrap
     - mise run sample:supply-source
     - mkdir -p build/evidence/ci
@@ -41,6 +42,7 @@ verify:macos:review:
 verify:macos:protected:
   before_script:
     - mise install --locked --jobs=1
+    - brew list --versions ffmpeg exiftool rsync
     - mise run bootstrap
     - mise run sample:supply-source
     - mkdir -p build/evidence/ci

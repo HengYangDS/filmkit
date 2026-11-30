@@ -30,5 +30,6 @@ its delivery needs rsync 3; Homebrew owns all three
 reaches the network. The engine's suite and its proof run the same three from
 the launch path, as a film's build does, so launch the proof as
 [`CONTRIBUTING.md`](CONTRIBUTING.md#prepare-the-tools) states under "Prepare the
-tools". Both forges' jobs run the same full proof, and GitHub's job installs the
-three with Homebrew before it; the sample film's build is a local acceptance.
+tools". Both forges' jobs run the same full proof: GitHub's job installs the
+three with Homebrew before it, and GitLab's job first checks that its guest
+holds them. The sample film's build is a local acceptance.

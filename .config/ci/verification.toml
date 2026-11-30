@@ -7,11 +7,13 @@ timeout_minutes = 45
 mise_version = "2026.11.14"
 
 # GitHub's job, on a runner that ends with it, installs Homebrew's FFmpeg, ExifTool and rsync 3,
-# which the behaviour gates' marked tests run, before the bootstrap (design decision 1 of
+# which the behaviour gates' marked tests run, before the bootstrap. GitLab's job runs on a
+# long-lived guest that holds the three from its own provisioning, and checks before the bootstrap
+# that they are there; `brew list --versions` exits 1 when one is absent (design decision 1 of
 # one-proof-per-head).
 [supply.checks]
 github = ["brew install ffmpeg exiftool rsync", "mise run bootstrap", "mise run sample:supply-source"]
-gitlab = ["mise run bootstrap", "mise run sample:supply-source"]
+gitlab = ["brew list --versions ffmpeg exiftool rsync", "mise run bootstrap", "mise run sample:supply-source"]
 
 [github]
 runners = ["macos-latest"]
