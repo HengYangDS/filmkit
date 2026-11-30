@@ -98,7 +98,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     monkeypatch.setattr(anchors, "require_editions", refusing(anchors.AnchorError, "anchor rule"))
     monkeypatch.setattr(anchor_reads, "check", refusing(anchors.AnchorError, "unmarked read"))
     monkeypatch.setattr(subsets, "check", refusing(subsets.SubsetError, "subset finding"))
-    for name in ("npm_packages", "picture_template", "runtime"):
+    for name in ("written", "npm_packages", "picture_template", "runtime"):
         monkeypatch.setattr(check, name, lambda _root, n=name: [f"{n} finding"])
     monkeypatch.setattr(check, "python_lock", lambda _root, read: ["python_lock finding"])
     verdict = check.asked(repository.ROOT, write=False)
@@ -110,6 +110,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
         "readings": ["zh: reading finding", "en: reading finding"],
         "captions": ["caption finding"],
         "references": ["zh: reference finding", "en: reference finding"],
+        "written": ["written finding"],
         "anchors": ["anchor rule"],
         "picture_reads": ["unmarked read"],
         "subsets": ["subset finding"],
@@ -122,7 +123,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     with pytest.raises(SystemExit) as refused:
         check.run()
     line = str(refused.value.code)
-    assert "\n" not in line and line.startswith("check: 16 findings: declaration: ")
+    assert "\n" not in line and line.startswith("check: 17 findings: declaration: ")
     assert "| runtime: runtime finding" in line
 
 
@@ -205,7 +206,7 @@ def test_a_passing_run_writes_the_same_verdict_after_an_edit_of_one_script(copie
     plans = {code: (copied / readings.plan_path(code)).is_file() for code in ("zh", "en")}
     assert plans == {"zh": True, "en": True}
     script = copied / Edition("zh").script
-    script.write_text(script.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    repository.write(script, dict(reversed(repository.read(script).items())))
     check.run()
     assert (copied / check.VERDICT).read_bytes() == written
 
@@ -381,13 +382,13 @@ def test_each_heteronym_occurrence_the_readings_do_not_hold_is_named_under_readi
     copied, grammar, named
 ):
     held = json.loads((copied / READINGS).read_text(encoding="utf-8"))
-    (copied / READINGS).write_text(json.dumps(held | {"grammar": {"recording": grammar}}))
+    repository.write(READINGS, held | {"grammar": {"recording": grammar}})
     verdict = check.asked(repository.ROOT, write=False)
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": named}
 
 
 def test_a_readings_file_of_another_form_is_one_finding_and_every_other_question_is_asked(copied):
-    (copied / READINGS).write_text(json.dumps({"grammar": {"recording": ["noun"]}}))
+    repository.write(READINGS, {"grammar": {"recording": ["noun"]}})
     verdict = check.asked(repository.ROOT, write=False)
     said = (
         f"en: {READINGS} is not an edition's readings: grammar.recording: Input should be an object"
@@ -414,7 +415,7 @@ def test_a_version_1_pronunciation_still_holds_each_heteronym_occurrence(copied,
     shared = film.FILM.pronunciation.model_copy(update={"schema_version": 1})
     monkeypatch.setattr(readings, "FILM", film.FILM.model_copy(update={"pronunciation": shared}))
     held = json.loads((copied / READINGS).read_text(encoding="utf-8"))
-    (copied / READINGS).write_text(json.dumps(held | {"grammar": {"recording": {}}}))
+    repository.write(READINGS, held | {"grammar": {"recording": {}}})
     verdict = check.asked(repository.ROOT, write=False)
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [UNRECORDED]}
 

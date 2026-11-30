@@ -24,7 +24,7 @@ None.
 
 ## Impact
 
-- **Engine:** `places.py` (the edition files the engine writes); `repository.py` (the form of a JSON value, which `write` uses); `delivery/release.py` (the record's form through it); `check.py` (the question `written`, its docstring and its order).
+- **Engine:** `places.py` (the edition files the engine writes); `repository.py` (the form of a JSON value, which `write` uses); `delivery/release.py` (the record's form through it); `check.py` (the question `written`, its docstring and its order); `graph/chain.py` (the node `check` reads the release record aside).
 - **Tests:** the five cases of a segment's words in `tests/test_check.py`, moved unchanged to `tests/test_check_segments.py`, so that its case that asks every question at once names `written` within 500 effective lines; the question's cases in a file of their own beside it, `tests/test_check_written.py`, the fault seen red at the lane's base with a readings file in Prettier's layout; a test that holds the page's increment equal to the sample's.
 - **Repository:** `.config/checks/format-selection/policy.toml` (the sample's written sources in the page's increment); `system/gates.toml` (the gate `sample-sources` names `written`).
 - **Documentation:** `docs/film-layout.md`; `CHANGELOG.md`, under `Changed`, marked **Breaking:**, with how a film adopts the question.

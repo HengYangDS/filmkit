@@ -442,11 +442,14 @@ SHARED = {
         ("cover_png", "cover_jpg", "player", "shot_plan", "viewing_package", "entry"), _PACKAGE
     ),
 }
-# Reads a node makes that are no input of it, each with its reason, of two kinds: a read of a later
-# node's output, which as an input would close a cycle (build/evidence/record-every-run/
-# research.md); and a read that holds a gate's record to what the gate binds, which the node
-# binds through the gate's record and its wait for the gate, not by the bytes. The check of each
-# run's opens allows them and reports each as an exemption.
+# Reads a node makes that are no input of it, each with its reason, of three kinds: a read of a
+# later node's output, which as an input would close a cycle (build/evidence/record-every-run/
+# research.md); a read that holds a gate's record to what the gate binds, which the node binds
+# through the gate's record and its wait for the gate, not by the bytes; and the check's read of
+# the release record, whose form it holds and which `filmkit release` writes after the check it
+# runs, so that as an input it would leave the check stale after every release (design decision 3
+# of declare-the-sources-the-engine-writes). The check of each run's opens allows them and reports
+# each as an exemption.
 # A render holds the picture gate's record to what the gate binds and the render does not read
 # itself (`rendering.require_passing_gates`): the declaration, which the gate binds whole, and the
 # uncaptioned stage's record, on which the mass audit measured. The render binds the gate's record
@@ -459,6 +462,11 @@ GATE_BINDING = (
     lambda e: {name: picture_gates.bound_inputs(e)[key] for key, name in GATE_ASIDE.items()},
 )
 ASIDE: dict[str, tuple[str, Callable[[Edition], Places]]] = {
+    "check": (
+        "the check holds the form of the release record, which filmkit release writes after the "
+        "check it runs",
+        lambda _: {"release_record": root(repository.RELEASE_RECORD)},
+    ),
     "package-metadata": (
         "the player page states the sizes of the films that package-film writes",
         lambda e: {f"film_{kind}": e.film(kind) for kind in packaging.RENDITIONS},
