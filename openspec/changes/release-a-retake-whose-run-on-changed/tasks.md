@@ -27,6 +27,6 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 6. Landing
 
-- [ ] 6.1 Run the probe `measure/probe_run_ons.py` again on the films it names with the lane's engine. Done when `acceptance.md` states each film's count and the design's decision 5 still names them, or is restated.
+- [x] 6.1 Run the probe `measure/probe_run_ons.py` again on the films it names with the lane's engine. Done when `acceptance.md` states each film's count and the design's decision 5 still names them, or is restated. Held: the probe was restated for the rule's new form, its thoughts derived by `script_thoughts` and the stale retakes named by `stale_run_ons`, and run with the build's engine; the fused film's preview copies hold 8 of 61 run-on retakes that no longer follow, the same eight, and the ETHOS film's December lane, at `526fb4d`, and the sample hold none, so decision 5 stands as written (`acceptance.md`, task 6.1).
 - [ ] 6.2 Compare each of the Change's commits with its parent by path. Done when `acceptance.md` lists them, `git diff --name-only <commit>^ <commit> -- examples` prints nothing for each, and every path they change is one the proposal's Impact names or the Change's own folder.
 - [ ] 6.3 **Heavy.** On the Change's head, `ethos prove --host --execute --gate native-static --gate native-behavior --gate node-behavior --change release-a-retake-whose-run-on-changed --expect-head <head> --json` (design decision 6). Done when the three gates pass and the result stands in the Change's evidence.
