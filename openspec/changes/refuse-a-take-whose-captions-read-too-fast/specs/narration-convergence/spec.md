@@ -2,7 +2,7 @@
 
 ### Requirement: A take is held to its language's reading rate
 
-For an edition whose language declares a reading rate, the judgment SHALL refuse a take by the line `rate` when a caption cue of its thought reads above that rate, naming the cue and its rate, unless the film declares the cue's shown text for the edition in `[[captions.rate_exceptions]]`. Where the language declares no rate, the line SHALL be recorded as not judged. No record of the owner's hearing SHALL settle the line.
+For an edition whose language declares a reading rate, the judgment SHALL refuse a take by the line `rate` when a caption cue of its thought reads above that rate, naming the cue and its rate, unless the film declares the cue's shown text for the edition in `[[captions.rate_exceptions]]`. Where the language declares no rate, or the edition's script declares no caption timing or no pause contract, the line SHALL be recorded as not judged. No record of the owner's hearing SHALL settle the line.
 
 #### Scenario: A cue read too fast
 
@@ -19,6 +19,11 @@ For an edition whose language declares a reading rate, the judgment SHALL refuse
 - **WHEN** a Chinese take is judged
 - **THEN** its `rate` line is recorded as not judged, since the language declares no reading rate
 
+#### Scenario: A script without caption timing or a pause contract
+
+- **WHEN** an English take is judged and its edition's script declares no `caption_timing`, or no `voice_performance`
+- **THEN** its `rate` line is recorded as not judged, since the script declares no caption timing or no pause contract
+
 #### Scenario: A heard take with a fast cue
 
 - **WHEN** the owner's hearing of a take settles `units` and `clarity` and one of its cues reads at 25.8 characters per second
@@ -31,12 +36,17 @@ For an edition whose language declares a reading rate, the judgment SHALL refuse
 
 ### Requirement: A take's cues are timed as the sound gate will time them
 
-The line SHALL time a thought's cues by the function that times the edition's cues, on the edition's caption lines that fall in the thought, the take's words aligned with the thought's display text, and its pauses inside the thought shaped as the assembly shapes them. A take whose words the timing cannot place SHALL fail the line.
+The line SHALL time a thought's cues by the function that times the edition's cues, on the edition's caption lines that fall in the thought as its segment's display copy sets them, each quote mark in the role that the whole segment gives it, the take's words aligned with the thought's display text, and its pauses inside the thought shaped as the assembly shapes them. A take whose words the timing cannot place SHALL fail the line.
 
 #### Scenario: Authored lines
 
 - **WHEN** a segment authors its caption lines
 - **THEN** each thought's cues are timed on the authored lines that fall in it
+
+#### Scenario: A quotation that closes in the next thought
+
+- **WHEN** a straight quote opens in one thought and closes after a sentence's end in the next, whose last cue, "And so it went on and on and on to the end.", reads at 25.8 characters per second
+- **THEN** that cue joins no cue before it, and the take fails `rate`, as the sound gate refuses the cue
 
 #### Scenario: A pause inside a cue above its cap
 
@@ -88,12 +98,22 @@ Where the timing starts a thought's last cue before its first word on the though
 
 ### Requirement: A segment's cues are timed as the line times a take's
 
-The gate `gate-rate` SHALL time each thought's cues on its segment's recording, decoded and shaped as the assembly does it, by the line `rate`'s function and bound, and SHALL shorten a thought's first cue by the quiet the design may remove before it, so that the sound gate refuses no cue of an edition the judgment accepts but a declared one.
+The gate `gate-rate` SHALL time each thought's cues on its segment's recording, decoded and shaped as the assembly does it, by the line `rate`'s function and bound, and SHALL shorten a thought's first cue by the quiet the design may remove before it, reading each join on the thoughts as the assembly levels them, and a segment's recording past its last word before a join's design moves that word, so that the sound gate refuses no cue of an edition the judgment accepts but a declared one.
 
 #### Scenario: A first word inside the join's quiet
 
 - **WHEN** a thought's first word is aligned before the middle of a heard quiet of 0.10 s at its join, and the design may remove that quiet
 - **THEN** the thought's first cue is timed 0.10 s shorter
+
+#### Scenario: A join that the levelling makes quiet
+
+- **WHEN** a thought 6 dB louder than the next is levelled 2.27 dB down, so that the noise before the gain's change falls under the quiet's peak and the join's native quiet grows from 0.235 s to 0.405 s, past the thought range's 0.3 s, and the next thought's first word is aligned before the middle of the join's heard quiet of 0.10 s
+- **THEN** the next thought's first cue is timed 0.10 s shorter
+
+#### Scenario: A segment's last cue after a shortened join
+
+- **WHEN** a segment's recording ends 0.15 s after its last word, the tail guard is 0.30 s, the closing pause is 2.6 s, and the design removes 0.10 s at a join before that word
+- **THEN** the segment's last cue is held 2.75 s past its last word, as the layout holds it
 
 #### Scenario: The sound gate refuses nothing the line passed
 
