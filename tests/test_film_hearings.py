@@ -103,6 +103,6 @@ def test_a_hearing_of_a_reference_where_none_stands_is_refused_naming_the_record
     with pytest.raises(FilmError) as refusal:
         film.load(declared)
     assert (
-        "narration.heard en 05.1 names reference, but no term declares an en reference in 05.1"
-        in str(refusal.value)
+        f"narration.heard en 05.1 {TAKE} names reference, but no term's en reference stands in "
+        "05.1; remove reference from its lines" in str(refusal.value)
     )

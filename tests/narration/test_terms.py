@@ -380,7 +380,9 @@ def test_a_reference_said_more_openly_than_the_others_is_refused_with_its_ratios
     refusal = (
         "en 03.1 ETHER #0 at 0.00 s, the reference: its first vowel measures F1 420 Hz and F2 "
         "2200 Hz, 1.59 and 0.81 times the median F1 264 Hz and F2 2718 Hz of the edition's 22 "
-        "other occurrences; a reference may reach 1.5 times their F1 and 0.85 times their F2"
+        "other occurrences; a reference may reach 1.5 times their F1 and 0.85 times their F2; give "
+        "03.1 another take or declare another occurrence of ETHER as its en reference in "
+        "[[narration.terms]]"
     )
     assert record["failures"] == [refusal]
     assert terms.refusals("en", (term,), [narrated]) == [refusal]

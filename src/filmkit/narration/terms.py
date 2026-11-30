@@ -447,15 +447,20 @@ def outside(code: str, term: str, heard: Occurrence, vowel: Vowel | None, kept: 
     )
 
 
-def unlike_others(code: str, term: str, heard: Occurrence, vowel: Vowel, median: Median) -> str:
-    """The refusal of a reference said more openly than its edition's other occurrences."""
+def unlike_others(
+    code: str, term: NarrationTerm, heard: Occurrence, vowel: Vowel, median: Median
+) -> str:
+    """The refusal of a reference said more openly than its edition's other occurrences, with what
+    the film does: another take of its thought, or another reference (`another_reference`)."""
     first, second = vowel.ratios(median.vowel)
+    place = f"{code} {heard.thought} {term.term} #{heard.index} at {heard.start:.2f} s"
     return (
-        f"{code} {heard.thought} {term} #{heard.index} at {heard.start:.2f} s, the reference: its "
-        f"first vowel measures F1 {vowel.f1_hz:.0f} Hz and F2 {vowel.f2_hz:.0f} Hz, {first:.2f} "
-        f"and {second:.2f} times the median F1 {median.vowel.f1_hz:.0f} Hz and F2 "
-        f"{median.vowel.f2_hz:.0f} Hz of the edition's {median.count} other occurrences; a "
-        f"reference may reach {F1_RATIO} times their F1 and {F2_RATIO} times their F2"
+        f"{place}, the reference: its first vowel measures F1 {vowel.f1_hz:.0f} Hz and F2 "
+        f"{vowel.f2_hz:.0f} Hz, {first:.2f} and {second:.2f} times the median F1 "
+        f"{median.vowel.f1_hz:.0f} Hz and F2 {median.vowel.f2_hz:.0f} Hz of the edition's "
+        f"{median.count} other occurrences; a reference may reach {F1_RATIO} times their F1 and "
+        f"{F2_RATIO} times their F2; give {heard.thought} another take or "
+        f"{another_reference(term, code)}"
     )
 
 
@@ -501,7 +506,7 @@ def term_record(code: str, term: NarrationTerm, narrated: list[Narrated]) -> dic
         passes = vowel is not None and vowel.like(standard)
         if occurrence is heard and not held["passes"]:
             passes = False
-            failures.append(unlike_others(code, term.term, heard, standard, median))
+            failures.append(unlike_others(code, term, heard, standard, median))
         record["occurrences"].append(
             {
                 "thought": occurrence.thought,

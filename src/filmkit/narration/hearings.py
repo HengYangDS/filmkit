@@ -43,7 +43,8 @@ REFERENCE = "reference"
 def refusals(narration: Narration, author: str) -> list[str]:
     """What the declaration's records of hearing are refused with when it loads: a line named
     twice, a listener who is not the film's author, a second record of one take, and `reference`
-    named on a thought that holds no term reference of the record's edition."""
+    named on a thought that holds no term reference of the record's edition, which the record is
+    to drop."""
     heard = narration.heard
     takes = [record.take for record in heard]
     found = [
@@ -64,8 +65,8 @@ def refusals(narration: Narration, author: str) -> list[str]:
     ]
     places = {(code, at.thought) for term in narration.terms for code, at in term.reference.items()}
     found += [
-        f"narration.heard {record.edition} {record.thought} names {REFERENCE}, but no term "
-        f"declares an {record.edition} reference in {record.thought}"
+        f"{named(record)} names {REFERENCE}, but no term's {record.edition} reference stands in "
+        f"{record.thought}; remove {REFERENCE} from its lines"
         for record in heard
         if REFERENCE in record.lines and (record.edition, record.thought) not in places
     ]
