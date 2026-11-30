@@ -9,6 +9,7 @@ import pytest
 import filmkit.narration.script_edits as narration_script_edits
 import filmkit.repository as repository
 from filmkit.graph import cli
+from filmkit.production import Edition
 
 OPEN_SPEC = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "name"}
 
@@ -277,6 +278,33 @@ def test_a_released_retake_that_had_moved_is_named_by_its_index_before_the_edit(
     (changed,) = report["zh"]
     assert (changed["retakes_moved"], changed["retakes_released"]) == ({}, ["2", "3"])
     assert repository.read(paths["cast"])["retakes"]["05"]["groups"] == {}
+
+
+@pytest.mark.parametrize(
+    ("treatment", "bound"),
+    [(None, {}), ({"trim_end_seconds": 0.05}, {"04.1": 147226})],
+    ids=["the same voice", "another treatment"],
+)
+def test_a_voice_binding_acts_on_the_retakes_the_run_on_release_leaves(
+    copied, capsys, treatment, bound
+):
+    # The sample's Chinese 01.1 reads on into words that 01.2 does not say; 04.1 holds a retake.
+    zh = Edition("zh")
+    cast = repository.read(zh.cast)
+    cast["retakes"]["01"]["groups"]["1"]["run_on"] = {"spoken_text": "旧话。", "cut_sample": 48000}
+    repository.write(zh.cast, cast)
+    record = {key: cast[key] for key in ("reference_sha256", "reference_text", "derivation")}
+    record |= {"reference_treatment": treatment} if treatment else {}
+    (copied.parent / "voice.json").write_text(json.dumps(record, ensure_ascii=False), "utf-8")
+    write_edits(copied, {"reference": {"zh": [["../voice.json", str(zh.places.reference)]]}})
+    cli.main(["edit", "--edits", str(copied / "edits.json")])
+    report = json.loads(capsys.readouterr().out)
+    # Each released retake is named once: 01.1 by the release, in its segment's entry, and 04.1
+    # by a binding that changes the voice, under `released_retakes`; the same voice keeps it.
+    named = [(entry["segment"], entry["retakes_released"]) for entry in report["editions"]["zh"]]
+    assert (named, report["references"]["zh"]["released_retakes"]) == ([("01", ["1"])], bound)
+    kept = {} if treatment else {"01": {"groups": {}}, "04": cast["retakes"]["04"]}
+    assert repository.read(zh.cast)["retakes"] == kept
 
 
 ANCHORED = {

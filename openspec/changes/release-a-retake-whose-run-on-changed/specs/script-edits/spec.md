@@ -33,3 +33,39 @@ After an edition's edits, `filmkit edit` SHALL release every run-on retake of th
 
 - **WHEN** the edit of the same-segment scenario runs with `--dry-run`
 - **THEN** it reports the same entry and writes nothing
+
+## MODIFIED Requirements
+
+### Requirement: A binding that changes the voice releases the cast's retakes
+
+Where a `reference` edit changes the cast's digest, transcript or treatment, it SHALL release every retake that the edition's other edits and its run-on release leave, naming each under `released_retakes` with its seed, null where it states none, and name the edition's hearings and term references; where all three stand, it SHALL write the derivation alone and keep those retakes. A retake the run-on release released SHALL be named in its segment's `retakes_released` alone.
+
+#### Scenario: The same voice with its chain
+
+- **WHEN** the record states the cast's present digest, transcript and treatment and a derivation that differs
+- **THEN** the cast's derivation is written, every retake is kept, and the report names no hearing or term reference
+
+#### Scenario: Another treatment
+
+- **WHEN** the record states the cast's present digest and transcript and another treatment
+- **THEN** the cast states the record's treatment, every retake of the cast is released, and the report's `released_retakes` names each with its seed, null where it states none
+
+#### Scenario: What the new voice replaces
+
+- **WHEN** the binding changes the Chinese voice, the film records the owner's hearing of a Chinese take, and the Chinese edition declares a term reference
+- **THEN** the report names the hearing, the term reference and, under `released_retakes`, each released retake with its seed
+
+#### Scenario: A dry run
+
+- **WHEN** the same binding runs with `--dry-run`
+- **THEN** it reports the same and writes nothing
+
+#### Scenario: The same voice over a run-on that no longer follows
+
+- **WHEN** the Chinese cast holds a retake of 01.1 whose run-on is not what 01.2 says and a retake of 04.1, and the record states the cast's present digest, transcript and treatment
+- **THEN** 01.1's retake is released and named under segment 01's `retakes_released`, 04.1's is kept, and `released_retakes` names none
+
+#### Scenario: Another treatment over a run-on that no longer follows
+
+- **WHEN** the record binding the same cast states another treatment
+- **THEN** 01.1's retake is named under segment 01's `retakes_released` alone and 04.1's under `released_retakes` alone, with its seed, and the cast keeps no retake
