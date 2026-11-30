@@ -26,7 +26,7 @@ The engine at `b0e9eb9` (tag `v0.39.0`), read on 30 November 2026 [S2]. Paths ar
 
 ## Decisions
 
-The drafter took these decisions on 30 November 2026 for the engine's maintainer, who confirms them when the Change opens in the 0.40.0 lane.
+The drafter took these decisions on 30 November 2026 for the engine's maintainer, who confirmed them on 30 November 2026, when the Change opened in the 0.40.0 lane.
 
 ### 1. One check of every citation, in `validate_part`
 
