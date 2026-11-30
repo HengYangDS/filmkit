@@ -163,8 +163,8 @@ version policy are the shared rules'.
    of `node-behavior`'s would move it to ETHOS's own session form (c8, decision 2).
 
    **The forges.** GitHub's job, on a runner that ends with it, installs the three with
-   `brew install ffmpeg exiftool rsync` (task 2.3). Each guest is to hold them by its maintainer's
-   provisioning, asked before the lane opened (task 1.2), which waits on the owner's answer (Open
+   `brew install ffmpeg exiftool rsync` (task 2.3). Each guest holds them from its own Homebrew,
+   installed through the guest's Homebrew owner by the owner's decision (task 1.2, Open
    Question 4), and GitLab's job checks them (task 2.4) with
    `brew list --versions ffmpeg exiftool rsync`, which exits 1 when one of them is absent (read on
    the maintainer's host with an absent formula). No job installs a Homebrew formula on a guest: a
@@ -486,8 +486,8 @@ cases and outcomes ETHOS compares with it (`contracts/gates.py:85`, `:127`, `:19
   records the versions. A node's pin, the first line of `ffmpeg -version` (`graph/runs.py:213-224`),
   names the version in the sample's run records.
 - [The forges' jobs have the three] → GitHub's job installs them (task 2.3) and GitLab's checks the
-  guests' once the owner allows them (task 2.4, Open Question 4); task 5.3 measures GitHub's install
-  seconds and reads the guests' versions before the archive.
+  guests', which hold them by the owner's decision (task 2.4, Open Question 4); task 5.3 measures
+  GitHub's install seconds and reads the guests' versions before the archive.
 - [Node's reports] → ETHOS reads a JUnit report by its `testsuite` and `testcase` elements
   (`quality_reports.py:98-113`) and lcov by tracked file (`native/evidence.py:90-99`), and its own
   JavaScript gate feeds it Node's `junit` report (source, `tools/ci/sessions.py:441-442`). The
@@ -532,7 +532,11 @@ path, and the forges' Homebrew steps; the release chain then needs its separate 
 3. Does a later proof in the same lane read the copy that the suite stages below
    `examples/sample-film/build/`? Task 5.2 records what the run leaves there; the answer decides
    whether that copy needs a home outside the lane.
-4. For the owner, open since the guests' maintainer answered on 30 November 2026 that the guests'
-   software is his to decide: may the CI guests take Homebrew's FFmpeg, ExifTool and rsync 3 from
-   their maintainer (task 1.2)? Task 2.4, task 5.3, the archive and every GitLab run of the lane
-   wait on his answer; a no brings him decision 1's fallback for the guests.
+4. For the owner: may the CI guests take Homebrew's FFmpeg, ExifTool and rsync 3 (task 1.2)? The
+   guests' maintainer answered on 30 November 2026 that the guests' software is the owner's to
+   decide. **Answered by the owner on 30 November 2026: yes.** The engine's maintainer installs the
+   three through the guest's Homebrew owner: a read-only inventory first, then one host ticket in a
+   window with no guest job, nothing on the guest changed beyond the install's own formulae. The
+   owner also allowed the one upgrade that the inventory found the install would make, zstd 1.5.7_1
+   to 1.6.0; Homebrew made none, since rsync's bottle links the guest's zstd. Decision 1's fallback
+   for the guests does not arise.

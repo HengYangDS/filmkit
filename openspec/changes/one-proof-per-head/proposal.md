@@ -95,13 +95,14 @@ None.
   needs them provisioned by its maintainer: task 1.2's request went before the lane opened, and its
   result holds task 2.4, task 5.3, the archive and every GitLab run of the lane. No head goes to a
   proposal ref before task 2.4 lands; task 5.3 then measures both forges before the archive.
-- **The owner's word:** one question is open. The guests' maintainer answered on 30 November 2026
-  that the guests' software is the owner's to decide: may the CI guests take Homebrew's FFmpeg,
-  ExifTool and rsync 3? Task 2.4, task 5.3, the archive and every GitLab run of the lane wait on
-  his answer, and a no brings him the design's fallback for the guests (design decision 1, Open
-  Question 4). The engine's maintainer's next report also tells him that the forges' jobs take
-  Homebrew's bottles of the day for the three, with no 24-hour hold, which the repository keeps for
-  its locked supply (C-17), and that the films' hosts have always built with Homebrew's tools so.
+- **The owner's word:** the guests' maintainer answered on 30 November 2026 that the guests'
+  software is the owner's to decide, and the owner allowed it the same day: the CI guest takes
+  Homebrew's FFmpeg, ExifTool and rsync 3, installed by the engine's maintainer through the guest's
+  Homebrew owner (design decision 1, Open Question 4). Task 2.4, task 5.3, the archive and the
+  lane's GitLab runs follow from it, and the design's fallback for the guests does not arise. The
+  engine's maintainer's next report also tells him that the forges' jobs take Homebrew's bottles of
+  the day for the three, with no 24-hour hold, which the repository keeps for its locked supply
+  (C-17), and that the films' hosts have always built with Homebrew's tools so.
 - **ETHOS:** the engine's maintainer asks ETHOS's maintainers which form they intend for a host tool
   that a repository's tests run (design decision 7; task 1.3).
 - **Release:** filmkit 0.40.0, the first of its Changes; the Changes after it in 0.40.0 take the
