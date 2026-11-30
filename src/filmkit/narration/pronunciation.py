@@ -34,8 +34,8 @@ SPOKEN_SEGMENT = ("id", "text", "spoken_text", "utterance_groups")
 
 
 class PronunciationError(ValueError):
-    """An edition's pronunciation is missing, contradicts its own stress, or cites for a target or
-    a normalization rule a source that no list holds."""
+    """An edition's pronunciation is missing, contradicts its own stress, or one of its targets or
+    normalization rules cites a source that no list holds."""
 
 
 def pronunciation(code: str) -> tuple[dict, str]:
@@ -78,10 +78,9 @@ def validate_part(code: str, part: dict, path: str, shared: set[str] = frozenset
     citing = [(f"the target {target['term']}", target.get("source")) for target in targets] + [
         (
             f"the normalization rule that respells {rule.get('display')} as {rule.get('spoken')}",
-            cited,
+            rule.get("source"),
         )
         for rule in part.get("normalization", [])
-        if (cited := rule.get("source")) is not None
     ]
     unlisted = [
         f"{path}: {what} cites the source {source!r}, which neither {path} nor the declaration's "

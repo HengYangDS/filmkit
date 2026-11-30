@@ -676,7 +676,8 @@ class Register(Declared):
 
 
 class PronunciationSource(Declared):
-    """A source that pronunciation targets cite: its id, and what the film records of it."""
+    """A source that pronunciation targets and normalization rules cite: its id, and what the
+    film records of it."""
 
     id: Stated
     provider: str | None = None

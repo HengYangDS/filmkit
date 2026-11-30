@@ -128,7 +128,7 @@ def test_a_target_s_source_is_found_in_its_pronunciation_and_then_in_the_shared_
     )
 
 
-# A Chinese part and a homophone rule, as the ETHOS film's that cite `measured-misreading`.
+# A Chinese part and a homophone rule, like the ETHOS film's rules that cite `measured-misreading`.
 ZH_PART = "content/zh/pronunciation.json"
 HOMOPHONE = {"display": "去重", "spoken": "去虫", "kind": "homophone"}
 MEASURED = {**HOMOPHONE, "source": "measured-misreading"}
