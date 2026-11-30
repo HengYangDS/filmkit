@@ -40,7 +40,7 @@ def cast(*steps: dict, **keys) -> dict:
         "derivation": {
             "identity_root": {"path": IDENTITY, "sha256": repository.content_sha(IDENTITY_BYTES)},
             "steps": list(steps) or [{**REQUEST, "mode": "speaker-embedding"}, last],
-            "scope": "history for a person, which no rule reads",
+            "scope": "history for a person",
         },
         **keys,
     }
@@ -56,7 +56,7 @@ def found(value: dict) -> list[str]:
     return []
 
 
-def test_the_chain_s_form_stands_and_no_other_key_of_the_derivation_is_read(root):
+def test_the_chain_s_form_stands(root):
     # The first step states its request and no made_sha256, the last where its recording was
     # approved and the reference's SHA-256; the scope beside them is history.
     assert found(cast()) == []
