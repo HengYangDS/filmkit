@@ -665,7 +665,9 @@ def gate_refused(code: str, script: dict, records: list[dict], aligned: dict, fi
     each segment aligned with its display text and measured against its own speech: the basis
     a bound take is held to, which a take judged alone cannot give. A declared reference that
     gives no first vowel there names no thought, so it stops the command in one line, which
-    says to declare another occurrence.
+    says to declare another occurrence. The caption cues are timed as the sound gate will time
+    each segment (`caption_rate.refused`), on the edition's whole script beside its spoken part
+    `script`: its `caption_timing`, and each segment's `caption_phrases` and `chapter`.
     """
     film = film or FILM
     edition = Edition(code)

@@ -294,8 +294,11 @@ def spoken(script: dict) -> dict:
     """What the narration, its convergence and the selection read of a script: its pause policy,
     `voice_performance`, and its segments in their order, each by the fields `SPOKEN_SEGMENT`
     names, its id, text, spoken text and thoughts; a field the script does not hold is left out.
-    They read a script through this function alone, so their nodes are stale by a change of
-    these and fresh after any other, its anchors and chapters among them."""
+    Their nodes are stale by a change of these and fresh after any other, its anchors and
+    chapters among them. The narration's judgment also reads the whole script for its line
+    `rate` (`filmkit.narration.caption_rate.plan`): its `caption_timing`, and each segment's
+    `caption_phrases` and `chapter`, which names the gap after it (`gap_kinds`). A change of
+    those leaves the nodes fresh; `filmkit narrate` judges every take again at each run."""
     found = {key: script[key] for key in ("voice_performance", "segments") if key in script}
     if isinstance(found.get("segments"), list):
         found["segments"] = [
