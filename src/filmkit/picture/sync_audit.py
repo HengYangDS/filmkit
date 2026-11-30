@@ -3,7 +3,7 @@
 Reads a label trace written by frame-audit.mjs (TRACE=<file>) and the timeline it ran
 on. A label is legible in a frame where its contrast reaches 3:1, and each run of its legible
 frames that begins after at least 1 s illegible in its scene is an appearance. Labels and their
-" · " pieces, each legible in a frame that paints some of its letters, are judged at each
+" · " pieces, each legible in the frames of a text that shows it (`showing`), are judged at each
 appearance against the spoken occurrence of their letters that starts nearest its first legible
 frame, within 8 s, and that no earlier appearance took; an English label with no such occurrence is
 matched by the Snowball stems of its words in its thought, and the match is recorded as inflected
@@ -99,19 +99,18 @@ def pieces(text: str) -> list[tuple[str, int, int]]:
 
 
 def showing(whole: str, painted: str) -> set[str]:
-    """The " · " pieces of a name that a text it paints shows: each that holds a unit of a place
-    where the text's units stand in the name's, or every piece where they stand nowhere in it, as
-    where the name is painted whole."""
-    needle = units(painted)
-    places = occurrences(units(whole), needle) if needle else []
+    """The " · " pieces of a name that a text it paints shows: the pieces the text is or holds
+    whole, alone; for any other text, each piece that the first place of its units in the name's
+    overlaps, or every piece where they stand nowhere in it."""
     spans = pieces(whole)
-    if not places:
+    held = {piece for piece, _, _ in spans} & {piece for piece, _, _ in pieces(painted)}
+    if held:
+        return held
+    needle = units(painted)
+    at = units(whole).find(needle) if needle else -1
+    if at < 0:
         return {piece for piece, _, _ in spans}
-    return {
-        piece
-        for piece, start, end in spans
-        if any(start < at + len(needle) and at < end for at in places)
-    }
+    return {piece for piece, start, end in spans if start < at + len(needle) and at < end}
 
 
 def legible_labels(
@@ -129,7 +128,7 @@ def legible_labels(
             continue
         painted = fields[3].strip() if len(fields) > 3 else text
         # A label is judged whole, from any text it paints, and by its " · " pieces, each from
-        # the texts that paint some of its units.
+        # the texts that show it.
         for piece in {text} | showing(text, painted):
             seen.setdefault((scene, piece), set()).add(t)
         if painted != text:
