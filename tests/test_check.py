@@ -21,6 +21,7 @@ import filmkit.released as released
 import filmkit.repository as repository
 import filmkit.review.listening_plan as listening_plan
 import filmkit.sources as sources
+from filmkit.captions import CaptionError, phrasing
 from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records
 from filmkit.narration import anchors, readings, references
 from filmkit.picture import anchor_reads, subsets
@@ -92,8 +93,8 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     monkeypatch.setattr(concepts, "check", refusing(concepts.ConceptError, "concept finding"))
     monkeypatch.setattr(register, "check", refusing(register.RegisterError, "register finding"))
     monkeypatch.setattr(readings, "check", refusing(readings.ReadingError, "reading finding"))
-    refused = refusing(references.BindingError, "reference finding")
-    monkeypatch.setattr(references, "check", refused)
+    monkeypatch.setattr(phrasing, "require_said_terms", refusing(CaptionError, "caption finding"))
+    monkeypatch.setattr(references, "check", refusing(references.BindingError, "reference finding"))
     monkeypatch.setattr(anchors, "require_editions", refusing(anchors.AnchorError, "anchor rule"))
     monkeypatch.setattr(anchor_reads, "check", refusing(anchors.AnchorError, "unmarked read"))
     monkeypatch.setattr(subsets, "check", refusing(subsets.SubsetError, "subset finding"))
@@ -107,6 +108,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
         "concepts": ["concept finding"],
         "register": ["register finding"],
         "readings": ["zh: reading finding", "en: reading finding"],
+        "captions": ["caption finding"],
         "references": ["zh: reference finding", "en: reference finding"],
         "anchors": ["anchor rule"],
         "picture_reads": ["unmarked read"],
@@ -120,7 +122,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     with pytest.raises(SystemExit) as refused:
         check.run()
     line = str(refused.value.code)
-    assert "\n" not in line and line.startswith("check: 15 findings: declaration: ")
+    assert "\n" not in line and line.startswith("check: 16 findings: declaration: ")
     assert "| runtime: runtime finding" in line
 
 
