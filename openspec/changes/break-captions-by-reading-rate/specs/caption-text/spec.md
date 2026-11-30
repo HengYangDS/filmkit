@@ -50,6 +50,11 @@ In a language with a reading rate, a sentence its segment does not author SHALL 
 - **WHEN** the only lines that show every line of a sentence for its reading time break inside a phrase
 - **THEN** the sentence keeps its phrasing's lines, and the line read too fast is joined, held or recorded
 
+#### Scenario: No line across a thought's edge for the rate
+
+- **WHEN** a thought ends inside a caption sentence, its last line reads too fast, and only a line across the thought's edge would show every line for its reading time
+- **THEN** the sentence keeps its phrasing's lines, since no cue crosses a thought, and the line read too fast is joined, held or recorded
+
 #### Scenario: A thought's last line measured to the least quiet after it
 
 - **WHEN** a thought's last line reads within the rate up to the next thought's first word, but not up to the end of the least quiet the layout gives after the thought
