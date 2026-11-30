@@ -3,11 +3,13 @@ caption cue reads above its language's reading rate, the choice of one that read
 thought that no take reads in time named not narratable as written."""
 
 import dataclasses
+import tomllib
 import wave
 
 import numpy as np
 import pytest
 from converging import record_of, seed_of
+from sourced import SAMPLE
 
 import filmkit.media as media
 import filmkit.narration.converge as narration_converge
@@ -63,7 +65,7 @@ def timed(bench, studio, monkeypatch):
         declare()
 
     monkeypatch.setattr(narration_converge, "narrate", narrating)
-    monkeypatch.setattr(media, "decoded_recording", decoded, raising=False)
+    monkeypatch.setattr(media, "decoded_recording", decoded)
     monkeypatch.setattr(studio.aligner, "generate", placing)
 
     def begin(first: list) -> None:
@@ -91,6 +93,10 @@ def test_a_thought_whose_cue_reads_too_fast_gets_candidates_and_one_in_time_is_b
 
 def test_a_thought_no_take_reads_in_time_is_named_not_narratable_as_written(timed, studio, voiced):
     timed([voiced(seconds=1.2), voiced()])
+    # The film's declaration, the sample's, which declares no rate exception.
+    declaration = repository.ROOT / repository.DECLARATION
+    declaration.parent.mkdir(parents=True, exist_ok=True)
+    declaration.write_bytes((SAMPLE / repository.DECLARATION).read_bytes())
     studio.sound = lambda _seed, _text: voiced(seconds=1.2)
     with pytest.raises(SystemExit) as refused:
         cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "2"])
@@ -105,6 +111,8 @@ def test_a_thought_no_take_reads_in_time_is_named_not_narratable_as_written(time
     run_ons = [f"    run-on candidate {seed_of(k)}: fails ending, rate" for k in (15, 16)]
     assert lines[6:] == run_ons
     assert record_of()["unsettled"]["26.1"]["failed"] == ["rate"]
-    # No exception is written: the film keeps its declaration, and the cast binds no take.
-    assert not (repository.ROOT / "content/film.toml").exists()
+    # No exception is written: the declaration keeps its bytes and its rate exceptions, none, and
+    # the cast binds no take.
+    assert declaration.read_bytes() == (SAMPLE / repository.DECLARATION).read_bytes()
+    assert "rate_exceptions" not in tomllib.loads(declaration.read_text()).get("captions", {})
     assert "retakes" not in repository.read(Edition("en").cast)
