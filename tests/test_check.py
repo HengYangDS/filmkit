@@ -267,6 +267,15 @@ def pronounced(code: str, change) -> str:
     return path
 
 
+def declared_term(monkeypatch) -> dict:
+    """One declared term, as tests/narration/test_readings.py declares one, and the normalization
+    rule that respells it as itself."""
+    term = film.NarrationTerm(term="HyperFrames", spoken="HyperFrames", ipa="ˈhaɪpərfreɪmz")
+    narration = film.FILM.narration.model_copy(update={"terms": (term,)})
+    monkeypatch.setattr(readings, "FILM", film.FILM.model_copy(update={"narration": narration}))
+    return {"display": "HyperFrames", "spoken": "HyperFrames", "kind": "name"}
+
+
 @pytest.mark.parametrize(
     ("place", "cited"),
     [
@@ -277,13 +286,9 @@ def pronounced(code: str, change) -> str:
 def test_a_pronunciation_refused_in_a_film_with_terms_is_named_under_its_own_edition(
     copied, monkeypatch, place, cited
 ):
-    # One declared term, as tests/narration/test_readings.py declares one, which each edition's
-    # normalization respells as itself; then the Chinese part's first target or rule cites a
-    # source that no list holds.
-    term = film.NarrationTerm(term="HyperFrames", spoken="HyperFrames", ipa="ˈhaɪpərfreɪmz")
-    narration = film.FILM.narration.model_copy(update={"terms": (term,)})
-    monkeypatch.setattr(readings, "FILM", film.FILM.model_copy(update={"narration": narration}))
-    rule = {"display": "HyperFrames", "spoken": "HyperFrames", "kind": "name"}
+    # The declared term, which each edition's normalization respells as itself; then the Chinese
+    # part's first target or rule cites a source that no list holds.
+    rule = declared_term(monkeypatch)
     for code in CODES:
         pronounced(code, lambda part: part.update(normalization=[dict(rule)]))
     path = pronounced("zh", lambda part: part[place][0].update(source="unlisted"))
@@ -294,6 +299,48 @@ def test_a_pronunciation_refused_in_a_film_with_terms_is_named_under_its_own_edi
     )
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [refusal]}
     assert verdict["outcome"] == "refuse"
+
+
+# The Chinese edition's pronunciation, whose faults the cases below name.
+CHINESE = Edition("zh").places.pronunciation
+
+
+def test_a_pronunciation_of_another_form_is_named_once_under_its_own_edition(copied):
+    pronounced("zh", lambda part: part.update(normalization=["重新"]))
+    verdict = check.asked(repository.ROOT, write=False)
+    (said,) = verdict["findings"]["readings"]
+    assert said.startswith(f"zh: {CHINESE} is not an edition's pronunciation: normalization.0: ")
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
+    assert verdict["outcome"] == "refuse"
+
+
+def test_a_missing_pronunciation_is_named_by_the_loader_alone(copied):
+    (copied / CHINESE).unlink()
+    verdict = check.asked(repository.ROOT, write=False)
+    missing = f"{film.DECLARATION} names a missing file: editions.zh: {CHINESE}"
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"declaration": [missing]}
+
+
+def test_a_pronunciation_that_is_not_json_is_named_by_the_loader_alone(copied):
+    (copied / CHINESE).write_text("{")
+    verdict = check.asked(repository.ROOT, write=False)
+    (named,) = verdict["findings"]["declaration"]
+    assert named.startswith(f"{CHINESE} cannot be read: ")
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"declaration": [named]}
+
+
+def test_a_term_one_normalization_does_not_give_is_named_once_under_its_edition(
+    copied, monkeypatch
+):
+    rule = declared_term(monkeypatch)
+    pronounced("zh", lambda part: part.update(normalization=[rule]))
+    english = Edition("en").places.pronunciation
+    said = (
+        f"en: {english}: its normalization gives HyperFrames no spoken form; the film declares "
+        "HyperFrames in [[narration.terms]]"
+    )
+    verdict = check.asked(repository.ROOT, write=False)
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
 
 
 def test_an_occurrence_an_edit_adds_is_named_by_its_report_and_then_by_the_check(copied):
