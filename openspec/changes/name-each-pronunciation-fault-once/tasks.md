@@ -18,7 +18,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 4. The words
 
-- [ ] 4.1 State the pronunciation's form in its row of `docs/film-layout.md`, and record the Change in `CHANGELOG.md` under `Unreleased`, `Fixed`: a pronunciation of another form is named once, under its edition, where 0.40.0 ended the check without a verdict; a missing or unreadable one is named by `declaration` alone; a part's term named once; no film changes a file (design decision 6). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on both pages.
+- [x] 4.1 State the pronunciation's form in its row of `docs/film-layout.md`, and record the Change in `CHANGELOG.md` under `Unreleased`, `Fixed`: a pronunciation of another form is named once, under its edition, where 0.40.0 ended the check without a verdict; a missing or unreadable one is named by `declaration` alone; a part's term named once; no film changes a file (design decision 6). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on both pages. Held: the Markdown format check passes; on a copy of the tree with both pages, ETHOS's prose gate and its Markdown lint pass over 67 Markdown files; the hook's staged text and size checks pass.
 
 ## 5. Acceptance
 
