@@ -78,10 +78,13 @@ def stage(tmp_path, monkeypatch, code, groups, words, captions=()):
         {
             "script_sha256": sha256(tmp_path / edition.script),
             "soundtrack_sha256": sha256(edition.soundtrack),
-            "caption_count": 0,
             "alignment_limits": "Model-aligned words",
+            "caption_count": 0,
             "caption_timing": "Timed",
             "captions_above_reading_rate": [],
+            "captions_rebroken_for_rate": [],
+            "captions_ending_inside_a_list": [],
+            "captions_left_touching": [],
         },
     )
     write_json(

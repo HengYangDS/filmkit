@@ -257,7 +257,8 @@ def test_a_fast_cue_that_can_neither_join_nor_hold_is_recorded_at_its_rate():
     ]
     paced = captions_timing.steady_short_cues(cues, 66, rate=25)
     assert paced == cues
-    fields = captions_timing.caption_receipt_fields({"captions": paced}, "en")
+    timeline = {"caption_timing": {"tail_seconds": 0.25}, "segments": [], "captions": paced}
+    fields = captions_timing.caption_receipt_fields(timeline, "en")
     assert fields["captions_above_reading_rate"] == [
         {
             "segment": "08",
@@ -463,12 +464,17 @@ def test_a_cue_timed_before_cues_were_typeset_shows_its_display_copy():
 
 
 def test_the_receipt_counts_the_cues_and_states_their_timing():
-    # A Chinese edition has no reading rate, so no cue stands above one.
-    fields = captions_timing.caption_receipt_fields({"captions": [{}, {}]}, "zh")
+    # A Chinese edition has no reading rate, so no cue stands above one and none is broken again
+    # for it; these two cues end inside no list and stand apart.
+    cues = [cue_at(0.0, 1.0, "甲乙。", "01"), cue_at(1.5, 2.5, "丙丁。", "01")]
+    fields = captions_timing.caption_receipt_fields({"captions": cues}, "zh")
     assert fields == {
         "caption_count": 2,
         "caption_timing": captions_timing.CAPTION_TIMING,
         "captions_above_reading_rate": [],
+        "captions_rebroken_for_rate": [],
+        "captions_ending_inside_a_list": [],
+        "captions_left_touching": [],
     }
 
 

@@ -9,6 +9,7 @@ from assembled import sha256, stage, write_json
 
 import filmkit.captions.documents as captions_documents
 import filmkit.captions.refresh as captions_refresh
+import filmkit.captions.timing as captions_timing
 import filmkit.repository as repository
 from filmkit.captions import CaptionError
 from filmkit.graph import chain, cli
@@ -43,14 +44,14 @@ def test_a_current_edition_refreshes_its_cues_and_its_selection_binding(edition,
     assert [cue["text"] for cue in timeline["captions"]] == ["甲乙。", "丙丁。"]
     assert timeline["captions"][0]["start"] == 2.0
     assert receipt["caption_count"] == 2
-    assert list(receipt)[-4:] == [
-        "caption_count",
-        "alignment_limits",
-        "caption_timing",
-        "captions_above_reading_rate",
-    ]
-    # A Chinese edition has no reading rate, so no cue stands above one.
+    caption_fields = captions_timing.caption_receipt_fields(timeline, "zh")
+    assert list(receipt)[-7:] == ["alignment_limits", *caption_fields]
+    # A Chinese edition has no reading rate, so no cue stands above one; these cues end inside
+    # no list and stand apart. The refresh writes the same lists as the assembly.
     assert receipt["captions_above_reading_rate"] == []
+    for field in ("captions_rebroken_for_rate", "captions_ending_inside_a_list"):
+        assert receipt[field] == caption_fields[field] == []
+    assert receipt["captions_left_touching"] == caption_fields["captions_left_touching"] == []
     assert receipt["caption_timing"].startswith("Nonoverlapping exact word-bound semantic cues")
     script_sha256 = sha256(repository.ROOT / edition.script)
     assert read(edition.narration_selected)["script_sha256"] == script_sha256

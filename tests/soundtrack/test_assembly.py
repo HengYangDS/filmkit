@@ -16,6 +16,7 @@ import filmkit.production as production
 import filmkit.repository as repository
 import filmkit.soundtrack.assembly as soundtrack_assembly
 from filmkit.captions import CaptionError
+from filmkit.captions.timing import caption_receipt_fields
 from filmkit.film import FILM
 
 REPOSITORY = repository.ROOT
@@ -138,15 +139,14 @@ def test_assembly_lays_out_each_recording_with_its_own_level_and_exact_samples(t
     assert len(pcm) == runtime * RATE
     assert not pcm[: records[0]["start_sample"]].any()
     assert not pcm[records[1]["start_sample"] + records[1]["frames"] :].any()
-    # Both receipt writers give the caption fields the same place.
-    assert list(receipt)[-4:] == [
-        "caption_count",
-        "alignment_limits",
-        "caption_timing",
-        "captions_above_reading_rate",
-    ]
+    # Both receipt writers give the caption fields the same place, all of them whole.
+    caption_fields = caption_receipt_fields(timeline, "zh")
+    assert list(receipt)[-7:] == ["alignment_limits", *caption_fields]
+    assert {field: receipt[field] for field in caption_fields} == caption_fields
     assert receipt["caption_count"] == len(timeline["captions"]) == 4
     assert receipt["captions_above_reading_rate"] == []
+    assert receipt["captions_rebroken_for_rate"] == receipt["captions_ending_inside_a_list"] == []
+    assert receipt["captions_left_touching"] == []
 
 
 # Two segments of one chapter: an opening gap, then a paragraph gap.
