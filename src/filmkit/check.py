@@ -14,15 +14,17 @@ It asks, in one run and whatever an earlier question found:
 - `register`: the formal register, with the Vale the engine pins (`filmkit.register`).
 - `readings`: each edition's readings and names, its occurrence plan, and the part of speech its
   readings record for each heteronym occurrence, as the listening plan derives the occurrences
-  (`filmkit.narration.readings`).
+  (`filmkit.narration.readings`); and each segment whose thoughts or spoken text do not read, once,
+  but one that `anchors` names. The other questions judge such a segment's words as one place,
+  named by the segment (`filmkit.concepts.thoughts`).
 - `references`: each edition's reference recording against its cast's SHA-256 and, where the film
   holds the identity recording, each cast's derivation as the chain from it to that recording
   (`filmkit.narration.references`).
 - `anchors`: the rules of every script's anchors (`filmkit.narration.anchors`).
 - `picture_reads`: what each edition's picture reads of its anchors over the timeline the engine
-  derives from the edition's script (`filmkit.picture.anchor_reads`), whatever the anchors' rules
-  found. A picture that does not load, and a scene that throws, are reported as not judged and
-  refuse nothing.
+  derives from the edition's script (`filmkit.picture.anchor_reads`). An edition whose script
+  breaks its anchors' rules, which `anchors` names, is not drawn; it, a picture that does not load,
+  and a scene that throws are reported as not judged and refuse nothing.
 - `subsets`: each font subset the film declares that is none of `[picture] fonts`, and each that
   does not map a character the film draws, read from the tracked subsets
   (`filmkit.picture.subsets`).

@@ -21,13 +21,14 @@ at the form's token, whose characters are not the listed word (其实 in 名副�
 `colloquial-zh.yml`); the engine holds no other list of words that excuses one.
 
 A film keeps a form at one place in `[[register.exceptions]]` (`filmkit.film.Register`) by naming
-the text the form stands within there: the check excuses exactly the form's error-level
-occurrences inside that text, refuses every other one, and refuses an exception whose place does
-not hold its text, or that excuses no refusal. Each error left refuses, every one named at once
-by its place and form, and the refusal says once how a film keeps a standard word or a
-quotation. A passing check returns the warnings and the exceptions it applied; no exception
-removes a warning. A Vale run that cannot run, outlives its deadline or answers in any form but
-the one it documents is a refusal too, so the check never passes on a run it cannot read.
+the text the form stands within there: the check excuses exactly the form's error-level occurrences
+inside that text, refuses every other one, and refuses an exception whose place does not hold its
+text, or that excuses no refusal. An exception at a thought of a segment whose thoughts do not read
+stands at that segment's place (`filmkit.concepts.standing`). Each error left refuses, every one
+named at once by its place and form, and the refusal says once how a film keeps a standard word or a
+quotation. A passing check returns the warnings and the exceptions it applied; no exception removes
+a warning. A Vale run that cannot run, outlives its deadline or answers in any form but the one it
+documents is a refusal too, so the check never passes on a run it cannot read.
 
 `rules` gives the standard's rules R1 to R6 as its document states them, for the reviewers'
 prompt (`filmkit.review.prompts`), which restates none of them; `WARNINGS` and `EXCUSED` are the
@@ -365,17 +366,18 @@ def _within(alert: _Alert, within: str) -> bool:
     return any(m.start(1) <= alert.start and end <= m.end(1) for m in found)
 
 
-def _unheld(exception, held: dict[str, list[str]], excused: int, warned: set) -> str | None:
-    """Why an exception that excused no refusal is refused: its place does not hold its text,
-    the form stands there as a warning, or no error-level occurrence stands within the text."""
+def _unheld(
+    exception, place: str, held: dict[str, list[str]], excused: int, warned: set
+) -> str | None:
+    """Why an exception that excused no refusal is refused: the place it stands at does not hold
+    its text, the form stands there as a warning, or no error-level occurrence stands within the
+    text."""
     if excused:
         return None
     named = f"The register exception of {exception.form!r} at {exception.place}"
-    if not any(
-        exception.within.casefold() in text.casefold() for text in held.get(exception.place, ())
-    ):
+    if not any(exception.within.casefold() in text.casefold() for text in held.get(place, ())):
         return f"{named} is stale: the place does not hold {exception.within!r}"
-    if exception.key in warned:
+    if form_key(place, exception.form) in warned:
         return (
             f"{named} excuses no refusal: the form stands there as a warning, which no exception"
             " removes"
@@ -407,14 +409,23 @@ def check() -> dict:
     for place in places:
         held.setdefault(place.where, []).append(_paragraph(place.text))
     exceptions = FILM.formal_register.exceptions
+    # Each exception with the place it stands at.
+    placed = [(e, concepts.standing(e.place, held)) for e in exceptions]
     excusing = [
-        (alert, [e for e in exceptions if e.key == alert.key and _within(alert, e.within)])
+        (
+            alert,
+            [
+                e
+                for e, at in placed
+                if form_key(at, e.form) == alert.key and _within(alert, e.within)
+            ],
+        )
         for alert in alerts
         if alert.error
     ]
     applied = Counter(id(e) for _, found in excusing for e in found)
     warned = {alert.key for alert in alerts if not alert.error}
-    failures = [why for e in exceptions if (why := _unheld(e, held, applied[id(e)], warned))]
+    failures = [why for e, at in placed if (why := _unheld(e, at, held, applied[id(e)], warned))]
     errors = [f"{alert.place}: {alert.message}" for alert, found in excusing if not found]
     if errors or failures:
         advise = any(alert.message.endswith(_KEPT_RULES) for alert, found in excusing if not found)

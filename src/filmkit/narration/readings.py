@@ -33,13 +33,17 @@ edition says and that its normalization respells in other letters must be such a
 the schema version: its takes are compared and said as the term's.
 
 The check writes each edition's occurrence plan, a view derived on every check, below
-build/evidence/readings/; the film-wide node `check` runs it (`filmkit check`, `filmkit.check`),
-and nothing else writes the plan. The check names, whatever the schema version, each heteronym
-occurrence whose part of speech the edition's readings do not record, or record as one the
-heteronym does not read, each recorded key that names no heteronym occurrence, and a readings
-file of another form, as the listening plan derives them
-(`filmkit.review.listening_plan.derivation`); a readings file that is not JSON is the loader's to
-name. Every failure is reported at once, and thoughts are numbered from 1 within their segment.
+build/evidence/readings/; the film-wide node `check` runs it (`filmkit check`, `filmkit.check`), and
+nothing else writes the plan. The check names, whatever the schema version, each heteronym
+occurrence whose part of speech the edition's readings do not record, or record as one the heteronym
+does not read, each recorded key that names no heteronym occurrence, and a readings file of another
+form, as the listening plan derives them (`filmkit.review.listening_plan.derivation`); a readings
+file that is not JSON is the loader's to name. A segment whose thoughts or spoken text do not read
+(`filmkit.narration.thought_groups.ThoughtsError`) is named under its edition, every such segment at
+once and nothing more of the edition, which then writes no plan; one whose plain thoughts or text
+its anchored thoughts do not fill is the question `anchors`'s to name
+(`filmkit.narration.anchors.filled`). Every failure is reported at once, and thoughts are numbered
+from 1 within their segment.
 
 With --propose, the command writes proposed declarations for the narration of each edition
 whose language declares `pinyin-readings`, as `<code>-proposals.json`: for each
@@ -68,6 +72,7 @@ import filmkit.languages as languages
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
 from filmkit.film import FILM
+from filmkit.narration import anchors
 from filmkit.narration.pronunciation import (
     HAN,
     PronunciationError,
@@ -75,6 +80,7 @@ from filmkit.narration.pronunciation import (
     native_utterance_plan,
     pronunciation,
 )
+from filmkit.narration.thought_groups import ThoughtsError
 from filmkit.production import CODES, Edition
 
 # The schema version of the pronunciations the check applies to.
@@ -314,12 +320,18 @@ def undeclared_names(
     ]
 
 
+def segment_thoughts(segment: dict, contract: dict) -> list[Thought]:
+    """A segment's thoughts' spoken texts, in narration order."""
+    return [
+        Thought(f"{segment['id']}.{number}", plan["spoken_text"])
+        for number, plan in enumerate(native_utterance_plan(segment, contract), 1)
+    ]
+
+
 def edition_thoughts(script: dict, contract: dict) -> list[Thought]:
     """Each thought's spoken text, in narration order."""
     return [
-        Thought(f"{segment['id']}.{number}", plan["spoken_text"])
-        for segment in script["segments"]
-        for number, plan in enumerate(native_utterance_plan(segment, contract), 1)
+        thought for segment in script["segments"] for thought in segment_thoughts(segment, contract)
     ]
 
 
@@ -439,7 +451,8 @@ def check(code: str, *, write: bool = True) -> dict:
     Returns:
         The report: the edition's pronunciation, the schema version and the occurrences resolved;
         the edition and its pronunciation's path alone, with no plan written, where the
-        pronunciation is missing or not JSON, which the loader names under `declaration`.
+        pronunciation is missing or not JSON, which the loader names under `declaration`, or
+        where each segment whose thoughts do not read is the question `anchors`'s to name.
     """
     from filmkit.review.listening_plan import UnreadableReadings, derivation
 
@@ -452,7 +465,17 @@ def check(code: str, *, write: bool = True) -> dict:
         return {"edition": code, "contract": path}
     except PronunciationError as error:
         raise ReadingError(str(error)) from None
-    thoughts = edition_thoughts(script, contract)
+    thoughts, unread = [], []
+    for segment in script["segments"]:
+        try:
+            thoughts += segment_thoughts(segment, contract)
+        except ThoughtsError as error:
+            unread.append((segment, error))
+    if unread:
+        named = [str(error) for segment, error in unread if anchors.filled(segment)]
+        if named:
+            raise ReadingError("\n".join(named))
+        return {"edition": code, "contract": path}
     owed = term_failures(code, thoughts, contract)
     # The loader names a readings file that is not JSON, under the question `declaration`.
     with contextlib.suppress(UnreadableReadings):

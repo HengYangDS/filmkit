@@ -15,7 +15,10 @@ picture are gathered once (`places`), for this check and the register check (`fi
 Each quotation must be in its document as the supply placed it for the pinned commit
 (`filmkit.sources`); where no source is supplied for that commit, none is compared, and the
 check's question `source` names the supply. Every failure is reported at once, and thoughts are
-numbered from 1 within their segment.
+numbered from 1 within their segment. A segment whose thoughts do not read is one place, its
+text, named by the segment, or none where it states no text, and a name of one of its thoughts
+stands for that place (`thoughts`, `standing`); its fault is named once, by the check's question
+`readings` or `anchors`.
 
 A Latin-script word keeps its base form in a language that counts by words, as Chinese does, so
 its words must carry the number (`filmkit.languages`, each language's `number`). Each thought of
@@ -34,6 +37,7 @@ from __future__ import annotations
 
 import re
 import tomllib
+from collections.abc import Collection
 from html.parser import HTMLParser
 from typing import Annotated, NamedTuple
 
@@ -50,7 +54,7 @@ import filmkit.repository as repository
 import filmkit.sources as sources
 from filmkit.declared import Declared
 from filmkit.film import FILM
-from filmkit.narration.thought_groups import authored_groups
+from filmkit.narration.thought_groups import ThoughtsError, authored_groups
 from filmkit.production import CODES, Edition
 
 # The folder of picture sources, and the files below it that hold words a viewer may see.
@@ -316,11 +320,11 @@ def edition_places(code: str, script: dict) -> list[Place]:
     """The edition's words a viewer meets: titles, thoughts, caption terms, release and player.
     Its texts outside the narration and the caption terms are `edition_texts`'s, each segment's
     thoughts follow its title, and the caption terms precede the release's prose; the engine
-    renders the rest of each player page from these words and its own."""
-    thoughts = {
+    renders the rest of each player page from these words and its own; each segment's thoughts
+    are those `thoughts` gives."""
+    said = {
         f"{segment['id']} title": [
-            Place(f"{code} {segment['id']}.{index}", thought)
-            for index, thought in enumerate(authored_groups(segment), 1)
+            Place(f"{code} {name}", words) for name, words in thoughts(segment)
         ]
         for segment in script["segments"]
     }
@@ -330,8 +334,28 @@ def edition_places(code: str, script: dict) -> list[Place]:
         if text.keys is None or text.keys[0] == "release":
             places, terms = places + terms, []
         places.append(Place(f"{code} {text.name}", text.text))
-        places += thoughts.get(text.name, [])
+        places += said.get(text.name, [])
     return places
+
+
+def thoughts(segment: dict) -> list[tuple[str, str]]:
+    """A segment's words, each with the name of its place: its thoughts, `<id>.<n>`, where
+    `authored_groups` reads them; else its text as one, `<id>`, where it states one; else none."""
+    try:
+        groups = authored_groups(segment)
+    except ThoughtsError:
+        text = segment.get("text")
+        return [(segment["id"], text)] if isinstance(text, str) else []
+    return [(f"{segment['id']}.{number}", thought) for number, thought in enumerate(groups, 1)]
+
+
+def standing(name: str, names: Collection[str]) -> str:
+    """The name of the place that stands for a thought's: the thought's own, `<id>.<n>`, and its
+    segment's, `<id>`, where `names`, the places' names in the same form, hold that segment as one
+    place, its thoughts not reading (`thoughts`). A name may carry its edition's code before it, as
+    `en 01.2`, where `names` carry theirs."""
+    segment, dot, number = name.rpartition(".")
+    return segment if dot and number.isdigit() and segment in names else name
 
 
 def picture_places() -> list[Place]:
@@ -379,8 +403,10 @@ def declarations(contract: Contract, scripts: dict[str, dict]) -> list[str]:
                 )
     for code, script in scripts.items():
         for segment in script["segments"]:
-            narration = "".join(authored_groups(segment))
-            for concept_id in segment.get("concepts", ()):
+            said = thoughts(segment)
+            narration = "".join(words for _, words in said)
+            # A segment that states no text is the question `readings`'s to name.
+            for concept_id in segment.get("concepts", ()) if said else ():
                 concept = concepts.get(concept_id)
                 accepted = concept.words(code).accepted if concept else ()
                 if concept and not any(found(narration, words, code) for words in accepted):
@@ -454,24 +480,25 @@ def unnumbered(scripts: dict[str, dict], words: tuple[str, ...]) -> list[Unnumbe
         if not read:
             continue
         word, marked = re.compile(languages.word(*read)), languages.language(other).scripts
-        others = {segment["id"]: authored_groups(segment) for segment in scripts[other]["segments"]}
+        others = {
+            segment["id"]: [words for _, words in thoughts(segment)]
+            for segment in scripts[other]["segments"]
+        }
         for segment in scripts[code]["segments"]:
             counterparts = others.get(segment["id"])
             if counterparts is None:
                 continue
-            thoughts = authored_groups(segment)
-            for index, thought in enumerate(thoughts, 1):
+            said = thoughts(segment)
+            for index, (name, thought) in enumerate(said):
                 counterpart = (
-                    counterparts[index - 1]
-                    if len(counterparts) == len(thoughts)
+                    counterparts[index]
+                    if len(counterparts) == len(said)
                     else " ".join(counterparts)
                 )
                 for term in dict.fromkeys(word.findall(thought)):
                     form = plural(term, counterpart, marked_by.suffixes, marked)
                     clauses += [
-                        Unnumbered(
-                            code, other, f"{segment['id']}.{index}", term, form, part.strip()
-                        )
+                        Unnumbered(code, other, name, term, form, part.strip())
                         for part in CLAUSE_MARKS.split(thought)
                         if form
                         and term in word.findall(part)
@@ -483,19 +510,26 @@ def unnumbered(scripts: dict[str, dict], words: tuple[str, ...]) -> list[Unnumbe
 def number_parity(number: Number, scripts: dict[str, dict]) -> list[str]:
     """Each unnumbered clause that no exception excuses, and each stale exception."""
     clauses = unnumbered(scripts, number.words)
-    excused = {(exception.thought, exception.term) for exception in number.exceptions}
+    names = {
+        code: {name for segment in script["segments"] for name, _ in thoughts(segment)}
+        for code, script in scripts.items()
+    }
+
+    def excuses(exception: NumberException, item: Unnumbered) -> bool:
+        stands = standing(exception.thought, names[item.edition])
+        return (stands, exception.term) == (item.thought, item.term)
+
     failures = [
         f"{item.edition} {item.thought}: {item.term!r} in {item.clause!r} carries no number word, "
         f"where the {languages.language(item.other).english_name} says {item.plural!r}"
         for item in clauses
-        if (item.thought, item.term) not in excused
+        if not any(excuses(exception, item) for exception in number.exceptions)
     ]
-    flagged = {(item.thought, item.term) for item in clauses}
     failures += [
         f"Number exception {exception.thought} {exception.term} is stale: it names no current "
         "occurrence"
         for exception in number.exceptions
-        if (exception.thought, exception.term) not in flagged
+        if not any(excuses(exception, item) for item in clauses)
     ]
     return failures
 

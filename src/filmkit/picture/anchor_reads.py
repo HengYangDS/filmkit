@@ -37,6 +37,9 @@ from filmkit.production import CODES, Edition
 STEP = 0.25
 # What the check says of a film that has no composition.
 NOT_ASKED = "not asked: the film has no composition"
+# Why the check before narration, its anchors' rules asked by its caller, draws no edition whose
+# script breaks them.
+BROKEN = "its script breaks its anchors' rules, which the question anchors names"
 
 
 def unmarked(reads: list[dict], code: str) -> list[str]:
@@ -57,12 +60,14 @@ def recorded(path: Path) -> list[dict]:
 def check(*, rules: bool = True) -> dict | str:
     """Refuse a film whose scripts break an anchor's rule or do not mark what either edition's
     picture reads, before narration; with `rules` false the caller asks the anchors' rules
-    itself (`filmkit.check`), and only what the pictures read is asked here.
+    itself (`filmkit.check`), and only what the pictures read is asked here, of each edition whose
+    script keeps them.
 
     Returns:
         The verdict, "pass" or "not judged"; for each edition the scenes the check could not
-        judge; the editions whose composition does not load, each with its error's one line; or
-        `NOT_ASKED`.
+        judge; the editions not drawn, each with why: its composition does not load, with its
+        error's one line, or, with `rules` false, its script breaks its anchors' rules (`BROKEN`);
+        or `NOT_ASKED`.
     """
     if rules:
         anchors.require_editions()
@@ -71,7 +76,12 @@ def check(*, rules: bool = True) -> dict | str:
     refusals, unjudged, unloaded = [], {}, {}
     with tempfile.TemporaryDirectory() as folder:
         for code in CODES:
-            drawn = _draw(code, Path(folder))
+            try:
+                timeline = anchors.derived_timeline(repository.read(Edition(code).script), code)
+            except AnchorError:
+                unjudged[code], unloaded[code] = [], BROKEN
+                continue
+            drawn = _draw(code, timeline, Path(folder))
             if drawn["loads"] is False:
                 unloaded[code] = drawn["error"].splitlines()[0]
             refusals += unmarked(drawn["reads"], code)
@@ -87,14 +97,12 @@ def check(*, rules: bool = True) -> dict | str:
     }
 
 
-def _draw(code: str, folder: Path) -> dict:
+def _draw(code: str, timeline: dict, folder: Path) -> dict:
     """The `anchor-reads` tool's report of an edition's picture over its derived timeline: drawn,
     or not loaded; any other end of the tool refuses."""
-    timeline, report = folder / f"{code}.json", folder / f"{code}-reads.json"
-    repository.write(
-        timeline, anchors.derived_timeline(repository.read(Edition(code).script), code)
-    )
-    status = tools.run("anchor-reads", [str(timeline), str(STEP)], stdout=report)
+    path, report = folder / f"{code}.json", folder / f"{code}-reads.json"
+    repository.write(path, timeline)
+    status = tools.run("anchor-reads", [str(path), str(STEP)], stdout=report)
     drawn = repository.read(report) if report.stat().st_size else {}
     if (status == 0 and drawn.get("drawn")) or drawn.get("loads") is False:
         return drawn

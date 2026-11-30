@@ -155,10 +155,28 @@ def plain(written: list[str]) -> list[str]:
     return [Thought.parse(thought).text for thought in written]
 
 
+def listed(written: object) -> bool:
+    """Whether a segment's `anchored_groups` are a list of thoughts."""
+    return isinstance(written, list) and all(isinstance(thought, str) for thought in written)
+
+
+def filled(segment: dict) -> bool:
+    """Whether a segment's `utterance_groups` and `text` are filled from its `anchored_groups`,
+    their marks left out, as `filmkit edit` fills them; a segment that holds no anchored thoughts
+    holds nothing to fill them from. The question `anchors` names a segment for which this fails
+    (`segment_anchors`), and the question `readings` names nothing of it."""
+    if "anchored_groups" not in segment:
+        return True
+    if not listed(written := segment["anchored_groups"]):
+        return False
+    groups = plain(written)
+    return segment.get("utterance_groups") == groups and segment.get("text") == "".join(groups)
+
+
 def segment_anchors(segment: dict, code: str) -> tuple[list[Anchor], list[str]]:
     """A segment's anchors in the order of their open marks, and its broken rules, each named."""
     sid, written = segment["id"], segment["anchored_groups"]
-    if not isinstance(written, list) or not all(isinstance(t, str) for t in written):
+    if not listed(written):
         return [], [f"{code} {sid}: its anchored_groups are not a list of thoughts"]
     found, problems, offset = [], [], 0
     for index, thought in enumerate(map(Thought.parse, written), 1):
@@ -169,8 +187,7 @@ def segment_anchors(segment: dict, code: str) -> tuple[list[Anchor], list[str]]:
             span = (first, first + len(units(thought.text[start:end])))
             found.append(Anchor(name, index, start, end, span, thought.text[start:end]))
         offset += len(units(thought.text))
-    groups = plain(written)
-    if segment.get("utterance_groups") != groups or segment.get("text") != "".join(groups):
+    if not filled(segment):
         problems.append(
             f"{code} {sid}: its utterance_groups and text are not its anchored_groups without"
             " marks; an anchored segment's plain thoughts are filled from its anchored ones, so"
