@@ -159,9 +159,9 @@ def test_the_spellings_the_rule_takes_over_the_pinned_file():
         for unit in recognition.recognition_units(segment.get("spoken_text") or segment["text"])
     }
     words = sorted(sample | set(PINNED))
-    # The supply step places the file below the film's root: the sample's, which the tests build.
-    place = repository.ROOT / cmudict.PLACE
-    said = recognition.Pronunciations(cmudict.parse(place.read_bytes()), {})
+    # The bootstrap places the file below the film's root, the sample's, which the tests build;
+    # the engine's own read refuses it, missing or of other bytes, in one line.
+    said = recognition.Pronunciations(cmudict.supplied(), {})
     found = let_through(words, said)
     assert {word: others for word, others in found.items() if others} == {
         word: others for word, others in PINNED.items() if others

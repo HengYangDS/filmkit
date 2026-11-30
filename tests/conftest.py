@@ -30,7 +30,6 @@ os.environ["FILMKIT_NARRATION_PROCESSES"] = "1"
 
 import filmkit.child_processes as child_processes
 import filmkit.languages as languages
-import filmkit.narration.cmudict as narration_cmudict
 from filmkit.narration.thought_groups import join_quiet
 from filmkit.narration.voice_model import MODEL, NATIVE_DECODER, REVISION
 
@@ -103,31 +102,25 @@ class HostCondition(NamedTuple):
         return f"the {self.name} {self.missing}"
 
 
-def cmudict_supplied() -> bool:
-    """Whether the supply step placed the pinned CMUdict below the sample film's root, where
-    `mise run sample:supply` places it, its SHA-256 the pin's (`filmkit.narration.cmudict`)."""
-    place = Path(os.environ["FILMKIT_ROOT"]) / narration_cmudict.PLACE
-    return place.is_file() and (
-        hashlib.sha256(place.read_bytes()).hexdigest() == narration_cmudict.SHA256
-    )
-
-
-# Production runs host tools that Homebrew installs and the locked toolchain does not supply:
-# FFmpeg with libx264, ExifTool for the films' QuickTime keys, and rsync 3 for delivery, since
-# macOS's own rsync is openrsync. A test marked with a tool's marker runs that tool from PATH
-# wherever the suite runs, as a film's build does, and fails where the tool is absent, through
-# the engine's refusal that names it and its Homebrew install (`child_processes.absent`) or
-# through the test's own call (design decision 4 of one-proof-per-head).
-TOOL_MARKERS = {
+# What a marked test needs, which every host that runs the suite holds: the host tools that
+# Homebrew installs and the locked toolchain does not supply, FFmpeg with libx264, ExifTool for the
+# films' QuickTime keys and rsync 3 for delivery, since macOS's own rsync is openrsync; and the
+# pinned CMUdict, which the bootstrap places below the sample film's root. A marked test runs
+# wherever the suite runs, as a film's build does, and fails where what it needs is absent:
+# through the engine's refusal that names the tool and its Homebrew install
+# (`child_processes.absent`), or the dictionary's place and `filmkit supply`
+# (`filmkit.narration.cmudict.supplied`), or through the test's own call (design decision 4 of
+# one-proof-per-head and of run-the-cmudict-test-in-every-proof).
+NEED_MARKERS = {
     "ffmpeg": "the host FFmpeg and FFprobe",
     "exiftool": "the host ExifTool",
     "rsync": "the host rsync 3",
+    "cmudict": "a read of the pinned CMUdict that the bootstrap places below the sample's root",
 }
-# Two host conditions skip the tests marked with them: a test that evaluates on the host's Metal
-# device where the device evaluates nothing, and one that reads the pinned CMUdict where the
-# supply step has not placed it below the sample film's root. The header and the summary of
-# every run name the tests they skip, the summary under each absent condition from the tests'
-# reports, which the process that prints it reads from every worker.
+# One host condition skips the tests marked with it: a test that evaluates on the host's Metal
+# device where the device evaluates nothing. The header and the summary of every run name the
+# tests it skips, the summary from the tests' reports, which the process that prints it reads
+# from every worker.
 HOST_CONDITIONS = {
     "metal": HostCondition(
         "host Metal evaluation",
@@ -135,15 +128,12 @@ HOST_CONDITIONS = {
         metal_evaluates(),
         "fails",
     ),
-    "cmudict": HostCondition(
-        "supplied CMUdict",
-        "a read of the pinned CMUdict that the supply step places below the sample film's root",
-        cmudict_supplied(),
-        f"is not at {narration_cmudict.PLACE} with its pinned SHA-256; run "
-        f"{narration_cmudict.SUPPLY}",
-    ),
 }
-host_skipped: dict[str, list[str]] = {marker: [] for marker in HOST_CONDITIONS}
+# The fixture `speech` records its skip under this name, as a marked condition's skip is
+# recorded under its marker, so that the summary names each test it skipped beside each module
+# not collected (design decision 5 of run-the-cmudict-test-in-every-proof).
+SPEECH = "speech"
+host_skipped: dict[str, list[str]] = {marker: [] for marker in [SPEECH, *HOST_CONDITIONS]}
 # The name under which a skipped test's report carries each absent condition it needs.
 ABSENT = "host condition absent"
 
@@ -193,13 +183,13 @@ def looked_up_on_this_host(lookup):
 
 
 def pytest_configure(config) -> None:
-    """Register the markers of the tests that run a host tool or need a host condition, and
+    """Register the markers of what a test needs and of the host condition that skips, and
     refuse, in the test process, every connection to and lookup of a host other than this one
     (`refused_beyond_this_host`, `looked_up_on_this_host`)."""
     socket.socket.connect = refused_beyond_this_host(socket.socket.connect)
     socket.socket.connect_ex = refused_beyond_this_host(socket.socket.connect_ex)
     socket.getaddrinfo = looked_up_on_this_host(socket.getaddrinfo)
-    for marker, runs in TOOL_MARKERS.items():
+    for marker, runs in NEED_MARKERS.items():
         config.addinivalue_line("markers", f"{marker}: runs {runs}")
     for marker, condition in HOST_CONDITIONS.items():
         config.addinivalue_line("markers", f"{marker}: runs {condition.runs}")
@@ -259,10 +249,12 @@ def processes(tmp_path, request):
 
 
 @pytest.fixture
-def speech():
+def speech(request):
     """Skip a test whose command loads the speech runtime where that runtime does not load, by
-    the probe that leaves the speech modules out of such a run."""
+    the probe that leaves the speech modules out of such a run, the skip recorded among the
+    test's report properties under the speech runtime (`ABSENT`, `SPEECH`)."""
     if collect_ignore:
+        request.node.user_properties.append((ABSENT, SPEECH))
         pytest.skip("the speech runtime does not load on this host")
 
 
@@ -282,19 +274,26 @@ def pytest_report_header() -> list[str]:
 
 
 def pytest_terminal_summary(terminalreporter) -> None:
-    if collect_ignore:
+    """Name each module that an absent speech runtime leaves uncollected and each test that the
+    fixture `speech` skipped, then each test that an absent host condition skipped."""
+    spoken = host_skipped[SPEECH]
+    if collect_ignore or spoken:
         terminalreporter.write_sep(
             "!",
-            f"speech runtime absent: {len(collect_ignore)} test modules not collected",
+            f"speech runtime absent: {len(collect_ignore)} test modules not collected, "
+            f"{len(spoken)} tests skipped",
             yellow=True,
         )
         for module in collect_ignore:
             terminalreporter.write_line(f"not collected: tests/{module}")
-    for marker, skipped in host_skipped.items():
+        for test in spoken:
+            terminalreporter.write_line(f"skipped: {test}")
+    for marker, condition in HOST_CONDITIONS.items():
+        skipped = host_skipped[marker]
         if not skipped:
             continue
         terminalreporter.write_sep(
-            "!", f"{HOST_CONDITIONS[marker].name} absent: {len(skipped)} tests skipped", yellow=True
+            "!", f"{condition.name} absent: {len(skipped)} tests skipped", yellow=True
         )
         for test in skipped:
             terminalreporter.write_line(f"skipped: {test}")
