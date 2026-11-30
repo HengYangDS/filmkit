@@ -470,7 +470,37 @@ def test_a_line_that_is_also_a_part_of_its_name_is_judged_once():
     assert all("part_of" not in row for row in judged)
 
 
-def test_a_part_whose_units_stand_twice_in_its_name_takes_the_first():
+def test_a_piece_entering_on_its_words_after_the_first_is_judged_at_its_own_frame():
+    # "records" stands on a line of its own from 3.95 s, on its words at 4.0 s, in the clause that
+    # "rules" opens at 1.0 s; the line "rules" paints nothing of it.
+    said = [("Rules", 1.0, 1.3), ("come", 1.3, 1.6), ("first,", 1.6, 2.0)]
+    said += [("records", 4.0, 4.6), ("follow.", 4.6, 5.0)]
+    trace = painted(1.0, 5.5, "rules · records", "rules", "09")
+    trace += painted(3.95, 5.5, "rules · records", "records", "09")
+    judged = picture_sync_audit.audit(scene("09", said), trace)[1]
+    assert [(row["label"], row["legible"], row["verdict"]) for row in judged] == [
+        ("rules", 1.0, "in-sync"),
+        ("records", 3.95, "in-sync"),
+    ]
+
+
+def test_a_line_of_a_piece_is_judged_inside_its_pieces_words_not_nearer_ones():
+    # "record kept", a line of the piece "every record kept", is legible from 3.0 s; the piece is
+    # said from 5.9 s in a later clause, and "record kept" alone at 2.0 s in an earlier one.
+    said = [("Rules", 1.0, 1.3), ("first:", 1.4, 1.7), ("record", 2.0, 2.3), ("kept.", 2.4, 2.7)]
+    said += [("Then", 5.5, 5.7), ("every", 5.9, 6.2), ("record", 6.3, 6.6), ("kept.", 6.7, 7.0)]
+    whole = "rules · every record kept"
+    trace = painted(1.0, 7.5, whole, "rules", "13") + painted(3.0, 7.5, whole, "every", "13")
+    trace += painted(3.0, 7.5, whole, "record kept", "13")
+    judged = picture_sync_audit.audit(scene("13", said), trace)[1]
+    assert [(row["label"], row["legible"], row["spoken"], row["verdict"]) for row in judged] == [
+        ("rules", 1.0, 1.0, "in-sync"),
+        ("every record kept", 3.0, 5.9, "before-clause"),
+        ("record kept", 3.0, 6.3, "before-clause"),
+    ]
+
+
+def test_a_part_whose_units_stand_twice_in_its_name_takes_the_place_nearest_its_frame():
     said = [("One", 1.0, 1.2), ("step,", 1.3, 1.6), ("then", 2.0, 2.2), ("step", 2.3, 2.6)]
     said += [("two.", 2.7, 3.0)]
     whole = "one step then step two"
@@ -478,8 +508,63 @@ def test_a_part_whose_units_stand_twice_in_its_name_takes_the_first():
     judged = picture_sync_audit.audit(scene("11", said), trace)[1]
     assert [(row["label"], row["spoken"], row["verdict"]) for row in judged] == [
         (whole, 1.0, "in-sync"),
-        ("step", 1.3, "after-words"),
+        ("step", 2.3, "in-sync"),
     ]
+
+
+def said_by(timeline):
+    return [(word["text"], word["start"], word["end"]) for word in timeline["segments"][0]["words"]]
+
+
+def test_a_part_whose_words_in_its_name_stand_over_8_s_away_is_matched_as_a_name():
+    # Holds at the base too. The name stands from 0.5 s, on its words; its second line enters at
+    # 12.3 s, 9.3 s after its words inside the name, and takes "at least one" said again at 12.4 s.
+    said = said_by(rate()) + [("At", 12.4, 12.5), ("least", 12.55, 12.8), ("one", 12.85, 13.1)]
+    said += [("stays.", 13.2, 13.6)]
+    trace = painted(0.5, 14.0, WHOLE, "every task requirement")
+    trace += painted(12.3, 14.0, WHOLE, "at least one")
+    judged = picture_sync_audit.audit(scene("27", said), trace)[1]
+    assert shown(judged) == [(WHOLE, None, 0.5, 0.6), ("at least one", WHOLE, 12.3, 12.4)]
+    assert [row["verdict"] for row in judged] == ["in-sync", "in-sync"]
+
+
+def test_a_part_at_its_names_second_appearance_takes_the_words_that_appearance_took():
+    # Holds at the base too. The name is said from 0.6 s and again from 6.6 s, and shown on each;
+    # its line at 8.9 s is judged against "at least one" of the second saying, not the first.
+    said = said_by(rate())
+    said += [(text, start + 6, end + 6) for text, start, end in said]
+    trace = two_lines(2.9) + painted(6.5, 10.5, WHOLE, "every task requirement")
+    trace += painted(8.9, 10.5, WHOLE, "at least one")
+    judged = picture_sync_audit.audit(scene("27", said), trace)[1]
+    assert shown(judged) == [
+        (WHOLE, None, 0.5, 0.6),
+        ("at least one", WHOLE, 2.9, 3.0),
+        (WHOLE, None, 6.5, 6.6),
+        ("at least one", WHOLE, 8.9, 9.0),
+    ]
+    assert {row["verdict"] for row in judged} == {"in-sync"}
+
+
+def listed(report, key):
+    """The rows of lines or parts that `report` lists under `key`."""
+    return [
+        (row["label"], row["part_of"], row["legible"]) for row in report[key] if "part_of" in row
+    ]
+
+
+def test_a_part_without_its_words_is_listed_as_a_name_is():
+    # Holds at the base too. Of names never said, a line said nowhere is unspoken, one said only
+    # 10 s away is far from its words, and one shown again without its words is a recall.
+    trace = two_lines(2.9, "every duty at least one", "every duty")
+    trace += painted(13.5, 14.0, "every duty at least one", "at least one")
+    trace += painted(0.8, 1.0, "every duty at most two", "at most two")
+    trace += painted(13.0, 13.2, "each rule at least one", "at least one")
+    report, judged = picture_sync_audit.audit(rate(), trace)
+    assert shown(judged) == [("at least one", "every duty at least one", 2.9, 3.0)]
+    assert listed(report, "unmatched") == [("at most two", "every duty at most two", 0.8)]
+    assert listed(report, "far_from_words") == [("at least one", "each rule at least one", 13.0)]
+    assert report["far_from_words"][0]["spoken"] == [3.0]
+    assert listed(report, "recalls") == [("at least one", "every duty at least one", 13.5)]
 
 
 def verdicts(report):
