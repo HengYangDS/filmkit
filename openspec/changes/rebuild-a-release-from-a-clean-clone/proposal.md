@@ -27,7 +27,7 @@ None.
 
 ## Impact
 
-- **Engine:** `delivery/reproduction.py` (the assets' folder, the report); `delivery/verification.py` (a review's record outside the film's root); a new `delivery/clean_clone.py` (what Git records of the checkout, and the run records' starts); `graph/cli.py` (the options); a new `git.py`, the one Git runner, moved from `supply.py`.
+- **Engine:** `delivery/reproduction.py` (the assets' folder, the report); `delivery/verification.py` (the review's facts, each caller naming the record); a new `delivery/clean_clone.py` (what Git records of the checkout, and the run records' starts); `graph/cli.py` (the options); a new `git.py`, the one Git runner, moved from `supply.py`.
 - **Tests:** `tests/delivery/test_reproduction.py`; a new `tests/delivery/test_clean_clone.py`, which builds a stand-in film, tags it and clones it over `file://` with `tests/sourced.py`, whose Git now runs through the engine's runner; `tests/graph/test_cli.py`; `tests/test_supply.py` (the supply's Git without the host's `XDG_CONFIG_HOME`).
 - **Documentation:** `docs/build-a-film.md` (a section, "Rebuilding a release"), `docs/verbs.md`; `CHANGELOG.md`.
 - **Films:** none changes. A film that pins 0.40.0 or later rebuilds a release by the guide; the ETHOS film's 2.1.0 is the first, in its workflow follow-up [S1]. Releases whose tags pin an earlier engine, every released film's today, are rebuilt as 2.0.1 was.

@@ -71,7 +71,8 @@ def test_a_published_review_is_read_beside_its_report_wherever_it_lies(current_r
     published = release / reproduction.release_name(edition, review)
     published.write_text(json.dumps(record))
     accepted = delivery_verification.verify_review(edition, films, record=published)
-    assert accepted["path"] == "build/artifacts/release/sample-reel-zh-production-review.json"
+    # The review's facts; the comparison names the record by its asset.
+    assert list(accepted) == ["reviewer", "overall", "minimum_dimension", "human_listening"]
     report.write_text("# Another review\n")
     with pytest.raises(VerificationError, match="Review report differs from its record"):
         delivery_verification.verify_review(edition, films, record=published)

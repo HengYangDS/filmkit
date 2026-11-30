@@ -305,7 +305,6 @@ def review(edition: production.Edition, assets: dict[str, Path]) -> dict:
         accepted = verification.verify_review(edition, films, record=assets[name])
     except verification.VerificationError as error:
         return {"verdict": "fail", "reason": str(error)}
-    del accepted["path"]
     return {"verdict": "pass", "asset": name, **accepted}
 
 

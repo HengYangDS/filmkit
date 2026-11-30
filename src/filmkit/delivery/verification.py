@@ -376,7 +376,8 @@ def verify_spotlight(edition: production.Edition, files: list[Path]) -> dict:
 def verify_review(
     edition: production.Edition, files: list[Path], record: Path | None = None
 ) -> dict:
-    """Accept only a current review of every delivered film above threshold.
+    """Accept only a current review of every delivered film above threshold, and return its
+    facts; the caller names the record.
 
     The record is the edition's own unless a published one is named. A review covers each
     film by its name and bytes, and its report lies beside it under the same name. It holds no
@@ -428,7 +429,6 @@ def verify_review(
         msg = "Review report differs from its record"
         raise VerificationError(msg)
     return {
-        "path": repository.relative(path),
         "reviewer": review["reviewer"],
         "overall": review["overall"],
         "minimum_dimension": min(scores.values()),
@@ -498,8 +498,11 @@ def qualify(
         report |= verify_films(edition, sorted(files), renditions)
     with seam.phase("spotlight"):
         report["spotlight"] = verify_spotlight(edition, sorted(files))
+    reviewed = {"path": repository.relative(edition.production_review)}
     report["review"] = (
-        {"verdict": "not_reviewed"} if technical_only else verify_review(edition, sorted(files))
+        {"verdict": "not_reviewed"}
+        if technical_only
+        else reviewed | verify_review(edition, sorted(files))
     )
     report["limits"] = (
         "Media and binding checks do not certify taste; human listening "

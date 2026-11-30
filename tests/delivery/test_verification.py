@@ -27,7 +27,7 @@ def checked(tmp_path, monkeypatch):
     monkeypatch.setattr(
         delivery_verification,
         "verify_review",
-        lambda edition, files: (edition.code, [path.name for path in files]),
+        lambda edition, files: {"marker": (edition.code, [path.name for path in files])},
     )
 
 
@@ -78,7 +78,11 @@ def test_an_edition_is_qualified_as_its_four_current_films():
         ("sample-reel-en-uhd-uncaptioned.mp4", (3840, 2160)),
         ("sample-reel-en-uhd.mp4", (3840, 2160)),
     ]
-    assert report["review"] == ("en", sorted(film.name for film in films))
+    # The verifier names the edition's review record by its path; the review's facts follow.
+    assert report["review"] == {
+        "path": "build/evidence/editions/en/production-review.json",
+        "marker": ("en", sorted(film.name for film in films)),
+    }
     technical = delivery_verification.qualify(edition, films, technical_only=True)
     assert (technical["scope"], technical["review"]) == ("technical", {"verdict": "not_reviewed"})
     for files in (
@@ -105,7 +109,7 @@ def test_the_bound_inputs_and_the_review_are_checked_without_the_decode(editions
     ):
         monkeypatch.setattr(delivery_verification.media, name, decode)
     monkeypatch.setattr(delivery_verification.spotlight, "imported", decode)
-    for code, inputs in editions.items():
+    for inputs in editions.values():
         edition = inputs.edition
         inputs.review()
         bound = delivery_verification.verify_bindings(edition)
@@ -118,7 +122,7 @@ def test_the_bound_inputs_and_the_review_are_checked_without_the_decode(editions
         scanned = edition.film(picture_still_scan.SCANNED_FILM).name
         assert bound["still_scan"]["film"] == scanned
         accepted = delivery_verification.verify_review(edition, edition.films)
-        assert accepted["path"] == f"build/evidence/editions/{code}/production-review.json"
+        assert list(accepted)[:3] == ["reviewer", "overall", "minimum_dimension"]
         # The verifier's command asks the same checks and then decodes the films.
         with pytest.raises(DecodedError):
             delivery_verification.qualify(edition, edition.films)

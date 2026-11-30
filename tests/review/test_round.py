@@ -92,8 +92,14 @@ def test_record_writes_reviews_that_verify_film_accepts(root, review, put, capsy
     for code in CODES:
         edition = Edition(code)
         accepted = delivery_verification.verify_review(edition, sorted(edition.films))
-        assert accepted["overall"] == 96.0
-        assert root / accepted["path"] == edition.production_review
+        stated = json.loads(edition.production_review.read_text())
+        # The edition's own record's facts; the caller names the record.
+        assert accepted == {
+            "reviewer": stated["reviewer"],
+            "overall": 96.0,
+            "minimum_dimension": 96,
+            "human_listening": stated["human_listening"],
+        }
 
 
 @pytest.mark.usefixtures("unleveled")
