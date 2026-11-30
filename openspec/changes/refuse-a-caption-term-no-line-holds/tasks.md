@@ -18,7 +18,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 4. The words
 
-- [ ] 4.1 Say in `docs/film-layout.md`'s row of `[editions.<code>]` that each caption term is said by the edition's narration, and in `docs/verbs.md`'s row of the check that it asks the caption terms; record the Change in `CHANGELOG.md` under `Unreleased`, `Changed`, marked **Breaking:**: the question, its one remedy, that removing an unsaid term moves no caption line, each film's state by name, and the consumers' acceptance of task 5.3, cited (design decisions 7 and 8). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on the three pages.
+- [x] 4.1 Say in `docs/film-layout.md`'s row of `[editions.<code>]` that each caption term is said by the edition's narration, and in `docs/verbs.md`'s row of the check that it asks the caption terms; record the Change in `CHANGELOG.md` under `Unreleased`, `Changed`, marked **Breaking:**: the question, its one remedy, that removing an unsaid term moves no caption line, each film's state by name, and the consumers' acceptance of task 5.3, cited (design decisions 7 and 8). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on the three pages. Held: each page changes one line or adds one entry, the Changelog's entry placed by the landing's own `changelog-insert.py`; the Markdown format check, the proof's prose gate and markdown lint, and ETHOS's staged text, size and commit-message checks pass on this step's commit.
 
 ## 5. Acceptance
 
