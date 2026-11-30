@@ -248,7 +248,9 @@ def _thoughts(
     takes its phrasing's lines (`_thought_lines`). Otherwise each thought's lines, from the last
     to the first, are the phrasing's of the segment's typeset copy, each line of the thought
     weighed by its reading time (`_timed_lines`), its last line shown to the end of that quiet, or
-    where it is not given, to the next word or the segment's end as any line.
+    where it is not given, to the next word or the segment's end as any line: only then is the
+    segment's end read, which a segment laid out without a timeline, as `thought_holds` reads it,
+    does not hold.
     """
     groups, display = segment["utterance_groups"], typeset(segment["text"], code)
     ends, edges = thought_ends(segment["text"], groups), _thought_edges(groups)
@@ -268,8 +270,11 @@ def _thoughts(
         if given is not None:
             lines = given[index]
         else:
-            after = times[ends[index]][0] if ends[index] < len(times) else segment["end"]
-            close = last + hold if hold is not None else min(after, segment["end"])
+            if hold is not None:
+                close = last + hold
+            else:
+                after = times[ends[index]][0] if ends[index] < len(times) else segment["end"]
+                close = min(after, segment["end"])
             own = times[ends[index - 1] if index else 0 : ends[index]]
             part, floor = (edges[index], edges[index + 1]), segment["voice_start"]
             lines = _timed_lines(display, part, own, floor, close, timing, code)
