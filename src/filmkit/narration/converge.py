@@ -8,9 +8,10 @@ The command needs no targets file, no phrase and no seed from a person:
    of what the narration reads of the script that no take's request covers (its pause policy):
    it then narrates once, reusing every take it can, so that the node's record is fresh after
    it.
-2. It judges every thought's take by every line the film holds for a take
-   (`filmkit.narration.judgment`), and asks the selection's own gates about the narration as
-   they will measure it (`filmkit.narration.judge`).
+2. It judges every thought's take by every line the film holds for a take, its captions'
+   reading rate the ninth (`filmkit.narration.judgment`), and asks the selection's own gates
+   about the narration as they will measure it, its caption cues as the sound gate will time
+   them (`filmkit.narration.judge`).
 3. For each refused thought it generates --takes candidates a round, at the audition's seeds
    (`filmkit.narration.candidates`: the segment's seed + k * 7919, k counted on from 11 across
    the rounds), judges each by the same lines, its own term reference held to the median of the

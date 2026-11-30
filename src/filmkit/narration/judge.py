@@ -2,16 +2,17 @@
 
 The command reads the edition's current narration receipt, the one its cast declares, checks
 that it holds exactly the script's thoughts, each with its current text and bound recording,
-and measures and judges each thought's take (`filmkit.narration.judgment`). Where the
-narration's alignment of those recordings stands beside the receipt, it also asks the
-selection's gates about each segment as they will measure it, and a thought they refuse is
-refused here (`gate-pause`, `gate-terms`). It generates nothing and changes no input. Its
-record, judgment.json beside the receipt, holds every thought's measures, its verdict on each
-line and the lines it fails, states the clarity lines the film declares, and binds the receipt,
-the script and the cast it was made from by their digests; for an edition whose language hears its
-Latin-script words by CMUdict's pronunciations, it names the dictionary's URL and SHA-256 and binds
-the edition's pronunciation by its SHA-256 (`pronunciations`). Judging unchanged takes again writes
-the same record.
+and measures and judges each thought's take by every line, its captions' reading rate the ninth
+(`filmkit.narration.judgment`). Where the narration's alignment of those recordings stands beside
+the receipt, it also asks the selection's gates about each segment as they will measure it, and
+times each segment's caption cues as the sound gate will; a thought they refuse is refused here
+(`gate-pause`, `gate-terms`, `gate-rate`). It generates nothing and changes no input. Its record,
+judgment.json beside the receipt, holds every thought's measures, its verdict on each line and the
+lines it fails, states the clarity lines the film declares, and binds the receipt, the script and
+the cast it was made from by their digests; for an edition whose language hears its Latin-script
+words by CMUdict's pronunciations, it names the dictionary's URL and SHA-256 and binds the
+edition's pronunciation by its SHA-256 (`pronunciations`). Judging unchanged takes again writes the
+same record.
 
 The record also names each term reference the edition declares (`term_references`): its term and
 place, its take by path and audio SHA-256, and the owner's hearing of that take that names

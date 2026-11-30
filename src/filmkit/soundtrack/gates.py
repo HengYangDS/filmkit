@@ -11,7 +11,9 @@ soundtrack and the timeline it judged, and refuses a gated finding.
 It also holds what a render waits for (design decision 7 of build-a-film-by-its-verbs): each
 thought under the floor to the film's thought line, where the owner's hearing of its selected
 take, which the soundtrack holds, settles it (`thought_findings`), and each caption cue to its
-edition's reading rate, unless the film declares the cue by its text (`rate_findings`). And it
+edition's reading rate, unless the film declares the cue by its text (`rate_findings`), by the one
+rule that the narration's judgment holds each take to (`captions.timing.fast_cues`,
+`filmkit.narration.caption_rate`). And it
 holds each sentence's first word to its voice, so that its caption and the labels on it appear
 as it is heard (`sentence_onsets`, decision 18 of decide-before-heavy-work).
 

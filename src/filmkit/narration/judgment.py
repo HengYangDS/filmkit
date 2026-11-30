@@ -27,7 +27,11 @@ declares a floor for the edition, and its verdict on each line:
            its line is not refused but named for the owner's ear (`FOR_THE_EAR`, decision D-46
            of 24 November 2026): it waits for his hearing and gets no candidate. A film that
            declares a floor and no line for a single thought has its takes' clarity recorded
-           and not judged.
+           and not judged;
+  rate     no caption cue of it that the film does not declare reads above its language's
+           reading rate, its cues timed as the sound gate will time them (`caption_rate`). No
+           hearing settles it; a language that declares no rate, or a script that declares no
+           caption timing or no pause contract, has it recorded and not judged.
 
 Every limit but `UNIT_LIMIT` is the film's declaration or the engine's constant in the module
 named. A take is refused when a line fails, and `failed` names every failing line at once. The
@@ -41,13 +45,16 @@ the segment with its display text; and a take's clarity is the voice-clarity mea
 (`filmkit.review.clarity`) on the whole take, over the 16 frame grids a thought is measured
 on, against the take's own loudness threshold, where the sound gate measures the thought from
 its first word to before its last on the assembled soundtrack against the soundtrack's
-threshold. `margin` therefore orders a choice.
+threshold. `margin` therefore orders a choice. A take's cues are timed on the take alone, its
+last cue held only by the least quiet the pause contract gives after it, and `gate_refused` times
+them again on each segment of the narration's alignment, as the sound gate will (`gate-rate`).
 
 `choose` picks among takes: of those no line refuses, the one with the widest margin, then the
 quietest ending, then the lowest seed. A take's margin is its narrowest distance from a line
 that has one, each as a share of that line: its clarity above the line it is judged by, or
-above the edition's floor where a single thought has no line, and its unmarked pause nearest
-its limit below that limit.
+above the edition's floor where a single thought has no line, its unmarked pause nearest its
+limit below that limit, and its fastest caption cue that the film does not declare below its
+language's reading rate.
 """
 
 from __future__ import annotations
