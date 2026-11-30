@@ -6,6 +6,9 @@ part of its native quiet heard as quiet. The fraction of a second that rounding 
 up to its whole runtime adds is shared among the gaps before each segment within their declared
 ranges, and what they cannot take goes to the credits. A take's codec onset that follows digital
 silence, at a thought join or where a recording's clip begins, is released to digital silence.
+
+The least quiet that this contract gives after a thought, before its edition is laid out, bounds
+how long the thought's last caption cue may stand (`least_quiet_after`).
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from filmkit.narration.spoken_units import QUESTION_MARKS, item_joins, units
 from filmkit.soundtrack.quiet import (
     FADE_SECONDS,
     FRAME_SECONDS,
+    JOIN_MARGIN_SECONDS,
     RELEASE_SECONDS,
     clip_start,
     fade_into_quiet,
@@ -32,6 +36,8 @@ from filmkit.soundtrack.quiet import (
     splice_quiet,
 )
 
+# A segment's picture starts this share of its gap before its voice.
+PICTURE_LEAD = 0.6
 # A soft edge (peak at most -24 dBFS) beside digital silence fades over 10 ms instead
 # of stopping on a step.
 EDGE_PCM = 2048
@@ -141,7 +147,7 @@ def thought_pause_targets(
         (
             segment["id"],
             len(units(group)),
-            group.rstrip()[-1:] in QUESTION_MARKS,
+            asks(group),
             floor(segment, index),
         )
         for segment in segments
@@ -159,6 +165,44 @@ def thought_pause_targets(
     for segment_id, _, asked, floor in joins:
         targets[segment_id].append(max(question, floor) if asked else next(statements))
     return targets
+
+
+def asks(thought: str) -> bool:
+    """Whether a thought, by its text, is a question, which the question pause follows."""
+    return thought.rstrip()[-1:] in QUESTION_MARKS
+
+
+def least_join_pause(policy: dict, thought: str) -> float:
+    """The least designed quiet of the join after a thought inside its segment, `thought` its text:
+    the question pause after a question, else the thought range's low end, below which no
+    statement pause falls (`thought_pause_targets`)."""
+    return policy["pauses"]["question"] if asks(thought) else policy["thought_range"][0]
+
+
+def least_quiet_after(
+    policy: dict, thought: str, following: str | None, *, lead: float = 0.0, left: float = 0.0
+) -> float:
+    """The least quiet, in seconds, that the pause contract `policy` gives after a thought's last
+    aligned word, `thought` its text, as its edition is laid out.
+
+    Another thought of its segment follows where `following` is None: the join's least designed
+    quiet (`least_join_pause`), less two join margins, since the designed quiet replaces a native
+    quiet that may reach that far into each aligned word, less `lead` where the next thought's
+    first caption may start early; never under zero. At its segment's end, `following` names the
+    gap before the next segment, `paragraph` or `chapter`, or `closing` after the film's last: the
+    least its clip ends past the word, the tail guard or the recording's end where that comes
+    first (`left`, the recording's seconds past the word), and the share of the least gap of that
+    kind that the picture lead leaves to the segment, or the closing pause. A longer quiet, which
+    the design and the allocation may give, only lengthens what stands before it.
+    """
+    if following is None:
+        least = least_join_pause(policy, thought)
+        return max(0.0, least - 2 * JOIN_MARGIN_SECONDS - lead)
+    clip = min(policy["tail_guard"], left)
+    if following == "closing":
+        return clip + policy["pauses"]["closing"]
+    gap = policy["paragraph_range"][0] if following == "paragraph" else policy["pauses"][following]
+    return clip + (1 - PICTURE_LEAD) * gap
 
 
 def gap_kinds(segments: list[dict]) -> list[str]:

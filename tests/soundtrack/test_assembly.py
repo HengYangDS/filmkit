@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+import filmkit.media as media
 import filmkit.narration.anchors as anchors
 import filmkit.production as production
 import filmkit.repository as repository
@@ -231,7 +232,7 @@ def bind_thought_takes(edition, cut=()) -> None:
 
 def test_assembly_refuses_thought_takes_cut_inside_their_last_syllable(two_chapters, monkeypatch):
     bind_thought_takes(two_chapters, cut={"01.1", "02.2"})
-    monkeypatch.setattr(soundtrack_assembly, "_decode", decoding)
+    monkeypatch.setattr(media, "decoded_recording", decoding)
     # Every abrupt thought is named before any recording is decoded.
     with pytest.raises(
         soundtrack_assembly.AssemblyError,
@@ -246,7 +247,7 @@ def test_a_declared_release_lets_its_thought_take_end_abruptly(two_chapters, mon
     declared = json.loads(script.read_text())
     declared["voice_performance"]["released_tail_seconds"] = {"01.1": 0.12}
     script.write_text(json.dumps(declared, ensure_ascii=False))
-    monkeypatch.setattr(soundtrack_assembly, "_decode", decoding)
+    monkeypatch.setattr(media, "decoded_recording", decoding)
     with pytest.raises(Decoded):
         soundtrack_assembly.assemble(two_chapters)
 
@@ -259,7 +260,7 @@ def test_assembly_refuses_a_value_the_chapter_metadata_cannot_hold_before_it_dec
     # title of the segment's chapter, from the script's chapters.
     script = repository.ROOT / two_chapters.script
     declared = json.loads(script.read_text())
-    monkeypatch.setattr(soundtrack_assembly, "_decode", decoding)
+    monkeypatch.setattr(media, "decoded_recording", decoding)
     declared["chapters"][1]["title"] = "B\\"
     script.write_text(json.dumps(declared, ensure_ascii=False))
     with pytest.raises(CaptionError) as refusal:

@@ -1,4 +1,5 @@
-"""Read media files through FFmpeg: stream metadata, frame cadence, complete decodes, loudness.
+"""Read media files through FFmpeg: stream metadata, frame cadence, complete decodes, loudness,
+and a recording decoded to the film's samples.
 
 Every command runs from the repository root with its input closed and a deadline. A file
 that does not meet what a check requires raises `MediaError`.
@@ -9,10 +10,14 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import wave
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
+import numpy as np
+
 import filmkit.repository as repository
+from filmkit.specification import RATE
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -164,6 +169,34 @@ def decoded_audio_frames(path: Path) -> int:
         timeout=240,
     ).stdout
     return len(pcm) // 4
+
+
+def decoded_recording(path: Path, work: Path) -> np.ndarray:
+    """Decode a recording through FFmpeg to 16-bit stereo at the film's rate, through the WAV
+    file `work`, and return its samples."""
+    repository.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            str(path),
+            "-ar",
+            str(RATE),
+            "-ac",
+            "2",
+            "-c:a",
+            "pcm_s16le",
+            str(work),
+        ]
+    )
+    with wave.open(str(work)) as wave_file:
+        return (
+            np.frombuffer(wave_file.readframes(wave_file.getnframes()), dtype="<i2")
+            .reshape(-1, 2)
+            .copy()
+        )
 
 
 def loudness(path: Path, timeout: int) -> dict:

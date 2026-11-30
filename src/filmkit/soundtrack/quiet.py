@@ -2,9 +2,9 @@
 
 A recording is native quiet where its peak stays at most QUIET_PCM, and heard as quiet where
 its 10 ms frames stay at most HEARD_QUIET_DBFS. The quiet between two aligned items is measured
-in their join window. The pauses inside each thought are capped and lengthened here, and
-digital quiet is spliced into or out of a recording at points, with the aligned times moved to
-match.
+in their join window. The pauses inside each thought are capped and lengthened here, as the
+assembly and the narration's caption line shape a recording (`shape_inner_quiet`), and digital
+quiet is spliced into or out of a recording at points, with the aligned times moved to match.
 """
 
 from __future__ import annotations
@@ -541,3 +541,32 @@ def lengthen_inner_quiet(
     shifts = [(plan.center, plan.delta) for plan in plans]
     opens = [plan.begin for plan in plans]
     return splice_quiet(audio, shifts), shifted_items(items, shifts, rate, opens), edits
+
+
+@dataclass(frozen=True)
+class ShapedRecording:
+    """A recording with its inner pauses capped and lengthened, and its moved alignment."""
+
+    samples: np.ndarray
+    items: list[dict]
+    capped: list[dict]
+    lengthened: list[dict]
+
+
+def shape_inner_quiet(
+    audio: np.ndarray, items: list[dict], text: str, groups: list[str], rate: int, policy: dict
+) -> ShapedRecording:
+    """Cap the native pauses inside each thought, then lengthen them to their floors, as the
+    designed pause policy `policy` declares them.
+
+    Capping comes first, so every later measure sees the capped recording; a sentence end,
+    clause mark or comma inside a thought then reaches its declared floor, so punctuation is
+    heard as graded breaks.
+    """
+    audio, items, capped = cap_inner_quiet(
+        audio, items, text, groups, rate, policy["inner_cap"], policy["inner_caps"]
+    )
+    audio, items, lengthened = lengthen_inner_quiet(
+        audio, items, text, groups, rate, policy["inner_floors"], policy["inner_breath"]
+    )
+    return ShapedRecording(audio, items, capped, lengthened)

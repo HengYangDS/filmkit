@@ -2,7 +2,8 @@
 
 The selected recordings are bound to the script, and every bound thought take must end
 naturally unless the film declares a release for its join. The recordings are then decoded
-and shaped in turn: the pauses inside each thought are capped and lengthened, every thought
+(`filmkit.media.decoded_recording`) and shaped in turn: the pauses inside each thought are capped
+and lengthened (`filmkit.soundtrack.quiet.shape_inner_quiet`), every thought
 boundary is measured, each thought join takes its designed quiet, each thought and chapter is
 leveled, and the clips are laid out with the designed gaps at one program level. The edition's
 runtime is its count, the clips' speech with their thought pauses, the designed gaps, the closing
@@ -28,6 +29,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+import filmkit.media as media
 import filmkit.narration.anchors as anchors
 import filmkit.narration.flow as flow
 import filmkit.narration.terms as terms
@@ -40,7 +42,7 @@ from filmkit.narration.selection import validate_aligned_recording
 from filmkit.narration.spoken_units import aligned_lookup
 from filmkit.narration.take_edges import ending, kept_ending
 from filmkit.narration.thought_groups import validate_group_inputs
-from filmkit.repository import read, run, sha, write
+from filmkit.repository import read, sha, write
 from filmkit.soundtrack.clip_levels import chapter_gains, segment_gains
 from filmkit.soundtrack.level import (
     apply_gain,
@@ -51,6 +53,7 @@ from filmkit.soundtrack.level import (
     program_gain,
 )
 from filmkit.soundtrack.pauses import (
+    PICTURE_LEAD,
     allocate_designed_gaps,
     begin_clip,
     design_thought_pauses,
@@ -61,11 +64,11 @@ from filmkit.soundtrack.pauses import (
 )
 from filmkit.soundtrack.policy import designed_pause_policy, segment_releases
 from filmkit.soundtrack.quiet import (
-    cap_inner_quiet,
+    ShapedRecording,
     clip_end,
     heard_before,
-    lengthen_inner_quiet,
     release_tail,
+    shape_inner_quiet,
     thought_inner_quiet,
 )
 from filmkit.specification import CREDITS_DURATION, PROGRAM_LEVEL, RATE
@@ -75,8 +78,6 @@ if TYPE_CHECKING:
 
     from filmkit.production import Edition
 
-# A segment's picture starts this share of its gap before its voice.
-PICTURE_LEAD = 0.6
 ALIGNMENT_LIMITS = (
     "Model-aligned words on unchanged native speech; human listening remains separate."
 )
@@ -84,16 +85,6 @@ ALIGNMENT_LIMITS = (
 
 class AssemblyError(ValueError):
     """Selected recordings that cannot be assembled exactly as bound and declared."""
-
-
-@dataclass(frozen=True)
-class ShapedRecording:
-    """A recording with its inner pauses capped and lengthened, and its moved alignment."""
-
-    samples: np.ndarray
-    items: list[dict]
-    capped: list[dict]
-    lengthened: list[dict]
 
 
 @dataclass(frozen=True)
@@ -192,33 +183,6 @@ def _abrupt_thoughts(
     return abrupt
 
 
-def _decode(record: dict, source: Path) -> np.ndarray:
-    """Decode a selected recording through FFmpeg to 16-bit stereo at the film's rate."""
-    run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-i",
-            str(repository.ROOT / record["path"]),
-            "-ar",
-            str(RATE),
-            "-ac",
-            "2",
-            "-c:a",
-            "pcm_s16le",
-            str(source),
-        ]
-    )
-    with wave.open(str(source)) as wave_file:
-        return (
-            np.frombuffer(wave_file.readframes(wave_file.getnframes()), dtype="<i2")
-            .reshape(-1, 2)
-            .copy()
-        )
-
-
 def decode_recordings(
     edition: Edition, segments: list[dict], records: dict[str, dict]
 ) -> dict[str, np.ndarray]:
@@ -227,28 +191,11 @@ def decode_recordings(
     work = repository.ROOT / "build/runtime/work/audio-assembly" / edition.code
     work.mkdir(parents=True, exist_ok=True)
     return {
-        segment["id"]: _decode(records[segment["id"]], work / f"{segment['id']}-source.wav")
+        segment["id"]: media.decoded_recording(
+            repository.ROOT / records[segment["id"]]["path"], work / f"{segment['id']}-source.wav"
+        )
         for segment in segments
     }
-
-
-def _shape_inner_quiet(
-    segment: dict, samples: np.ndarray, items: list[dict], policy: dict
-) -> ShapedRecording:
-    """Cap the native pauses inside each thought, then lengthen them to their floors.
-
-    Capping comes first, so every later measure sees the capped recording; a sentence end,
-    clause mark or comma inside a thought then reaches its declared floor, so punctuation is
-    heard as graded breaks.
-    """
-    text, groups = segment["text"], segment["utterance_groups"]
-    samples, items, capped = cap_inner_quiet(
-        samples, items, text, groups, RATE, policy["inner_cap"], policy["inner_caps"]
-    )
-    samples, items, lengthened = lengthen_inner_quiet(
-        samples, items, text, groups, RATE, policy["inner_floors"], policy["inner_breath"]
-    )
-    return ShapedRecording(samples, items, capped, lengthened)
 
 
 def _boundary_measures(
@@ -367,8 +314,13 @@ def designed_clips(
     The decoded samples are taken from `decoded` as they are shaped.
     """
     shaped = {
-        segment["id"]: _shape_inner_quiet(
-            segment, decoded.pop(segment["id"]), alignments[segment["id"]]["items"], policy
+        segment["id"]: shape_inner_quiet(
+            decoded.pop(segment["id"]),
+            alignments[segment["id"]]["items"],
+            segment["text"],
+            segment["utterance_groups"],
+            RATE,
+            policy,
         )
         for segment in segments
     }

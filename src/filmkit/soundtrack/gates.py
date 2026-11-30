@@ -35,7 +35,7 @@ import filmkit.repository as repository
 import filmkit.review.clarity as clarity
 import filmkit.review.endings as endings
 import filmkit.soundtrack.quiet as quiet
-from filmkit.captions.timing import captions_above_rate, reading_rate
+from filmkit.captions.timing import captions_above_rate, fast_cues, reading_rate
 from filmkit.film import FILM
 from filmkit.graph import target
 from filmkit.soundtrack.assembly import AssemblyError
@@ -154,20 +154,24 @@ def selected_takes(edition: Edition) -> tuple[dict[str, str], set[str]]:
 
 
 def rate_findings(edition: Edition, cues: list[dict]) -> list[str]:
-    """Each cue above the edition's reading rate that the film does not declare by its text, and
-    each declared cue that no cue reads above it."""
-    rate = reading_rate(edition.code)
-    fast = {cue["text"]: cue["characters_per_second"] for cue in captions_above_rate(cues, rate)}
-    declared = {e.text for e in FILM.captions.rate_exceptions if e.edition == edition.code}
+    """Each cue above the edition's reading rate that the film does not declare by its text
+    (`fast_cues`, the rule the narration's caption line asks too), and each declared cue that no
+    cue reads above it."""
+    rate, exceptions = reading_rate(edition.code), FILM.captions.rate_exceptions
+    fast = {
+        cue["text"]: cue["characters_per_second"]
+        for cue in fast_cues(cues, edition.code, exceptions)
+    }
+    above = {cue["text"] for cue in captions_above_rate(cues, rate)}
+    declared = {e.text for e in exceptions if e.edition == edition.code}
     found = [
         f"the cue {text!r} reads at {speed} characters per second, above {rate}, and is not"
         " declared in captions.rate_exceptions"
         for text, speed in fast.items()
-        if text not in declared
     ]
     found += [
         f"the declared cue {text!r} is stale: no cue with that text reads above the rate"
-        for text in sorted(declared - set(fast))
+        for text in sorted(declared - above)
     ]
     return found
 

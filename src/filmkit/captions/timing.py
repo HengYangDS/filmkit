@@ -7,7 +7,12 @@ them. The declared caption timing gives a cue's tail after its last word, the ea
 brief cue that ends a line may take, and, for English, the full-interval hold. A brief cue, or
 an English cue read faster than 25 characters per second, then joins its sentence or holds into
 the quiet after it. The assembly receipt lists each English cue still read faster, with its
-rate.
+rate, and the cues above the rate that the film does not declare are the sound gate's and the
+narration's one rule (`fast_cues`).
+
+`thought_cues` times one thought's cues by the same timing on a timeline of that thought alone,
+which ends where its caller bounds the quiet after it; the narration's judgment holds each take to
+its language's reading rate by it (`filmkit.narration.caption_rate`).
 """
 
 from __future__ import annotations
@@ -177,6 +182,11 @@ def _segment_cues(
     return cues, spans
 
 
+def _ends_a_line(cue: dict) -> bool:
+    """Whether a cue's shown text ends a line: at a sentence end or a semicolon."""
+    return bool(_LINE_END.search(cue["text"]))
+
+
 def _lead_short_sentence_ends(
     cues: list[dict], spans: list[tuple[float, float]], lead: float
 ) -> None:
@@ -188,7 +198,7 @@ def _lead_short_sentence_ends(
     """
     for index, cue in enumerate(cues):
         shown = cue["end"] - cue["start"]
-        if shown >= BRIEF_CUE_SECONDS - 1e-9 or not _LINE_END.search(cue["text"]):
+        if shown >= BRIEF_CUE_SECONDS - 1e-9 or not _ends_a_line(cue):
             continue
         original = cue["start"]
         onset = max(spans[index][0], original - lead, min(original, cue["end"] - BRIEF_CUE_SECONDS))
@@ -232,6 +242,73 @@ def timed_caption_cues(timeline: dict, code: str) -> list[dict]:
     return cues
 
 
+def _thought_lines(segment: dict, code: str) -> list[tuple[int, list[str]]]:
+    """Each thought's caption lines (`segment_caption_phrases`), with where its first line begins
+    in the segment's text; a line belongs to the thought its units begin in."""
+    ends = thought_ends(segment["text"], segment["utterance_groups"])
+    found, position, offset = [(0, [])], 0, 0
+    for phrase in segment_caption_phrases(segment, code):
+        if position >= ends[len(found) - 1]:
+            found.append((offset, []))
+        found[-1][1].append(phrase)
+        position, offset = position + len(units(phrase)), offset + len(phrase)
+    return found
+
+
+def leads_after(segment: dict, index: int, code: str) -> bool:
+    """Whether the cue that opens the thought after thought `index` (from 1) of a segment may
+    start early: its first line ends a line, as its shown text reads it. Only such a cue starts
+    before its first word (`_lead_short_sentence_ends`); none follows a segment's last thought."""
+    parts = _thought_lines(segment, code)
+    if index >= len(parts):
+        return False
+    offset, lines = parts[index]
+    shown = typeset(segment["text"], code)[offset : offset + len(lines[0])]
+    return _ends_a_line({"text": shown})
+
+
+def thought_cues(
+    segment: dict, index: int, words: list[dict], *, hold: float, timing: dict, code: str
+) -> list[dict]:
+    """The cues of thought `index` (from 1) of a segment, timed as the edition's cues are on a
+    timeline of that thought alone: its caption lines, its aligned `words` with their times, the
+    declared caption `timing`, and an end `hold` seconds past its last word.
+
+    Each cue shows the thought's part of the segment's typeset copy, as the edition's cue of the
+    same text does. Its last cue, which ends at that bound, may be brief there where it is not in
+    the edition and start early: it is counted from its first word instead, and the cue before it
+    keeps the end that the early start gave it. Raises `CaptionError`, or `AlignmentError` for
+    words that are not the thought's, where the timing cannot place them.
+    """
+    offset, lines = _thought_lines(segment, code)[index - 1]
+    text = "".join(lines)
+    alone = {
+        "id": segment["id"],
+        "text": text,
+        "utterance_groups": [text],
+        "caption_phrases": lines,
+        "words": words,
+        "voice_start": words[0]["start"],
+        "end": words[-1]["end"] + hold,
+    }
+    cues = timed_caption_cues({"caption_timing": timing, "segments": [alone]}, code)
+    display = typeset(segment["text"], code)
+    for cue in cues:
+        cue["text"] = display[offset : offset + len(cue["text"])]
+        offset += len(cue["text"])
+    first, shown = len(lines), 0
+    while shown < len(cues[-1]["text"]):
+        first -= 1
+        shown += len(lines[first])
+    items = [{"text": w["text"], "start_time": w["start"], "end_time": w["end"]} for w in words]
+    _, times = aligned_lookup(text, items)
+    cues[-1]["start"] = max(cues[-1]["start"], times[len(units("".join(lines[:first])))][0])
+    if cues[-1]["end"] <= cues[-1]["start"]:
+        msg = "Caption alignment must have a positive readable interval"
+        raise CaptionError(msg)
+    return cues
+
+
 def reading_time(cue: dict, minimum: float, rate: float | None) -> float:
     """The time a cue needs to be read: `minimum`, or longer when its shown characters, spaces
     included, need it at `rate` characters per second."""
@@ -240,24 +317,40 @@ def reading_time(cue: dict, minimum: float, rate: float | None) -> float:
     return max(minimum, len(shown_text(cue).strip()) / rate)
 
 
+def rated(cue: dict) -> dict:
+    """A cue as the sound gate names it: its segment, its times to the millisecond, its shown
+    text and the characters per second it is shown at, to a tenth."""
+    shown = shown_text(cue).strip()
+    return {
+        "segment": cue["segment"],
+        "start": round(cue["start"], 3),
+        "end": round(cue["end"], 3),
+        "text": shown,
+        "characters_per_second": round(len(shown) / (cue["end"] - cue["start"]), 1),
+    }
+
+
 def captions_above_rate(captions: list[dict], rate: float | None) -> list[dict]:
-    """The cues still shown for less time than `rate` characters per second needs, each with
-    its shown text and its rate; with no rate, none."""
+    """The cues still shown for less time than `rate` characters per second needs, each as the
+    sound gate names it (`rated`); with no rate, none."""
     if rate is None:
         return []
     return [
-        {
-            "segment": cue["segment"],
-            "start": round(cue["start"], 3),
-            "end": round(cue["end"], 3),
-            "text": shown_text(cue).strip(),
-            "characters_per_second": round(
-                len(shown_text(cue).strip()) / (cue["end"] - cue["start"]), 1
-            ),
-        }
+        rated(cue)
         for cue in captions
         if cue["end"] - cue["start"] < reading_time(cue, 0, rate) - 1e-9
     ]
+
+
+def fast_cues(cues: list[dict], code: str, exceptions: tuple) -> list[dict]:
+    """The cues above the reading rate of the language of `code` (`captions_above_rate`) whose
+    shown text the film does not declare for that edition among its `exceptions`
+    (`[[captions.rate_exceptions]]`), each with its text and rate: the one rule by which the sound
+    gate refuses a cue and the narration refuses a take. None where the language declares no
+    rate."""
+    declared = {exception.text for exception in exceptions if exception.edition == code}
+    above = captions_above_rate(cues, reading_rate(code))
+    return [cue for cue in above if cue["text"] not in declared]
 
 
 def steady_short_cues(
