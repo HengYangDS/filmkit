@@ -24,6 +24,15 @@
 - **WHEN** the English segment 01 states no text, no thoughts and no anchored thoughts
 - **THEN** the question `readings` names `en`, segment 01 and that it states no text once, no question gives it a place, and the check reaches its verdict
 
+### Requirement: The picture reads draw each edition whose anchors keep their rules
+
+Where `filmkit check` asks the picture reads, they SHALL draw and judge each edition whose script keeps its anchors' rules, and SHALL record each other edition as not loaded, whatever rule its script breaks, with the reason that the question `anchors` names it; `picture_reads` SHALL name only the anchors that a drawn picture reads and its edition does not mark.
+
+#### Scenario: A mark that opens and does not close
+
+- **WHEN** an English anchored thought opens a mark that it does not close
+- **THEN** the question `anchors` names the mark, `picture_reads` names nothing, the English picture reads are recorded as not loaded with that reason, and the Chinese picture is drawn and judged
+
 ### Requirement: Every other question reads such a segment as one place
 
 Where a segment's thoughts do not read, every question that reads a segment's words SHALL judge its words as one place named by the segment, or as none where it states no text, and SHALL read an exception that names one of its thoughts at that place; no question but the one that names the segment SHALL name anything of its thoughts.

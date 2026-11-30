@@ -443,6 +443,20 @@ def test_an_anchor_one_editions_picture_reads_is_asked_of_that_edition_alone(dra
     )
 
 
+def test_an_edition_whose_mark_does_not_close_is_not_drawn_and_the_other_is_judged(
+    drawing, editions, tmp_path
+):
+    editions["en"]["segments"][0] = segment("03", "There is an {order}order.")
+    put(tmp_path / Edition("en").script, editions["en"])
+    found, reads, _source = check.words(write=False)
+    unclosed = "en 03.1 order: opens and does not close in its thought"
+    assert found["anchors"] == ["The en script's anchors break their rules:", unclosed]
+    broken = "its script breaks its anchors' rules, which the question anchors names"
+    judged = {"zh": [], "en": []}
+    assert reads == {"verdict": "not judged", "not_judged": judged, "not_loaded": {"en": broken}}
+    assert found["picture_reads"] == []
+
+
 def test_a_scene_that_throws_is_named_as_not_judged_and_refuses_nothing(drawing, tmp_path):
     thrown = COMPOSITION.replace("THROWS", 'throw Error("Missing spoken cue 03:依据");')
     (tmp_path / "picture/film.js").write_text(thrown)
