@@ -6,6 +6,7 @@ repository below the test's folder, tagged, and cloned over `file://` with
 the fixture's build after the clone."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -224,30 +225,43 @@ def test_a_commit_no_tag_points_at_is_refused_in_one_line(
     refused(f"No tag points at HEAD, commit {later.commit}", capsys)
 
 
-def test_an_untracked_path_only_the_global_git_configuration_hides_is_refused(
-    made, cloned, table_of, capsys, tmp_path, monkeypatch
+@pytest.mark.parametrize("hidden_by", ["global configuration", "per-user ignore file"])
+def test_an_untracked_path_only_the_host_s_git_files_hide_is_refused(
+    made, cloned, table_of, capsys, tmp_path, monkeypatch, hidden_by
 ):
     rebuilt(made, table_of)
-    (tmp_path / "ignore").write_text(f"{NOTES}\n")
-    (tmp_path / "gitconfig").write_text(f"[core]\n\texcludesFile = {tmp_path / 'ignore'}\n")
-    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    if hidden_by == "global configuration":
+        (tmp_path / "ignore").write_text(f"{NOTES}\n")
+        (tmp_path / "gitconfig").write_text(f"[core]\n\texcludesFile = {tmp_path / 'ignore'}\n")
+        host = {"GIT_CONFIG_GLOBAL": str(tmp_path / "gitconfig")}
+    else:
+        (tmp_path / "config/git").mkdir(parents=True)
+        (tmp_path / "config/git/ignore").write_text(f"{NOTES}\n")
+        host = {"XDG_CONFIG_HOME": str(tmp_path / "config")}
     (cloned / NOTES).write_text("notes\n")
-    host = subprocess.run(["git", "-C", str(cloned), "status", "--porcelain"], capture_output=True)
-    assert host.stdout == b""
+    # Git as a host runs it, its whole environment written out: the host's file hides the path.
+    (tmp_path / "home").mkdir()
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path / "home"), **host}
+    shown = subprocess.run(
+        ["git", "-C", str(cloned), "status", "--porcelain"],
+        capture_output=True,
+        check=True,
+        env=env,
+    )
+    assert shown.stdout == b""
+    for name, value in host.items():
+        monkeypatch.setenv(name, value)
     refused(f"Git reports changed or untracked paths: {NOTES}", capsys)
 
 
-def test_an_untracked_path_only_a_per_user_ignore_file_hides_is_refused(
-    made, cloned, table_of, capsys, tmp_path, monkeypatch
+def test_the_stand_in_s_clone_reads_no_git_file_of_the_host(
+    made, tmp_path, tmp_path_factory, monkeypatch
 ):
-    rebuilt(made, table_of)
     (tmp_path / "config/git").mkdir(parents=True)
-    (tmp_path / "config/git/ignore").write_text(f"{NOTES}\n")
+    (tmp_path / "config/git/attributes").write_text("* text eol=crlf\n")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
-    (cloned / NOTES).write_text("notes\n")
-    # The stand-in's Git, which reads no global configuration, reads the per-user ignore file.
-    assert git(cloned, "status", "--porcelain") == ""
-    refused(f"Git reports changed or untracked paths: {NOTES}", capsys)
+    folder = clone(made, tmp_path_factory.mktemp("clones") / "film", monkeypatch, "--branch", TAG)
+    assert (folder / ".gitignore").read_bytes() == b"build/\n"
 
 
 def test_the_clean_clone_check_belongs_to_the_release(capsys):

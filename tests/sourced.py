@@ -2,7 +2,9 @@
 repository below a test's own folder, served over `file://` with a filtered fetch and any object
 id allowed, so that the supply's own Git fetches from it offline; a manifest that pins it; and a
 server on the loopback address that answers every request with 401. No stand-in reaches past the
-loopback address, and none reads the host's Git configuration.
+loopback address, and none reads a Git file or variable of the host: each of a stand-in's Git
+commands runs as the engine runs Git (`filmkit.git.git`), with a home folder of its own that holds
+nothing.
 
 The one copy of the sample that a test takes (design decision 6 of bind-a-reference-recording):
 `copy_film` copies its tracked sources below a root, with the engine's npm packages linked beside
@@ -12,20 +14,21 @@ them, and `supplied` pins a copy's source to a stand-in and supplies it; the fix
 import contextlib
 import http.server
 import json
-import os
 import shutil
 import subprocess
+import tempfile
 import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+import filmkit.git as engine_git
 import filmkit.repository as repository
 import filmkit.sources as sources
 import filmkit.supply as supply
 
-# The Git configuration a stand-in's own commands read: none of the host's.
-ALONE = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# Seconds one of a stand-in's Git commands may take.
+DEADLINE = 60
 # The sample film, and its tracked sources, which a copy of it holds and its build reads.
 SAMPLE = repository.ROOT
 SOURCES = ("VERSION", "assets", "content", "picture")
@@ -45,15 +48,20 @@ class Source(NamedTuple):
     folder: Path
 
 
+def ran(folder: Path, *arguments: str) -> subprocess.CompletedProcess:
+    """A Git command in a stand-in's working tree, run as the engine runs Git, with a new home
+    folder that holds nothing."""
+    with tempfile.TemporaryDirectory(prefix="stand-in-home-") as home:
+        return engine_git.git(Path(home), "-C", str(folder), *arguments, deadline=DEADLINE)
+
+
 def git(folder: Path, *arguments: str) -> str:
-    """A Git command's output in a stand-in's working tree, under no configuration of the host."""
-    return subprocess.run(
-        ["git", "-C", str(folder), *arguments],
-        capture_output=True,
-        check=True,
-        text=True,
-        env=os.environ | ALONE,
-    ).stdout.strip()
+    """A Git command's output in a stand-in's working tree (`ran`); one that fails raises
+    `subprocess.CalledProcessError`."""
+    done = ran(folder, *arguments)
+    if done.returncode != 0:
+        raise subprocess.CalledProcessError(done.returncode, done.args, done.stdout, done.stderr)
+    return done.stdout.decode("utf-8").strip()
 
 
 def committed(folder: Path, documents: dict[str, str]) -> Source:
@@ -79,12 +87,7 @@ def served(folder: Path, documents: dict[str, str]) -> Source:
 
 def shown(source: Source, path: str) -> bytes | None:
     """A path's bytes at the stand-in's commit, or None where the commit holds no such file."""
-    done = subprocess.run(
-        ["git", "-C", str(source.folder), "cat-file", "blob", f"{source.commit}:{path}"],
-        capture_output=True,
-        check=False,
-        env=os.environ | ALONE,
-    )
+    done = ran(source.folder, "cat-file", "blob", f"{source.commit}:{path}")
     return done.stdout if done.returncode == 0 else None
 
 
