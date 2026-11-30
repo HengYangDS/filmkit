@@ -19,7 +19,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 4. The words
 
-- [ ] 4.1 Record the Change in `CHANGELOG.md` under `Unreleased`, `Fixed`: a segment whose thoughts do not read is named once, where 0.40.0 ended the check without a verdict; `picture_reads` names nothing that `anchors` names; no film changes a file (design decision 6). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on it.
+- [x] 4.1 Record the Change in `CHANGELOG.md` under `Unreleased`, `Fixed`: a segment whose thoughts do not read is named once, where 0.40.0 ended the check without a verdict; `picture_reads` names nothing that `anchors` names; no film changes a file (design decision 6). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on it. Held: the entry stands under `Unreleased`, `Fixed`, after `name-each-pronunciation-fault-once`'s; `npm run format:markdown:check`, the prose gate and the hook's staged checks pass on it.
 
 ## 5. Acceptance
 
