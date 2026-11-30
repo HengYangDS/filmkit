@@ -23,6 +23,7 @@ import filmkit.narration.narrate as narration_narrate
 import filmkit.narration.synthesis as narration_synthesis
 import filmkit.repository as repository
 from filmkit.graph import cli, runs
+from filmkit.narration.retakes import retake_entry
 from filmkit.production import Edition
 
 # The convergence's own narration, which runs a child and which the bench replaces (`studio`).
@@ -228,6 +229,44 @@ def test_a_run_on_take_settles_a_thought_whose_plain_candidates_end_abruptly(
     assert bound["run_on"]["spoken_text"] == " Second thought."
     assert entry["settled"] is True
     assert counts(capsys)["settled_after"] == {"first take": 1, "round 1": 1, "run-on": 2}
+
+
+def read_on(words: str) -> dict:
+    """The cast's retakes of the stand-in edition: 26.1 read on into `words`."""
+    run_on = {"spoken_text": words, "cut_sample": 24000}
+    taken = retake_entry(seed_of(13), THOUGHTS[0], run_on, spoken_text=THOUGHTS[0])
+    return {"26": {"groups": {"1": taken}}}
+
+
+def test_a_run_on_whose_next_words_the_pronunciation_alone_changed_is_released_first(
+    studio, voiced, monkeypatch
+):
+    # 26.1 was read on into 26.2 as a former pronunciation spoke it, "Second" as "2nd"; the
+    # pronunciation now speaks it as written, and no thought's text changed.
+    studio.begin([voiced(), voiced()])
+    cast = Edition("en").cast
+    repository.write(cast, {**repository.read(cast), "retakes": read_on(" 2nd thought.")})
+    # A narration is due, and it narrates the edition from the cast as it then stands.
+    narrated = []
+    monkeypatch.setattr(narration_converge, "narration_due", lambda _code: not narrated)
+    monkeypatch.setattr(
+        narration_converge, "narrate", lambda _code: narrated.append(repository.read(cast))
+    )
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    # Released before that narration, which narrates 26.1 at its segment's seed.
+    assert [taken["retakes"] for taken in narrated] == [{"26": {"groups": {}}}]
+    assert repository.read(cast)["retakes"] == {"26": {"groups": {}}}
+    assert record_of()[narration_converge.RELEASED] == ["26.1"]
+
+
+def test_a_convergence_releases_no_run_on_whose_words_still_follow(studio, voiced):
+    studio.begin([voiced(), voiced()])
+    cast = Edition("en").cast
+    repository.write(cast, {**repository.read(cast), "retakes": read_on(THOUGHTS[1])})
+    held = (repository.ROOT / cast).read_bytes()
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    assert (repository.ROOT / cast).read_bytes() == held
+    assert record_of()[narration_converge.RELEASED] == []
 
 
 def test_a_narration_is_due_only_while_the_receipt_lacks_what_the_cast_asks_for(

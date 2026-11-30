@@ -84,8 +84,9 @@ import filmkit.narration.synthesis as synthesis
 import filmkit.repository as repository
 from filmkit.narration.candidates import FIRST, STRIDE, bind
 from filmkit.narration.narrate import evidence_paths
-from filmkit.narration.pronunciation import read_spoken
-from filmkit.narration.run_on import following_spoken_text, receipt_thoughts
+from filmkit.narration.pronunciation import pronunciation, read_spoken
+from filmkit.narration.retakes import stale_run_ons
+from filmkit.narration.run_on import following_spoken_text, receipt_thoughts, script_thoughts
 from filmkit.production import Edition
 
 WORK = "build/runtime/work/convergence"
@@ -93,6 +94,8 @@ RECORD = "convergence.json"
 # The command's name in its measurement, which names no node of the table, and the record's key
 # that states the measurement.
 COMMAND, MEASURED = "converge", "run"
+# The record's key that names the run-on retakes a run released before it first narrated.
+RELEASED = "retakes_released"
 RUN_ON = "run-on"
 NOT_NARRATABLE = "not narratable as written"
 UNTRIED = "refused by the last narration, with no round left: no candidate was tried"
@@ -316,10 +319,18 @@ def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
 
 
 def write_record(
-    code: str, found: dict, rows: list[dict], asked: dict, *, ended: bool, fit: dict | None = None
+    code: str,
+    found: dict,
+    rows: list[dict],
+    asked: dict,
+    released: list[str],
+    *,
+    ended: bool,
+    fit: dict | None = None,
 ) -> dict:
-    """Write the convergence record as the thoughts stand; only an ended run names the unsettled
-    and holds `fit`, what the count said of the settled edition."""
+    """Write the convergence record as the thoughts stand, with the run-on retakes the run
+    released (`released_run_ons`); only an ended run names the unsettled and holds `fit`, what
+    the count said of the settled edition."""
     final = {row["thought"]: row for row in rows}
     unsettled = {}
     for name, row in final.items():
@@ -338,6 +349,7 @@ def write_record(
         "edition": code,
         "state": "ended" if ended else "running",
         "asked": asked,
+        RELEASED: released,
         "bound": judge.bound(code),
         "thoughts": [found[name] for name in final if name in found],
         "unsettled": unsettled,
@@ -377,14 +389,28 @@ def left(code: str) -> dict:
     return former
 
 
-def begin(code: str, asked: dict, former: dict) -> None:
-    """Say that a run is under way before its first effect: no thought is unsettled by it yet.
-    `former` is the record that a former run left (`left`)."""
+def released_run_ons(code: str) -> tuple[dict, list[str]]:
+    """The edition's cast without each run-on retake that no longer reads on into what follows its
+    thought in the current script through the current pronunciation (`retakes.stale_run_ons`),
+    and the released thoughts by their names, `segment.index`; nothing is written here."""
+    edition = Edition(code)
+    cast = repository.read(edition.cast)
+    contract, _ = pronunciation(code)
+    stale = stale_run_ons(cast, script_thoughts(repository.read(edition.script), contract))
+    for sid, key in stale:
+        del cast["retakes"][sid]["groups"][key]
+    return cast, [f"{sid}.{key}" for sid, key in stale]
+
+
+def begin(code: str, asked: dict, former: dict, released: list[str]) -> None:
+    """Say that a run is under way before its first effect: no thought is unsettled by it yet,
+    and it releases the run-on retakes it names (`released_run_ons`). `former` is the record
+    that a former run left (`left`)."""
     # A former run's fit and measurement are not this run's: nothing of the count is kept
     # between runs.
     former.pop("fit", None)
     former.pop(MEASURED, None)
-    record = {**former, "state": "running", "asked": asked, "unsettled": {}}
+    record = {**former, "state": "running", "asked": asked, RELEASED: released, "unsettled": {}}
     repository.write(Edition(code).ear_first / RECORD, record)
 
 
@@ -414,7 +440,12 @@ def converge(
     with. `former` is what the checks gave the caller (`admitted`); `stale`, that the plan calls
     the node `narrate` stale, which a narration makes fresh whether or not a take is due."""
     asked = {"rounds": rounds, "takes": takes}
-    begin(code, asked, former)
+    cast, released = released_run_ons(code)
+    begin(code, asked, former, released)
+    if released:
+        # Released before the first narration, which makes those thoughts' takes anew.
+        repository.write(Edition(code).cast, cast)
+        report(code, step="release", released=released)
     if stale or narration_due(code):
         narrate(code)
     session = Session(code)
@@ -429,7 +460,7 @@ def converge(
         with seam.phase("candidates"):
             proposals = round_of(session, state, found, number, ks, run_on=number == RUN_ON)
         # The candidates are recorded before a narration that a request to end may cut short.
-        write_record(code, found, state[1], asked, ended=False)
+        write_record(code, found, state[1], asked, released, ended=False)
         if proposals:
             bound, _ = bind(code, proposals)
             report(code, step="bind", round=number, bound=bound)
@@ -449,9 +480,11 @@ def converge(
         except Exception as fault:
             # A fault of the count is no refusal and keeps its traceback; the record of the
             # thoughts, which are settled, is ended first.
-            write_record(code, found, state[1], asked, ended=True, fit=fitting.failed(fault))
+            write_record(
+                code, found, state[1], asked, released, ended=True, fit=fitting.failed(fault)
+            )
             raise
-    record = write_record(code, found, state[1], asked, ended=True, fit=fit)
+    record = write_record(code, found, state[1], asked, released, ended=True, fit=fit)
     counts = {
         "thoughts": len(state[1]),
         "settled_after": counted,
