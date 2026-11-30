@@ -1,0 +1,245 @@
+"""A thought's caption cues timed alone, as the sound gate will time them: the edition's own timing
+on the thought, its last cue held only by the least quiet that the pause contract gives after it,
+and the cues above the language's reading rate that a film does not declare."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+import filmkit.captions.timing as captions_timing
+import filmkit.film as film
+import filmkit.soundtrack.pauses as soundtrack_pauses
+import filmkit.soundtrack.policy as soundtrack_policy
+from filmkit.narration.spoken_units import thought_spans
+
+# The full DDWG film's English segments 09 and 25, with the cues its assembly timed for them.
+FIXTURE = json.loads((Path(__file__).parent / "cue-timing-segments.json").read_text())["en"]
+TIMING = FIXTURE["caption_timing"]
+# A pause contract the fixture honours: the thought range from 0.36 s, the question pause of
+# 0.6 s, which its one question join's 0.585 s of quiet holds, and gaps after its segments no
+# longer than they were laid out: segment 09 ends 0.48 s past its voice, 0.4 of a 1.2 s
+# paragraph gap, and segment 25 1.08 s, 0.4 of a 2.7 s chapter gap.
+POLICY = soundtrack_policy.designed_pause_policy(
+    {
+        "assembly_mode": "native-speech-designed-pauses",
+        "designed_pauses": {
+            "thought": 0.45,
+            "question": 0.6,
+            "opening": 3.0,
+            "paragraph": 1.6,
+            "chapter": 2.6,
+            "closing": 2.6,
+        },
+        "designed_pause_limits": {"opening": 9.0, "paragraph": 5.5, "chapter": 9.0},
+        "designed_pause_weights": {"opening": 2.0, "paragraph": 1.0, "chapter": 2.5},
+        "tail_guard_seconds": 0.3,
+        "thought_pause_range": [0.36, 0.6],
+        "paragraph_pause_range": [0.9, 2.0],
+    }
+)
+AFTER = {"09": "paragraph", "25": "chapter"}
+
+
+def fixture_segments() -> list[dict]:
+    return [
+        {**segment, "words": [{"text": t, "start": a, "end": b} for t, a, b in segment["words"]]}
+        for segment in FIXTURE["segments"]
+    ]
+
+
+def by_thought(segment: dict, cues: list[dict]) -> dict[str, list[dict]]:
+    """The cues of a segment, timed over its whole timeline, by the thought each begins in."""
+    found, at = {}, 0
+    ends, index = [], 0
+    for group in segment["utterance_groups"]:
+        index += len(group)
+        ends.append(index)
+    for cue in (cue for cue in cues if cue["segment"] == segment["id"]):
+        thought = next(number for number, end in enumerate(ends, 1) if at < end)
+        found.setdefault(f"{segment['id']}.{thought}", []).append(cue)
+        at += len(cue["text"])
+    return found
+
+
+def alone(segment: dict) -> dict[str, list[dict]]:
+    """Each thought's cues as the line times them: on the thought alone, its words as the fixture
+    laid them out, its last cue held by `least_quiet_after`."""
+    items = [
+        {"text": w["text"], "start_time": w["start"], "end_time": w["end"]}
+        for w in segment["words"]
+    ]
+    groups, found = segment["utterance_groups"], {}
+    for index, span in enumerate(thought_spans(segment["text"], items, groups), 1):
+        words = segment["words"][span.first : span.last + 1]
+        if index < len(groups):
+            leads = captions_timing.leads_after(segment, index, "en")
+            lead = TIMING["short_cue_lead_seconds"] if leads else 0.0
+            hold = soundtrack_pauses.least_quiet_after(POLICY, groups[index - 1], None, lead=lead)
+        else:
+            left = segment["voice_end"] - words[-1]["end"]
+            following = AFTER[segment["id"]]
+            hold = soundtrack_pauses.least_quiet_after(POLICY, groups[-1], following, left=left)
+        found[f"{segment['id']}.{index}"] = captions_timing.thought_cues(
+            segment, index, words, hold=hold, timing=TIMING, code="en"
+        )
+    return found
+
+
+@pytest.mark.parametrize("rate", [25, 20])
+def test_every_thought_whose_cue_the_fixtures_timing_finds_fast_is_refused_by_the_line(
+    monkeypatch, rate
+):
+    # At English's rate the fixture's own timing finds no cue above it; at 20 characters per
+    # second it finds some, and its joins and holds read that rate too.
+    monkeypatch.setattr(captions_timing, "reading_rate", lambda _code: rate)
+    segments = fixture_segments()
+    edition = captions_timing.timed_caption_cues(
+        {"caption_timing": TIMING, "segments": segments}, "en"
+    )
+    fast_at_the_gate, refused = set(), set()
+    for segment in segments:
+        gate = by_thought(segment, edition)
+        fast_at_the_gate |= {
+            name for name, cues in gate.items() if captions_timing.fast_cues(cues, "en", ())
+        }
+        line = alone(segment)
+        refused |= {
+            name for name, cues in line.items() if captions_timing.fast_cues(cues, "en", ())
+        }
+        # Each cue shows the thought's part of the segment's typeset copy, as the gate's cues do.
+        shown = "".join(cue["text"] for cues in line.values() for cue in cues)
+        assert shown == "".join(cue["text"] for cues in gate.values() for cue in cues)
+    assert fast_at_the_gate <= refused
+    assert bool(fast_at_the_gate) is (rate < 25)
+
+
+EARLY = [
+    "First words here. ",
+    "And the last of it said. ",
+    "Next one. ",
+    "Then more words follow here.",
+]
+EARLY_WORDS = [
+    ("First", 0.00, 0.30), ("words", 0.35, 0.60), ("here.", 0.65, 0.90), ("And", 1.00, 1.10),
+    ("the", 1.12, 1.20), ("last", 1.22, 1.40), ("of", 1.42, 1.50), ("it", 1.52, 1.60),
+    ("said.", 1.62, 1.80), ("Next", 2.03, 2.20), ("one.", 2.22, 2.40), ("Then", 2.50, 2.70),
+    ("more", 2.72, 2.90), ("words", 2.92, 3.20), ("follow", 3.22, 3.50), ("here.", 3.52, 4.00),
+]  # fmt: skip
+
+
+def segment_of(lines: list[str], words: list[tuple], thoughts: int, end: float) -> dict:
+    """One segment of authored lines in two thoughts, the first `thoughts` lines the first."""
+    groups = ["".join(lines[:thoughts]), "".join(lines[thoughts:])]
+    return {
+        "id": "01",
+        "text": "".join(lines),
+        "caption_phrases": lines,
+        "utterance_groups": groups,
+        "words": [{"text": t, "start": s, "end": e} for t, s, e in words],
+        "voice_start": 0.0,
+        "end": end,
+    }
+
+
+def test_a_last_cue_that_the_bound_makes_brief_is_counted_from_its_first_word():
+    segment = segment_of(EARLY, EARLY_WORDS, 2, 4.5)
+    edition = captions_timing.timed_caption_cues(
+        {"caption_timing": TIMING, "segments": [segment]}, "en"
+    )
+    assert (edition[1]["start"], edition[1]["end"]) == (1.0, pytest.approx(1.93))
+    # The next thought's first line ends a sentence, so the bound takes the lead off the join.
+    assert captions_timing.leads_after(segment, 1, "en")
+    hold = soundtrack_pauses.least_quiet_after(
+        POLICY, segment["utterance_groups"][0], None, lead=0.1
+    )
+    assert hold == pytest.approx(0.13)
+    words = segment["words"][:9]
+    first, last = captions_timing.thought_cues(
+        segment, 1, words, hold=hold, timing=TIMING, code="en"
+    )
+    # Alone, the last cue is brief at the bound and starts 0.07 s early; it is counted from its
+    # first word, as the gate times it, and the cue before keeps the end the early start gave it.
+    assert (last["text"], last["start"], last["end"]) == (EARLY[1], 1.0, pytest.approx(1.93))
+    assert first["end"] == pytest.approx(0.93)
+    fast = captions_timing.fast_cues([first, last], "en", ())
+    assert [(cue["text"], cue["characters_per_second"]) for cue in fast] == [
+        (EARLY[1].strip(), 25.8)
+    ]
+
+
+JOINED = [
+    "One thing first. ",
+    "and the second part of it ",
+    "came next. ",
+    "Next one. ",
+    "Then more words follow here.",
+]
+JOINED_WORDS = [
+    ("One", 0.00, 0.20), ("thing", 0.25, 0.50), ("first.", 0.55, 0.80), ("and", 1.00, 1.10),
+    ("the", 1.12, 1.20), ("second", 1.22, 1.50), ("part", 1.52, 1.70), ("of", 1.72, 1.80),
+    ("it", 1.82, 2.02), ("came", 2.05, 2.40), ("next.", 2.45, 2.85), ("Next", 3.30, 3.50),
+    ("one.", 3.52, 3.70), ("Then", 3.80, 4.00), ("more", 4.02, 4.20), ("words", 4.22, 4.50),
+    ("follow", 4.52, 4.80), ("here.", 4.82, 5.20),
+]  # fmt: skip
+
+
+def test_a_thought_alone_may_join_two_cues_the_edition_keeps_apart_and_passes_as_the_gate_does():
+    segment = segment_of(JOINED, JOINED_WORDS, 3, 5.6)
+    edition = captions_timing.timed_caption_cues(
+        {"caption_timing": TIMING, "segments": [segment]}, "en"
+    )
+    kept = [(cue["text"], round(cue["start"], 2), round(cue["end"], 2)) for cue in edition[1:3]]
+    assert kept == [(JOINED[1], 1.0, 2.05), (JOINED[2], 2.05, 3.2)]
+    hold = soundtrack_pauses.least_quiet_after(
+        POLICY, segment["utterance_groups"][0], None, lead=0.1
+    )
+    words = segment["words"][:11]
+    cues = captions_timing.thought_cues(segment, 1, words, hold=hold, timing=TIMING, code="en")
+    # Alone, "came next." is brief at the bound and joins the cue before: 1.00 to 2.98 s, at
+    # 18.18 characters per second. The line passes the thought, as the gate passes both cues.
+    joined = cues[-1]
+    assert (joined["text"], joined["start"], joined["end"]) == (
+        JOINED[1] + JOINED[2],
+        1.0,
+        pytest.approx(2.98),
+    )
+    assert captions_timing.fast_cues(cues, "en", ()) == []
+    assert captions_timing.fast_cues(edition, "en", ()) == []
+
+
+def test_fast_cues_names_each_cue_above_the_rate_that_the_film_does_not_declare_for_its_edition():
+    fast = "There is a market-data pipeline"
+    cues = [
+        {"segment": "04", "text": fast, "start": 1.0, "end": 2.2},
+        {"segment": "04", "text": "where it begins.", "start": 2.2, "end": 4.0},
+    ]
+    named = [
+        {"segment": "04", "start": 1.0, "end": 2.2, "text": fast, "characters_per_second": 25.8}
+    ]
+    assert captions_timing.fast_cues(cues, "en", ()) == named
+    kept = film.RateException(edition="en", text=fast, reason="a quoted line kept whole")
+    assert captions_timing.fast_cues(cues, "en", (kept,)) == []
+    other = film.RateException(edition="zh", text=fast, reason="the other edition's")
+    assert captions_timing.fast_cues(cues, "en", (other,)) == named
+    # A language that declares no reading rate has no cue above it.
+    assert captions_timing.fast_cues(cues, "zh", ()) == []
+
+
+def test_the_least_quiet_after_a_thought_is_what_the_pause_contract_gives_at_the_least():
+    least = soundtrack_pauses.least_quiet_after
+    # A join inside a segment: the thought range's low end less two join margins of 0.065 s,
+    # less the lead where the next thought's first line ends a sentence; after a question, the
+    # question pause; never under zero.
+    assert least(POLICY, "A statement.", None) == pytest.approx(0.23)
+    assert least(POLICY, "A statement.", None, lead=0.1) == pytest.approx(0.13)
+    assert least(POLICY, "A question?", None) == pytest.approx(0.47)
+    short = {**POLICY, "thought_range": [0.2, 0.6]}
+    assert least(short, "A statement.", None, lead=0.1) == 0.0
+    # A segment's end before a paragraph gap from 0.9 s: the tail guard of 0.30 s, or the
+    # recording's end where it comes first, and 0.4 of the gap; after the film's last segment,
+    # the closing pause.
+    assert least(POLICY, "Last.", "paragraph", left=0.40) == pytest.approx(0.66)
+    assert least(POLICY, "Last.", "paragraph", left=0.20) == pytest.approx(0.56)
+    assert least(POLICY, "Last.", "chapter", left=0.40) == pytest.approx(0.30 + 0.4 * 2.6)
+    assert least(POLICY, "Last.", "closing", left=0.40) == pytest.approx(2.9)
