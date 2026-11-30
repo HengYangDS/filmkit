@@ -257,7 +257,8 @@ def test_declared_penalty_and_thought_retakes_bind_through_reuse(tmp_path, voice
         ({"icl_repetition_penalty": 1.5}, ValueError, "ICL repetition penalty"),
         ({"icl_repetition_penalty": 0.9}, ValueError, "ICL repetition penalty"),
         ({"icl_repetition_penalty": 1}, ValueError, "ICL repetition penalty"),
-        ({"reference_sha256": "0" * 64}, RuntimeError, "Reference identity changed"),
+        ({"reference_sha256": "0" * 64}, RuntimeError, "not the cast's " + "0" * 64),
+        ({"reference_sha256": None}, RuntimeError, "^the cast states no reference_sha256$"),
         ({"reference_text": ""}, ValueError, "on its reference transcript"),
     ],
 )

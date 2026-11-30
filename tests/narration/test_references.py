@@ -69,6 +69,18 @@ def test_a_reference_with_other_bytes_is_refused_naming_the_recording_and_both_d
     ]
 
 
+def test_a_cast_that_states_no_reference_sha256_is_refused_in_those_words(root):
+    # The review's P5 and P6: a cast without the key, and one whose key holds no SHA-256 as the
+    # engine writes it; the derivation's last step is not compared with either.
+    value = cast()
+    del value["reference_sha256"]
+    assert found(value) == [f"{ZH.cast} states no reference_sha256"]
+    upper = repository.content_sha(REFERENCE_BYTES).upper()
+    assert found(cast(reference_sha256=upper)) == [
+        f'{ZH.cast} states no reference_sha256, only "{upper}"'
+    ]
+
+
 def test_a_film_without_the_identity_recording_compares_each_reference_and_reads_no_derivation(
     root,
 ):

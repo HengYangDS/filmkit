@@ -2,11 +2,13 @@
 chain from the film's identity recording to that recording (design decisions 1, 2 and 9 of
 bind-a-reference-recording): the rule that the check's question `references` asks of every edition.
 
-A reference recording holds its cast's `reference_sha256`. Where the film holds the identity
-recording (`filmkit.places.IDENTITY`), the cast's `derivation` states it under `identity_root`,
-with its `path` and `sha256`, and its `steps`, a list in order from it to the reference: each step
-states its request, `mode`, `text` and `seed` with any other settings, or `recorded`, where the
-recording it made was approved. A step may state `made_sha256`, the SHA-256 of the recording it
+A reference recording holds the SHA-256 that its owner states, its cast's `reference_sha256`:
+the one comparison of a recording with that digest (`recording_against_digest`), which narration,
+selection and the edit ask too. Where the film holds the identity recording
+(`filmkit.places.IDENTITY`), the cast's `derivation` states it under `identity_root`, with its
+`path` and `sha256`, and its `steps`, a list in order from it to the reference: each step states
+its request, `mode`, `text` and `seed` with any other settings, or `recorded`, where the recording
+it made was approved. A step may state `made_sha256`, the SHA-256 of the recording it
 made, and the last step states it, the cast's `reference_sha256`; where the last step states its
 request, its `text` is the cast's `reference_text`; and the last step states the cast's
 `reference_treatment`, or neither states one. Every other key of the derivation is history for a
@@ -15,7 +17,7 @@ cast, the step and what it lacks. A cast or a recording that is missing or canno
 declaration's to name (`filmkit.declared_sources`), and nothing of it is found here.
 
 An edits file's kind `reference` binds an edition's recording from the record of its voice, one
-`[record, recording]` an edition (`bind`, design decisions 3 and 9): a JSON object stating
+`[record, recording]` per edition (`bind`, design decisions 3 and 9): a JSON object stating
 `reference_sha256`, `reference_text`, `derivation` and, where the voice has one,
 `reference_treatment`, as another film's cast does, and the recording of that SHA-256, each path
 below the film's root or outside it. The record passes the chain where the film holds the identity
@@ -39,25 +41,26 @@ from filmkit.places import IDENTITY
 from filmkit.production import Edition
 
 # What a step states of the request that made its recording, with any other settings.
-REQUEST = ("mode", "text", "seed")
-# A SHA-256 as a step states it.
-DIGEST = re.compile(r"[0-9a-f]{64}")
+_REQUEST = ("mode", "text", "seed")
+# A SHA-256 as a cast, a record, a take and a step state it.
+_DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 class BindingError(ValueError):
     """An edition's reference recording that its cast does not bind, a line each."""
 
 
-def recording(reference: str, sha256: str, owner: str) -> list[str]:
-    """The refusal of the recording at `reference` where it does not hold `sha256`, the SHA-256
-    that `owner` states; none where it does, or where no file stands there."""
-    if not (repository.ROOT / reference).is_file():
-        return []
-    held = repository.sha(reference)
-    return [] if held == sha256 else [f"{reference} holds SHA-256 {held}, not {owner}'s {sha256}"]
+def recording_against_digest(reference: str, held: str, sha256: object, owner: str) -> str | None:
+    """The one comparison of a reference recording with the SHA-256 that its owner states: the
+    refusal of the recording at `reference`, whose bytes hash to `held`, where `owner`, a cast, a
+    record or a take, states `sha256`, another SHA-256 or none; None where the two agree."""
+    if not (isinstance(sha256, str) and _DIGEST.fullmatch(sha256)):
+        stated = "" if sha256 is None else f", only {json.dumps(sha256)}"
+        return f"{owner} states no reference_sha256{stated}"
+    return None if held == sha256 else f"{reference} holds SHA-256 {held}, not {owner}'s {sha256}"
 
 
-def chain(cast: dict, owner: str, identity: str) -> list[str]:
+def _chain(cast: dict, owner: str, identity: str) -> list[str]:
     """Each refusal of the derivation of `cast`, which `owner` names, as the chain from the
     identity recording, whose SHA-256 is `identity`, to the cast's reference."""
     derivation = cast.get("derivation")
@@ -84,12 +87,12 @@ def chain(cast: dict, owner: str, identity: str) -> list[str]:
 def _step(step: dict, named: str) -> list[str]:
     """What one step lacks: the making of its recording, and a `made_sha256` that is a SHA-256."""
     recorded = step.get("recorded")
-    made = all(key in step for key in REQUEST) or isinstance(recorded, str) and recorded.strip()
+    made = all(key in step for key in _REQUEST) or isinstance(recorded, str) and recorded.strip()
     found = (
-        [] if made else [f"{named} states neither its request ({', '.join(REQUEST)}) nor recorded"]
+        [] if made else [f"{named} states neither its request ({', '.join(_REQUEST)}) nor recorded"]
     )
     digest = step.get("made_sha256")
-    if digest is not None and not (isinstance(digest, str) and DIGEST.fullmatch(digest)):
+    if digest is not None and not (isinstance(digest, str) and _DIGEST.fullmatch(digest)):
         found.append(f"{named} states a made_sha256 that is no SHA-256: {json.dumps(digest)}")
     return found
 
@@ -98,12 +101,16 @@ def _last(last: dict, cast: dict, named: str) -> list[str]:
     """What the last step lacks against the cast: the reference's SHA-256, the transcript its
     request said and the treatment the cast states."""
     sha256, made = cast.get("reference_sha256"), last.get("made_sha256")
+    # A cast that states no reference_sha256 is refused by its comparison, and the step is not
+    # compared with it.
+    stated = isinstance(sha256, str) and _DIGEST.fullmatch(sha256)
     found = []
     if made is None:
-        found.append(f"{named} states no made_sha256, the reference's SHA-256 {sha256}")
-    elif made != sha256 and isinstance(made, str) and DIGEST.fullmatch(made):
+        digest = f", the reference's SHA-256 {sha256}" if stated else ""
+        found.append(f"{named} states no made_sha256{digest}")
+    elif stated and made != sha256 and isinstance(made, str) and _DIGEST.fullmatch(made):
         found.append(f"{named} made SHA-256 {made}, not the reference's {sha256}")
-    if all(key in last for key in REQUEST) and last["text"] != cast.get("reference_text"):
+    if all(key in last for key in _REQUEST) and last["text"] != cast.get("reference_text"):
         found.append(f"{named} asked for a text that is not the cast's reference_text")
     treatments = cast.get("reference_treatment"), last.get("reference_treatment")
     if treatments[0] != treatments[1]:
@@ -112,7 +119,7 @@ def _last(last: dict, cast: dict, named: str) -> list[str]:
     return found
 
 
-def refusals(cast_path: str, reference: str) -> list[str]:
+def _refusals(cast_path: str, reference: str) -> list[str]:
     """Each refusal of an edition's cast and reference recording, by their places below the
     film's root: the recording against the cast's SHA-256 and, where the film holds the identity
     recording, the cast's derivation as the chain to it. The cast is read as the source check binds
@@ -123,22 +130,25 @@ def refusals(cast_path: str, reference: str) -> list[str]:
         return []
     if not isinstance(cast, dict):
         return []
-    cast = cast_loaded(cast)
-    found = recording(reference, cast.get("reference_sha256"), cast_path)
+    cast, found = cast_loaded(cast), []
+    if (repository.ROOT / reference).is_file():
+        held, stated = repository.sha(reference), cast.get("reference_sha256")
+        if refusal := recording_against_digest(reference, held, stated, cast_path):
+            found.append(refusal)
     if (repository.ROOT / IDENTITY).is_file():
-        found += chain(cast, cast_path, repository.sha(IDENTITY))
+        found += _chain(cast, cast_path, repository.sha(IDENTITY))
     return found
 
 
 def check(code: str) -> None:
     """The check's question `references` for one edition: refuse, a line each, what its cast and
-    reference recording hold against the rule (`refusals`)."""
+    reference recording hold against the rule (`_refusals`)."""
     edition = Edition(code)
-    if found := refusals(edition.cast, edition.places.reference):
+    if found := _refusals(edition.cast, edition.places.reference):
         raise BindingError("\n".join(found))
 
 
-def seeds(retakes: dict) -> dict[str, int]:
+def _seeds(retakes: dict) -> dict[str, int]:
     """Each retake of a cast with its seed: a segment's by its id, a thought's by its name."""
     found = {}
     for segment, retake in retakes.items():
@@ -181,13 +191,11 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
     except OSError as error:
         msg = f"{code}: the reference recording {recording_path} cannot be read: {error}"
         raise BindingError(msg) from error
-    sha256 = repository.content_sha(data)
-    if sha256 != record["reference_sha256"]:
-        stated = record["reference_sha256"]
-        msg = f"{code}: {recording_path} holds SHA-256 {sha256}, not {record_path}'s {stated}"
-        raise BindingError(msg)
+    sha256, stated = repository.content_sha(data), record["reference_sha256"]
+    if refusal := recording_against_digest(recording_path, sha256, stated, record_path):
+        raise BindingError(f"{code}: {refusal}")
     if (repository.ROOT / IDENTITY).is_file():
-        if found := chain(record, record_path, repository.sha(IDENTITY)):
+        if found := _chain(record, record_path, repository.sha(IDENTITY)):
             raise BindingError("\n".join(f"{code}: {line}" for line in found))
     bound = copy.deepcopy(cast) | {
         key: record[key] for key in ("derivation", *REFERENCE_KEYS) if key in record
@@ -195,7 +203,7 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
     if "reference_treatment" not in record:
         bound.pop("reference_treatment", None)
     revoiced = any(cast.get(key) != record.get(key) for key in REFERENCE_KEYS)
-    released = seeds(cast.get("retakes", {})) if revoiced else {}
+    released = _seeds(cast.get("retakes", {})) if revoiced else {}
     if revoiced and "retakes" in bound:
         bound["retakes"] = {}
     stands = (repository.ROOT / place).is_file() and repository.sha(place) == sha256

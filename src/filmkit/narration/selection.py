@@ -17,8 +17,10 @@ import filmkit.narration.flow as flow
 import filmkit.narration.hearings as hearings
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
+from filmkit.declared_sources import REFERENCE_KEYS
 from filmkit.film import FILM
 from filmkit.narration.pronunciation import pronunciation, pronunciation_text, read_spoken
+from filmkit.narration.references import recording_against_digest
 from filmkit.narration.thought_groups import validate_group_inputs
 from filmkit.repository import read, sha, write
 
@@ -36,14 +38,14 @@ def require_reference(reference: str, sha256: str, owner: str) -> None:
 
     No step opens the path a take recorded: a path is where a recording stood, and its digest
     is what it is. The SHA-256 is computed once for each state of the file, so a run that checks
-    every recording of a cast reads the reference once.
+    every recording of a cast reads the reference once, and the two are compared by the one
+    comparison of a reference with its owner's digest (`references.recording_against_digest`).
     """
     path = repository.ROOT / reference
     status = path.stat()
     state = (status.st_dev, status.st_ino, status.st_size, status.st_mtime_ns, status.st_ctime_ns)
-    if not _reference_matches(path, sha256, state):
-        msg = f"{reference}: the narrator reference differs from {owner}'s SHA-256"
-        raise SelectionError(msg)
+    if refusal := recording_against_digest(reference, _held(path, state), sha256, owner):
+        raise SelectionError(refusal)
 
 
 def validate_voice_record(record: dict, cast: dict, reference: str) -> None:
@@ -51,20 +53,20 @@ def validate_voice_record(record: dict, cast: dict, reference: str) -> None:
     `reference`, holding the cast's SHA-256, and the cast's SHA-256, transcript and treatment
     as the recording records them. The path the recording records its reference at is not
     compared: a reference moved with its bytes keeps every take."""
-    require_reference(reference, cast["reference_sha256"], "the cast")
-    expected = {
-        "reference_sha256": cast["reference_sha256"],
-        "reference_text_sha256": repository.content_sha(cast["reference_text"]),
-        "reference_treatment": cast.get("reference_treatment"),
-    }
+    require_reference(reference, cast.get("reference_sha256"), "the cast")
+    expected = {key: cast.get(key) for key in REFERENCE_KEYS}
+    # A take records its reference's transcript by the transcript's SHA-256.
+    text = expected.pop("reference_text")
+    expected["reference_text_sha256"] = repository.content_sha(text) if text is not None else None
     if any(record.get(key) != value for key, value in expected.items()):
         msg = f"{record['id']}: the recording's narrator reference differs from the cast"
         raise SelectionError(msg)
 
 
 @functools.lru_cache(maxsize=16)
-def _reference_matches(path: Path, sha256: str, _state: tuple[int, ...]) -> bool:
-    return sha(path) == sha256
+def _held(path: Path, _state: tuple[int, ...]) -> str:
+    """The SHA-256 of the reference recording at `path` in one state of the file."""
+    return sha(path)
 
 
 def validate_aligned_recording(record: dict, aligned: dict) -> None:

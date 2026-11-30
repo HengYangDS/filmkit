@@ -200,7 +200,9 @@ def test_a_voice_record_refuses_a_changed_cast_reference(edition):
     narration_selection.validate_voice_record(record, cast, place)
     reference = repository.ROOT / place
     reference.write_bytes(reference.read_bytes() + b"\0\0")
-    with pytest.raises(ValueError, match="differs from the cast's SHA-256"):
+    # The one comparison of a reference with its owner's digest (`references`) words it.
+    held = sha256(reference.read_bytes())
+    with pytest.raises(ValueError, match=f"^{place} holds SHA-256 {held}, not the cast's "):
         narration_selection.validate_voice_record(record, cast, place)
 
 
@@ -214,7 +216,9 @@ def test_a_take_is_selected_after_its_reference_moved_with_the_same_bytes(editio
     narration_selection.select(Edition("en"))
     assert repository.read(Edition("en").narration_selected)["records"] == [receipt_record(edition)]
     (repository.ROOT / place).write_bytes(b"another narrator")
-    with pytest.raises(narration_selection.SelectionError, match="differs from the cast's SHA-256"):
+    held = sha256(b"another narrator")
+    refused = f"^{place} holds SHA-256 {held}, not the cast's "
+    with pytest.raises(narration_selection.SelectionError, match=refused):
         narration_selection.select(Edition("en"))
 
 

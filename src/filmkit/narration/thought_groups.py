@@ -21,6 +21,7 @@ import numpy as np
 
 import filmkit.languages as languages
 import filmkit.repository as repository
+from filmkit.declared_sources import REFERENCE_KEYS
 from filmkit.narration.take_edges import ending
 from filmkit.narration.voice_model import (
     MODEL,
@@ -119,12 +120,11 @@ def cast_speech(
     temperature: float,
 ) -> dict:
     """The speech settings a cast narrates one segment with, its reference recording at its
-    place, `reference` (`filmkit.places.places`)."""
+    place, `reference` (`filmkit.places.places`), with the cast's keys that bind that recording
+    (`filmkit.declared_sources.REFERENCE_KEYS`)."""
     speech = {
         "reference_audio": reference,
-        "reference_sha256": cast["reference_sha256"],
-        "reference_text": cast["reference_text"],
-        "reference_treatment": cast.get("reference_treatment"),
+        **{key: cast.get(key) for key in REFERENCE_KEYS},
         "seed": seed,
         "temperature": temperature,
         "max_tokens": cast.get("full_narration_max_tokens", DEFAULT_MAX_TOKENS),

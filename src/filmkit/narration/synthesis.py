@@ -244,13 +244,17 @@ def below_root(option: str, named: str, *, file: bool = False) -> Path:
 
 def _check_cast(cast: dict, reference: str) -> None:
     """Refuse a cast that does not condition the narrator on its exact reference: the recording
-    at `reference` and the cast's transcript."""
+    at `reference`, compared with the cast's digest by the one comparison of a reference with its
+    owner's digest (`references.recording_against_digest`), and the cast's transcript."""
+    # Imported here, as the film is: the module loads the film's declaration.
+    from filmkit.narration.references import recording_against_digest
+
     if not cast.get("reference_text"):
         msg = "A cast conditions the narrator in ICL mode on its reference transcript"
         raise ValueError(msg)
-    if repository.sha(reference) != cast["reference_sha256"]:
-        msg = "Reference identity changed"
-        raise RuntimeError(msg)
+    held, stated = repository.sha(reference), cast.get("reference_sha256")
+    if refusal := recording_against_digest(reference, held, stated, "the cast"):
+        raise RuntimeError(refusal)
     # mlx-audio raises ICL penalties to 1.5 (read in 0.6.6); a cast may declare a lower one.
     penalty = cast.get("icl_repetition_penalty")
     if penalty is not None and (type(penalty) is not float or not 1 <= penalty < 1.5):
