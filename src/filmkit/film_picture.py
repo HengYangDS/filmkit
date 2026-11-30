@@ -1,6 +1,7 @@
 """The film declaration's `[picture]` table, which `filmkit.film` reads as `Film.picture`: the fonts
 the picture stages and the subsets among them, how its wrapped labels break, the motion, detail and
-spacing findings it keeps, whether it makes drafts, and how its uncaptioned picture is made."""
+spacing findings it keeps, how far a name may lead its words, whether it makes drafts, and how its
+uncaptioned picture is made."""
 
 from __future__ import annotations
 
@@ -16,6 +17,10 @@ from filmkit.languages import Code, Stated
 Share = Annotated[float, Field(gt=0, le=1)]
 # A word a line of a language may not end on.
 LeadWord = Annotated[str, StringConstraints(pattern=r"^\S+$")]
+# Seconds a name may be legible ahead of its words within their clause where the film declares no
+# lead, and the farthest from a label that a spoken match names it at all.
+LEAD = 1.5
+FAR_FROM_WORDS = 8
 
 
 class WrappingException(Declared):
@@ -198,6 +203,17 @@ class Spacing(Declared):
         return exceptions
 
 
+class Sync(Declared):
+    """How far a name, or a line or part of it, may lead its words (`filmkit.picture.sync_audit`).
+
+    `lead` is the seconds a label may be legible ahead of its words within the clause that speaks
+    them, over 0 and at most `FAR_FROM_WORDS`, beyond which a match names something else. A label
+    legible before its clause opens is out of sync whatever the lead.
+    """
+
+    lead: Annotated[float, Field(gt=0, le=FAR_FROM_WORDS)] = LEAD
+
+
 class Subset(Declared):
     """A declared font that is a subset of a whole font, which the film pins and the supply places
     (`filmkit.picture.subsets`)."""
@@ -208,8 +224,9 @@ class Subset(Declared):
 
 class Picture(Declared):
     """The font files the picture stages below fonts/, in their order, how its wrapped labels
-    break, the motion and the detail findings it keeps, the space it keeps around a label,
-    whether it makes drafts, and how the renderer captures its frames.
+    break, the motion and the detail findings it keeps, the space it keeps around a label, how far
+    a name may lead its words (`Sync`), whether it makes drafts, and how the renderer captures its
+    frames.
 
     `subsets` names each declared font that is a subset of a whole font, with that font's pin;
     `filmkit subset` cuts it, and `filmkit check` asks that it map every character the film draws
@@ -241,6 +258,7 @@ class Picture(Declared):
     motion: Motion = Field(default_factory=Motion)
     detail: Detail = Field(default_factory=Detail)
     spacing: Spacing = Field(default_factory=Spacing)
+    sync: Sync = Field(default_factory=Sync)
     drafts: bool = False
     qualified_edition: Code | None = None
     capture: Literal["fast", "screenshot", "software"] = "fast"

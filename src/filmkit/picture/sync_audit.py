@@ -7,14 +7,14 @@ frames that begins after at least 1 s illegible in its scene is an appearance. L
 starts nearest its first legible frame, within 8 s, and that no earlier appearance took; an
 English label with no such occurrence is matched by the Snowball stems of its words in its
 thought, and the match is recorded as inflected (`filmkit.picture.label_matches`). A label is
-out of sync when it is legible more than 0.3 s before the clause that speaks it begins, more
-than 1.5 s ahead of its words within that clause, or more than 0.5 s after its words end. Each
-line or part a name paints, which the trace names beside the name's whole, is judged the same way
-at its own appearances, against its own words inside the occurrence its name took (`audit`).
-Labels with no spoken match are listed and counted, not judged, as is a first appearance whose
-words are said only farther away; a later appearance without its words is listed as a recall. The
-report also lists speech that runs over 1.0 s without a legible name and thoughts that keep the
-previous picture over 1.0 s.
+out of sync when it is legible more than 0.3 s before the clause that speaks it begins, more than
+the film's lead ahead of its words within that clause (`filmkit.film_picture.Sync`), or more than
+0.5 s after its words end. Each line or part a name paints, which the trace names beside the name's
+whole, is judged the same way at its own appearances, against its own words inside the occurrence
+its name took (`audit`). Labels with no spoken match are listed and counted, not judged, as is a
+first appearance whose words are said only farther away; a later appearance without its words is
+listed as a recall. The report also lists speech that runs over 1.0 s without a legible name and
+thoughts that keep the previous picture over 1.0 s.
 Given the mark trace that frame-audit.mjs writes (MARKS=<file>), it also lists seats: a
 mark that stands in speech for more than 0.6 s before a name is legible at it. A segment
 whose aligned words do not spell its text raises `PictureError`. Over a stretch of the timeline,
@@ -25,10 +25,11 @@ within 1 s of where the trace starts, where that is after 0, since a label legib
 have stood before it.
 
 Usage: python -m filmkit.picture.sync_audit <timeline.json> <trace.tsv> [--out report.json]
-    [--tolerance 0.3] [--step 0.0333333] [--marks marks.tsv]
---step is the trace's sampling step, as given to frame-audit.mjs. A report binds nothing itself:
-`check-picture` runs the same audit, and its gate record binds the report it judged to the
-timeline and the composition (`filmkit.picture.gates`).
+    [--tolerance 0.3] [--lead 1.5] [--step 0.0333333] [--marks marks.tsv]
+--lead is the film's lead of a label over its words. --step is the trace's sampling step, as given
+to frame-audit.mjs. A report binds nothing itself: `check-picture` runs the same audit, and its
+gate record binds the report it judged to the timeline and the composition
+(`filmkit.picture.gates`).
 """
 
 from __future__ import annotations
@@ -39,6 +40,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from filmkit.film_picture import FAR_FROM_WORDS, LEAD
 from filmkit.picture.label_matches import (
     exact_matches,
     inflected_matches,
@@ -59,11 +61,9 @@ LEGIBLE_CONTRAST = 3
 # A label legible again after more than this many seconds without a legible frame in its scene
 # appears again.
 APPEARANCE_GAP = 1.0
-# Seconds a label may lead its words within their clause, and trail their end.
-AHEAD_IN_CLAUSE = 1.5
+# Seconds a label may be legible before the clause that speaks it opens, and after its words end.
+BEFORE_CLAUSE = 0.3
 AFTER_WORDS = 0.5
-# A spoken match farther than this many seconds from its label names something else.
-FAR_FROM_WORDS = 8
 # Seconds into a thought within which the previous picture gives way.
 HOLD_WINDOW = 4
 # The verdicts of a label out of sync, and the report's counts that reviews read.
@@ -178,15 +178,18 @@ def within(
     return starts[h], ends[h + len(needle) - 1], starts[opens[h]], h
 
 
-def verdict(shown: float, start: float, end: float, clause: float, tolerance: float) -> str:
+def verdict(
+    shown: float, start: float, end: float, clause: float, tolerance: float, lead: float
+) -> str:
     """Whether a label legible at `shown` anticipates its clause, or leads or trails its words.
 
-    Before its clause begins, a label anticipates the voice; after its words end, it trails
-    them.
+    Before its clause begins, by more than `tolerance`, a label anticipates the voice whatever
+    the `lead`; within it, a label more than `lead` ahead of its words leads them; after its words
+    end, it trails them.
     """
     if shown < clause - tolerance:
         return "before-clause"
-    if shown - start < -AHEAD_IN_CLAUSE:
+    if shown - start < -lead:
         return "ahead-in-clause"
     if shown > end + AFTER_WORDS:
         return "after-words"
@@ -227,10 +230,11 @@ def summarize(
 def audit(
     timeline: dict,
     trace_lines: Iterable[str],
-    tolerance: float = 0.3,
+    tolerance: float = BEFORE_CLAUSE,
     code: str | None = None,
     stretch: tuple[float, float] | None = None,
     traced: float | None = None,
+    lead: float = LEAD,
 ) -> tuple[dict, list[dict]]:
     """Judge each appearance of each legible label, and of each line or part of a name, against
     its spoken words; return a report.
@@ -283,7 +287,7 @@ def audit(
                 "clause_start": round(clause, 3),
                 "delta": round(shown - start, 3),
                 "occurrences": len(found),
-                "verdict": verdict(shown, start, end, clause, tolerance),
+                "verdict": verdict(shown, start, end, clause, tolerance, lead),
                 "match": kind,
             }
         )
@@ -569,10 +573,12 @@ def full_report(
     code: str | None = None,
     stretch: tuple[float, float] | None = None,
     lead_trace: Path | None = None,
+    lead: float = LEAD,
 ) -> dict:
-    """The audit of a trace at the default tolerance, as the command writes its report, over the
-    whole timeline or the `stretch` from its start to its end in seconds that the trace samples,
-    read after `lead_trace`, the trace of the stretch's lead-in where one is given (`lead_in`).
+    """The audit of a trace at the default tolerance and the film's `lead`, as the command writes
+    its report, over the whole timeline or the `stretch` from its start to its end in seconds that
+    the trace samples, read after `lead_trace`, the trace of the stretch's lead-in where one is
+    given (`lead_in`).
 
     The report adds the trace's continuity, the seats of the mark trace when one is given, and
     every judged label.
@@ -581,7 +587,7 @@ def full_report(
     traced = None
     if lead_trace is not None:
         lines, traced = read_trace(lead_trace) + lines, lead_in(timeline, stretch)
-    report, judged = audit(timeline, lines, code=code, stretch=stretch, traced=traced)
+    report, judged = audit(timeline, lines, code=code, stretch=stretch, traced=traced, lead=lead)
     report["continuity"] = continuity(timeline, lines, step, stretch=stretch)
     if marks is not None:
         report["continuity"]["seats"] = seats(timeline, read_trace(marks), step)
@@ -593,7 +599,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("timeline", type=Path, help="the timeline the trace ran on")
     parser.add_argument("trace", type=Path, help="the label trace frame-audit.mjs wrote")
     parser.add_argument("--out", type=Path, metavar="FILE", help="the report to write")
-    parser.add_argument("--tolerance", type=float, default=0.3, metavar="SECONDS")
+    parser.add_argument("--tolerance", type=float, default=BEFORE_CLAUSE, metavar="SECONDS")
+    parser.add_argument("--lead", type=float, default=LEAD, metavar="SECONDS")
     parser.add_argument(
         "--step", type=float, default=1 / 30, metavar="SECONDS", help="the trace's sampling step"
     )
@@ -603,7 +610,9 @@ def main(argv: list[str] | None = None) -> None:
     timeline = json.loads(options.timeline.read_text(encoding="utf-8"))
     lines = read_trace(options.trace)
     try:
-        report, judged = audit(timeline, lines, options.tolerance, options.language)
+        report, judged = audit(
+            timeline, lines, options.tolerance, options.language, lead=options.lead
+        )
     except PictureError as error:
         msg = f"sync audit: {error}"
         raise SystemExit(msg) from None

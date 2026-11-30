@@ -621,8 +621,9 @@ def audit_findings(
     timeline_data, code = repository.read(edition.timeline), edition.code
     whole = stretch is None or tuple(stretch) == (0, timeline_data.get("duration"))
     lead_trace = None if sync_audit.lead_in(timeline_data, stretch) is None else at["lead_trace"]
+    lead = FILM.picture.sync.lead
     sync = sync_audit.full_report(
-        timeline_data, at["trace"], at["marks"], FRAME_STEP, code, stretch, lead_trace
+        timeline_data, at["trace"], at["marks"], FRAME_STEP, code, stretch, lead_trace, lead
     )
     repository.write(at["sync"], sync)
     lines = sync_audit.read_trace(at["texts_trace"])
