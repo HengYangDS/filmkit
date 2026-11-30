@@ -138,6 +138,27 @@ def test_a_cue_above_the_reading_rate_is_declared_by_its_text(monkeypatch):
     ]
 
 
+def test_a_declared_cue_whose_sentence_the_rate_broke_again_is_stale(monkeypatch):
+    # The film declared "of research's own decision." when the grammar's lines left it fast; the
+    # reading rate now breaks its sentence before "is the head" (tests/captions/test_timing.py),
+    # so no cue holds that text and the gate refuses the declaration as stale.
+    lines = [
+        "Whether the result goes into the internal report ",
+        "is the head of research’s own decision.",
+    ]
+    times = [(0.0, 2.4 - 2 / 60), (2.4, 4.2)]
+    rebroken = [
+        {"segment": "01", "start": start, "end": end, "text": line}
+        for line, (start, end) in zip(lines, times, strict=True)
+    ]
+    kept = [{"edition": "en", "text": "of research’s own decision.", "reason": "read too fast"}]
+    declaring(monkeypatch, captions=type(FILM.captions)(rate_exceptions=kept))
+    assert sound_gates.rate_findings(Edition("en"), rebroken) == [
+        "the declared cue 'of research’s own decision.' is stale: no cue with that text reads"
+        " above the rate"
+    ]
+
+
 def selected(edition, take: str, *, assembled: bool = True) -> None:
     """Write the selection of 01.1's take, its segment's recording derived from it, and, where
     `assembled`, the assembly record's source of segment 01 as `assemble` writes it from that
