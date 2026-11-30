@@ -1,8 +1,9 @@
 """The engine's surface (design decision 17 of build-a-film-by-its-verbs): beside the console
 command `filmkit`, the package runs as `python -m` only the modules decision 17 keeps, each until
-its release; every retired module command refuses in one line that names its verb and exits 1,
-so that no task or gate passes by doing nothing; and the two commands moved out of the retired
-production command name their options."""
+its release; every retired module command refuses in one line that names its verb, and every
+option a verb withdrew in one line that names what replaced it, each exiting 1, so that no task or
+gate passes by doing nothing; and the two commands moved out of the retired production command
+name their options."""
 
 import ast
 import runpy
@@ -15,6 +16,7 @@ import pytest
 import filmkit
 import filmkit.repository as repository
 from filmkit import retired
+from filmkit.graph import cli
 
 PACKAGE = Path(filmkit.__file__).resolve().parent
 # The modules decision 17 keeps as `python -m` commands, by the release that retires each.
@@ -61,7 +63,15 @@ def test_every_module_the_package_runs_is_one_that_decision_17_keeps_or_one_reti
     assert not KEPT & set(retired.VERBS)
 
 
-def test_every_retired_module_command_refuses_naming_its_verb():
+def test_every_retired_command_and_withdrawn_option_refuses_naming_its_replacement(capsys):
+    # Each withdrawn option in the suite's own process: the verb refuses it before it runs.
+    for verb, withdrawn in cli.WITHDRAWN.items():
+        for option, replacement in withdrawn.items():
+            with pytest.raises(SystemExit) as ended:
+                cli.main([verb, option])
+            # A one-line refusal, which Python prints to standard error as it exits 1.
+            refused = f"filmkit {verb} {option} is withdrawn: run {replacement}"
+            assert (ended.value.code, capsys.readouterr().out) == (refused, ""), option
     # With the options the films' gates and tasks pass, so that none of them is read.
     for module, verb in retired.VERBS.items():
         done = subprocess.run(

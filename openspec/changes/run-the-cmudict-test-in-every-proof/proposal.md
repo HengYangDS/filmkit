@@ -19,8 +19,9 @@ manual step; the CMUdict test runs wherever the proof runs.
   `filmkit supply source dictionary` supplies the pinned source and the pinned CMUdict alone; with
   no part named the verb supplies every part.
 - **Breaking: `--source-only` is withdrawn**, since `filmkit supply source` states the same
-  request. No film calls the flag; a film that adopts 0.41.0 writes `filmkit supply source` in its
-  place, in its supply checks and, through ETHOS's projection, in both CI files.
+  request; the flag is refused in one line that names `filmkit supply source`. No film calls it; a
+  film that adopts 0.41.0 writes `filmkit supply source` in its place, in its supply checks and,
+  through ETHOS's projection, in both CI files.
 - **The bootstrap supplies what the check and the proof read.** The task `sample:supply-source`
   gives way to `sample:supply-for-checks`, which runs `filmkit supply source dictionary` in the
   sample's folder after the dependency check, and `mise run bootstrap` runs it last. Every
@@ -50,8 +51,9 @@ None.
   which every job of both forges runs before its proof; the test over the pinned CMUdict runs
   wherever the suite runs and fails where the file is absent; a run names the modules and tests
   that an absent speech runtime or Metal evaluation leaves out.
-- `film-engine`: `filmkit supply` supplies the parts that a run names; the check's scenario without
-  a model follows `filmkit supply source`.
+- `film-engine`: `filmkit supply` supplies the parts that a run names and refuses the withdrawn
+  `--source-only` in one line that names its replacement; the check's scenario without a model
+  follows `filmkit supply source`.
 - `pinned-source`: the part `source` supplies the source alone, in place of `--source-only`.
 
 ## Impact
@@ -63,7 +65,8 @@ None.
   `.config/ci/verification.toml` and the two CI files it projects; the comments of
   `system/gates.toml` and `.config/ci/pipeline.cue`.
 - **Tests:** `tests/conftest.py`, `tests/narration/test_cmudict.py`, `tests/test_host_probes.py`,
-  `tests/test_supply.py`, `tests/graph/test_cli.py`, `tests/test_sample_tasks.py`.
+  `tests/test_supply.py`, `tests/graph/test_cli.py`, `tests/test_surface.py`,
+  `tests/test_sample_tasks.py`.
 - **Text:** `CONTRIBUTING.md`, `docs/verbs.md`, `docs/build-a-film.md`, `docs/install.md`,
   `docs/film-tests.md`, `CHANGELOG.md`; the specifications through their deltas.
 - **Kept as they are:** what `filmkit supply` supplies and reports with no part named; every

@@ -1,7 +1,7 @@
 """The `filmkit` console command: a film's build by its verbs (design decision 10 of
 record-every-run, 17 of build-a-film-by-its-verbs, 1 and 7 of preview-a-stretch).
 
-Usage: filmkit supply [--source-only]
+Usage: filmkit supply [PART...]
        filmkit check [--read-only]
        filmkit edit (--edits FILE | --sheets FILE | --successors) [--dry-run]
        filmkit subset [--dry-run]
@@ -19,8 +19,9 @@ does:
 
 - `supply` fetches the documents the source manifest pins at their commit, and installs the
   browser build, the dictionary and the speech models the engine pins and the whole font of each
-  font subset the film declares, the one step that reaches the network (`filmkit.supply`); with
-  `--source-only`, it fetches the source alone.
+  font subset the film declares, the one step that reaches the network (`filmkit.supply`); a
+  run that names parts after the verb supplies those alone, in the order of the supply's table of
+  parts (`filmkit.supply.PARTS`), and refuses a word that names none.
 - `check` asks every question of the film's sources at once, the pinned source as `supply`
   placed it among them (`filmkit.check`), as the run of the film-wide node `check`, which writes
   its record, its verdict and each edition's occurrence plan; with `--read-only` it prints each
@@ -75,7 +76,9 @@ refuses among them (`declaration_refused`). A command that cannot finish exits 2
 host lacks, or no film where it runs, is named in one line, any other exception printed with its
 traceback; an interrupted
 one exits with the status that names its request (design decision 19). A target that names no
-node is refused in one line that names the nodes.
+node is refused in one line that names the nodes. A withdrawn option stands in no help and is
+refused, wherever it stands among the verb's words, in one line that names what replaced it,
+before the verb runs (`WITHDRAWN`).
 """
 
 from __future__ import annotations
@@ -96,6 +99,13 @@ if TYPE_CHECKING:
 REVIEW_COMMANDS = ("prepare", "record", "set-aside")
 
 
+# Each option that a verb withdrew and the command that replaced it. The verb still takes the
+# option, out of its help, and refuses it in one line that names the replacement, with the status
+# of a retired module command (`filmkit.retired`), so that a task or gate that still passes it
+# fails and says what to write (design decision 2 of run-the-cmudict-test-in-every-proof).
+WITHDRAWN = {"supply": {"--source-only": "filmkit supply source"}}
+
+
 def arguments() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="filmkit", description="Build a film from its sources, verb by verb."
@@ -107,7 +117,11 @@ def arguments() -> argparse.ArgumentParser:
         "whole fonts",
     )
     supplying.add_argument(
-        "--source-only", action="store_true", help="fetch the pinned source alone"
+        "parts",
+        nargs="*",
+        metavar="PART",
+        help="a part of the supply, by its key in the supply's report (filmkit.supply.PARTS); "
+        "every part where none is named",
     )
     checking = verbs.add_parser(
         "check",
@@ -219,6 +233,11 @@ def arguments() -> argparse.ArgumentParser:
         "--replace", action="store_true", help="replace a release folder that holds other bytes"
     )
     releasing.add_argument("--dry-run", action="store_true", help="print the record only")
+    for verb, withdrawn in WITHDRAWN.items():
+        for option in withdrawn:
+            verbs.choices[verb].add_argument(
+                option, action="store_true", dest=option, help=argparse.SUPPRESS
+            )
     return parser
 
 
@@ -316,13 +335,14 @@ def verified(
     return status
 
 
-def supplied(source_only: bool) -> int:
-    """`filmkit supply`: what was supplied, the source alone with `source_only`, or the refusal
-    of what differs from its pin or could not be fetched."""
+def supplied(parts: list[str]) -> int:
+    """`filmkit supply`: what was supplied of the parts named, every part where none is named,
+    or the refusal of a word that names no part, of what differs from its pin or of what could not
+    be fetched."""
     import filmkit.supply as supply
 
     try:
-        report = supply.supply(source_only=source_only)
+        report = supply.supply(parts)
     except supply.SupplyError as error:
         sys.exit(str(error))
     print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -485,8 +505,15 @@ def released(replace: bool, dry_run: bool) -> int:
 
 def main(argv: list[str] | None = None) -> None:
     """Run the verb asked and exit with the status that says how it ended
-    (`child_processes.FINISHED`, `REFUSED`, `UNFINISHED`)."""
-    options = arguments().parse_args(argv)
+    (`child_processes.FINISHED`, `REFUSED`, `UNFINISHED`), or refuse a withdrawn option
+    (`WITHDRAWN`) before any word that the verb does not take."""
+    parser = arguments()
+    options, extra = parser.parse_known_args(argv)
+    for option, replacement in WITHDRAWN.get(options.verb, {}).items():
+        if getattr(options, option):
+            sys.exit(f"filmkit {options.verb} {option} is withdrawn: run {replacement}")
+    if extra:
+        parser.error(f"unrecognized arguments: {' '.join(extra)}")
     try:
         status = ran(options)
     except Exception as error:
@@ -523,7 +550,7 @@ def ran(options: argparse.Namespace) -> int:
         review_round.run([options.command, *options.options], prog="filmkit review")
         return child_processes.FINISHED
     done = {
-        "supply": lambda: supplied(options.source_only),
+        "supply": lambda: supplied(options.parts),
         "check": lambda: checked(options.read_only),
         "edit": lambda: edited(options.edits, options.sheets, options.successors, options.dry_run),
         "subset": lambda: subsetted(options.dry_run),

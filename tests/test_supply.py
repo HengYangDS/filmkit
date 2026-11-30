@@ -1,5 +1,6 @@
-"""The supply task: the pinned source it fetches, the browser build and model snapshots it
-installs and checks, and the whole fonts of the declared subsets it places."""
+"""The supply task: the parts a run names, or every part where it names none, the pinned source
+it fetches, the browser build and model snapshots it installs and checks, and the whole fonts of
+the declared subsets it places."""
 
 import contextlib
 import http.server
@@ -126,7 +127,7 @@ class Serving(http.server.BaseHTTPRequestHandler):
 
 @contextlib.contextmanager
 def serving(body: bytes, status: int = 200) -> Iterator[tuple[str, list[bool]]]:
-    """A whole font's address on the loopback address, which answers with the body or the
+    """A pinned file's address on the loopback address, which answers with the body or the
     status, and whether each request it was sent carried a credential."""
     carried: list[bool] = []
     handler = type("Handler", (Serving,), {"body": body, "status": status, "carried": carried})
@@ -179,6 +180,8 @@ def test_the_supply_installs_and_checks_the_browser_and_every_model(root, stand_
         ("org/recognizer", "c" * 40, ["*.safetensors"]),
     ]
     report = json.loads(capsys.readouterr().out)
+    # With no part named, every part, each under its key in the supply's order.
+    assert list(report) == ["source", "browser", "dictionary", "fonts", "models"]
     assert report["browser"]["build"] == f"{product}@{version}"
     assert report["dictionary"] == {
         "url": cmudict.URL,
@@ -197,6 +200,61 @@ def test_the_supply_installs_and_checks_the_browser_and_every_model(root, stand_
         "documents": 2,
         "kept": False,
     }
+
+
+def test_the_parts_named_are_supplied_alone_in_the_supplys_order(
+    root, stand_in, monkeypatch, capsys
+):
+    # The supply's own download fetches the dictionary's pinned address from the loopback
+    # address, which serves it as pinned; the stand-in source is served over file://.
+    folder, calls, _ = root
+    with serving(pronounced.RAW) as (url, carried):
+
+        def loopback(address, place, *, deadline):
+            calls.append(("dictionary", address, deadline))
+            FETCH(url, place, deadline=deadline)
+
+        monkeypatch.setattr(supply, "fetch", loopback)
+        cli.main(["supply", "dictionary", "source"])
+    report = json.loads(capsys.readouterr().out)
+    assert list(report) == ["source", "dictionary"]
+    assert report["source"] == {
+        "repository": stand_in.repository,
+        "commit": stand_in.commit,
+        "documents": 2,
+        "kept": False,
+    }
+    assert report["dictionary"]["kept"] is False
+    assert (folder / cmudict.PLACE).read_bytes() == pronounced.RAW
+    # The dictionary's one request carried no credential; no installer or model download ran.
+    assert (calls, carried) == ([("dictionary", cmudict.URL, supply.DEADLINE)], [False])
+    assert not (folder / "build/runtime/tool-cache/browsers").exists()
+
+
+def test_a_word_that_names_no_part_is_refused_before_any_part_is_supplied(root):
+    folder, calls, _ = root
+    with pytest.raises(SystemExit) as refusal:
+        cli.main(["supply", "source", "dictionaries"])
+    said = str(refusal.value.code)
+    assert "\n" not in said and "dictionaries" in said
+    assert all(part in said for part in ("source", "browser", "dictionary", "fonts", "models"))
+    assert calls == []
+    assert not (folder / sources.SUPPLIED).exists()
+
+
+@pytest.mark.parametrize(
+    "words",
+    [["--source-only"], ["source", "--source-only"], ["source", "--source-only", "dictionary"]],
+)
+def test_the_withdrawn_source_only_flag_is_refused_naming_its_replacement(root, capsys, words):
+    folder, calls, _ = root
+    with pytest.raises(SystemExit) as refusal:
+        cli.main(["supply", *words])
+    said = capsys.readouterr()
+    withdrawn = "filmkit supply --source-only is withdrawn: run filmkit supply source"
+    assert (refusal.value.code, said.out, said.err) == (withdrawn, "", "")
+    assert calls == []
+    assert not (folder / sources.SUPPLIED).exists()
 
 
 def test_a_download_of_other_bytes_is_refused_and_leaves_nothing_in_the_place(root):
@@ -299,7 +357,7 @@ def placed(folder, commit: str) -> dict[str, bytes]:
 
 def test_the_source_alone_is_placed_with_its_receipt_and_no_other_document(root, stand_in, capsys):
     folder, calls, _ = root
-    cli.main(["supply", "--source-only"])
+    cli.main(["supply", "source"])
     held = {path: (stand_in.folder / path).read_bytes() for path in MEMBERS}
     assert placed(folder, stand_in.commit) == held
     receipt = json.loads((folder / sources.receipt_path(stand_in.commit)).read_text())
@@ -324,19 +382,19 @@ def test_the_source_alone_is_placed_with_its_receipt_and_no_other_document(root,
 
 
 def test_a_source_in_place_is_kept_with_its_repository_gone(root, stand_in, capsys):
-    cli.main(["supply", "--source-only"])
+    cli.main(["supply", "source"])
     capsys.readouterr()
     stand_in.folder.rename(stand_in.folder.with_name("moved-away"))
-    cli.main(["supply", "--source-only"])
+    cli.main(["supply", "source"])
     assert json.loads(capsys.readouterr().out)["source"]["kept"] is True
 
 
 def test_a_manifest_moved_to_another_commit_replaces_the_first(root, stand_in):
     folder, _calls, _ = root
-    cli.main(["supply", "--source-only"])
+    cli.main(["supply", "source"])
     moved = sourced.committed(stand_in.folder, {"README.md": "# Readme\n\nNew words.\n"})
     sourced.pin(folder, moved, MEMBERS)
-    cli.main(["supply", "--source-only"])
+    cli.main(["supply", "source"])
     names = sorted(path.name for path in (folder / sources.SUPPLIED).iterdir())
     assert names == [moved.commit, f"{moved.commit}.json"]
     assert placed(folder, moved.commit)["README.md"] == b"# Readme\n\nNew words.\n"
@@ -363,7 +421,7 @@ def test_what_the_supply_cannot_fetch_is_refused_in_one_line(root, stand_in, cas
         sourced.pin(folder, stand_in, [MEMBERS[0], path])
         named = (address, commit, path)
     with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "--source-only"])
+        cli.main(["supply", "source"])
     said = str(refusal.value.code)
     assert "\n" not in said and all(part in said for part in named), said
     assert not (folder / sources.SUPPLIED / commit).exists()
@@ -416,7 +474,7 @@ def test_a_repository_that_asks_for_a_credential_is_refused_and_asks_nothing(
         (home / ".netrc").chmod(0o600)
         sourced.pin(folder, stand_in, MEMBERS, address=address)
         with pytest.raises(SystemExit) as refusal:
-            cli.main(["supply", "--source-only"])
+            cli.main(["supply", "source"])
     said = str(refusal.value.code)
     assert "\n" not in said and address in said and stand_in.commit in said
     assert carried and not any(carried)
@@ -437,7 +495,7 @@ def test_an_address_the_host_rewrites_is_fetched_as_the_manifest_names_it(
         f'[url "ssh://stand-in.invalid/source.git"]\n\tinsteadOf = {stand_in.repository}\n'
         f"[core]\n\tsshCommand = {ssh}\n",
     )
-    cli.main(["supply", "--source-only"])
+    cli.main(["supply", "source"])
     assert placed(folder, stand_in.commit) == {
         path: (stand_in.folder / path).read_bytes() for path in MEMBERS
     }
@@ -458,7 +516,7 @@ def test_an_address_of_another_transport_is_refused_and_runs_no_program_of_it(
     address = "ssh://stand-in.invalid/source.git"
     sourced.pin(folder, stand_in, MEMBERS, address=address)
     with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "--source-only"])
+        cli.main(["supply", "source"])
     said = str(refusal.value.code)
     assert "\n" not in said and address in said and stand_in.commit in said
     assert not marker.exists()
@@ -483,7 +541,7 @@ def test_git_that_cannot_run_or_finish_is_refused_in_one_line(
         monkeypatch.setattr(supply.subprocess, "run", slow)
         cause = f"deadline of {supply.DEADLINE} s"
     with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "--source-only"])
+        cli.main(["supply", "source"])
     said = str(refusal.value.code)
     assert "\n" not in said and stand_in.repository in said and stand_in.commit in said
     assert cause in said
@@ -502,7 +560,7 @@ def test_each_git_call_runs_in_the_environment_the_supply_gives_it(root, stand_i
         return run(command, **options)
 
     monkeypatch.setattr(supply.subprocess, "run", recorded)
-    cli.main(["supply", "--source-only"])
+    cli.main(["supply", "source"])
     assert seen
     alone = {
         "GIT_CONFIG_GLOBAL": os.devnull,

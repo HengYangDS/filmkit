@@ -19,6 +19,15 @@
 - **WHEN** `filmkit supply source dictionaries` runs
 - **THEN** the verb exits 1 in one line that names the five parts, and nothing is supplied
 
+### Requirement: The withdrawn source-only flag names its replacement
+
+`filmkit supply --source-only` SHALL be refused, wherever it stands among the verb's words, in one line that names `filmkit supply source`, with exit status 1 and before any part is supplied. The flag SHALL stand in no help of the verb.
+
+#### Scenario: The flag alone or beside a part
+
+- **WHEN** `filmkit supply --source-only`, `filmkit supply source --source-only` or `filmkit supply source --source-only dictionary` runs
+- **THEN** the verb exits 1 in one line that names `filmkit supply source`, and nothing is supplied
+
 ## MODIFIED Requirements
 
 ### Requirement: One command checks a film's sources at once

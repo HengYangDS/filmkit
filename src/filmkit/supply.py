@@ -20,7 +20,8 @@ follows reads only checked inputs and runs offline. Installing again keeps what 
 place: a pinned file whose bytes hold the pin is not downloaded again, wherever it came from. A
 download that fails is refused in one line, which names the address and the place.
 
-Run by `filmkit supply` (`supply`); `filmkit supply --source-only` fetches the source alone.
+Run by `filmkit supply` (`supply`), which supplies the parts that a run names after the verb, in
+the order of the table of parts (`PARTS`), or every part where it names none.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ import subprocess
 import tempfile
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
 
@@ -55,7 +57,8 @@ DEADLINE = 3600
 
 
 class SupplyError(ValueError):
-    """A supplied tool or model differs from its pin."""
+    """A supplied tool or model differs from its pin or could not be fetched, or a run names no
+    part of the supply."""
 
 
 def fetched(work: Path, repo: str, commit: str, paths: list[str]) -> dict[str, bytes]:
@@ -230,16 +233,29 @@ def supply_models() -> list[dict]:
     return models
 
 
-def supply(*, source_only: bool = False) -> dict:
-    """Supply the pinned source and then the browser build, the dictionary, the declared whole
-    fonts and the models, each checked, or with `source_only` the source alone: the report of
-    what each is and where it stands (`filmkit supply`)."""
-    report = {"source": supply_source()}
-    if source_only:
-        return report
-    report |= {"browser": supply_browser(), "dictionary": supply_dictionary()}
-    report |= {"fonts": supply_fonts(), "models": supply_models()}
-    return report
+# The supply's parts in the order it supplies them, each under the key of its entry in the report:
+# the pinned source, then the browser build, the dictionary, the declared whole fonts and the
+# models. The one list of their names, which `filmkit supply` reads when it runs.
+PARTS = {
+    "source": supply_source,
+    "browser": supply_browser,
+    "dictionary": supply_dictionary,
+    "fonts": supply_fonts,
+    "models": supply_models,
+}
+
+
+def supply(parts: Sequence[str] = ()) -> dict:
+    """Supply the parts named, in the order of `PARTS`, or every part where none is named, each
+    checked: the report of what each is and where it stands, under its key (`filmkit supply`).
+    A word that names no part is refused in one line that names the parts, before any part is
+    supplied."""
+    unknown = [part for part in parts if part not in PARTS]
+    if unknown:
+        msg = f"filmkit supply: no part is called {', '.join(unknown)}; the parts are "
+        raise SupplyError(msg + ", ".join(PARTS))
+    named = set(parts) or set(PARTS)
+    return {part: supplying() for part, supplying in PARTS.items() if part in named}
 
 
 if __name__ == "__main__":

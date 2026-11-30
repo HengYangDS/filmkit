@@ -121,9 +121,13 @@ maintainer's record of the owner's words, `build/evidence/owner-words.md`).
    the same request, and no film calls the flag (Context, what the films call), so withdrawing it
    costs no film's current call and leaves the verb one way to ask for the source alone. The ETHOS
    film's December plan is untouched while it pins 0.40.0, and names `source` in its task 2.7 should
-   it pin 0.41.0. `filmkit supply --source-only` then ends as any option the verb does not know:
-   filmkit's usage line, `unrecognized arguments: --source-only` and exit status 2, before anything
-   is supplied. The Changelog's adoption sentence: "A film that adopts 0.41.0 writes
+   it pin 0.41.0. `filmkit supply --source-only` then refuses, wherever it stands among the verb's
+   words, in one line that names its replacement, with exit status 1 and before anything is
+   supplied: `filmkit supply --source-only is withdrawn: run filmkit supply source`. The flag
+   stands in no help. It answers as 0.40.0's retired module commands do (`supply.py:245-248`), so
+   that a film's step that still names it fails and says what to write, and the test that runs
+   every retired command runs it too; the verb's table of withdrawn options in `cli.py` names the
+   replacement. The Changelog's adoption sentence: "A film that adopts 0.41.0 writes
    `filmkit supply source` where it named `filmkit supply --source-only`, in its supply checks and,
    through ETHOS's projection, in both CI files, at the rebuild and comparison it makes anyway." The
    specification of the source's supply then says that the part `source` supplies the source alone,
@@ -173,7 +177,7 @@ maintainer's record of the owner's words, `build/evidence/owner-words.md`).
    quotes that line and gives its remedy, `mise run bootstrap` (task 5.1). A refusal that names the
    part it lacks, `filmkit supply dictionary`, would join at `cmudict.SUPPLY` (`cmudict.py:31`)
    together with the four other refusals that name `filmkit supply` (`sources.py:35`,
-   `subsets.py:124`, `:129`, `tools.py:163`); this Change builds none.
+   `subsets.py:124`, `:129`, `tools.py:163`); this Change builds none (Open Question 3).
 5. **The other host conditions stay, since the local proof runs their tests.** What the suite still
    asks of its host, and what each proof host had:
 
@@ -250,7 +254,8 @@ lane, which the lane's bootstrap supplied. A checkout bootstrapped before this r
 `mise run bootstrap` once more, and a film that adopts 0.41.0 follows the Changelog's adoption
 sentence (decision 2). To roll back, restore `sample:supply-source` and both forges' lines that run
 it, the bootstrap's former `depends_post`, the CMUdict's entry in the table of host conditions, the
-fixture `speech`'s skip as it was, and `--source-only` with the supply's `source_only` argument.
+fixture `speech`'s skip as it was, and `--source-only` with the supply's `source_only` argument,
+its entry removed from the verb's table of withdrawn options (`WITHDRAWN`).
 
 ## Open Questions
 
@@ -262,3 +267,7 @@ fixture `speech`'s skip as it was, and `--source-only` with the supply's `source
 2. For the engine's maintainer: this Change's place in 0.41.0. Landed first, every later Change's
    landing check, the behaviour gates' host run in a bootstrapped lane, runs the CMUdict test; it
    shares `src/filmkit/graph/cli.py` with any row that changes a verb's words.
+3. For the engine's maintainer, at the planning of the release after 0.41.0: the five refusals that
+   name `filmkit supply` (decision 4) could each name the part it lacks, `dictionary`, `source`,
+   `fonts` or `browser`, now that the verb takes parts. The next action is a Change of its own that
+   states each refusal's part at its constant and the tests that read it.
