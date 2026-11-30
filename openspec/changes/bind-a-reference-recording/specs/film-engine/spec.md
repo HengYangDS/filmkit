@@ -22,7 +22,7 @@
 #### Scenario: A film without the identity recording
 
 - **WHEN** the sample, which holds no identity recording, is checked
-- **THEN** each reference's digest is compared with its cast's, and `references` reads no other key
+- **THEN** each reference's digest is compared with its cast's, and no chain is read
 
 #### Scenario: A new voice holds the narration
 
@@ -31,16 +31,21 @@
 
 ### Requirement: One reading says whether the film holds the identity recording
 
-Whether a film holds the identity recording SHALL have one reading, the loader's: a file at `assets/audio/narrator-identity.wav`, or a recording other than the editions' references that a cast's derivation cites (the requirement "The loader names a cast's derivation that cites the identity recording elsewhere"). The check, the edit and the source check SHALL ask it; where the film holds it only by such a citation, `filmkit check` SHALL refuse each cast at `references`, naming that place.
+Whether a film holds the identity recording SHALL have one reading, the loader's: a file at `assets/audio/narrator-identity.wav`, or a recording outside the editions' references that a cast's derivation cites (the requirement "The loader names a cast's derivation that cites the identity recording elsewhere"). The check, the edit and the source check SHALL ask it; where the film holds it only by such a citation, the check and the edit SHALL refuse, naming that place and each such citation.
 
 #### Scenario: An identity recording held only by a citation
 
 - **WHEN** the Chinese cast's derivation cites `assets/audio/narrator-identity.wav` and no file stands there
-- **THEN** the check refuses at `references`, naming that place as the one to put the identity recording
+- **THEN** the check refuses at `references`, naming that place as the one to put the identity recording, and the Chinese cast with what it cites
+
+#### Scenario: An edition whose cast cites nothing
+
+- **WHEN** the English cast's derivation cites `assets/audio/narrator-identity.wav`, the Chinese cast's cites no recording, and no file stands there
+- **THEN** the check refuses the Chinese edition at `references`, naming that place and the English cast with what it cites
 
 ### Requirement: A cast's derivation chains from the identity recording to its reference
 
-Where the film holds the identity recording, a cast's derivation SHALL state the recording's `path` and `sha256` under `identity_root`, and under `steps`, in order, one or more steps, each stating its request (`mode`, `text`, `seed`) or `recorded`, and possibly its `made_sha256`; the last SHALL state the cast's `reference_sha256` as `made_sha256`, its `reference_text` as `text` where it states its request, and its `reference_treatment`, or neither does. `references` reads no other key.
+Where the film holds the identity recording, a cast's derivation SHALL state the recording's `path` and `sha256` under `identity_root`, and one or more `steps` in order, each with its request (`mode`, `text`, `seed`) or `recorded`, and possibly `made_sha256`; the last SHALL state the cast's `reference_sha256` as `made_sha256`, its `reference_text` as `text` where it states a request, and its `reference_treatment`, or neither does. Of the rest, `references` reads only the recordings it cites.
 
 #### Scenario: The chain's form
 

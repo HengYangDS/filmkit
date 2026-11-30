@@ -9,6 +9,11 @@ A `reference` edit, one per edition, SHALL bind an edition's reference from a re
 - **WHEN** an edits file binds the Chinese reference from another film's cast, outside the film's root, and the recording that cast names by its digest
 - **THEN** the Chinese recording at its place holds that digest, the cast states that film's digest, transcript, treatment and derivation with every other key it held, it holds no retake, and the report names the record and the recording by path and SHA-256
 
+#### Scenario: A film that holds the identity recording only by a citation
+
+- **WHEN** both casts' derivations cite `assets/audio/narrator-identity.wav`, no file stands there, and the record cites no recording outside the editions' references
+- **THEN** the edit refuses in one line that names that place and each cast with what it cites, as `filmkit check` refuses at `references`, and writes no file
+
 #### Scenario: Two bindings of one edition
 
 - **WHEN** an edits file lists two `reference` entries for the Chinese edition
@@ -45,7 +50,7 @@ Where a `reference` edit changes the cast's digest, transcript or treatment, it 
 
 ### Requirement: An edit refuses a record that cites a recording the film does not hold
 
-A `reference` edit SHALL refuse, in one line that names the record and the path, a record whose derivation cites a recording other than the identity recording and the editions' references, and one that cites the identity recording where none stands at its place, as the loader refuses a cast that cites them.
+A `reference` edit SHALL refuse, in one line that names the record and the path, a record whose derivation cites a recording other than the identity recording and the editions' references, as the loader refuses a cast that cites one, and one that cites the identity recording where none stands at its place, as `references` refuses each cast of such a film.
 
 #### Scenario: A record that cites another recording
 
