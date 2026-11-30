@@ -1,6 +1,6 @@
 """The declaration's `[picture]` table: the wrapping, motion and detail exceptions, the spacing
-floors and the pairs kept closer, the capture, the drafts and the editions whose uncaptioned
-picture is rendered natively, each with its refusals."""
+floors and the pairs kept closer, the capture, the drafts, the editions whose uncaptioned picture
+is rendered natively and the lead of a name over its words, each with its refusals."""
 
 import re
 
@@ -259,4 +259,19 @@ def test_the_native_uncaptioned_editions_are_declared(declared):
 def test_a_native_uncaptioned_edition_the_film_does_not_declare_is_refused(declared):
     rewrite(declared, 'native_uncaptioned = ["zh"]', 'native_uncaptioned = ["fr"]')
     with pytest.raises(film.FilmError, match="picture.native_uncaptioned"):
+        film.load(declared)
+
+
+def test_the_lead_of_a_name_defaults_and_is_declared(declared):
+    # The sample declares no `[picture.sync]` and holds the lead of 1.5 s.
+    assert film.FILM.picture.sync == film_picture.Sync(lead=1.5)
+    rewrite(declared, "[review]\n", "[picture.sync]\nlead = 0.3\n\n[review]\n")
+    assert film.load(declared).picture.sync.lead == 0.3
+
+
+@pytest.mark.parametrize("lead", ["0", "9"])
+def test_a_lead_out_of_bounds_is_refused_naming_its_field(declared, lead):
+    # A lead is over 0 and at most the 8 s within which a match names its label at all.
+    rewrite(declared, "[review]\n", f"[picture.sync]\nlead = {lead}\n\n[review]\n")
+    with pytest.raises(FilmError, match=re.escape("picture.sync.lead")):
         film.load(declared)

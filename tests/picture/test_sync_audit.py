@@ -6,6 +6,7 @@ import re
 import derived_languages
 import pytest
 
+import filmkit.film_picture as film_picture
 import filmkit.languages as languages
 import filmkit.picture.label_matches as label_matches
 import filmkit.picture.sync_audit as picture_sync_audit
@@ -402,11 +403,11 @@ def test_a_stemmer_kind_the_engine_does_not_hold_is_refused_not_passed_over(monk
     assert label_matches.stemmer("记录", "zh") is None
 
 
-def rate():
+def rate(stop=","):
     """A timeline of one English scene whose name's second line, "at least one", is said 2.4 s
-    after the name's first words, within the same clause."""
+    after the name's first words, within the same clause, or opening its own after a `stop`."""
     words = [("Rate", 0.0, 0.25), ("D", 0.3, 0.5), ("every", 0.6, 0.85), ("task", 0.9, 1.15)]
-    words += [("requirement,", 1.2, 1.8), ("at", 3.0, 3.1), ("least", 3.15, 3.4)]
+    words += [(f"requirement{stop}", 1.2, 1.8), ("at", 3.0, 3.1), ("least", 3.15, 3.4)]
     words += [("one", 3.45, 3.7), ("of", 3.75, 3.85), ("them.", 3.9, 4.2)]
     return scene("27", words)
 
@@ -479,3 +480,37 @@ def test_a_part_whose_units_stand_twice_in_its_name_takes_the_first():
         (whole, 1.0, "in-sync"),
         ("step", 1.3, "after-words"),
     ]
+
+
+def verdicts(report):
+    return [(row["label"], row["verdict"]) for row in report["findings"]]
+
+
+def test_a_part_within_the_lead_of_a_film_that_declares_none_is_in_sync():
+    # A film that declares no `[picture.sync]` holds the lead of 1.5 s: a line legible 1.2 s
+    # ahead of its words within their clause is in sync.
+    lead = film_picture.Sync().lead
+    report, judged = picture_sync_audit.audit(rate(), two_lines(1.8), lead=lead)
+    assert (lead, judged[1]["verdict"], report["findings"]) == (1.5, "in-sync", [])
+
+
+def test_a_part_ahead_of_its_words_by_more_than_a_declared_lead_is_out_of_sync(tmp_path):
+    # A film that declares `lead = 0.3`: a line legible 0.5 s ahead of its words within their
+    # clause leads them too far, in the audit as in the command.
+    report = picture_sync_audit.audit(rate(), two_lines(2.5), lead=0.3)[0]
+    assert verdicts(report) == [("at least one", "ahead-in-clause")]
+    timeline_path, trace_path = tmp_path / "timeline.json", tmp_path / "trace.tsv"
+    timeline_path.write_text(json.dumps(rate()))
+    trace_path.write_text("".join(two_lines(2.5)))
+    out = tmp_path / "sync.json"
+    picture_sync_audit.main(
+        [str(timeline_path), str(trace_path), "--lead", "0.3", "--out", str(out)]
+    )
+    assert json.loads(out.read_text())["findings"] == report["findings"]
+
+
+def test_a_part_before_its_clause_is_out_of_sync_at_any_lead():
+    # A stop after "requirement" opens the clause of "at least one" at 3.0 s: the line legible
+    # 1.2 s before it is before its clause, however far the declared lead reaches.
+    report = picture_sync_audit.audit(rate("."), two_lines(1.8), lead=8)[0]
+    assert verdicts(report) == [("at least one", "before-clause")]
