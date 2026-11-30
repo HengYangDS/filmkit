@@ -344,3 +344,19 @@ test("a lit file whose floor is out of bounds is refused, naming its values", as
   await writeFile(file, JSON.stringify({ least: 0, seconds: 2, thoughts: SPOKEN }));
   assert.throws(() => readLit(file), /declares a lit floor out of bounds: least 0, seconds 2$/);
 });
+
+test("an empty FILMKIT_LIT names no floor, as the gate names it for a film that declares none", () => {
+  // Holds at the base too.
+  assert.equal(readLit(""), null);
+});
+
+test("a stage under the floor for 2.75 s outside every thought's speech is no run", async () => {
+  // Holds at the base too: thought 28.5 is spoken from 4 s, after the thin stage ends.
+  const report = await underFloor(1, 3.75, { ...FLOOR, thoughts: { 28.5: [4, 5.5] } });
+  assert.deepEqual(report.thin_during_speech, []);
+});
+
+test("the report states the cells the band holds, of which the floor is a share", async () => {
+  // The rows 120 to 919 of a frame 1,920 px wide, in cells of 4 x 4 px: 200 rows of 480.
+  assert.equal((await underFloor(1, 3.75, null)).band, 96000);
+});
