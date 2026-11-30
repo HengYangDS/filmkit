@@ -116,6 +116,11 @@ With `--report FILE`, `filmkit verify --release` SHALL write to FILE, as JSON, e
 - **WHEN** the assets are read from a folder named to `--release`, and the clone was made from a folder of the host
 - **THEN** FILE names each asset by its name and SHA-256, the clone's address as `local`, and no absolute path
 
+#### Scenario: A report's file that cannot be written
+
+- **WHEN** FILE names a folder, or the nearest folder above it that stands cannot hold it
+- **THEN** the command refuses in one line that names FILE, before the records are read, and no report is written
+
 #### Scenario: A report asked without the comparison
 
 - **WHEN** `filmkit verify --report FILE` runs without `--release`

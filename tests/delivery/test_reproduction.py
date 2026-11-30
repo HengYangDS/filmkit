@@ -211,6 +211,27 @@ def test_a_comparison_that_fails_writes_its_report_and_then_refuses(
     assert written["editions"]["en"]["films"][1]["failing"] == ["picture"]
 
 
+@pytest.mark.parametrize("held", ["folder", "file"])
+def test_a_report_that_cannot_be_written_is_refused_before_the_records(
+    release, decodes, table_of, capsys, tmp_path_factory, held
+):
+    reports = tmp_path_factory.mktemp("reports")
+    if held == "folder":
+        named = reports / "report.json"
+        named.mkdir()
+        why = "a folder stands there"
+    else:
+        (reports / "taken").write_text("a file, not a folder\n")
+        named = reports / "taken" / "report.json"
+        why = f"{reports / 'taken'} cannot hold it"
+    table_of()
+    said = f"The report cannot be written at {named}: {why}"
+    with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
+        cli.main(["verify", "--release", "--report", str(named)])
+    # The records were not read: their verdict's line was never printed.
+    assert (capsys.readouterr().out, decodes) == ("", [])
+
+
 def test_records_that_refuse_write_no_report(release, decodes, tmp_path_factory):
     named = tmp_path_factory.mktemp("reports") / "report.json"
     with pytest.raises(SystemExit) as stopped:

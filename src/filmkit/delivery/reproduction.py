@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -675,6 +676,19 @@ def assets_folder(named: str | None) -> Path:
     return folder
 
 
+def report_file(named: str) -> Path:
+    """The file `filmkit verify --release --report` writes, below the film's root where `named` is
+    relative; refused as the command's one line, before the records are read, where a folder
+    stands there or the nearest folder above it that stands cannot hold it."""
+    file = repository.ROOT / named
+    holder = next(folder for folder in file.parents if folder.exists())
+    if file.is_dir():
+        raise SystemExit(f"The report cannot be written at {file}: a folder stands there")
+    if not holder.is_dir() or not os.access(holder, os.W_OK | os.X_OK):
+        raise SystemExit(f"The report cannot be written at {file}: {holder} cannot hold it")
+    return file
+
+
 def compared(folder: Path | None = None) -> dict:
     """The comparison, a refusal of the release or its sources as the command's one line."""
     try:
@@ -683,15 +697,15 @@ def compared(folder: Path | None = None) -> dict:
         raise SystemExit(str(error)) from None
 
 
-def write_report(report: dict, named: str, checkout: dict | None = None) -> None:
-    """Write the comparison's whole report as JSON to the file `named`, below the film's root
-    where it is relative: the running engine's version, the report as `compare` builds it, which
-    names each asset by its name and SHA-256, and with `checkout` what
-    `filmkit.delivery.clean_clone` read of the checkout; whole, beside the file and then renamed
-    (`repository.write`), before the verdict is judged, so that a comparison that fails keeps
-    its report (design decision 4 of rebuild-a-release-from-a-clean-clone)."""
+def write_report(report: dict, file: Path, checkout: dict | None = None) -> None:
+    """Write the comparison's whole report as JSON to `file` (`report_file`): the running
+    engine's version, the report as `compare` builds it, which names each asset by its name and
+    SHA-256, and with `checkout` what `filmkit.delivery.clean_clone` read of the checkout; whole,
+    beside the file and then renamed (`repository.write`), before the verdict is judged, so that
+    a comparison that fails keeps its report (design decision 4 of
+    rebuild-a-release-from-a-clean-clone)."""
     stated = {"engine": released.version(), **report}
-    repository.write(named, stated if checkout is None else {**stated, "checkout": checkout})
+    repository.write(file, stated if checkout is None else {**stated, "checkout": checkout})
 
 
 def judge(report: dict) -> None:

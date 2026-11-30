@@ -283,16 +283,17 @@ def verified(
     published release, its assets in the folder `release` names, or the release folder where it
     is `True`, each refusing in its own words. With `clean_clone`, which belongs to `release`, the
     film's checkout is first held to be a clean clone of a tag built in place
-    (`filmkit.delivery.clean_clone`); it and a folder that does not stand are refused before the
-    records are read, and a refusal of the records stops before any film is decoded. The verb
-    writes no file but, with `report`, which also belongs to `release`, the comparison's whole
-    report, once the comparison ends and before its verdict is judged."""
+    (`filmkit.delivery.clean_clone`); it, a folder that does not stand and a report's file that
+    cannot be written are refused before the records are read, and a refusal of the records stops
+    before any film is decoded. The verb writes no file but, with `report`, which also belongs to
+    `release`, the comparison's whole report, once the comparison ends and before its verdict is
+    judged."""
     from filmkit.graph import verify
 
     for option, asked in (("--clean-clone", clean_clone), ("--report", report is not None)):
         if asked and release is None:
             sys.exit(f"filmkit verify: {option} is asked only with --release")
-    folder = checkout = None
+    folder = checkout = written = None
     if release is not None:
         import filmkit.delivery.reproduction as reproduction
 
@@ -301,6 +302,7 @@ def verified(
 
             checkout = clean_clones.checked()
         folder = reproduction.assets_folder(None if release is True else release)
+        written = None if report is None else reproduction.report_file(report)
     status = verify.run()
     if status == 0 and technical:
         import filmkit.delivery.verification as delivery_verification
@@ -308,8 +310,8 @@ def verified(
         delivery_verification.verify_editions(technical_only=True)
     if status == 0 and folder is not None:
         compared = reproduction.compared(folder)
-        if report is not None:
-            reproduction.write_report(compared, report, checkout)
+        if written is not None:
+            reproduction.write_report(compared, written, checkout)
         reproduction.judge(compared)
     return status
 
