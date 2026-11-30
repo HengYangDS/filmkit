@@ -51,8 +51,13 @@ def test_the_real_segments_cover_the_early_start_and_the_full_interval_hold():
     # A brief cue that ends a line starts before its first word, by at most 0.1 s.
     assert any(lead > 0 for lead in leads)
     assert max(leads) <= 0.1 + 1e-9
-    # Every English cue holds until the next cue of its segment.
-    assert all(a["end"] == b["start"] for a, b in pairwise(cues) if a["segment"] == b["segment"])
+    # Every English cue holds until two frames before the next cue of its segment, or touches it
+    # where two frames would cost its rate or the least duration.
+    assert all(
+        b["start"] - a["end"] == pytest.approx(2 / 60) or a["end"] == b["start"]
+        for a, b in pairwise(cues)
+        if a["segment"] == b["segment"]
+    )
 
 
 def segment(**changes) -> dict:

@@ -333,43 +333,43 @@
     "cues": [
       {
         "start": 475.88395833333334,
-        "end": 478.3211875,
+        "end": 478.51349999999996,
         "text": "同一个价格，至少对应五个时刻。",
         "segment": "10"
       },
       {
         "start": 478.5468333333333,
-        "end": 482.26472916666665,
+        "end": 482.2313958333333,
         "text": "它先在市场上成交，供应商发布出来，我们采集回来，",
         "segment": "10"
       },
       {
         "start": 482.26472916666665,
-        "end": 483.41322916666667,
+        "end": 483.3798958333333,
         "text": "再写进数据库；",
         "segment": "10"
       },
       {
         "start": 483.41322916666667,
-        "end": 486.33545833333335,
+        "end": 486.6217083333333,
         "text": "最后，相关的人或系统第一次能取得它。",
         "segment": "10"
       },
       {
         "start": 486.65504166666665,
-        "end": 489.01110416666666,
+        "end": 489.2901875,
         "text": "这最后一个时刻，叫可用时间。",
         "segment": "10"
       },
       {
         "start": 489.32352083333336,
-        "end": 493.75733333333335,
+        "end": 493.9447083333333,
         "text": "它不是你今天查到的时间：今天查得到，不代表当时就查得到。",
         "segment": "10"
       },
       {
         "start": 493.9780416666667,
-        "end": 497.3205625,
+        "end": 497.28722916666663,
         "text": "所以，修订、补数和加工的历史都要留着，",
         "segment": "10"
       },
@@ -381,49 +381,49 @@
       },
       {
         "start": 860.5471875,
-        "end": 866.7119791666667,
+        "end": 866.7601041666667,
         "text": "把这些串起来，是一个工作循环：界定，分析，决定，执行，核验，学习。",
         "segment": "18"
       },
       {
         "start": 866.7934375,
-        "end": 870.0585416666667,
+        "end": 870.3584166666667,
         "text": "新的证据或风险的变化，会把工作带回到界定。",
         "segment": "18"
       },
       {
         "start": 870.39175,
-        "end": 873.3518333333333,
+        "end": 873.3185,
         "text": "高影响或反复出现的工作，说完成之前，",
         "segment": "18"
       },
       {
         "start": 873.3518333333333,
-        "end": 878.1355,
+        "end": 878.1021666666667,
         "text": "要把必要的测试、监控、规则或恢复路径，留在现有的责任体系里，",
         "segment": "18"
       },
       {
         "start": 878.1355,
-        "end": 881.1435208333332,
+        "end": 881.5372916666666,
         "text": "让下一次问题更早被发现、更容易判断。",
         "segment": "18"
       },
       {
         "start": 881.570625,
-        "end": 885.0108124999999,
+        "end": 884.9774791666666,
         "text": "比如修好了昨晚的延迟，就在调度上留一个监控：",
         "segment": "18"
       },
       {
         "start": 885.0108124999999,
-        "end": 887.5982916666666,
+        "end": 887.7957916666667,
         "text": "发布晚于约定的时间，就立刻报警。",
         "segment": "18"
       },
       {
         "start": 887.829125,
-        "end": 891.377,
+        "end": 891.3436666666666,
         "text": "但不要为了证明自己努力过，去造一个没人用的证据目录，",
         "segment": "18"
       },
@@ -771,103 +771,103 @@
     "cues": [
       {
         "start": 441.90056250000004,
-        "end": 444.03295833333334,
+        "end": 443.999625,
         "text": "With the problem framed, we turn to data. ",
         "segment": "09"
       },
       {
         "start": 444.03295833333334,
-        "end": 447.67895833333336,
+        "end": 447.645625,
         "text": "Data earns trust only after it is qualified for a specific use. ",
         "segment": "09"
       },
       {
         "start": 447.67895833333336,
-        "end": 449.9190416666667,
+        "end": 449.88570833333335,
         "text": "A file that opens, a chart that looks right, ",
         "segment": "09"
       },
       {
         "start": 449.9190416666667,
-        "end": 453.0703125,
+        "end": 453.03697916666664,
         "text": "a promising model signal: none of them alone establishes meaning, ",
         "segment": "09"
       },
       {
         "start": 453.0703125,
-        "end": 455.57887500000004,
+        "end": 455.5455416666667,
         "text": "quality, permission, or reproducibility. ",
         "segment": "09"
       },
       {
         "start": 455.57887500000004,
-        "end": 457.1811875,
+        "end": 457.14785416666666,
         "text": "So ask six questions. ",
         "segment": "09"
       },
       {
         "start": 457.1811875,
-        "end": 458.35770833333333,
+        "end": 458.324375,
         "text": "Where did it come from? ",
         "segment": "09"
       },
       {
         "start": 458.35770833333333,
-        "end": 459.46245833333336,
+        "end": 459.429125,
         "text": "When was it knowable? ",
         "segment": "09"
       },
       {
         "start": 459.46245833333336,
-        "end": 460.4216666666667,
+        "end": 460.3883333333333,
         "text": "What does it mean? ",
         "segment": "09"
       },
       {
         "start": 460.4216666666667,
-        "end": 461.3508541666667,
+        "end": 461.31752083333333,
         "text": "What changed it? ",
         "segment": "09"
       },
       {
         "start": 461.3508541666667,
-        "end": 462.3508541666667,
+        "end": 462.31752083333333,
         "text": "How good is it? ",
         "segment": "09"
       },
       {
         "start": 462.3508541666667,
-        "end": 464.05606250000005,
+        "end": 464.0227291666667,
         "text": "And how may it be used? ",
         "segment": "09"
       },
       {
         "start": 464.05606250000005,
-        "end": 466.05606250000005,
+        "end": 466.0227291666667,
         "text": "Data that cannot answer them may be explored ",
         "segment": "09"
       },
       {
         "start": 466.05606250000005,
-        "end": 468.46977083333337,
+        "end": 468.4364375,
         "text": "within its authorized scope, but stays out of shared, ",
         "segment": "09"
       },
       {
         "start": 468.46977083333337,
-        "end": 470.7694583333334,
+        "end": 470.736125,
         "text": "production and decision work until qualified. ",
         "segment": "09"
       },
       {
         "start": 470.7694583333334,
-        "end": 473.66325,
+        "end": 473.62991666666665,
         "text": "Reports, catalogs, cached copies and Agent summaries ",
         "segment": "09"
       },
       {
         "start": 473.66325,
-        "end": 475.05870833333336,
+        "end": 475.025375,
         "text": "are secondary sources. ",
         "segment": "09"
       },
@@ -879,151 +879,151 @@
       },
       {
         "start": 1173.6034375,
-        "end": 1177.1394166666666,
+        "end": 1177.1060833333333,
         "text": "Writing aims for fidelity, clarity and elegance, in that order. ",
         "segment": "25"
       },
       {
         "start": 1177.1394166666666,
-        "end": 1179.8651874999998,
+        "end": 1179.8318541666665,
         "text": "Fidelity preserves the meaning: actors, conditions, ",
         "segment": "25"
       },
       {
         "start": 1179.8651874999998,
-        "end": 1181.9288958333332,
+        "end": 1181.8955624999999,
         "text": "responsibilities and limits stay intact, ",
         "segment": "25"
       },
       {
         "start": 1181.9288958333332,
-        "end": 1184.2529583333333,
+        "end": 1184.219625,
         "text": "facts keep their sources, and counterexamples, ",
         "segment": "25"
       },
       {
         "start": 1184.2529583333333,
-        "end": 1186.1561666666666,
+        "end": 1186.1228333333333,
         "text": "uncertainty and failure stay visible. ",
         "segment": "25"
       },
       {
         "start": 1186.1561666666666,
-        "end": 1188.2397291666666,
+        "end": 1188.2063958333333,
         "text": "Clarity begins with accurate understanding, ",
         "segment": "25"
       },
       {
         "start": 1188.2397291666666,
-        "end": 1189.6797291666667,
+        "end": 1189.6463958333334,
         "text": "then puts it plainly and fluently, ",
         "segment": "25"
       },
       {
         "start": 1189.6797291666667,
-        "end": 1191.5492291666667,
+        "end": 1191.5158958333334,
         "text": "so the reader can understand and act. ",
         "segment": "25"
       },
       {
         "start": 1191.5492291666667,
-        "end": 1193.9492291666666,
+        "end": 1193.9158958333333,
         "text": "Elegance brings taste and aesthetic judgment to rhythm, ",
         "segment": "25"
       },
       {
         "start": 1193.9492291666666,
-        "end": 1196.985125,
+        "end": 1196.9517916666666,
         "text": "transitions and form, with precise verbs and concrete nouns, ",
         "segment": "25"
       },
       {
         "start": 1196.985125,
-        "end": 1199.3943749999999,
+        "end": 1199.3610416666666,
         "text": "without slogans or pretended depth. ",
         "segment": "25"
       },
       {
         "start": 1199.3943749999999,
-        "end": 1200.9143749999998,
+        "end": 1200.8810416666665,
         "text": "If collection ran two hours late, ",
         "segment": "25"
       },
       {
         "start": 1200.9143749999998,
-        "end": 1203.4597291666666,
+        "end": 1203.4263958333333,
         "text": "write two hours late, not “roughly on time”. ",
         "segment": "25"
       },
       {
         "start": 1203.4597291666666,
-        "end": 1204.4918541666666,
+        "end": 1204.4585208333333,
         "text": "That is fidelity. ",
         "segment": "25"
       },
       {
         "start": 1204.4918541666666,
-        "end": 1206.6678958333332,
+        "end": 1206.6345625,
         "text": "Lead with the conclusion and the decision needed, ",
         "segment": "25"
       },
       {
         "start": 1206.6678958333332,
-        "end": 1207.6528958333333,
+        "end": 1207.6195625,
         "text": "then the detail. ",
         "segment": "25"
       },
       {
         "start": 1207.6528958333333,
-        "end": 1208.9525833333332,
+        "end": 1208.91925,
         "text": "That is clarity. ",
         "segment": "25"
       },
       {
         "start": 1208.9525833333332,
-        "end": 1210.6869791666666,
+        "end": 1210.6536458333333,
         "text": "Clarity has concrete checks: ",
         "segment": "25"
       },
       {
         "start": 1210.6869791666666,
-        "end": 1212.8803958333333,
+        "end": 1212.8470625,
         "text": "a title that names the subject and purpose; ",
         "segment": "25"
       },
       {
         "start": 1212.8803958333333,
-        "end": 1214.1528958333333,
+        "end": 1214.1195625,
         "text": "the conclusion first; ",
         "segment": "25"
       },
       {
         "start": 1214.1528958333333,
-        "end": 1215.5757916666666,
+        "end": 1215.5424583333333,
         "text": "one point per paragraph; ",
         "segment": "25"
       },
       {
         "start": 1215.5757916666666,
-        "end": 1217.6446041666666,
+        "end": 1217.6112708333333,
         "text": "important terms defined at first use. ",
         "segment": "25"
       },
       {
         "start": 1217.6446041666666,
-        "end": 1219.9646041666665,
+        "end": 1219.9312708333332,
         "text": "Before sending, ask whether a reader outside the work ",
         "segment": "25"
       },
       {
         "start": 1219.9646041666665,
-        "end": 1223.6575416666665,
+        "end": 1223.6242083333332,
         "text": "could restate the conclusion, basis, limits and next action. ",
         "segment": "25"
       },
       {
         "start": 1223.6575416666665,
-        "end": 1225.6600416666668,
+        "end": 1225.6267083333335,
         "text": "Escalating a risk takes four parts. ",
         "segment": "25"
       },
@@ -1035,19 +1035,19 @@
       },
       {
         "start": 1226.4800208333334,
-        "end": 1229.1978749999998,
+        "end": 1229.1645416666665,
         "text": "The facts, impact, and the latest safe time to decide. ",
         "segment": "25"
       },
       {
         "start": 1229.1978749999998,
-        "end": 1231.5100416666667,
+        "end": 1231.4767083333334,
         "text": "What containment was tried, and with what result. ",
         "segment": "25"
       },
       {
         "start": 1231.5100416666667,
-        "end": 1232.8700416666666,
+        "end": 1232.8367083333333,
         "text": "And the options, their costs, ",
         "segment": "25"
       },
