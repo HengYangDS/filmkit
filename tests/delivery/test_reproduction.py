@@ -2,6 +2,7 @@
 layer by layer, across the encoders' versions and through `filmkit verify --release`."""
 
 import json
+import os
 import re
 import shutil
 
@@ -203,12 +204,14 @@ def test_a_comparison_that_fails_writes_its_report_and_then_refuses(
 ):
     shutil.copyfile(release.films["picture"], production.Edition("en").film("1080p-captioned"))
     named = tmp_path_factory.mktemp("reports") / "report.json"
+    before = listing(release.root)
     table_of()
     with pytest.raises(SystemExit, match=r"^en: sample-reel-en-1080p-captioned\.mp4: picture$"):
         cli.main(["verify", "--release", "--report", str(named)])
     written = json.loads(named.read_text())
     assert written["verdict"] == "fail"
     assert written["editions"]["en"]["films"][1]["failing"] == ["picture"]
+    assert listing(release.root) == before
 
 
 @pytest.mark.parametrize("held", ["folder", "file"])
@@ -234,9 +237,32 @@ def test_a_report_that_cannot_be_written_is_refused_before_the_records(
 
 def test_records_that_refuse_write_no_report(release, decodes, tmp_path_factory):
     named = tmp_path_factory.mktemp("reports") / "report.json"
+    before = listing(release.root)
     with pytest.raises(SystemExit) as stopped:
         cli.main(["verify", "--release", "--report", str(named)])
     assert (stopped.value.code, decodes, named.exists()) == (1, [], False)
+    assert listing(release.root) == before
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_a_relative_folder_and_report_are_read_from_the_film_s_root(
+    release, table_of, capsys, tmp_path_factory, monkeypatch
+):
+    report = release.compare()
+    kept = kept_outside(release, tmp_path_factory)
+    named = tmp_path_factory.mktemp("reports") / "report.json"
+    before = listing(release.root)
+    table_of()
+    # The working folder lies elsewhere and deeper, where each relative path names nothing.
+    elsewhere = tmp_path_factory.mktemp("elsewhere") / "a" / "b" / "c"
+    elsewhere.mkdir(parents=True)
+    monkeypatch.chdir(elsewhere)
+    folder, file = (os.path.relpath(path, release.root) for path in (kept, named))
+    cli.main(["verify", "--release", folder, "--report", file])
+    verdict = capsys.readouterr().out.splitlines()[1]
+    assert json.loads(verdict) == {"verdict": "pass", "release": "1.0.0"}
+    assert json.loads(named.read_text()) == {"engine": version(), **report}
+    assert listing(release.root) == before
 
 
 def test_a_report_asked_without_the_comparison_is_refused(release, capsys):

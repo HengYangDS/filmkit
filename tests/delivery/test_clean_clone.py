@@ -156,6 +156,14 @@ def test_a_narration_folder_or_take_linked_in_is_refused_by_the_link_and_its_tar
     )
 
 
+def test_a_file_below_build_with_no_run_record_is_refused_by_its_path(cloned, capsys):
+    placed = production.Edition("zh").ear_first / "take-1.wav"
+    placed.parent.mkdir(parents=True)
+    placed.write_bytes(b"a take")
+    take = repository.relative(placed)
+    refused(f"{take} was placed below build/ before any run record stands", capsys)
+
+
 def test_a_tracked_file_edited_is_refused_by_its_path(made, cloned, table_of, capsys):
     rebuilt(made, table_of)
     (cloned / ".gitignore").write_text("build/\n*.log\n")
