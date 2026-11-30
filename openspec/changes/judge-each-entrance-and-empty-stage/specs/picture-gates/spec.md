@@ -31,12 +31,17 @@ The frame audit SHALL trace each painted text of a name beside its whole. The sy
 
 ### Requirement: Each " · " piece enters with its own texts, and a line or part of it is judged inside its words
 
-The sync audit SHALL take each " · " piece as legible in the frames of a text that is or holds that piece, or else whose letters or digits, at their first place in the name, overlap it. It SHALL judge a line or part inside the exact occurrence that its piece, the first holding it, was judged by, at the place whose words start nearest its first legible frame; where those words start over 8 s away, or the piece took none, as a name is matched. A name without " · " is its own one piece.
+The sync audit SHALL take a " · " piece as legible in the frames of a text with a piece that is it or, being none of the name's, overlaps it by letters or digits at its first place in the name. It SHALL judge a line or part inside the exact occurrence that its piece, the first holding it, was judged by, at the place whose words start nearest its first legible frame; where those words start over 8 s away, or the piece took none, as a name is matched. A name without " · " is its own one piece.
 
 #### Scenario: A piece whose letters stand inside a later one
 
 - **WHEN** the name "data · metadata" paints "data" from 1.00 s, on its words, and "metadata" on a line of its own from 4.00 s, on its words
 - **THEN** the audit judges "data" in sync at 1.00 s and "metadata" in sync at 4.00 s, each at its own first legible frame
+
+#### Scenario: A line that holds one piece and opens the next
+
+- **WHEN** the name "rules · every record kept" paints "rules · every" from 1.00 s and "record kept" from 5.60 s, and its piece "every record kept" is said from 5.90 s in a clause that opens at 5.50 s
+- **THEN** the audit judges that piece `before-clause` at 1.00 s, where its first word stands, and `check-picture` refuses it
 
 #### Scenario: A line of a piece whose words are said nearer elsewhere
 
