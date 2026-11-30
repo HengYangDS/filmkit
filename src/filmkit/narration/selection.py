@@ -3,7 +3,9 @@
 Selection refuses a recording whose voice, text or alignment differs from what binds it, an
 unmarked pause above the film's limit (`narration.flow`), a declared term said unlike its
 reference occurrence (`narration.terms`) and a record of the owner's hearing whose take is not
-its thought's selected take (`narration.hearings.stale`), naming each before it writes anything.
+its thought's selected take and that settles a line (`narration.hearings.stale`), naming each
+before it writes anything. Its summary names each such record that names `reference` alone,
+which settles no line and refuses nothing, with its term reference to be heard.
 """
 
 from __future__ import annotations
@@ -109,7 +111,8 @@ def select(edition: Edition) -> None:
         validate_aligned_recording(record, aligned[record["id"]])
     refused = speech_refusals(edition, script, records, aligned)
     heard = [record for record in FILM.narration.heard if record.edition == edition.code]
-    refused += hearings.stale(heard, records)
+    stale, unheard = hearings.stale(heard, records)
+    refused += stale
     if refused:
         raise SelectionError("\n".join(refused))
     write(
@@ -123,7 +126,8 @@ def select(edition: Edition) -> None:
         },
     )
     write(edition.alignment_selected, alignment)
-    print(json.dumps({"selected": len(records), "seconds": sum(r["duration"] for r in records)}))
+    said = {"selected": len(records), "seconds": sum(r["duration"] for r in records)}
+    print(json.dumps(said | ({"stale_hearings": unheard} if unheard else {})))
 
 
 def speech_refusals(

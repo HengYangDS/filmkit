@@ -64,6 +64,27 @@ def refusals(narration: Narration, author: str) -> list[str]:
 
 # What a line's record says of a hearing that its take passes without.
 NOT_NEEDED = "not needed"
+# What the records say of a term reference whose take no hearing names `reference`.
+TO_BE_HEARD = "to be heard"
+
+
+def named(record: Heard) -> str:
+    """A record of hearing as the reports name it: its edition, thought and take."""
+    return f"narration.heard {record.edition} {record.thought} {record.take}"
+
+
+def alone(record: Heard) -> bool:
+    """Whether a record names `reference` alone, and so settles no line."""
+    return record.lines == (REFERENCE,)
+
+
+def unheard(where: str) -> str:
+    """What a report says of a stale record that names `reference` alone: it refuses nothing, and
+    its thought's term reference is to be heard on the take `where` names."""
+    return (
+        f"it names {REFERENCE} alone and refuses nothing, and its term reference is to be heard "
+        f"on {where}"
+    )
 
 
 def settling(heard: Sequence[Heard], thought: str, take: str) -> dict[str, Heard]:
@@ -97,26 +118,29 @@ def selected_takes(records: Sequence[dict]) -> dict[str, str]:
     }
 
 
-def stale(heard: Sequence[Heard], records: Sequence[dict]) -> list[str]:
+def stale(heard: Sequence[Heard], records: Sequence[dict]) -> tuple[list[str], list[str]]:
     """Each record of an edition whose take is not its thought's selected take, among the
-    selected segments' `records`, in one line each: a record of another take, and one of a
-    thought the script does not hold."""
+    selected segments' `records`, in one line each: refused, a record of another take that
+    settles a line, and one of a thought the script does not hold; named, a record of another
+    take that names `reference` alone, which settles no line and refuses nothing."""
     selected = selected_takes(records)
-    found = []
+    refused, kept = [], []
     for record in heard:
         take = selected.get(record.thought)
         if take == record.take:
             continue
-        said = (
-            f"the script holds no thought {record.thought}"
-            if take is None
-            else "the take it names is not the thought's selected take"
-        )
-        found.append(
-            f"narration.heard {record.edition} {record.thought} {record.take}: {said}; remove the "
-            "record or record the hearing of the selected take"
-        )
-    return found
+        if take is None:
+            refused.append(
+                f"{named(record)}: the script holds no thought {record.thought}; remove the "
+                "record or record the hearing of the selected take"
+            )
+            continue
+        said = f"{named(record)}: the take it names is not the thought's selected take"
+        if alone(record):
+            kept.append(f"{said}; {unheard(f'the selected take {take}')}")
+        else:
+            refused.append(f"{said}; remove the record or record the hearing of the selected take")
+    return refused, kept
 
 
 def replaced(heard: Sequence[Heard], rows: Sequence[dict]) -> list[str]:
@@ -136,33 +160,89 @@ def replaced(heard: Sequence[Heard], rows: Sequence[dict]) -> list[str]:
         if row["proposed_seed"] is not None
     }
     return [
-        f"narration.heard {record.edition} {record.thought} {record.take}: the binding gives the "
-        f"thought the take of seed {bound[record.thought][0]}; remove the record or record the "
-        "hearing of that take"
+        f"{named(record)}: the binding gives the thought the take of seed "
+        f"{bound[record.thought][0]}; "
+        + (
+            unheard("that take")
+            if alone(record)
+            else "remove the record or record the hearing of that take"
+        )
         for record in heard
         if record.thought in bound and record.take != bound[record.thought][1]
     ]
 
 
 def revoiced(heard: Sequence[Heard], terms: Sequence[NarrationTerm], code: str) -> dict:
-    """What a new voice of an edition replaces (design decision 3 of bind-a-reference-recording),
-    in one line each: under `hearings`, each record of the owner's hearings of the edition, and
-    under `term_references`, each term's reference occurrence in it; each rests on a take that
-    the edition's narration makes anew with the new voice, and the film removes it or records it
-    again on the new take."""
+    """What a new voice of an edition makes anew (design decision 4 of
+    record-the-hearing-of-a-term-reference), in one line each: under `hearings`, each record of
+    the owner's hearings of the edition, whose take the edition's narration makes anew with the
+    new voice, which the film removes or records again on the new take, or which, naming
+    `reference` alone, refuses nothing; and under `term_references`, each term's reference
+    occurrence in it, whose take is made anew and to be heard, with nothing to remove."""
+    anew = "the edition's voice changes, so its narration makes this take anew"
     return {
         "hearings": [
-            f"narration.heard {record.edition} {record.thought} {record.take}: the edition's voice "
-            "changes, so its narration makes this take anew; remove the record or record the "
-            "hearing of the new take"
+            f"{named(record)}: {anew}; "
+            + (
+                unheard("the new take")
+                if alone(record)
+                else "remove the record or record the hearing of the new take"
+            )
             for record in heard
             if record.edition == code
         ],
         "term_references": [
             f"narration.terms {term.term} reference {code} {reference.thought} "
-            f"[{reference.index}]: a person heard it on a take of the former voice; remove it or "
-            "record it again on the new take"
+            f"[{reference.index}]: the edition's voice changes, so its narration makes the take "
+            "that holds it anew, to be heard; nothing to remove"
             for term in terms
             if (reference := term.reference.get(code)) is not None
         ],
     }
+
+
+def references(
+    heard: Sequence[Heard],
+    terms: Sequence[NarrationTerm],
+    code: str,
+    takes: dict[str, dict],
+    held: set[str] | None = None,
+) -> list[dict]:
+    """Each term reference that edition `code` declares, heard or to be heard: its term and
+    place, its thought's take among `takes` (by thought, each with its `path` and `wav_sha256`),
+    and the owner's hearing of that take that names `reference`, with the listener and the date,
+    or `TO_BE_HEARD`. A record that names `reference` for another take of the thought is named
+    under `stale`. Where `held` is given, the thoughts whose take the soundtrack holds, a hearing
+    of a take it does not hold leaves the reference to be heard."""
+    found = []
+    for term in terms:
+        reference = term.reference.get(code)
+        if reference is None:
+            continue
+        take = takes.get(reference.thought, {})
+        sha = take.get("wav_sha256")
+        of_thought = [
+            record
+            for record in heard
+            if (record.edition, record.thought) == (code, reference.thought)
+            and REFERENCE in record.lines
+        ]
+        record = next((record for record in of_thought if record.take == sha), None)
+        if held is not None and reference.thought not in held:
+            record = None
+        entry = {
+            "term": term.term,
+            "thought": reference.thought,
+            "index": reference.index,
+            "path": take.get("path"),
+            "wav_sha256": sha,
+            "heard": {"listener": record.listener, "date": record.date} if record else TO_BE_HEARD,
+        }
+        former = [named(record) for record in of_thought if record.take != sha]
+        found.append(entry | ({"stale": former} if former else {}))
+    return found
+
+
+def to_be_heard(entries: Sequence[dict]) -> int:
+    """How many term references of `references`' entries are to be heard."""
+    return sum(entry["heard"] == TO_BE_HEARD for entry in entries)

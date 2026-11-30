@@ -50,16 +50,22 @@ def heard(monkeypatch):
         ipa="ˈeɪdʒənt",
         reference={"zh": film.TermReference(thought="04.2", index=0)},
     )
-    update = {"heard": (of("zh"), of("en")), "terms": (term,)}
+    # The owner's hearing of the take that holds the reference, which names `reference` alone.
+    of_reference = of("zh").model_copy(update={"thought": "04.2", "take": "b" * 64})
+    of_reference = of_reference.model_copy(update={"lines": ("reference",)})
+    update = {"heard": (of("zh"), of("en"), of_reference), "terms": (term,)}
     narration = film.FILM.narration.model_copy(update=update)
     declared = film.FILM.model_copy(update={"narration": narration})
     monkeypatch.setattr(references, "FILM", declared)
+    anew = "the edition's voice changes, so its narration makes this take anew"
     return [
-        f"narration.heard zh 01.1 {TAKE}: the edition's voice changes, so its narration makes "
-        "this take anew; remove the record or record the hearing of the new take"
+        f"narration.heard zh 01.1 {TAKE}: {anew}; remove the record or record the hearing of the "
+        "new take",
+        f"narration.heard zh 04.2 {'b' * 64}: {anew}; it names reference alone and refuses "
+        "nothing, and its term reference is to be heard on the new take",
     ], [
-        "narration.terms Agent reference zh 04.2 [0]: a person heard it on a take of the former "
-        "voice; remove it or record it again on the new take"
+        "narration.terms Agent reference zh 04.2 [0]: the edition's voice changes, so its "
+        "narration makes the take that holds it anew, to be heard; nothing to remove"
     ]
 
 
