@@ -41,8 +41,8 @@ After an edition's edits, `filmkit edit` SHALL release every run-on retake of a 
 
 #### Scenario: A dry run
 
-- **WHEN** the edit of the same-segment scenario runs with `--dry-run`
-- **THEN** it reports the same entry and writes nothing
+- **WHEN** an edit given with `--edits` and `--dry-run` replaces a phrase of 03.2, into which a retake of 03.1 reads on
+- **THEN** it reports segment 03's entry naming 03.1's retake under `retakes_released` and writes nothing, and the same edit without `--dry-run` reports the same
 
 ## MODIFIED Requirements
 
