@@ -14,9 +14,9 @@ NPM_CONFIG_USERCONFIG = "{{ config_root }}/.config/npm/npmrc"
 
 # The repository's common verbs; the npm scripts and the frozen uv environment they call own the commands.
 [tasks.bootstrap]
-description = "Prepare the frozen Python environment and the locked npm packages"
+description = "Prepare the frozen Python environment and the locked npm packages, check them, then supply the sample film's pinned source and CMUdict"
 run = ["uv sync --python 3.12 --frozen --group dev", "npm ci --include=dev"]
-depends_post = ["check:dependencies"]
+depends_post = ["check:dependencies", "sample:supply-for-checks"]
 
 [tasks."check:dependencies"]
 description = "Verify that the lock is current and the installed dependency graphs match the frozen inputs"
@@ -44,21 +44,23 @@ run = [
 ]
 
 # The sample film's build by the engine's verbs, run in its folder, where the engine finds the film;
-# its npm packages are this repository's. Only sample:supply and sample:supply-source reach the
-# network, the second for the pinned source alone, as a hosted run supplies it; HF_ENDPOINT names
-# a Hugging Face mirror where the hub is unreachable. sample:narrate is GPU work, and sample:build
-# runs `filmkit build all`, which names the light build to run first, outside any ticket, and then
-# each heavy invocation, each the child of its host ticket; `filmkit plan` prints what each node
-# took.
+# its npm packages are this repository's. Only sample:supply and sample:supply-for-checks reach the
+# network. The second places the pinned source and the pinned CMUdict, which the check and the
+# proof read, and the bootstrap runs it after the dependency check, so that every bootstrapped
+# checkout and every hosted run holds them; HF_ENDPOINT names a Hugging Face mirror where the hub
+# is unreachable. sample:narrate is GPU work, and sample:build runs `filmkit build all`, which
+# names the light build to run first, outside any ticket, and then each heavy invocation, each the
+# child of its host ticket; `filmkit plan` prints what each node took.
 [tasks."sample:supply"]
 description = "Fetch the sample film's pinned source, then install the pinned browser build, CMUdict, speech models and whole fonts, below its tool cache"
 dir = "{{config_root}}/examples/sample-film"
 run = "uv run --python 3.12 --frozen --offline filmkit supply"
 
-[tasks."sample:supply-source"]
-description = "Place the sample film's pinned source documents and their receipt below its tool cache, and nothing else"
+[tasks."sample:supply-for-checks"]
+description = "Place the sample film's pinned source documents with their receipt and the pinned CMUdict below its tool cache, the files that the check and the proof read, once the dependency check passes"
+depends = ["check:dependencies"]
 dir = "{{config_root}}/examples/sample-film"
-run = "uv run --python 3.12 --frozen --offline filmkit supply --source-only"
+run = "uv run --python 3.12 --frozen --offline filmkit supply source dictionary"
 
 [tasks."sample:check"]
 description = "Ask every question of the sample film's sources at once, the source check's run"
