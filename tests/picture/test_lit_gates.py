@@ -1,9 +1,10 @@
-"""The picture gate on speech over a thin picture by a declared lit floor (design decisions 8 to 10
-of judge-each-entrance-and-empty-stage): each run of a thought's speech under the floor, as the
-mass audit reports it, is refused by its thought, span and fewest lit cells, or recorded where the
-film keeps its thought; an exception that no run matches is refused, or over a preview's stretch
-recorded; and the gate gives the mass audit the floor and each thought's speech in its stage's
-seconds, for a film that declares a floor alone."""
+"""The picture gate on speech over a thin picture, by its marks and by a declared lit floor (design
+decisions 8 to 10 of judge-each-entrance-and-empty-stage): the frame audit's run of speech over two
+firm marks is refused; each run of a thought's speech under the floor, as the mass audit reports
+it, is refused by its thought, span and fewest lit cells, or recorded where the film keeps its
+thought; an exception that no run matches is refused, or over a preview's stretch recorded; and the
+gate gives the mass audit the floor and each thought's speech in its stage's seconds, or an empty
+`FILMKIT_LIT` for a film that declares no floor."""
 
 from pathlib import Path
 
@@ -23,10 +24,10 @@ from filmkit.production import Edition
 film = test_gates.film
 
 # The run of thought 28.5 under a floor of 0.007 of the band (design decision 8), as the mass
-# audit reports it, and its finding.
-RUN = {"thought": "28.5", "start": 867.5, "end": 870.25, "cells": 600}
+# audit names it: its 12 samples from 867.50 s, the last ending at 870.50 s, a step after its time.
+RUN = {"thought": "28.5", "start": 867.5, "end": 870.5, "cells": 600}
 MASS = {**CLEAN["mass"], "thin_during_speech": [RUN]}
-FOUND = "mass thin_during_speech 28.5: 867.50-870.25 600 cells"
+FOUND = "mass thin_during_speech 28.5: 867.50-870.50 600 cells"
 REASON = "the clause stands over its one word"
 
 
@@ -37,6 +38,19 @@ def lit(*kept, edition="zh"):
         for thought in kept
     )
     return film_picture.Lit(least=0.007, seconds=2, exceptions=exceptions)
+
+
+@pytest.mark.usefixtures("film")
+def test_speech_over_two_firm_marks_is_refused(monkeypatch):
+    # Holds at the base too: the frame audit's run of scene 01's speech over frames that hold
+    # fewer than three firm marks, 0.2 s, is refused in a film that declares no floor.
+    frame = {**CLEAN["frame"], "thin_during_speech": {"01": [[1.0, 1.2]]}}
+    audits(monkeypatch, {**CLEAN, "frame": frame})
+    with pytest.raises(PictureError, match="1 gated findings"):
+        gates.check_picture(Edition("zh"))
+    assert repository.read(Edition("zh").picture_gates)["gated_findings"] == [
+        'frame thin_during_speech: {"01": [[1.0, 1.2]]}'
+    ]
 
 
 def test_a_run_under_the_floor_is_refused_by_its_thought_span_and_fewest_cells():
@@ -98,10 +112,11 @@ def test_a_run_under_a_declared_floor_is_refused_by_the_gate(monkeypatch):
     assert repository.read(Edition("zh").picture_gates)["gated_findings"] == [FOUND]
 
 
-@pytest.mark.parametrize("floor", [lit(), None])
+@pytest.mark.parametrize("floor", [lit(), None], ids=["declared", "none"])
 def test_the_mass_audit_reads_the_declared_floor_in_its_stages_seconds(film, monkeypatch, floor):
     # The whole timeline's stage, then a preview's of the stretch from 1 s to 3 s, which starts at
-    # its scene's start; a film that declares no floor names no file to the mass audit.
+    # its scene's start. For a film that declares no floor the gate names none, an empty
+    # FILMKIT_LIT, so that one set in the shell reaches no film without a floor.
     declaring(monkeypatch, floor)
     audits(monkeypatch, CLEAN)
     stand_in, read = gates.tools.run, []
@@ -118,4 +133,4 @@ def test_the_mass_audit_reads_the_declared_floor_in_its_stages_seconds(film, mon
     gates.audited(edition, work, stage, (1, 3))
     rules = {"least": 0.007, "seconds": 2}
     spoken = [{**rules, "thoughts": {"01.1": span}} for span in ([2.0, 2.4], [1.0, 1.4])]
-    assert read == (spoken if floor else [None, None])
+    assert read == (spoken if floor else ["", ""])
