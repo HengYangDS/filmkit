@@ -29,17 +29,17 @@ Each segment whose thoughts changed has its text rebuilt from its plain thoughts
 text derived through the edition's pronunciation, and each bound retake follows its
 exact text to its new index; a retake whose text no longer occurs exactly once is released. An
 edit of marks alone is written and keeps the text, the speech and every retake. After the edits,
-each run-on retake of the edition, in whichever segment it stands, is released too where its
-run-on is not the spoken text that follows its thought in the edited script through the
-edition's pronunciation, or where nothing follows its thought
-(`filmkit.narration.retakes.stale_run_ons`); it is named among its segment's released retakes
-by its index before the edits, and a segment whose thoughts no edit changed gets an entry for
-it. Where an edit
-changes a segment's text, one map of its former text to its new (`filmkit.narration.text_map`)
-carries its authored caption lines, each break with the words around it, which must then pass
-the caption rules (`filmkit.captions.phrasing`), and its readings keyed by offset, each moved
-with its word or released where the edit changes the word; each occurrence of a heteronym target
-of the listening plan that no reading then names is to record (`filmkit.review.listening_plan`).
+each run-on retake of a segment the edited script holds is released too where its run-on is no
+run-on in form, or is not the spoken text that follows its thought in the edited script through
+the edition's pronunciation, or where nothing follows its thought
+(`filmkit.narration.retakes.stale_run_ons`); it is named among its segment's released retakes by
+its index before the edits, and a segment whose thoughts no edit changed gets an entry for it.
+Where an edit changes a segment's text, one map of its former text to its new
+(`filmkit.narration.text_map`) carries its authored caption lines, each break with the words
+around it, which must then pass the caption rules (`filmkit.captions.phrasing`), and its readings
+keyed by offset, each moved with its word or released where the edit changes the word; each
+occurrence of a heteronym target of the listening plan that no reading then names is to record
+(`filmkit.review.listening_plan`).
 
 A `captions` edit [segment, from, to] breaks a run of a segment's caption lines, authored or its
 language's own, again into lines of the same characters, after the carries; a `text` edit
@@ -59,11 +59,13 @@ and after.
 
 A `reference` edit [record, recording], one per edition, binds the edition's reference recording
 from the record of its voice (`filmkit.narration.references.bind`), after the edition's other
-edits: the recording is written at its place and the record's digest, transcript, treatment and
-derivation into the cast. The report's `references` names, for each edition so bound, the record
-and the recording by path and SHA-256, the reference's digest before and after, each retake
+edits and the release of its run-on retakes, so that it acts on the retakes they leave: the
+recording is written at its place and the record's digest, transcript, treatment and derivation
+into the cast. The report's `references` names, for each edition so bound, the record and the
+recording by path and SHA-256, the reference's digest before and after, each retake the binding
 released with its seed under `released_retakes` (a segment's by its id, a thought's by its name,
-null where it states no seed), and each hearing and term reference that a new voice replaces.
+null where it states no seed), and each hearing and term reference that a new voice replaces; a
+retake that the edits or the release released is named in its segment's entry alone.
 
 Run by `filmkit edit --edits FILE [--dry-run]` (`apply_edits`).
 An edits file: {"replace": {"en": [["13.5", "proves no", "does not prove"]]},
@@ -511,9 +513,10 @@ def write(planned: Plan) -> None:
 
 def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str | None, dict]:
     """One edition's edits applied to copies of its sources: its thoughts and anchors (`edit`),
-    each changed segment's authored lines and readings carried, the re-breaks of its lines and its
-    texts outside its narration, the summary in the declaration's text `declared`, then the binding
-    of its reference recording (`filmkit.narration.references.bind`).
+    the release of its run-on retakes that no longer follow (`_release_run_ons`), each changed
+    segment's authored lines and readings carried, the re-breaks of its lines and its texts
+    outside its narration, the summary in the declaration's text `declared`, then the binding of
+    its reference recording on the retakes left (`filmkit.narration.references.bind`).
 
     Returns:
         The edited sources and segments, the declaration's text, and each changed text.
@@ -622,7 +625,8 @@ def _ruled(code: str, sid: str, rule: Callable, *args: Any) -> Any:
 
 
 def _unchanged_report(segment: dict) -> dict:
-    """The entry of a segment whose thoughts no edit changed and whose lines one broke again."""
+    """The entry of a segment whose thoughts no edit changed: one whose lines an edit broke
+    again, or one holding a run-on retake that the release released (`_release_run_ons`)."""
     groups = segment.get("utterance_groups", [])
     entry = _change_report(segment["id"], groups, groups, {}, [])
     if "anchored_groups" in segment:
