@@ -1,0 +1,246 @@
+"""A take held to its language's reading rate: its caption cues timed as the sound gate will time
+them, on the take aligned with its display text and shaped as the assembly shapes it, and the
+margin by which a choice prefers a calmer take (`filmkit.narration.caption_rate`)."""
+
+import dataclasses
+import wave
+
+import numpy as np
+import pronounced
+import pytest
+from fit_bench import PERFORMANCE
+
+import filmkit.film as film
+import filmkit.media as media
+import filmkit.narration.judgment as narration_judgment
+import filmkit.repository as repository
+from filmkit.production import Edition
+
+RATE = 24000
+FAST = "There is a market-data pipeline"
+REST = "where it begins and where every value is checked."
+THOUGHT = f"{FAST} {REST}"
+# The thought's two authored caption lines, too long together for the first to join the second.
+LINES = [f"{FAST} ", REST]
+TIMING = {"tail_seconds": 0.25, "short_cue_lead_seconds": 0.1, "hold_mode": "full-interval"}
+SAID = "rate: it shows a caption cue faster than its language's reading rate"
+
+
+def placed(where: float, said: str = "it") -> list[tuple[str, float, float]]:
+    """The thought's words as the aligner places them: its first line from 0.15 s to 1.05 s and
+    its second from `where`, so that its first cue holds from 0.15 s until `where`."""
+    first = [
+        ("There", 0.15, 0.35), ("is", 0.37, 0.45), ("a", 0.47, 0.50),
+        ("market-data", 0.52, 0.85), ("pipeline", 0.87, 1.05),
+    ]  # fmt: skip
+    rest = ["where", said, "begins", "and", "where", "every", "value", "is", "checked"]
+    return first + [(word, where + 0.2 * n, where + 0.2 * n + 0.18) for n, word in enumerate(rest)]
+
+
+def decoded(path, _work) -> np.ndarray:
+    """A take decoded as FFmpeg decodes it for the assembly, 16-bit stereo at 48 kHz: each of its
+    24 kHz samples twice, in both channels."""
+    with wave.open(str(path)) as source:
+        pcm = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
+    return np.repeat(np.repeat(pcm, 2)[:, None], 2, axis=1)
+
+
+def write(path, pcm: np.ndarray) -> None:
+    with wave.open(str(path), "wb") as take:
+        take.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+        take.writeframes(pcm.tobytes())
+
+
+def script(*, text: str = THOUGHT, lines: list | None = None, **performance) -> None:
+    """The English script of one segment of one thought, 26.1, with its caption timing and pause
+    contract, the segment's caption lines authored where `lines` names them."""
+    segment = {"id": "26", "chapter": "a", "title": "A scene", "text": text}
+    segment |= {"utterance_groups": [text], **({"caption_phrases": lines} if lines else {})}
+    repository.write(
+        Edition("en").script,
+        {
+            "caption_timing": TIMING,
+            "voice_performance": {**PERFORMANCE, **performance},
+            "chapters": [{"id": "a", "title": "A"}],
+            "segments": [segment],
+        },
+    )
+
+
+@pytest.fixture
+def judged(tmp_path, monkeypatch, stand_ins, declared, voiced):
+    """Judge a take of thought 26.1 of an English edition whose script `script` wrote.
+
+    `judged(words, ...)` writes the take `name` of `pcm`, a natural voice by default, that says
+    `spoken`; the aligner places each text's words as `words` gives them, by text, and the
+    recognizer hears `heard_as`, the spoken text by default. A hearing of the take settles the
+    lines `heard`. A take is decoded for its cues by `decoded`, which stands in for FFmpeg.
+    """
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    monkeypatch.setattr(media, "decoded_recording", decoded)
+    pronounced.supplied(monkeypatch)
+    declared(clarity_minimum_db=None)
+    repository.write(Edition("en").places.pronunciation, {"normalization": []})
+
+    def judge(words, *, spoken=THOUGHT, pcm=None, name="01-take.wav", heard_as=None, heard=()):
+        path = tmp_path / name
+        write(path, voiced(seconds=4.0) if pcm is None else pcm)
+        stand_ins.recognizer.thoughts[0] = heard_as or spoken
+        stand_ins.aligner.placed.update(words)
+        models = {"asr": stand_ins.recognizer, "aligner": {"model": stand_ins.aligner}}
+        bench = narration_judgment.bench("en", [], **models)
+        held = narration_judgment.held("en", repository.read(Edition("en").script))
+        take = narration_judgment.measured(path, "26.1", spoken, bench)
+        if heard:
+            record = film.Heard(
+                edition="en",
+                thought="26.1",
+                take=take["wav_sha256"],
+                lines=heard,
+                listener=film.FILM.author,
+                date="2026-12-01",
+                note="Heard on the take.",
+            )
+            held = dataclasses.replace(held, heard=(record,))
+        return narration_judgment.judge(take, "26", 1, held)
+
+    return judge
+
+
+def test_a_take_whose_cue_reads_above_the_rate_is_refused_unless_the_film_declares_the_cue(
+    judged, monkeypatch
+):
+    # The first cue, 31 characters, starts on its first word and the next 1.20 s later.
+    script(lines=LINES)
+    fast = judged({THOUGHT: placed(1.35)})
+    assert fast["failed"] == ["rate"]
+    named = {"segment": "26", "start": 0.15, "end": 1.35, "text": FAST}
+    assert fast["caption_rate"]["fast"] == [{**named, "characters_per_second": 25.8}]
+    assert narration_judgment.refusal([{"thought": "26.1", **fast}]) == [f"  26.1: {SAID}"]
+    # The film declares the cue's shown text for the English edition, with its reason.
+    kept = film.RateException(edition="en", text=FAST, reason="a quoted line kept whole")
+    captions = narration_judgment.FILM.captions.model_copy(update={"rate_exceptions": (kept,)})
+    declaring = narration_judgment.FILM.model_copy(update={"captions": captions})
+    monkeypatch.setattr(narration_judgment, "FILM", declaring)
+    declared = judged({THOUGHT: placed(1.35)}, name="01-kept.wav")
+    assert (declared["failed"], declared["lines"]["rate"]) == ([], {"passes": True})
+    assert [cue["text"] for cue in declared["caption_rate"]["declared"]] == [FAST]
+
+
+def test_a_thoughts_cues_are_timed_on_the_authored_lines_that_fall_in_it(judged):
+    # English's own lines break the thought after "it": its first cue shows 40 characters for
+    # 1.62 s, in time. The segment's authored lines break it after "pipeline": 31 characters for
+    # 1.22 s, too fast.
+    script()
+    own = judged({THOUGHT: placed(1.37)})
+    first = "There is a market-data pipeline where it"
+    assert [cue["text"] for cue in own["caption_rate"]["cues"]] == [
+        first,
+        THOUGHT[len(first) + 1 :],
+    ]
+    assert own["lines"]["rate"] == {"passes": True}
+    script(lines=LINES)
+    authored = judged({THOUGHT: placed(1.37)}, name="01-authored.wav")
+    assert [cue["text"] for cue in authored["caption_rate"]["cues"]] == [FAST, REST]
+    assert authored["lines"]["rate"] == {"passes": False}
+
+
+def test_a_chinese_take_has_its_rate_line_recorded_as_not_judged(judged, stand_ins, voiced):
+    text, groups = "这是开始。", ["这是开始。", "然后结束。"]
+    segment = {"id": "01", "chapter": "a", "text": "".join(groups), "utterance_groups": groups}
+    segment["spoken_text"] = segment["text"]
+    repository.write(Edition("zh").places.pronunciation, {"normalization": []})
+    zh = {"caption_timing": TIMING, "voice_performance": PERFORMANCE, "segments": [segment]}
+    repository.write(Edition("zh").script, zh)
+    path = repository.ROOT / "01-zh.wav"
+    write(path, voiced(seconds=3.0))
+    stand_ins.recognizer.thoughts[0] = text
+    stand_ins.aligner.placed[text] = [
+        (c, 0.15 + 0.3 * n, 0.4 + 0.3 * n) for n, c in enumerate(text)
+    ]
+    models = {"asr": stand_ins.recognizer, "aligner": {"model": stand_ins.aligner}}
+    bench = narration_judgment.bench("zh", [], **models)
+    take = narration_judgment.measured(path, "01.1", text, bench)
+    line = narration_judgment.judge(take, "01", 1, narration_judgment.Held({}))["lines"]["rate"]
+    assert line == {"passes": None, "why": "not judged: the language declares no reading rate"}
+
+
+def test_a_hearing_that_settles_a_takes_units_and_clarity_leaves_its_fast_cue_refused(judged):
+    script(lines=LINES)
+    heard = judged(
+        {THOUGHT: placed(1.35)},
+        heard_as=f"{FAST} where it ends.",
+        heard=("units", "clarity"),
+    )
+    # The hearing passes the units the take fails; no record of a hearing settles the rate.
+    assert heard["lines"]["units"]["heard"] == {"listener": film.FILM.author, "date": "2026-12-01"}
+    assert heard["failed"] == ["rate"]
+
+
+def test_a_pause_inside_a_cue_is_timed_at_the_scripts_inner_cap_as_the_assembly_lays_it_out(
+    judged, voiced
+):
+    # Half a second of quiet with no mark inside the first cue: kept whole, the cue shows its 31
+    # characters for 1.50 s; capped at the script's 0.2 s, as the assembly caps it, for 1.20 s.
+    pcm = voiced(seconds=4.0).copy()
+    pcm[round(0.75 * RATE) : round(1.25 * RATE)] = 0
+    first = [("There", 0.15, 0.35), ("is", 0.37, 0.45), ("a", 0.47, 0.50)]
+    words = {THOUGHT: [*first, ("market-data", 0.52, 0.75), ("pipeline", 1.25, 1.35)]}
+    words[THOUGHT] += placed(1.65)[5:]
+    script(lines=LINES)
+    kept = judged(words, pcm=pcm)
+    assert (kept["lines"]["rate"], kept["caption_rate"]["cues"][0]["end"]) == (
+        {"passes": True},
+        1.65,
+    )
+    script(lines=LINES, inner_pause_cap_seconds=0.2)
+    capped = judged(words, pcm=pcm, name="01-capped.wav")
+    assert capped["lines"]["rate"] == {"passes": False}
+    assert [cue["characters_per_second"] for cue in capped["caption_rate"]["fast"]] == [25.8]
+
+
+DISPLAY = THOUGHT.replace(" it ", " NAME ")
+SPOKEN = THOUGHT.replace(" it ", " Naim ")
+
+
+def test_a_respelled_names_cues_are_timed_on_the_take_aligned_with_its_display_text(judged):
+    # Aligned with its spoken text the take's first cue would read too fast; aligned with its
+    # display text, the text its cues show, it reads in time.
+    script(text=DISPLAY, lines=[LINES[0], REST.replace(" it ", " NAME ")])
+    words = {SPOKEN: placed(1.35, "Naim"), DISPLAY: placed(1.6, "NAME")}
+    row = judged(words, spoken=SPOKEN)
+    assert (row["failed"], row["lines"]["rate"]) == ([], {"passes": True})
+    assert row["caption_rate"]["cues"][0]["end"] == 1.6
+
+
+def test_a_take_whose_alignment_with_its_display_text_misses_a_word_fails_the_rate_line(judged):
+    script(text=DISPLAY, lines=[LINES[0], REST.replace(" it ", " NAME ")])
+    missing = [word for word in placed(1.6, "NAME") if word[0] != "where"]
+    row = judged({SPOKEN: placed(1.6, "Naim"), DISPLAY: missing}, spoken=SPOKEN)
+    assert row["failed"] == ["rate"]
+    assert "unplaced" in row["caption_rate"]
+
+
+def test_a_take_that_ends_abruptly_and_reads_too_fast_fails_both_lines_at_once(judged, voiced):
+    assert narration_judgment.LINES[-2:] == ("clarity", "rate")
+    script(lines=LINES)
+    row = judged({THOUGHT: placed(1.31)}, pcm=voiced(natural=False, seconds=4.0))
+    assert row["failed"] == ["ending", "rate"]
+    assert [cue["characters_per_second"] for cue in row["caption_rate"]["fast"]] == [26.7]
+
+
+def test_a_choice_takes_the_calmer_of_two_accepted_takes_as_clear_as_each_other(judged):
+    # Both read 1.8 dB above an 18.0 dB line, a margin of 0.10; their fastest cues read at 24.5
+    # and 22.5 characters per second under English's 25.
+    script(lines=LINES)
+    clear = {"passes": True, "line_db": 18.0, "floor_db": 18.0}
+    takes = []
+    for seed, rate in ((1, 24.5), (2, 22.5)):
+        row = judged({THOUGHT: placed(0.15 + 31 / rate)}, name=f"01-{seed}.wav")
+        lines = {**row["lines"], "clarity": clear}
+        takes.append({**row, "seed": seed, "clarity": {"cpp_db": 19.8}, "lines": lines})
+    assert [take["failed"] for take in takes] == [[], []]
+    assert [cue["characters_per_second"] for cue in takes[0]["caption_rate"]["cues"]][0] == 24.5
+    assert narration_judgment.margin(takes[0]) == pytest.approx(0.02)
+    assert narration_judgment.margin(takes[1]) == pytest.approx(0.10)
+    assert narration_judgment.choose(takes)["seed"] == 2
