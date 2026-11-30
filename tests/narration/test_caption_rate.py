@@ -166,6 +166,18 @@ def test_a_chinese_take_has_its_rate_line_recorded_as_not_judged(judged, stand_i
     assert line == {"passes": None, "why": "not judged: the language declares no reading rate"}
 
 
+@pytest.mark.parametrize("missing", ["caption_timing", "voice_performance"])
+def test_an_english_take_whose_script_lacks_caption_timing_or_a_pause_contract_is_not_judged(
+    missing,
+):
+    # Without either the assembly lays out nothing, so the line has nothing to time the take by.
+    held = {"caption_timing": TIMING, "voice_performance": PERFORMANCE, "segments": []}
+    del held[missing]
+    plan = caption_rate.plan("en", held, narration_judgment.FILM)
+    line = caption_rate.line(caption_rate.measured(plan, "26.1", None, []))
+    assert line == {"passes": None, "why": caption_rate.NO_TIMING}
+
+
 def test_a_hearing_that_settles_a_takes_units_and_clarity_leaves_its_fast_cue_refused(judged):
     script(lines=LINES)
     heard = judged(
