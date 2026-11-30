@@ -316,6 +316,18 @@ FAULTS = [
         "normalization.0.display",
         "String should have at least 1 character",
     ),
+    (
+        {"normalization": [{**OPEN_SPEC, "spoken": ""}]},
+        "en",
+        "normalization.0.spoken",
+        "String should have at least 1 character",
+    ),
+    (
+        {"normalization": [{"display": "OpenSpec", "kind": "name"}]},
+        "en",
+        "normalization.0.spoken",
+        "Field required",
+    ),
     ({"normalization": [], "targets": ["data"]}, "en", "targets.0", "Input should be a valid dict"),
     ({"normalization": [], "targets": [{"kind": "lexical"}]}, "en", "targets.0.term", "Field"),
     (
