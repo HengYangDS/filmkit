@@ -29,9 +29,14 @@ The frame audit SHALL trace each painted text of a name beside its whole. The sy
 - **WHEN** the name "rules · records" paints "rules" from 1.00 s, on its words, and "records" on a line of its own from 3.95 s, its words said at 4.00 s within the clause "rules" opens
 - **THEN** the sync report holds one row of "records", judged in sync at 3.95 s
 
-### Requirement: A line or part of a " · " piece is judged inside that piece's words
+### Requirement: Each " · " piece enters with its own texts, and a line or part of it is judged inside its words
 
-The sync audit SHALL take each " · " piece of a name as legible from the first frame of a text that paints some of its letters or digits, and SHALL judge a line or part of a piece inside the exact occurrence that the piece was judged by, at the place of its letters there whose words start nearest the line or part's first legible frame. A name without " · " is its own one piece.
+The sync audit SHALL take each " · " piece as legible in the frames of a text that is or holds that piece, or else whose letters or digits, at their first place in the name, overlap it. It SHALL judge a line or part inside the exact occurrence that its piece, the first holding it, was judged by, at the place whose words start nearest its first legible frame; where those words start over 8 s away, or the piece took none, as a name is matched. A name without " · " is its own one piece.
+
+#### Scenario: A piece whose letters stand inside a later one
+
+- **WHEN** the name "data · metadata" paints "data" from 1.00 s, on its words, and "metadata" on a line of its own from 4.00 s, on its words
+- **THEN** the audit judges "data" in sync at 1.00 s and "metadata" in sync at 4.00 s, each at its own first legible frame
 
 #### Scenario: A line of a piece whose words are said nearer elsewhere
 
