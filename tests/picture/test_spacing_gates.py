@@ -10,7 +10,8 @@ from test_gates import CLEAN, audits
 
 import filmkit.picture.gates as gates
 import filmkit.repository as repository
-from filmkit.film import FILM, Spacing
+from filmkit.film import FILM
+from filmkit.film_picture import Spacing
 from filmkit.picture.rendering import PictureError
 from filmkit.picture.spacing_gates import spacing_findings
 from filmkit.production import Edition

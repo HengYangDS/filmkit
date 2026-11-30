@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from filmkit.film import Detail
+    from filmkit.film_picture import Detail
 
 # What the record says of a composition whose layout publishes no drawn strokes.
 NO_DRAWS = (

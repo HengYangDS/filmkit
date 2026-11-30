@@ -17,7 +17,9 @@ import pytest
 import sourced
 from declaring import declare_subsets
 
+import filmkit.declared as declared
 import filmkit.film as film
+import filmkit.film_picture as film_picture
 import filmkit.narration.cmudict as cmudict
 import filmkit.picture.browser as picture_browser
 import filmkit.repository as repository
@@ -156,8 +158,8 @@ def whole_font(monkeypatch, url: str) -> str:
     `FONT`; a declaration pins an `https` address, which the loopback stand-in does not serve.
     Its place below the tool cache."""
     sha256 = repository.content_sha(WHOLE)
-    pin = film.Pin.model_construct(url=url, bytes=len(WHOLE), sha256=sha256)
-    declare_subsets(monkeypatch, film.Subset(font=FONT, whole=pin))
+    pin = declared.Pin.model_construct(url=url, bytes=len(WHOLE), sha256=sha256)
+    declare_subsets(monkeypatch, film_picture.Subset(font=FONT, whole=pin))
     return f"build/runtime/tool-cache/fonts/{sha256}/whole-regular.otf"
 
 

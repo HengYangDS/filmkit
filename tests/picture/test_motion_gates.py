@@ -4,7 +4,7 @@ its stretches over the pace line."""
 import pytest
 
 import filmkit.picture.gates as gates
-from filmkit.film import Motion, MotionException
+from filmkit.film_picture import Motion, MotionException
 
 # A jump as the motion audit groups it: a field and its name that a stage cut moved 354 px left.
 JUMP = {

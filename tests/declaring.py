@@ -7,6 +7,7 @@ from pathlib import Path
 
 import filmkit.declared_sources as declared_sources
 import filmkit.film as film
+import filmkit.film_picture as film_picture
 import filmkit.repository as repository
 
 
@@ -20,7 +21,7 @@ def copied(root: Path) -> Path:
     return root
 
 
-def declare_subsets(monkeypatch, *subsets: film.Subset) -> None:
+def declare_subsets(monkeypatch, *subsets: film_picture.Subset) -> None:
     """Let the loaded film declare these subsets (`[[picture.subsets]]`), and none where none is
     given."""
     picture = film.FILM.picture.model_copy(update={"subsets": subsets})

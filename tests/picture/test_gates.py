@@ -23,7 +23,8 @@ import filmkit.picture.gates as gates
 import filmkit.picture.rendering as rendering
 import filmkit.picture.sync_audit as sync_audit
 import filmkit.repository as repository
-from filmkit.film import FILM, Motion, Wrapping
+from filmkit.film import FILM
+from filmkit.film_picture import Motion, Wrapping
 from filmkit.picture.metrics import VARIABLE
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, STYLE, PictureError
 from filmkit.production import STAGE_RECORD, Edition

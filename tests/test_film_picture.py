@@ -8,6 +8,7 @@ import pytest
 from declaring import rewrite
 
 import filmkit.film as film
+import filmkit.film_picture as film_picture
 from filmkit.film import FilmError
 
 # A wrapping declaration with its own shares, a lead word and one exception.
@@ -23,13 +24,13 @@ exceptions = [
 
 
 def test_wrapping_rules_default_and_are_declared_with_their_exceptions(declared):
-    assert film.FILM.picture.wrapping == film.Wrapping(line_share=0.8, last_share=0.6)
+    assert film.FILM.picture.wrapping == film_picture.Wrapping(line_share=0.8, last_share=0.6)
     rewrite(declared, "[review]\n", WRAPPING + "[review]\n")
     wrapping = film.load(declared).picture.wrapping
     assert (wrapping.line_share, wrapping.last_share) == (0.75, 0.5)
     assert wrapping.lead_words == {"en": ("versus",)}
     lines, reason = ("Stated", "assumptions"), "a term set as one name"
-    kept = film.WrappingException(edition="en", lines=lines, reason=reason)
+    kept = film_picture.WrappingException(edition="en", lines=lines, reason=reason)
     assert wrapping.exceptions == (kept,)
 
 
@@ -74,11 +75,11 @@ reason = "the beat ring marks each condition on its word"
 
 
 def test_motion_exceptions_default_and_are_declared(declared):
-    assert film.FILM.picture.motion == film.Motion()
+    assert film.FILM.picture.motion == film_picture.Motion()
     rewrite(declared, "[review]\n", MOTION + "[review]\n")
     kept = film.load(declared).picture.motion.exceptions
     assert kept == (
-        film.MotionException(
+        film_picture.MotionException(
             edition="zh",
             scene="06",
             source="picture/film/scenes/p06/beats.js",
@@ -152,11 +153,11 @@ reason = "a lower second row would unseat the names from their marks"
 
 
 def test_detail_exceptions_default_and_are_declared(declared):
-    assert film.FILM.picture.detail == film.Detail()
+    assert film.FILM.picture.detail == film_picture.Detail()
     rewrite(declared, "[review]\n", DETAIL + "[review]\n")
     kept = film.load(declared).picture.detail.exceptions
     assert kept == (
-        film.DetailException(
+        film_picture.DetailException(
             edition="zh",
             kind="rail",
             scene="13",
@@ -202,7 +203,7 @@ def test_the_sample_declares_its_spacing_floors_and_a_film_may_keep_pairs_or_dec
     assert (spacing.row, spacing.stack, spacing.column, spacing.mark) == (1.75, 1.0, 1.5, 0.25)
     assert spacing.exceptions == ()
     rewrite(declared, "[review]\n", KEPT + "[review]\n")
-    kept = film.SpacingException(
+    kept = film_picture.SpacingException(
         edition="en",
         scene="13",
         kind="stack",
@@ -214,7 +215,7 @@ def test_the_sample_declares_its_spacing_floors_and_a_film_may_keep_pairs_or_dec
     rewrite(declared, KEPT, "")
     for floor in FLOORS:
         rewrite(declared, floor, "")
-    assert film.load(declared).picture.spacing == film.Spacing()
+    assert film.load(declared).picture.spacing == film_picture.Spacing()
 
 
 @pytest.mark.parametrize(

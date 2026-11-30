@@ -2,15 +2,15 @@
 declared subset to them from its whole font (design decisions 2, 3 and 6 of
 cut-a-films-font-subsets).
 
-A film declares each subset with its whole font (`[[picture.subsets]]`, `filmkit.film.Subset`),
-which `filmkit supply` places below the tool cache by its pin. The characters it draws are every
-character of the composition `picture/film.js` as written, the ten digits, which it computes
-when it numbers, and every character of every string of each edition's script as the picture
-sets it, line breaks and tabs aside: the rule the films' font tests hold, with the digits.
-`filmkit subset` cuts each subset to them with fontTools' subsetter at its defaults, the bounds
-recalculated, the tables in OpenType's order and the layout tables packed by fontTools alone, the
-head's modified time the whole font's, so that a cut depends on the whole font, the characters
-and the engine's lock alone.
+A film declares each subset with its whole font (`[[picture.subsets]]`,
+`filmkit.film_picture.Subset`), which `filmkit supply` places below the tool cache by its pin. The
+characters it draws are every character of the composition `picture/film.js` as written, the ten
+digits, which it computes when it numbers, and every character of every string of each edition's
+script as the picture sets it, line breaks and tabs aside: the rule the films' font tests hold,
+with the digits. `filmkit subset` cuts each subset to them with fontTools' subsetter at its
+defaults, the bounds recalculated, the tables in OpenType's order and the layout tables packed by
+fontTools alone, the head's modified time the whole font's, so that a cut depends on the whole
+font, the characters and the engine's lock alone.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from filmkit.declared import Pin
-    from filmkit.film import Picture, Subset
+    from filmkit.film_picture import Picture, Subset
 
 # The characters no picture draws as a glyph: a line break and a tab.
 SET_APART = frozenset("\n\t")

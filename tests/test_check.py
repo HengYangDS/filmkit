@@ -15,6 +15,7 @@ from declaring import declare_subsets, rewrite
 import filmkit.check as check
 import filmkit.concepts as concepts
 import filmkit.film as film
+import filmkit.film_picture as film_picture
 import filmkit.narration.script_edits as script_edits
 import filmkit.register as register
 import filmkit.released as released
@@ -455,7 +456,7 @@ def test_a_character_a_subset_maps_and_the_film_no_longer_draws_is_no_finding(co
 
 def test_a_subset_outside_the_picture_s_fonts_is_a_finding_and_bound_nowhere(copied, monkeypatch):
     whole = film.FILM.picture.subsets[0].whole
-    elsewhere = film.Subset(font="assets/fonts/elsewhere.otf", whole=whole)
+    elsewhere = film_picture.Subset(font="assets/fonts/elsewhere.otf", whole=whole)
     declare_subsets(monkeypatch, *film.FILM.picture.subsets, elsewhere)
     monkeypatch.setattr(bindings, "FILM", film.FILM)
     verdict = check.asked(repository.ROOT, write=False)

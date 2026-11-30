@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from filmkit.picture.detail_gates import left_over
 
 if TYPE_CHECKING:
-    from filmkit.film import Spacing
+    from filmkit.film_picture import Spacing
 
 
 def spacing_rules(spacing: Spacing) -> dict:

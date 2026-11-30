@@ -79,7 +79,7 @@ from filmkit.picture.spacing_gates import spacing_findings, spacing_rules
 from filmkit.production import STAGE_RECORD
 
 if TYPE_CHECKING:
-    from filmkit.film import Motion, Wrapping
+    from filmkit.film_picture import Motion, Wrapping
     from filmkit.production import Edition
 
 # The frame audit's findings that refuse a render. The DDWG reviews turned each into a rule

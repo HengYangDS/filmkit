@@ -13,7 +13,9 @@ from declaring import declare_subsets
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables import otBase
 
+import filmkit.declared as declared
 import filmkit.film as film
+import filmkit.film_picture as film_picture
 import filmkit.repository as repository
 from filmkit.graph import cli
 from filmkit.picture import subsets
@@ -43,15 +45,15 @@ def cutting(copied, monkeypatch):
     return wholes
 
 
-def stand_in(root, font: str, data: bytes) -> film.Subset:
+def stand_in(root, font: str, data: bytes) -> film_picture.Subset:
     """The subset `font` whose whole font is `data`, pinned and placed below the tool cache."""
     name = PurePosixPath(font).name
     sha256 = repository.content_sha(data)
-    pin = film.Pin(url=f"https://example.org/fonts/{name}", bytes=len(data), sha256=sha256)
+    pin = declared.Pin(url=f"https://example.org/fonts/{name}", bytes=len(data), sha256=sha256)
     place = root / subsets.supplied(pin)
     place.parent.mkdir(parents=True, exist_ok=True)
     place.write_bytes(data)
-    return film.Subset(font=font, whole=pin)
+    return film_picture.Subset(font=font, whole=pin)
 
 
 def cut(capsys, *options: str) -> list[dict]:
@@ -229,7 +231,9 @@ def test_a_later_subset_refused_leaves_every_subset_as_it_stood(cutting, copied)
 
 def test_a_subset_outside_the_declared_fonts_is_refused_naming_it(cutting, monkeypatch):
     whole = film.FILM.picture.subsets[0].whole
-    declare_subsets(monkeypatch, film.Subset(font="assets/fonts/elsewhere.otf", whole=whole))
+    declare_subsets(
+        monkeypatch, film_picture.Subset(font="assets/fonts/elsewhere.otf", whole=whole)
+    )
     assert "assets/fonts/elsewhere.otf" in refused()
 
 

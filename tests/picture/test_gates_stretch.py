@@ -13,7 +13,7 @@ from test_sync_audit import timeline as probe_timeline
 
 import filmkit.picture.gates as gates
 import filmkit.repository as repository
-from filmkit.film import Detail, Motion, Spacing, Wrapping
+from filmkit.film_picture import Detail, Motion, Spacing, Wrapping
 from filmkit.picture.detail_gates import detail_findings
 from filmkit.picture.spacing_gates import spacing_findings
 from filmkit.production import Edition

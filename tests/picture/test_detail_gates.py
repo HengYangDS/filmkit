@@ -9,7 +9,8 @@ from test_gates import CLEAN, audits
 
 import filmkit.picture.gates as gates
 import filmkit.repository as repository
-from filmkit.film import FILM, Detail, DetailException
+from filmkit.film import FILM
+from filmkit.film_picture import Detail, DetailException
 from filmkit.picture.detail_gates import NO_DRAWS, detail_findings
 from filmkit.picture.rendering import PictureError
 from filmkit.production import Edition
