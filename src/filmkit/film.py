@@ -509,10 +509,10 @@ class Flow(Declared):
 
 
 class TermReference(Declared):
-    """The occurrence of a declared term in one edition whose take a person heard correct.
+    """The occurrence of a declared term in one edition that every other is measured against.
 
-    `thought` names its thought, and `index` its place, from 0, among the term's occurrences in
-    that thought.
+    `thought` names its thought and `index` its place, from 0, among the term's occurrences
+    there; its hearing is a record of the take that holds it naming `reference` (`Heard`).
     """
 
     thought: ThoughtName
@@ -539,14 +539,14 @@ class NarrationTerm(Declared):
 
 
 class Heard(Declared):
-    """The owner's hearing of one take of a thought, which settles the lines it names for that
-    take alone (`filmkit.narration.hearings`): the take by its audio's SHA-256, the lines among
-    `units` and `clarity`, the listener, the film's author, the date and a note."""
+    """The owner's hearing of one take of a thought (`filmkit.narration.hearings`): the take by its
+    audio's SHA-256, the lines it settles for that take alone, `units` and `clarity`, or `reference`
+    for its term reference, settling none; the listener, the film's author, the date and a note."""
 
     edition: Code
     thought: ThoughtName
     take: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
-    lines: tuple[Literal["units", "clarity"], ...] = Field(min_length=1)
+    lines: tuple[Literal["units", "clarity", "reference"], ...] = Field(min_length=1)
     listener: Stated
     date: Stated
     note: Stated
@@ -762,7 +762,7 @@ class Film(Declared):
             for code in dict.fromkeys(codes)
             if code not in self.editions
         ]
-        problems += hearings.refusals(self.narration.heard, self.author)
+        problems += hearings.refusals(self.narration, self.author)
         floors = self.review.clarity_minimum_db
         problems += [
             f"review.clarity_minimum_db states no floor for {code}"

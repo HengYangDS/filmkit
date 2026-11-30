@@ -24,12 +24,17 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from filmkit.film import Heard, NarrationTerm
+    from filmkit.film import Heard, Narration, NarrationTerm
+
+# The line a record of hearing names for the term reference its take holds, which settles none.
+REFERENCE = "reference"
 
 
-def refusals(heard: Sequence[Heard], author: str) -> list[str]:
+def refusals(narration: Narration, author: str) -> list[str]:
     """What the declaration's records of hearing are refused with when it loads: a line named
-    twice, a listener who is not the film's author, and a second record of one take."""
+    twice, a listener who is not the film's author, a second record of one take, and `reference`
+    named on a thought that holds no term reference of the record's edition."""
+    heard = narration.heard
     takes = [record.take for record in heard]
     found = [
         f"narration.heard {record.edition} {record.thought} names a line twice"
@@ -46,6 +51,13 @@ def refusals(heard: Sequence[Heard], author: str) -> list[str]:
         f"narration.heard records the take {take} twice"
         for take in dict.fromkeys(takes)
         if takes.count(take) > 1
+    ]
+    places = {(code, at.thought) for term in narration.terms for code, at in term.reference.items()}
+    found += [
+        f"narration.heard {record.edition} {record.thought} names {REFERENCE}, but no term "
+        f"declares an {record.edition} reference in {record.thought}"
+        for record in heard
+        if REFERENCE in record.lines and (record.edition, record.thought) not in places
     ]
     return found
 

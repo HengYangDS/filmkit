@@ -78,3 +78,31 @@ def test_a_record_may_settle_both_lines(declared):
     with_records(declared, HEARD.replace('["units"]', '["units", "clarity"]'))
     (heard,) = film.load(declared).narration.heard
     assert heard.lines == ("units", "clarity")
+
+
+# A term whose reference stands in 13.2 of the English edition and in 05.1 of the Chinese.
+TERM = """
+[[narration.terms]]
+term = "NAME"
+spoken = "Naim"
+ipa = "ˈneɪm"
+reference = { en = { thought = "13.2", index = 0 }, zh = { thought = "05.1", index = 1 } }
+"""
+
+
+def test_a_hearing_of_a_reference_names_reference_on_its_thought(declared):
+    with_records(declared, TERM, HEARD.replace('["units"]', '["reference"]'))
+    (heard,) = film.load(declared).narration.heard
+    assert (heard.thought, heard.lines) == ("13.2", ("reference",))
+
+
+def test_a_hearing_of_a_reference_where_none_stands_is_refused_naming_the_record(declared):
+    # 05.1 holds the term's Chinese reference, not an English one.
+    elsewhere = HEARD.replace('"13.2"', '"05.1"').replace('["units"]', '["units", "reference"]')
+    with_records(declared, TERM, elsewhere)
+    with pytest.raises(FilmError) as refusal:
+        film.load(declared)
+    assert (
+        "narration.heard en 05.1 names reference, but no term declares an en reference in 05.1"
+        in str(refusal.value)
+    )
