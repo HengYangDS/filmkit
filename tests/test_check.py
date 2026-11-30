@@ -1,6 +1,7 @@
 """`filmkit check`, the film's light gates on its sources: every finding at once, the verdict and
 the occurrence plans it writes (design decision 6 of build-a-film-by-its-verbs)."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ import filmkit.sources as sources
 from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records
 from filmkit.narration import anchors, readings, references
 from filmkit.picture import anchor_reads, subsets
-from filmkit.production import Edition
+from filmkit.production import CODES, Edition
 
 # The sample's two subsets, the first of its fonts.
 SUBSETS = film.FILM.picture.fonts[:2]
@@ -240,6 +241,44 @@ def test_a_reading_the_edition_does_not_declare_is_named_with_its_edition(copied
         "zh: zh 04.2 at 9: 重 in “代码和日期去重。” has no declared reading",
         "en: en 04.2 at 9: 重 in “代码和日期去重。” has no declared reading",
     ]
+
+
+def pronounced(code: str, change) -> str:
+    """Change an edition's pronunciation in the copy as JSON: its path below the film's root."""
+    path = Edition(code).places.pronunciation
+    part = json.loads((repository.ROOT / path).read_text(encoding="utf-8"))
+    change(part)
+    (repository.ROOT / path).write_text(json.dumps(part, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("place", "cited"),
+    [
+        ("targets", "the target 重建"),
+        ("normalization", "the normalization rule that respells HyperFrames as HyperFrames"),
+    ],
+)
+def test_a_pronunciation_refused_in_a_film_with_terms_is_named_under_its_own_edition(
+    copied, monkeypatch, place, cited
+):
+    # One declared term, as tests/narration/test_readings.py declares one, which each edition's
+    # normalization respells as itself; then the Chinese part's first target or rule cites a
+    # source that no list holds.
+    term = film.NarrationTerm(term="HyperFrames", spoken="HyperFrames", ipa="ˈhaɪpərfreɪmz")
+    narration = film.FILM.narration.model_copy(update={"terms": (term,)})
+    monkeypatch.setattr(readings, "FILM", film.FILM.model_copy(update={"narration": narration}))
+    rule = {"display": "HyperFrames", "spoken": "HyperFrames", "kind": "name"}
+    for code in CODES:
+        pronounced(code, lambda part: part.update(normalization=[dict(rule)]))
+    path = pronounced("zh", lambda part: part[place][0].update(source="unlisted"))
+    verdict = check.asked(repository.ROOT, write=False)
+    refusal = (
+        f"zh: {path}: {cited} cites the source 'unlisted', which neither {path} nor the "
+        "declaration's [pronunciation] sources list; list it in one of them"
+    )
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [refusal]}
+    assert verdict["outcome"] == "refuse"
 
 
 def test_a_drawn_character_the_subsets_do_not_map_is_a_finding_of_each(copied):

@@ -49,6 +49,7 @@ Without --propose it refuses in one line, naming `filmkit check`, and writes not
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import re
 import unicodedata
@@ -410,13 +411,17 @@ def term_failures(code: str, thoughts: list[Thought], contract: dict) -> list[st
     """What the editions' pronunciations and an edition's text leave wrong in the film's declared
     terms, and each name the edition says that its normalization respells in other letters and
     no term declares. Every edition's normalization must give a term its spoken form, so each
-    edition's pronunciation is read."""
+    edition's pronunciation is read; one that the engine refuses is left out of the comparison,
+    since its own edition's question names the refusal, and the check refuses until it reads."""
     declared = FILM.narration.terms
     said = [tuple(thought) for thought in thoughts]
     owed = terms.respelling_failures(declared, contract, said, code)
     if not declared:
         return owed
-    parts = {Edition(other).places.pronunciation: pronunciation(other)[0] for other in CODES}
+    parts = {}
+    for other in CODES:
+        with contextlib.suppress(PronunciationError):
+            parts[Edition(other).places.pronunciation] = pronunciation(other)[0]
     return (
         terms.parity_failures(declared, parts)
         + terms.declaration_failures(declared, said, code)
