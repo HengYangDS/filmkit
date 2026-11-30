@@ -75,7 +75,6 @@ Run by `filmkit release [--replace] [--dry-run]` (`filmkit.graph.cli`).
 
 from __future__ import annotations
 
-import json
 import shutil
 import subprocess
 import sys
@@ -345,10 +344,10 @@ def source_lines(written: Release, replaced: Release | None) -> list[str]:
 
 
 def serialized(written: Release) -> str:
-    """The record as the manifest holds it: the model's fields in their order, indented by two,
-    an edition's absent uncaptioned stage left out, and a final newline."""
-    fields = written.model_dump(mode="json", exclude_none=True)
-    return json.dumps(fields, ensure_ascii=False, indent=2) + "\n"
+    """The record as the manifest holds it: the model's fields in their order, an edition's absent
+    uncaptioned stage left out, in the engine's form of a JSON value
+    (`filmkit.repository.serialized`)."""
+    return repository.serialized(written.model_dump(mode="json", exclude_none=True))
 
 
 def held(written: Release, folder: Path) -> tuple[list[str], bool]:

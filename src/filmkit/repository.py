@@ -123,10 +123,17 @@ def write_text(path: str | Path, text: str) -> None:
     write_bytes(path, text.encode("utf-8"))
 
 
+def serialized(value: object) -> str:
+    """The engine's form of a JSON value: indented by two, non-ASCII characters as themselves,
+    and a final newline. The engine writes each source it writes whole in it, through `write` and
+    as the release record, and `filmkit check` holds each to it."""
+    return json.dumps(value, ensure_ascii=False, indent=2) + "\n"
+
+
 def write(path: str | Path, value: dict) -> None:
-    """Write a JSON object with an indent of two and a final newline, creating its folder, as
+    """Write a JSON object in the engine's form (`serialized`), creating its folder, as
     `write_bytes` writes bytes: whole, by replacing the record that stood."""
-    write_text(path, json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+    write_text(path, serialized(value))
 
 
 def sha(path: str | Path) -> str:

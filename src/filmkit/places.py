@@ -9,6 +9,12 @@ from typing import NamedTuple
 
 # The files every edition's folder holds: its script and its cast.
 SCRIPT, CAST = "film-script.json", "voice-reference.json"
+# The fields of an edition's places whose files the engine writes whole, each as the JSON object it
+# holds in the engine's form (`filmkit.repository.serialized`): `filmkit edit` writes the three,
+# and the binding of an audition's or a convergence's choices the cast. With the release record
+# (`filmkit.repository.RELEASE_RECORD`) they are the sources the engine writes, which `filmkit
+# check` holds to that form (design decision 2 of declare-the-sources-the-engine-writes).
+WRITTEN = ("script", "cast", "readings")
 # The recording every edition's reference derives from, one for the film.
 IDENTITY = "assets/audio/narrator-identity.wav"
 
