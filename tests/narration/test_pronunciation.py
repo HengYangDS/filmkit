@@ -269,7 +269,7 @@ def test_a_pronunciation_that_states_its_normalization_alone_is_read_as_holding_
 # it stands in, the edition that reads it, the field the refusal names and the start of its error.
 TERM = {"term": "data", "kind": "lexical"}
 FAULTS = [
-    ([OPEN_SPEC], "en", "the file", "Input should be a valid dictionary"),
+    ([OPEN_SPEC], "en", "the file", "Input should be an object"),
     ({"targets": []}, "en", "normalization", "Field required"),
     ({"normalization": {"kind": "name"}}, "en", "normalization", "Input should be a valid list"),
     (
@@ -285,7 +285,7 @@ FAULTS = [
         "embedded_names",
         "Input should be a valid list",
     ),
-    ({"normalization": ["OpenSpec"]}, "en", "normalization.0", "Input should be a valid dict"),
+    ({"normalization": ["OpenSpec"]}, "en", "normalization.0", "Input should be an object"),
     (
         {"normalization": [{"display": "Zo", "spoken": "Zoh"}]},
         "en",
@@ -328,7 +328,7 @@ FAULTS = [
         "normalization.0.spoken",
         "Field required",
     ),
-    ({"normalization": [], "targets": ["data"]}, "en", "targets.0", "Input should be a valid dict"),
+    ({"normalization": [], "targets": ["data"]}, "en", "targets.0", "Input should be an object"),
     ({"normalization": [], "targets": [{"kind": "lexical"}]}, "en", "targets.0.term", "Field"),
     (
         {"normalization": [], "targets": [{"term": "调度", "kind": "contextual-mandarin-word"}]},
@@ -358,7 +358,7 @@ def test_a_pronunciation_of_another_form_is_refused_naming_the_file_and_the_fiel
         narration_pronunciation.pronunciation(code)
     line = str(refusal.value)
     assert line.startswith(f"{path} is not an edition's pronunciation: ")
-    assert f"{field}: {error}" in line and "\n" not in line
+    assert f"{field}: {error}" in line and "\n" not in line and "instance of" not in line
 
 
 def test_two_faults_of_a_pronunciation_are_named_in_one_line(tmp_path, monkeypatch):
