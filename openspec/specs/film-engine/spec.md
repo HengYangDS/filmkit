@@ -48,7 +48,7 @@ A film SHALL declare, in one declaration, its file prefix, author, delivery fold
 
 - **WHEN** the listening plan is derived for an edition whose folder holds its readings
 - **THEN** each English heteronym occurrence takes the part of speech the edition's readings record for it
-- **AND** an occurrence the readings record no part of speech for, or a recorded one that names no current occurrence, refuses the plan
+- **AND** an occurrence the readings record no part of speech for, or a recorded one that names no heteronym occurrence, refuses the plan, which names every gap of every edition at once, before it writes
 
 ### Requirement: Each script declares its edition
 
