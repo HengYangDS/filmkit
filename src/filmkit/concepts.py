@@ -48,6 +48,7 @@ from pydantic import (
     model_validator,
 )
 
+import filmkit.captions.phrasing as phrasing
 import filmkit.edition_texts as edition_texts
 import filmkit.languages as languages
 import filmkit.repository as repository
@@ -328,7 +329,7 @@ def edition_places(code: str, script: dict) -> list[Place]:
         ]
         for segment in script["segments"]
     }
-    terms = [Place(f"{code} caption term {t!r}", t) for t in FILM.editions[code].caption_terms]
+    terms = [Place(phrasing.place(code, t), t) for t in FILM.editions[code].caption_terms]
     places = []
     for text in edition_texts.texts(script, FILM.editions[code].summary):
         if text.keys is None or text.keys[0] == "release":

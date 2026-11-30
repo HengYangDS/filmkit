@@ -17,6 +17,9 @@ It asks, in one run and whatever an earlier question found:
   (`filmkit.narration.readings`); and each segment whose thoughts or spoken text do not read, once,
   but one that `anchors` names. The other questions judge such a segment's words as one place,
   named by the segment (`filmkit.concepts.thoughts`).
+- `captions`: each edition's caption term that no caption sentence of its narration says, its
+  words read as the edition's phrasing reads a caption's, and each caption term of an edition
+  whose phrasing keeps none on one line, once each (`filmkit.captions.phrasing`).
 - `references`: each edition's reference recording against its cast's SHA-256 and, where the film
   holds the identity recording, each cast's derivation as the chain from it to that recording
   (`filmkit.narration.references`).
@@ -73,6 +76,7 @@ QUESTIONS = (
     "concepts",
     "register",
     "readings",
+    "captions",
     "references",
     "anchors",
     "picture_reads",
@@ -319,6 +323,7 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
     import filmkit.register as register
     import filmkit.sources as sources
     import filmkit.tools as tools
+    from filmkit.captions import CaptionError, phrasing
     from filmkit.narration import anchors, readings, references
     from filmkit.picture import anchor_reads, subsets
     from filmkit.production import CODES, Edition
@@ -338,6 +343,7 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
             for code in CODES
             for line in lines(lambda c=code: readings.check(c, write=write), readings.ReadingError)
         ],
+        "captions": lines(lambda: phrasing.require_said_terms(scripts), CaptionError),
         "references": [
             f"{code}: {line}"
             for code in CODES

@@ -439,15 +439,16 @@ def test_a_segment_that_states_no_text_is_named_once_and_given_no_place(copied):
     )
     verdict = check.asked(repository.ROOT, write=False)
     found = verdict["findings"]
-    assert found["readings"] == [
+    assert found.pop("readings") == [
         "en: segment 01: it states no text; its utterance_groups are not a list of two or more "
         "texts with words"
     ]
-    assert unmarked_01(found["picture_reads"]) == UNMARKED
-    others = {
-        name: lines for name, lines in found.items() if name not in ("readings", "picture_reads")
-    }
-    assert others == dict.fromkeys(others, [])
+    assert unmarked_01(found.pop("picture_reads")) == UNMARKED
+    # The sample says its caption term "reference recording" in segment 01 alone: with that text
+    # gone, `captions` names the term, which no English sentence says, and not the segment.
+    (term,) = found.pop("captions")
+    assert term.startswith("en caption term 'reference recording': no sentence of the English ")
+    assert found == dict.fromkeys(found, [])
 
 
 def test_a_spoken_text_the_normalization_no_longer_gives_is_named_with_the_one_it_gives(copied):
