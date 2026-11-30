@@ -445,3 +445,16 @@ def test_a_takes_own_reference_is_held_to_the_median_of_the_receipts_other_occur
     }
     # A take of another thought holds no reference, and is as it was.
     assert terms.held_to_median(takes[0], [held]) == {**takes[0], "terms_pass": True}
+
+
+def test_a_reference_before_any_narration_is_held_to_the_text_alone():
+    # The readings check runs before any narration: the edition says ETHOS and declares the
+    # second ETHOS of 03.7 its reference, with no take and no record of its hearing.
+    ethos = NarrationTerm(
+        term="ETHOS",
+        spoken="Eethos",
+        ipa="ˈiːθɒs",
+        reference={"en": {"thought": "03.7", "index": 1}},
+    )
+    said = [("03.6", "ETHOS keeps the record."), ("03.7", "ETHOS reads what ETHOS wrote.")]
+    assert terms.declaration_failures((ethos,), said, "en") == []
