@@ -16,7 +16,7 @@ import re
 
 import filmkit.repository as repository
 from filmkit.narration.pronunciation import pronunciation_text
-from filmkit.narration.run_on import valid_run_on
+from filmkit.narration.run_on import following_spoken_text, script_thoughts, valid_run_on
 
 # A segment's seed is the cast's full-narration seed plus the segment number.
 DEFAULT_SEED = 227
@@ -100,13 +100,43 @@ def thought_text(script: dict, segment: str, index: int) -> str | None:
     return None
 
 
+def stale_run_ons(cast: dict, thoughts: list[tuple[str, int, str]]) -> list[tuple[str, str]]:
+    """The run-on retakes of a cast that no longer read on into what follows their thought, each
+    as its segment and its key, in the cast's order.
+
+    `thoughts` are the edition's thoughts in narration order (`run_on.receipt_thoughts` or
+    `run_on.script_thoughts`). A retake of a segment they hold is stale where its run-on is not
+    the spoken text that follows its thought among them (`run_on.following_spoken_text`), where
+    they hold no thought of its key, and where no thought follows its own; the retakes of a
+    segment they do not hold, which nothing narrates, are not read.
+    """
+    places = {(sid, str(index)): place for place, (sid, index, _) in enumerate(thoughts)}
+    held = {sid for sid, _, _ in thoughts}
+    stale = []
+    for sid, retake in cast.get("retakes", {}).items():
+        if sid not in held:
+            continue
+        for key, take in retake.get("groups", {}).items():
+            place = places.get((sid, key))
+            if "run_on" in take and not (
+                place is not None
+                and place + 1 < len(thoughts)
+                and valid_run_on(take["run_on"])
+                and take["run_on"]["spoken_text"] == following_spoken_text(thoughts, sid, int(key))
+            ):
+                stale.append((sid, key))
+    return stale
+
+
 def bind_proposals(
     script: dict, cast: dict, rows: list[dict], contract: dict
 ) -> tuple[dict, list[str], list[str]]:
     """Bind each proposed seed and its run-on into the cast's thought retakes, refusing stale text.
 
     Each proposal must record the spoken text its audition narrated, and that text must be the
-    one the edition's pronunciation contract derives from the thought's current text.
+    one the edition's pronunciation contract derives from the thought's current text; a run-on
+    it proposes must be the spoken text that follows the thought in the current script
+    (`stale_run_ons`).
 
     Returns:
         The cast with the bound retakes, the bound "segment.index=seed" entries and the
@@ -115,6 +145,7 @@ def bind_proposals(
     cast = copy.deepcopy(cast)
     retakes = cast.setdefault("retakes", {})
     bound, skipped = [], []
+    thoughts = script_thoughts(script, contract)
     for row in rows:
         key = f"{row['segment']}.{row['index']}"
         if row["proposed_seed"] is None:
@@ -126,13 +157,18 @@ def bind_proposals(
         if row.get("spoken_text") != pronunciation_text({"text": row["text"]}, contract):
             msg = f"{key}: the auditioned speech is not the current thought's spoken text"
             raise ValueError(msg)
-        groups = retakes.setdefault(row["segment"], {}).setdefault("groups", {})
-        groups[str(row["index"])] = retake_entry(
+        entry = retake_entry(
             row["proposed_seed"],
             row["text"],
             row.get("proposed_run_on"),
             spoken_text=row["spoken_text"],
         )
+        if stale_run_ons(
+            {"retakes": {row["segment"]: {"groups": {str(row["index"]): entry}}}}, thoughts
+        ):
+            msg = f"{key}: the auditioned run-on is not the spoken text that follows the thought"
+            raise ValueError(msg)
+        retakes.setdefault(row["segment"], {}).setdefault("groups", {})[str(row["index"])] = entry
         bound.append(f"{key}={row['proposed_seed']}")
     return cast, bound, skipped
 

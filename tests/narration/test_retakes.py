@@ -132,9 +132,11 @@ def test_a_segment_take_applies_its_thought_retakes_against_its_own_seed():
         narration_retakes.segment_take({"id": "26"}, cast, PLANS)
 
 
+# Segment 06 and the one that follows it, into whose thought 06.2 reads on (`RUN_ON`).
 SCRIPT = {
     "segments": [
-        {"id": "06", "utterance_groups": ["按标准，这次交付不合格。", "决定由有权的人作出。"]}
+        {"id": "06", "utterance_groups": ["按标准，这次交付不合格。", "决定由有权的人作出。"]},
+        {"id": "07", "utterance_groups": ["最后验收。"]},
     ]
 }
 
@@ -223,6 +225,88 @@ def test_a_proposal_binds_its_run_on_with_its_seed():
 def test_a_proposal_for_a_changed_thought_is_refused(stale):
     with pytest.raises(ValueError, match="not the current thought"):
         narration_retakes.bind_proposals(SCRIPT, {}, [stale], CONTRACT)
+
+
+# The script after an edit of 06.2, which an audition before it read 06.1 on into, and the same
+# two thoughts in the other order, so that the thought that follows 06.1 says 交付, which the
+# pronunciation speaks as 交附.
+EDITED = {
+    "segments": [
+        {"id": "06", "utterance_groups": ["按标准，这次交付不合格。", "决定由负责人作出。"]}
+    ]
+}
+TURNED = {
+    "segments": [
+        {"id": "06", "utterance_groups": ["决定由有权的人作出。", "按标准，这次交付不合格。"]}
+    ]
+}
+
+
+def reading_on(index: int, text: str, words: str) -> dict:
+    return {**row(index, text, 31), "proposed_run_on": {"spoken_text": words, "cut_sample": 52800}}
+
+
+@pytest.mark.parametrize(
+    ("script", "proposal", "thought"),
+    [
+        (EDITED, reading_on(1, "按标准，这次交付不合格。", "决定由有权的人作出。"), "06.1"),
+        (TURNED, reading_on(1, "决定由有权的人作出。", "按标准，这次交付不合格。"), "06.1"),
+        (EDITED, reading_on(2, "决定由负责人作出。", "最后验收。"), "06.2"),
+    ],
+    ids=["neighbour edited", "display text", "none follows"],
+)
+def test_a_proposal_whose_run_on_no_longer_follows_its_thought_is_refused(
+    script, proposal, thought
+):
+    cast = {"reference_sha256": "0" * 64}
+    with pytest.raises(ValueError, match=rf"^{thought}: the auditioned run-on is not the spoken"):
+        narration_retakes.bind_proposals(script, cast, [proposal], CONTRACT)
+    assert cast == {"reference_sha256": "0" * 64}
+
+
+def test_a_run_on_into_the_spoken_text_that_follows_binds_with_its_cut():
+    proposal = reading_on(1, "决定由有权的人作出。", "按标准，这次交附不合格。")
+    bound_cast, bound, _ = narration_retakes.bind_proposals(TURNED, {}, [proposal], CONTRACT)
+    assert bound_cast["retakes"]["06"]["groups"]["1"] == {
+        "seed": 31,
+        "text_sha256": sha256("决定由有权的人作出。"),
+        "spoken_sha256": sha256("决定由有权的人作出。"),
+        "run_on": {"spoken_text": "按标准，这次交附不合格。", "cut_sample": 52800},
+    }
+    assert bound == ["06.1=31"]
+
+
+# An edition's thoughts in narration order, and a thought's retake that reads on into `words`.
+THOUGHTS = [("24", 1, "甲。"), ("24", 2, "乙。"), ("25", 1, "丙。")]
+
+
+def run_on_take(words: str | None) -> dict:
+    take = {"seed": 5, "text_sha256": "0" * 64}
+    return take if words is None else {**take, "run_on": {"spoken_text": words, "cut_sample": 9}}
+
+
+@pytest.mark.parametrize(
+    ("key", "words"),
+    [("1", "乙。"), ("1", None), ("2", "丙。")],
+    ids=["follows", "no run-on", "across a segment's end"],
+)
+def test_a_run_on_retake_that_reads_into_what_follows_is_not_stale(key, words):
+    cast = {"retakes": {"24": {"groups": {key: run_on_take(words)}}}}
+    assert narration_retakes.stale_run_ons(cast, THOUGHTS) == []
+
+
+def test_a_run_on_retake_that_no_longer_reads_into_what_follows_is_stale():
+    cast = {
+        "retakes": {
+            "24": {"seed": 3, "groups": {"2": run_on_take("旧。"), "3": run_on_take("丙。")}},
+            "25": {"groups": {"1": run_on_take("甲。")}},
+            "26": {"groups": {"1": run_on_take("甲。")}},
+        }
+    }
+    # Other words, an index no thought has and the edition's last thought; a segment that the
+    # thoughts do not hold is narrated by nothing and not read.
+    stale = [("24", "2"), ("24", "3"), ("25", "1")]
+    assert narration_retakes.stale_run_ons(cast, THOUGHTS) == stale
 
 
 def test_a_bound_retake_follows_its_exact_text_or_is_released():
