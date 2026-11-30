@@ -2,7 +2,7 @@
 
 ### Requirement: A take's cues are timed as the sound gate will time them
 
-The line SHALL time a thought's cues by the function that times the edition's cues: on the caption lines its segment authors that fall in the thought, or else on the lines that function chooses from the thought's own words, with the next thought's first line as the edition's timing chooses it; the take's words aligned with the thought's display text, and its pauses inside the thought shaped as the assembly shapes them. A take whose words the timing cannot place SHALL fail the line.
+The line SHALL time a thought's cues by the function that times the edition's cues, on the thought's part of its segment's display copy, each quote mark in the role that the whole segment gives it: on the caption lines its segment authors that fall in the thought, or else on the lines that function chooses from the thought's own words, its last line shown to the least quiet after the thought. That quiet SHALL read the next thought's first line as the edition's timing chooses it from that thought's words where the segment's words are aligned, and as the phrasing chooses it from the text for a take alone. The take's words SHALL be aligned with the thought's display text, and its pauses inside the thought shaped as the assembly shapes them. A take whose words the timing cannot place SHALL fail the line.
 
 #### Scenario: Authored lines
 
@@ -16,8 +16,13 @@ The line SHALL time a thought's cues by the function that times the edition's cu
 
 #### Scenario: A next first line the reading rate breaks
 
-- **WHEN** the timing breaks the next thought's first sentence otherwise than the grammar, so that its first line ends that sentence under one choice and not under the other
+- **WHEN** the segment's words are aligned, and the timing breaks the next thought's first sentence otherwise than the grammar, so that its first line ends at a semicolon or a sentence's end under one choice and not under the other
 - **THEN** the thought's last cue is held by the least quiet that the timing's first line gives
+
+#### Scenario: A quotation that closes in the next thought
+
+- **WHEN** a straight quote opens in one thought and closes after a sentence's end in the next, whose last cue, "And so it went on and on and on to the end.", reads at 25.8 characters per second
+- **THEN** that cue joins no cue before it, and the take fails `rate`, as the sound gate refuses the cue
 
 #### Scenario: A pause inside a cue above its cap
 

@@ -4,13 +4,17 @@
 Each sentence, and each long independent clause, is kept together, as is a short quotation of
 several sentences, and its lines take the cheapest breaks: after a phrase mark or before a
 clause, phrase or predicate, never after a word that binds to what follows, at a comfortable
-line length, and never inside a declared term where the term fits on a line. A caption sentence
-says a term where its words, read as the lines read them, hold the term's in a row (`said`).
+line length, and never inside a declared term where the term fits on a line. Where a judge of each
+line's reading time is given, a sentence keeps those lines unless lines that end where they end or
+at a phrase boundary leave fewer read too fast. A caption sentence says a term where its words,
+read as the lines read them, hold the term's in a row (`said`).
 """
 
 from __future__ import annotations
 
 import re
+from itertools import accumulate, pairwise
+from typing import TYPE_CHECKING
 
 from filmkit.captions import CaptionError
 from filmkit.languages import pattern, quotation
@@ -21,6 +25,9 @@ from filmkit.narration.spoken_units import (
     SENTENCE_ENDS,
     quotation_open,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _ENDS, _CLOSERS, _SEMICOLONS = (
     re.escape(marks) for marks in (SENTENCE_ENDS, CLOSING_MARKS, SEMICOLONS)
@@ -37,6 +44,8 @@ _CLAUSE = re.compile(rf"[^{_SEMICOLONS}]*[{_SEMICOLONS}][{_CLOSERS}]*[ \t]*|[^{_
 # with it.
 INTRODUCTION_CHARACTERS = 16
 INTRODUCTION_WORDS = 3
+# The strength of a break that falls inside a phrase (`_break_strength`).
+INSIDE_A_PHRASE = 36
 
 
 def _long_sentence_clauses(sentence: str) -> list[str]:
@@ -462,7 +471,26 @@ def _break_strength(words: list[str], last: int, tail_end: str) -> int:
         return 12
     if following in PREDICATE_STARTS | {"cannot"}:
         return 24
-    return 36
+    return INSIDE_A_PHRASE
+
+
+def _binds(words: list[str], last: int, tail_end: str) -> bool:
+    """Whether a line that ends before word last ends on a word that binds to what follows, a
+    function word or a possessive, with no punctuation closing its phrase there."""
+    bound = words[last - 1] in GLUE or _possessive(words[last - 1])
+    return bound and tail_end not in _CLOSES_PHRASE
+
+
+def _phrase_ends(tokens: list[str], words: list[str]) -> set[int]:
+    """The tokens before which a line of a sentence may end at a phrase boundary, a break that the
+    grammar reads as one (`_break_strength`) after no word that binds to what follows; and its end.
+    """
+    return {len(tokens)} | {
+        last
+        for last in range(1, len(tokens))
+        if _break_strength(words, last, tail := tokens[last - 1].rstrip()[-1]) < INSIDE_A_PHRASE
+        and not _binds(words, last, tail)
+    }
 
 
 def _open_break_penalty(words: list[str], last: int) -> int:
@@ -519,54 +547,86 @@ def _break_cost(tokens: list[str], words: list[str], last: int) -> int:
         if words[last] in GLUE and tokens[last].rstrip()[-1] in _CLOSES_PHRASE:
             cost += 60
     # A possessive binds to the noun it names, as a determiner does.
-    if (words[last - 1] in GLUE or _possessive(words[last - 1])) and tail_end not in _CLOSES_PHRASE:
+    if _binds(words, last, tail_end):
         cost += 90
     return cost
 
 
 def _cheapest_lines(
-    tokens: list[str], costs: dict[int, int], splits: set[int], limit: int
-) -> list[str]:
-    """The cheapest lines of a sentence's tokens, each within the caption limit.
+    tokens: list[str],
+    costs: dict[int, int],
+    splits: set[int],
+    limit: int,
+    fast: Callable[[int, int], bool] | None = None,
+    ends: set[int] | None = None,
+) -> tuple[tuple[int, int, float], list[int]]:
+    """The cheapest lines of a sentence's tokens, each within the caption limit, by the token
+    before which each ends, with what they cost.
 
     Lines that split fewer declared terms win, the breaks before the tokens in `splits`
-    splitting one each; among those, a line costs 16, the cost of its break, 90 more when it
-    holds fewer than three tokens or 16 characters, and the square of its distance from 48
-    characters over 80. A tie keeps the shortest early line.
+    splitting one each; then, where `fast` names each line read too fast by its first token and
+    the token it ends before, fewer such lines; among those, a line costs 16, the cost of its
+    break, 90 more when it holds fewer than three tokens or 16 characters, and the square of its
+    distance from 48 characters over 80. A line ends only before a token of `ends`, where given.
+    A tie keeps the shortest early line.
     """
-    best: dict[int, tuple[tuple[int, float], list[str]]] = {len(tokens): ((0, 0), [])}
+    best: dict[int, tuple[tuple[int, int, float], list[int]]] = {len(tokens): ((0, 0, 0), [])}
     for first in range(len(tokens) - 1, -1, -1):
         candidates = []
         for last in range(first + 1, len(tokens) + 1):
             cue = "".join(tokens[first:last])
             if len(cue) > limit:
                 break
-            if last not in best:
+            if last not in best or (ends is not None and last not in ends):
                 continue
             tail = cue.rstrip()
-            boundary = costs[last]
             short = 90 if last - first < 3 or len(tail) < 16 else 0
-            split, rest = best[last][0]
-            cost = rest + 16 + boundary + short + (len(tail) - 48) ** 2 / 80
-            candidates.append(((split + (last in splits), cost), [cue, *best[last][1]]))
+            (split, slow, rest), after = best[last]
+            cost = rest + 16 + costs[last] + short + (len(tail) - 48) ** 2 / 80
+            slow += fast is not None and fast(first, last)
+            candidates.append(((split + (last in splits), slow, cost), [last, *after]))
         if candidates:
             best[first] = min(candidates, key=lambda item: item[0])
     if 0 not in best:
         msg = "An English caption token exceeds its readable slot"
         raise CaptionError(msg)
-    return best[0][1]
+    return best[0]
 
 
-def phrases(text: str, limit: int, code: str, terms: tuple[str, ...] = ()) -> list[str]:
+def phrases(
+    text: str,
+    limit: int,
+    code: str,
+    terms: tuple[str, ...] = (),
+    judge: Callable[[int, int], bool] | None = None,
+) -> list[str]:
     """Prefer grammatical boundaries over equally sized fragments of a phrase. A line holds at
     most `limit` characters, the caption limit of the language of `code`, and a term of `terms`,
-    the ones the edition declares as it writes them, stays on one line where it fits."""
-    bound, lines = caption_term_words(terms), []
+    the ones the edition declares as it writes them, stays on one line where it fits.
+
+    `judge`, where given, names each line read too fast by where it starts and ends in `text`. A
+    sentence then keeps its lines unless lines that split no more terms and end only where those
+    end or at a phrase boundary (`_phrase_ends`) leave fewer read too fast; it takes the cheapest
+    of the lines that leave the fewest.
+    """
+    bound, lines, at = caption_term_words(terms), [], 0
     for sentence in sentences(text, limit, code):
         tokens, words = _tokens(sentence)
         costs = {last: _break_cost(tokens, words, last) for last in range(1, len(tokens) + 1)}
         splits = {last for last in range(1, len(tokens)) if _splits_term(words, last, bound)}
-        lines.extend(_cheapest_lines(tokens, costs, splits, limit))
+        ends = _cheapest_lines(tokens, costs, splits, limit)[1]
+        if judge is not None:
+            edges = list(accumulate(map(len, tokens), initial=at))
+
+            def fast(first: int, last: int, edges: list[int] = edges) -> bool:
+                return judge(edges[first], edges[last])
+
+            slow = sum(fast(first, last) for first, last in pairwise([0, *ends]))
+            allowed = _phrase_ends(tokens, words) | set(ends)
+            (_, fewer, _), timed = _cheapest_lines(tokens, costs, splits, limit, fast, allowed)
+            ends = timed if fewer < slow else ends
+        lines.extend("".join(tokens[first:last]) for first, last in pairwise([0, *ends]))
+        at += len(sentence)
     if "".join(lines) != text:
         msg = "English captions must retain exact narration"
         raise CaptionError(msg)

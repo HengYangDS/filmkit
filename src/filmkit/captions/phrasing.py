@@ -7,6 +7,10 @@ must hold the exact narration, each on one line within the language's caption li
 phrasing bounded by sentences, no phrase may cross the end of a caption sentence; a refusal names
 the first phrase that does not.
 
+Where the edition's language declares a reading rate, the timing passes a judge of each line's
+reading time, and the phrasing weighs it (`filmkit.captions.timing`); every other caller phrases
+by the text alone.
+
 An edit of a segment that authors its lines carries them with its words (`carried`), and an edits
 file's `captions` edit breaks a run of a segment's lines again (`rebroken`); the edit holds the
 result to these rules (`filmkit.narration.script_edits`).
@@ -36,9 +40,10 @@ if TYPE_CHECKING:
 
 class Phrasing(NamedTuple):
     """A phrasing a declaration may name: the function that phrases a text within a limit, in the
-    edition's language and with its terms; the caption sentences no phrase may cross, where it is
-    bounded by them; and the terms of an edition that a text says, as it reads a term's words,
-    where it keeps terms on one line."""
+    edition's language and with its terms, and with a judge of each line's reading time where it
+    weighs one; the caption sentences no phrase may cross, where it is bounded by them; and the
+    terms of an edition that a text says, as it reads a term's words, where it keeps terms on one
+    line."""
 
     phrases: Callable
     sentences: Callable | None
@@ -127,13 +132,19 @@ def require_said_terms(scripts: dict[str, dict]) -> None:
         raise CaptionError("\n".join(found))
 
 
-def segment_caption_phrases(segment: dict, code: str) -> list[str]:
-    """Keep authored cue boundaries and preserve the complete spoken copy of an edition."""
+def segment_caption_phrases(
+    segment: dict, code: str, judge: Callable[[int, int], bool] | None = None
+) -> list[str]:
+    """Keep authored cue boundaries and preserve the complete spoken copy of an edition; else
+    phrase its text, weighing `judge`, which names each line read too fast by where it starts and
+    ends in the text, where given."""
     captions = languages.language(code).captions
     phrase, sentences, _ = _phrasing(code)
     limit = captions.limit
-    text = segment["text"]
-    phrases = segment.get("caption_phrases") or phrase(text, limit, code, caption_terms(code))
+    text, timed = segment["text"], {"judge": judge} if judge else {}
+    phrases = segment.get("caption_phrases") or phrase(
+        text, limit, code, caption_terms(code), **timed
+    )
     if not phrases or "".join(phrases) != segment["text"]:
         msg = "Authored captions must preserve the complete exact narration"
         raise CaptionError(msg)

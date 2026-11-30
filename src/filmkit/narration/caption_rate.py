@@ -15,12 +15,13 @@ A take's margin from the line is its fastest cue that the film does not declare,
 as a share of the rate (`share`).
 
 `refused` asks the line of each segment of the narration's alignment, as the sound gate will time
-it: the segment's recording decoded and shaped as the assembly does it, and each thought's first
-cue after a join shortened by the quiet the design may remove before it, each join read on the
-thoughts as the assembly levels them (`soundtrack.level.level_thoughts`). Where the next thought's
-first word is aligned before the middle of the join's heard quiet and the native quiet passes the
-join's least designed pause, the word keeps its start while the words after it move up to the heard
-quiet's length earlier (`soundtrack.pauses.design_thought_pauses`,
+it: the segment's recording decoded and shaped as the assembly does it, each thought's last cue
+held by the least quiet the edition's timing measures after it (`captions.timing.thought_holds`),
+and each thought's first cue after a join shortened by the quiet the design may remove before it,
+each join read on the thoughts as the assembly levels them (`soundtrack.level.level_thoughts`).
+Where the next thought's first word is aligned before the middle of the join's heard quiet and the
+native quiet passes the join's least designed pause, the word keeps its start while the words
+after it move up to the heard quiet's length earlier (`soundtrack.pauses.design_thought_pauses`,
 `soundtrack.quiet.shifted_items`).
 """
 
@@ -28,6 +29,7 @@ from __future__ import annotations
 
 import dataclasses
 import tempfile
+from itertools import chain
 from pathlib import Path
 
 import filmkit.media as media
@@ -40,6 +42,7 @@ from filmkit.captions.timing import (
     rated,
     reading_rate,
     thought_cues,
+    thought_holds,
 )
 from filmkit.narration.spoken_units import AlignmentError, thought_spans
 from filmkit.soundtrack.level import level_thoughts
@@ -147,17 +150,21 @@ def _words(items: list[dict]) -> list[dict]:
     ]
 
 
-def timed(plan: Plan, segment: dict, index: int, words: list[dict], left: float) -> dict:
+def timed(
+    plan: Plan, segment: dict, index: int, words: list[dict], left: float, hold: float | None = None
+) -> dict:
     """The cues of thought `index` of `segment` whose aligned `words` its recording holds for
     `left` seconds past the last: each as the sound gate names it, those above the rate that the
     film does not declare (`fast`) and those it declares (`declared`), and the seconds its last
-    cue is held past its last word."""
+    cue is held past its last word, `hold` where the segment's words give it (`thought_holds`).
+    A take alone holds no words of the next thought, so its hold reads the next thought's first
+    line as its phrasing chooses it from the text (`leads_after`)."""
     groups = segment["utterance_groups"]
-    if index < len(groups):
+    if hold is None and index < len(groups):
         leads = leads_after(segment, index, plan.code)
         lead = plan.timing.get("short_cue_lead_seconds", 0) if leads else 0.0
         hold = least_quiet_after(plan.policy, groups[index - 1], None, lead=lead)
-    else:
+    elif hold is None:
         following = plan.following[segment["id"]]
         hold = least_quiet_after(plan.policy, groups[-1], following, left=left)
     cues = thought_cues(segment, index, words, hold=hold, timing=plan.timing, code=plan.code)
@@ -226,16 +233,31 @@ def _segment(plan: Plan, record: dict, items: list[dict]) -> list[dict]:
     except PauseError:
         # The assembly refuses a join without quiet; the gate then reads its words as aligned.
         joins = []
-    measures, end = [], len(shaped.samples) / RATE
+    end, thoughts, lefts = len(shaped.samples) / RATE, [], []
     for index, span in enumerate(spans, 1):
         words = _words(shaped.items[span.first : span.last + 1])
         if 1 < index <= len(joins) + 1:
             words = _moved(words, _loss(plan.policy, groups[index - 2], joins[index - 2]))
+        thoughts.append(words)
+        # The layout moves the recording's end with its last word: its seconds past the word
+        # are read before the move.
+        lefts.append(end - shaped.items[span.last]["end_time"])
+    voice_end = thoughts[-1][-1]["end"] + lefts[-1]
+    laid = {**segment, "words": list(chain(*thoughts)), "voice_start": 0.0, "voice_end": voice_end}
+    try:
+        holds = thought_holds(
+            laid,
+            policy=plan.policy,
+            following=plan.following[segment["id"]],
+            timing=plan.timing,
+            code=plan.code,
+        )
+    except (AlignmentError, CaptionError) as error:
+        return [{**unplaced, "unplaced": str(error)}] * len(groups)
+    measures = []
+    for index, (words, left, hold) in enumerate(zip(thoughts, lefts, holds, strict=True), 1):
         try:
-            # The layout moves the recording's end with its last word: its seconds past the word
-            # are read before the move.
-            left = end - shaped.items[span.last]["end_time"]
-            measures.append(timed(plan, segment, index, words, left))
+            measures.append(timed(plan, segment, index, words, left, hold))
         except (AlignmentError, CaptionError) as error:
             measures.append({**unplaced, "unplaced": str(error)})
     return measures
