@@ -2,7 +2,7 @@
 
 ### Requirement: An edition's pronunciation holds the form its readers read
 
-Wherever an edition's pronunciation is read, the engine SHALL refuse it, naming the file and every fault at once, where it is no object, states no `normalization` list or states `sources`, `targets` or `embedded_names` as no list, or where a source's `id`, a target's `term` or an embedded name is no text of one or more characters, a target lacks a `kind` (or, where its language reads Han characters by pinyin, a `target_reading`), or a citation is neither a source's id nor a list of them.
+Wherever an edition's pronunciation is read, the engine SHALL refuse it, naming the file and every fault at once, where it is no object, states no `normalization` list or states `sources`, `targets` or `embedded_names` as no list, or where a source's `id`, a target's `term` or an embedded name is empty or no text, a target's `kind` is no text, its `target_reading` is no text where stated or absent in a language read by pinyin, or a citation is neither a source's id nor a list of them.
 
 #### Scenario: Two entries of another form
 
@@ -45,7 +45,7 @@ Wherever an edition's pronunciation is read, the engine SHALL refuse each normal
 
 ### Requirement: Each fault of an edition's pronunciation is named once
 
-In `filmkit check`, a pronunciation that is missing or cannot be read as JSON SHALL be named once, under `declaration` alone; every other fault of a pronunciation SHALL be named once, under its own edition's `readings`; and the check SHALL reach its verdict.
+In `filmkit check`, a pronunciation that is missing or cannot be read as JSON SHALL be named once, under `declaration` alone; every other fault of a pronunciation SHALL be named once, under its own edition's `readings`; and the check SHALL reach its verdict, but for a target's `lexical_stress` of another inner form, which the stress check reads as before.
 
 #### Scenario: A rule that is no object
 
