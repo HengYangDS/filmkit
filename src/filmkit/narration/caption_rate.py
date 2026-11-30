@@ -16,7 +16,8 @@ as a share of the rate (`share`).
 
 `refused` asks the line of each segment of the narration's alignment, as the sound gate will time
 it: the segment's recording decoded and shaped as the assembly does it, and each thought's first
-cue after a join shortened by the quiet the design may remove before it. Where the next thought's
+cue after a join shortened by the quiet the design may remove before it, each join read on the
+thoughts as the assembly levels them (`soundtrack.level.level_thoughts`). Where the next thought's
 first word is aligned before the middle of the join's heard quiet and the native quiet passes the
 join's least designed pause, the word keeps its start while the words after it move up to the heard
 quiet's length earlier (`soundtrack.pauses.design_thought_pauses`,
@@ -41,6 +42,7 @@ from filmkit.captions.timing import (
     thought_cues,
 )
 from filmkit.narration.spoken_units import AlignmentError, thought_spans
+from filmkit.soundtrack.level import level_thoughts
 from filmkit.soundtrack.pauses import (
     PauseError,
     ThoughtJoin,
@@ -216,8 +218,11 @@ def _segment(plan: Plan, record: dict, items: list[dict]) -> list[dict]:
         spans = thought_spans(text, shaped.items, groups)
     except (AlignmentError, CaptionError) as error:
         return [{**unplaced, "unplaced": str(error)}] * len(groups)
+    # The assembly designs each join on the thoughts as it levels them.
+    tolerance = plan.policy["level_tolerance"]
+    levelled, _ = level_thoughts(shaped.samples, shaped.items, text, groups, RATE, tolerance)
     try:
-        joins = thought_joins(shaped.samples, shaped.items, text, groups, RATE)
+        joins = thought_joins(levelled, shaped.items, text, groups, RATE)
     except PauseError:
         # The assembly refuses a join without quiet; the gate then reads its words as aligned.
         joins = []

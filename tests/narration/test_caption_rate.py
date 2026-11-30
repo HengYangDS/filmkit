@@ -292,19 +292,26 @@ def joined(start: float) -> list[dict]:
     return items([*first, ("Then", start, 2.6), *kept, *named])
 
 
-def joined_take(seconds: float) -> tuple[caption_rate.Plan, dict]:
-    """Segment 26's script, FIRST and then KEPT and NAMED, and its take of `seconds`: a tone from
-    0.1 s, with 0.45 s of noise at the join from 2.0 s, 0.10 s of it silent from 2.30 s."""
+def joined_take(
+    seconds: float, louder_db: float = 0.0, noise: tuple[int, int] = (200, 200), **performance
+) -> tuple[caption_rate.Plan, dict]:
+    """Segment 26's script, FIRST and then KEPT and NAMED, under `performance`, and its take of
+    `seconds`: a tone from 0.1 s, `louder_db` louder up to 2.0 s, with 0.45 s of noise at the join
+    from 2.0 s, at a peak of `noise[0]` up to 2.17 s and `noise[1]` after, 0.10 s of it silent
+    from 2.30 s."""
     script(
         text=FIRST + KEPT + NAMED,
         lines=[FIRST, KEPT, NAMED],
         groups=[FIRST[:-1], " " + KEPT + NAMED],
+        **performance,
     )
-    tone = np.sin(2 * np.pi * 180 * np.arange(round(seconds * RATE)) / RATE)
-    pcm = (0.3 * 32767 * tone).astype(np.int16)
+    samples = np.arange(round(seconds * RATE))
+    level = np.where(samples < round(2.0 * RATE), 1.0, 10 ** (-louder_db / 20))
+    pcm = (0.3 * 32767 * np.sin(2 * np.pi * 180 * samples / RATE) * level).astype(np.int16)
     pcm[: round(0.1 * RATE)] = 0
-    noise = np.random.default_rng(0).integers(-200, 201, round(0.45 * RATE))
-    pcm[round(2.0 * RATE) : round(2.45 * RATE)] = noise
+    noise_at = np.where(np.arange(round(0.45 * RATE)) < round(0.17 * RATE), *noise) / 200
+    hiss = np.random.default_rng(0).integers(-200, 201, round(0.45 * RATE)) * noise_at
+    pcm[round(2.0 * RATE) : round(2.45 * RATE)] = hiss
     pcm[round(2.3 * RATE) : round(2.4 * RATE)] = 0
     write(repository.ROOT / "26.wav", pcm)
     plan = caption_rate.plan("en", repository.read(Edition("en").script), narration_judgment.FILM)
@@ -331,3 +338,16 @@ def test_a_last_cue_after_a_shortened_join_is_held_as_long_as_the_layout_holds_i
     plan, record = joined_take(5.85)
     inside = caption_rate.refused(plan, [record], {"26": {"items": joined(2.34)}})
     assert inside["26.2"]["hold_seconds"] == 2.75
+
+
+def test_a_join_is_read_on_the_thoughts_as_the_assembly_levels_them(judged):
+    # The first thought is 6 dB louder than the second, and the noise at the join peaks at 300
+    # up to 2.17 s, where the levels' gain changes, and at 150 after. Unlevelled, the join's
+    # native quiet runs from 2.17 s, 0.235 s, under the thought range's 0.3 s. Levelled within
+    # 0.75 dB, as the assembly levels them before it designs the join, the first loses 2.27 dB,
+    # its noise falls under the quiet's peak of 260 and the native quiet runs from 2.0 s, 0.405 s:
+    # the design may take 0.10 s after the second thought's first word, and its cue is too fast.
+    plan, record = joined_take(6.0, 6.0, (300, 150), thought_level_tolerance_db=0.75)
+    inside = caption_rate.refused(plan, [record], {"26": {"items": joined(2.34)}})
+    (cue,) = inside["26.2"]["fast"]
+    assert (cue["start"], cue["end"], cue["characters_per_second"]) == (2.34, 3.62, 25.8)
