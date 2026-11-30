@@ -333,7 +333,7 @@ def undone(text: str, source: str, rows: Iterable[withdrawn.Withdrawn]) -> str:
         former = row._replace(key=str(row.renamed), renamed=row.key)
         value = _parsed(source, text)
         for place in [Place(source, source, "part", value), *_rules(source, value)]:
-            if isinstance(place, Place) and place.kind == row.kind and former.held(place.table):
+            if place.kind == row.kind and former.held(place.table):
                 text = _respelled(text, place, former)
     return text
 
