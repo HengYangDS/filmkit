@@ -30,7 +30,7 @@ None.
 - **Tests:** cases in `tests/narration/test_run_on.py`, `tests/narration/test_retakes.py`, `tests/narration/test_script_edits.py`, `tests/narration/test_sheets.py` and `tests/narration/test_converge.py`, each red at the lane's base and green after.
 - **Documentation:** `docs/verbs.md` (what the edit's report names, and what `filmkit narrate` releases), the docstrings of `narration/retakes.py`, `narration/run_on.py`, `narration/script_edits.py` and `narration/converge.py`, and `CHANGELOG.md`.
 - **Films** (design decision 5): no output byte of any film changes on adoption, and no film must act. A film's next edit or convergence of an edition releases each run-on retake there whose words no longer follow, which that edition's narration then makes anew: the fused DDWG film's preview copies hold 8 such retakes of their 61 run-on retakes; by display text, every run-on of `ddwg-film`'s and the essentials film's casts follows, and both pin 0.22.3; the ETHOS film's December lane and the sample hold no run-on retake.
-- **Release:** 0.41.0, in its lane after the Change before it there (design decision 6); not breaking, since no film changes a source to adopt and the binding's new refusal reaches only audition proposals below `build/`.
+- **Release:** 0.41.0, in its lane after `name-each-pronunciation-fault-once` and `name-a-segment-whose-thoughts-do-not-read` (design decision 6); not breaking, since no film changes a source to adopt and the binding's new refusal reaches only audition proposals below `build/`.
 
 Owner: the engine's maintainer.
 
