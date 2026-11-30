@@ -1,11 +1,34 @@
 """The engine's gate registry: the sample film's source check is a gate of its own, and each of
-the engine's two suites runs once a proof, as a verified command."""
+the engine's two suites runs once a proof, as a verified command; and the carrier of the sources
+the engine writes, which the documentation states for a film, as the sample declares it."""
 
+import re
 import tomllib
 from pathlib import Path
 
-REGISTRY = Path(__file__).resolve().parents[1] / "system/gates.toml"
+import filmkit.repository as repository
+from filmkit.places import WRITTEN, places
+
+ENGINE = Path(__file__).resolve().parents[1]
+REGISTRY = ENGINE / "system/gates.toml"
 BEHAVIOUR = "provider.code-behavior"
+# The engine's format policy, the page that states a film's layout, and the sample's folder.
+POLICY, LAYOUT = (
+    ENGINE / ".config/checks/format-selection/policy.toml",
+    ENGINE / "docs/film-layout.md",
+)
+SAMPLE = "examples/sample-film/"
+# The fields of an increment of byte-bound carriers, each of which ETHOS reads.
+FIELDS = {
+    "id",
+    "paths",
+    "format_owner",
+    "format_command",
+    "format_check",
+    "validation_owner",
+    "validation_command",
+    "mutation_policy",
+}
 
 
 def gates() -> dict:
@@ -38,3 +61,28 @@ def test_the_behaviour_provider_judges_two_declared_commands_in_both_proof_sets(
     assert all(gate["command"] for gate in judged)
     for held in declared["proof_sets"].values():
         assert {"native-behavior", "node-behavior"} <= set(held)
+
+
+def stated_increment() -> dict:
+    """The increment that `docs/film-layout.md` states a governed film declares: the one TOML block
+    of its section on the sources the engine writes."""
+    text = LAYOUT.read_text(encoding="utf-8")
+    section = text.partition("\n## The sources the engine writes\n")[2].partition("\n## ")[0]
+    (block,) = re.findall(r"```toml\n(.*?)```", section, re.DOTALL)
+    (increment,) = tomllib.loads(block)["ownership"]
+    return increment
+
+
+def test_the_page_s_carrier_of_the_sources_the_engine_writes_is_the_sample_s():
+    """The page's increment names every field and the sources the engine writes, by the place
+    rule's patterns; with each path below the sample's folder and the sample's gate as its
+    validation owner, it is the engine's own (design decision 4 of
+    declare-the-sources-the-engine-writes)."""
+    stated = stated_increment()
+    assert set(stated) == FIELDS
+    written = [getattr(places("*", ""), field) for field in WRITTEN]
+    assert stated["paths"] == [*written, repository.RELEASE_RECORD]
+    declared = tomllib.loads(POLICY.read_text(encoding="utf-8"))["ownership"]
+    (sample,) = [increment for increment in declared if increment["id"] == stated["id"]]
+    below = [SAMPLE + path for path in stated["paths"]]
+    assert sample == {**stated, "paths": below, "validation_owner": "sample-sources"}

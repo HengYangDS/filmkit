@@ -28,6 +28,31 @@ Each edition's files stand where its language's code and the film's file prefix 
 | `picture/index.html`, `picture/film.js`, `picture/film.css` | The picture composition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `build/`                                                    | Everything the engine writes; keep it out of version control                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
+## The sources the engine writes
+
+The engine writes four of a film's sources whole: each edition's script, cast and readings, which `filmkit edit` writes, and the binding of an audition's or a convergence's choices writes the cast too; and the release record, which `filmkit release` writes. It writes each as the JSON object it holds, indented by two spaces, with characters outside ASCII as themselves and a final newline. `filmkit check` holds each one that stands to that form under its question `written`, and names a file in another form with its first line that differs and the command that writes it back, run in the film's folder: `python -m json.tool --indent 2 --no-ensure-ascii <path> <path>`.
+
+A film that ETHOS governs keeps these files from ETHOS's formatter, which would lay them out otherwise, by declaring them as a byte-bound carrier in its `.config/checks/format-selection/policy.toml`:
+
+```toml
+[[ownership]]
+id = "engine-written-sources"
+paths = [
+  "content/*/film-script.json",
+  "content/*/voice-reference.json",
+  "content/*/readings.json",
+  "content/release.json",
+]
+format_owner = "immutable-carrier"
+format_command = "not-applicable:engine-written-source"
+format_check = "ethos prove --full --execute --json"
+validation_owner = "film-sources"
+validation_command = "ethos prove --full --execute --json"
+mutation_policy = "forbidden"
+```
+
+Each path stands below the repository's root, so a film in a folder of its repository writes that folder before each. `validation_owner` names the film's gate that runs `filmkit check`, `film-sources` in the films the engine knows. A file that another carrier of the film already selects is left out of `paths`, since ETHOS refuses two carriers that select one path; the check holds its form all the same. The engine's own sample declares this increment with its paths below `examples/sample-film/` and its gate `sample-sources` as the validation owner.
+
 ## The languages
 
 The engine holds a declaration for each language a film may declare an edition in, at `src/filmkit/languages/<code>.toml`: English (`en`) and Chinese (`zh`). The loader refuses an edition in any other code and names the codes the engine holds; a further language joins the engine in a release that adds its declaration.
