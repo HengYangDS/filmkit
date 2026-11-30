@@ -4,6 +4,16 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **`filmkit supply` supplies the parts that a run names** (OpenSpec Change `run-the-cmudict-test-in-every-proof`). The words after the verb name parts by their keys in the supply's report, `source`, `browser`, `dictionary`, `fonts` and `models`, from one table in `filmkit.supply` (`PARTS`); the supply takes the parts named in that order and reports their entries alone. With none named it supplies every part and reports what it did at 0.40.0, so no film's output bytes change. A word that names no part is refused in one line that names the parts, before any part is supplied.
+
+### Changed
+
+- **The bootstrap supplies the sample's pinned source and the pinned CMUdict** (the same Change). `mise run bootstrap` ends, once its dependency check passes, with the new task `sample:supply-for-checks`, `filmkit supply source dictionary` in the sample's folder, which replaces `sample:supply-source`; both forges' jobs run the bootstrap alone before the full proof. The bootstrap reaches the source's repository and CMUdict's pinned address on every job and once in a developer's checkout.
+- **The CMUdict test runs in every proof and fails where the dictionary is absent** (the same Change). The supplied CMUdict is no longer a host condition: `cmudict` marks what a test needs, as `ffmpeg`, `exiftool` and `rsync` do, and the test reads the dictionary through the engine's `cmudict.supplied()`, so a missing file, or one of other bytes, fails it in one line that names the place and `filmkit supply`. A checkout bootstrapped before this release runs `mise run bootstrap` once more. The Metal evaluation is the one host condition left that skips, and a run's summary now names, under the speech runtime, each test that the fixture `speech` skipped beside each module not collected.
+- **Breaking: `filmkit supply --source-only` is withdrawn** (the same Change); `filmkit supply source` states the same request. The flag stands in no help and, wherever it stands among the verb's words, refuses in one line that names its replacement, `filmkit supply --source-only is withdrawn: run filmkit supply source`, with exit status 1 and before anything is supplied, as a retired module command refuses. No film calls it. A film that adopts 0.41.0 writes `filmkit supply source` where it named `filmkit supply --source-only`, in its supply checks and, through ETHOS's projection, in both CI files, at the rebuild and comparison it makes anyway.
+
 ## [0.40.0] - 2026-11-30
 
 ### Added

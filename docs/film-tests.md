@@ -14,4 +14,4 @@ A film's tests import only `filmkit.api` and one Node module, `filmkit.api.TEST_
 
 ## The sample film
 
-`examples/sample-film` is a film of two editions whose text is written for the engine's tests. Its tasks run the verbs in its folder: `mise run sample:supply`, `sample:supply-source`, `sample:check`, `sample:narrate`, `sample:build` and `sample:verify`. `sample:supply-source` places the sample's pinned source alone, as each hosted run does before its full proof, whose gate `sample-sources` runs `filmkit check --read-only` in the sample.
+`examples/sample-film` is a film of two editions whose text is written for the engine's tests. Its tasks run the verbs in its folder: `mise run sample:supply`, `sample:supply-for-checks`, `sample:check`, `sample:narrate`, `sample:build` and `sample:verify`. `sample:supply-for-checks` places the sample's pinned source and the pinned CMUdict, and the bootstrap runs it once its dependency check passes, so every bootstrapped checkout and every hosted run holds both before its full proof, whose gate `sample-sources` runs `filmkit check --read-only` in the sample and whose Python suite reads the CMUdict.

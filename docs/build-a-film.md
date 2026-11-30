@@ -18,7 +18,7 @@ A build reads what `filmkit supply` places and checks, so it runs first: the doc
 
 A film that declares font subsets cuts them with `filmkit subset` once its words are set, and again whenever they change: the check refuses a character the film draws that a subset does not map, and the cut takes each subset to the characters the film draws.
 
-A film's hosted run checks its sources the same way and needs no model: `filmkit supply --source-only` places the pinned source alone, and `filmkit check --read-only` then asks every question and writes no file.
+A film's hosted run checks its sources the same way and needs no model: `filmkit supply source` places the pinned source alone, and `filmkit check --read-only` then asks every question and writes no file. The flag that 0.39.0 named for it, `filmkit supply --source-only`, is withdrawn: it refuses in one line, `filmkit supply --source-only is withdrawn: run filmkit supply source`, and exits 1, as every refusal does.
 
 [The verbs](verbs.md) states what each verb does and what a target is.
 
