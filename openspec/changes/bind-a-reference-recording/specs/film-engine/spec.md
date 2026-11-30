@@ -2,7 +2,7 @@
 
 ### Requirement: The check binds each reference recording to its cast and to the identity recording
 
-`filmkit check` SHALL refuse an edition's reference recording whose SHA-256 differs from its cast's. Where the film holds the identity recording, it SHALL refuse a cast whose derivation does not state the identity's SHA-256 and a chain of steps to the reference, as the requirement on a cast's history states it. The source check SHALL bind each reference, the identity recording and each cast's digest, transcript and treatment, so that a change of any holds the narration until the check passes.
+`filmkit check` SHALL refuse an edition's reference recording whose SHA-256 differs from its cast's. Where the film holds the identity recording, it SHALL refuse a cast whose derivation does not state the identity's SHA-256 and a chain of steps to the reference, as the requirement on a cast's chain states it. The source check SHALL bind each reference, the identity recording and each cast's digest, transcript and treatment, so that a change of any holds the narration until the check passes.
 
 #### Scenario: A reference with other bytes
 
@@ -22,12 +22,40 @@
 #### Scenario: A film without the identity recording
 
 - **WHEN** the sample, which holds no identity recording, is checked
-- **THEN** each reference's digest is compared with its cast's, and no derivation is read
+- **THEN** each reference's digest is compared with its cast's, and `references` reads no other key
 
 #### Scenario: A new voice holds the narration
 
 - **WHEN** an edition's reference recording and its cast's digest change together
 - **THEN** the plan calls the source check stale and the edition's narration not ready until `filmkit check` passes
+
+### Requirement: One reading says whether the film holds the identity recording
+
+Whether a film holds the identity recording SHALL have one reading, the loader's: a file at `assets/audio/narrator-identity.wav`, or a recording other than the editions' references that a cast's derivation cites (the requirement "The loader names a cast's derivation that cites the identity recording elsewhere"). The check, the edit and the source check SHALL ask it; where the film holds it only by such a citation, `filmkit check` SHALL refuse each cast at `references`, naming that place.
+
+#### Scenario: An identity recording held only by a citation
+
+- **WHEN** the Chinese cast's derivation cites `assets/audio/narrator-identity.wav` and no file stands there
+- **THEN** the check refuses at `references`, naming that place as the one to put the identity recording
+
+### Requirement: A cast's derivation chains from the identity recording to its reference
+
+Where the film holds the identity recording, a cast's derivation SHALL state the recording's `path` and `sha256` under `identity_root`, and under `steps`, in order, one or more steps, each stating its request (`mode`, `text`, `seed`) or `recorded`, and possibly its `made_sha256`; the last SHALL state the cast's `reference_sha256` as `made_sha256`, its `reference_text` as `text` where it states its request, and its `reference_treatment`, or neither does. `references` reads no other key.
+
+#### Scenario: The chain's form
+
+- **WHEN** the Chinese derivation's `identity_root` states the identity recording's `path` and `sha256`, its first step states `mode`, `text` and `seed` with its other settings, and its last step `recorded`, where its recording was approved, and `made_sha256`, the reference's digest
+- **THEN** the chain stands, and `references` reads no other key
+
+#### Scenario: A step without its making
+
+- **WHEN** a step states neither a request nor `recorded`
+- **THEN** the check refuses, naming the cast and the step
+
+#### Scenario: A last step without its digest
+
+- **WHEN** the last step states its request or `recorded` and no `made_sha256`, its prose naming the reference's digest
+- **THEN** the check refuses, naming the cast, the step and `made_sha256`
 
 ### Requirement: A bound reference's treatment is its record's
 
@@ -47,7 +75,7 @@ Where the film holds the identity recording, `filmkit check` SHALL refuse a cast
 
 ### Requirement: A cast states none of the engine's pins and keeps its reference's history in its derivation
 
-An edition's cast SHALL NOT declare `model`, `revision` or `reference_mode`, which restate the engine's pins, nor `scope`, whose history belongs in the cast's `derivation`; the engine SHALL refuse each at load in one line that names the cast and the key and says what to do instead. Where the film holds the identity recording, the derivation SHALL state it under `identity_root` and its `steps` to the reference; the rest of it is history for a person.
+An edition's cast SHALL NOT declare `model`, `revision` or `reference_mode`, which restate the engine's pins, nor `scope`, whose history belongs in the cast's `derivation`; the engine SHALL refuse each at load in one line that names the cast and the key and says what to do instead. Beside its chain, the derivation is history for a person; the loader still reads each recording it cites (the requirement "The loader names a cast's derivation that cites the identity recording elsewhere").
 
 #### Scenario: A cast that states the engine's pins
 
@@ -58,21 +86,6 @@ An edition's cast SHALL NOT declare `model`, `revision` or `reference_mode`, whi
 
 - **WHEN** the English cast declares `scope` with the history of its reference recording
 - **THEN** the engine refuses at load in one line that names the cast and `scope` and says to move its text into the cast's `derivation` as `derivation.scope`
-
-#### Scenario: The chain's form
-
-- **WHEN** the Chinese derivation's `identity_root` states the identity recording's `path` and `sha256`, its first step states `mode`, `text` and `seed` with its other settings, and its last step `recorded`, where its recording was approved, and `made_sha256`, the reference's digest
-- **THEN** the chain stands, and the check reads no other key of the derivation
-
-#### Scenario: A step without its making
-
-- **WHEN** a step states neither a request nor `recorded`
-- **THEN** the check refuses, naming the cast and the step
-
-#### Scenario: A last step without its digest
-
-- **WHEN** the last step states its request or `recorded` and no `made_sha256`, its prose naming the reference's digest
-- **THEN** the check refuses, naming the cast, the step and `made_sha256`
 
 ### Requirement: One command checks a film's sources at once
 
