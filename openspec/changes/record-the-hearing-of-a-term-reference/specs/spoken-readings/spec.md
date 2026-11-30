@@ -36,7 +36,7 @@ At selection, on an assembled soundtrack, in `judge`'s gates and in each take's 
 
 ### Requirement: An audition holds a reference to the median of its receipt's judgment
 
-An audition SHALL hold each take's own term reference occurrence to the median of the edition's other occurrences in `judge`'s record made from the audition's receipt, as the judgment of each take holds it. Where no record of that receipt stands, the audition's summary SHALL name each term reference of its target thoughts as held to no median, under `references_not_held`.
+An audition SHALL hold each take's own term reference occurrence to the median of the edition's other occurrences in `judge`'s record made from the audition's receipt, as the judgment of each take holds it. Its summary SHALL name under `references_not_held` each term reference of its target thoughts that it holds to no median: where no record of that receipt stands, or the record gives the term no median, as for a term declared after it.
 
 #### Scenario: An audition after the judgment of its receipt
 
@@ -47,6 +47,11 @@ An audition SHALL hold each take's own term reference occurrence to the median o
 
 - **WHEN** no record of `judge` stands of the audition's receipt, or the record stands of another receipt
 - **THEN** each take's reference is held to no median, and the audition's summary names the reference under `references_not_held`
+
+#### Scenario: An audition whose receipt's judgment predates a term
+
+- **WHEN** `judge`'s record of the audition's receipt stands and holds no occurrence of a term the film declared after it
+- **THEN** that term's reference is held to no median, and the audition's summary names it under `references_not_held`
 
 ## MODIFIED Requirements
 

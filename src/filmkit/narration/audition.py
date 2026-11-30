@@ -9,20 +9,20 @@ unmarked pauses, its declared terms, its units by reading and, where the film de
 for a single thought, its clarity. That is the one definition of an acceptable take, which
 `filmkit.narration.judge` and `filmkit.narration.converge` hold too: a take's own term reference
 is held to the median of the edition's other occurrences in judge's record of the same receipt
-(`held_to_medians`), and where no record of that receipt stands, the summary names each
-reference of a target as held to none (`references_not_held`). A take under its clarity
-line qualifies but is for the owner's ear (`judgment.for_the_ear`): a take above its line is
-proposed before it, and a proposal of such a take names it for the ear (`for_the_ear`), so a
-thought the owner rejects is not answered with a muddier take. Within each kind, a take whose
-transcript contains the target's required phrase is proposed before one that does not, and
-then the quietest ending or, with --prefer slower or brisker, the longest or the shortest take;
-these order the qualified takes and qualify none. A take records its
-differing units by unit beside those by reading. The
-receipt, by default the one the cast declares, must hold each thought's current text, so
-narrate edited segments first; its recordings, thoughts and narrator are checked before
-any model loads. Takes and proposals are written under
-build/runtime/work/auditions/<language>/; each take records its waveform's SHA-256,
-because a rerun rewrites the take's file, and existing proposals are preserved.
+(`held_to_medians`), and the summary names each reference of a target held to none
+(`references_not_held`): where no record of that receipt stands, or it gives the term no median,
+as for a term declared after it. A take under its clarity line qualifies but is for the owner's
+ear (`judgment.for_the_ear`): a take above its line is proposed before it, and a proposal of
+such a take names it for the ear (`for_the_ear`), so a thought the owner rejects is not answered
+with a muddier take. Within each kind, a take whose transcript contains the target's required
+phrase is proposed before one that does not, and then the quietest ending or, with --prefer
+slower or brisker, the longest or the shortest take; these order the qualified takes and qualify
+none. A take records its differing units by unit beside those by reading. The receipt, by
+default the one the cast declares, must hold each thought's current text, so narrate edited
+segments first; its recordings, thoughts and narrator are checked before any model loads. Takes
+and proposals are written under build/runtime/work/auditions/<language>/; each take records its
+waveform's SHA-256, because a rerun rewrites the take's file, and existing proposals are
+preserved.
 
 A run-on target is narrated on into the thought that follows it in the film. The pinned
 aligner locates the thought in each whole take, which is retained beside the take, and the
@@ -120,12 +120,13 @@ def held_to_medians(
     code: str, receipt: str, bench: judgment.Bench, targets: set[str]
 ) -> tuple[judgment.Bench, list[str]]:
     """The bench whose term standards hold the medians of the edition's judgment of `receipt`
-    (`judge.of_receipt`, `judgment.with_medians`), and the term references of the `targets`
-    held to none, where no judgment of that receipt stands."""
+    (`judge.of_receipt`, `judgment.with_medians`), and the term references of the `targets` held
+    to none: where no judgment of that receipt stands, or where it gives the term no median, as
+    for a term declared after it."""
     judged = judge.of_receipt(code, receipt)
     if judged is not None:
-        return judgment.with_medians(bench, judged), []
-    unheld = [standard for standard in bench.standards if standard.reference.thought in targets]
+        bench = judgment.with_medians(bench, judged)
+    unheld = [s for s in bench.standards if s.reference.thought in targets and s.median is None]
     return bench, [f"{standard.term.term} {terms.named(standard.reference)}" for standard in unheld]
 
 
