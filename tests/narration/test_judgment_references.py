@@ -70,6 +70,8 @@ def test_a_reference_no_one_has_heard_is_named_to_be_heard_and_judge_exits_0(
         {"term": "thought", "thought": "26.2", "index": 0, **take, "heard": "to be heard"}
     ]
     assert record["to_be_heard"] == 1
+    # An audition of this receipt reads the takes the record judged (`judge.of_receipt`).
+    assert narration_judge.of_receipt("en", narration_judge.receipt_of("en")) == record["thoughts"]
 
 
 def test_a_reference_heard_on_its_take_is_named_heard_and_another_take_leaves_it_to_be_heard(

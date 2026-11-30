@@ -34,6 +34,20 @@ At selection, on an assembled soundtrack, in `judge`'s gates and in each take's 
 - **WHEN** a convergence judges two candidates of the reference's thought, and one's reference occurrence measures F1 1.6 times the median F1 of the other occurrences on the receipt's takes
 - **THEN** that candidate's terms line refuses it, and the convergence chooses the other
 
+### Requirement: An audition holds a reference to the median of its receipt's judgment
+
+An audition SHALL hold each take's own term reference occurrence to the median of the edition's other occurrences in `judge`'s record made from the audition's receipt, as the judgment of each take holds it. Where no record of that receipt stands, the audition's summary SHALL name each term reference of its target thoughts as held to no median, under `references_not_held`.
+
+#### Scenario: An audition after the judgment of its receipt
+
+- **WHEN** `judge`'s record of the audition's receipt stands, and one take of the reference's thought says the reference with F1 more than 1.5 times the median F1 of the record's other occurrences
+- **THEN** that take's terms line refuses it
+
+#### Scenario: An audition with no judgment of its receipt
+
+- **WHEN** no record of `judge` stands of the audition's receipt, or the record stands of another receipt
+- **THEN** each take's reference is held to no median, and the audition's summary names the reference under `references_not_held`
+
 ## MODIFIED Requirements
 
 ### Requirement: A film declares how its Latin-script terms are said

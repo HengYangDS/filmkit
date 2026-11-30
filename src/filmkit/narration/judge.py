@@ -80,6 +80,15 @@ def bound(code: str) -> dict:
     return {f"{name}_sha256": repository.sha(path) for name, path in files.items()}
 
 
+def of_receipt(code: str, receipt: str) -> list[dict] | None:
+    """The judged thoughts of the edition's record where it was made from `receipt`, by the
+    receipt's SHA-256; None where no record stands, or one made from another receipt."""
+    record = repository.read_entry(Edition(code).ear_first / RECORD, ("bound", "thoughts"))
+    if record is None or record["bound"].get("receipt_sha256") != repository.sha(receipt):
+        return None
+    return record["thoughts"]
+
+
 def current(code: str) -> list[dict]:
     """The records of the edition's receipt, which must hold the script's thoughts as they stand."""
     edition = Edition(code)

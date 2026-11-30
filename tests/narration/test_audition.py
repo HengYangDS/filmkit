@@ -14,6 +14,7 @@ import filmkit.film as film
 import filmkit.narration.audition as narration_audition
 import filmkit.narration.cmudict as narration_cmudict
 import filmkit.narration.group_generation as narration_group_generation
+import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
@@ -492,10 +493,21 @@ def test_a_reference_the_receipt_does_not_hold_refuses_before_any_model_loads(
     assert not (auditioned["root"] / narration_audition.AUDITIONS).exists()
 
 
-def test_a_take_of_the_thought_that_holds_a_terms_reference_is_not_held_to_the_take_it_replaces(
-    auditioned, monkeypatch
+@pytest.mark.parametrize("judged", [None, "another", "this"])
+def test_a_take_of_a_references_thought_is_held_to_the_judgments_median_not_the_take_it_replaces(
+    auditioned, monkeypatch, capsys, judged
 ):
     declare_term(monkeypatch, "26.2")
+    if judged:
+        # `judge`'s record of this receipt, or of another, whose takes say the term three times
+        # other than at its reference, F1 300 Hz and F2 2700 Hz each.
+        bound = repository.sha(RECEIPT) if judged == "this" else "0" * 64
+        said = {"term": "Second", "index": 0, "f1_hz": 300, "f2_hz": 2700, "frames": 6}
+        record = {
+            "bound": {"receipt_sha256": bound},
+            "thoughts": [{"term_occurrences": [said] * 3}],
+        }
+        repository.write(Edition("en").ear_first / narration_judge.RECORD, record)
     levels = iter((0.2, 0.3))
 
     class Voice:
@@ -534,10 +546,21 @@ def test_a_take_of_the_thought_that_holds_a_terms_reference_is_not_held_to_the_t
     (row,) = json.loads((folder / "audition.json").read_text())
     said = [(take["terms_pass"], take["term_occurrences"]) for take in row["takes"]]
     occurrence = {"term": "Second", "index": 0, "at": 0.1, "reference": True, "frames": 6}
+    summary = json.loads(capsys.readouterr().out.splitlines()[-1])
+    vowels = ({"f1_hz": 250, "f2_hz": 2750}, {"f1_hz": 650, "f2_hz": 2000})
+    if judged != "this":
+        # With no judgment of its receipt, the reference is held to no median, and said so.
+        assert said == [(True, [{**occurrence, **vowel, "passes": True}]) for vowel in vowels]
+        assert summary["references_not_held"] == ["Second 26.2 #0"]
+        return
+    # Held to the median of its receipt's judgment, the open take's reference is refused.
+    median = {"f1_hz": 300.0, "f2_hz": 2700.0, "occurrences": 3}
+    ratios = ({"f1_ratio": 0.833, "f2_ratio": 1.019}, {"f1_ratio": 2.167, "f2_ratio": 0.741})
     assert said == [
-        (True, [{**occurrence, "f1_hz": 250, "f2_hz": 2750, "passes": True}]),
-        (True, [{**occurrence, "f1_hz": 650, "f2_hz": 2000, "passes": True}]),
+        (passes, [{**occurrence, **vowel, "median": {**median, **ratio}, "passes": passes}])
+        for passes, vowel, ratio in zip((True, False), vowels, ratios, strict=True)
     ]
+    assert summary["references_not_held"] == []
 
 
 def test_a_take_says_its_terms_against_the_reference_of_another_thought(monkeypatch):

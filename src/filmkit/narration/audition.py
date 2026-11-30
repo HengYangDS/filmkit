@@ -7,7 +7,10 @@ seed + k * 7919, through the narration's own native ICL path and sampling
 its length, its ending, its phrase ends, its opening where it opens its recording, its
 unmarked pauses, its declared terms, its units by reading and, where the film declares a line
 for a single thought, its clarity. That is the one definition of an acceptable take, which
-`filmkit.narration.judge` and `filmkit.narration.converge` hold too. A take under its clarity
+`filmkit.narration.judge` and `filmkit.narration.converge` hold too: a take's own term reference
+is held to the median of the edition's other occurrences in judge's record of the same receipt
+(`held_to_medians`), and where no record of that receipt stands, the summary names each
+reference of a target as held to none (`references_not_held`). A take under its clarity
 line qualifies but is for the owner's ear (`judgment.for_the_ear`): a take above its line is
 proposed before it, and a proposal of such a take names it for the ear (`for_the_ear`), so a
 thought the owner rejects is not answered with a muddier take. Within each kind, a take whose
@@ -49,6 +52,7 @@ import json
 import filmkit.narration.candidates as candidates
 import filmkit.narration.group_generation as group_generation
 import filmkit.narration.hearings as hearings
+import filmkit.narration.judge as judge
 import filmkit.narration.judgment as judgment
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
@@ -110,6 +114,19 @@ def proposed_for_the_ear(takes: list[dict], seed: int | None) -> bool:
     return any(take["seed"] == seed and judgment.for_the_ear(take) for take in takes)
 
 
+def held_to_medians(
+    code: str, receipt: str, bench: judgment.Bench, targets: set[str]
+) -> tuple[judgment.Bench, list[str]]:
+    """The bench whose term standards hold the medians of the edition's judgment of `receipt`
+    (`judge.of_receipt`, `judgment.with_medians`), and the term references of the `targets`
+    held to none, where no judgment of that receipt stands."""
+    judged = judge.of_receipt(code, receipt)
+    if judged is not None:
+        return judgment.with_medians(bench, judged), []
+    unheld = [standard for standard in bench.standards if standard.reference.thought in targets]
+    return bench, [f"{standard.term.term} {terms.named(standard.reference)}" for standard in unheld]
+
+
 def audition(
     code: str,
     targets_file: str,
@@ -128,7 +145,8 @@ def audition(
         raise FileExistsError(msg)
     targets = _targets(targets_file)
     script, cast = read_spoken(edition.script), repository.read(edition.cast)
-    records = bound_records(receipt_file or evidence_paths(code)["receipt"], edition.language)
+    receipt = receipt_file or evidence_paths(code)["receipt"]
+    records = bound_records(receipt, edition.language)
     chosen = judgment.checked(script, cast, records, targets, edition.places.reference)
     thoughts = receipt_thoughts(records)
     run_ons = {
@@ -147,6 +165,8 @@ def audition(
     bench = judgment.bench(
         code, references, asr=asr, aligner=aligner, film=FILM, pronounced=pronounced
     )
+    named = {f"{record['id']}.{child['index']}" for record, child, _ in chosen}
+    bench, unheld = held_to_medians(code, receipt, bench, named)
     held = judgment.held(code, script)
     folder.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -196,7 +216,7 @@ def audition(
     proposed = {f"{row['segment']}.{row['index']}": row["proposed_seed"] for row in rows}
     ear = [f"{row['segment']}.{row['index']}" for row in rows if row["for_the_ear"]]
     said = {"proposals": str(proposals.relative_to(repository.ROOT)), "proposed": proposed}
-    print(json.dumps({**said, "for_the_ear": ear}), flush=True)
+    print(json.dumps({**said, "for_the_ear": ear, "references_not_held": unheld}), flush=True)
 
 
 def _targets(targets_file: str) -> dict[tuple[str, int], tuple[str, bool]]:
