@@ -148,3 +148,25 @@ def test_a_reference_the_gates_refuse_against_the_median_refuses_its_thought(
         "  26.2: gate-terms: it says a declared term beyond its bounds as the selection measures "
         "its segment",
     ]
+
+
+def test_the_receipts_own_reference_is_held_to_the_median_where_the_gates_are_not_asked(
+    narrated, voiced, monkeypatch
+):
+    narrated([voiced(), voiced(seconds=2.5)])
+    declare(monkeypatch)
+    # No alignment stands beside the receipt, so the gates are not asked; the reference's take
+    # alone, the longer, says the term 1.6 times as openly as the first thought's take.
+    opened = narration_terms.Vowel(400.0, 2750.0, 6)
+
+    def vowel(recording, *_):
+        return opened if len(recording.mono) > 2.3 * 24000 else CLOSE
+
+    monkeypatch.setattr(narration_terms, "first_vowel", vowel)
+    with pytest.raises(SystemExit) as refused:
+        narration_judge.main(["--language", "en"])
+    said = str(refused.value).splitlines()
+    assert said[0] == "en: 1 of 2 thoughts are refused"
+    assert said[1].startswith("  26.2: terms")
+    record = repository.read(Edition("en").ear_first / narration_judge.RECORD)
+    assert record["gates"] == narration_judgment.GATE_NOT_ASKED
