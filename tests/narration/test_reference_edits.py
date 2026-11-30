@@ -163,12 +163,16 @@ def test_the_same_voice_with_its_chain_writes_the_derivation_and_keeps_every_ret
     assert repository.read(ZH.cast) == before | {"derivation": record["derivation"]}
     assert seeded(before)
     entry = report["references"]["zh"]
-    assert (entry["retakes_released"], entry["hearings"], entry["term_references"]) == ({}, [], [])
+    assert (entry["released_retakes"], entry["hearings"], entry["term_references"]) == ({}, [], [])
     assert repository.sha(ZH.places.reference) == repository.content_sha(data)
 
 
 def test_another_treatment_releases_every_retake_with_its_seed(root, capsys):
+    # The review's P3 beside the thoughts' retakes: segment 02's retake states its temperature
+    # and no seed, and is named by its segment, its seed null.
     before = repository.read(ZH.cast)
+    before["retakes"]["02"] = {"temperature": 0.5}
+    repository.write(ZH.cast, before)
     data, text = present(root)
     report = edit(
         root,
@@ -177,7 +181,8 @@ def test_another_treatment_releases_every_retake_with_its_seed(root, capsys):
     )
     after = repository.read(ZH.cast)
     assert (after["reference_treatment"], after["retakes"]) == (TREATMENT, {})
-    assert report["references"]["zh"]["retakes_released"] == seeded(before) != {}
+    released = report["references"]["zh"]["released_retakes"]
+    assert released == seeded(before) | {"02": None} != {"02": None}
 
 
 def test_two_bindings_of_one_edition_are_refused_in_one_line_naming_it(root):
@@ -206,7 +211,7 @@ def test_a_new_voice_names_the_hearings_term_references_and_retakes_it_replaces(
     report = edit(root, capsys, {"reference": {"zh": [voice(root, VOICE_BYTES, TEXT)]}})
     entry = report["references"]["zh"]
     assert (entry["hearings"], entry["term_references"]) == heard
-    assert entry["retakes_released"] == seeded(before) != {}
+    assert entry["released_retakes"] == seeded(before) != {}
 
 
 def test_a_dry_run_reports_the_same_binding_and_writes_nothing(root, capsys, heard):

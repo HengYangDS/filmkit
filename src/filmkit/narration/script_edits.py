@@ -51,12 +51,13 @@ readings key an offset in it or with an occurrence to record, each reading moved
 record (`readings`). Beside them, `texts` names each text outside the narration that changed, before
 and after.
 
-A `reference` edit [record, recording], one an edition, binds the edition's reference recording
+A `reference` edit [record, recording], one per edition, binds the edition's reference recording
 from the record of its voice (`filmkit.narration.references.bind`), after the edition's other
 edits: the recording is written at its place and the record's digest, transcript, treatment and
 derivation into the cast. The report's `references` names, for each edition so bound, the record
 and the recording by path and SHA-256, the reference's digest before and after, each retake
-released with its seed, and each hearing and term reference that a new voice replaces.
+released with its seed under `released_retakes` (a segment's by its id, a thought's by its name,
+null where it states no seed), and each hearing and term reference that a new voice replaces.
 
 Run by `filmkit edit --edits FILE [--dry-run]` (`apply_edits`).
 An edits file: {"replace": {"en": [["13.5", "proves no", "does not prove"]]},
@@ -64,7 +65,7 @@ An edits file: {"replace": {"en": [["13.5", "proves no", "does not prove"]]},
     "anchor": {"zh": [["03.2", [4, 7], "order", "有先后"]]}, "unanchor": {"zh": [["03", "law"]]},
     "captions": {"en": [["03", ["…"], ["…", "…"]]]}, "text": {"en": [["02 title", "…", "…"]]},
     "reference": {"zh": [["../voices/zh/voice-reference.json", "../voices/zh/reference.wav"]]}}
-Paths are relative to the repository root.
+Paths are relative to the film's root.
 """
 
 from __future__ import annotations

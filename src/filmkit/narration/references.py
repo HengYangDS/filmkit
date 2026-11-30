@@ -27,8 +27,10 @@ the identity recording and the editions' references, and the identity recording 
 stands at its place; where the film holds it, the record passes the chain; a refusal is one line.
 The recording is written at the edition's place and the four keys into its cast, every other key
 kept. Where the digest, the transcript or the treatment changes, every retake of the cast is
-released, and the report names each with its seed and each hearing and term reference of the
-edition (`filmkit.narration.hearings.revoiced`); where all three stand, every retake is kept.
+released, and the report names each under `released_retakes`, a segment's by its id and a
+thought's by its name, with its seed or null where it states none, and each hearing and term
+reference of the edition (`filmkit.narration.hearings.revoiced`); where all three stand, every
+retake is kept.
 """
 
 from __future__ import annotations
@@ -176,14 +178,16 @@ def check(code: str) -> None:
         raise BindingError("\n".join(found))
 
 
-def _seeds(retakes: dict) -> dict[str, int]:
-    """Each retake of a cast with its seed: a segment's by its id, a thought's by its name."""
+def _released(retakes: dict) -> dict[str, int | None]:
+    """Each retake of a cast with its seed, None where it states none: a segment's by its id,
+    where it states anything beside its thoughts' retakes, its seed or its temperature, and a
+    thought's by its name (`filmkit.narration.retakes`)."""
     found = {}
     for segment, retake in retakes.items():
-        if "seed" in retake:
-            found[segment] = retake["seed"]
+        if set(retake) - {"groups"}:
+            found[segment] = retake.get("seed")
         for index, take in retake.get("groups", {}).items():
-            found[f"{segment}.{index}"] = take["seed"]
+            found[f"{segment}.{index}"] = take.get("seed")
     return found
 
 
@@ -256,7 +260,7 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
     if "reference_treatment" not in record:
         bound.pop("reference_treatment", None)
     revoiced = any(cast.get(key) != record.get(key) for key in REFERENCE_KEYS)
-    released = _seeds(cast.get("retakes", {})) if revoiced else {}
+    released = _released(cast.get("retakes", {})) if revoiced else {}
     if revoiced and "retakes" in bound:
         bound["retakes"] = {}
     stands = (repository.ROOT / place).is_file() and repository.sha(place) == sha256
@@ -264,7 +268,7 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
         "record": {"path": record_path, "sha256": record_sha256},
         "recording": {"path": recording_path, "sha256": sha256},
         "reference_sha256": {"before": cast.get("reference_sha256"), "after": sha256},
-        "retakes_released": released,
+        "released_retakes": released,
     }
     replaced = hearings.revoiced(FILM.narration.heard, FILM.narration.terms, code)
     entry |= replaced if revoiced else dict.fromkeys(replaced, [])
