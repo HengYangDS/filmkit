@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 
-import { measureMass } from "../../src/filmkit/picture/mass-audit.mjs";
+import { measureMass, readLit } from "../../src/filmkit/picture/mass-audit.mjs";
 import { SAMPLE, scratchFolder, stage } from "./sample-film.mjs";
 
 const TOOL = fileURLToPath(new URL("../../src/filmkit/picture/mass-audit.mjs", import.meta.url));
@@ -282,11 +282,11 @@ const FLOOR = { least: 0.007, seconds: 2 },
   THIN = "box(400, 400, 560, 460);",
   FULL = "box(200, 400, 600, 600);";
 
-/* The mass report of a stage of six seconds that draws THIN from `from` to `to` seconds and FULL otherwise, with the
- * floor and each thought's span in the stage's seconds, `rules`, in the file FILMKIT_LIT names, or with no file. */
-async function underFloor(from, to, rules) {
+/* The mass report of a stage of six seconds that draws `thin` from `from` to `to` seconds and FULL otherwise, with
+ * the floor and each thought's span in the stage's seconds, `rules`, in the file FILMKIT_LIT names, or with no file. */
+async function underFloor(from, to, rules, thin = THIN) {
   const folder = await stage("en", {
-    script: composition(`if (t >= ${from} && t < ${to}) ${THIN} else ${FULL}`),
+    script: composition(`if (t >= ${from} && t < ${to}) ${thin} else ${FULL}`),
     record: { duration: 6 },
   });
   const named = process.env.FILMKIT_LIT;
@@ -327,4 +327,20 @@ test("a thought pause ends a run: 1.5 s at one thought's end and 1 s at the next
 
 test("a stage whose film declares no lit floor reports no run of a thought's speech", async () => {
   assert.deepEqual((await underFloor(1, 3.75, null)).thin_during_speech, []);
+});
+
+test("the floor is its share of the band's 96,000 cells: 671 lit cells stand under 0.007 of them, 672 do not", async () => {
+  const runs = async (thin) =>
+    (await underFloor(1, 3.75, { ...FLOOR, thoughts: SPOKEN }, thin)).thin_during_speech;
+  // Boxes of 61 x 11 and 42 x 16 whole cells.
+  assert.deepEqual(await runs("box(400, 400, 644, 444);"), [
+    { thought: "28.5", start: 1, end: 3.75, cells: 671 },
+  ]);
+  assert.deepEqual(await runs("box(400, 400, 568, 464);"), []);
+});
+
+test("a lit file whose floor is out of bounds is refused, naming its values", async () => {
+  const file = join(await scratchFolder(), "lit.json");
+  await writeFile(file, JSON.stringify({ least: 0, seconds: 2, thoughts: SPOKEN }));
+  assert.throws(() => readLit(file), /declares a lit floor out of bounds: least 0, seconds 2$/);
 });

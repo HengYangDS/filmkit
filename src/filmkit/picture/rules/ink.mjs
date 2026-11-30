@@ -83,8 +83,8 @@ export function litAtFullSize(palette) {
  * frame at 480x270, above 60) and as the reviewers' grey thresholds at 60: a cell is the 4x4 pixels of a 1920x1080
  * frame, its grey the full-range BT.709 luma (0-255) of their mean colour, and it is lit above MASS_LIT_GRAY.
  * `massLit(pixels, width, [top, bottom])` reads a frame's RGBA pixels, `width` pixels a row, over the cell rows that
- * cover pixel rows `top` to `bottom`, and returns the lit cells' count and the sums of their centres, in the frame's
- * own pixels. */
+ * cover pixel rows `top` to `bottom`, and returns the lit cells' count, the count of the cells it read (`band`) and the
+ * sums of the lit cells' centres, in the frame's own pixels. */
 export const MASS_LIT_GRAY = 60;
 export function massLit(pixels, width, [top, bottom]) {
   // Each channel is summed over a cell's sixteen pixels; the luma of the sums, in ten-thousandths, is sixteen times
@@ -94,10 +94,12 @@ export function massLit(pixels, width, [top, bottom]) {
     red = new Uint32Array(columns),
     green = new Uint32Array(columns),
     blue = new Uint32Array(columns);
+  const first = Math.floor(top / 4),
+    last = Math.floor(bottom / 4);
   let cells = 0,
     x = 0,
     y = 0;
-  for (let row = Math.floor(top / 4); row <= Math.floor(bottom / 4); row++) {
+  for (let row = first; row <= last; row++) {
     red.fill(0);
     green.fill(0);
     blue.fill(0);
@@ -115,5 +117,5 @@ export function massLit(pixels, width, [top, bottom]) {
         y += row * 4 + 2;
       }
   }
-  return { cells, x, y };
+  return { cells, band: columns * (last - first + 1), x, y };
 }
