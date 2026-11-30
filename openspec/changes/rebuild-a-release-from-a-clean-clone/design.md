@@ -52,8 +52,8 @@ The engine at `b0e9eb9` (tag `v0.39.0`), read through Git on 30 November 2026 [S
 ### 3. The release's assets are read where they are kept
 
 - **Options:** (a) copy the assets into the clone's `build/artifacts/release`, as 2.0.1's rebuild did with `cp -cR` [S3]; (b) name their folder: `filmkit verify --release DIR`.
-- **Chosen because:** (b). `published` already holds every asset to the tag's record by size and SHA-256 before a layer is compared, so the folder may stand anywhere, and nothing is placed in the clone. With no folder, `--release` reads `build/artifacts/release`, so the December gate `film-reproduction` and task 9.5 run unchanged [S1]. A folder that does not stand is refused by its path.
-- **Decided by:** the engine's maintainer, 29 November 2026.
+- **Chosen because:** (b). `published` already holds every asset to the tag's record by size and SHA-256 before a layer is compared, so the folder may stand anywhere, and nothing is placed in the clone. With no folder, `--release` reads `build/artifacts/release`, so the December gate `film-reproduction` and task 9.5 run unchanged [S1]. A folder named relative is read below the film's root, as an edits file is, and a folder that does not stand is refused by its path before the records are read. Every layer names its asset by its name, the review's among them, which named its record by its path below the film's root, so the comparison is the same wherever the assets are kept; `delivery/verification.verify_review`, which held that path below the root, names a record outside it as `repository.relative` does.
+- **Decided by:** the engine's maintainer, 29 November 2026; the review's name, the relative folder and the refusal before the records, 30 November 2026, when task 2.1 found the review's record held below the film's root.
 
 ### 4. The whole report is written where it is asked for
 
@@ -95,6 +95,7 @@ The engine at `b0e9eb9` (tag `v0.39.0`), read through Git on 30 November 2026 [S
   | File                                  | Lines (room) | Added, estimated                                                 |
   | ------------------------------------- | ------------ | ---------------------------------------------------------------- |
   | `delivery/reproduction.py`            | 465 (35)     | the assets' folder and the report's write, about 15              |
+  | `delivery/verification.py`            | 435 (65)     | the review's record named outside the root, no line added        |
   | `delivery/clean_clone.py`             | new          | about 75                                                         |
   | `git.py`                              | new          | the runner and its environment, moved from `supply.py`, about 30 |
   | `supply.py`                           | 187 (313)    | the runner moved out, about 25 fewer                             |

@@ -180,8 +180,11 @@ def arguments() -> argparse.ArgumentParser:
     )
     verifying.add_argument(
         "--release",
-        action="store_true",
-        help="then compare the build with the published release under the reproduction standard",
+        nargs="?",
+        const=True,
+        metavar="DIR",
+        help="then compare the build with the release's assets in DIR, build/artifacts/release "
+        "where none is named, under the reproduction standard",
     )
     reviewing = verbs.add_parser("review", help="prepare, record or set aside a review round")
     reviewing.add_argument("command", choices=REVIEW_COMMANDS)
@@ -256,22 +259,27 @@ def checked(read_only: bool) -> int:
     return 0
 
 
-def verified(technical: bool, release: bool) -> int:
+def verified(technical: bool, release: str | bool | None) -> int:
     """`filmkit verify`: the records, and once they pass, with `technical` the verifier's
     technical checks of each edition's delivered films and with `release` the comparison with the
-    published release, each refusing in its own words; a refusal of the records stops before any
-    film is decoded, and nothing is written."""
+    published release, its assets in the folder `release` names, or the release folder where it
+    is `True`, each refusing in its own words; a folder that does not stand is refused before the
+    records are read, a refusal of the records stops before any film is decoded, and nothing is
+    written."""
     from filmkit.graph import verify
 
+    folder = None
+    if release is not None:
+        import filmkit.delivery.reproduction as reproduction
+
+        folder = reproduction.assets_folder(None if release is True else release)
     status = verify.run()
     if status == 0 and technical:
         import filmkit.delivery.verification as delivery_verification
 
         delivery_verification.verify_editions(technical_only=True)
-    if status == 0 and release:
-        import filmkit.delivery.reproduction as reproduction
-
-        reproduction.judge(reproduction.compared())
+    if status == 0 and folder is not None:
+        reproduction.judge(reproduction.compared(folder))
     return status
 
 

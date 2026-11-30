@@ -2,6 +2,7 @@
 layer by layer, across the encoders' versions and through `filmkit verify --release`."""
 
 import json
+import re
 import shutil
 
 import pytest
@@ -116,6 +117,65 @@ def test_filmkit_verify_release_compares_only_after_the_records_and_writes_nothi
     assert json.loads(lines[1]) == {"verdict": "pass", "release": "1.0.0"}
     assert decodes == ["sample-reel-zh-uhd.mp4"]
     assert listing(release.root) == before
+
+
+def kept_outside(release, tmp_path_factory):
+    """The release's assets moved to a folder outside the film's root: that folder."""
+    kept = tmp_path_factory.mktemp("kept") / "release"
+    shutil.move(release.folder, kept)
+    return kept
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_assets_kept_outside_the_film_are_compared_from_the_folder_named(
+    release, decodes, table_of, capsys, tmp_path_factory
+):
+    report = release.compare()
+    kept = kept_outside(release, tmp_path_factory)
+    before = listing(release.root)
+    table_of()
+    cli.main(["verify", "--release", str(kept)])
+    verdict = capsys.readouterr().out.splitlines()[1]
+    assert json.loads(verdict) == {"verdict": "pass", "release": "1.0.0"}
+    assert reproduction.compare(kept) == report
+    assert decodes == []
+    assert listing(release.root) == before
+
+
+def test_an_asset_that_differs_in_the_named_folder_is_refused_by_its_name(
+    release, decodes, table_of, tmp_path_factory
+):
+    kept = kept_outside(release, tmp_path_factory)
+    film = kept / "sample-reel-zh-uhd.mp4"
+    held = film.read_bytes()
+    film.write_bytes(held[:-1] + bytes([held[-1] ^ 1]))
+    table_of()
+    named = "The published asset differs from the release manifest: sample-reel-zh-uhd.mp4"
+    with pytest.raises(SystemExit, match=f"^{named}$"):
+        cli.main(["verify", "--release", str(kept)])
+    assert decodes == []
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_the_release_alone_reads_the_release_folder(release, released, tmp_path_factory):
+    status, lines = released()
+    assert (status, json.loads(lines[1])) == (0, {"verdict": "pass", "release": "1.0.0"})
+    kept_outside(release, tmp_path_factory)
+    said = f"No folder of the release's assets stands at {release.folder}"
+    with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
+        released()
+
+
+def test_a_folder_that_does_not_stand_is_refused_naming_it_before_the_records(
+    release, decodes, table_of, capsys
+):
+    missing = release.root.parent / "no-such-folder"
+    table_of()
+    said = f"No folder of the release's assets stands at {missing}"
+    with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
+        cli.main(["verify", "--release", str(missing)])
+    # The records were not read: their verdict's line was never printed.
+    assert (capsys.readouterr().out, decodes) == ("", [])
 
 
 @pytest.mark.usefixtures("unleveled")

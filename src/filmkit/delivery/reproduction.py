@@ -256,12 +256,13 @@ def changed_sources(release: Release) -> list[str]:
     ]
 
 
-def published(release: Release) -> dict[str, Path]:
-    """Each published asset, refused unless it holds the bytes the manifest records.
+def published(release: Release, folder: Path | None = None) -> dict[str, Path]:
+    """Each published asset in `folder`, `RELEASE` below the film's root where none is given,
+    refused unless it holds the bytes the manifest records.
 
     A comparison may then take an asset's recorded size and SHA-256 for its file's.
     """
-    folder, found = repository.ROOT / RELEASE, {}
+    folder, found = repository.ROOT / RELEASE if folder is None else folder, {}
     for asset in release.assets:
         path = folder / asset.name
         if (
@@ -292,14 +293,16 @@ def identical(name: str, rebuilt: Path, published: Path) -> dict:
 
 
 def review(edition: production.Edition, assets: dict[str, Path]) -> dict:
-    """The edition's published review, which must bind its published films and sources."""
+    """The edition's published review, which must bind its published films and sources, named
+    by its asset's name, as every layer is, wherever the assets are kept."""
     films = [assets[film.name] for film in edition.films if film.name in assets]
-    record = assets[release_name(edition, edition.production_review)]
+    name = release_name(edition, edition.production_review)
     try:
-        accepted = verification.verify_review(edition, films, record=record)
+        accepted = verification.verify_review(edition, films, record=assets[name])
     except verification.VerificationError as error:
         return {"verdict": "fail", "reason": str(error)}
-    return {"verdict": "pass", **accepted}
+    del accepted["path"]
+    return {"verdict": "pass", "asset": name, **accepted}
 
 
 def decoded_audio(path: Path) -> str:
@@ -633,14 +636,15 @@ def compare_editions(records: dict, assets: dict, listed: dict, running: str) ->
     return compared
 
 
-def compare() -> dict:
-    """The comparison of the rebuild with the published release, every layer reported."""
+def compare(folder: Path | None = None) -> dict:
+    """The comparison of the rebuild with the published release, its assets read from `folder`
+    (`published`), every layer reported."""
     release = load()
     changed = changed_sources(release)
     if changed:
         msg = f"The film-bound sources differ from the release manifest: {', '.join(changed)}"
         raise ReproductionError(msg)
-    assets = published(release)
+    assets = published(release, folder)
     listed = {asset.name: asset for asset in release.assets}
     running = running_ffmpeg()
     report = {
@@ -657,10 +661,20 @@ def compare() -> dict:
     return report
 
 
-def compared() -> dict:
+def assets_folder(named: str | None) -> Path:
+    """The folder of the release's assets that `filmkit verify --release` reads: `named`, below
+    the film's root where it is relative, or `RELEASE` where none is named; refused as the
+    command's one line, naming it, where no folder stands there."""
+    folder = repository.ROOT / (RELEASE if named is None else named)
+    if not folder.is_dir():
+        raise SystemExit(f"No folder of the release's assets stands at {folder}")
+    return folder
+
+
+def compared(folder: Path | None = None) -> dict:
     """The comparison, a refusal of the release or its sources as the command's one line."""
     try:
-        return compare()
+        return compare(folder)
     except ReproductionError as error:
         raise SystemExit(str(error)) from None
 

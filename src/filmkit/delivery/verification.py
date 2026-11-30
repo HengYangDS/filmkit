@@ -428,7 +428,7 @@ def verify_review(
         msg = "Review report differs from its record"
         raise VerificationError(msg)
     return {
-        "path": str(path.relative_to(repository.ROOT)),
+        "path": repository.relative(path),
         "reviewer": review["reviewer"],
         "overall": review["overall"],
         "minimum_dimension": min(scores.values()),
