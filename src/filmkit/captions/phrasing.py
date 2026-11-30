@@ -10,30 +10,46 @@ the first phrase that does not.
 An edit of a segment that authors its lines carries them with its words (`carried`), and an edits
 file's `captions` edit breaks a run of a segment's lines again (`rebroken`); the edit holds the
 result to these rules (`filmkit.narration.script_edits`).
+
+Each phrasing states how it reads a term's words, or that it keeps no term on one line, and the
+check refuses each caption term that no caption sentence of its edition's narration says by that
+reading, or whose phrasing keeps none (`require_said_terms`). A term's place is named once, here,
+for every question that reads the term (`place`).
 """
 
 from __future__ import annotations
 
 from itertools import pairwise
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import filmkit.captions.english_grammar as english_grammar
 import filmkit.captions.full_width_punctuation as full_width_punctuation
 import filmkit.languages as languages
 from filmkit.captions import CaptionError
-from filmkit.film import FILM
+from filmkit.film import DECLARATION, FILM
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from filmkit.narration.text_map import TextMap
 
-# Each phrasing a declaration may name: the function that phrases a text within a limit, in the
-# edition's language and with its terms, and the caption sentences no phrase may cross, where it
-# is bounded by them.
-PHRASINGS: dict[str, tuple[Callable, Callable | None]] = {
-    "full-width-punctuation": (full_width_punctuation.phrases, None),
-    "english-grammar": (english_grammar.phrases, english_grammar.sentences),
+
+class Phrasing(NamedTuple):
+    """A phrasing a declaration may name: the function that phrases a text within a limit, in the
+    edition's language and with its terms; the caption sentences no phrase may cross, where it is
+    bounded by them; and the terms of an edition that a text says, as it reads a term's words,
+    where it keeps terms on one line."""
+
+    phrases: Callable
+    sentences: Callable | None
+    said: Callable | None
+
+
+PHRASINGS: dict[str, Phrasing] = {
+    "full-width-punctuation": Phrasing(full_width_punctuation.phrases, None, None),
+    "english-grammar": Phrasing(
+        english_grammar.phrases, english_grammar.sentences, english_grammar.said
+    ),
 }
 
 
@@ -60,13 +76,61 @@ def caption_terms(code: str) -> tuple[str, ...]:
     return edition.caption_terms if edition else ()
 
 
+def place(code: str, term: str) -> str:
+    """The place of an edition's caption term, as each question that reads the term names it."""
+    return f"{code} caption term {term!r}"
+
+
+def _phrasing(code: str) -> Phrasing:
+    """The phrasing that the language of `code` declares, refused where the engine holds none of
+    that name."""
+    phrasing = languages.language(code).captions.phrasing
+    if phrasing not in PHRASINGS:
+        msg = f"The engine holds no caption phrasing {phrasing}, which {code} declares"
+        raise CaptionError(msg)
+    return PHRASINGS[phrasing]
+
+
+def require_said_terms(scripts: dict[str, dict]) -> None:
+    """Refuse, at once and in the order of `scripts`, each edition's caption term that no caption
+    sentence of its narration says, as its phrasing reads a term's words, whether or not a segment
+    authors its lines; and each caption term of an edition whose phrasing keeps none on one line.
+    Each is named once, by its place, with its one remedy in the declaration.
+
+    Raises:
+        CaptionError: a line for each such term.
+    """
+    found = []
+    for code, script in scripts.items():
+        terms = tuple(dict.fromkeys(caption_terms(code)))
+        if not terms:
+            continue
+        language, said = languages.language(code), _phrasing(code).said
+        where = f"editions.{code}.caption_terms"
+        if said is None:
+            found += [
+                f"{place(code, term)}: the phrasing {language.captions.phrasing}, which {code} "
+                f"declares, keeps no term on one line; remove it from {where} in {DECLARATION}"
+                for term in terms
+            ]
+            continue
+        limit, name = language.captions.limit, language.english_name
+        texts = [segment.get("text") for segment in script["segments"]]
+        held = set().union(*(said(t, limit, code, terms) for t in texts if isinstance(t, str)))
+        found += [
+            f"{place(code, term)}: no sentence of the {name} narration says its words; remove the "
+            f"term, or correct it to the words the narration says, in {where} of {DECLARATION}"
+            for term in terms
+            if term not in held
+        ]
+    if found:
+        raise CaptionError("\n".join(found))
+
+
 def segment_caption_phrases(segment: dict, code: str) -> list[str]:
     """Keep authored cue boundaries and preserve the complete spoken copy of an edition."""
     captions = languages.language(code).captions
-    if captions.phrasing not in PHRASINGS:
-        msg = f"The engine holds no caption phrasing {captions.phrasing}, which {code} declares"
-        raise CaptionError(msg)
-    phrase, sentences = PHRASINGS[captions.phrasing]
+    phrase, sentences, _ = _phrasing(code)
     limit = captions.limit
     text = segment["text"]
     phrases = segment.get("caption_phrases") or phrase(text, limit, code, caption_terms(code))

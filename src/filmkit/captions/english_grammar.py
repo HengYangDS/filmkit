@@ -4,7 +4,8 @@
 Each sentence, and each long independent clause, is kept together, as is a short quotation of
 several sentences, and its lines take the cheapest breaks: after a phrase mark or before a
 clause, phrase or predicate, never after a word that binds to what follows, at a comfortable
-line length, and never inside a declared term where the term fits on a line.
+line length, and never inside a declared term where the term fits on a line. A caption sentence
+says a term where its words, read as the lines read them, hold the term's in a row (`said`).
 """
 
 from __future__ import annotations
@@ -400,6 +401,38 @@ def caption_term_words(terms: tuple[str, ...]) -> tuple[tuple[str, ...], ...]:
     return tuple(tuple(_word(word) for word in term.split()) for term in terms)
 
 
+def _tokens(sentence: str) -> tuple[list[str], list[str]]:
+    """A caption sentence's tokens, each a run of characters and the white space after it, and
+    each token's word as `_word` reads it: one reading of a caption's words, for its lines and
+    for the terms it says."""
+    tokens = re.findall(r"\S+\s*", sentence)
+    if "".join(tokens) != sentence:
+        msg = "English caption tokens must preserve exact spacing"
+        raise CaptionError(msg)
+    return tokens, [_word(token) for token in tokens]
+
+
+def said(text: str, limit: int, code: str, terms: tuple[str, ...]) -> set[str]:
+    """The terms of `terms` that a caption sentence of `text` says, at the caption limit `limit` of
+    the language of `code`: the term's words in a row, each read as a caption's
+    (`caption_term_words`). A term with no non-empty word keeps nothing whole and is said by none.
+    """
+    bound = {
+        term: words
+        for term, words in zip(terms, caption_term_words(terms), strict=True)
+        if any(words)
+    }
+    found = set()
+    for sentence in sentences(text, limit, code):
+        words = _tokens(sentence)[1]
+        found |= {
+            term
+            for term, held in bound.items()
+            if any(tuple(words[at : at + len(held)]) == held for at in range(len(words)))
+        }
+    return found
+
+
 def _break_strength(words: list[str], last: int, tail_end: str) -> int:
     """How strongly the text breaks before word last; a lower strength is a better line end.
 
@@ -528,11 +561,7 @@ def phrases(text: str, limit: int, code: str, terms: tuple[str, ...] = ()) -> li
     the ones the edition declares as it writes them, stays on one line where it fits."""
     bound, lines = caption_term_words(terms), []
     for sentence in sentences(text, limit, code):
-        tokens = re.findall(r"\S+\s*", sentence)
-        if "".join(tokens) != sentence:
-            msg = "English caption tokens must preserve exact spacing"
-            raise CaptionError(msg)
-        words = [_word(token) for token in tokens]
+        tokens, words = _tokens(sentence)
         costs = {last: _break_cost(tokens, words, last) for last in range(1, len(tokens) + 1)}
         splits = {last for last in range(1, len(tokens)) if _splits_term(words, last, bound)}
         lines.extend(_cheapest_lines(tokens, costs, splits, limit))
