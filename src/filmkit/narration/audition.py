@@ -59,7 +59,7 @@ from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import read_spoken
 from filmkit.narration.receipts import bound_records
 from filmkit.narration.recognition import heard_phrase
-from filmkit.narration.run_on import following_spoken_text
+from filmkit.narration.run_on import following_spoken_text, receipt_thoughts
 from filmkit.narration.transcription import load_asr
 from filmkit.production import CODES, Edition
 
@@ -130,8 +130,11 @@ def audition(
     script, cast = read_spoken(edition.script), repository.read(edition.cast)
     records = bound_records(receipt_file or evidence_paths(code)["receipt"], edition.language)
     chosen = judgment.checked(script, cast, records, targets, edition.places.reference)
+    thoughts = receipt_thoughts(records)
     run_ons = {
-        (record["id"], child["index"]): following_spoken_text(records, record["id"], child["index"])
+        (record["id"], child["index"]): following_spoken_text(
+            thoughts, record["id"], child["index"]
+        )
         for record, child, (_, run_on) in chosen
         if run_on
     }

@@ -4,6 +4,9 @@ import numpy as np
 import pytest
 
 import filmkit.narration.run_on as narration_run_on
+import filmkit.repository as repository
+from filmkit.narration.pronunciation import native_utterance_plan, pronunciation
+from filmkit.production import Edition
 
 RATE = 24000
 
@@ -78,12 +81,13 @@ RECORDS = [
 
 @pytest.mark.parametrize(("segment", "index", "following"), [("24", 1, "乙。"), ("24", 2, "丙。")])
 def test_a_run_on_reads_on_into_the_thought_that_follows_in_the_film(segment, index, following):
-    assert narration_run_on.following_spoken_text(RECORDS, segment, index) == following
+    thoughts = narration_run_on.receipt_thoughts(RECORDS)
+    assert narration_run_on.following_spoken_text(thoughts, segment, index) == following
 
 
 def test_the_last_thought_has_nothing_to_read_on_into():
     with pytest.raises(ValueError, match=r"25\.1: no thought follows"):
-        narration_run_on.following_spoken_text(RECORDS, "25", 1)
+        narration_run_on.following_spoken_text(narration_run_on.receipt_thoughts(RECORDS), "25", 1)
 
 
 ENGLISH = [
@@ -105,7 +109,8 @@ ENGLISH = [
 )
 def test_an_english_run_on_keeps_the_word_space_between_its_thoughts(segment, index, following):
     # A thought that ends its segment has no trailing space, so its run-on begins with one.
-    assert narration_run_on.following_spoken_text(ENGLISH, segment, index) == following
+    thoughts = narration_run_on.receipt_thoughts(ENGLISH)
+    assert narration_run_on.following_spoken_text(thoughts, segment, index) == following
 
 
 def reads_on(last: str, first: str) -> str:
@@ -114,7 +119,9 @@ def reads_on(last: str, first: str) -> str:
         {"id": "31", "utterance_groups": {"records": [{"index": 1, "spoken_text": last}]}},
         {"id": "32", "utterance_groups": {"records": [{"index": 1, "spoken_text": first}]}},
     ]
-    return narration_run_on.following_spoken_text(records, "31", 1)
+    return narration_run_on.following_spoken_text(
+        narration_run_on.receipt_thoughts(records), "31", 1
+    )
 
 
 @pytest.mark.parametrize(
@@ -135,6 +142,37 @@ def test_a_run_on_reads_on_after_a_space_where_no_wide_character_stands_at_the_j
     # The join is read at the thought's last character before its closing quotes and brackets.
     assert reads_on(last, "Then decide.") == (" " if space else "") + "Then decide."
     assert reads_on(last, "再决定。") == "再决定。"
+
+
+# The first join of each sample edition across a segment's end: the English one takes a space.
+FIRST_JOINS = {"zh": "构建时，先照着脚本录下旁白。", "en": " The build first narrates the script. "}
+
+
+@pytest.mark.parametrize("code", ["zh", "en"])
+def test_one_rule_reads_what_follows_a_thought_from_a_receipt_and_from_a_script(code):
+    # The receipt holds each thought of the sample's script with the spoken text that the
+    # narration's plan derives through the edition's pronunciation.
+    script = repository.read(Edition(code).script)
+    contract, _ = pronunciation(code)
+    records = [
+        {
+            "id": segment["id"],
+            "utterance_groups": {
+                "records": [
+                    {"index": index, "spoken_text": plan["spoken_text"]}
+                    for index, plan in enumerate(native_utterance_plan(segment, contract), 1)
+                ]
+            },
+        }
+        for segment in script["segments"]
+    ]
+    derived = narration_run_on.script_thoughts(script, contract)
+    read = narration_run_on.receipt_thoughts(records)
+    assert len(derived) == sum(len(segment["utterance_groups"]) for segment in script["segments"])
+    for segment, index, _ in derived[:-1]:
+        following = narration_run_on.following_spoken_text(derived, segment, index)
+        assert narration_run_on.following_spoken_text(read, segment, index) == following
+    assert narration_run_on.following_spoken_text(derived, "01", 2) == FIRST_JOINS[code]
 
 
 @pytest.mark.parametrize(

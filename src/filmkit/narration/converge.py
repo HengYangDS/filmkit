@@ -85,7 +85,7 @@ import filmkit.repository as repository
 from filmkit.narration.candidates import FIRST, STRIDE, bind
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import read_spoken
-from filmkit.narration.run_on import following_spoken_text
+from filmkit.narration.run_on import following_spoken_text, receipt_thoughts
 from filmkit.production import Edition
 
 WORK = "build/runtime/work/convergence"
@@ -279,8 +279,9 @@ def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
         entry = entry_of(found, row)
         following = None
         if run_on:
+            thoughts = receipt_thoughts(records)
             try:
-                following = following_spoken_text(records, record["id"], child["index"])
+                following = following_spoken_text(thoughts, record["id"], child["index"])
             except ValueError as error:
                 entry["no_run_on"] = str(error)
                 continue

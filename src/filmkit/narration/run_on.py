@@ -13,6 +13,7 @@ from __future__ import annotations
 import numpy as np
 
 from filmkit.languages import characters, compiled
+from filmkit.narration.pronunciation import pronunciation_text
 from filmkit.narration.spoken_units import aligned_lookup, units
 from filmkit.narration.take_edges import ending
 from filmkit.soundtrack.quiet import FRAME_SECONDS, HEARD_QUIET_DBFS
@@ -28,8 +29,31 @@ SENTENCE_CLOSERS = characters("sentence-closers")
 WIDE = compiled("wide")
 
 
-def following_spoken_text(records: list[dict], segment: str, index: int) -> str:
-    """The spoken text of the thought that follows one thought in a receipt's recordings.
+def receipt_thoughts(records: list[dict]) -> list[tuple[str, int, str]]:
+    """An edition's thoughts in narration order as a receipt's recordings hold them: each its
+    segment, its index and its spoken text."""
+    return [
+        (record["id"], child["index"], child["spoken_text"])
+        for record in records
+        for child in record["utterance_groups"]["records"]
+    ]
+
+
+def script_thoughts(script: dict, contract: dict) -> list[tuple[str, int, str]]:
+    """An edition's thoughts in narration order as its script holds them: each its segment, its
+    index and the spoken text that the edition's pronunciation derives from its text, as the
+    narration derives it (`pronunciation.native_utterance_plan`)."""
+    return [
+        (segment["id"], index, pronunciation_text({"text": text}, contract))
+        for segment in script["segments"]
+        for index, text in enumerate(segment.get("utterance_groups", []), 1)
+    ]
+
+
+def following_spoken_text(thoughts: list[tuple[str, int, str]], segment: str, index: int) -> str:
+    """The spoken text of the thought that follows one thought among an edition's thoughts in
+    narration order, read from a receipt (`receipt_thoughts`) or derived from a script
+    (`script_thoughts`).
 
     A run-on reads into the next words after a space where no wide character stands at the join:
     where the thought's last character before its closing quotes and brackets is neither a space
@@ -40,11 +64,6 @@ def following_spoken_text(records: list[dict], segment: str, index: int) -> str:
     Raises:
         ValueError: No thought follows it.
     """
-    thoughts = [
-        (record["id"], child["index"], child["spoken_text"])
-        for record in records
-        for child in record["utterance_groups"]["records"]
-    ]
     place = next(k for k, (sid, at, _) in enumerate(thoughts) if (sid, at) == (segment, index))
     if place + 1 == len(thoughts):
         msg = f"{segment}.{index}: no thought follows it to read on into"
