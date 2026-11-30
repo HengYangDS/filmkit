@@ -1,6 +1,7 @@
 """The declaration's `[picture]` table: the wrapping, motion and detail exceptions, the spacing
 floors and the pairs kept closer, the capture, the drafts, the editions whose uncaptioned picture
-is rendered natively and the lead of a name over its words, each with its refusals."""
+is rendered natively, the lead of a name over its words, and the lit floor and the thoughts kept
+under it, each with its refusals."""
 
 import re
 
@@ -274,4 +275,51 @@ def test_a_lead_out_of_bounds_is_refused_naming_its_field(declared, lead):
     # A lead is over 0 and at most the 8 s within which a match names its label at all.
     rewrite(declared, "[review]\n", f"[picture.sync]\nlead = {lead}\n\n[review]\n")
     with pytest.raises(FilmError, match=re.escape("picture.sync.lead")):
+        film.load(declared)
+
+
+# A lit floor and one thought of one edition kept under it.
+LIT = """[picture.lit]
+least = 0.007
+seconds = 2
+
+[[picture.lit.exceptions]]
+edition = "zh"
+thought = "28.5"
+reason = "the clause stands over its one word"
+
+"""
+# A second exception of the same thought.
+AGAIN = '[[picture.lit.exceptions]]\nedition = "zh"\nthought = "28.5"\nreason = "again"\n\n'
+
+
+def test_a_film_declares_a_lit_floor_and_the_thoughts_it_keeps(declared):
+    # The sample declares none, so the mass audit reads no floor.
+    assert film.FILM.picture.lit is None
+    rewrite(declared, "[review]\n", LIT + "[review]\n")
+    lit = film.load(declared).picture.lit
+    reason = "the clause stands over its one word"
+    kept = film_picture.LitException(edition="zh", thought="28.5", reason=reason)
+    assert (lit.least, lit.seconds, lit.exceptions) == (0.007, 2, (kept,))
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "refusal"),
+    [
+        ("least = 0.007", "least = 0", "picture.lit.least"),
+        ("least = 0.007", "least = 1", "picture.lit.least"),
+        ("seconds = 2", "seconds = 0", "picture.lit.seconds"),
+        ("seconds = 2\n", "", "picture.lit.seconds"),
+        ('thought = "28.5"', 'thought = "28"', "picture.lit.exceptions.0.thought"),
+        ("[review]\n", AGAIN + "[review]\n", "two exceptions name the same thought of one edition"),
+        ('edition = "zh"', 'edition = "fr"', "picture.lit.exceptions names the edition fr"),
+    ],
+)
+def test_a_lit_declaration_refuses_naming_its_fault(declared, old, new, refusal):
+    # A share of none or of the whole band, a floor held 0 s or for no stated time, a thought
+    # named without its number, two exceptions of one thought and an exception of an edition the
+    # film does not declare.
+    rewrite(declared, "[review]\n", LIT + "[review]\n")
+    rewrite(declared, old, new)
+    with pytest.raises(FilmError, match=re.escape(refusal)):
         film.load(declared)
