@@ -344,3 +344,104 @@ def test_a_receipt_holds_each_reference_take_and_a_take_says_its_terms():
         (2, True, True),
     ]
     assert said["terms_pass"] is False
+
+
+def said_by(reference: tuple, *others: tuple) -> tuple[flow.Narrated, NarrationTerm]:
+    """One thought, 03.1, that says ETHER first with the `reference` vowel, F1 and F2 in Hz, its
+    reference, then with each of `others`; the vowel measure has its own tests, so each
+    occurrence's vowel is stood in for by where it is said (`vowel_at`)."""
+    count = 1 + len(others)
+    words = [{"text": "ETHER", "start": 0.5 * n, "end": 0.5 * n + 0.4} for n in range(count)]
+    text = "ETHER " * (count - 1) + "ETHER."
+    narrated = flow.Narrated("03", text, [text], words, None)
+    reference = {"en": {"thought": "03.1", "index": 0}}
+    return narrated, NarrationTerm(term="ETHER", spoken="Eether", ipa="ˈiːθər", reference=reference)
+
+
+def vowel_at(monkeypatch, *vowels: tuple | None) -> None:
+    """Each occurrence's first vowel, by its place in `said_by`'s thought; None shows no two."""
+
+    def measured(_recording, start, _end, _after=None):
+        found = vowels[round(start / 0.5)]
+        return None if found is None else terms.Vowel(*found, 6)
+
+    monkeypatch.setattr(terms, "first_vowel", measured)
+
+
+# 22 other occurrences whose median first vowel is F1 264 Hz and F2 2718 Hz, or 2717.5 Hz.
+OTHERS = ((260, 2700),) * 11 + ((268, 2736),) * 11
+CLOSER = ((260, 2700),) * 11 + ((268, 2735),) * 11
+
+
+def test_a_reference_said_more_openly_than_the_others_is_refused_with_its_ratios(monkeypatch):
+    vowel_at(monkeypatch, (420, 2200), *OTHERS)
+    narrated, term = said_by((420, 2200), *OTHERS)
+    record = terms.term_record("en", term, [narrated])
+    refusal = (
+        "en 03.1 ETHER #0 at 0.00 s, the reference: its first vowel measures F1 420 Hz and F2 "
+        "2200 Hz, 1.59 and 0.81 times the median F1 264 Hz and F2 2718 Hz of the edition's 22 "
+        "other occurrences; a reference may reach 1.5 times their F1 and 0.85 times their F2"
+    )
+    assert record["failures"] == [refusal]
+    assert terms.refusals("en", (term,), [narrated]) == [refusal]
+    assert [row["passes"] for row in record["occurrences"]] == [False] + [True] * 22
+
+
+def test_a_reference_like_the_others_passes_and_states_its_ratios(monkeypatch):
+    vowel_at(monkeypatch, (252, 2656), *CLOSER)
+    narrated, term = said_by((252, 2656), *CLOSER)
+    record = terms.term_record("en", term, [narrated])
+    assert record["failures"] == []
+    assert record["median"] == {
+        "f1_hz": 264.0,
+        "f2_hz": 2717.5,
+        "occurrences": 22,
+        "f1_ratio": 0.955,
+        "f2_ratio": 0.977,
+    }
+
+
+def test_a_term_said_once_asks_nothing_more_of_its_reference(monkeypatch):
+    vowel_at(monkeypatch, (420, 2200))
+    narrated, term = said_by((420, 2200))
+    record = terms.term_record("en", term, [narrated])
+    assert (record["failures"], "median" in record) == ([], False)
+    assert record["occurrences"][0]["passes"] is True
+
+
+def test_other_occurrences_that_show_no_two_formants_ask_nothing_more_of_the_reference(
+    monkeypatch,
+):
+    vowel_at(monkeypatch, (420, 2200), None, None, None)
+    narrated, term = said_by((420, 2200), None, None, None)
+    record = terms.term_record("en", term, [narrated])
+    assert "median" not in record
+    assert [row["passes"] for row in record["occurrences"]] == [True, False, False, False]
+    assert [failure.split(":")[1] for failure in record["failures"]] == [
+        " its first vowel shows no two formants to compare with the reference 03.1 #0, F1 420 Hz "
+        "and F2 2200 Hz"
+    ] * 3
+
+
+def test_a_takes_own_reference_is_held_to_the_median_of_the_receipts_other_occurrences():
+    narrated, term = said_by((250, 2750))
+    forms, reference = terms.spoken_forms(term), term.reference["en"]
+    standard = terms.Standard(term, forms, reference, terms.Vowel(250.0, 2750.0, 6))
+    other = {"term": "ETHER", "index": 0, "at": 0.1, "f1_hz": 250, "f2_hz": 2750, "frames": 6}
+    own = {"term": "ETHER", "index": 0, "at": 0.1, "reference": True}
+    own |= {"f1_hz": 400, "f2_hz": 2750, "frames": 6, "passes": True}
+    takes = [{"term_occurrences": [{**other, "passes": True}]}, {"term_occurrences": [own]}]
+    (held,) = terms.with_medians([standard], takes)
+    assert held.median == terms.Median(terms.Vowel(250.0, 2750.0, 6), 1)
+    # 400 Hz is 1.6 times the median F1 of the receipt's one other occurrence.
+    found = terms.held_to_median(takes[1], [held])
+    assert found["terms_pass"] is False
+    assert found["term_occurrences"][0]["median"] == {
+        "f1_hz": 250.0,
+        "f2_hz": 2750.0,
+        "occurrences": 1,
+        "f1_ratio": 1.6,
+        "f2_ratio": 1.0,
+    }
+    # A take of another thought holds no reference, and is as it was.
+    assert terms.held_to_median(takes[0], [held]) == {**takes[0], "terms_pass": True}

@@ -575,3 +575,32 @@ def test_a_convergence_with_a_reference_to_be_heard_settles_and_names_it(count, 
     (entry,) = record["term_references"]
     assert (entry["thought"], entry["heard"]) == ("26.2", "to be heard")
     assert entry["wav_sha256"] == thought_of(2)["wav_sha256"]
+
+
+def test_a_candidate_whose_reference_is_said_unlike_the_others_is_refused(
+    studio, voiced, monkeypatch
+):
+    import filmkit.film as film
+    import filmkit.narration.judgment as narration_judgment
+    import filmkit.narration.terms as narration_terms
+
+    reference = {"en": {"thought": "26.2", "index": 0}}
+    term = film.NarrationTerm(term="thought", spoken="thought", ipa="θɔːt", reference=reference)
+    update = {"narration": film.Narration(terms=(term,))}
+    monkeypatch.setattr(
+        narration_judgment, "FILM", narration_judgment.FILM.model_copy(update=update)
+    )
+    # The receipt's takes say `thought` alike; the first candidate of 26.2, the only take of
+    # 2.2 s, says its reference 1.6 times as openly as the median of the receipt's others.
+    close, opened = narration_terms.Vowel(250.0, 2750.0, 6), narration_terms.Vowel(400.0, 2750.0, 6)
+    long = len(voiced(seconds=2.2))
+    monkeypatch.setattr(
+        narration_terms, "first_vowel", lambda rec, *_: opened if len(rec.mono) == long else close
+    )
+    studio.begin([voiced(), voiced(natural=False)])
+    studio.sound = lambda seed, _text: voiced(seconds=2.2 if seed == seed_of(11) else 2.0)
+    converge("--rounds", "1", "--takes", "2")
+    (entry,) = record_of()["thoughts"]
+    tried = [(take["seed"], take["failed"]) for take in entry["candidates"]]
+    assert tried == [(seed_of(11), ["terms"]), (seed_of(12), [])]
+    assert entry["chosen"] == [{"round": 1, "seed": seed_of(12), "kind": "plain"}]

@@ -202,6 +202,7 @@ class Session:
             bench, held = judgment.studio(self.code, records, models=self.models)
             self.models = (bench.asr, bench.aligner)
             rows = judge.judged(self.code, records, bench, held)["thoughts"]
+            bench = judgment.with_medians(bench, rows)
         refused = sum(1 for row in rows if row["failed"])
         report(
             self.code, step="judge", refused=refused, seconds=round(time.monotonic() - started, 1)

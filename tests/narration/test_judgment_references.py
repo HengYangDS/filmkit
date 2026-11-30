@@ -121,3 +121,28 @@ def test_a_hearing_of_a_reference_passes_and_refuses_no_line(terms):
     heard = narration_judgment.judge(take, "26", 2, held)
     assert (heard["lines"], heard["failed"]) == (plain["lines"], plain["failed"])
     assert heard["lines"]["terms"] == {"passes": terms}
+
+
+def test_a_reference_the_gates_refuse_against_the_median_refuses_its_thought(
+    narrated, voiced, monkeypatch
+):
+    import converging
+
+    record = narrated([voiced(), voiced()])
+    declare(monkeypatch)
+    converging.write_checks("en", [record], converging.placed)
+    # Each take alone says the term alike; on the segment, as the selection aligns it, the
+    # reference in its second thought is said 1.6 times as openly as the first thought's.
+    opened = narration_terms.Vowel(400.0, 2750.0, 6)
+
+    def vowel(recording, start, *_):
+        return opened if len(recording.mono) > 3 * 24000 and start > 2.0 else CLOSE
+
+    monkeypatch.setattr(narration_terms, "first_vowel", vowel)
+    with pytest.raises(SystemExit) as refused:
+        narration_judge.main(["--language", "en"])
+    assert str(refused.value).splitlines() == [
+        "en: 1 of 2 thoughts are refused",
+        "  26.2: gate-terms: it says a declared term beyond its bounds as the selection measures "
+        "its segment",
+    ]

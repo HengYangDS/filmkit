@@ -17,7 +17,8 @@ declares a floor for the edition, and its verdict on each line:
   opening  a thought that opens its recording (`take_edges.opens_recording`) begins in quiet,
            as the assembly begins its clip;
   pause    it holds no unmarked pause above its limit that the film does not keep;
-  terms    every declared term it says is said within its reference's bounds;
+  terms    every declared term it says is said within its reference's bounds, and its own
+           reference within those of the median of the edition's other occurrences;
   units    its transcript holds its text: no unit differs by reading (`UNIT_LIMIT`). The
            record names each unit of the transcript that stood for a declared term in other
            letters (`terms_in_other_letters`, `recognition.stands_for`);
@@ -552,12 +553,28 @@ def waiting(code: str, ear: dict[str, dict], thoughts: int) -> list[str]:
     ]
 
 
+def with_medians(bench: Bench, takes: list[dict]) -> Bench:
+    """The bench whose term standards hold the median of each term's other occurrences on the
+    receipt's measured takes (`terms.with_medians`), which every candidate after them is judged
+    with."""
+    return dataclasses.replace(bench, standards=terms.with_medians(bench.standards, takes))
+
+
 def judge_thoughts(records: list[dict], bench: Bench, held: Held) -> list[dict]:
-    """Every thought take of a receipt, measured and judged, in narration order."""
+    """Every thought take of a receipt, measured and judged, in narration order: each take's own
+    term reference is held to the median of the edition's other occurrences on these takes
+    (`with_medians`, `terms.held_to_median`)."""
+    taken = [
+        (record, child, f"{record['id']}.{child['index']}") for record, child in thoughts(records)
+    ]
+    takes = [
+        measured(repository.ROOT / child["path"], name, child["spoken_text"], bench)
+        for _, child, name in taken
+    ]
+    standards = terms.with_medians(bench.standards, takes)
     rows = []
-    for record, child in thoughts(records):
-        name = f"{record['id']}.{child['index']}"
-        take = measured(repository.ROOT / child["path"], name, child["spoken_text"], bench)
+    for (record, child, name), take in zip(taken, takes, strict=True):
+        take = {**take, **terms.held_to_median(take, standards)}
         rows.append(
             {
                 "thought": name,

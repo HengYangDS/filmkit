@@ -44,7 +44,7 @@ occurrences are said like the reference.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -259,6 +259,34 @@ class Vowel:
         return measured | {"f1_ratio": round(first, 3), "f2_ratio": round(second, 3)}
 
 
+@dataclass(frozen=True)
+class Median:
+    """The median first vowel of an edition's occurrences of a term other than its reference that
+    show two formants, each formant's apart, and how many occurrences it is of."""
+
+    vowel: Vowel
+    count: int
+
+    @classmethod
+    def of(cls, vowels: list[Vowel]) -> Median | None:
+        """The median of `vowels`, None where there is none."""
+        if not vowels:
+            return None
+        first = float(np.median([vowel.f1_hz for vowel in vowels]))
+        second = float(np.median([vowel.f2_hz for vowel in vowels]))
+        return cls(Vowel(first, second, sum(vowel.frames for vowel in vowels)), len(vowels))
+
+    def held(self, reference: Vowel) -> dict:
+        """The median as a record states it, with a reference's ratios to it, and whether the
+        reference passes: no more open than the occurrences it is the median of, by the bounds
+        that hold every occurrence to the reference (`Vowel.like`)."""
+        first, second = reference.ratios(self.vowel)
+        median = {"f1_hz": round(self.vowel.f1_hz, 1), "f2_hz": round(self.vowel.f2_hz, 1)}
+        median |= {"occurrences": self.count, "f1_ratio": round(first, 3)}
+        median["f2_ratio"] = round(second, 3)
+        return {"median": median, "passes": reference.like(self.vowel)}
+
+
 def lpc(frame: np.ndarray, order: int) -> np.ndarray | None:
     """The LPC polynomial of a frame by the autocorrelation method, or None where it is unstable."""
     size = len(frame)
@@ -409,11 +437,25 @@ def outside(code: str, term: str, heard: Occurrence, vowel: Vowel | None, kept: 
     )
 
 
+def unlike_others(code: str, term: str, heard: Occurrence, vowel: Vowel, median: Median) -> str:
+    """The refusal of a reference said more openly than its edition's other occurrences."""
+    first, second = vowel.ratios(median.vowel)
+    return (
+        f"{code} {heard.thought} {term} #{heard.index} at {heard.start:.2f} s, the reference: its "
+        f"first vowel measures F1 {vowel.f1_hz:.0f} Hz and F2 {vowel.f2_hz:.0f} Hz, {first:.2f} "
+        f"and {second:.2f} times the median F1 {median.vowel.f1_hz:.0f} Hz and F2 "
+        f"{median.vowel.f2_hz:.0f} Hz of the edition's {median.count} other occurrences; a "
+        f"reference may reach {F1_RATIO} times their F1 and {F2_RATIO} times their F2"
+    )
+
+
 def term_record(code: str, term: NarrationTerm, narrated: list[Narrated]) -> dict:
     """A term's reference and occurrences on an edition's narration, and every failure.
 
     Each occurrence records its first vowel, its ratios to the reference's and whether it is
-    said like the reference.
+    said like the reference. The reference is held to the median first vowel of the edition's
+    other occurrences that show two formants (`Median`), which the record states as `median`
+    with the reference's ratios to it; where no other occurrence shows two, it states none.
     """
     forms = spoken_forms(term)
     found = [occurrence for item in narrated for occurrence in occurrences(item, forms)]
@@ -439,10 +481,17 @@ def term_record(code: str, term: NarrationTerm, narrated: list[Narrated]) -> dic
         "at": round(heard.start, 2),
         **standard.record(),
     }
+    vowels = [(occurrence, occurrence.vowel()) for occurrence in found]
+    median = Median.of([vowel for o, vowel in vowels if o is not heard and vowel is not None])
+    held = median.held(standard) if median else {"passes": True}
+    if median:
+        record["median"] = held["median"]
     failures = []
-    for occurrence in found:
-        vowel = occurrence.vowel()
+    for occurrence, vowel in vowels:
         passes = vowel is not None and vowel.like(standard)
+        if occurrence is heard and not held["passes"]:
+            passes = False
+            failures.append(unlike_others(code, term.term, heard, standard, median))
         record["occurrences"].append(
             {
                 "thought": occurrence.thought,
@@ -452,19 +501,22 @@ def term_record(code: str, term: NarrationTerm, narrated: list[Narrated]) -> dic
                 "passes": passes,
             }
         )
-        if not passes:
+        if not passes and occurrence is not heard:
             failures.append(outside(code, term.term, occurrence, vowel, (reference, standard)))
     return record | {"failures": failures}
 
 
 @dataclass(frozen=True)
 class Standard:
-    """A declared term's spoken forms, its reference occurrence and that occurrence's vowel."""
+    """A declared term's spoken forms, its reference occurrence and that occurrence's vowel, and,
+    once the receipt's takes are measured, the median of its other occurrences there
+    (`with_medians`)."""
 
     term: NarrationTerm
     forms: frozenset[str]
     reference: TermReference
     vowel: Vowel
+    median: Median | None = None
 
 
 def receipt_references(
@@ -509,25 +561,67 @@ def take_terms(
 
     A take of the thought that holds a term's reference occurrence says the reference itself:
     once the take is bound, that occurrence is the standard the gate compares the others with.
-    It is not compared with the take it would replace and passes where it shows two formants,
-    as the gate asks of a reference.
+    It is not compared with the take it would replace, and is held as the gate holds a
+    reference (`reference_row`).
     """
     found = []
     for standard in standards:
         for index, (word, after) in enumerate(said_after(words, standard.forms)):
             vowel = first_vowel(recording, word["start"], word["end"], after)
-            reference = (thought, index) == (standard.reference.thought, standard.reference.index)
-            found.append(
-                {
-                    "term": standard.term.term,
-                    "index": index,
-                    "at": round(word["start"], 2),
-                    **({"reference": True} if reference else {}),
-                    **(vowel.record(None if reference else standard.vowel) if vowel else {}),
-                    "passes": vowel is not None and (reference or vowel.like(standard.vowel)),
-                }
-            )
+            row = {"term": standard.term.term, "index": index, "at": round(word["start"], 2)}
+            if (thought, index) == (standard.reference.thought, standard.reference.index):
+                row |= {"reference": True, **reference_row(vowel, standard.median)}
+            else:
+                row |= vowel.record(standard.vowel) if vowel else {}
+                row["passes"] = vowel is not None and vowel.like(standard.vowel)
+            found.append(row)
     return {"term_occurrences": found, "terms_pass": all(row["passes"] for row in found)}
+
+
+def reference_row(vowel: Vowel | None, median: Median | None) -> dict:
+    """What a take records of its own reference occurrence: its vowel, held to the median of the
+    edition's other occurrences where the standard has one (`Median.held`). It passes where it
+    shows two formants and is no more open than they are."""
+    if vowel is None:
+        return {"passes": False}
+    return vowel.record() | (median.held(vowel) if median else {"passes": True})
+
+
+def with_medians(standards: list[Standard], takes: list[dict]) -> list[Standard]:
+    """Each standard with the median first vowel of its term's occurrences in measured takes
+    (`take_terms`), each take's own reference excepted, that show two formants, as each take
+    records it (`Median.of`)."""
+    return [
+        replace(
+            standard,
+            median=Median.of(
+                [
+                    Vowel(row["f1_hz"], row["f2_hz"], row["frames"])
+                    for take in takes
+                    for row in take.get("term_occurrences", ())
+                    if row["term"] == standard.term.term
+                    and not row.get("reference")
+                    and "f1_hz" in row
+                ]
+            ),
+        )
+        for standard in standards
+    ]
+
+
+def held_to_median(found: dict, standards: list[Standard]) -> dict:
+    """A measured take's terms (`take_terms`) with its own reference occurrence held to its
+    standard's median, from the vowel the take records (`reference_row`); a take of another
+    thought is as it was."""
+    medians = {standard.term.term: standard.median for standard in standards}
+    rows = [
+        {key: row[key] for key in ("term", "index", "at", "reference")}
+        | reference_row(Vowel(row["f1_hz"], row["f2_hz"], row["frames"]), medians.get(row["term"]))
+        if row.get("reference") and "f1_hz" in row
+        else row
+        for row in found["term_occurrences"]
+    ]
+    return {"term_occurrences": rows, "terms_pass": all(row["passes"] for row in rows)}
 
 
 def records(code: str, terms: tuple[NarrationTerm, ...], narrated: list[Narrated]) -> list[dict]:
