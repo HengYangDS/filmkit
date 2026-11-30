@@ -274,13 +274,20 @@ def thought_cues(
     timeline of that thought alone: its caption lines, its aligned `words` with their times, the
     declared caption `timing`, and an end `hold` seconds past its last word.
 
-    Each cue shows the thought's part of the segment's typeset copy, as the edition's cue of the
-    same text does. Its last cue, which ends at that bound, may be brief there where it is not in
-    the edition and start early: it is counted from its first word instead, and the cue before it
-    keeps the end that the early start gave it. Raises `CaptionError`, or `AlignmentError` for
-    words that are not the thought's, where the timing cannot place them.
+    The thought is timed on its part of the segment's typeset copy, so that each cue shows what
+    the edition's cue of the same text shows and each quote mark keeps the role that the whole
+    segment gives it (`filmkit.languages.quotation`); no quote mark is a spoken unit, so its words
+    align with that copy as with the script. Its last cue, which ends at that bound, may be brief
+    there where it is not in the edition and start early: it is counted from its first word
+    instead, and the cue before it keeps the end that the early start gave it. Raises
+    `CaptionError`, or `AlignmentError` for words that are not the thought's, where the timing
+    cannot place them.
     """
-    offset, lines = _thought_lines(segment, code)[index - 1]
+    offset, script_lines = _thought_lines(segment, code)[index - 1]
+    display, lines = typeset(segment["text"], code), []
+    for line in script_lines:
+        lines.append(display[offset : offset + len(line)])
+        offset += len(line)
     text = "".join(lines)
     alone = {
         "id": segment["id"],
@@ -292,10 +299,6 @@ def thought_cues(
         "end": words[-1]["end"] + hold,
     }
     cues = timed_caption_cues({"caption_timing": timing, "segments": [alone]}, code)
-    display = typeset(segment["text"], code)
-    for cue in cues:
-        cue["text"] = display[offset : offset + len(cue["text"])]
-        offset += len(cue["text"])
     first, shown = len(lines), 0
     while shown < len(cues[-1]["text"]):
         first -= 1

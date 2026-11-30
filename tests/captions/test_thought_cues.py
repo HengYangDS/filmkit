@@ -208,6 +208,39 @@ def test_a_thought_alone_may_join_two_cues_the_edition_keeps_apart_and_passes_as
     assert captions_timing.fast_cues(edition, "en", ()) == []
 
 
+QUOTED = [
+    'She wrote: "It starts here.',
+    ' It ends there." ',
+    "And so it went on and on and on to the end.",
+]
+QUOTED_WORDS = [
+    ("She", 0.00, 0.20), ("wrote", 0.25, 0.50), ("It", 0.60, 0.70), ("starts", 0.72, 1.00),
+    ("here", 1.02, 1.30), ("It", 1.70, 1.80), ("ends", 1.82, 2.00), ("there", 2.02, 2.40),
+]  # fmt: skip
+# The last line's twelve words, one every 0.085 s from 2.6 s: held to the bound, its cue reads
+# 25.8 characters per second.
+QUOTED_WORDS += [
+    (word, 2.6 + 0.085 * n, 2.67 + 0.085 * n) for n, word in enumerate(QUOTED[2][:-1].split())
+]
+
+
+def test_a_quote_that_closes_in_a_later_thought_keeps_the_role_that_its_segment_gives_it():
+    # The straight quote that opens in the first thought closes in the second. Alone, the second
+    # thought reads it as its segment does, a closing mark after a sentence's end, so that its
+    # last cue, too fast, joins no cue before it and is refused as the gate refuses it.
+    hold = soundtrack_pauses.least_quiet_after(POLICY, "".join(QUOTED[1:]), "paragraph", left=0.3)
+    segment = segment_of(QUOTED, QUOTED_WORDS, 1, QUOTED_WORDS[-1][2] + hold)
+    edition = captions_timing.timed_caption_cues(
+        {"caption_timing": TIMING, "segments": [segment]}, "en"
+    )
+    gate = captions_timing.fast_cues(edition, "en", ())
+    assert [(cue["text"], cue["characters_per_second"]) for cue in gate] == [(QUOTED[2], 25.8)]
+    words = segment["words"][5:]
+    cues = captions_timing.thought_cues(segment, 2, words, hold=hold, timing=TIMING, code="en")
+    assert [cue["text"] for cue in cues] == [" It ends there.\u201d ", QUOTED[2]]
+    assert captions_timing.fast_cues(cues, "en", ()) == gate
+
+
 def test_fast_cues_names_each_cue_above_the_rate_that_the_film_does_not_declare_for_its_edition():
     fast = "There is a market-data pipeline"
     cues = [
