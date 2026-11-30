@@ -18,7 +18,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 4. The words
 
-- [ ] 4.1 Record the Change in `CHANGELOG.md` under `Unreleased`: under `Changed`, marked **Breaking:**, a rule's source is found as a target's is; what a film does to adopt it, with the take that a source listed in an edition's pronunciation makes again; each film's state by name; and the consumer's acceptance, task 5.3's run on the ETHOS film, cited; under `Fixed`, a pronunciation refused in a film that declares terms named under its own edition, where 0.39.0 ended the check without a verdict (design decision 4). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on it.
+- [x] 4.1 Record the Change in `CHANGELOG.md` under `Unreleased`: under `Changed`, marked **Breaking:**, a rule's source is found as a target's is; what a film does to adopt it, with the take that a source listed in an edition's pronunciation makes again; each film's state by name; and the consumer's acceptance, task 5.3's run on the ETHOS film, cited; under `Fixed`, a pronunciation refused in a film that declares terms named under its own edition, where 0.39.0 ended the check without a verdict (design decision 4). Done when the Markdown format check, the prose gate and ETHOS's pre-commit hook pass on it. Held: the entry cites task 5.3's run on the ETHOS film (`consumers.md`), and the Markdown format check, the prose gate and ETHOS's pre-commit hook passed on it in the commit that ticks this task (`acceptance.md`).
 
 ## 5. Acceptance
 
