@@ -400,3 +400,82 @@ def test_a_stemmer_kind_the_engine_does_not_hold_is_refused_not_passed_over(monk
     with pytest.raises(ValueError, match="holds no stemmer snowball-english"):
         label_matches.stemmer("records", "en")
     assert label_matches.stemmer("记录", "zh") is None
+
+
+def rate():
+    """A timeline of one English scene whose name's second line, "at least one", is said 2.4 s
+    after the name's first words, within the same clause."""
+    words = [("Rate", 0.0, 0.25), ("D", 0.3, 0.5), ("every", 0.6, 0.85), ("task", 0.9, 1.15)]
+    words += [("requirement,", 1.2, 1.8), ("at", 3.0, 3.1), ("least", 3.15, 3.4)]
+    words += [("one", 3.45, 3.7), ("of", 3.75, 3.85), ("them.", 3.9, 4.2)]
+    return scene("27", words)
+
+
+# The name the frame audit traces as its whole, beside each line it paints.
+WHOLE = "every task requirement at least one"
+
+
+def painted(a, b, whole, part, scene="27"):
+    """Trace rows of one painted text of a name, beside its whole, every 0.1 s from a to b."""
+    times = (a + k / 10 for k in range(round((b - a) * 10) + 1))
+    return [f"{t:.2f}\t{scene}\t4.00\t1.000\t{whole}\t{part}\n" for t in times]
+
+
+def two_lines(second, whole=WHOLE, first="every task requirement"):
+    """The name on two lines, the first legible from 0.50 s, "at least one" from `second`."""
+    return painted(0.5, 4.9, whole, first) + painted(second, 4.9, whole, "at least one")
+
+
+def shown(judged):
+    return [(row["label"], row.get("part_of"), row["legible"], row["spoken"]) for row in judged]
+
+
+def test_a_second_line_before_its_words_is_judged_against_them():
+    report, judged = picture_sync_audit.audit(rate(), two_lines(0.5))
+    assert shown(judged) == [(WHOLE, None, 0.5, 0.6), ("at least one", WHOLE, 0.5, 3.0)]
+    assert [row["verdict"] for row in judged] == ["in-sync", "ahead-in-clause"]
+    assert (report["labels_judged"], report["out_of_sync"], report["ahead-in-clause"]) == (2, 1, 1)
+
+
+def test_a_line_on_its_words_is_in_sync():
+    report, judged = picture_sync_audit.audit(rate(), two_lines(2.9))
+    assert shown(judged)[1:] == [("at least one", WHOLE, 2.9, 3.0)]
+    assert judged[1]["verdict"] == "in-sync" and report["findings"] == []
+
+
+def test_the_first_line_of_a_name_is_judged_as_the_name():
+    judged = picture_sync_audit.audit(rate(), two_lines(0.5))[1]
+    assert "every task requirement" not in [row["label"] for row in judged]
+
+
+def test_a_line_of_a_name_said_in_other_words_is_matched_as_a_name():
+    # "every duty at least one" is never said: its second line takes the nearest occurrence of
+    # its own words, 1.0 s after it, within their clause.
+    other = "every duty at least one"
+    report, judged = picture_sync_audit.audit(
+        rate(), two_lines(2.0, other, "every duty"), code="en"
+    )
+    assert shown(judged) == [("at least one", other, 2.0, 3.0)]
+    assert judged[0]["verdict"] == "in-sync"
+    assert [row["label"] for row in report["unmatched"]] == [other]
+
+
+def test_a_line_that_is_also_a_part_of_its_name_is_judged_once():
+    said = [("Rules", 1.0, 1.3), ("and", 1.3, 1.4), ("records", 1.5, 2.0), ("stay.", 2.0, 2.3)]
+    trace = painted(1.4, 2.5, "rules · records", "rules", "09")
+    trace += painted(1.4, 2.5, "rules · records", "records", "09")
+    judged = picture_sync_audit.audit(scene("09", said), trace)[1]
+    assert [row["label"] for row in judged] == ["records", "rules"]
+    assert all("part_of" not in row for row in judged)
+
+
+def test_a_part_whose_units_stand_twice_in_its_name_takes_the_first():
+    said = [("One", 1.0, 1.2), ("step,", 1.3, 1.6), ("then", 2.0, 2.2), ("step", 2.3, 2.6)]
+    said += [("two.", 2.7, 3.0)]
+    whole = "one step then step two"
+    trace = painted(1.0, 3.5, whole, "one", "11") + painted(2.25, 3.5, whole, "step", "11")
+    judged = picture_sync_audit.audit(scene("11", said), trace)[1]
+    assert [(row["label"], row["spoken"], row["verdict"]) for row in judged] == [
+        (whole, 1.0, "in-sync"),
+        ("step", 1.3, "after-words"),
+    ]

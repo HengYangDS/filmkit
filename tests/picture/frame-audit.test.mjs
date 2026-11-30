@@ -360,10 +360,11 @@ window.renderFrame = (t) => {
 };
 `;
 
-test("the frame audit reports each wrapped label with when it first rests and the declared rules it breaks", async () => {
+/* A scratch root holding WRAPPED and a timeline of one English scene saying "A trade in the market": the root and the
+ * timeline's path. */
+async function wrappedFilm() {
   const root = await scratchFolder(),
-    path = join(root, "timeline.json"),
-    rules = join(root, "wrapping.json");
+    path = join(root, "timeline.json");
   await mkdir(join(root, "picture"));
   await writeFile(join(root, "picture/film.js"), WRAPPED);
   const words = ["A", "trade", "in", "the", "market"].map((text, i) => ({
@@ -385,6 +386,12 @@ test("the frame audit reports each wrapped label with when it first rests and th
     path,
     JSON.stringify({ edition: "en", duration: 6, segments: [segment], captions: [] }),
   );
+  return { root, path };
+}
+
+test("the frame audit reports each wrapped label with when it first rests and the declared rules it breaks", async () => {
+  const { root, path } = await wrappedFilm(),
+    rules = join(root, "wrapping.json");
   await writeFile(rules, JSON.stringify(english(["versus"])));
   const audit = (env) =>
     JSON.parse(
@@ -424,6 +431,26 @@ test("the frame audit reports each wrapped label with when it first rests and th
     labels(audit({ FILMKIT_WRAPPING: "" })).map((v) => v.breaks),
     [[], []],
   );
+});
+
+test("the label trace writes each painted line of a name beside the name's whole", async () => {
+  const { root, path } = await wrappedFilm(),
+    trace = join(root, "trace.tsv");
+  execFileSync(process.execPath, [AUDIT_FRAMES, path, "0.5"], {
+    cwd: root,
+    env: { ...process.env, FILMKIT_TEXT_METRICS: "", TRACE: trace },
+  });
+  const rows = (await readFile(trace, "utf8"))
+    .trim()
+    .split("\n")
+    .map((line) => line.split("\t"));
+  const at = (t) => rows.filter((row) => row[0] === t).map((row) => row.slice(4));
+  assert.deepEqual(at("3.00"), [
+    ["A trade in the market", "A trade in"],
+    ["A trade in the market", "the market"],
+    ["Risk versus reward taken", "Risk versus"],
+    ["Risk versus reward taken", "reward taken"],
+  ]);
 });
 
 /* A composition whose scene 01 strokes a ring turning with time through a whole turn from its start, which the
