@@ -21,15 +21,16 @@
  * frames: each frame's readback is native memory that Node frees only then, and a loop that never turned kept every one
  * of them, 8.29 MB a frame (34 GiB over the 4,356 frames of an English edition of 1,089 s; engine finding 11).
  *
- * The report states the canvas and the step; each frame, with its time, the scene drawn (its ids joined by "+" where
- * a frame draws several), its lit cells and its mass centre; `off_centre_mass`, each run per scene with its span and
- * largest signed offset in px; `thin_during_speech`, each run under the lit floor with its thought, start, end and
- * fewest lit cells, none where no file is named; `mass_balance`, per scene, the frames with a mass, the frames too faint to weigh, the
- * declared frame strokes left out, the median offsets from the content centre and the share of frames within 90 px;
- * and `outside_scenes`, the frames that draw no scene. It exits 0 whatever it finds: the picture gate refuses by the
- * report (filmkit.picture.gates). A stage it refuses to weigh, a frame without its ground or a record without a
- * duration (`Refusal`), it reports as `{"refused": reason}` and exits 1, so that a reader of the run reads why in the
- * report, as in the gate's refusal (engine finding 9a of 0.34.0). */
+ * The report states the canvas, the step and `band`, the cells the band holds, of which a lit floor is a share; each
+ * frame, with its time, the scene drawn (its ids joined by "+" where a frame draws several), its lit cells and its mass
+ * centre; `off_centre_mass`, each run per scene with its span and largest signed offset in px; `thin_during_speech`,
+ * each run under the lit floor with its thought, start, end and fewest lit cells, none where no file is named;
+ * `mass_balance`, per scene, the frames with a mass, the frames too faint to weigh, the declared frame strokes left
+ * out, the median offsets from the content centre and the share of frames within 90 px; and `outside_scenes`, the
+ * frames that draw no scene. It exits 0 whatever it finds: the picture gate refuses by the report
+ * (filmkit.picture.gates). A stage it refuses to weigh, a frame without its ground or a record without a duration
+ * (`Refusal`), it reports as `{"refused": reason}` and exits 1, so that a reader of the run reads why in the report, as
+ * in the gate's refusal (engine finding 9a of 0.34.0). */
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -122,10 +123,11 @@ export function readLit(path = process.env.FILMKIT_LIT) {
   return lit;
 }
 
-/* Joins samples taken every `step` seconds into runs of one thought's speech under the lit floor `lit`, or none.
+/** Joins samples taken every `step` seconds into runs of one thought's speech under the lit floor `lit`, or none.
  * `frame(t, cells, band)` takes a sample's lit cells and the cells the band holds; `finish()` returns each run of
- * `lit.seconds` or more with its thought, start, end and fewest lit cells. */
-function thinRuns(lit, step) {
+ * `lit.seconds` or more with its thought, start, end and fewest lit cells. A report's `frames` and `band` count again
+ * through it at another floor by the same run rule. */
+export function thinRuns(lit, step) {
   const runs = [],
     sampled = sampledRuns(step),
     spans = Object.entries(lit?.thoughts ?? {});
@@ -173,7 +175,8 @@ export async function measureMass(stage, textRenderer, floor = readLit()) {
     thin = thinRuns(floor, MASS.step),
     frames = [],
     scenes = {};
-  let outside = 0;
+  let outside = 0,
+    band = null;
   for (let k = 0; k * MASS.step < record.duration - 1e-9; k++) {
     if (k > 0 && k % YIELD_EVERY === 0) await new Promise((turned) => setImmediate(turned));
     const t = k * MASS.step;
@@ -189,6 +192,7 @@ export async function measureMass(stage, textRenderer, floor = readLit()) {
       scene !== null && lit.cells >= MASS.cells ? [lit.x / lit.cells, lit.y / lit.cells] : null;
     runs.frame(t, scene, centre);
     thin.frame(t, lit.cells, lit.band);
+    band = lit.band;
     frames.push({
       t: rounded(t, 3),
       scene,
@@ -212,6 +216,7 @@ export async function measureMass(stage, textRenderer, floor = readLit()) {
   return {
     canvas: [canvas.width, canvas.height],
     step: MASS.step,
+    band,
     frames,
     off_centre_mass: Object.fromEntries(
       Object.entries(Object.groupBy(found, (run) => run.scene)).map(([id, list]) => [
