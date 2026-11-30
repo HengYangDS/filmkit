@@ -4,13 +4,13 @@ Each edition runs the reading checks its language declares (`filmkit.languages`)
 `pinyin-readings` reads its Han characters by pypinyin's Mandarin readings, as Chinese declares,
 and the kind `cmudict-stress` holds its stress targets to CMUdict's ARPAbet, as English declares.
 
-An edition's pronunciation, of the schema version 2 that the declaration's `[pronunciation]`
-table states, declares how its narration is read wherever a narrator could read it more than one
-way; a target that cites a source neither its pronunciation nor that table lists is refused. The
-watch list that a language declares for `pinyin-readings` names the characters whose readings a
-narrator confuses, in two classes: an occurrence of a word character must lie in a declared word
-of two or more characters, and one of the other class may also lie in a declared single
-character. Each watched occurrence in such an edition's narration takes its reading from the
+An edition's pronunciation, of the schema version 2 that the declaration's `[pronunciation]` table
+states, declares how its narration is read wherever a narrator could read it more than one way; a
+target or a normalization rule that cites a source neither its pronunciation nor that table lists is
+refused. The watch list that a language declares for `pinyin-readings` names the characters whose
+readings a narrator confuses, in two classes: an occurrence of a word character must lie in a
+declared word of two or more characters, and one of the other class may also lie in a declared
+single character. Each watched occurrence in such an edition's narration takes its reading from the
 longest declared word that covers it.
 
 pypinyin checks the declarations. A declared word's reading must divide into one dictionary

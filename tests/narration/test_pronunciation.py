@@ -128,6 +128,50 @@ def test_a_target_s_source_is_found_in_its_pronunciation_and_then_in_the_shared_
     )
 
 
+# A Chinese part and a homophone rule, as the ETHOS film's that cite `measured-misreading`.
+ZH_PART = "content/zh/pronunciation.json"
+HOMOPHONE = {"display": "去重", "spoken": "去虫", "kind": "homophone"}
+MEASURED = {**HOMOPHONE, "source": "measured-misreading"}
+
+
+def test_a_rule_s_source_is_found_in_its_pronunciation_and_then_in_the_shared_table():
+    cited = {"normalization": [MEASURED]}
+    listed = {**cited, "sources": [{"id": "measured-misreading"}]}
+    narration_pronunciation.validate_part("zh", listed, ZH_PART)
+    narration_pronunciation.validate_part("zh", cited, ZH_PART, {"measured-misreading"})
+
+
+def test_a_rule_that_cites_a_source_no_list_holds_is_refused_by_the_forms_it_maps():
+    with pytest.raises(ValueError) as refusal:
+        narration_pronunciation.validate_part("zh", {"normalization": [MEASURED]}, ZH_PART)
+    assert str(refusal.value) == (
+        f"{ZH_PART}: the normalization rule that respells 去重 as 去虫 cites the source "
+        f"'measured-misreading', which neither {ZH_PART} nor the declaration's [pronunciation] "
+        "sources list; list it in one of them"
+    )
+
+
+def test_a_rule_that_cites_a_list_of_sources_is_named_for_its_unlisted_one():
+    cited = {"normalization": [{**HOMOPHONE, "source": ["pypinyin", "measured-misreading"]}]}
+    with pytest.raises(ValueError) as refusal:
+        narration_pronunciation.validate_part("zh", cited, ZH_PART, {"pypinyin"})
+    assert "'measured-misreading'" in str(refusal.value)
+    assert "'pypinyin'" not in str(refusal.value)
+
+
+def test_a_rule_that_cites_no_source_is_read_as_before():
+    narration_pronunciation.validate_part("zh", {"normalization": [HOMOPHONE]}, ZH_PART)
+
+
+def test_a_target_and_a_rule_that_cite_unlisted_sources_are_named_in_one_refusal():
+    part = {"targets": [{"term": "重", "source": "unlisted"}], "normalization": [MEASURED]}
+    with pytest.raises(ValueError) as refusal:
+        narration_pronunciation.validate_part("zh", part, ZH_PART)
+    target, rule = str(refusal.value).splitlines()
+    assert target.startswith(f"{ZH_PART}: the target 重 cites the source 'unlisted'")
+    assert rule.startswith(f"{ZH_PART}: the normalization rule that respells 去重 as 去虫 cites")
+
+
 @pytest.mark.parametrize("code", CODES)
 def test_the_reviewed_contract_derives_every_spoken_text_of_the_script(code):
     edition = Edition(code)

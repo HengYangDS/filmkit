@@ -690,9 +690,9 @@ class PronunciationSource(Declared):
 class Pronunciation(Declared):
     """What every edition's pronunciation shares, which binds no recording: the schema version
     the readings check holds the film to, the boundary of what its targets control, the criteria
-    a listening accepts a reading by, and the sources that more than one edition's targets cite.
-    Each edition's normalization, targets, own sources and status stand in its folder
-    (`filmkit.narration.pronunciation`)."""
+    a listening accepts a reading by, and the sources that more than one edition's targets and
+    normalization rules cite. Each edition's normalization, targets, own sources and status stand
+    in its folder (`filmkit.narration.pronunciation`)."""
 
     schema_version: int
     control_boundary: Stated

@@ -3,9 +3,10 @@
 Each edition's pronunciation, `content/<code>/pronunciation.json` (`filmkit.places.places`), owns
 how its display text is spoken: its normalization rules derive every spoken text. Before any
 speech provider loads, its lexical stress targets must agree with their ARPAbet phones, in a
-language that holds its stress to CMUdict, and every source its targets cite must stand in it or
-among the sources every edition shares, in the declaration's `[pronunciation]` table. A
-recording's request binds the SHA-256 of its own edition's pronunciation and of no other.
+language that holds its stress to CMUdict, and every source its targets and its normalization
+rules cite must stand in it or among the sources every edition shares, in the declaration's
+`[pronunciation]` table. A recording's request binds the SHA-256 of its own edition's
+pronunciation and of no other.
 """
 
 from __future__ import annotations
@@ -33,8 +34,8 @@ SPOKEN_SEGMENT = ("id", "text", "spoken_text", "utterance_groups")
 
 
 class PronunciationError(ValueError):
-    """An edition's pronunciation is missing, contradicts its own stress or cites an unlisted
-    source."""
+    """An edition's pronunciation is missing, contradicts its own stress, or cites for a target or
+    a normalization rule a source that no list holds."""
 
 
 def pronunciation(code: str) -> tuple[dict, str]:
@@ -44,7 +45,8 @@ def pronunciation(code: str) -> tuple[dict, str]:
 
     Raises:
         PronunciationError: the file does not exist, a stress target contradicts itself, or a target
-            cites a source that neither the file nor the declaration lists.
+            or a normalization rule cites a source that neither the file nor the declaration
+            lists.
     """
     # The film is read here, when a pronunciation is, and not as the module loads: a command
     # that stands in for the narration imports it with no film below its root.
@@ -65,18 +67,27 @@ def pronunciation(code: str) -> tuple[dict, str]:
 
 def validate_part(code: str, part: dict, path: str, shared: set[str] = frozenset()) -> None:
     """Reject an edition's contradictory lexical stress, where its language holds its stress to
-    CMUdict (`filmkit.languages`), and every source its targets cite that neither its own
-    sources nor the shared ones (`shared`, their ids) list, naming each target and source."""
+    CMUdict (`filmkit.languages`), and every source its targets and then its normalization rules
+    cite, in the file's order, that neither its own sources nor the shared ones (`shared`, their
+    ids) list, naming each target by its term, each rule by the forms it maps, and the source."""
     targets = part.get("targets", [])
     if languages.checks(code, languages.CMUDICT_STRESS):
         for target in targets:
             _check_stress(target.get("lexical_stress", {}), target["term"])
     listed = {source.get("id") for source in part.get("sources", [])} | shared
+    citing = [(f"the target {target['term']}", target.get("source")) for target in targets] + [
+        (
+            f"the normalization rule that respells {rule.get('display')} as {rule.get('spoken')}",
+            cited,
+        )
+        for rule in part.get("normalization", [])
+        if (cited := rule.get("source")) is not None
+    ]
     unlisted = [
-        f"{path}: the target {target['term']} cites the source {source!r}, which neither {path} "
-        "nor the declaration's [pronunciation] sources list; list it in one of them"
-        for target in targets
-        for source in _cited(target.get("source"))
+        f"{path}: {what} cites the source {source!r}, which neither {path} nor the declaration's "
+        "[pronunciation] sources list; list it in one of them"
+        for what, cited in citing
+        for source in _cited(cited)
         if source not in listed
     ]
     if unlisted:
@@ -84,7 +95,7 @@ def validate_part(code: str, part: dict, path: str, shared: set[str] = frozenset
 
 
 def _cited(source: object) -> list:
-    """The sources a target cites: none, one or a list."""
+    """The sources a target or a normalization rule cites: none, one or a list."""
     if source is None:
         return []
     return source if isinstance(source, list) else [source]
