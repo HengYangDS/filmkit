@@ -187,8 +187,8 @@ def arguments() -> argparse.ArgumentParser:
         nargs="?",
         const=True,
         metavar="DIR",
-        help="then compare the build with the release's assets in DIR, build/artifacts/release "
-        "where none is named, under the reproduction standard",
+        help="then compare the build with the release's assets in DIR, where none is named the "
+        "folder that filmkit release stages, under the reproduction standard",
     )
     verifying.add_argument(
         "--clean-clone",

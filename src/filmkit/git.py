@@ -5,8 +5,9 @@ check-the-source-at-its-pin; design decision 9 of rebuild-a-release-from-a-clean
 
 The supply's fetch (`filmkit.supply`) and the clean-clone check (`filmkit.delivery.clean_clone`)
 run each Git command through `git`, each with a deadline of its own; this module runs no command
-of its own. A person who clones a release's tag by hand gives Git the same environment: the host's
-`GIT_*` variables and `XDG_CONFIG_HOME` unset, `HOME` a new empty folder, and `ALONE`.
+of its own. A person who clones a release's tag by hand gives Git the same environment, as
+`docs/build-a-film.md` points here for it: the host's Git variables and `PER_USER` unset, `HOME` a
+new empty folder, and the variables of `ALONE`.
 """
 
 from __future__ import annotations
