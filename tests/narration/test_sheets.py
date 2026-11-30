@@ -94,6 +94,26 @@ def test_a_row_enters_its_thought_and_the_dry_run_states_the_derived_edits(film)
     assert [key for key in changes if key.startswith("anchors_") and changes[key]] == []
 
 
+def test_a_row_that_changes_a_neighbour_releases_the_run_on_that_read_into_it(film):
+    # The Chinese cast reads 03.1 on into 03.2; the sheet changes 03.2 and leaves 03.1.
+    cast_path, script = Edition("zh").cast, repository.read(Edition("zh").script)
+    first, second = script["segments"][2]["utterance_groups"]
+    cast = repository.read(cast_path)
+    run_on = {"spoken_text": second, "cut_sample": 48000}
+    taken = {"seed": 4242, "text_sha256": repository.content_sha(first), "run_on": run_on}
+    repository.write(
+        cast_path, {**cast, "retakes": {**cast["retakes"], "03": {"groups": {"1": taken}}}}
+    )
+    digest = sheet(film, "one.md", ("Chinese rows", [("03.2", "全都留在", "都留在")]))
+    zh = f'[[sheets]]\nfile = "sheets/one.md"\nsha256 = "{digest}"\n\n[[sheets.tables]]\n'
+    report = sheets.apply_sheets(table(film, zh + 'heading = "Chinese rows"\nedition = "zh"\n'))
+    (changes,) = report["editions"]["zh"]
+    assert (changes["segment"], changes["new_thoughts"]) == ("03", [2])
+    assert (changes["retakes_moved"], changes["retakes_released"]) == ({}, ["1"])
+    # The cast is written without 03.1's retake; every other retake stays as it was.
+    assert repository.read(cast_path)["retakes"] == {**cast["retakes"], "03": {"groups": {}}}
+
+
 def test_pieces_between_ellipses_are_found_in_order_and_must_pair(film):
     now = "……A **one-minute** film……**last**, each film is checked"
     then = "……A **short** film……**finally**, each film is checked"
