@@ -1,8 +1,10 @@
-"""Caption phrasing by each language's declared kind, and the full-width punctuation phrasing
-that Chinese declares; the English grammar phrasing's cases stand in `test_english_grammar.py`."""
+"""Caption phrasing by each language's declared kind, the full-width punctuation phrasing that
+Chinese declares, and each edition's caption terms read against its narration; the English grammar
+phrasing's cases stand in `test_english_grammar.py`."""
 
 import pytest
 
+import filmkit.captions.english_grammar as english_grammar
 import filmkit.captions.full_width_punctuation as full_width
 import filmkit.captions.phrasing as captions_phrasing
 import filmkit.languages as languages
@@ -117,3 +119,90 @@ def test_a_phrasing_kind_the_engine_does_not_hold_is_refused_by_name(monkeypatch
     monkeypatch.setattr(captions_phrasing, "PHRASINGS", {})
     with pytest.raises(CaptionError, match="holds no caption phrasing english-grammar"):
         captions_phrasing.segment_caption_phrases({"text": "One thought."}, "en")
+
+
+# What the reading names of a term no English sentence says, and of a term of a phrasing that keeps
+# none, each after the term's place.
+UNSAID = (
+    "{}: no sentence of the English narration says its words; remove the term, or correct it to "
+    "the words the narration says, in editions.en.caption_terms of content/film.toml"
+)
+KEPT_NONE = (
+    "{}: the phrasing full-width-punctuation, which zh declares, keeps no term on one line; remove "
+    "it from editions.zh.caption_terms in content/film.toml"
+)
+
+
+def unsaid(monkeypatch, terms: dict[str, tuple[str, ...]], segments: dict[str, list]) -> list[str]:
+    """The lines the reading refuses with, of each edition's terms against its segments' texts."""
+    monkeypatch.setattr(captions_phrasing, "caption_terms", lambda code: terms.get(code, ()))
+    scripts = {code: {"segments": listed} for code, listed in segments.items()}
+    try:
+        captions_phrasing.require_said_terms(scripts)
+    except CaptionError as error:
+        return str(error).splitlines()
+    return []
+
+
+def test_a_term_is_said_where_a_caption_sentence_says_its_words_in_a_row(monkeypatch):
+    # The reading takes each word as a caption's: letter case and the punctuation around it aside.
+    # A term said only across a caption sentence's end is not said, and one declared twice is
+    # named once.
+    text = (
+        "Each take keeps its reference recording. Build folder, cast and script stay apart. "
+        "Nothing there is held as truth. Recording comes later."
+    )
+    terms = (
+        "reference recording",
+        "build folder",
+        "truth recording",
+        "stored away as truth",
+        "stored away as truth",
+    )
+    found = unsaid(monkeypatch, {"en": terms}, {"en": [{"id": "01", "text": text}]})
+    assert found == [
+        UNSAID.format("en caption term 'truth recording'"),
+        UNSAID.format("en caption term 'stored away as truth'"),
+    ]
+
+
+def test_a_term_with_no_word_is_said_by_no_sentence(monkeypatch):
+    # A dash standing alone is a caption token with no word, and a term of no word keeps nothing
+    # whole, wherever the narration holds one.
+    text = "One line — and then another."
+    found = unsaid(monkeypatch, {"en": ("", "—")}, {"en": [{"id": "01", "text": text}]})
+    assert found == [UNSAID.format("en caption term ''"), UNSAID.format("en caption term '—'")]
+
+
+def test_a_term_said_only_where_a_segment_authors_its_lines_is_said(monkeypatch):
+    authored = {
+        "id": "02",
+        "text": "The work lane holds what was admitted.",
+        "caption_phrases": ["The work lane holds ", "what was admitted."],
+    }
+    segments = [{"id": "01", "text": "Nothing is written yet."}, authored]
+    assert unsaid(monkeypatch, {"en": ("work lane",)}, {"en": segments}) == []
+
+
+def test_every_term_of_a_phrasing_that_keeps_none_is_named_with_the_phrasing(monkeypatch):
+    # The Chinese phrasing binds no term, so a Chinese term is named though its narration says
+    # it; each edition is asked in the film's order.
+    terms = {"zh": ("记录",), "en": ("work lane",)}
+    segments = {"zh": [{"id": "01", "text": "记录到了。"}], "en": [{"id": "01", "text": "Done."}]}
+    assert unsaid(monkeypatch, terms, segments) == [
+        KEPT_NONE.format("zh caption term '记录'"),
+        UNSAID.format("en caption term 'work lane'"),
+    ]
+
+
+def test_a_term_no_sentence_says_moves_no_caption_line():
+    text = (
+        "The engine rebuilds the film from its sources and keeps every take that still matches "
+        "its words, so a reviewer hears only what changed since the last approved edition."
+    )
+    limit = languages.language("en").captions.limit
+    terms = ("stored away as truth",)
+    assert english_grammar.phrases(text, limit, "en", terms) == (
+        english_grammar.phrases(text, limit, "en")
+    )
+    assert len(english_grammar.phrases(text, limit, "en")) > 1
