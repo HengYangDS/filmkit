@@ -72,7 +72,7 @@ The drafter took these decisions on 30 November 2026 for the engine's maintainer
 
 - **Chosen:** where the check asks the picture reads (`anchor_reads.check(rules=False)`, its one caller, `check.py:350`), an edition whose script breaks its anchors' rules is not drawn and stands under `not_loaded` with "its script breaks its anchors' rules, which the question anchors names"; the other edition is drawn and judged. `not_loaded` then holds each edition whose picture is not drawn, its composition not loading or its script breaking its anchors' rules, and the docstrings of `anchor_reads.check` and of `check.py`'s entry `picture_reads` say so.
 - **Reason:** today the same refusal stands word for word under both questions (Context), and the picture of an edition whose anchors break cannot be placed; a picture that does not load is reported so already (film-engine's scenario "A picture that does not load"), and a new key would add to every verdict for the same state.
-- **And:** the derived timeline reads a segment's text with a default of none (`narration/anchors.py:283`), so that a segment that states no text, which `readings` names (decision 2), is drawn with no words, and `picture_reads` judges the rest of the edition.
+- **And:** the derived timeline reads a segment that states no text as an empty text (`narration/anchors.py:283`), and its docstring says so (`:28-32`), so that such a segment, which `readings` names (decision 2), is drawn with no words, and `picture_reads` judges the rest of the edition.
 - **Scope:** `anchor_reads.check` with `rules` false, and `derived_timeline`; with `rules` true `anchor_reads.check` refuses as before.
 
 ### 6. Not Breaking, and no film's output bytes change

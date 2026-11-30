@@ -27,14 +27,14 @@ script marks none holds no `anchors`.
 
 `derived_timeline` derives, from an edition's script alone, the timeline that the checks before
 narration draw the picture over: the script's fields; for each segment one word per Han character
-and per run of Latin letters and digits of its text, each 0.2 s long, 0.5 s between thoughts and
-1.0 s before each segment; its anchors as `place` gives them; and no captions. The command prints
-each edition's anchors with their thought, words and units and, where the edition's timeline holds
-them, their times, and names each id that one edition marks in a segment and the other does not,
-which refuses nothing; times that are stale, of other marks than the script's, are named stale and
-not given. With --json it prints the same as one document. A film's own tests take the derived
-timeline and the anchors of a timeline of other words from `filmkit.api` (`derived_timeline`,
-`place_anchors`).
+and per run of Latin letters and digits of its text, an empty text where the segment states no text,
+each 0.2 s long, 0.5 s between thoughts and 1.0 s before each segment; its anchors as `place` gives
+them; and no captions. The command prints each edition's anchors with their thought, words and units
+and, where the edition's timeline holds them, their times, and names each id that one edition marks
+in a segment and the other does not, which refuses nothing; times that are stale, of other marks
+than the script's, are named stale and not given. With --json it prints the same as one document. A
+film's own tests take the derived timeline and the anchors of a timeline of other words from
+`filmkit.api` (`derived_timeline`, `place_anchors`).
 
 Usage: python -m filmkit.narration.anchors [--json]
 """
@@ -280,7 +280,8 @@ def derived_timeline(script: dict, code: str) -> dict:
         start = cursor
         cursor += SEGMENT_MS
         voice, words = cursor, []
-        for index, thought in enumerate(segment.get("utterance_groups") or [segment["text"]]):
+        thoughts = segment.get("utterance_groups") or [segment.get("text", "")]
+        for index, thought in enumerate(thoughts):
             cursor += THOUGHT_MS * bool(index)
             for word in WORD.findall(thought):
                 words.append(

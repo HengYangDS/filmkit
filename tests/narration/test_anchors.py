@@ -98,6 +98,16 @@ def test_an_anchor_and_a_derived_word_read_every_letter_of_their_script():
     assert words == ["用", "AI", "模", "型", "问", "Zoë"]
 
 
+def test_a_segment_that_states_no_text_is_timed_as_an_empty_text():
+    # Its edition's other segments keep their words and anchors.
+    said, unsaid = segment("01", "依据{order}有先后{/order}。"), {"id": "02", "chapter": "one"}
+    first, second = anchors.derived_timeline(script(said, unsaid), "zh")["segments"]
+    assert [word["text"] for word in first["words"]] == ["依", "据", "有", "先", "后"]
+    assert first["anchors"]["order"]["units"] == [2, 5]
+    assert (second["words"], second["anchors"]) == ([], {})
+    assert second["voice_start"] == second["voice_end"] == first["end"] + 1.0
+
+
 @pytest.mark.parametrize(
     ("written", "named"),
     [
