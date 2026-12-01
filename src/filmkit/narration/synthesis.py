@@ -1,25 +1,26 @@
 """Narrate a script's segments thought by thought with the pinned reference-voice model.
 
-Each segment is narrated as its authored thoughts under the cast's narrator, seed, temperature
-and retakes. Its recording and receipt are named by the fingerprint of its request, so a
-segment whose recording and receipt still match the request is reused, and one whose take was
-made under a former spelling of its part is carried to the request (`filmkit.narration.carry`).
-A recording that an interrupted run left unresolved is refused, except an attempt that started
-and wrote nothing, which is generated again. Every segment is checked before the model loads.
-When more than one segment is to be generated, they are narrated in several processes at once,
-as many as the host's memory gives, up to three, unless `FILMKIT_NARRATION_PROCESSES` names
-another count (`filmkit.narration.processes`), and the receipt is then written from the
-retained recordings as after any other run.
+Each segment is narrated as its authored thoughts, each saying the spoken text that the edition's
+pronunciation derives from it (`pronunciation.pronunciation_text`), which no script states, under
+the cast's narrator, seed, temperature and retakes. Its recording and receipt are named by the
+fingerprint of its request, so a segment whose recording and receipt still match the request is
+reused, and one whose take was made under a former spelling of its part is carried to the request
+(`filmkit.narration.carry`). A recording that an interrupted run left unresolved is refused, except
+an attempt that started and wrote nothing, which is generated again. Every segment is checked before
+the model loads. When more than one segment is to be generated, they are narrated in several
+processes at once, as many as the host's memory gives, up to three, unless
+`FILMKIT_NARRATION_PROCESSES` names another count (`filmkit.narration.processes`), and the receipt
+is then written from the retained recordings as after any other run.
 
 Usage: python -m filmkit.narration.synthesis --language CODE --script FILE --cast FILE
     --folder DIR --receipt FILE [--ids 06,07] [--dry-run]
-CODE names the edition, whose language the text and the reference must be in
+CODE names the edition, whose language the text, its spoken text and the reference must be in
 (`pronunciation.validate_language_reference`), whose name the speech model takes, and whose
-reference recording stands at the place the code derives (`filmkit.places.places`). With
---ids only those segments are narrated, and their records replace theirs in an existing receipt.
---dry-run prints each segment's plan: its fingerprint, its recording path and whether
-it would be reused, carried, generated or refused. Paths are relative to the repository root,
-and a recordings folder or a receipt outside it is refused before anything is read or written.
+reference recording stands at the place the code derives (`filmkit.places.places`). With --ids only
+those segments are narrated, and their records replace theirs in an existing receipt. --dry-run
+prints each segment's plan: its fingerprint, its recording path and whether it would be reused,
+carried, generated or refused. Paths are relative to the repository root, and a recordings folder or
+a receipt outside it is refused before anything is read or written.
 """
 
 from __future__ import annotations

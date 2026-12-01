@@ -8,8 +8,9 @@ and may name no edition's files by their path or the declared codes grouped in b
 must keep its rule (`filmkit.delivery.entry`). No place of the film may declare a key the engine
 has withdrawn (`filmkit.withdrawn`), read where the declaration names an edition's files
 and where their code derives them (`filmkit.places.places`); `filmkit edit --successors` writes,
-before the film loads, the new name of each renamed key or value that the loader refuses
-(`successors`), and a `text` edit of `filmkit edit` writes a phrase of a string the declaration
+before the film loads, the new name of each renamed key or value that the loader refuses, and
+removes each removable key it refuses from the sources the engine writes whole (`successors`),
+and a `text` edit of `filmkit edit` writes a phrase of a string the declaration
 states, as the player summary, in the declaration's text the same way (`restated`). Before that
 edit, an edition's pronunciation is read under the successor of each former name it holds
 (`under_successors`).

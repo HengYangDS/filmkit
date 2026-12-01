@@ -7,7 +7,10 @@ source, as decision 10 of treat-languages-as-equals lists: an edition's code, th
 engine's own pins, or the declaration. A key renamed is refused under its former name and read
 under its new one, so that the rename hides no other field, and its refusal names
 `filmkit edit --successors`, which writes the new name in its place; a form withdrawn is refused
-only in that form, the key standing in its current one.
+only in that form, the key standing in its current one. A key that goes with nothing to move, as
+a segment's spoken text that the engine derives from its text and its edition's pronunciation, is
+removable: its refusal names `filmkit edit --successors`, which removes it from each source the
+engine writes whole.
 
 The table is the rows that carry no release, followed by each release's renamed rows of the kinds
 a part holds, a key of the part or a value of its normalization rules' `kind`, one group a

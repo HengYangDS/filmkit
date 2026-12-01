@@ -31,8 +31,9 @@ does:
   the rows of the sheets put to the owner derive, which the film's table of sheets names
   (`filmkit.narration.sheets`). With `--successors` instead, it writes in the
   declaration and each edition's sources the new name of each renamed key or value that the
-  loader refuses, on a film that does not load for them, or with `--dry-run` reports each
-  (`filmkit.declared_sources.successors`).
+  loader refuses, and removes each removable key it refuses, as a segment's spoken text, from the
+  sources the engine writes whole, on a film that does not load for them, or with `--dry-run`
+  reports each (`filmkit.declared_sources.successors`).
 - `subset` cuts each font subset the film declares to the characters the film draws, from the
   whole font that `supply` placed, and writes each whose bytes change, or with `--dry-run`
   reports each cut (`filmkit.picture.subsets`).
@@ -142,7 +143,8 @@ def arguments() -> argparse.ArgumentParser:
     asked.add_argument(
         "--successors",
         action="store_true",
-        help="write the new name of each renamed key or value that the loader refuses",
+        help="write the new name of each renamed key or value that the loader refuses, and remove "
+        "each removable key it refuses",
     )
     editing.add_argument("--dry-run", action="store_true", help="report the edits, write nothing")
     subsetting = verbs.add_parser(
@@ -352,8 +354,8 @@ def supplied(parts: list[str]) -> int:
 def edited(edits: str | None, sheets: str | None, successors: bool, dry_run: bool) -> int:
     """`filmkit edit`: the edits of an edits file, or those the sheets of the film's table
     derive, applied or reported; or with `successors` each renamed key's new name written in the
-    film's sources, or reported, before the film loads, since importing `script_edits` loads it;
-    or the refusal of one that does not apply."""
+    film's sources and each removable key removed from them, or reported, before the film loads,
+    since importing `script_edits` loads it; or the refusal of one that does not apply."""
     import filmkit.repository as repository
 
     try:

@@ -25,11 +25,13 @@ the refusal names `filmkit edit --edits`, with which its author removes it first
 its new words after.
 Marks that an edit places stand immediately before their first unit and after their last.
 
-Each segment whose thoughts changed has its text rebuilt from its plain thoughts, and each bound
-retake follows its exact text to its new index; a retake whose text no longer occurs exactly once is
-released. An edit of marks alone is written and keeps the text, the speech and every retake. After
-the edits, each retake of a segment the edited script holds that no longer binds its thought's
-speech there through the edition's pronunciation is released too, by the one rule that names it
+Each segment whose thoughts changed has its text rebuilt from its plain thoughts, and states no
+spoken text, which its readers derive from that text
+(`filmkit.narration.pronunciation.pronunciation_text`); each bound retake follows its exact text to
+its new index; a retake whose text no longer occurs exactly once is released. An edit of marks alone
+is written and keeps the text, the speech and every retake. After the edits, each retake of a
+segment the edited script holds that no longer binds its thought's speech there through the
+edition's pronunciation is released too, by the one rule that names it
 (`filmkit.narration.retakes.stale_retakes`), a retake whose own spoken text an edit of the
 pronunciation changed among them; it is named among its segment's released retakes by its index
 before the edits, and a segment whose thoughts no edit changed gets an entry for it.

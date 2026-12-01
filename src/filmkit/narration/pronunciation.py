@@ -293,7 +293,8 @@ def _arpabets(value: object):
 def spoken(script: dict) -> dict:
     """What the narration, its convergence and the selection read of a script: its pause policy,
     `voice_performance`, and its segments in their order, each by the fields `SPOKEN_SEGMENT`
-    names, its id, text and thoughts; a field the script does not hold is left out.
+    names, its id, text and thoughts, from which each reader derives its spoken text
+    (`pronunciation_text`); a field the script does not hold is left out.
     Their nodes are stale by a change of these and fresh after any other, its anchors and
     chapters among them. The narration's judgment also reads the whole script for its line
     `rate` (`filmkit.narration.caption_rate.plan`): its `caption_timing`, and each segment's
@@ -318,7 +319,8 @@ def read_spoken(path: str | Path) -> dict:
 
 def pronunciation_text(section: dict, contract: dict) -> str:
     """The spoken text that an edition's pronunciation, `contract`, derives from a section's text:
-    each of its normalization rules applied in turn."""
+    each of its normalization rules applied in turn. Every reader of a segment's spoken text
+    derives it here, and no script states one (`filmkit.withdrawn`)."""
     derived = section["text"]
     for rule in contract["normalization"]:
         derived = _normalized(derived, rule)
@@ -340,9 +342,10 @@ def _normalized(text: str, rule: dict) -> str:
 def validate_language_reference(narration: dict, cast: dict, code: str) -> str:
     """Hold an edition's text and its cast's reference transcript to the edition's language.
 
-    The text holds no character of a script that the language neither writes nor reads as
-    another language (`filmkit.languages`), and the reference transcript holds a character of a
-    script the language writes. Every refusal names the segment and the script, or the cast.
+    Each segment's text, and the spoken text derived from it where the segment holds one, holds no
+    character of a script that the language neither writes nor reads as another language
+    (`filmkit.languages`), and the reference transcript holds a character of a script the language
+    writes. Every refusal names the segment and the script, or the cast.
 
     Returns:
         The language's name as the speech models take it.
@@ -372,7 +375,8 @@ def validate_language_reference(narration: dict, cast: dict, code: str) -> str:
 
 
 def native_utterance_plan(section: dict, contract: dict) -> list[dict]:
-    """The section's authored thoughts and their spoken text, before any model or write.
+    """The section's authored thoughts, each with the spoken text its edition's normalization
+    derives from it (`pronunciation_text`), before any model or write.
 
     Raises:
         ThoughtsError: the section's thoughts do not read (`authored_groups`), named in one line;
