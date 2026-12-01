@@ -62,6 +62,7 @@ import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.delivery.player import COVER
 from filmkit.film import Declared
+from filmkit.graph import places as place_rule
 
 MANIFEST = Path(repository.RELEASE_RECORD)
 RELEASE = Path("build/artifacts/release")
@@ -157,7 +158,10 @@ def members(
             document.name: ("document", document)
             for document in (edition.srt, edition.vtt, edition.transcript)
         },
-        release_name(edition, Path(COVER)): ("document", edition.artifacts / packaging.COVER_PNG),
+        release_name(edition, Path(COVER)): (
+            "document",
+            place_rule.resolve(edition.artifacts / packaging.COVER_PNG),
+        ),
         release_name(edition, review): ("review", review),
         release_name(edition, report): ("review", report),
     }

@@ -407,9 +407,8 @@ def qualify(
     renditions = {
         edition.film(kind).name: rendition for kind, rendition in production.RENDITIONS.items()
     }
-    if sorted(path.name for path in files) != sorted(renditions) or any(
-        path.parent != edition.artifacts for path in files
-    ):
+    current = {edition.film(kind) for kind in production.RENDITIONS}
+    if sorted(path.name for path in files) != sorted(renditions) or not set(files) <= current:
         msg = "An edition is verified as its four current delivered films"
         raise VerificationError(msg)
     report = {

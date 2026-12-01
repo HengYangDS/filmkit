@@ -32,8 +32,9 @@ qualification (`filmkit.picture.qualification`). A rendered pair is compared at 
   densest 32-pixel block outside the band. The record keeps the one-frame transients and the
   slivers within the declared bound, and a frame beyond it is refused like a fault.
 
-The record, build/evidence/editions/<code>/caption-equivalence.json, binds the composition, the
-timeline, the engine version and both pictures' stage documents, files and receipts, and holds
+The record, build/evidence/editions/<code>/caption-equivalence.json below its run's key folder
+(`filmkit.graph.places`), binds the composition, the timeline, the engine version and both
+pictures' stage documents, files and receipts, and holds
 each level's measures and its findings; a refusal raises `PictureError` after it is written.
 
 Run by `filmkit build compare-pictures:<code>`.

@@ -72,6 +72,7 @@ import filmkit.languages as languages
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
 from filmkit.film import FILM
+from filmkit.graph import places as place_rule
 from filmkit.narration import anchors
 from filmkit.narration.pronunciation import (
     HAN,
@@ -336,13 +337,19 @@ def edition_thoughts(script: dict, contract: dict) -> list[Thought]:
 
 
 def plan_path(code: str) -> str:
-    """Where the readings check writes an edition's occurrence plan."""
-    return f"build/evidence/readings/{code}-plan.json"
+    """Where the readings check writes an edition's occurrence plan, as the place rule puts it."""
+    return placed(f"build/evidence/readings/{code}-plan.json")
 
 
 def proposals_path(code: str) -> str:
-    """Where the readings check writes an edition's proposed declarations."""
-    return f"build/evidence/readings/{code}-proposals.json"
+    """Where the readings check writes an edition's proposed declarations, as the place rule
+    puts it."""
+    return placed(f"build/evidence/readings/{code}-proposals.json")
+
+
+def placed(path: str) -> str:
+    """A place of today below the root, where the place rule puts it."""
+    return repository.relative(place_rule.resolve(repository.ROOT / path))
 
 
 def segments(text: str) -> list[tuple[int, int]]:

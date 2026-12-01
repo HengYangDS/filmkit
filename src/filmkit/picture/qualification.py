@@ -21,7 +21,8 @@ are recorded as facts that decide nothing, from one pass over both renders.
 A native render reads no declared capture. The sample film's build runs the qualification, so
 every engine release qualifies the canvas build it pins.
 
-The record, build/evidence/editions/<code>/renderer-qualification.json, states what ran, not
+The record, build/evidence/editions/<code>/renderer-qualification.json below its run's key
+folder (`filmkit.graph.places`), states what ran, not
 what the engine pins: the canvas package, its version and the integrity the film's installed
 packages record for it, the native library the second render's processes loaded and the text
 renderer they ran, as that render's receipt names them, and `pinned_build`, whether that is the

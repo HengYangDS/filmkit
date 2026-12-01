@@ -5,6 +5,7 @@ import shutil
 from pathlib import PurePosixPath
 
 import pytest
+from node_runs import ran_over
 from pydantic import TypeAdapter
 from release_build import DECLARED, SOURCES, refused, uncaptioned_stage, unchanged_refusal
 
@@ -214,8 +215,7 @@ def test_a_soundtrack_changed_by_no_declared_writer_refuses_the_release_and_its_
     built, table_of
 ):
     table_of("assemble")
-    with runs.run("zh", "assemble"):
-        pass
+    ran_over(("assemble", "zh"))
     soundtrack = built.editions["zh"].edition.soundtrack
     soundtrack.write_bytes(soundtrack.read_bytes() + b"changed by hand")
     for arguments in (["--dry-run"], []):

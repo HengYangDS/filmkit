@@ -131,9 +131,9 @@ def candidate_picture_inputs(edition: Edition) -> tuple[dict, dict]:
         "assembly": assembly_sha256,
         "soundtrack": soundtrack_sha256,
     }
-    inputs = {
-        key: {"path": below_root(path), "sha256": digests[key]} for key, path in places.items()
-    }
+    # By digest alone: an upstream run of equal bytes leaves them in another key folder (design
+    # decision 2 of key-outputs-by-their-inputs).
+    inputs = {key: {"sha256": digests[key]} for key in places}
     return inputs, timeline
 
 

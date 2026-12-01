@@ -386,7 +386,7 @@ TABLE = (
         lambda e: (
             {f"film_{kind}": e.film(kind) for kind in packaging.RENDITIONS}
             | {"film_package": e.film_package}
-            | {"packaging_failure": e.evidence / packaging.FAILURE_RECEIPT}
+            | {"packaging_failure": root(e.evidence / packaging.FAILURE_RECEIPT)}
             | metadata(e)
         ),
         "heavy",

@@ -70,6 +70,7 @@ import filmkit.repository as repository
 import filmkit.tools as tools
 from filmkit.delivery.packaging import LANGUAGE_INDEX, viewing_members
 from filmkit.film import FILM
+from filmkit.graph import places as place_rule
 from filmkit.picture.rendering import PictureError
 from filmkit.production import CODES, Edition
 
@@ -251,12 +252,19 @@ def edition_members(edition: Edition) -> list[str]:
 
 
 def plan(root: Path) -> list[tuple[Path, str]]:
-    """Each delivery member's source and destination-relative path."""
-    members = [(root / LANGUAGE_INDEX, LANGUAGE_INDEX.name)]
+    """Each delivery member's source, below `root` where the place rule puts it, and its
+    destination-relative path."""
+
+    def source(place: Path) -> Path:
+        return root / place_rule.resolve(place).relative_to(repository.ROOT)
+
+    members = [(source(repository.ROOT / LANGUAGE_INDEX), LANGUAGE_INDEX.name)]
     for code in CODES:
         edition = Edition(code)
-        folder = root / edition.artifacts.relative_to(repository.ROOT)
-        members.extend((folder / name, f"{code}/{name}") for name in edition_members(edition))
+        members.extend(
+            (source(edition.artifacts / name), f"{code}/{name}")
+            for name in edition_members(edition)
+        )
     return members
 
 

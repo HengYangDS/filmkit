@@ -46,6 +46,7 @@ import filmkit.review.endings as review_endings
 import filmkit.review.motion as review_motion
 import filmkit.soundtrack.level as soundtrack_level
 from filmkit.film import FILM
+from filmkit.narration.narrate import evidence_paths
 from filmkit.picture.sync_audit import SUMMARY_KEYS
 from filmkit.review import ReviewError
 from filmkit.review.support import thought_spans, wav_frames
@@ -414,7 +415,7 @@ def recognition(edition: production.Edition) -> dict:
     """Recognized units of each selected recording against its script text."""
     records = repository.read(edition.narration_selected)["records"]
     selected = {record["id"]: record for record in records}
-    asr = repository.read(edition.ear_first / "asr.json")
+    asr = repository.read(evidence_paths(edition.code)["asr"])
     joiner = " " if edition.declaration.spaced else ""
     differences, script_units, differing = [], 0, 0
     for record in asr["records"]:

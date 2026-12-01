@@ -95,7 +95,6 @@ def test_a_retake_writes_narrate_s_partial_record_and_leaves_its_record(root, mo
     assert isinstance(read("narrate"), records.RunRecord)
     assert read("narrate").engine.pins  # the model snapshots, by repository and revision
     narrate.narrate("zh", "24", narrate.Scope.ALL)
-    narrate.narrate("zh", "", narrate.Scope.CHECKS)
     assert records.place("narrate", "zh").read_bytes() == whole
     assert isinstance(read("narrate", partial=True), records.PartialRecord)
 

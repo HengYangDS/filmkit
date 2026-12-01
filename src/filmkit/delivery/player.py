@@ -55,6 +55,7 @@ import filmkit.repository as repository
 from filmkit.captions.documents import clock, transcript_parts
 from filmkit.captions.timing import shown_text, typeset
 from filmkit.film import FILM
+from filmkit.graph import places as place_rule
 from filmkit.production import CODES, RENDITIONS, UHD, VIEWING, Edition
 from filmkit.specification import AUTHOR, FPS
 
@@ -251,7 +252,7 @@ def download_files(edition: Edition) -> list[tuple[str, str, str]]:
 
 def file_size(edition: Edition, name: str) -> int | None:
     """The size in bytes of a delivered file beside the player, or None before it is made."""
-    path = edition.artifacts / name
+    path = place_rule.resolve(edition.artifacts / name)
     return path.stat().st_size if path.is_file() else None
 
 
@@ -278,7 +279,8 @@ def file_link(edition: Edition, name: str, label: str) -> str:
 
 def embedded(edition: Edition, name: str, media_type: str) -> str:
     """A delivered text file as a data URL of its bytes."""
-    data = base64.b64encode((edition.artifacts / name).read_bytes()).decode("ascii")
+    data = base64.b64encode(place_rule.resolve(edition.artifacts / name).read_bytes())
+    data = data.decode("ascii")
     return f"data:{media_type};charset=utf-8;base64,{data}"
 
 

@@ -325,9 +325,9 @@ def metadata(edition: Edition) -> Places:
     """The viewing package's own files."""
     output = edition.artifacts
     return Places(
-        cover_png=output / packaging.COVER_PNG,
-        cover_jpg=output / packaging.COVER_JPEG,
-        player=output / packaging.PAGE,
+        cover_png=root(output / packaging.COVER_PNG),
+        cover_jpg=root(output / packaging.COVER_JPEG),
+        player=root(output / packaging.PAGE),
         shot_plan=edition.shot_plan,
         viewing_package=edition.viewing_package,
     )
@@ -349,4 +349,4 @@ def only(name: str, path: Callable[[Edition], Path | Folder]) -> Callable[[Editi
 
 def work(name: str) -> Callable[[Edition], Path]:
     """A file or folder below the work folder, named for the edition."""
-    return lambda edition: root("build/runtime/work") / name.format(code=edition.code)
+    return lambda edition: root(f"build/runtime/work/{name.format(code=edition.code)}")

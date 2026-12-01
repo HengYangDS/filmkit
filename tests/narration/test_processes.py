@@ -317,9 +317,6 @@ def test_a_narration_records_the_count_of_processes_it_may_use(narrating, monkey
     monkeypatch.setenv(processes.VARIABLE, "1")
     narration_narrate.main(["--language", "zh"])
     assert records.read(records.place("narrate", "zh")).settings == {"narration_processes": 1}
-    # The checks alone narrate nothing, so their partial record names no count.
-    narration_narrate.main(["--language", "en", "--skip-generation"])
-    assert records.read(records.place("narrate", "en", partial=True)).settings == {}
 
 
 def test_a_value_that_is_no_count_refuses_the_narration_before_any_step(narrating, monkeypatch):

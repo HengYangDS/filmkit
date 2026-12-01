@@ -61,6 +61,7 @@ from filmkit.delivery.player import (
 )
 from filmkit.delivery.track_language import set_chapter_language
 from filmkit.film import FILM
+from filmkit.graph import places as place_rule
 from filmkit.picture.derivation import film_source
 from filmkit.picture.equivalence import require_equivalence
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, validate_picture
@@ -218,7 +219,10 @@ def package_metadata(edition: Edition) -> None:
     copied = copied_players(repository.ROOT, FILM)
     if copied:
         raise PackagingError(copied)
-    output = edition.artifacts
+
+    def output(name: str) -> Path:
+        return place_rule.resolve(edition.artifacts / name)
+
     source_cover = repository.ROOT / edition.cover
     if not source_cover.is_file():
         msg = (
@@ -227,7 +231,7 @@ def package_metadata(edition: Edition) -> None:
         )
         raise PackagingError(msg)
     version = film_version()
-    target_cover = output / COVER_PNG
+    target_cover = output(COVER_PNG)
     if not target_cover.exists() or sha(target_cover) != sha(source_cover):
         shutil.copy2(source_cover, target_cover)
     timeline = read(edition.timeline)
@@ -242,12 +246,12 @@ def package_metadata(edition: Edition) -> None:
     if len(chapters) != CHAPTERS:
         msg = f"The films have {CHAPTERS} chapters, not {len(chapters)}"
         raise PackagingError(msg)
-    with Image.open(output / COVER_PNG) as cover:
+    with Image.open(output(COVER_PNG)) as cover:
         if cover.width * 9 != cover.height * 16:
             msg = f"The cover must be 16:9, not {cover.width}x{cover.height}"
             raise PackagingError(msg)
-        cover.convert("RGB").save(output / COVER_JPEG, quality=95)
-    (output / PAGE).write_text(player_page(edition, version), encoding="utf-8")
+        cover.convert("RGB").save(output(COVER_JPEG), quality=95)
+    output(PAGE).write_text(player_page(edition, version), encoding="utf-8")
     members = viewing_members(edition)
     write(
         edition.viewing_package,
@@ -258,7 +262,7 @@ def package_metadata(edition: Edition) -> None:
             "author": AUTHOR,
             "version": version,
             "chapters": CHAPTERS,
-            "members": [{"path": name, "sha256": sha(output / name)} for name in members],
+            "members": [{"path": name, "sha256": sha(output(name))} for name in members],
             "scope": "Metadata and player derivation; actual playback checked separately",
         },
     )
@@ -273,7 +277,7 @@ def film_inputs(edition: Edition) -> dict[str, Path]:
         "uncaptioned_picture_sha256": edition.rendered(captions=False).file,
         "caption_equivalence_sha256": edition.caption_equivalence,
         "soundtrack_sha256": edition.soundtrack,
-        "cover_sha256": edition.artifacts / COVER_JPEG,
+        "cover_sha256": place_rule.resolve(edition.artifacts / COVER_JPEG),
         "script_sha256": repository.ROOT / edition.script,
         "chapters_sha256": edition.chapter_metadata,
         "version_sha256": repository.ROOT / VERSION,
@@ -479,7 +483,7 @@ def encode(
         run(command, timeout=deadline)
     except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
         write(
-            edition.evidence / FAILURE_RECEIPT,
+            place_rule.resolve(edition.evidence / FAILURE_RECEIPT),
             {
                 "input_bindings": {
                     key: value for key, value in package.items() if key != "editions"
@@ -507,7 +511,7 @@ def attach_cover_and_keys(
         "-i",
         str(intermediate),
         "-i",
-        str(edition.artifacts / COVER_JPEG),
+        str(place_rule.resolve(edition.artifacts / COVER_JPEG)),
         "-map",
         "0:v:0",
         "-map",
@@ -653,6 +657,6 @@ def package_film(edition: Edition) -> None:
         write(edition.film_package, package)
         print(json.dumps({"film": target.name, "bytes": target.stat().st_size}), flush=True)
     write(edition.film_package, package)
-    (edition.evidence / FAILURE_RECEIPT).unlink(missing_ok=True)
+    place_rule.resolve(edition.evidence / FAILURE_RECEIPT).unlink(missing_ok=True)
     # The player names the films' sizes, known only now.
     package_metadata(edition)

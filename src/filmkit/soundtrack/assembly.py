@@ -538,7 +538,7 @@ def assemble(edition: Edition) -> None:
     # Refused before a recording is decoded or a file written: a value the chapter metadata
     # cannot keep would otherwise be met after the soundtrack and the timeline were written.
     require_metadata_values(script, edition.script, edition)
-    edition.artifacts.mkdir(parents=True, exist_ok=True)
+    edition.timeline.parent.mkdir(parents=True, exist_ok=True)
     decoded = decode_recordings(edition, segments, records)
     clips = designed_clips(segments, records, alignments, decoded, policy, releases)
     parts = segment_gains(clips, policy["segment_level_tolerance"])

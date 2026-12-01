@@ -4,8 +4,8 @@
 timeline at one thirtieth of a second with its label, text and mark traces, the sync audit on
 those traces, the text measures of `filmkit.picture.text_trace`, the motion audit at 30 frames
 per second and the detail audit at the film's 60, the audits measuring text by the advance
-widths of the film's declared faces (`filmkit.picture.metrics`). Their reports go to
-build/runtime/work/picture-gates/<code>/. The
+widths of the film's declared faces (`filmkit.picture.metrics`). Their reports go to the gate's
+key folder of build/runtime/work/picture-gates/<code>/ (`filmkit.graph.places`). The
 edition's gate record binds the SHA-256 of the composition, the timeline, the stylesheet and each
 declared font, the engine version and the frames the frame audit checked; it holds each report's
 SHA-256, every gated finding and every recorded finding, and passes only when there is no gated
@@ -72,6 +72,7 @@ import filmkit.released as released
 import filmkit.repository as repository
 import filmkit.tools as tools
 from filmkit.film import FILM
+from filmkit.graph import places as place_rule
 from filmkit.graph import target
 from filmkit.narration import anchors
 from filmkit.picture import anchor_reads, metrics, renderer, rendering, sync_audit, text_trace
@@ -678,7 +679,7 @@ def check_picture(edition: Edition) -> dict:
     # refused before any audit starts. The record's binding below then holds it until the render.
     stage = require_uncaptioned_stage(edition)
     rendering.require_current_stage(edition, stage, captions=False)
-    work = repository.ROOT / WORK / edition.code
+    work = place_rule.resolve(repository.ROOT / WORK / edition.code)
     bound = current_bindings(edition)
     audited(edition, work, stage)
     judged = audit_findings(edition, work)

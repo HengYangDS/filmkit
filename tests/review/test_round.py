@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from node_runs import ran_over
 from preparing import ROUND, prepare, refusal
 
 import filmkit.declared_sources as declared_sources
@@ -275,16 +276,9 @@ def test_a_declaration_s_accepted_severities_reach_the_record_through_the_loader
 # A round's preparation runs `filmkit verify` before it writes anything (record-every-run).
 
 
-def recorded(*named):
-    """Record a run of each node of an edition that states its files as they stand."""
-    for name, code in named:
-        with runs.run(code, name):
-            pass
-
-
 def test_a_preparation_is_refused_for_a_film_changed_by_no_declared_writer(put, ready, table_of):
     table_of("package-film")
-    recorded(*(("package-film", code) for code in CODES))
+    ran_over(*(("package-film", code) for code in CODES))
     film = Edition("zh").film("1080p-captioned")
     put(film, "a film changed by hand\n")
     assert refusal().startswith(
@@ -299,14 +293,14 @@ def test_a_preparation_after_a_repair_writes_the_round(ready, table_of):
     # A build of the three nodes alone, whole for `filmkit verify` (`table_of`).
     table_of("render-picture", "compare-pictures", "package-film")
     for code in CODES:
-        recorded(("render-picture", code), ("compare-pictures", code))
+        ran_over(("render-picture", code), ("compare-pictures", code))
     edition = Edition("zh")
     with runs.run("zh", "repair-pictures"):
-        with runs.node("zh", "render-picture"):
-            edition.rendered(True).file.write_bytes(b"the repaired picture")
-        with runs.node("zh", "compare-pictures"):
+        with runs.node("zh", "render-picture", attempt=1):
+            repository.write_bytes(edition.rendered(True).file, b"the repaired picture")
+        with runs.node("zh", "compare-pictures", attempt=1):
             repository.write(edition.caption_equivalence, {"verdict": "pass", "findings": []})
-    recorded(*(("package-film", code) for code in CODES))
+    ran_over(*(("package-film", code) for code in CODES))
     assert verify.verify().refusals == ()
     prepare()
     assert "prompts" in [step for step, _ in ready]

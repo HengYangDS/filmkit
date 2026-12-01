@@ -15,10 +15,11 @@ inputs of the run's way, each hashed only where its size or time differs from th
 record, records the way among the run's settings where the node has several, starts the host
 measures (`filmkit.graph.host`) and names the node and edition in `FILMKIT_NODE`, which every
 child inherits (`filmkit.graph.opens`), and a whole run's key in `FILMKIT_KEY`, beside it: each
-output the run writes resolves to its key folder (`filmkit.graph.places`). A run into the key of a
-replaced record first removes that key's folders and the replaced record, which another run left;
-a run of the standing record's key must leave the bytes that record states, and its close fails
-it, naming each place where it left others (design decision 1 of key-outputs-by-their-inputs).
+output the run writes resolves to its key folder, which the opening makes (`filmkit.graph.places`).
+A run into the key of a replaced record first removes that key's folders and the replaced record,
+which another run left; a run of the standing record's key must leave the bytes that record
+states, and its close fails it, naming each place where it left others (design decision 1 of
+key-outputs-by-their-inputs).
 The close states the outputs, takes the start, seconds,
 load, phases and settings from the same `Run`, and writes the node's run record, or for a run
 that is not the node's whole run a partial record (design decision 8 of record-every-run). The
@@ -305,7 +306,7 @@ class NodeRun:
                 places.key(node.name, code, way, self.inputs, engine, attempt) if whole else None
             )
             if self.key:
-                emptied(node, edition, self.key)
+                key_folders(node, edition, self.key)
         self.label, self.outer = nodes.key(node.name, code), os.environ.get(opens.NODE)
         self.outer_key = os.environ.get(places.KEY)
         os.environ[opens.NODE] = self.label
@@ -375,21 +376,23 @@ class NodeRun:
             records.write(records.PartialRecord(**common))
 
 
-def emptied(node: nodes.Node, edition: Edition | None, run_key: str) -> None:
-    """Before a run into the key of a replaced record, which a refused or interrupted build left
-    and an undo returns to, remove that key's folder of each output and the replaced record: a
-    run there writes anew, and a package states when it was made."""
+def key_folders(node: nodes.Node, edition: Edition | None, run_key: str) -> None:
+    """Make the run's key folder of each output but a store, where its owner writes as it wrote
+    at the place of today. Before a run into the key of a replaced record, which a refused or
+    interrupted build left and an undo returns to, each folder is emptied first and the replaced
+    record removed: a run there writes anew, and a package states when it was made."""
     code = edition.code if edition else None
     kept = records.replaced(node.name, code, run_key)
-    if not kept.is_file():
-        return
+    again = kept.is_file()
     with places.today():
         outputs = node.outputs(edition)
     for name, place in outputs.items():
         if name not in node.stores:
             folder = places.keyed(records.file_of(place), node.name, run_key).parent
-            shutil.rmtree(folder, ignore_errors=True)
-    kept.unlink()
+            if again:
+                shutil.rmtree(folder, ignore_errors=True)
+            folder.mkdir(parents=True, exist_ok=True)
+    kept.unlink(missing_ok=True)
 
 
 def unwritten(label: str, error: Exception) -> None:

@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from node_runs import ran_over
 from preparing import PREPARED, REGISTER_REPORT, ROUND, names, prepare, refusal, tree
 from still_records import REQUIRE_FILM_SCAN
 
@@ -24,7 +25,6 @@ import filmkit.review.round as review_round
 import filmkit.soundtrack.level as soundtrack_level
 import filmkit.sources as sources
 from filmkit.film import FILM, Film
-from filmkit.graph import runs
 from filmkit.narration.spoken_units import AlignmentError
 from filmkit.picture.errors import PictureError
 from filmkit.production import CODES, Edition
@@ -190,9 +190,7 @@ def test_a_round_names_the_outputs_of_the_standing_records_and_lists_them_beside
     table_of("assemble", "check-sound", "package-film")
     for code in CODES:
         put(Edition(code).sound_gates, {"passed": True})
-        for name in ("assemble", "check-sound", "package-film"):
-            with runs.run(code, name):
-                pass
+        ran_over(*((name, code) for name in ("assemble", "check-sound", "package-film")))
     folder = prepare()
     listed = json.loads((folder / "outputs.json").read_text())["outputs"]
     paths = [item["path"] for item in listed]

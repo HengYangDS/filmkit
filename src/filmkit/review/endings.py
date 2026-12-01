@@ -16,6 +16,7 @@ import numpy as np
 
 import filmkit.narration.spoken_units as spoken_units
 import filmkit.repository as repository
+from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.run_on import ALIGNER_STEP_SECONDS
 from filmkit.narration.take_edges import decay, ending, phrase_ends
 from filmkit.review.support import aligned_thoughts, wav_frames
@@ -58,7 +59,7 @@ DECAY_LEAD_SECONDS = 0.01
 
 def thought_endings(edition: production.Edition) -> dict:
     """The natural endings of every thought take bound by the narration receipt."""
-    receipt = repository.read(edition.ear_first / "narration-receipt.json")
+    receipt = repository.read(evidence_paths(edition.code)["receipt"])
     thoughts, abrupt = 0, []
     for record in receipt["records"]:
         for group in record["utterance_groups"]["records"]:

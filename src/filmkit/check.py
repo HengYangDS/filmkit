@@ -75,6 +75,7 @@ from typing import TYPE_CHECKING
 import filmkit.film as film
 import filmkit.released as released
 import filmkit.repository as repository
+from filmkit.graph import places as place_rule
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -543,7 +544,7 @@ def run(root: Path | None = None) -> dict:
     """The node's run: ask every question, write the verdict and the occurrence plans, and refuse
     in one line where a question found anything."""
     verdict = asked(root or repository.ROOT)
-    repository.write(VERDICT, verdict)
+    repository.write(place_rule.resolve(repository.ROOT / VERDICT), verdict)
     if verdict["outcome"] != "pass":
         raise SystemExit(summary(verdict))
     return verdict

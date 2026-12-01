@@ -13,13 +13,12 @@ narration reads anew (`filmkit.graph.plan.holds`), unless the convergence of `fi
 runs it (--converging), which asked the plan before its first model loaded.
 
 Usage: python -m filmkit.narration.narrate
-    --language <code> [--ids 06,07] [--dry-run | --skip-generation] [--converging]
---dry-run prints the narration plan without writing; --skip-generation aligns and
-transcribes the existing receipt. Each step runs under this tool's interpreter, and none
-outlives a narration that is interrupted, asked to end (SIGTERM) or hung up on. A run that is
-not a dry run is a run of the node `narrate`, each step a phase (`filmkit.graph.runs`): one that
-narrates the whole edition writes the node's run record, and one of chosen segments (--ids) or
-of its checks alone (--skip-generation) a partial record, which never makes the node fresh. The
+    --language <code> [--ids 06,07] [--dry-run] [--converging]
+--dry-run prints the narration plan without writing. Each step runs under this tool's
+interpreter, and none outlives a narration that is interrupted, asked to end (SIGTERM) or hung
+up on. A run that is not a dry run is a run of the node `narrate`, each step a phase
+(`filmkit.graph.runs`): one that narrates the whole edition writes the node's run record, and
+one of chosen segments (--ids) a partial record, which never makes the node fresh. The
 record of a run that narrates states how many processes the synthesis may use
 (`filmkit.narration.processes`), which `FILMKIT_NARRATION_PROCESSES` names; a value that is no
 count is refused before any step.
@@ -34,6 +33,7 @@ import time
 import filmkit.child_processes as child_processes
 import filmkit.graph.runs as seam
 import filmkit.repository as repository
+from filmkit.graph import places as place_rule
 from filmkit.narration import processes
 from filmkit.narration.snapshots import ALIGNER as ALIGNER_SNAPSHOT
 from filmkit.production import CODES, Edition
@@ -42,23 +42,27 @@ ALIGNER = ALIGNER_SNAPSHOT.folder
 
 
 class Scope(enum.Enum):
-    """The steps a run takes: every step, the narration plan alone, or the checks alone."""
+    """The steps a run takes: every step, or the narration plan alone."""
 
     ALL = "all"
     PLAN = "plan"
-    CHECKS = "checks"
 
 
 def evidence_paths(code: str, ids: str = "") -> dict[str, str]:
-    """The edition's recordings folder and its receipt, alignment and transcript."""
+    """The edition's recordings folder, a store that keeps its place, and its receipt, alignment
+    and transcript: a whole narration's where the place rule puts them, in the node's key
+    folder, and those of a narration of chosen segments beside the recordings, named after them
+    (design decision 11 of key-outputs-by-their-inputs)."""
     base = Edition(code).ear_first.relative_to(repository.ROOT).as_posix()
     suffix = f"-{ids.replace(',', '-')}" if ids else ""
-    return {
-        "folder": f"{base}/recordings",
-        "receipt": f"{base}/narration-receipt{suffix}.json",
-        "alignment": f"{base}/alignment{suffix}.json",
-        "asr": f"{base}/asr{suffix}.json",
-    }
+    stems = {"receipt": "narration-receipt", "alignment": "alignment", "asr": "asr"}
+    found = {name: f"{base}/{stem}{suffix}.json" for name, stem in stems.items()}
+    if not ids:
+        found = {
+            name: repository.relative(place_rule.resolve(repository.ROOT / path))
+            for name, path in found.items()
+        }
+    return {"folder": f"{base}/recordings", **found}
 
 
 def steps(code: str, ids: str = "", scope: Scope = Scope.ALL) -> list[tuple[str, list[str]]]:
@@ -117,7 +121,7 @@ def steps(code: str, ids: str = "", scope: Scope = Scope.ALL) -> list[tuple[str,
             ],
         ),
     ]
-    return checks if scope is Scope.CHECKS else [("narration", narration), *checks]
+    return [("narration", narration), *checks]
 
 
 def judged(code: str) -> tuple[str | None, bool]:
@@ -146,24 +150,14 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Narrate, align and transcribe one edition.")
     parser.add_argument("--language", choices=CODES, required=True)
     parser.add_argument("--ids", default="", help="Comma-separated segment ids")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--dry-run", action="store_true", help="Print the narration plan only")
-    mode.add_argument(
-        "--skip-generation",
-        action="store_true",
-        help="Align and transcribe the existing receipt",
-    )
+    parser.add_argument("--dry-run", action="store_true", help="Print the narration plan only")
     parser.add_argument(
         "--converging",
         action="store_true",
         help="Run by filmkit narrate, which asked the plan before any model loaded",
     )
     options = parser.parse_args(argv)
-    scope = Scope.ALL
-    if options.dry_run:
-        scope = Scope.PLAN
-    elif options.skip_generation:
-        scope = Scope.CHECKS
+    scope = Scope.PLAN if options.dry_run else Scope.ALL
     if scope is not Scope.PLAN and not options.converging:
         refused, _ = judged(options.language)
         if refused:
@@ -183,11 +177,9 @@ def narrate(code: str, ids: str, scope: Scope) -> None:
         count = processes.count()
     except processes.ProcessesError as error:
         raise SystemExit(str(error)) from None
-    # A narration of chosen segments or of its checks alone is a run of part of the node.
-    whole = scope is Scope.ALL and not ids
-    with seam.run(code, "narrate", whole=whole) as run:
-        if scope is Scope.ALL:
-            run.settings["narration_processes"] = count
+    # A narration of chosen segments is a run of part of the node.
+    with seam.run(code, "narrate", whole=not ids) as run:
+        run.settings["narration_processes"] = count
         run_steps(code, ids, scope)
 
 
