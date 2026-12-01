@@ -115,12 +115,12 @@ async function playback(page, file, dimensions, duration) {
   return state;
 }
 
-/* Click a control with the film in view through the watch of the screen, which sets apart the frames it received
+/** Click a control with the film in view through the watch of the screen, which sets apart the frames it received
  * before the click, and wait until the film whose name ends `file` shows, paused or playing as before, then a little
  * longer; returns the time before the click, what the browser showed after it, the seconds that passed until then on
  * the check's monotonic clock, and what the page painted meanwhile. A page that does not switch or play on is judged,
  * not waited for. */
-async function watchedSwitch(page, selector, file, playing, cover) {
+export async function watchedSwitch(page, selector, file, playing, cover) {
   await page.$eval("#film", (video) => video.scrollIntoView({ block: "start" }));
   const watch = await watchScreen(page, cover);
   const from = await page.$eval("#film", (video) => video.currentTime);

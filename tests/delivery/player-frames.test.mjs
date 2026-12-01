@@ -1,6 +1,7 @@
 /** Exercise how the readback judges what a player paints through a switch: the grid it samples over the film's box,
- * the frames that paint the cover or one flat colour, a switch whose frames were not read, and the screencast it
- * watches the switch with, on a stand-in page and in the browser build supplied below the sample film. */
+ * the frames that paint the cover or one flat colour, a switch whose frames were not read, the screencast it watches
+ * the switch with and the watched switch itself, on a stand-in page, and the watch in the browser build supplied below
+ * the sample film. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { constants } from "node:fs";
@@ -16,6 +17,7 @@ import {
   samplesOf,
   watchScreen,
 } from "../../src/filmkit/delivery/player-frames.mjs";
+import { watchedSwitch } from "../../src/filmkit/delivery/player-read.mjs";
 import { browserPath, launchBrowser } from "../../src/filmkit/picture/headless-browser.mjs";
 
 /* An image of one colour with a block of another, as decoded RGBA pixels. */
@@ -214,9 +216,12 @@ test("the screencast is read in the film's box at each frame's scroll and timed 
 
 /* A stand-in browser whose screencast stamps each frame `stamp(now)`, `now` being the check's Date.now() as the frame is
  * sent. Its page sends the film's frame when the screencast starts, as a still page does, and on the click a frame of
- * the cover and one of the film. */
-function stampingBrowser(stamp) {
+ * the cover and one of the film, and the chosen film, its paused viewing film without captions, then shows. Given a
+ * `clock`, the page also moves the check's clock: the film's frame arrives at 960 ms, the cover's at 980, the film's
+ * next at 1160, and the chosen film shows at 1210. */
+function stampingBrowser(stamp, clock = null) {
   const listeners = {};
+  const at = (ms) => clock && (clock.now = ms);
   const cast = (picture) =>
     listeners["Page.screencastFrame"]({
       data: png(castOf(picture, 0)).toString("base64"),
@@ -232,18 +237,30 @@ function stampingBrowser(stamp) {
   const client = {
     on: (type, listener) => (listeners[type] = listener),
     send: async (method) => {
-      if (method === "Page.startScreencast") cast(filmFrame());
+      if (method !== "Page.startScreencast") return;
+      at(960);
+      cast(filmFrame());
     },
     detach: async () => {},
   };
+  const film = {
+    currentSrc: "file:///delivery/zh/reel-zh-1080p-uncaptioned.mp4",
+    currentTime: 12,
+    paused: true,
+    textTracks: [{ mode: "hidden" }],
+    scrollIntoView: () => {},
+    getBoundingClientRect: () => ({ x: 20, y: 15, width: 80, height: 45 }),
+  };
   return {
     createCDPSession: async () => client,
-    $eval: async (_, read) =>
-      read({ getBoundingClientRect: () => ({ x: 20, y: 15, width: 80, height: 45 }) }),
+    $eval: async (_, read) => read(film),
     click: async () => {
+      at(980);
       cast(COVER);
+      at(1160);
       cast(filmFrame(1));
     },
+    waitForFunction: async () => at(1210),
   };
 }
 
@@ -268,6 +285,43 @@ test("a switch is read by the order of its frames and its click, whatever time t
     }
   } finally {
     delete globalThis.window;
+  }
+});
+
+test("a watched switch clicks through its watch and is timed on the check's clock", async () => {
+  // The captions control turns the captions off on the paused viewing film, on a browser that stamps ahead as 158
+  // does; the stand-in moves the check's clock, so the switch's elapsed seconds and the cover's time are exact.
+  const clock = { now: 0 },
+    realClock = globalThis.performance;
+  globalThis.window = { scrollX: 0, scrollY: 0 };
+  globalThis.document = { getElementById: () => ({ getAttribute: () => "false" }) };
+  globalThis.performance = { now: () => clock.now };
+  try {
+    const page = stampingBrowser((now) => now + 8, clock);
+    const read = await watchedSwitch(
+      page,
+      "#captions",
+      "-1080p-uncaptioned.mp4",
+      false,
+      coverSamples(COVER),
+    );
+    assert.deepEqual(read.painted, { frames: 3, cover: [20], flat: [] }, "what the switch painted");
+    assert.equal(read.elapsed, 0.25, "the seconds from the click until the chosen film showed");
+    assert.deepEqual(read, {
+      from: 12,
+      src: "reel-zh-1080p-uncaptioned.mp4",
+      time: 12,
+      paused: true,
+      tracks: 1,
+      mode: "hidden",
+      captions: "false",
+      elapsed: 0.25,
+      painted: { frames: 3, cover: [20], flat: [] },
+    });
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+    globalThis.performance = realClock;
   }
 });
 
