@@ -41,7 +41,7 @@ The review's measurement of delivered endings SHALL take each thought's stop at 
 
 ### Requirement: A run-on reads into the next words with a word space
 
-When the last character of a thought's spoken text that is no closing quote or bracket is neither a space nor wide, a wide character being a Han character or a CJK or full-width mark, and the following thought begins with a letter or a digit that is not wide, its run-on text SHALL begin with a space.
+When the last character of a thought's spoken text that is no closing quote or bracket is neither a space nor wide, a wide character being a Han character or a CJK or full-width mark, and the following thought begins with a letter or a digit that is not wide, its run-on text SHALL begin with a space. One rule SHALL give the text that follows a thought, whether the edition's thoughts are read from a narration receipt or derived from its script through its pronunciation.
 
 #### Scenario: An English thought that ends its segment
 
@@ -62,6 +62,11 @@ When the last character of a thought's spoken text that is no closing quote or b
 
 - **WHEN** a Chinese thought's spoken text ends in Git” and the following thought begins with GitHub
 - **THEN** its run-on text begins with a space
+
+#### Scenario: One rule from a receipt and from a script
+
+- **WHEN** a receipt holds each thought of the sample's Chinese and English scripts with the spoken text its pronunciation derives
+- **THEN** the text that follows each thought, read from the receipt, equals the one derived from the script through the edition's pronunciation
 
 ### Requirement: A take's onset after digital silence is released at a thought join
 
