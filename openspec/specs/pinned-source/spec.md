@@ -8,11 +8,11 @@ Read a film's canonical source at the commit its manifest pins, everywhere the f
 
 ### Requirement: The supply fetches the pinned source at its commit
 
-`filmkit supply` SHALL fetch with Git, from the repository the film's source manifest names, each member document at the pinned commit and no other document, place each at its path below `build/runtime/tool-cache/source/<commit>/`, and then write beside that folder the receipt `<commit>.json`, each member's SHA-256 as fetched, and refuse in one line what it cannot fetch. `--source-only` SHALL supply the source alone.
+`filmkit supply` SHALL fetch with Git, from the repository the film's source manifest names, each member document at the pinned commit and no other document, place each at its path below `build/runtime/tool-cache/source/<commit>/`, and then write beside that folder the receipt `<commit>.json`, each member's SHA-256 as fetched, and refuse in one line what it cannot fetch. The part `source`, named alone (`filmkit supply source`), SHALL supply the source alone.
 
 #### Scenario: The source fetched
 
-- **WHEN** `filmkit supply --source-only` runs for a manifest that pins 17 documents of a repository at one commit
+- **WHEN** `filmkit supply source` runs for a manifest that pins 17 documents of a repository at one commit
 - **THEN** the 17 documents stand at their paths below that commit's folder with the bytes the commit holds, the receipt states each one's SHA-256, no other document of the commit is fetched, and no browser build, dictionary or model is installed
 
 #### Scenario: A source in place
