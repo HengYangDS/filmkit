@@ -20,7 +20,7 @@ None.
 
 ## Impact
 
-- **Engine:** `narration/take_edges.py` (`DECAYED_SECONDS`, `sound_after`); `narration/judgment.py` (`LINES`, `SAID`, `measured`, `judge` and the module's docstring); `narration/converge.py` and `narration/judge.py` (their docstrings count the lines).
+- **Engine:** `narration/take_edges.py` (`DECAYED_SECONDS`, `sound_after`, and `_heard_quiet`, the one reading of a take's 10 ms frame levels and runs of heard quiet that `sound_after` and `phrase_ends` share); `narration/judgment.py` (`LINES`, `SAID`, `measured`, `judge` and the module's docstring); `narration/converge.py` and `narration/judge.py` (their docstrings count the lines).
 - **Tests:** `tests/narration/test_take_edges.py`, `tests/narration/test_judgment.py`; `tests/narration/test_converge_edges.py`, whose halting takes say their words where their alignment alone places them (design decision 9).
 - **Documentation:** `CHANGELOG.md` under `Unreleased`, `Fixed`; the specification through the delta.
 - **Films:** no output byte changes on adoption until a film's next convergence, which judges every take again. Of the 1,253 distinct takes selected in any edition on disk, the line refuses one, the December English 09.3; of the 3,945 unselected takes read it refuses none, nor the seven others, read whole. Every other selected take keeps its bytes.
