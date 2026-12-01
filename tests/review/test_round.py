@@ -35,6 +35,26 @@ def test_the_command_reports_only_its_own_refusals(put):
 
 
 @pytest.mark.usefixtures("unleveled")
+def test_a_review_is_recorded_against_the_current_films_by_name_and_sha256(root, review, put):
+    # The reviewers read the films laid out in the round's folder of films: a review binds them by
+    # name and SHA-256 (design decision 6 of key-outputs-by-their-inputs).
+    for code in CODES:
+        put(root / Edition(code).script, f"{code} script")
+    put(root / picture_rendering.COMPOSITION_SCRIPT, "composition")
+    folder, laid = (
+        root / f"build/{area}/round-6" for area in ("evidence/reviews", "artifacts/review")
+    )
+    for code in CODES:
+        films = Edition(code).films
+        media = [{"path": str(laid / code / f.name), "sha256": repository.sha(f)} for f in films]
+        review(folder, code, media=media)
+    assert len(review_round.review_records(folder)) == len(CODES)
+    put(Edition("zh").film("uhd"), "zh uhd changed")
+    with pytest.raises(ReviewError, match="zh: reviewed media differ"):
+        review_round.review_records(folder)
+
+
+@pytest.mark.usefixtures("unleveled")
 def test_record_writes_reviews_that_verify_film_accepts(root, review, put, capsys):
     for code in CODES:
         put(root / Edition(code).script, f"{code} script")

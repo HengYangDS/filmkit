@@ -74,8 +74,11 @@ def test_a_first_delivery_places_and_reads_back_every_member(film):
         "receipt": str(delivery_folder.PLAYERS),
         "sha256": repository.sha(receipt),
     }
+    # The players were read back from the members laid out in the delivery's work folder, which
+    # stands no more once the delivery ends (design decision 6 of key-outputs-by-their-inputs).
     binding = json.loads((root / delivery_folder.PLAYERS_BINDING).read_text())
-    assert binding["destination"] == str(root / "build/artifacts/film")
+    assert binding["destination"] == str(root / delivery_folder.MEMBERS)
+    assert not (root / delivery_folder.MEMBERS).exists()
     assert [m["path"] for m in binding["members"]] == members(root)
     assert {key: report["film"][key] for key in ("slug", "runtimes")} == {
         "slug": "sample-reel",
@@ -92,6 +95,17 @@ def test_a_first_delivery_places_and_reads_back_every_member(film):
     assert film.tree(destination) == {path: f"current {path}\n" for path in members(root)}
     sums = (root / delivery_folder.SUMS).read_text().splitlines()
     assert sums[0] == f"{sha('current index.html' + chr(10))}  index.html"
+
+
+def test_the_laid_out_folder_holds_every_member_of_the_plan_with_its_source_s_bytes(film):
+    # The folder is emptied first and holds each member at its path as the destination holds it
+    # (design decision 6 of key-outputs-by-their-inputs).
+    root, _ = film
+    folder = root / "build/runtime/work/laid-out"
+    film.write(folder / "left.txt", "left by an earlier run\n")
+    plan = delivery_folder.plan(root)
+    assert delivery_folder.lay_out(plan, folder) == [(folder / path, path) for _, path in plan]
+    assert film.tree(folder) == {path: f"current {path}\n" for path in members(root)}
 
 
 @pytest.mark.rsync

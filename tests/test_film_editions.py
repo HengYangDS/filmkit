@@ -584,6 +584,19 @@ def test_an_unreadable_cast_is_named(declared):
     assert problem.startswith("content/en/voice-reference.json cannot be read: ")
 
 
+def test_a_prompt_line_that_names_a_place_below_build_is_refused_naming_outputs(declared):
+    # A prompt names an output by `{outputs}` (design decision 7 of key-outputs-by-their-inputs).
+    prompt = declared / film.FILM.review.prompt
+    lines = prompt.read_text(encoding="utf-8").splitlines()
+    added = "Read ROOT/build/evidence/editions/{code}/audio-assembly.json for the assembly."
+    prompt.write_text("\n".join([*lines, added]) + "\n", encoding="utf-8")
+    name = film.FILM.review.prompt
+    assert film.problems(declared) == [
+        f"{name}:{len(lines) + 1} names a place below build/artifacts or build/evidence; name an "
+        "output by {outputs} and an edition's delivered files by {editions}"
+    ]
+
+
 def test_a_prompt_that_names_a_former_place_or_is_no_template_is_refused(declared):
     # Once a film removes `sources`, a line that names where the Chinese files stood is still
     # named; a line that is no str.format template is named, not passed over.

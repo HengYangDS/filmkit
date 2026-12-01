@@ -24,6 +24,7 @@ import filmkit.review.round as review_round
 import filmkit.soundtrack.level as soundtrack_level
 import filmkit.sources as sources
 from filmkit.film import FILM, Film
+from filmkit.graph import runs
 from filmkit.narration.spoken_units import AlignmentError
 from filmkit.picture.errors import PictureError
 from filmkit.production import CODES, Edition
@@ -71,7 +72,11 @@ def test_prepare_writes_the_round_of_a_ready_build_and_its_prompts_last(
         ("prompts", kept),
     ]
     assert names(folder) == sorted(
-        [*kept, *(f"{name}-{code}.{kind}" for code in CODES for name, kind in PROMPTED)]
+        [
+            *kept,
+            "outputs.json",
+            *(f"{name}-{code}.{kind}" for code in CODES for name, kind in PROMPTED),
+        ]
     )
     assert json.loads(capsys.readouterr().out) == {
         "round": PREPARED,
@@ -93,10 +98,15 @@ def test_prepare_writes_the_round_of_a_ready_build_and_its_prompts_last(
     assert len(words) == 1
     assert (folder / "changes.md").read_bytes() == changes.read_bytes()
     assert (folder / "dispositions.json").read_bytes() == previous[3].read_bytes()
+    # The prompts name the films laid out in the round's folder of films, with their SHA-256,
+    # and each edition's folder there as its delivered files (design decision 6 of
+    # key-outputs-by-their-inputs).
+    laid = root / "build/artifacts/review/round-19"
     for code in CODES:
         text = (folder / f"prompt-{code}.md").read_text()
         for film in Edition(code).films:
-            assert f"- {film} (SHA-256 {repository.sha(film)})" in text
+            assert f"- {laid / code / film.name} (SHA-256 {repository.sha(film)})" in text
+        assert f"delivered files ROOT/build/artifacts/review/round-19/{code}/" in text
         # Each prompt cites the round's directory for the round's inputs.
         for cited in (
             f"Write only under ROOT/{PREPARED}/.",
@@ -156,7 +166,7 @@ def test_a_prepared_round_holds_the_register_report_and_each_prompt_names_it_wit
 def test_the_binding_names_the_language_entry_and_each_delivery_member(root, ready):
     folder = prepare()
     binding = json.loads((folder / "player-check-artifacts.json").read_text())
-    assert binding["destination"] == str(root / "build/artifacts/film")
+    assert binding["destination"] == str(root / "build/artifacts/review/round-19")
     # The members are the delivery's own plan: the entry page, then each edition's four films
     # and its viewing members.
     paths = [member["path"] for member in binding["members"]]
@@ -168,6 +178,44 @@ def test_the_binding_names_the_language_entry_and_each_delivery_member(root, rea
     before = tree(folder)
     assert refusal() == "prepare: missing build/artifacts/film/en/index.html"
     assert tree(folder) == before
+
+
+def test_a_round_names_the_outputs_of_the_standing_records_and_lists_them_beside_its_prompts(
+    root, put, ready, table_of
+):
+    # `{outputs}` names each output that every edition's standing records state below
+    # build/evidence and each output of its assembly, the prompt's own edition first, and no film
+    # and no picture; beside the prompts stands each place it named with its SHA-256 (design
+    # decisions 7 and 9 of key-outputs-by-their-inputs).
+    table_of("assemble", "check-sound", "package-film")
+    for code in CODES:
+        put(Edition(code).sound_gates, {"passed": True})
+        for name in ("assemble", "check-sound", "package-film"):
+            with runs.run(code, name):
+                pass
+    folder = prepare()
+    listed = json.loads((folder / "outputs.json").read_text())["outputs"]
+    paths = [item["path"] for item in listed]
+    for code in CODES:
+        edition = Edition(code)
+        named = (edition.timeline, edition.srt, edition.sound_gates, edition.film_package)
+        assert {repository.relative(path) for path in named} <= set(paths)
+        assert not {repository.relative(film) for film in edition.films} & set(paths)
+    assert [item["sha256"] for item in listed] == [repository.sha(root / p) for p in paths]
+    text = review_prompts.outputs_text("en")
+    english, chinese = (f"ROOT/{repository.relative(Edition(c).timeline)}" for c in ("en", "zh"))
+    assert text.index(english) < text.index(chinese)
+
+
+def test_a_preparation_removes_the_films_of_a_round_that_holds_each_edition_s_review(
+    root, put, ready, previous
+):
+    # Round 18 holds each edition's review, so its laid-out films go when round 19 is prepared;
+    # round 19's stand (design decision 6 of key-outputs-by-their-inputs).
+    reviewed = put(root / "build/artifacts/review/round-18/zh/film.mp4", "a reviewed film")
+    prepare(*previous)
+    assert not reviewed.parent.parent.exists()
+    assert (root / "build/artifacts/review/round-19/index.html").is_file()
 
 
 def test_prepare_refuses_what_it_reads_before_it_derives_anything(root, review, put, ready):
