@@ -3,6 +3,8 @@ build-a-film-by-its-verbs): narration is no build's, light work that can run now
 and heavy work of several kinds shares a ticket only when measured within 30 minutes."""
 
 import json
+import os
+import signal
 from dataclasses import replace
 
 import pytest
@@ -12,7 +14,7 @@ from stand_ins import CODES
 import filmkit.child_processes as child_processes
 import filmkit.graph.chain as engine_chain
 import filmkit.repository as repository
-from filmkit.graph import build, cli, nodes, plan, records, runs
+from filmkit.graph import build, cli, host, nodes, opens, plan, records, runs
 
 
 def entry(key, state="stale", expected="light", measured=None, seconds=None, standing=None):
@@ -195,6 +197,62 @@ def test_a_gate_behind_a_node_that_will_run_is_scheduled_as_if_it_had_not_refuse
     (line,) = build.refusals(table, judged)
     named = line.removeprefix("light work can run now and runs first, outside any ticket: ")
     assert {"assemble:zh", "check-sound:zh"} <= set(named.split()[2:])
+
+
+def test_an_interrupted_render_undone_adopts_every_kept_key_and_asks_no_ticket(
+    table, monkeypatch, capsys
+):
+    # Design decision 8 of key-outputs-by-their-inputs: a build that a request ends in the Chinese
+    # render leaves the replaced record and key folder of each node it ran. Once the edit is
+    # undone, the inputs as they stand name those keys again: the plan states every node that ran
+    # after the edit, the render and every node they leave stale kept, ready and no work that will
+    # run, and the build adopts them, runs no node and names no invocation. The render measured
+    # light when the whole film was first built, so that the edit's build ran its light work and
+    # the render in one invocation, and heavy in the run the request ended, as a film's does.
+    (line,) = build.build(table, ["all"]).refused
+    named = line.removeprefix("light work can run now and runs first, outside any ticket: ")
+    assert build.build(table, named.removeprefix("filmkit build ").split()).status == 0
+    assert build.build(table, ["all"]).status == 0
+    measured = host.host_class
+
+    def heavy_render(measures, **named):
+        render = os.environ.get(opens.NODE, "").startswith("render:")
+        return "heavy" if render else measured(measures, **named)
+
+    def ended(edition):
+        if edition.code == "zh":
+            raise child_processes.Terminated(signal.SIGTERM)
+        stand_ins.wrote("render", edition.code)
+
+    monkeypatch.setattr(host, "host_class", heavy_render)
+    held = {**table.nodes, "render": replace(table.nodes["render"], run=ended)}
+    monkeypatch.setattr(runs, "table", lambda: held)
+    script = repository.ROOT / "zh/script.txt"
+    script.write_text("the zh script, edited")
+    with pytest.raises(child_processes.Terminated):
+        build.build(nodes.load(held.values(), CODES), ["all"])
+    ran = {
+        key
+        for key in table.order
+        if list(records.replaced(*nodes.split(key), "").parent.glob("*.json"))
+    }
+    assert {"assemble:zh", "stage:zh", "render:zh"} <= ran
+    script.write_text("the zh script")
+    judged = plan.plan(table, ["all"]).entries
+    every = {key for key in table.order if key.endswith(":zh") and not key.startswith("narrate")}
+    assert {e.key for e in judged if e.state == "kept"} == every | {"entry"}
+    assert all(e.ready for e in judged if e.state == "kept")
+    assert {e.state for e in judged if e.state != "kept"} == {"fresh"}
+    assert records.read(records.place("render", "zh")).host_class == "heavy"
+    assert (build.will_run(table, judged), build.refusals(table, judged)) == ([], [])
+    monkeypatch.setattr(engine_chain, "table", lambda: table)
+    cli.main(["build", "all"])
+    out, err = capsys.readouterr()
+    assert (err, [line for line in out.splitlines() if not line.startswith("adopted ")]) == ("", [])
+    assert {line.removeprefix("adopted ") for line in out.splitlines()} >= ran
+    assert {e.state for e in plan.plan(table, ["all"]).entries} == {"fresh"}
+    picture = records.read(records.place("render", "zh")).outputs["picture"]
+    assert records.at(picture).read_text() == "picture of stage of the zh script"
 
 
 def judging(monkeypatch, stale: set[str]) -> nodes.Table:

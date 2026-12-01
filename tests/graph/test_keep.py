@@ -2,7 +2,10 @@
 key-outputs-by-their-inputs): each node of its closure keeps the key folder its standing record
 names, and its other key folders, its replaced records and its outputs at their places of today
 go; a node outside the closure, the stores, what a refused build left and every file an open
-round names stay."""
+round names stay. And what a later build adopts of what a refused build left (design decision
+8): a kept key, made the standing one where its outputs hash as its record states."""
+
+import os
 
 import stand_ins
 from stand_ins import CODES
@@ -10,7 +13,7 @@ from stand_ins import CODES
 import filmkit.repository as repository
 import filmkit.review.files as review_files
 import filmkit.review.prompts as review_prompts
-from filmkit.graph import build, places, records
+from filmkit.graph import build, places, plan, records
 from filmkit.soundtrack.assembly import AssemblyError
 
 # A key no stand-in run gives, as a refused or interrupted build of other inputs leaves one.
@@ -127,3 +130,48 @@ def test_a_round_of_an_earlier_engine_keeps_what_its_binding_and_prompts_name(ta
     assert not (repository.ROOT / "en/gate.json").exists()
     # The cited folder keeps the files that stand directly in it, no key folder below it.
     assert keys_of("assemble", "zh/timeline.json") == [key_of("assemble")]
+
+
+def test_a_kept_key_whose_output_differs_is_removed_and_its_node_run(table, monkeypatch):
+    assert build.build(table, ["all"]).status == 0
+    first = key_of("assemble")
+    edit()
+    with monkeypatch.context() as patch:
+        patch.setitem(stand_ins.WRITES, "check-sound", refusing)
+        assert build.build(table, ["all"]).status == 1
+    put("zh/script.txt", "the zh script")
+    # A file of the kept key's folder changed with its size and time kept, and a file beside it.
+    timeline = places.keyed(repository.ROOT / "zh/timeline.json", "assemble", first)
+    stray = timeline.parent / "stray.txt"
+    stray.write_text("a file no run wrote")
+    found = timeline.stat()
+    timeline.write_text(timeline.read_text().upper())
+    os.utime(timeline, ns=(found.st_atime_ns, found.st_mtime_ns))
+    # The plan compares by size and time and states the key kept; the build hashes before it adopts.
+    states = {entry.key: entry.state for entry in plan.plan(table, ["all"]).entries}
+    assert states["assemble:zh"] == "kept"
+    built = build.build(table, ["all"])
+    assert (built.ran, built.status) == (["assemble:zh"], 0)
+    assert "check-sound:zh" in built.adopted
+    assert (timeline.read_text(), stray.exists()) == ("timeline of the zh script", False)
+    assert key_of("assemble") == first
+
+
+def test_a_kept_narration_is_adopted_only_where_its_store_holds_what_its_record_states(table):
+    stand_ins.ran("narrate", "zh")
+    first = key_of("narrate")
+    takes = repository.ROOT / "zh/takes.txt"
+    held = takes.read_text()
+    edit()
+    stand_ins.ran("narrate", "zh")
+    put("zh/script.txt", "the zh script")
+    # The store holds the takes of the edited script, which the kept record does not state.
+    refused = build.build(table, ["narrate:zh"])
+    assert refused.refused == [
+        "narrate:zh is stale and narration is no build's: filmkit narrate --edition zh"
+    ]
+    takes.write_text(held)
+    built = build.build(table, ["narrate:zh"])
+    assert (built.refused, built.status) == ([], 0)
+    assert (built.ran, built.adopted) == ([], ["narrate:zh"])
+    assert key_of("narrate") == first

@@ -1,6 +1,7 @@
 """The plan on stand-in nodes and files: each node's state, reasons, class and readiness, judged
 from its run records as decisions 5 and 6 of record-every-run say, and nothing written."""
 
+import json
 import os
 from dataclasses import replace
 
@@ -10,7 +11,7 @@ from stand_ins import CODES, chain, entries, ran, selecting, texts
 
 import filmkit.graph.chain as engine_chain
 import filmkit.repository as repository
-from filmkit.graph import bindings, nodes, places, plan, records, runs, verify
+from filmkit.graph import bindings, cli, nodes, places, plan, records, runs, verify
 
 
 def judged(table, *targets, full=False):
@@ -119,6 +120,35 @@ def test_a_selection_written_again_with_equal_bytes_leaves_every_node_after_it_f
     ran("select")
     _, found = judged(table, *(nodes.key(node.name, "zh") for node in stand_ins.SELECTING))
     assert {key: entry.state for key, entry in found.items()} == dict.fromkeys(found, "fresh")
+
+
+def test_a_node_stale_only_by_inputs_that_kept_nodes_restore_is_kept_and_ready(
+    stand_in_table, monkeypatch, capsys
+):
+    # Design decision 8 of key-outputs-by-their-inputs: the assembly ran again on an edit, and the
+    # edit is undone, so its inputs name its earlier key, whose record passed and whose timeline
+    # stands: it is kept. The sound gate ran last on that timeline, which adopting the assembly
+    # restores, so it is kept too, and the package after the gate stays fresh. Each is ready and
+    # no work that will run; `filmkit verify` refuses a kept node until a build adopts it.
+    chain()
+    ran("package-film")
+    script = repository.ROOT / "zh/script.txt"
+    script.write_text("the zh script, edited")
+    ran("assemble")
+    script.write_text("the zh script")
+    _, found = judged(stand_in_table, "package-film:zh")
+    states = {key: (entry.state, entry.ready) for key, entry in found.items()}
+    assert states == {
+        "assemble:zh": ("kept", True),
+        "check-sound:zh": ("kept", True),
+        "package-film:zh": ("fresh", True),
+    }
+    monkeypatch.setattr(engine_chain, "table", lambda: stand_in_table)
+    cli.main(["plan", "--json", "package-film:zh"])
+    stated = json.loads(capsys.readouterr().out)["nodes"]
+    assert {node["node"]: (node["state"], node["ready"]) for node in stated} == states
+    refused = [line.split(": ")[:2] for line in verify.verify(stand_in_table).refusals]
+    assert [node for node, state in refused if state == "kept"] == ["assemble:zh", "check-sound:zh"]
 
 
 def test_a_node_is_ready_only_when_every_node_upstream_passed_and_its_inputs_exist(stand_in_table):
