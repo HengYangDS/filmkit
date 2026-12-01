@@ -390,7 +390,7 @@ Loading the declaration, the engine SHALL read each edition's script, cast and p
 
 ### Requirement: The loader names each misplaced, missing or retired file
 
-The loader SHALL refuse each edition's file at an old place, with its destination and not as missing; each reference recording missing at its place; each file this release removes; an edition without its own pronunciation and a declaration without `[pronunciation]`; and each source it cannot read.
+The loader SHALL refuse each edition's file at an old place, with its destination and not as missing; each reference recording missing at its place; each file this release removes; an edition without its own pronunciation and a declaration without `[pronunciation]`; and each source it cannot read as the JSON object it holds, a pronunciation as JSON alone.
 
 #### Scenario: A film that has not moved
 
@@ -411,6 +411,21 @@ The loader SHALL refuse each edition's file at an old place, with its destinatio
 
 - **WHEN** the Chinese cast no longer declares `reference_audio` and `assets/audio/zh/narration-reference.wav` does not exist
 - **THEN** the refusal names the missing recording and its place
+
+#### Scenario: A script that holds no object
+
+- **WHEN** the English script holds `[]`, or does not parse as JSON
+- **THEN** `filmkit check --read-only` names it once, under `declaration`, with why it cannot be read, and exits 1 with its verdict
+
+#### Scenario: A cast or readings that hold no object
+
+- **WHEN** the Chinese cast or the English readings hold `[]`
+- **THEN** the check names that file once, under `declaration`, and `written` and `readings` name nothing of it
+
+#### Scenario: A missing script
+
+- **WHEN** the English script is missing
+- **THEN** the check names it once, under `declaration`, as a missing file, and exits 1 with its verdict
 
 ### Requirement: The loader names a cast's derivation that cites the identity recording elsewhere
 
@@ -553,7 +568,7 @@ Every verb SHALL exit 0 where it did what it was asked; 1 where the film or a ga
 
 ### Requirement: One command checks a film's sources at once
 
-`filmkit check` SHALL report at once every problem of the declaration as the loader reads it, every finding of the pinned source as the supply placed it, and, for every edition, every finding of the concept contract, the register, the readings, the caption terms, the references, the anchors and what the picture reads over the edition's derived timeline. It SHALL refuse while one stands, and a pass SHALL name what it did not judge.
+`filmkit check` SHALL report at once every problem of the declaration as the loader reads it, every finding of the pinned source as supplied, every written source in another form, and, for every edition, every finding of the concept contract, the register, the readings, the caption terms, the references, the anchors and what the picture reads over its derived timeline. It SHALL refuse while one stands, reach its verdict where a script cannot be read, and name in a pass what it did not judge.
 
 #### Scenario: Every finding at once
 
@@ -819,3 +834,27 @@ Where a segment's thoughts do not read, every question that reads a segment's wo
 
 - **WHEN** a register exception at `en 01.2` keeps a form that the English segment 01's text holds, and that segment's thoughts do not read
 - **THEN** the register names neither the form nor the exception, and the segment is named once
+
+### Requirement: The source check holds each source the engine writes to the form it writes
+
+`filmkit check` SHALL ask `written`: each edition's script, cast and readings, and the release record, where they stand, SHALL hold the engine's bytes of the JSON object each holds: indented by two, non-ASCII characters as themselves, a final newline. Each finding of a file in another form SHALL name the file, its first line that differs, the declaration that `docs/film-layout.md` states and the command that writes it back, run in the film's folder. The question SHALL write nothing.
+
+#### Scenario: Readings in another layout
+
+- **WHEN** the sample's English readings hold on one line an array that the engine writes one item a line
+- **THEN** `filmkit check --read-only` exits 1 and names under `written` that file, its first line that differs, the declaration in `.config/checks/format-selection/policy.toml` that the page states, and the command that writes it back
+
+#### Scenario: Sources as the engine wrote them
+
+- **WHEN** `filmkit edit` has written an edition's script, cast and readings, and `filmkit release` the release record
+- **THEN** `written` finds nothing
+
+#### Scenario: A release record that holds no object
+
+- **WHEN** the release record does not parse as JSON, or holds `[]`
+- **THEN** `written` names it once, with why it cannot be read as a JSON object
+
+#### Scenario: The command writes the form back
+
+- **WHEN** the command a finding names runs on the file it names
+- **THEN** the file holds the engine's bytes of its value, and `written` finds nothing of it

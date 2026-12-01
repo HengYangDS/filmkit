@@ -310,7 +310,7 @@ Until `filmkit edit --successors` writes a pronunciation's successors, every rea
 
 ### Requirement: The readings check holds each heteronym occurrence to its recorded part of speech
 
-Whatever the pronunciation's schema version, for every edition, the readings check SHALL read the listening plan's derivation of its occurrences and SHALL name at once, in the script's order, each heteronym occurrence whose part of speech the readings leave out or record as one the heteronym does not read, each recorded key that names no heteronym occurrence, and readings of another form. A readings file that is not JSON SHALL be named once, under the check's question `declaration`.
+Whatever the pronunciation's schema version, for every edition, the readings check SHALL read the listening plan's derivation of its occurrences and SHALL name at once, in the script's order, each heteronym occurrence whose part of speech the readings leave out or record as one the heteronym does not read, each recorded key that names no heteronym occurrence, and readings of another form. The readings check SHALL name nothing of a readings file that the loader cannot read.
 
 #### Scenario: An occurrence an edit adds
 
@@ -357,6 +357,11 @@ Whatever the pronunciation's schema version, for every edition, the readings che
 
 - **WHEN** an edition's readings file is not JSON
 - **THEN** the check's question `declaration` names the file once, and the question `readings` names nothing of it
+
+#### Scenario: Readings that hold no object
+
+- **WHEN** an edition's readings file holds `[]`
+- **THEN** the check's question `declaration` names the file once, and the questions `readings` and `written` name nothing of it
 
 ### Requirement: An edition's pronunciation holds the form its readers read
 
