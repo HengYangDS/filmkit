@@ -9,10 +9,9 @@ from pydantic import TypeAdapter
 from release_build import DECLARED, SOURCES, refused, uncaptioned_stage, unchanged_refusal
 
 import filmkit.delivery.folder as delivery_folder
-import filmkit.delivery.packaging as packaging
 import filmkit.delivery.reproduction as reproduction
 import filmkit.repository as repository
-from filmkit.graph import cli, records, runs
+from filmkit.graph import cli, runs
 from filmkit.production import CODES, STAGE_PAGE
 
 # The sample film declares review levels; these reviews keep the overall and dimension floors.
@@ -226,19 +225,13 @@ def test_a_soundtrack_changed_by_no_declared_writer_refuses_the_release_and_its_
         )
 
 
-def test_a_release_is_recorded_after_both_editions_wrote_the_entry_page(built, table_of):
-    table_of("package-metadata")
-    # One package writes the page first and the other replaces it whole, with the bytes the
-    # build holds, which the viewing packages bind.
-    page = repository.ROOT / packaging.LANGUAGE_INDEX
-    pages = (b"the entry page as the first package wrote it\n", page.read_bytes())
-    for code, written in zip(CODES, pages, strict=True):
-        with runs.run(code, "package-metadata"):
-            page.write_bytes(written)
-    bound = [
-        records.read(records.place("package-metadata", code)).outputs["entry"] for code in CODES
-    ]
-    assert bound[0].sha256 != bound[1].sha256 == records.digest(page)
+def test_a_release_is_recorded_once_entry_wrote_the_entry_page(built, table_of):
+    # An entry page that an earlier engine's packages wrote stands with no record of `entry`,
+    # and the release refuses it; once `entry` wrote the page, the release is recorded.
+    table_of("entry")
+    assert unchanged_refusal(built).startswith("filmkit verify refuses: no record: entry")
+    with runs.run(None, "entry"):
+        pass
     cli.main(["release"])
     assert built.manifest.is_file()
 

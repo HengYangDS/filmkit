@@ -7,18 +7,13 @@ from dataclasses import replace
 
 import pytest
 import stand_ins
-from stand_ins import CODES
+from stand_ins import CODES, owner
 
 import filmkit.child_processes as child_processes
 import filmkit.repository as repository
 from filmkit.graph import build, chain, cli, nodes, plan, records, runs
 from filmkit.review import set_aside
 from filmkit.soundtrack.assembly import AssemblyError
-
-
-def owner(name):
-    """A stand-in node's owner: it writes what the node writes (`stand_ins.WRITES`)."""
-    return lambda edition: stand_ins.wrote(name, edition.code)
 
 
 @pytest.fixture
@@ -43,7 +38,7 @@ def keys(*names, codes=CODES):
     return {nodes.key(name, code) for name in names for code in codes}
 
 
-EVERY = ("assemble", "check-sound", "package-metadata", "stage", "render", "compare")
+EVERY = ("assemble", "check-sound", "package-film", "stage", "render", "compare")
 
 
 def states(table):
@@ -52,7 +47,7 @@ def states(table):
 
 def test_a_chain_is_built_from_nothing_in_the_derived_order_and_a_second_build_runs_nothing(table):
     built = build.build(table, ["all"])
-    assert set(built.ran) == keys(*EVERY)
+    assert set(built.ran) == keys(*EVERY) | {"entry"}
     assert built.ran == [key for key in table.order if key in built.ran]
     assert (built.refused, built.held, built.status) == ([], [], 0)
     assert {key for key, state in states(table).items() if state != "fresh"} == keys("narrate")
@@ -66,7 +61,8 @@ def test_an_edited_input_reruns_only_the_nodes_whose_inputs_then_change(table):
     build.build(table, ["all"])
     (repository.ROOT / "en/script.txt").write_text("the en script, edited")
     built = build.build(table, ["all"])
-    assert set(built.ran) == keys(*EVERY, codes=("en",))
+    # The entry page reads the English timeline too.
+    assert set(built.ran) == keys(*EVERY, codes=("en",)) | {"entry"}
     assert build.build(table, ["all"]).ran == []
 
 
@@ -121,8 +117,8 @@ def test_a_refused_gate_holds_what_follows_it_and_the_other_edition_is_built(tab
     built = build.build(table, ["all"])
     assert built.refused == [GATED]
     assert records.read(records.place("check-sound", "zh")).outcome == "refuse"
-    # The render waits for the gate, and the page reads its output: neither runs.
-    assert {"render:zh", "compare:zh", "package-metadata:zh"} <= set(built.held)
+    # The render waits for the gate, and the package reads its output: neither runs.
+    assert {"render:zh", "compare:zh", "package-film:zh"} <= set(built.held)
     assert not ({"render:zh", "compare:zh"} & set(built.ran))
     assert keys(*EVERY, codes=("en",)) <= set(built.ran)
     assert built.status == 1

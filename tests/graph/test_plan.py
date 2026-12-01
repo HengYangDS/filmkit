@@ -51,15 +51,12 @@ def test_an_edited_source_makes_its_readers_stale_and_the_nodes_after_them_behin
 
 def test_a_node_after_a_failed_node_is_behind_and_not_ready(stand_in_table):
     chain()
-    ran("package-metadata")
+    ran("package-film")
     with pytest.raises(SystemExit):
         ran("check-sound", refuse="check-sound: the gate refused")
-    _, found = judged(stand_in_table, "package-metadata:zh")
+    _, found = judged(stand_in_table, "package-film:zh")
     assert texts(found["check-sound:zh"]) == ["its run ended with the outcome refuse"]
-    assert (found["package-metadata:zh"].state, found["package-metadata:zh"].ready) == (
-        "behind",
-        False,
-    )
+    assert (found["package-film:zh"].state, found["package-film:zh"].ready) == ("behind", False)
 
 
 def test_a_node_after_a_partial_run_is_stale_as_changed_by_a_partial_run(stand_in_table):
@@ -80,18 +77,15 @@ def test_a_partial_run_that_left_the_node_s_outputs_as_recorded_leaves_it_fresh(
     assert (found["stage:zh"].state, texts(found["stage:zh"])) == ("fresh", [])
 
 
-def test_two_replacing_writers_of_a_page_are_fresh_until_a_hand_edit(stand_in_table):
+def test_the_film_wide_entry_page_is_fresh_until_a_hand_edit(stand_in_table):
     chain(*CODES)
-    ran("package-metadata", "zh")
-    ran("package-metadata", "en")
-    _, found = judged(stand_in_table, "package-metadata:all")
-    assert found["package-metadata:zh"].state == found["package-metadata:en"].state == "fresh"
+    ran("entry", None)
+    _, found = judged(stand_in_table, "entry")
+    assert found["entry"].state == "fresh"
     (repository.ROOT / "page.html").write_text("edited by hand")
-    _, found = judged(stand_in_table, "package-metadata:all")
-    for code in CODES:
-        entry = found[nodes.key("package-metadata", code)]
-        assert texts(entry) == ["page.html changed by no declared writer"]
-        assert [r.kind for r in entry.reasons] == ["unaccounted"]
+    _, found = judged(stand_in_table, "entry")
+    assert texts(found["entry"]) == ["output page changed: page.html"]
+    assert [r.kind for r in found["entry"].reasons] == ["unaccounted"]
 
 
 def test_a_selection_made_again_from_another_script_leaves_the_assembly_stale(
@@ -141,7 +135,7 @@ def test_a_node_without_a_record_is_unmeasured_with_its_expected_class(stand_in_
 
 def test_the_plan_writes_nothing(stand_in_table):
     chain(*CODES)
-    ran("package-metadata", "zh")
+    ran("package-film", "zh")
     (repository.ROOT / "zh/script.txt").write_text("edited")
 
     def listing():
@@ -275,14 +269,14 @@ def test_an_english_retake_leaves_the_chinese_pictures_waiting_not_behind(judgin
     for key in (f"{name}:zh" for name in pictured):
         assert found[key].state == "waiting", key
         assert found[key].held["check-picture:en"] == "behind"
-    # The Chinese package metadata, films and scan read every edition's timeline by a path (the
-    # entry page and the viewing package list both editions), so they are behind the English
-    # sound and will run: a dependency decision 5 accepts, not a wait.
-    package = ("package-metadata:zh", "package-film:zh", "scan-film:zh")
+    # The film-wide entry page reads every edition's timeline, so it is behind the English sound
+    # and will run; no Chinese node reads the English timeline, so none is behind it (design
+    # decision 3 of key-outputs-by-their-inputs).
+    assert found["entry"].state == "behind"
     behind = {
         key for key, entry in found.items() if key.endswith(":zh") and entry.state == "behind"
     }
-    assert behind == set(package)
+    assert behind == set()
 
 
 def test_a_render_is_fresh_once_its_gates_ran_again_and_passed(judging):

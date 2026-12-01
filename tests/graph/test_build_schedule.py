@@ -26,15 +26,11 @@ def table(stand_in_table, monkeypatch):
     """The stand-in table, its render heavy and its narration GPU work without a run, and each
     other node's owner as its run."""
     held = tuple(
-        replace(node, run=None if node.name == "narrate" else stand_in_owner(node.name))
+        replace(node, run=None if node.name == "narrate" else stand_ins.owner(node.name))
         for node in stand_ins.TABLE
     )
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
     return nodes.load(held, stand_ins.SHARED, CODES)
-
-
-def stand_in_owner(name):
-    return lambda edition: stand_ins.wrote(name, edition.code)
 
 
 def test_a_stale_narration_is_refused_naming_the_narration_verb(table):
@@ -70,7 +66,7 @@ def test_a_light_build_runs_the_named_nodes_and_then_the_heavy_work_runs_in_one_
     named = line.removeprefix(
         "light work can run now and runs first, outside any ticket: filmkit build "
     ).split()
-    assert {"assemble:zh", "check-sound:en", "stage:zh", "package-metadata:en"} <= set(named)
+    assert {"assemble:zh", "check-sound:en", "stage:zh", "package-film:en", "entry"} <= set(named)
     light = build.build(table, named)
     assert set(light.ran) == set(named) and light.status == 0
     heavy = build.build(table, ["all"])
@@ -145,11 +141,11 @@ def test_a_waiting_node_is_not_counted_as_heavy_work_that_will_run(table):
 
 
 def test_a_refusal_that_stands_and_what_follows_it_are_no_work_that_will_run(table):
-    # The gate refused with nothing it reads changed, and the page reads its output: neither is
+    # The gate refused with nothing it reads changed, and the package reads its output: neither is
     # light work to run first, so the render alone is the heavy work, in one invocation.
     entries = [
         entry("check-sound:zh", standing="check-sound:zh: 1 gated finding"),
-        entry("package-metadata:zh", "behind"),
+        entry("package-film:zh", "behind"),
         entry("render:zh", expected="heavy"),
     ]
     assert [e.key for e in build.standing(entries)] == ["check-sound:zh"]
@@ -176,7 +172,7 @@ def test_a_gate_behind_a_node_that_will_run_is_scheduled_as_if_it_had_not_refuse
     held = {
         **table.nodes,
         "check-sound": replace(table.nodes["check-sound"], run=refuse, judges="its inputs alone"),
-        "stage": replace(staging, run=stand_in_owner("stage")),
+        "stage": replace(staging, run=stand_ins.owner("stage")),
         "render": replace(table.nodes["render"], waits=(nodes.Wait("check-sound"),)),
     }
     monkeypatch.setattr(runs, "table", lambda: held)
@@ -218,14 +214,14 @@ def test_the_sample_after_its_narration_names_its_light_work_before_its_heavy_wo
     named = set(line.split("filmkit build ")[1].split())
     sound = {f"{name}:{code}" for name in engine_chain.GROUPS["sound"] for code in CODES}
     assert sound <= named
-    assert {"stage-picture:zh", "player-check-cover:en", "package-metadata:zh"} <= named
+    assert {"stage-picture:zh", "player-check-cover:en", "entry"} <= named
     assert not {"check-picture:zh", "render-picture:zh", "validate-picture:zh"} & named
 
 
-def test_an_english_retake_asks_no_chinese_render_and_names_the_chinese_package(monkeypatch):
+def test_an_english_retake_asks_no_chinese_render_and_no_chinese_package(monkeypatch):
     # After the English narration ran again, its sound is stale; once the light work it names
-    # has run, the heavy work that will run is the English picture's and both packages, the
-    # Chinese package reading the English timeline (design decision 5, as its owner amended it).
+    # has run, the heavy work that will run is the English edition's alone, since no Chinese
+    # node reads the English timeline (design decision 3 of key-outputs-by-their-inputs).
     table = judging(monkeypatch, {"select:en"})
     judged = plan.judge_all(table, plan.wanted(table, ["all"]), False)
     done = [
@@ -237,10 +233,9 @@ def test_an_english_retake_asks_no_chinese_render_and_names_the_chinese_package(
         frozenset(part.split(" (")[0].removeprefix("filmkit build ").split())
         for part in line.split(": ", 1)[1].split("; ")
     }
-    assert {"package-film:zh", "package-film:en"} in invocations
-    assert {"scan-film:zh", "scan-film:en"} in invocations
-    chinese = ("render-picture", "render-picture-uncaptioned", "check-picture", "qualify-renderer")
-    assert not any(f"{name}:zh" in line for name in chinese)
+    assert {"package-film:en"} in invocations
+    assert {"scan-film:en"} in invocations
+    assert ":zh" not in line
 
 
 def test_the_sample_the_graph_tests_share_cannot_be_written(unbuilt):

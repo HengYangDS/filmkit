@@ -1,11 +1,12 @@
 """Package each edition's metadata, player and delivered films.
 
 `package_metadata` derives the viewing package: the cover as PNG and JPEG, the subtitles,
-transcript and chapters, the edition's player, which the engine renders from the declared
-words and colours (`filmkit.delivery.player`), and the language entry page, each recorded with
-its SHA-256 in the edition's viewing package beside what the player shows. It refuses an
-edition whose declared cover has not been painted yet. `package_film` requires both of the
-edition's pictures valid and a passing equivalence record that binds them
+transcript and chapters and the edition's player, which the engine renders from the declared
+words and colours (`filmkit.delivery.player`), each recorded with its SHA-256 in the edition's
+viewing package beside what the player shows. It refuses an edition whose declared cover has not
+been painted yet. `package_entry` derives the film's one entry page, which links every edition's
+player with its runtime. `package_film` requires both of the edition's pictures valid and a
+passing equivalence record that binds them
 (`filmkit.picture.equivalence`). It muxes each rendition's picture, the captioned one or the
 uncaptioned one, with the soundtrack and chapters into every rendition in
 `production.RENDITIONS`, attaches the cover and the QuickTime keys in the packaging work folder,
@@ -63,7 +64,7 @@ from filmkit.film import FILM
 from filmkit.picture.derivation import film_source
 from filmkit.picture.equivalence import require_equivalence
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, validate_picture
-from filmkit.production import CODES, RENDITIONS
+from filmkit.production import RENDITIONS
 from filmkit.repository import read, run, sha, write
 from filmkit.specification import (
     AUTHOR,
@@ -139,8 +140,9 @@ def viewing_members(edition: Edition) -> tuple[str, ...]:
     )
 
 
-def package_language_index(version: str) -> dict:
-    """Derive one neutral entry point for the sibling language deliveries.
+def package_entry() -> None:
+    """Derive the film's one entry page, which links every edition's player, from its source,
+    every edition's timeline and the film's version.
 
     Each language link shows its own edition's runtime (`entry_runtimes`), so the page needs
     every edition's timeline; an anchor outside the links names no edition's and is refused. It
@@ -148,25 +150,16 @@ def package_language_index(version: str) -> dict:
     `<nav>` that holds the language links. The page's own rule, its links and its root, is the
     loader's (`filmkit.delivery.entry`), which refused a page that breaks it before any work.
     """
-    source = repository.ROOT / INDEX
-    destination = repository.ROOT / LANGUAGE_INDEX
-    template = source.read_text()
+    version = film_version()
+    template = (repository.ROOT / INDEX).read_text()
     start = template.find("<nav")
     nav = template[start : template.find("</nav>", start)] if start >= 0 else ""
     page = template[:start] + entry_runtimes(nav) + template[start + len(nav) :]
     if RUNTIME_ANCHOR in page:
         msg = f"{INDEX} holds {RUNTIME_ANCHOR} outside its language links, naming no edition"
         raise PackagingError(msg)
-    # Every edition's package writes this one page; each replaces it whole.
     page = page.replace("<nav", f"{entry_version(version)}\n<nav", 1)
     repository.write_text(LANGUAGE_INDEX, page)
-    return {
-        "source": str(INDEX),
-        "source_sha256": sha(source),
-        "path": str(LANGUAGE_INDEX),
-        "sha256": sha(destination),
-        "languages": list(CODES),
-    }
 
 
 def refresh_shot_plan(edition: Edition, timeline: dict) -> None:
@@ -249,7 +242,6 @@ def package_metadata(edition: Edition) -> None:
     if len(chapters) != CHAPTERS:
         msg = f"The films have {CHAPTERS} chapters, not {len(chapters)}"
         raise PackagingError(msg)
-    language_index = package_language_index(version)
     with Image.open(output / COVER_PNG) as cover:
         if cover.width * 9 != cover.height * 16:
             msg = f"The cover must be 16:9, not {cover.width}x{cover.height}"
@@ -263,7 +255,6 @@ def package_metadata(edition: Edition) -> None:
             "script_sha256": sha(edition.script),
             "timeline_sha256": sha(edition.timeline),
             "player": player_binding(edition),
-            "language_index": language_index,
             "author": AUTHOR,
             "version": version,
             "chapters": CHAPTERS,

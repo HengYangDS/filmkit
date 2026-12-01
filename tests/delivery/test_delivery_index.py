@@ -83,13 +83,14 @@ def test_delivery_index_uses_sibling_languages_and_preserves_language_players(
     source = tmp_path / delivery_packaging.INDEX
     source.parent.mkdir(parents=True)
     source.write_bytes(template)
+    (tmp_path / "VERSION").write_text("1.3.0\n")
     root = tmp_path / "build/artifacts/film"
     for code, runtime in (("zh", 1636), ("en", 1476)):
         player = root / code / "index.html"
         player.parent.mkdir(parents=True)
         player.write_text(f"Existing {code} player")
         repository.write(production.Edition(code).timeline, {"duration": runtime})
-    observed = delivery_packaging.package_language_index("1.3.0")
+    delivery_packaging.package_entry()
     output = (root / "index.html").read_text()
     assert 'href="zh/index.html"' in output
     assert 'href="en/index.html"' in output
@@ -102,21 +103,16 @@ def test_delivery_index_uses_sibling_languages_and_preserves_language_players(
     assert output.index("</h1>") < output.index("</p>") < output.index(ENTRY_VERSION)
     assert output.index(ENTRY_VERSION) < output.index("<nav")
     assert output.count("1.3.0") == 1
-    assert observed == {
-        "source": "content/index.html",
-        "source_sha256": repository.sha(source),
-        "path": "build/artifacts/film/index.html",
-        "sha256": repository.sha(root / "index.html"),
-        "languages": ["zh", "en"],
-    }
     for code in ("zh", "en"):
         assert (root / code / "index.html").read_text() == f"Existing {code} player"
-    # The page is replaced whole: while it is written again, a reader, such as the other
-    # edition's packaging hashing it, finds the complete earlier page.
+    # The page is replaced whole: while it is written again, a reader, such as a delivery copying
+    # it, finds the complete earlier page.
+    (tmp_path / "VERSION").write_text("1.3.1\n")
     seen, flush = [], os.fsync
     monkeypatch.setattr(os, "fsync", lambda file: seen.append((root / "index.html").read_text()))
-    assert delivery_packaging.package_language_index("1.3.1")["sha256"] != observed["sha256"]
+    delivery_packaging.package_entry()
     assert seen == [output]
+    assert (root / "index.html").read_text() != output
     monkeypatch.setattr(os, "fsync", flush)
     # The page's own rule, its links in their order and its root, is the loader's to refuse
     # (`filmkit.delivery.entry`); packaging asks it no more.
@@ -129,9 +125,10 @@ def test_the_entry_page_waits_for_both_editions_runtimes(tmp_path, monkeypatch):
     source = tmp_path / delivery_packaging.INDEX
     source.parent.mkdir(parents=True)
     source.write_bytes(template)
+    (tmp_path / "VERSION").write_text("1.3.0\n")
     repository.write(production.Edition("zh").timeline, {"duration": 1636})
     with pytest.raises(production.UnassembledError) as refused:
-        delivery_packaging.package_language_index("1.3.0")
+        delivery_packaging.package_entry()
     assert str(refused.value) == (
         "The en edition has no timeline at build/artifacts/film/en/timeline.json, so no runtime: "
         "run filmkit build assemble:en"
@@ -141,7 +138,7 @@ def test_the_entry_page_waits_for_both_editions_runtimes(tmp_path, monkeypatch):
     repository.write(production.Edition("en").timeline, {"duration": 1476})
     source.write_bytes(template.replace(b"<footer>", b"<footer>/*RUNTIME*/ "))
     with pytest.raises(PackagingError, match=re.escape("outside its language links")):
-        delivery_packaging.package_language_index("1.3.0")
+        delivery_packaging.package_entry()
 
 
 def test_the_entry_module_loads_no_declaration_and_judges_a_page_by_its_rule():

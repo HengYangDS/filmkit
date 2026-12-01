@@ -42,10 +42,10 @@ from filmkit.graph.bindings import (
     derived_from,
     derived_uncaptioned,
     documents,
+    entry_inputs,
     faces,
     gated,
     metadata,
-    metadata_inputs,
     named,
     narration,
     native,
@@ -62,7 +62,7 @@ from filmkit.graph.bindings import (
     uncaptioned_way,
     work,
 )
-from filmkit.graph.nodes import EVERY, REPLACES, Node, Places, Table, Wait, Writer, load
+from filmkit.graph.nodes import EVERY, Node, Places, Table, Wait, Writer, load
 from filmkit.graph.nodes import FILM as ONCE
 from filmkit.graph.records import Folder
 from filmkit.narration import selection
@@ -370,11 +370,12 @@ TABLE = (
         run=lambda e: equivalence.compare_pictures(e),
     ),
     Node(
-        "package-metadata",
-        {"default": metadata_inputs},
-        metadata,
+        "entry",
+        {"default": entry_inputs},
+        lambda _: Places(entry=root(packaging.LANGUAGE_INDEX)),
         "light",
-        run=lambda e: packaging.package_metadata(e),
+        per=ONCE,
+        run=lambda _: packaging.package_entry(),
     ),
     Node(
         "package-film",
@@ -405,16 +406,12 @@ TABLE = tuple(
     for node in TABLE
 )
 
-# The paths that several nodes write, by the name each writer gives the output, with each
-# writer's kind (design decision 5; build/evidence/record-every-run/research.md).
-_PACKAGE = (Writer("package-metadata", REPLACES), Writer("package-film", REPLACES))
-SHARED = dict.fromkeys(
-    ("cover_png", "cover_jpg", "player", "shot_plan", "viewing_package", "entry"), _PACKAGE
-)
-# Reads a node makes that are no input of it, each with its reason, of three kinds: a read of a
-# later node's output, which as an input would close a cycle (build/evidence/record-every-run/
-# research.md); a read that holds a gate's record to what the gate binds, which the node binds
-# through the gate's record and its wait for the gate, not by the bytes; and the check's read of
+# The paths that several nodes write: none, since a place has one writer (design decision 3 of
+# key-outputs-by-their-inputs).
+SHARED: dict[str, tuple[Writer, ...]] = {}
+# Reads a node makes that are no input of it, each with its reason, of two kinds: a read that
+# holds a gate's record to what the gate binds, which the node binds through the gate's record and
+# its wait for the gate, not by the bytes; and the check's read of
 # the release record, whose form it holds and which `filmkit release` writes after the check it
 # runs, so that as an input it would leave the check stale after every release (design decision 3
 # of declare-the-sources-the-engine-writes). The check of each run's opens allows them and reports
@@ -438,10 +435,6 @@ ASIDE: dict[str, tuple[str, Callable[[Edition], Places]]] = {
         "the check holds the form of the release record, which filmkit release writes after the "
         "check it runs",
         lambda _: {"release_record": root(repository.RELEASE_RECORD)},
-    ),
-    "package-metadata": (
-        "the player page states the sizes of the films that package-film writes",
-        lambda e: {f"film_{kind}": e.film(kind) for kind in packaging.RENDITIONS},
     ),
     "render-picture": GATE_BINDING,
     "render-picture-uncaptioned": GATE_BINDING,
@@ -485,7 +478,7 @@ GROUPS = {
         "qualify-renderer",
         "compare-pictures",
     ),
-    "package": ("package-metadata", "package-film", "scan-film"),
+    "package": ("package-film", "entry", "scan-film"),
 }
 NOT_IN_ALL = ("narrate",)
 

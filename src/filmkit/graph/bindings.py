@@ -298,22 +298,28 @@ def compared(edition: Edition) -> Places:
 
 
 def metadata_inputs(edition: Edition) -> Places:
-    """What the viewing package and the entry page are made from."""
+    """What the viewing package is made from: of the timelines, its own edition's alone."""
     found = Places(
         cover=root(edition.cover),
         version=root(packaging.VERSION),
         script=root(edition.script),
         composition=root(rendering.COMPOSITION_SCRIPT),
-        entry_source=root(FILM.entry),
     )
-    kept = ("srt", "vtt", "chapters", "transcript", "chapter_metadata")
+    kept = ("timeline", "srt", "vtt", "chapters", "transcript", "chapter_metadata")
     found |= {name: path for name, path in documents(edition).items() if name in kept}
-    found |= {f"timeline_{code}": Edition(code).timeline for code in CODES}
     return declared(edition, PLAYED) | found
 
 
+def entry_inputs(edition: None) -> Places:
+    """What the film's entry page is made from: its source, the film's version and every
+    edition's timeline, whose runtime its link to the edition shows."""
+    found = Places(source=root(FILM.entry), version=root(packaging.VERSION))
+    found |= {f"timeline_{code}": Edition(code).timeline for code in CODES}
+    return declared(edition, LOADED) | found
+
+
 def metadata(edition: Edition) -> Places:
-    """The viewing package's own files and the entry page, which every edition replaces."""
+    """The viewing package's own files."""
     output = edition.artifacts
     return Places(
         cover_png=output / packaging.COVER_PNG,
@@ -321,7 +327,6 @@ def metadata(edition: Edition) -> Places:
         player=output / packaging.PAGE,
         shot_plan=edition.shot_plan,
         viewing_package=edition.viewing_package,
-        entry=repository.ROOT / packaging.LANGUAGE_INDEX,
     )
 
 

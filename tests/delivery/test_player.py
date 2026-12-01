@@ -393,8 +393,9 @@ def test_packaging_writes_the_engines_player_and_records_what_it_shows(tmp_path,
     assert page == delivery_player.player_page(edition, "1.3.0")
     record = repository.read(edition.viewing_package)
     assert record["player"] == delivery_player.player_binding(edition)
-    # The record names the version that both pages name.
+    # The record names the version that the player names, and so does the entry page.
     assert record["version"] == "1.3.0"
+    delivery_packaging.package_entry()
     entry = (tmp_path / delivery_packaging.LANGUAGE_INDEX).read_text()
     assert '<span lang="en">Version</span> 1.3.0</p>' in entry
     assert "player_source_sha256" not in record

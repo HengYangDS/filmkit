@@ -348,13 +348,6 @@ def packages(inputs: Inputs) -> None:
             "script_sha256": sha(root / edition.script),
             "timeline_sha256": sha(edition.timeline),
             "player": delivery_player.player_binding(edition),
-            "language_index": {
-                "source": str(delivery_packaging.INDEX),
-                "source_sha256": sha(root / delivery_packaging.INDEX),
-                "path": "build/artifacts/film/index.html",
-                "sha256": sha(root / delivery_packaging.LANGUAGE_INDEX),
-                "languages": ["zh", "en"],
-            },
             "author": specification.AUTHOR,
             "version": VERSION,
             "chapters": delivery_packaging.CHAPTERS,

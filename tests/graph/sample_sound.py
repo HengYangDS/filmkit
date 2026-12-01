@@ -27,7 +27,7 @@ import numpy as np
 import filmkit.languages as languages
 import filmkit.repository as repository
 from filmkit.film import FILM
-from filmkit.graph import opens
+from filmkit.graph import key, opens
 from filmkit.narration import thought_groups
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import (
@@ -60,8 +60,7 @@ CHAIN = (
     *((command, "zh") for command in SOUND),
     *((command, "en") for command in SOUND),
     ("stage-picture", "zh"),
-    ("package-metadata", "zh"),
-    ("package-metadata", "en"),
+    ("entry", None),
 )
 # The runs that end refused here, each with its reason.
 REFUSED: dict[tuple[str, str], str] = {}
@@ -255,16 +254,16 @@ RUN_NODE = (
 )
 
 
-def run(root: Path, command: str, code: str, log: Path | None = None) -> str:
-    """Run a node of the film's chain on an edition, in its own process with `root` as the
-    film's root, as `filmkit build` runs it; its output. A failure names its lines, and so does
-    a run that `REFUSED` names and that passed."""
+def run(root: Path, command: str, code: str | None, log: Path | None = None) -> str:
+    """Run a node of the film's chain on an edition, or a film-wide one on none, in its own
+    process with `root` as the film's root, as `filmkit build` runs it; its output. A failure
+    names its lines, and so does a run that `REFUSED` names and that passed."""
     environment = {**os.environ, repository.ROOT_VARIABLE: str(root)}
     environment.pop(opens.NODE, None)
     if log is not None:
         environment[opens.VARIABLE] = str(log)
     done = subprocess.run(
-        [sys.executable, "-I", "-B", "-c", RUN_NODE, f"{command}:{code}"],
+        [sys.executable, "-I", "-B", "-c", RUN_NODE, key(command, code)],
         env=environment,
         cwd=root,
         capture_output=True,

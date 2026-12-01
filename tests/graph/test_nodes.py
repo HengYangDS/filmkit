@@ -50,11 +50,11 @@ def test_each_node_follows_the_writers_of_what_it_reads(table):
         ]
         assert nodes.key("compare-pictures", code) in up["package-film"]
         assert nodes.key("narrate", code) in up["select"]
-    zh, en = (nodes.key("package-metadata", code) for code in ("zh", "en"))
+    zh, en = (nodes.key("package-film", code) for code in ("zh", "en"))
     assert zh not in table.upstream(en)
     assert en not in table.upstream(zh)
     # Every edition's entry link names its runtime, so the page waits for every timeline.
-    assert nodes.key("assemble", "en") in table.upstream(zh)
+    assert {nodes.key("assemble", code) for code in table.codes} <= table.upstream("entry")
 
 
 def test_each_reader_follows_every_writer_of_its_inputs(table):
@@ -311,7 +311,6 @@ OWNERS = {
     "validate-picture-uncaptioned": ("filmkit.picture.rendering", "validate_picture"),
     "qualify-renderer": ("filmkit.picture.qualification", "qualify_renderer"),
     "compare-pictures": ("filmkit.picture.equivalence", "compare_pictures"),
-    "package-metadata": ("filmkit.delivery.packaging", "package_metadata"),
     "package-film": ("filmkit.delivery.packaging", "package_film"),
     "scan-film": ("filmkit.picture.still_scan", "scan_film"),
 }
@@ -336,7 +335,9 @@ def test_no_node_runs_preflight_and_only_the_narration_has_no_run():
     names = {node.name for node in chain.TABLE}
     assert "preflight" not in names
     assert [node.name for node in chain.TABLE if node.run is None] == ["narrate"]
-    assert set(OWNERS) | {"check", "narrate", "geometry-check", "player-check-cover"} == names
+    assert (
+        set(OWNERS) | {"check", "entry", "narrate", "geometry-check", "player-check-cover"} == names
+    )
 
 
 def declaring(monkeypatch, **picture):

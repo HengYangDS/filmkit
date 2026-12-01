@@ -471,5 +471,4 @@ def test_a_read_of_the_narration_table_is_a_read_of_the_parts_the_node_declares(
 def test_an_edit_of_the_player_s_colours_reaches_the_two_packages_alone():
     table = chain.table()
     readers = {key for key in table.edges if "player" in bound_tables(table, key)}
-    packages = ("package-metadata", "package-film")
-    assert readers == {f"{name}:{code}" for name in packages for code in table.codes}
+    assert readers == {f"package-film:{code}" for code in table.codes}

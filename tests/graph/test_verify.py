@@ -26,11 +26,12 @@ def verified(table, capsys):
 
 
 def whole():
-    """Run every stand-in node of both editions, in an order the table allows."""
+    """Run every stand-in node of both editions and the film's, in an order the table allows."""
     chain(*CODES)
     for code in CODES:
-        for name in ("package-metadata", "stage", "render", "compare", "narrate"):
+        for name in ("package-film", "stage", "render", "compare", "narrate"):
             ran(name, code)
+    ran("entry", None)
 
 
 def listing():
@@ -99,14 +100,13 @@ def test_a_hand_edit_that_a_reader_read_is_refused(stand_in_table, capsys):
 
 def test_a_hand_edit_of_the_entry_page_is_refused(stand_in_table, capsys):
     chain(*CODES)
-    ran("package-metadata", "zh")
-    ran("package-metadata", "en")
+    ran("entry", None)
     (repository.ROOT / "page.html").write_text("edited by hand")
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
     assert (
         "refused: page.html: its bytes are accounted for by no record of a declared writer; it "
-        "is bound by package-metadata:en, package-metadata:zh"
+        "is bound by entry"
     ) in lines
 
 

@@ -13,26 +13,34 @@ from filmkit.production import Edition
 CODES = ("zh", "en")
 
 
-def stand_in(name, reads, writes, expected="light"):
+def stand_in(name, reads, writes, expected="light", per=nodes.EDITION):
     """A node that reads and writes files below the root, each by its name; `{code}` in a file
-    names the edition's own."""
+    names the edition's own, and a film-wide node's files name none."""
 
     def places(files):
-        return lambda e: {n: repository.ROOT / f.format(code=e.code) for n, f in files.items()}
+        return lambda e: {
+            n: repository.ROOT / f.format(code=e and e.code) for n, f in files.items()
+        }
 
-    return nodes.Node(name, {"default": places(reads)}, places(writes), expected)
+    return nodes.Node(name, {"default": places(reads)}, places(writes), expected, per=per)
 
 
 TABLE = (
     stand_in("assemble", {"script": "{code}/script.txt"}, {"timeline": "{code}/timeline.json"}),
     stand_in("check-sound", {"timeline": "{code}/timeline.json"}, {"gate": "{code}/gate.json"}),
-    stand_in("package-metadata", {"gate": "{code}/gate.json"}, {"page": "page.html"}),
+    stand_in("package-film", {"gate": "{code}/gate.json"}, {"package": "{code}/package.txt"}),
+    stand_in(
+        "entry",
+        {f"timeline_{code}": f"{code}/timeline.json" for code in CODES},
+        {"page": "page.html"},
+        per=nodes.FILM,
+    ),
     stand_in("stage", {"script": "{code}/script.txt"}, {"stage": "{code}/stage.txt"}),
     stand_in("render", {"stage": "{code}/stage.txt"}, {"picture": "{code}/picture"}, "heavy"),
     stand_in("compare", {"picture": "{code}/picture"}, {"compared": "{code}/compared.json"}),
     stand_in("narrate", {"script": "{code}/script.txt"}, {"takes": "{code}/takes.txt"}, "gpu"),
 )
-SHARED = {"page": (nodes.Writer("package-metadata", nodes.REPLACES),)}
+SHARED = {}
 # A chain whose assemble reads the selection that select writes, as the engine's table has it; it
 # shares no place.
 SELECTING = (
@@ -47,7 +55,10 @@ WRITES = {
         + (maybe(root, f"{code}/selected.txt") or read(root, f"{code}/script.txt"))
     },
     "check-sound": lambda root, code: {"gate": "gate of " + read(root, f"{code}/timeline.json")},
-    "package-metadata": lambda root, code: {"page": f"page of {code}"},
+    "package-film": lambda root, code: {"package": "package of " + read(root, f"{code}/gate.json")},
+    "entry": lambda root, _: {
+        "page": "page of " + ", ".join(read(root, f"{code}/timeline.json") for code in CODES)
+    },
     "stage": lambda root, code: {"stage": "stage of " + read(root, f"{code}/script.txt")},
     "render": lambda root, code: {"picture": "picture of " + read(root, f"{code}/stage.txt")},
     "compare": lambda root, code: {"compared": "pass for " + read(root, f"{code}/picture")},
@@ -96,11 +107,17 @@ def run_stand(root, block=lambda run: None, **options):
 
 
 def wrote(name, code):
-    """What a stand-in command writes, each output from what it read."""
+    """What a stand-in command writes, each output from what it read; a film-wide one's, of no
+    edition."""
     node = runs.table()[name]
     written = WRITES[name](repository.ROOT, code)
-    for output, path in node.outputs(Edition(code)).items():
+    for output, path in node.outputs(code and Edition(code)).items():
         path.write_text(written[output])
+
+
+def owner(name):
+    """A stand-in node's owner, as its run calls it: it writes what the node writes."""
+    return lambda edition: wrote(name, edition and edition.code)
 
 
 def chain(*codes):
