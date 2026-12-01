@@ -69,8 +69,11 @@ PLAYED = (*LOADED, "player")
 
 
 def root(path: str | Path) -> Path:
-    """A path below the film's root, as the root stands when the table is read."""
-    return repository.ROOT / path
+    """A path below the film's root, as the root stands when the table is read, resolved by the
+    place rule (design decision 1 of key-outputs-by-their-inputs)."""
+    from filmkit.graph.places import resolve
+
+    return resolve(repository.ROOT / path)
 
 
 def named(bindings: dict[str, Path]) -> Places:

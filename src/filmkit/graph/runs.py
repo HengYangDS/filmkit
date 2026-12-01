@@ -14,7 +14,12 @@ A run of a command that names a node of the table opens that node's run. The ope
 inputs of the run's way, each hashed only where its size or time differs from the node's last
 record, records the way among the run's settings where the node has several, starts the host
 measures (`filmkit.graph.host`) and names the node and edition in `FILMKIT_NODE`, which every
-child inherits (`filmkit.graph.opens`). The close states the outputs, takes the start, seconds,
+child inherits (`filmkit.graph.opens`), and a whole run's key in `FILMKIT_KEY`, beside it: each
+output the run writes resolves to its key folder (`filmkit.graph.places`). A run into the key of a
+replaced record first removes that key's folders and the replaced record, which another run left;
+a run of the standing record's key must leave the bytes that record states, and its close fails
+it, naming each place where it left others (design decision 1 of key-outputs-by-their-inputs).
+The close states the outputs, takes the start, seconds,
 load, phases and settings from the same `Run`, and writes the node's run record, or for a run
 that is not the node's whole run a partial record (design decision 8 of record-every-run). The
 outcome is `pass` for a run that completed, `refuse` for one that left with a line (a
@@ -35,6 +40,7 @@ import contextlib
 import contextvars
 import functools
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -43,7 +49,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import filmkit.child_processes as child_processes
-from filmkit.graph import host, nodes, opens, records
+from filmkit.graph import host, nodes, opens, places, records
 from filmkit.production import CODES, Edition
 
 if TYPE_CHECKING:
@@ -160,14 +166,19 @@ def node(
     name: str,
     *,
     way: str | None = None,
+    attempt: int | None = None,
     refusals: tuple[type[BaseException], ...] = (),
 ) -> Iterator[None]:
     """Open the run of a node whose work another command does again, nested in that command's
     run, and write the node's run record when the block ends (design decision 5 of
     record-every-run). The node's run measures its own seconds and load; the phases and settings
-    the work names stay with the command's run. A refusal of the owner, an exception of
-    `refusals`, is the node's outcome `refuse`, as the command's line would be."""
+    the work names stay with the command's run, but for a redo's `attempt`, which the node's
+    settings state and its key holds, since a redo's outputs are meant to differ. A refusal of
+    the owner, an exception of `refusals`, is the node's outcome `refuse`, as the command's line
+    would be."""
     measured = Run(code, name)
+    if attempt is not None:
+        measured.settings["attempt"] = attempt
     node_run = open_node(code, name, measured, way=way)
     completed, ended = False, None
     try:
@@ -287,8 +298,21 @@ class NodeRun:
             known = records.held_over(self.before, records.engine({}))
             chosen = run.settings.get("way")
             self.inputs = stated(node.inputs(edition, chosen), known) if whole else {}
+            way = chosen or node.way(edition)
+            engine = records.engine(pins(node))
+            attempt = run.settings.get("attempt")
+            self.key = (
+                places.key(node.name, code, way, self.inputs, engine, attempt) if whole else None
+            )
+            if self.key:
+                emptied(node, edition, self.key)
         self.label, self.outer = nodes.key(node.name, code), os.environ.get(opens.NODE)
+        self.outer_key = os.environ.get(places.KEY)
         os.environ[opens.NODE] = self.label
+        if self.key:
+            os.environ[places.KEY] = self.key
+        else:
+            os.environ.pop(places.KEY, None)
         self.meter = host.start()
 
     def close(
@@ -298,17 +322,20 @@ class NodeRun:
         refusals: tuple[type[BaseException], ...] = (),
     ) -> None:
         """Write the node's record from the measurement of the same run, or for a node run
-        inside another command from its own (`node`)."""
-        if self.outer is None:
-            os.environ.pop(opens.NODE, None)
-        else:
-            os.environ[opens.NODE] = self.outer
+        inside another command from its own (`node`): its outputs stated where the run wrote
+        them, in its key folder, and then the run's names taken back."""
         try:
             with opens.quiet():
                 self.write(measured, ended, refusals)
         except Exception as error:
             # A failure of the seam is never the command's.
             unwritten(self.label, error)
+        finally:
+            for name, outer in ((opens.NODE, self.outer), (places.KEY, self.outer_key)):
+                if outer is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = outer
 
     def write(
         self,
@@ -321,11 +348,21 @@ class NodeRun:
         result, line = outcome(measured["completed"], ended, refusals)
         previous_class = self.before.host_class if self.before else None
         known = self.before.outputs if self.before else {}
+        outputs = stated(self.node.outputs(self.edition), known)
+        if self.key and self.before and self.before.key == self.key:
+            left = [
+                state.path
+                for name, state in outputs.items()
+                if name in self.before.outputs and self.before.outputs[name].sha256 != state.sha256
+            ]
+            if left:
+                result = "error"
+                line = f"the run left other bytes in its key's folder: {', '.join(left)}"
         common = {
             "node": self.node.name,
             "edition": self.code,
             "engine": records.engine(pins(self.node)),
-            "outputs": stated(self.node.outputs(self.edition), known),
+            "outputs": outputs,
             "outcome": result,
             "refusal": line,
             "measured": measures,
@@ -333,9 +370,26 @@ class NodeRun:
             **{key: measured[key] for key in records.MEASURED},
         }
         if self.whole:
-            records.write(records.RunRecord(**common, inputs=self.inputs))
+            records.write(records.RunRecord(**common, inputs=self.inputs, key=self.key))
         else:
             records.write(records.PartialRecord(**common))
+
+
+def emptied(node: nodes.Node, edition: Edition | None, run_key: str) -> None:
+    """Before a run into the key of a replaced record, which a refused or interrupted build left
+    and an undo returns to, remove that key's folder of each output and the replaced record: a
+    run there writes anew, and a package states when it was made."""
+    code = edition.code if edition else None
+    kept = records.replaced(node.name, code, run_key)
+    if not kept.is_file():
+        return
+    with places.today():
+        outputs = node.outputs(edition)
+    for name, place in outputs.items():
+        if name not in node.stores:
+            folder = places.keyed(records.file_of(place), node.name, run_key).parent
+            shutil.rmtree(folder, ignore_errors=True)
+    kept.unlink()
 
 
 def unwritten(label: str, error: Exception) -> None:

@@ -148,33 +148,34 @@ def cut_short(error: BaseException) -> str:
     return str(error) or type(error).__name__
 
 
-def render_and_compare(edition: Edition, attempt: dict, deadline: float) -> dict:
+def render_and_compare(edition: Edition, attempt: dict, deadline: float, number: int) -> dict:
     """Render each picture an attempt names again, keeping each receipt in the attempt as it is
     written, and compare the two pictures; the comparison record. Each render and the comparison
-    runs as the node whose work it does again, which writes that node's run record."""
+    runs as the node whose work it does again, which writes that node's run record and holds the
+    attempt's number in its key."""
     for name in attempt["faults"]:
         captions = name == "captioned"
         try:
             if captions:
-                with seam.node(edition.code, "render-picture", refusals=REFUSALS):
+                with seam.node(edition.code, "render-picture", attempt=number, refusals=REFUSALS):
                     rendering.render_picture(edition, deadline, captions=True)
             else:
                 # The uncaptioned picture's render states why it is rendered and not derived.
                 node = "render-picture-uncaptioned"
-                with seam.node(edition.code, node, way="native", refusals=REFUSALS):
+                with seam.node(edition.code, node, way="native", attempt=number, refusals=REFUSALS):
                     derivation.render_uncaptioned(edition, deadline)
         finally:
             receipt = edition.rendered(captions).receipt
             if receipt.is_file():
                 attempt["rendered"][name] = repository.read(receipt)
-    return compare(edition)
+    return compare(edition, number)
 
 
-def compare(edition: Edition) -> dict:
-    """Compare the two pictures again; the record the comparison wrote, which binds them, or the
-    comparison's own refusal where it wrote none."""
+def compare(edition: Edition, number: int) -> dict:
+    """Compare the two pictures again, as the attempt `number`; the record the comparison wrote,
+    which binds them, or the comparison's own refusal where it wrote none."""
     try:
-        with seam.node(edition.code, "compare-pictures", refusals=REFUSALS):
+        with seam.node(edition.code, "compare-pictures", attempt=number, refusals=REFUSALS):
             return equivalence.compare_pictures(edition)
     except PictureError as error:
         refusal = error
@@ -210,7 +211,7 @@ def repair_pictures(
         attempt = {"faults": named, "kept": keep(edition, named, folder), "rendered": {}}
         repository.write(folder / "attempt.json", attempt)
         try:
-            record = render_and_compare(edition, attempt, deadline)
+            record = render_and_compare(edition, attempt, deadline, numbers[-1])
         except BaseException as error:
             repository.write(folder / "attempt.json", {**attempt, "error": cut_short(error)})
             if isinstance(error, REFUSALS):

@@ -80,6 +80,7 @@ class Node:
     run: Callable[[Edition | None], object] | None = None
     waits: tuple[Wait, ...] = ()
     judges: str | None = None
+    stores: tuple[str, ...] = ()
 
     def codes(self, codes: tuple[str, ...]) -> tuple[str, ...]:
         """The editions, of the film's, that an edition's node applies to; none for a film-wide
@@ -260,12 +261,15 @@ def load(
     """Load a table, with the groups of its nodes that targets may name: refused for a place two
     runs write, naming it and the runs, for a cycle of paths and waits, naming its nodes, and for
     a group that names a node the table lacks."""
+    from filmkit.graph.places import today
+
     named = {node.name: node for node in nodes}
-    refused = doubled(written(named, codes))
-    if refused:
-        raise TableError("; ".join(refused))
-    before = edges(named, codes)
-    gates = waited(named, codes)
+    with today():
+        refused = doubled(written(named, codes))
+        if refused:
+            raise TableError("; ".join(refused))
+        before = edges(named, codes)
+        gates = waited(named, codes)
     sorter = graphlib.TopologicalSorter({k: before[k] | gates.get(k, set()) for k in before})
     try:
         order = tuple(sorter.static_order())

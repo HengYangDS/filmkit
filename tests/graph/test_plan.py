@@ -10,7 +10,7 @@ from stand_ins import CODES, chain, entries, ran, selecting, texts
 
 import filmkit.graph.chain as engine_chain
 import filmkit.repository as repository
-from filmkit.graph import bindings, nodes, plan, records, runs, verify
+from filmkit.graph import bindings, nodes, places, plan, records, runs, verify
 
 
 def judged(table, *targets, full=False):
@@ -82,9 +82,12 @@ def test_the_film_wide_entry_page_is_fresh_until_a_hand_edit(stand_in_table):
     ran("entry", None)
     _, found = judged(stand_in_table, "entry")
     assert found["entry"].state == "fresh"
-    (repository.ROOT / "page.html").write_text("edited by hand")
+    # The page stands in the key folder of the run that wrote it (design decision 1 of
+    # key-outputs-by-their-inputs).
+    page = places.resolve(repository.ROOT / "page.html")
+    page.write_text("edited by hand")
     _, found = judged(stand_in_table, "entry")
-    assert texts(found["entry"]) == ["output page changed: page.html"]
+    assert texts(found["entry"]) == [f"output page changed: {records.below_root(page)}"]
     assert [r.kind for r in found["entry"].reasons] == ["unaccounted"]
 
 
@@ -94,10 +97,13 @@ def test_a_selection_made_again_from_another_script_leaves_the_assembly_stale(
     table = selecting(monkeypatch)
     for node in stand_ins.SELECTING:
         ran(node.name)
+    read = records.read(records.place("assemble", "zh")).inputs["selected"].path
     (repository.ROOT / "zh/script.txt").write_text("the zh script, selected again")
     ran("select")
     _, found = judged(table, "assemble:zh")
-    assert texts(found["assemble:zh"]) == ["input selected changed: zh/selected.txt"]
+    # The selection the assembly read is judged by the record of its writer, which now states
+    # another digest (design decision 2 of key-outputs-by-their-inputs).
+    assert texts(found["assemble:zh"]) == [f"input selected changed: {read}"]
 
 
 def test_a_selection_written_again_with_equal_bytes_leaves_every_node_after_it_fresh(

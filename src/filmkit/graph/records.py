@@ -15,6 +15,9 @@ A record is written whole through `repository.write`, an edition's node's at
 build/evidence/records/editions/<code>/<node>.json and a film-wide node's, whose record names no
 edition, at build/evidence/records/film/<node>.json; a partial one beside it as
 <node>.partial.json. A record that cannot be read, or one of another schema, is `Unreadable`.
+A whole record states the key of its run (`filmkit.graph.places.key`); when a run of another key
+replaces it, it moves beside the standing one to <node>/<key>.json (`replaced`), so every record
+has one place at a time (design decision 1 of key-outputs-by-their-inputs).
 """
 
 from __future__ import annotations
@@ -129,9 +132,11 @@ class Common(Stated):
 
 
 class RunRecord(Common):
-    """One whole run of a node: its inputs besides what every record states."""
+    """One whole run of a node: its inputs besides what every record states, and its key, which
+    a record of an earlier engine does not state."""
 
     inputs: dict[str, State]
+    key: str | None = None
 
 
 class PartialRecord(Common):
@@ -435,10 +440,23 @@ def place(node: str, code: str | None, *, partial: bool = False) -> Path:
     return Path(repository.ROOT) / folder / name
 
 
+def replaced(node: str, code: str | None, run_key: str) -> Path:
+    """Where a replaced record of a key stands: beside the standing one, as <node>/<key>.json."""
+    return place(node, code).parent / node / f"{run_key}.json"
+
+
 def write(record: RunRecord | PartialRecord) -> None:
-    """Write a record whole, replacing the one that stood."""
+    """Write a record whole, replacing the one that stood; a standing record of another key moves
+    to its place as a replaced one first."""
     partial = isinstance(record, PartialRecord)
     path = place(record.node, record.edition, partial=partial)
+    if isinstance(record, RunRecord) and record.key:
+        with contextlib.suppress(FileNotFoundError, Unreadable):
+            standing = read(path)
+            if isinstance(standing, RunRecord) and standing.key not in (None, record.key):
+                kept = replaced(record.node, record.edition, standing.key)
+                kept.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(kept)
     repository.write(path, record.model_dump(mode="json", by_alias=True))
 
 
@@ -577,8 +595,12 @@ def judge(
     reasons += engine_reasons(record.engine, running)
     inputs = record.inputs if isinstance(record, RunRecord) else {}
     if declared is not None and isinstance(record, RunRecord):
-        held = {name: state.path for name, state in inputs.items()}
-        names = sorted({*held, *declared} - {n for n in held if declared.get(n) == held[n]})
+        from filmkit.graph.places import unkeyed
+
+        # Both sides as of today: an input in another node's key folder is where that node put it.
+        held = {name: unkeyed(state.path) for name, state in inputs.items()}
+        today = {name: unkeyed(path) for name, path in declared.items()}
+        names = sorted({*held, *today} - {n for n in held if today.get(n) == held[n]})
         if names:
             reasons.append(
                 f"the inputs its way declares differ from those it recorded: {', '.join(names)}"

@@ -30,6 +30,12 @@ partial record ended after its record, each output that the partial record state
 with it, the run that wrote it last; a node whose partial record ended after its record, with
 other outputs than that record states, is stale, changed by a partial run (decision 8).
 
+An input that a record states in another node's key folder is judged by that node's standing
+record, which states the same place with the recorded digest or not, and no file is hashed for
+it; the way's declared inputs are compared with the recorded ones as of today (design decisions 1
+and 2 of key-outputs-by-their-inputs). So an upstream run of new inputs that writes equal bytes
+into a new folder leaves its readers fresh.
+
 Each reason has a kind. `unaccounted` (bytes no record of its writer accounts for) and `blind` (a
 file whose size and time held while its digest changed, which only `full` sees) are the two that
 `filmkit verify` refuses; the others (`record`, `input`, `missing`, `partial`) it lists.
@@ -46,6 +52,7 @@ from typing import TYPE_CHECKING
 
 import filmkit.repository as repository
 from filmkit.graph import chain, nodes, records, runs
+from filmkit.graph import places as place_rule
 from filmkit.production import Edition
 
 if TYPE_CHECKING:
@@ -159,14 +166,24 @@ def judged(s: Standing, running: records.Engine, full: bool) -> list[Reason]:
     declared = {name: records.below_root(nodes.place(path)) for name, path in places}
     later = s.partial if s.whole and s.partial and ended(s.partial) > ended(s.whole) else None
     outputs = later.outputs if later else {}
+    held = s.whole.inputs if s.whole else {}
+    by_writer = {name: (state, place_rule.settled(state)) for name, state in held.items()}
+    by_writer = {name: found for name, found in by_writer.items() if found[1] != "own"}
     judgment = records.judge(
         s.record,
         declared=declared,
         running=running,
         full=full,
-        settled=frozenset(("output", name) for name in outputs),
+        settled=frozenset(
+            [("output", name) for name in outputs] + [("input", name) for name in by_writer]
+        ),
     )
     reasons = [Reason("record", text) for text in judgment.own]
+    reasons += [
+        Reason("input", f"input {name} {records.SAYS[verdict]}: {state.path}", state.path)
+        for name, (state, verdict) in by_writer.items()
+        if verdict
+    ]
     rewritten = [records.compare("output", n, state, full=full) for n, state in outputs.items()]
     for compared in (*judgment.files, *rewritten):
         if compared.result not in records.SAYS:

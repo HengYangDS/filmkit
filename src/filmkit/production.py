@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import filmkit.languages as languages
@@ -16,8 +17,6 @@ from filmkit.graph import target
 from filmkit.places import Places, places
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from filmkit.film import Film
 
 
@@ -180,11 +179,25 @@ def review_report(record: Path) -> Path:
     return record.with_suffix(".md")
 
 
+def resolved(path: Path) -> Path:
+    """A place an edition names, where the place rule puts it (`filmkit.graph.places.resolve`):
+    a node's output in its writer's open run, its writer's standing record or its place of today
+    (design decision 1 of key-outputs-by-their-inputs)."""
+    from filmkit.graph.places import resolve
+
+    return resolve(path)
+
+
 @dataclass(frozen=True)
 class Edition:
-    """Keep language-specific source, timing, media and evidence together."""
+    """Keep language-specific source, timing, media and evidence together. Each place it names
+    is resolved by the place rule (`resolved`)."""
 
     code: str
+
+    def __getattribute__(self, name: str) -> object:
+        found = object.__getattribute__(self, name)
+        return resolved(found) if isinstance(found, Path) else found
 
     def __post_init__(self) -> None:
         if self.code not in CODES:
@@ -241,9 +254,11 @@ class Edition:
         suffix = "" if captions else "-uncaptioned"
         return Rendered(
             captions,
-            repository.ROOT / "build/runtime/work" / (STAGE.format(code=self.code) + suffix),
-            self.artifacts / f"{FILM.slug}-final-picture{suffix}.mp4",
-            self.evidence / f"render/receipt{suffix}.json",
+            resolved(
+                repository.ROOT / "build/runtime/work" / (STAGE.format(code=self.code) + suffix)
+            ),
+            resolved(self.artifacts / f"{FILM.slug}-final-picture{suffix}.mp4"),
+            resolved(self.evidence / f"render/receipt{suffix}.json"),
         )
 
     @property
@@ -308,7 +323,7 @@ class Edition:
 
     def film(self, kind: str) -> Path:
         """A delivered film by its kind in `RENDITIONS`."""
-        return self.artifacts / f"{self.prefix}-{kind}.mp4"
+        return resolved(self.artifacts / f"{self.prefix}-{kind}.mp4")
 
     @property
     def films(self) -> list[Path]:

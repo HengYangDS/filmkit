@@ -15,7 +15,7 @@ from stand_ins import CODES, chain, ran, wrote
 
 import filmkit.graph.nodes as nodes
 import filmkit.repository as repository
-from filmkit.graph import plan, runs, verify
+from filmkit.graph import places, plan, records, runs, verify
 from filmkit.production import Edition
 
 
@@ -41,7 +41,7 @@ def listing():
 
 def test_a_change_that_kept_size_and_time_is_fresh_to_the_plan_and_refused(stand_in_table, capsys):
     chain()
-    timeline = repository.ROOT / "zh/timeline.json"
+    timeline = places.resolve(repository.ROOT / "zh/timeline.json")
     held = timeline.stat()
     timeline.write_text(timeline.read_text().upper())
     os.utime(timeline, ns=(held.st_atime_ns, held.st_mtime_ns))
@@ -51,21 +51,23 @@ def test_a_change_that_kept_size_and_time_is_fresh_to_the_plan_and_refused(stand
     assert set(found.values()) == {"fresh"}
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
+    # The reader's input stands in the writer's key folder and is judged by the writer's record.
+    stated = records.below_root(timeline)
     assert (
-        "refused: zh/timeline.json: it changed while keeping its size and time; it is bound by "
-        "assemble:zh, check-sound:zh"
+        f"refused: {stated}: it changed while keeping its size and time; it is bound by assemble:zh"
     ) in lines
-    with pytest.raises(verify.VerifyError, match="zh/timeline.json: it changed while keeping"):
+    with pytest.raises(verify.VerifyError, match=f"{stated}: it changed while keeping"):
         verify.check(stand_in_table)
 
 
 def test_rewrites_replacements_repairs_and_retakes_pass(stand_in_table, capsys):
     whole()
-    # A repair renders the picture again and compares again, each as its node.
+    # A repair renders the picture again and compares again, each as its node and its attempt.
     with runs.run("zh", "repair"):
-        with runs.node("zh", "render"):
-            (repository.ROOT / "zh/picture").write_text("the repaired picture")
-        with runs.node("zh", "compare"):
+        with runs.node("zh", "render", attempt=1):
+            repaired = places.resolve(repository.ROOT / "zh/picture")
+            repository.write_text(repaired, "the repaired picture")
+        with runs.node("zh", "compare", attempt=1):
             wrote("compare", "zh")
     # A retake narrates part of the edition again, changing its takes.
     with runs.run("zh", "narrate", whole=False):
@@ -88,25 +90,28 @@ def test_an_edited_script_is_refused(stand_in_table, capsys):
 
 def test_a_hand_edit_that_a_reader_read_is_refused(stand_in_table, capsys):
     ran("assemble")
-    (repository.ROOT / "zh/timeline.json").write_text("HAND-EDITED timeline")
+    timeline = places.resolve(repository.ROOT / "zh/timeline.json")
+    timeline.write_text("HAND-EDITED timeline")
     ran("check-sound")
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
+    # The reader read bytes its writer's record does not state, and is named with it.
     assert (
-        "refused: zh/timeline.json: its bytes are accounted for by no record of its "
-        "writer; it is bound by assemble:zh"
+        f"refused: {records.below_root(timeline)}: its bytes are accounted for by no record of "
+        "its writer; it is bound by assemble:zh, check-sound:zh"
     ) in lines
 
 
 def test_a_hand_edit_of_the_entry_page_is_refused(stand_in_table, capsys):
     chain(*CODES)
     ran("entry", None)
-    (repository.ROOT / "page.html").write_text("edited by hand")
+    page = places.resolve(repository.ROOT / "page.html")
+    page.write_text("edited by hand")
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
     assert (
-        "refused: page.html: its bytes are accounted for by no record of its writer; it "
-        "is bound by entry"
+        f"refused: {records.below_root(page)}: its bytes are accounted for by no record of its "
+        "writer; it is bound by entry"
     ) in lines
 
 

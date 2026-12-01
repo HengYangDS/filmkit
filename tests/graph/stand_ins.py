@@ -7,22 +7,27 @@ import time
 
 import filmkit.graph.chain as engine_chain
 import filmkit.repository as repository
-from filmkit.graph import nodes, opens, plan, runs
+from filmkit.graph import nodes, opens, places, plan, runs
 from filmkit.production import Edition
 
 CODES = ("zh", "en")
 
 
-def stand_in(name, reads, writes, expected="light", per=nodes.EDITION):
-    """A node that reads and writes files below the root, each by its name; `{code}` in a file
-    names the edition's own, and a film-wide node's files name none."""
+def stand_in(name, reads, writes, expected="light", per=nodes.EDITION, stores=()):
+    """A node that reads and writes files below the root, each by its name and where the place
+    rule puts it, as the engine's owners name theirs through `production.Edition`; `{code}` in a
+    file names the edition's own, and a film-wide node's files name none. Its `stores` keep their
+    places, as the narration's recordings do."""
 
-    def places(files):
+    def named(files):
         return lambda e: {
-            n: repository.ROOT / f.format(code=e and e.code) for n, f in files.items()
+            n: places.resolve(repository.ROOT / f.format(code=e and e.code))
+            for n, f in files.items()
         }
 
-    return nodes.Node(name, {"default": places(reads)}, places(writes), expected, per=per)
+    return nodes.Node(
+        name, {"default": named(reads)}, named(writes), expected, per=per, stores=stores
+    )
 
 
 TABLE = (
@@ -38,7 +43,13 @@ TABLE = (
     stand_in("stage", {"script": "{code}/script.txt"}, {"stage": "{code}/stage.txt"}),
     stand_in("render", {"stage": "{code}/stage.txt"}, {"picture": "{code}/picture"}, "heavy"),
     stand_in("compare", {"picture": "{code}/picture"}, {"compared": "{code}/compared.json"}),
-    stand_in("narrate", {"script": "{code}/script.txt"}, {"takes": "{code}/takes.txt"}, "gpu"),
+    stand_in(
+        "narrate",
+        {"script": "{code}/script.txt"},
+        {"takes": "{code}/takes.txt"},
+        "gpu",
+        stores=("takes",),
+    ),
 )
 # A chain whose assemble reads the selection that select writes, as the engine's table has it.
 SELECTING = (
@@ -66,12 +77,13 @@ WRITES = {
 
 
 def read(root, name):
-    return (root / name).read_text()
+    """A file's text, where the place rule puts it."""
+    return places.resolve(root / name).read_text()
 
 
 def maybe(root, name):
     """A file's text where it stands, else nothing: the selection, which not every table has."""
-    return read(root, name) if (root / name).is_file() else ""
+    return read(root, name) if places.resolve(root / name).is_file() else ""
 
 
 def scratch(root):
@@ -110,6 +122,7 @@ def wrote(name, code):
     node = runs.table()[name]
     written = WRITES[name](repository.ROOT, code)
     for output, path in node.outputs(code and Edition(code)).items():
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(written[output])
 
 
