@@ -10,6 +10,7 @@ import pytest
 
 import filmkit.declared_sources as declared_sources
 import filmkit.film as film
+import filmkit.repository as repository
 
 CHINESE = "content/zh/pronunciation.json"
 # Each source's former spellings as it writes them, each with its successor's.
@@ -139,3 +140,51 @@ def test_a_place_with_its_successor_or_a_text_that_loads_otherwise_is_refused(
         declared_sources.successors(declared)
     # The declaration's rename passes, and is not written either.
     assert tree(declared) == before
+
+
+# The script that the scenarios of the removal state each segment's spoken text in.
+ENGLISH = "content/en/film-script.json"
+
+
+def stated(root: Path) -> tuple[dict[str, bytes], list[dict]]:
+    """Write the film's scripts below a root in the engine's form without a spoken text, then the
+    English one with each segment's spoken text right after its text; the film's files as the
+    removal is to leave them, and what it reports it removes."""
+    for code in ("zh", "en"):
+        path = root / f"content/{code}" / film.SCRIPT
+        script = json.loads(path.read_text())
+        for segment in script["segments"]:
+            segment.pop("spoken_text", None)
+        path.write_text(repository.serialized(script))
+    removed = tree(root)
+    script = json.loads((root / ENGLISH).read_text())
+    segments = []
+    for segment in script["segments"]:
+        at = list(segment).index("text") + 1
+        items = list(segment.items())
+        segments.append(dict([*items[:at], ("spoken_text", segment["text"]), *items[at:]]))
+    (root / ENGLISH).write_text(repository.serialized({**script, "segments": segments}))
+    report = [
+        {"file": ENGLISH, "place": f"{ENGLISH} segment {s['id']}", "key": "spoken_text"}
+        for s in segments
+    ]
+    return removed, report
+
+
+def test_the_removal_s_dry_run_names_each_segment_and_writes_nothing(declared):
+    _, report = stated(declared)
+    before = tree(declared)
+    said = declared_sources.successors(declared, dry_run=True)
+    assert said == {"dry_run": True, "renamed": [], "removed": report}
+    assert tree(declared) == before
+
+
+def test_the_removal_writes_the_script_in_the_engine_s_form_and_the_film_loads(declared):
+    removed, report = stated(declared)
+    refused = film.problems(declared)
+    assert [line.split(" declares ")[0] for line in refused] == [e["place"] for e in report]
+    assert all(line.endswith("filmkit edit --successors removes it") for line in refused)
+    said = declared_sources.successors(declared)
+    assert said == {"dry_run": False, "renamed": [], "removed": report}
+    assert tree(declared) == removed
+    assert film.problems(declared) == []

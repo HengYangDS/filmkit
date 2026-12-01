@@ -9,7 +9,8 @@ from declaring import rewrite
 import filmkit.film as film
 import filmkit.withdrawn as withdrawn
 
-# The keys of each kind of place that the table held at 0.38.0, in its order.
+# The keys of each kind of place that the table holds outside its groups, in its order: those it
+# held at 0.38.0, and a segment's spoken_text since derive-each-segments-spoken-text.
 FORMER = {
     "declaration": ["documents_folder"],
     "picture": ["gate_row_gaps", "gate_row_gaps"],
@@ -22,7 +23,7 @@ FORMER = {
         "fps",
         "pronunciation_contract",
     ],
-    "segment": ["chapter_index", "chapter_title", "language"],
+    "segment": ["chapter_index", "chapter_title", "language", "spoken_text"],
     "performance": ["performance_intent", "energy_curve", "pacing_profile", "provider_notes"],
     "cast": [
         "runtime_fit",
@@ -96,6 +97,40 @@ def test_every_kind_of_place_is_read_for_its_withdrawn_keys(declared, monkeypatc
         "content/en/pronunciation.json declares held; remove it",
         "content/en/pronunciation.json normalization.0 declares held; remove it",
     ]
+
+
+# The script that the scenario's segment 02 states its spoken text in.
+ENGLISH = "content/en/film-script.json"
+
+
+def test_a_script_that_states_a_spoken_text_is_refused_beside_the_declaration_s_other_problems(
+    declared,
+):
+    # The scripts state none, but the English segment 02; the Chinese script states its frame rate.
+    for code in ("zh", "en"):
+        path = declared / f"content/{code}" / film.SCRIPT
+        script = json.loads(path.read_text())
+        for segment in script["segments"]:
+            segment.pop("spoken_text", None)
+        if code == "en":
+            script["segments"][1]["spoken_text"] = script["segments"][1]["text"]
+        else:
+            script["fps"] = 60
+        path.write_text(json.dumps(script, ensure_ascii=False))
+    assert film.problems(declared) == [
+        "content/zh/film-script.json declares fps; remove it: the engine renders and encodes "
+        "every film at its one frame rate (filmkit.film.FPS)",
+        f"{ENGLISH} segment 02 declares spoken_text; remove it: the engine derives a segment's "
+        "spoken text from its text and its edition's pronunciation; filmkit edit --successors "
+        "removes it",
+    ]
+
+
+def test_each_removable_row_s_refusal_names_the_verb_that_removes_it():
+    removable = [(row.kind, row.key) for row in withdrawn.WITHDRAWN if row.removable]
+    assert removable == [("segment", "spoken_text")]
+    for row in withdrawn.WITHDRAWN:
+        assert ("filmkit edit --successors removes it" in row.refusal) == row.removable
 
 
 def test_each_renamed_row_s_refusal_names_the_verb_that_writes_its_successor():
