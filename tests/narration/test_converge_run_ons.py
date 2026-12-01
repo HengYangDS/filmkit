@@ -1,5 +1,7 @@
-"""A convergence's release, before it first narrates, of each run-on retake whose words no
-longer follow its thought, and its record of each run's releases."""
+"""A convergence's release, before it first narrates, of each retake that no longer binds its
+thought's speech (`retakes.stale_retakes`): a run-on retake whose words no longer follow its
+thought, and a retake whose recorded spoken text the pronunciation no longer gives its thought;
+and its record of each run's releases."""
 
 import pytest
 from converging import THOUGHTS, record_of, seed_of, unmeasured

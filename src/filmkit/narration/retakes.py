@@ -9,9 +9,10 @@ a script edit moves it with its exact text to the thought's new index or release
 bound before filmkit 0.6.0 records no spoken text and binds by its text alone.
 
 A run-on retake also holds only while its run-on is the spoken text that follows its thought in
-the edition, by the one rule of what follows a thought (`run_on.following_spoken_text`): a
-binding refuses a proposal whose run-on is not, and an edit and a convergence release each such
-retake (`stale_retakes`), so that narration makes the thought's take anew.
+the edition, by the one rule of what follows a thought (`run_on.following_spoken_text`). One rule
+names each retake that no longer binds its thought's speech (`stale_retakes`): an edit and a
+convergence release each, so that narration makes the thought's take anew, and a binding
+refuses a proposal's run-on by it.
 """
 
 from __future__ import annotations
@@ -152,9 +153,9 @@ def bind_proposals(
     """Bind each proposed seed and its run-on into the cast's thought retakes, refusing stale text.
 
     Each proposal must record the spoken text its audition narrated, and that text must be the
-    one the edition's pronunciation contract derives from the thought's current text; a run-on
-    it proposes must be a run-on in form and the spoken text that follows the thought in the
-    current script (`stale_retakes`), and is refused in the same words where it is neither.
+    one the edition's pronunciation contract derives from the thought's current text; the entry
+    it would bind must then still bind its thought's speech by the one rule (`stale_retakes`),
+    which, with that text checked first, refuses only a run-on, in the run-on's words.
 
     Returns:
         The cast with the bound retakes, the bound "segment.index=seed" entries and the

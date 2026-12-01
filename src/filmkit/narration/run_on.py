@@ -11,8 +11,8 @@ The run-on text is the spoken text of the thought that follows in the film, acro
 end too, by one rule over the edition's thoughts in narration order (`following_spoken_text`),
 whether they are read from a narration receipt (`receipt_thoughts`), as by the audition and the
 convergence's run-on round, or derived from a script through the edition's pronunciation
-(`script_thoughts`), as by the edit, the binding and the convergence's release of a retake whose
-run-on no longer follows (`filmkit.narration.retakes.stale_retakes`).
+(`script_thoughts`), as by the edit, the binding and the convergence's release of a retake that
+no longer binds its thought's speech (`filmkit.narration.retakes.stale_retakes`).
 """
 
 from __future__ import annotations

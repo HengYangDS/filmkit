@@ -29,10 +29,11 @@ The command needs no targets file, no phrase and no seed from a person:
    no pause policy. An edition lasts as long as its narration, so the count states its runtime
    and never misses one.
 
-Before its first narration, the command releases each run-on retake of the cast whose run-on is
-not the spoken text that follows its thought in the current script through the current
-pronunciation (`filmkit.narration.retakes.stale_retakes`), as after a change of the
-pronunciation alone, so that the narration makes those thoughts' takes anew.
+Before its first narration, the command releases each retake of the cast that no longer binds
+its thought's speech in the current script through the current pronunciation, by the rule the
+edit releases by (`filmkit.narration.retakes.stale_retakes`), as after a change of the
+pronunciation alone that respells a retaken thought or the words a run-on reads into, so that
+the narration makes those thoughts' takes anew.
 
 A thought whose take reads under its clarity line, with no hearing of that take that settles it,
 is for the owner's ear (`judgment.for_the_ear`): it is refused by no line, so it gets no candidate,
@@ -40,9 +41,9 @@ and it is not settled; the convergence names it with its take's path, audio SHA-
 line, records it apart (`for_the_ear`) and exits 1 while it waits.
 
 The record, convergence.json beside the receipt, binds the receipt, the script and the cast it
-was made from, states the rounds and takes asked for and names each run-on retake the run
-released before it first narrated (`retakes_released`). It names each term reference heard or to
-be heard and counts those to be heard, as `judge`'s record does (`judge.heard_references`), with
+was made from, states the rounds and takes asked for and names each retake the run released
+before it first narrated (`retakes_released`). It names each term reference heard or to be
+heard and counts those to be heard, as `judge`'s record does (`judge.heard_references`), with
 no change of the exit status. It holds for each thought that was ever refused the take it had,
 every candidate with its request, its measures and the lines it failed, each choice, and the take
 it has now. A thought that is still refused after its
@@ -104,7 +105,7 @@ RECORD = "convergence.json"
 # The command's name in its measurement, which names no node of the table, and the record's key
 # that states the measurement.
 COMMAND, MEASURED = "converge", "run"
-# The record's key that names the run-on retakes a run released before it first narrated.
+# The record's key that names the retakes a run released before it first narrated.
 RELEASED = "retakes_released"
 RUN_ON = "run-on"
 NOT_NARRATABLE = "not narratable as written"
@@ -340,7 +341,7 @@ def write_record(
     fit: dict | None = None,
 ) -> dict:
     """Write the convergence record as the thoughts of the last judgment, `state`, stand, with the
-    run-on retakes the run released (`released_retakes`) and each term reference heard or to be
+    retakes the run released (`released_retakes`) and each term reference heard or to be
     heard (`judge.heard_references`); only an ended run names the unsettled and holds `fit`, what
     the count said of the settled edition."""
     _, rows, bench, held = state
@@ -404,9 +405,9 @@ def left(code: str) -> dict:
 
 
 def released_retakes(code: str) -> tuple[dict, list[str]]:
-    """The edition's cast without each run-on retake that no longer reads on into what follows its
-    thought in the current script through the current pronunciation (`retakes.stale_retakes`),
-    and the released thoughts by their names, `segment.index`; nothing is written here."""
+    """The edition's cast without each retake that no longer binds its thought's speech in the
+    current script through the current pronunciation (`retakes.stale_retakes`), and the released
+    thoughts by their names, `segment.index`; nothing is written here."""
     edition = Edition(code)
     cast = repository.read(edition.cast)
     contract, _ = pronunciation(code)
@@ -418,7 +419,7 @@ def released_retakes(code: str) -> tuple[dict, list[str]]:
 
 def begin(code: str, asked: dict, former: dict, released: list[str]) -> None:
     """Say that a run is under way before its first effect: no thought is unsettled by it yet,
-    and it releases the run-on retakes it names (`released_retakes`). `former` is the record
+    and it releases the retakes it names (`released_retakes`). `former` is the record
     that a former run left (`left`)."""
     # A former run's fit and measurement are not this run's: nothing of the count is kept
     # between runs.
