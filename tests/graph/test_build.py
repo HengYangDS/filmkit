@@ -16,24 +16,6 @@ from filmkit.review import set_aside
 from filmkit.soundtrack.assembly import AssemblyError
 
 
-@pytest.fixture
-def table(stand_in_table, monkeypatch):
-    """The stand-in table with each node's owner as its run, but the narration's, and the render
-    waiting for its edition's sound gate; every node light, so that one invocation runs them all
-    (the scheduling of heavy work is `test_build_schedule.py`'s)."""
-    held = tuple(
-        replace(
-            node,
-            run=None if node.name == "narrate" else owner(node.name),
-            waits=(nodes.Wait("check-sound"),) if node.name == "render" else (),
-            expected="gpu" if node.name == "narrate" else "light",
-        )
-        for node in stand_ins.TABLE
-    )
-    monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
-    return nodes.load(held, CODES)
-
-
 def keys(*names, codes=CODES):
     return {nodes.key(name, code) for name in names for code in codes}
 

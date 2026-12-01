@@ -4,6 +4,7 @@ share, and the guard that holds every test of the graph to what it builds or sta
 import os
 import stat
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -12,7 +13,7 @@ import sourced
 import stand_ins
 
 import filmkit.repository as repository
-from filmkit.graph import opens, runs
+from filmkit.graph import nodes, opens, runs
 
 # The samples' folder, below which a sample's `build/` is output that a build in the checkout
 # left: no test of the graph reads it (engine finding 12).
@@ -103,6 +104,24 @@ def stand_in_table(tmp_path, monkeypatch):
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in stand_ins.TABLE})
     monkeypatch.delenv(opens.NODE, raising=False)
     return stand_ins.scratch(root)
+
+
+@pytest.fixture
+def table(stand_in_table, monkeypatch):
+    """The stand-in table with each node's owner as its run, but the narration's, and the render
+    waiting for its edition's sound gate; every node light, so that one invocation runs them all
+    (the scheduling of heavy work is `test_build_schedule.py`'s)."""
+    held = tuple(
+        replace(
+            node,
+            run=None if node.name == "narrate" else stand_ins.owner(node.name),
+            waits=(nodes.Wait("check-sound"),) if node.name == "render" else (),
+            expected="gpu" if node.name == "narrate" else "light",
+        )
+        for node in stand_ins.TABLE
+    )
+    monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
+    return nodes.load(held, stand_ins.CODES)
 
 
 @pytest.fixture

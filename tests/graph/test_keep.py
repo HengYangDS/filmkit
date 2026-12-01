@@ -1,0 +1,129 @@
+"""What a successful `filmkit build` keeps, on stand-in nodes and files (design decision 9 of
+key-outputs-by-their-inputs): each node of its closure keeps the key folder its standing record
+names, and its other key folders, its replaced records and its outputs at their places of today
+go; a node outside the closure, the stores, what a refused build left and every file an open
+round names stay."""
+
+import stand_ins
+from stand_ins import CODES
+
+import filmkit.repository as repository
+import filmkit.review.files as review_files
+import filmkit.review.prompts as review_prompts
+from filmkit.graph import build, places, records
+from filmkit.soundtrack.assembly import AssemblyError
+
+# A key no stand-in run gives, as a refused or interrupted build of other inputs leaves one.
+LEFT = "0123456789abcdef"
+
+
+def key_of(name, code="zh"):
+    """The key of a node's standing record."""
+    return places.standing(name, code).key
+
+
+def keys_of(name, place):
+    """The keys whose folders stand below a place of today's folder, for its writer."""
+    folder = (repository.ROOT / place).parent / name
+    return sorted(path.name for path in folder.iterdir()) if folder.is_dir() else []
+
+
+def replaced(name, code="zh"):
+    """The replaced records of a node that stand."""
+    folder = records.replaced(name, code, LEFT).parent
+    return sorted(folder.glob("*.json")) if folder.is_dir() else []
+
+
+def edit():
+    (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
+
+
+def refusing(root, code):
+    raise AssemblyError("the sound gate refuses")
+
+
+def put(path, text):
+    """A file at a place below the root, its folders made."""
+    repository.write_text(repository.ROOT / path, text)
+
+
+def test_a_successful_build_keeps_only_what_each_standing_record_names(table):
+    assert build.build(table, ["all"]).status == 0
+    first = key_of("assemble")
+    edit()
+    # An earlier engine's output at its place of today.
+    put("zh/timeline.json", "an earlier engine's timeline")
+    assert build.build(table, ["all"]).status == 0
+    assert key_of("assemble") != first
+    for name, place in (("assemble", "zh/timeline.json"), ("check-sound", "zh/gate.json")):
+        assert keys_of(name, place) == [key_of(name)]
+        assert replaced(name) == []
+    assert keys_of("entry", "page.html") == [key_of("entry", None)]
+    assert not (repository.ROOT / "zh/timeline.json").exists()
+    # The English edition, which nothing changed, keeps its one folder.
+    assert keys_of("assemble", "en/timeline.json") == [key_of("assemble", "en")]
+
+
+def test_a_node_outside_the_closure_and_the_stores_are_kept(table):
+    assert build.build(table, ["all"]).status == 0
+    left = f"zh/render/{LEFT}/picture"
+    put(left, "a picture another build left")
+    put("zh/takes.txt", "the narration's takes")
+    edit()
+    assert build.build(table, ["check-sound:zh"]).status == 0
+    assert keys_of("assemble", "zh/timeline.json") == [key_of("assemble")]
+    assert (repository.ROOT / left).is_file()
+    assert build.build(table, ["all"]).status == 0
+    assert not (repository.ROOT / left).exists()
+    assert (repository.ROOT / "zh/takes.txt").read_text() == "the narration's takes"
+
+
+def test_a_refused_build_removes_nothing(table, monkeypatch):
+    assert build.build(table, ["all"]).status == 0
+    first = key_of("assemble")
+    edit()
+    monkeypatch.setitem(stand_ins.WRITES, "check-sound", refusing)
+    assert build.build(table, ["all"]).status == 1
+    assert keys_of("assemble", "zh/timeline.json") == sorted([first, key_of("assemble")])
+    assert records.replaced("assemble", "zh", first).is_file()
+
+
+def test_an_open_round_keeps_each_place_its_list_names_until_it_holds_each_review(table):
+    assert build.build(table, ["all"]).status == 0
+    timeline = places.resolve(repository.ROOT / "zh/timeline.json")
+    gate = places.resolve(repository.ROOT / "zh/gate.json")
+    round_dir = repository.ROOT / review_files.REVIEWS / "round-3"
+    named = [{"path": repository.relative(timeline), "sha256": repository.sha(timeline)}]
+    repository.write(round_dir / review_prompts.OUTPUTS, {"outputs": named})
+    edit()
+    assert build.build(table, ["all"]).status == 0
+    assert timeline.is_file()
+    assert not gate.exists()
+    # Once the round holds each edition's review, a build removes what it named.
+    for code in CODES:
+        repository.write(review_files.review_files(round_dir, code)[0], {"editions": {}})
+    put("zh/script.txt", "the zh script, edited again")
+    assert build.build(table, ["all"]).status == 0
+    assert not timeline.exists()
+
+
+def test_a_round_of_an_earlier_engine_keeps_what_its_binding_and_prompts_name(table):
+    # An earlier engine's outputs at their places of today, which its round read.
+    for code in CODES:
+        for name in ("timeline.json", "gate.json", "package.txt"):
+            put(f"{code}/{name}", f"the {code} {name} of an earlier engine")
+    put(f"zh/assemble/{LEFT}/timeline.json", "a timeline another build left")
+    round_dir = review_files.REVIEWS / "round-2"
+    member = {"path": "package.txt", "sha256": "0" * 64}
+    binding = {"destination": str(repository.ROOT / "en"), "members": [member]}
+    repository.write(repository.ROOT / round_dir / review_prompts.BINDING, binding)
+    prompt = (
+        "Read ROOT/{zh,en}/timeline.json, and the files in the folder ROOT/zh/ as they stand.\n"
+    )
+    put(round_dir / review_prompts.PROMPT.format(code="zh"), prompt)
+    assert build.build(table, ["all"]).status == 0
+    kept = ("zh/timeline.json", "en/timeline.json", "zh/gate.json", "zh/package.txt")
+    assert all((repository.ROOT / path).is_file() for path in (*kept, "en/package.txt"))
+    assert not (repository.ROOT / "en/gate.json").exists()
+    # The cited folder keeps the files that stand directly in it, no key folder below it.
+    assert keys_of("assemble", "zh/timeline.json") == [key_of("assemble")]
