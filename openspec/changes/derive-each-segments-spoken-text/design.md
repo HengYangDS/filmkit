@@ -122,7 +122,7 @@ Every engine site below is cited at `792be194`, the tag `v0.41.0`, unless it nam
 - **Chosen:**
   - Built after 6t in 0.42.0's lane, on the head the films' coordinator names, so that 6t's acceptance, whose light run writes each copy, runs before this Change withdraws the copy.
   - Where another Change of 0.42.0, row 8's `key-outputs-by-their-inputs` among them, changes a file this Change changes, the later of the two carries the other's lines.
-  - The landing check runs the gates of `ethos prove` that this Change's files reach, in one host ticket of the queue.
+  - The landing check is the lane's one check after the last Change of 0.42.0 lands: the three behaviour gates on that head in a host ticket of its own, held for every Change of the lane. The gates run the engine's whole suites, so a run on each Change's head would repeat the same work on heads that the next Change replaces, and the host's admission rules let no two tickets run the same work on one head; the lane's other Changes, `release-a-retake-whose-speech-changed`, `record-why-a-thought-took-each-round` and `keep-a-brief-cue-inside-its-thought`, state the same check.
 - **Scope:** this Change's place in the lane.
 - **Decided by:** the engine's maintainer, on opening the lane (drafted 1 December 2026).
 
@@ -146,7 +146,7 @@ Every engine site below is cited at `792be194`, the tag `v0.41.0`, unless it nam
 
 ## Migration Plan
 
-Built and landed in 0.42.0's lane (decision 6), and released in 0.42.0 with a **Breaking:** entry: a film runs `filmkit edit --successors` once, then builds as before; where it recorded its production review round before it adopted, it records a new round before `filmkit deliver`, which otherwise refuses the edition (decision 5). Each commit runs ETHOS's pre-commit hook and the focused tests of its task. The landing check runs in a host ticket of the queue.
+Built and landed in 0.42.0's lane (decision 6), and released in 0.42.0 with a **Breaking:** entry: a film runs `filmkit edit --successors` once, then builds as before; where it recorded its production review round before it adopted, it records a new round before `filmkit deliver`, which otherwise refuses the edition (decision 5). Each commit runs ETHOS's pre-commit hook and the focused tests of its task; the lane's one landing check, after the last Change of 0.42.0 lands, runs in a host ticket of its own (decision 6).
 
 ## Open Questions
 
