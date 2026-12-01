@@ -37,8 +37,9 @@ the narration makes those thoughts' takes anew. Before its first narration too, 
 narration that fails, it releases each run-on retake of the cast whose thought's current request
 stands refused: synthesis refuses a run-on take whose recorded cut does not hold on the take its
 seed makes, as after a move of the voice library (`group_generation.refused`). It then narrates
-again, the thought at its segment's seed. A narration that fails with no such request ends the
-run with its failure; each release removes a retake from the cast, so the run ends.
+again, the thought at its segment's seed. A narration that fails, its process exiting other than
+0, with no such request, ends the run with its failure, as any other error of a narration does;
+each release removes a retake from the cast, so the run ends.
 
 A thought whose take reads under its clarity line, with no hearing of that take that settles it,
 is for the owner's ear (`judgment.for_the_ear`): it is refused by no line, so it gets no candidate,
@@ -90,6 +91,7 @@ from __future__ import annotations
 
 import gc
 import json
+import subprocess
 import sys
 import time
 from dataclasses import replace
@@ -196,24 +198,26 @@ def narrate(code: str) -> None:
     report(code, step="narration", seconds=round(time.monotonic() - started, 1))
 
 
-def narrate_releasing(code: str, released: list[str]) -> None:
-    """Narrate the edition (`narrate`). After a narration that fails, release each run-on retake
-    whose thought's current request stands refused (`without_refused_run_ons`), name each in the
-    run's `released`, its record and a `release` line, and narrate again; end with the failure
-    where none stands refused."""
+def narrate_releasing(code: str, released: list[str]) -> list[str]:
+    """Narrate the edition (`narrate`) and return the retakes it released before a narration
+    passed. After a narration whose process fails (`subprocess.CalledProcessError`), release each
+    run-on retake whose thought's current request stands refused (`without_refused_run_ons`),
+    name each in a `release` line and in the run's record after `released`, those the run
+    released before, and narrate again; end with the failure where none stands refused."""
+    freed = []
     while True:
         try:
             narrate(code)
-            return
-        except Exception:
-            cast, freed = without_refused_run_ons(code)
-            if not freed:
+            return freed
+        except subprocess.CalledProcessError:
+            cast, more = without_refused_run_ons(code)
+            if not more:
                 raise
-            released += freed
+            freed += more
             path = Edition(code).ear_first / RECORD
-            repository.write(path, {**repository.read(path), RELEASED: released})
+            repository.write(path, {**repository.read(path), RELEASED: [*released, *freed]})
             repository.write(Edition(code).cast, cast)
-            report(code, step="release", released=freed)
+            report(code, step="release", released=more)
 
 
 def report(code: str, **said: object) -> None:
@@ -542,7 +546,7 @@ def converge(
         repository.write(Edition(code).cast, cast)
         report(code, step="release", released=released)
     if stale or narration_due(code):
-        narrate_releasing(code, released)
+        released += narrate_releasing(code, released)
     session = Session(code)
     state = session.judge()
     found = entries(former, state[1])
@@ -560,7 +564,7 @@ def converge(
             bound, _ = bind(code, proposals)
             report(code, step="bind", round=number, bound=bound)
             session.release()
-            narrate_releasing(code, released)
+            released += narrate_releasing(code, released)
             state = session.judge()
         name = RUN_ON if number == RUN_ON else f"round {number}"
         counted[name] = sum(1 for row in state[1] if settled(row))
