@@ -27,11 +27,11 @@ Marks that an edit places stand immediately before their first unit and after th
 
 Each segment whose thoughts changed has its text rebuilt from its plain thoughts, and states no
 spoken text, which its readers derive from that text
-(`filmkit.narration.pronunciation.pronunciation_text`); each bound retake follows its exact text to
-its new index; a retake whose text no longer occurs exactly once is released. An edit of marks alone
-is written and keeps the text, the speech and every retake. After the edits, each retake of a
-segment the edited script holds that no longer binds its thought's speech there through the
-edition's pronunciation is released too, by the one rule that names it
+(`filmkit.narration.pronunciation.pronunciation_text`); each bound retake stays on its own thought,
+moves with its exact text or is released, by one rule (`filmkit.narration.retakes.rebind`). An edit
+of marks alone is written and keeps the text, the speech and every retake. After the edits, each
+retake of a segment the edited script holds that no longer binds its thought's speech there through
+the edition's pronunciation is released too, by the one rule that names it
 (`filmkit.narration.retakes.stale_retakes`), a retake whose own spoken text an edit of the
 pronunciation changed among them; it is named among its segment's released retakes by its index
 before the edits, and a segment whose thoughts no edit changed gets an entry for it.
@@ -126,12 +126,12 @@ def edit(
     rewrite: list = (),
     anchor: list = (),
     unanchor: list = (),
-) -> tuple[dict, dict, list[dict]]:
+) -> tuple[dict, dict, list[dict], dict[str, dict[str, str]]]:
     """Apply one edition's edits to copies of its script and cast.
 
     Args:
         script: The edition's script.
-        cast: The edition's cast, whose thought retakes follow their text.
+        cast: The edition's cast, whose thought retakes stay, move or are released by `rebind`.
         replace: The [thought, old, new] replacements.
         split: The [thought, seam] splits.
         code: The edition's code, which names it in a refusal.
@@ -140,7 +140,8 @@ def edit(
         unanchor: The [segment, id] removals.
 
     Returns:
-        The edited script and cast, and a report of each changed segment.
+        The edited script and cast, a report of each changed segment, and the edit's moves: by
+        each changed segment, the index before the edit of each retake it kept by its index after.
     """
     script, cast = copy.deepcopy(script), copy.deepcopy(cast)
     marked = anchors.require(script, code)
@@ -163,16 +164,17 @@ def edit(
         _split(thoughts, key, seam, code)
     for sid, written in rewrite:
         _rewrite(thoughts, sid, written, marked.get(sid, []), code, notes.get(sid, {}))
-    changed = []
+    changed, moves = [], {}
     for segment in script["segments"]:
         sid, found = segment["id"], thoughts[segment["id"]]
         if found == before[sid]:
             continue
-        changed.append(_write_segment(segment, found, before[sid], cast))
+        entry, moves[sid] = _write_segment(segment, found, before[sid], cast)
+        changed.append(entry)
         if sid in marked or "anchored_groups" in segment:
             changed[-1].update({f"anchors_{kind}": items for kind, items in notes[sid].items()})
     anchors.require(script, code)
-    return script, cast, changed
+    return script, cast, changed, moves
 
 
 def _thoughts(segment: dict) -> list[Thought]:
@@ -182,8 +184,11 @@ def _thoughts(segment: dict) -> list[Thought]:
     return [Thought(text, ()) for text in segment.get("utterance_groups", [])]
 
 
-def _write_segment(segment: dict, found: list[Thought], before: list[Thought], cast: dict) -> dict:
-    """Fill a changed segment from its thoughts, in place, and report its thoughts and retakes.
+def _write_segment(
+    segment: dict, found: list[Thought], before: list[Thought], cast: dict
+) -> tuple[dict, dict[str, str]]:
+    """Fill a changed segment from its thoughts, in place, and report its thoughts and retakes,
+    with the index before the edit of each retake it kept by its index after (`rebind`).
 
     A segment left without a mark is plain again; one whose plain thoughts are unchanged keeps
     its text and its retakes, and names none moved or released, so that each
@@ -195,15 +200,16 @@ def _write_segment(segment: dict, found: list[Thought], before: list[Thought], c
         segment["anchored_groups"] = [thought.written() for thought in found]
     else:
         segment.pop("anchored_groups", None)
-    moved, released = {}, []
+    moved, moves, released = {}, {}, []
     if groups != plain:
         bound = cast.get("retakes", {}).get(sid, {}).get("groups", {})
-        moved, released = rebind(bound, groups)
+        moves, released = rebind(bound, plain, groups)
+        moved = {place: bound[key] for place, key in moves.items()}
         segment["utterance_groups"] = groups
         segment["text"] = "".join(groups)
         if bound:
             cast["retakes"][sid]["groups"] = moved
-    return _change_report(sid, plain, groups, moved, released)
+    return _change_report(sid, plain, groups, moved, released), moves
 
 
 def _require_rewrites_alone(rewrite: list, keyed: list, unanchor: list, code: str) -> None:
@@ -526,8 +532,8 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     contract, _ = pronunciation(code)
     cast = repository.read(edition.cast)
     thoughts = {kind: asked[kind] for kind in THOUGHT_KINDS}
-    edited, recast, changed = edit(script, cast, code=code, **thoughts)
-    changed = _release_retakes(edited, cast, recast, contract, changed)
+    edited, recast, changed, moves = edit(script, cast, code=code, **thoughts)
+    changed = _release_retakes(edited, moves, recast, contract, changed)
     entries = {entry["segment"]: entry for entry in changed}
     _carry_lines(code, script, edited, asked["captions"], entries)
     readings = _carry_readings(code, script, edited, entries)
@@ -554,13 +560,13 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
 
 
 def _release_retakes(
-    script: dict, former: dict, cast: dict, contract: dict, changed: list[dict]
+    script: dict, moves: dict, cast: dict, contract: dict, changed: list[dict]
 ) -> list[dict]:
     """Release from the edited cast each retake of the edition that no longer binds its thought's
     speech in the edited script, through the edition's pronunciation (`retakes.stale_retakes`),
-    and name it under its segment's `retakes_released` by its index in the cast before the edit
-    (`former`), out of `retakes_moved` where it had moved; a segment whose thoughts no edit
-    changed gets an entry for it.
+    and name it under its segment's `retakes_released` by its index before the edit, which the
+    edit's `moves` give where it had moved, out of `retakes_moved`; a segment whose thoughts no
+    edit changed gets an entry for it.
 
     Returns:
         The changed segments' entries, in the script's order.
@@ -568,10 +574,10 @@ def _release_retakes(
     entries = {entry["segment"]: entry for entry in changed}
     segments = {segment["id"]: segment for segment in script["segments"]}
     for sid, key in stale_retakes(cast, script_thoughts(script, contract)):
-        take = cast["retakes"][sid]["groups"].pop(key)
+        cast["retakes"][sid]["groups"].pop(key)
         entry = entries.setdefault(sid, _unchanged_report(segments[sid]))
         if entry["retakes_moved"].pop(key, None) is not None:
-            key = next(k for k, t in former["retakes"][sid]["groups"].items() if t == take)
+            key = moves[sid][key]
         entry["retakes_released"].append(key)
     return [entries[sid] for sid in segments if sid in entries]
 

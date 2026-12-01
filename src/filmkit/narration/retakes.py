@@ -5,8 +5,8 @@ A segment's retake may declare its seed and temperature. A thought's retake is a
 1-based index, and may add the "run_on" that its take reads on into and is cut from (see
 run_on). It binds while the thought's text and spoken text have those SHA-256: an audition binds
 it to the text and the speech it narrated, synthesis refuses it for any other text or speech, and
-a script edit moves it with its exact text to the thought's new index or releases it. An entry
-bound before filmkit 0.6.0 records no spoken text and binds by its text alone.
+a script edit keeps it on its own thought, moves it with its exact text or releases it (`rebind`).
+An entry bound before filmkit 0.6.0 records no spoken text and binds by its text alone.
 
 A run-on retake also holds only while its run-on is the spoken text that follows its thought in
 the edition, by the one rule of what follows a thought (`run_on.following_spoken_text`). One rule
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import re
+from collections import Counter
 
 import filmkit.repository as repository
 from filmkit.narration.pronunciation import pronunciation_text
@@ -195,21 +196,50 @@ def bind_proposals(
     return cast, bound, skipped
 
 
-def rebind(bound: dict, thoughts: list[str]) -> tuple[dict, list[str]]:
-    """Move each bound retake to the one thought that still has its text, or release it.
+def rebind(bound: dict, before: list[str], after: list[str]) -> tuple[dict[str, str], list[str]]:
+    """Keep each bound retake of a segment that an edit changed on its own thought, move it with
+    its exact text, or release it.
+
+    `before` and `after` are the segment's plain thoughts before and after the edit. A retake
+    stays on its own thought while the edit left that thought's text (`_left`). A retake of any
+    other thought moves to the one thought the edit wrote that says its exact text, where no
+    other retake moves there too. Every other retake is released.
 
     Returns:
-        The moved retakes by their new index, in index order, and the released indices.
+        The index before the edit of each kept retake by its index after it, in index order, and
+        the released indices, in the order `bound` holds them.
     """
-    moved, released = {}, []
-    for index, take in bound.items():
-        matches = [
-            place
-            for place, text in enumerate(thoughts, 1)
-            if repository.content_sha(text) == take["text_sha256"]
-        ]
-        if len(matches) == 1:
-            moved[str(matches[0])] = take
-        else:
-            released.append(index)
-    return dict(sorted(moved.items(), key=lambda item: int(item[0]))), released
+    left = _left(before, after)
+    written = [place for place in range(len(after)) if place not in left.values()]
+    texts = [repository.content_sha(text) for text in after]
+    places = {}
+    for key, take in bound.items():
+        at = int(key) - 1 if re.fullmatch(r"[1-9][0-9]*", key) else -1
+        if at in left and texts[left[at]] == take["text_sha256"]:
+            places[key] = left[at] + 1
+            continue
+        found = [place + 1 for place in written if texts[place] == take["text_sha256"]]
+        if len(found) == 1:
+            places[key] = found[0]
+    taken = Counter(places.values())
+    moves = {str(place): key for key, place in places.items() if taken[place] == 1}
+    released = [key for key in bound if key not in moves.values()]
+    return dict(sorted(moves.items(), key=lambda item: int(item[0]))), released
+
+
+def _left(before: list[str], after: list[str]) -> dict[int, int]:
+    """Each thought of a segment that an edit left as it was, by its index before the edit and
+    after it, from 0: where the segment keeps its number of thoughts, each that says the same text
+    at its index; otherwise each before the first thought whose text the edit changed and after
+    the last, its index moved by the thoughts the edit added or removed."""
+    if len(before) == len(after):
+        return {at: at for at, text in enumerate(before) if text == after[at]}
+    shared = min(len(before), len(after))
+    head = next((at for at in range(shared) if before[at] != after[at]), shared)
+    tail = next(
+        (at for at in range(shared - head) if before[-1 - at] != after[-1 - at]), shared - head
+    )
+    shift = len(after) - len(before)
+    return {at: at for at in range(head)} | {
+        at: at + shift for at in range(len(before) - tail, len(before))
+    }
