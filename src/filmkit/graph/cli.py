@@ -49,7 +49,8 @@ does:
   (`filmkit.graph.plan`), and each host program that the heavy work that will run starts and
   the host lacks (`filmkit.graph.build.missing_tools`); it writes nothing.
 - `build` makes the targets fresh, `all` where none is named (`filmkit.graph.build`): it prints
-  each node it ran and those it held, and each refusal on standard error.
+  each node it ran, each kept node it adopted without a run and those it held, and each refusal
+  on standard error.
 - `preview` stages a stretch of an edition at 1920 x 1080, the whole seconds that contain a
   chapter, a span of whole seconds or the whole edition, judges its frames as the picture gate
   does, draws it at 60 fps with its sound and scans it for still runs, below
@@ -429,8 +430,8 @@ def narrated(asked: str, rounds: int, takes: int) -> int:
 
 
 def built(targets: list[str]) -> int:
-    """`filmkit build`: each node it ran and held, each refusal and failure on standard error,
-    and the build's status (`build.Built.status`)."""
+    """`filmkit build`: each node it ran, adopted and held, each refusal and failure on standard
+    error, and the build's status (`build.Built.status`)."""
     from filmkit.graph import build, chain
 
     stopped = "The build was stopped by {request}; the node it was running was ended with it"
@@ -441,6 +442,8 @@ def built(targets: list[str]) -> int:
             sys.exit(f"filmkit build: {error}")
     for key in done.ran:
         print(f"ran {key}")
+    for key in done.adopted:
+        print(f"adopted {key}")
     if done.held:
         print(f"held, behind a node that did not pass: {' '.join(done.held)}")
     for said in (*done.refused, *done.failed):

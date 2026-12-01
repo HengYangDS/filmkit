@@ -36,9 +36,20 @@ it; the way's declared inputs are compared with the recorded ones as of today (d
 and 2 of key-outputs-by-their-inputs). So an upstream run of new inputs that writes equal bytes
 into a new folder leaves its readers fresh.
 
+A node no node upstream of which is stale or behind is `kept` where its inputs as they stand give
+the key of a record of its that passed and whose outputs stand as it states them, compared as
+freshness compares them: a replaced record that a refused or interrupted build left, or its
+standing record where only inputs that kept nodes restore make it stale (design decision 8 of
+key-outputs-by-their-inputs). An input that a kept node writes is taken as that node's kept record
+states it, and every other input another node writes as its writer's standing record states it,
+no file hashed for either (`restored`). A build adopts a kept node without running it
+(`filmkit.graph.build`), so a kept node is ready and no work that will run, and it neither holds a
+node that waits for it nor keeps a node after it from being ready; a node whose standing record
+the kept nodes upstream of it leave as it stands is fresh, and one they change is behind.
+
 Each reason has a kind. `unaccounted` (bytes no record of its writer accounts for) and `blind` (a
 file whose size and time held while its digest changed, which only `full` sees) are the two that
-`filmkit verify` refuses; the others (`record`, `input`, `missing`, `partial`) it lists.
+`filmkit verify` refuses; the others (`record`, `input`, `missing`, `partial`, `kept`) it lists.
 """
 
 from __future__ import annotations
@@ -59,6 +70,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
 FRESH, STALE, BEHIND, WAITING, UNMEASURED = "fresh", "stale", "behind", "waiting", "unmeasured"
+KEPT = "kept"
 READS = "reads"
 # The kinds of reason that `filmkit verify` refuses.
 REFUSED = ("unaccounted", "blind")
@@ -91,6 +103,8 @@ class Entry:
     # The line its last run refused with, for a node whose refusal stands (`Node.judges`) where
     # that refusal alone makes it stale.
     standing: str | None = None
+    # The record a build adopts for a kept node, which the plan does not print.
+    kept: records.RunRecord | None = None
 
     def stated(self) -> dict:
         """The entry as `filmkit plan --json` prints it."""
@@ -195,6 +209,66 @@ def judged(s: Standing, running: records.Engine, full: bool) -> list[Reason]:
     if s.partial is not None and changed_by_part(s.partial, s.whole):
         reasons.append(Reason("partial", "changed by a partial run"))
     return reasons
+
+
+def restored(
+    s: Standing, way: str, known: dict[str, records.State], kept: dict[str, records.RunRecord]
+) -> dict[str, records.State]:
+    """The inputs of a way as a run of it would state them (`runs.stated`), each that another node
+    writes as that node's kept record states it where `kept` holds one, else as its writer's
+    standing record states it, no file hashed for either; every other input that stands, its
+    digest taken from `known` where it still holds."""
+    with place_rule.today():
+        today = s.node.inputs(s.edition, way)
+    inputs = {}
+    for name, place in s.node.inputs(s.edition, way).items():
+        writer = place_rule.writer(nodes.place(today[name]))
+        if writer is not None:
+            node, code, output = writer
+            record = kept.get(nodes.key(node, code)) or place_rule.standing(node, code)
+            if record is not None and output in record.outputs:
+                inputs[name] = record.outputs[output]
+                continue
+        if records.file_of(place).exists():
+            inputs[name] = records.stated(place, known.get(name))
+    return inputs
+
+
+def keepable(
+    s: Standing,
+    running: records.Engine,
+    kept: dict[str, records.RunRecord],
+    restoring: bool,
+    full: bool,
+) -> records.RunRecord | None:
+    """The record a build would adopt for a node (design decision 8 of
+    key-outputs-by-their-inputs): of its replaced records, and of its standing record where kept
+    nodes upstream of it restore inputs (`restoring`), the first that passed, whose key its inputs
+    as they stand give (`restored`) with the record's way, the running engine and its attempt, that
+    no later partial run changed, and whose outputs stand as it states them; None where none."""
+    code = s.edition.code if s.edition else None
+    folder = records.replaced(s.node.name, code, "").parent
+    candidates = [found(path) for path in sorted(folder.glob("*.json"))] if folder.is_dir() else []
+    for record in [s.whole, *candidates] if restoring else candidates:
+        if not isinstance(record, records.RunRecord) or record.outcome != "pass" or not record.key:
+            continue
+        if s.partial is not None and changed_by_part(s.partial, record):
+            continue
+        way = s.node.way(s.edition, record.settings.get("way"))
+        inputs = restored(s, way, record.inputs, kept)
+        attempt = record.settings.get("attempt")
+        if place_rule.key(s.node.name, code, way, inputs, running, attempt) != record.key:
+            continue
+        if outputs_stand(record, full):
+            return record
+    return None
+
+
+def outputs_stand(record: records.RunRecord, full: bool) -> bool:
+    """Whether every output a record states stands as it states it: by size and time, hashed only
+    where either differs, or with `full` hashed always."""
+    compared = (records.compare("output", n, o, full=full) for n, o in record.outputs.items())
+    return all(one.result not in records.SAYS for one in compared)
 
 
 def changed_by_part(partial: records.PartialRecord, whole: records.RunRecord | None) -> bool:
@@ -318,14 +392,15 @@ def holds(
     alone: bool,
 ) -> bool:
     """Whether a gate in a state, stale for the reasons `said`, holds a node that waits for it
-    (design decision 3 of bind-the-part-each-node-reads). A fresh gate holds no node, and a gate of
-    an edition that is not fresh holds every node that waits for it. The film-wide gate holds a
-    node while a reason of its own is no changed input, as a refusal, a missing record or another
-    engine is not, since which question that bears on is its verdict's to say; while it is stale
-    by an input that it alone judges (`alone`, `judged_alone`); and otherwise while the node reads
-    anew an input it is stale by, which `anew` says of the input's path (`reads_anew`), so an edit
-    of the picture holds the picture's gates and renders and leaves the narration ready."""
-    if state == FRESH:
+    (design decision 3 of bind-the-part-each-node-reads). A fresh gate holds no node, nor a kept
+    one, which passes once a build adopts it; a gate of an edition that is neither holds every
+    node that waits for it. The film-wide gate holds a node while a reason of its own is no
+    changed input, as a refusal, a missing record or another engine is not, since which question
+    that bears on is its verdict's to say; while it is stale by an input that it alone judges
+    (`alone`, `judged_alone`); and otherwise while the node reads anew an input it is stale by,
+    which `anew` says of the input's path (`reads_anew`), so an edit of the picture holds the
+    picture's gates and renders and leaves the narration ready."""
+    if state in (FRESH, KEPT):
         return False
     if table.nodes[nodes.split(gate)[0]].per != nodes.FILM:
         return True
@@ -386,6 +461,7 @@ def judge_all(
     states: dict[str, str] = {}
     said: dict[str, list[Reason]] = {}
     alone: dict[str, bool] = {}
+    kept: dict[str, records.RunRecord] = {}
     engines = {name: records.engine(runs.pins(node)) for name, node in table.nodes.items()}
     entries, held = [], {}
     for key in (k for k in table.order if k in keys):
@@ -395,6 +471,17 @@ def judge_all(
             alone[key] = judged_alone(stand, key, reasons)
         upstream = table.upstream(key)
         behind = any(states[up] in (STALE, BEHIND) for up in table.edges[key])
+        restoring = any(states[up] == KEPT for up in table.edges[key])
+        adoptable = None
+        if (reasons or restoring) and not behind:
+            adoptable = keepable(s, engines[s.node.name], kept, restoring, full)
+        if adoptable is not None and adoptable is s.whole and not reasons:
+            # The kept nodes upstream of it leave its standing record as it stands.
+            adoptable, restoring = None, False
+        if adoptable is not None:
+            kept[key] = adoptable
+            text = f"its inputs name the passing key {adoptable.key}, which a build adopts"
+            reasons.append(Reason("kept", text))
         inputs = s.node.inputs(s.edition, s.way)
         anew = partial(reads_anew, inputs, s.whole, reasons)
         # The gates that hold the node: its own that hold it (`holds`), and those holding a node
@@ -407,7 +494,9 @@ def judge_all(
         held[key] = dict(own)
         for up in table.edges[key]:
             held[key] |= held[up]
-        states[key] = STALE if reasons else BEHIND if behind else WAITING if held[key] else FRESH
+        late = behind or restoring
+        state = STALE if reasons else BEHIND if late else WAITING if held[key] else FRESH
+        states[key] = KEPT if adoptable else state
         gates = not own
         whole = s.whole
         # A refused run's own reason is its outcome, which no other reason joins while nothing
@@ -418,7 +507,9 @@ def judge_all(
         refusal = None
         if refused and len(reasons) == 1 and quiet:
             refusal = whole.refusal or f"{key}: its run refused"
-        ready = quiet and gates and all(map(exists, inputs.values()))
+        # A kept node's key names the inputs it read, which stand where adopting puts them.
+        settled = all(states[up] in (FRESH, KEPT) for up in upstream)
+        ready = settled and gates and (adoptable is not None or all(map(exists, inputs.values())))
         ready = ready and refusal is None
         entries.append(
             Entry(
@@ -432,6 +523,7 @@ def judge_all(
                 (datetime.fromisoformat(whole.started_at), ended(whole)) if whole else None,
                 held[key] if states[key] == WAITING else {},
                 refusal,
+                adoptable,
             )
         )
     return entries

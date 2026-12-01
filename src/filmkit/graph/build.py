@@ -14,6 +14,13 @@ same, so that refusal is the node's, in its own line. A node behind a refused or
 waiting on a gate that did not pass, is not run; nodes not downstream of it go on. A node with
 no run, the narration, is never run here.
 
+A node the plan states kept at its turn is adopted, not run (`adopt`; design decision 8 of
+key-outputs-by-their-inputs): where every output its kept record states hashes as it states, that
+record becomes the standing one, its inputs restated as they stand. Where an output differs, the
+node runs, and its run into that key empties the key's folder first (`runs.key_folders`); a
+narration whose kept record cannot be adopted is refused, naming `filmkit narrate`. A kept node is
+no work that will run, so it asks no ticket.
+
 Before it runs anything it schedules the closure as the host's rules ask (design decision 5;
 `refusals`): it refuses a closure that holds a stale narration, naming `filmkit narrate`; one
 that holds heavy work that will run while light work that can run now is stale, naming the
@@ -54,7 +61,17 @@ import filmkit.child_processes as child_processes
 import filmkit.tools as tools
 from filmkit.captions import CaptionError
 from filmkit.delivery.packaging import PackagingError
-from filmkit.graph import build_command, host, keep, narrate_command, nodes, plan, records, runs
+from filmkit.graph import (
+    build_command,
+    host,
+    keep,
+    narrate_command,
+    nodes,
+    places,
+    plan,
+    records,
+    runs,
+)
 from filmkit.media import MediaError
 from filmkit.narration.anchors import AnchorError
 from filmkit.picture.errors import PictureError
@@ -82,10 +99,11 @@ REFUSALS = (
 
 @dataclass
 class Built:
-    """What a build did: the nodes it ran, those it left for a node before them that did not
-    pass, and each refusal and each failure in one line."""
+    """What a build did: the nodes it ran, those it adopted, those it left for a node before them
+    that did not pass, and each refusal and each failure in one line."""
 
     ran: list[str] = field(default_factory=list)
+    adopted: list[str] = field(default_factory=list)
     held: list[str] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
@@ -134,6 +152,33 @@ def run_node(table: nodes.Table, key: str) -> tuple[int, str | None]:
     return child_processes.FINISHED, None
 
 
+def adopt(table: nodes.Table, entry: plan.Entry) -> bool:
+    """Make a kept node's kept record its standing one, its inputs restated as they stand and its
+    replaced record's place cleared, where every output it states hashes as it states and its
+    inputs still give its key; False, adopting nothing, otherwise."""
+    record = entry.kept
+    if record is None:
+        return False
+    node, edition = table.node(entry.key)
+    code = edition.code if edition else None
+    way = node.way(edition, record.settings.get("way"))
+    with records.once():
+        stand = plan.outputs_stand(record, full=True)
+        inputs = runs.stated(node.inputs(edition, way), record.inputs)
+    engine = records.engine(runs.pins(node))
+    named = places.key(node.name, code, way, inputs, engine, record.settings.get("attempt"))
+    if not stand or named != record.key:
+        return False
+    records.write(record.model_copy(update={"inputs": inputs}))
+    records.replaced(node.name, code, record.key).unlink(missing_ok=True)
+    return True
+
+
+def narration_line(key: str) -> str:
+    """Why a stale narration stops a build, naming the verb that narrates it."""
+    return f"{key} is stale and narration is no build's: {narrate_command(nodes.split(key)[1])}"
+
+
 def standing_line(key: str, line: str) -> str:
     """The line of a refusal that stands, which the build does not run again: the node's own
     line, named by its key, and why it was not run."""
@@ -169,12 +214,7 @@ def refusals(table: nodes.Table, entries: list[plan.Entry]) -> list[str]:
     """Why a closure, as the plan judged it, must not run as one invocation, each in one line and
     naming what to run instead; none where it may (design decision 5)."""
     run = will_run(table, entries)
-    found = [
-        f"{entry.key} is stale and narration is no build's: "
-        f"{narrate_command(nodes.split(entry.key)[1])}"
-        for entry in run
-        if table.node(entry.key)[0].run is None
-    ]
+    found = [narration_line(entry.key) for entry in run if table.node(entry.key)[0].run is None]
     weighty = [entry for entry in run if heavy(entry)]
     first = {e.key for e in weighty}
     light = [
@@ -221,10 +261,10 @@ def lacking(named: Iterable[str]) -> list[str]:
 
 
 def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
-    """Make the targets fresh: each stale node of their closure run in the derived order, a node
-    downstream of one that refused or failed, or held by a gate that did not pass, left as it
-    stands (`Built.held`); nothing runs where the closure must be scheduled otherwise
-    (`refusals`) or the host lacks a program its heavy work starts (`missing_tools`)."""
+    """Make the targets fresh: each stale node of their closure run and each kept node adopted in
+    the derived order, a node downstream of one that refused or failed, or held by a gate that did
+    not pass, left as it stands (`Built.held`); nothing runs where the closure must be scheduled
+    otherwise (`refusals`) or the host lacks a program its heavy work starts (`missing_tools`)."""
     closure = plan.wanted(table, list(targets))
     with records.once():
         judged = plan.judge_all(table, closure, False)
@@ -232,6 +272,7 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
     missing = missing_tools(table, judged)
     if refused or missing:
         return Built(refused=refused, failed=missing)
+    kept = {entry.key for entry in judged if entry.state == plan.KEPT}
     built, stopped = Built(), set()
     for key in (k for k in table.order if k in closure):
         node, _ = table.node(key)
@@ -239,12 +280,19 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
             stopped.add(key)
             built.held.append(key)
             continue
-        if node.run is None:
+        if node.run is None and key not in kept:
             continue
         entry = state(table, key)
         if entry.state == plan.FRESH:
             continue
-        if entry.state != plan.STALE:
+        if entry.state == plan.KEPT and adopt(table, entry):
+            built.adopted.append(key)
+            continue
+        if node.run is None:
+            stopped.add(key)
+            built.refused.append(narration_line(key))
+            continue
+        if entry.state not in (plan.STALE, plan.KEPT):
             stopped.add(key)
             built.held.append(key)
             continue

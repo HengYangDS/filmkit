@@ -6,9 +6,10 @@ It refuses, each named in one line: bytes that no record of its writer accounts 
 which a writer the table does not know left, and a file whose size and time held while its
 digest changed, which the plan's comparison by size and time cannot see, each with every node
 whose record binds it; the nodes of the table without a record, together; and each other node
-that is not fresh, stale with its reasons (a run that did not pass among them), behind, or
-waiting with the gates that hold it. It writes no file; the verb's one file is the report that
-`--report` names, written after the comparison (`filmkit.delivery.reproduction`).
+that is not fresh, stale with its reasons (a run that did not pass among them), kept until a
+build adopts it, behind, or waiting with the gates that hold it. It writes no file; the verb's
+one file is the report that `--report` names, written after the comparison
+(`filmkit.delivery.reproduction`).
 
 A review round's preparation and a release's record run `check` before they write anything.
 """

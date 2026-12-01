@@ -126,6 +126,12 @@ def _writers() -> dict[str, tuple[str, str | None, str]]:
     return found
 
 
+def writer(path: Path) -> tuple[str, str | None, str] | None:
+    """The writer of a place of today, resolved: its node, its edition and the output's name;
+    None for a place no node writes, a store among them."""
+    return _writers().get(str(path))
+
+
 def stores() -> list[tuple[str | None, str, Path]]:
     """The stores of every node's runs, which keep their places: edition, output name, place."""
     import filmkit.production as production
