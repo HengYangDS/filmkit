@@ -149,7 +149,8 @@ def package_entry() -> None:
     every edition's timeline; an anchor outside the links names no edition's and is refused. It
     names the film's version under the film's title, in a line of its own just before the
     `<nav>` that holds the language links. The page's own rule, its links and its root, is the
-    loader's (`filmkit.delivery.entry`), which refused a page that breaks it before any work.
+    loader's (`filmkit.delivery.entry`), which refused a page that breaks it before any work. The
+    page goes where the place rule puts it, in the run's key folder inside a run of `entry`.
     """
     version = film_version()
     template = (repository.ROOT / INDEX).read_text()
@@ -160,7 +161,7 @@ def package_entry() -> None:
         msg = f"{INDEX} holds {RUNTIME_ANCHOR} outside its language links, naming no edition"
         raise PackagingError(msg)
     page = page.replace("<nav", f"{entry_version(version)}\n<nav", 1)
-    repository.write_text(LANGUAGE_INDEX, page)
+    repository.write_text(place_rule.resolve(repository.ROOT / LANGUAGE_INDEX), page)
 
 
 def refresh_shot_plan(edition: Edition, timeline: dict) -> None:
