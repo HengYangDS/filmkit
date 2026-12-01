@@ -10,7 +10,7 @@ from stand_ins import CODES, chain, entries, ran, selecting, texts
 
 import filmkit.graph.chain as engine_chain
 import filmkit.repository as repository
-from filmkit.graph import nodes, plan, records, runs, verify
+from filmkit.graph import bindings, nodes, plan, records, runs, verify
 
 
 def judged(table, *targets, full=False):
@@ -426,57 +426,58 @@ def test_every_input_the_pre_render_check_read_holds_each_render_and_package():
         assert f"stage-picture-uncaptioned:{code}" in table.closure(f"package-film:{code}")
 
 
-def test_a_hearing_reruns_the_picture_gate_and_the_renders_until_outputs_are_keyed(judging):
-    # Until key-outputs-by-their-inputs retires it, the picture gate's own record binds the
-    # declaration whole (`picture/gates.py`, `bound_inputs`), so the node `check-picture` binds
-    # it too and a hearing recorded in the declaration makes it stale (design decision 4).
-    table, stale = judging
-    read = set()
-    for key in table.edges:
-        node, edition = table.node(key)
-        if set(node.inputs(edition)) & {"declaration", "declaration.narration"}:
-            read.add(key)
-    assert {"check", "check-sound:zh", "check-picture:zh", "check-picture:en"} <= read
-    pictured = ("render-", "validate-", "qualify-", "compare-", "package-", "scan-")
-    assert not [key for key in read if key.startswith(pictured)]
-    stale |= read
-    found = entries(table)
-    # Each render is after its edition's picture gate by a path: behind it, so it will run.
-    for code in table.codes:
-        for name in ("render-picture", "render-picture-uncaptioned"):
-            assert found[f"{name}:{code}"].state == "behind", (name, code)
+# What a node binds that a hearing of an English take changes, and what an edit of the narration's
+# terms changes: the declaration whole as a file, which the source check binds, the narration table
+# whole, which no node binds once it is bound by its parts, and the part (design decision 4 of
+# key-outputs-by-their-inputs, row 6r).
+HEARING = ("declaration", "declaration.narration", "declaration.narration.heard.en")
+TERMS = ("declaration", "declaration.narration", "declaration.narration.flow_and_terms")
 
 
-def test_an_edit_the_renders_do_not_bind_holds_them_until_the_picture_gate_has_judged_it(judging):
-    # The review of `68e0cc6..b1467a2`, finding 5: an edit of the release's sources, a table no
-    # node binds, makes stale only the nodes that bind the declaration whole, the picture gate
-    # among them. Each render reads the declaration aside, to hold the gate's record to it, and
-    # binds no part of it, yet is held while the gate has not judged the edit: before the gate
-    # runs again it is not fresh and not ready, and after it, its input, the gate's record, has
-    # changed.
-    table, stale = judging
-    whole = set()
+def binding(table, names):
+    """The keys of the table's nodes that bind one of `names` among their inputs."""
+    found = set()
     for key in table.edges:
         node, edition = table.node(key)
-        if "declaration" in node.inputs(edition):
-            whole.add(key)
-    assert {"check", "check-sound:zh", "check-picture:zh", "check-picture:en"} <= whole
-    stale |= whole
-    found = entries(table)
+        if set(node.inputs(edition)) & set(names):
+            found.add(key)
+    return found
+
+
+def test_a_hearing_of_an_english_take_reaches_the_source_check_and_the_english_selection(judging):
+    # The sample holds no thought to a line, so its sound gate reads no hearing: of the narration
+    # table, only the English selection binds the English hearings, and no picture gate, render or
+    # package binds the declaration.
+    table, _ = judging
+    assert binding(table, HEARING) == {"check", "select:en"}
+
+
+def test_a_hearing_reaches_the_sound_gate_where_the_film_holds_its_thoughts_to_a_line(
+    judging, monkeypatch
+):
+    review = bindings.FILM.review.model_copy(update={"clarity_thought_margin_db": 1.0})
+    monkeypatch.setattr(bindings, "FILM", bindings.FILM.model_copy(update={"review": review}))
+    assert binding(engine_chain.table(), HEARING) == {"check", "select:en", "check-sound:en"}
+
+
+def test_an_edit_of_the_narration_s_terms_reaches_each_edition_s_selection_and_assembly(judging):
+    table, _ = judging
+    selected = {f"{name}:{code}" for name in ("select", "assemble") for code in table.codes}
+    assert binding(table, TERMS) == {"check", *selected}
+
+
+def test_an_edit_of_a_table_no_node_reads_reaches_the_source_check_alone(judging):
+    # The review of `68e0cc6..b1467a2`, finding 5, as row 6r leaves it: an edit of the release's
+    # sources, a table no node binds, reaches only the source check, which binds the declaration
+    # whole as a file; no gate binds it, and no render reads it aside to hold a gate's record to it.
+    table, _ = judging
+    assert binding(table, ("declaration",)) == {"check"}
     for code in table.codes:
         for name in ("render-picture", "render-picture-uncaptioned"):
             node, edition = table.node(f"{name}:{code}")
-            assert "declaration" not in node.inputs(edition), name
-            assert engine_chain.aside(name, edition)["declaration"] == node_declaration()
+            assert "declaration" not in engine_chain.aside(name, edition), name
             # The gate's record, or for a derived picture the captioned one, rendered after it.
             assert {"picture_gates", "captioned_picture"} & set(node.inputs(edition)), name
-            render = found[f"{name}:{code}"]
-            assert (render.state != "fresh", render.ready) == (True, False), (name, code)
-
-
-def node_declaration():
-    """The film's declaration as a node's places name it."""
-    return repository.ROOT / repository.DECLARATION
 
 
 def test_a_group_s_target_lists_its_nodes_and_every_node_upstream_by_path_and_wait(judging):

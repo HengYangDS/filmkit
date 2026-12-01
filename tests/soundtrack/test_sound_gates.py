@@ -113,12 +113,14 @@ def test_a_passing_check_writes_a_record_bound_to_the_soundtrack_and_timeline(me
     assert json.loads(capsys.readouterr().out) == {"verdict": "pass", "gated_findings": 0}
 
 
-def test_a_record_binds_the_assembly_and_the_declaration_it_was_measured_on(measured):
+def test_a_record_binds_the_assembly_it_was_measured_on_and_not_the_declaration(measured):
+    # The gate's node binds the declaration's tables the gate reads (`bindings.gated`), so its
+    # record binds no digest of the declaration whole (design decision 4 of
+    # key-outputs-by-their-inputs).
     edition, _ = measured
     record = sound_gates.check_sound(edition)
     assert record["assembly_sha256"] == repository.sha(edition.audio_assembly)
-    declaration = repository.sha(repository.ROOT / repository.DECLARATION)
-    assert record["declaration_sha256"] == declaration
+    assert "declaration_sha256" not in record
 
 
 def test_a_gated_finding_is_recorded_and_refused(measured):

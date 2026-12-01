@@ -90,19 +90,17 @@ def audits(monkeypatch, reports, *, change=None):
     return calls
 
 
-def test_a_record_is_refused_by_the_pre_render_check_after_an_edit_of_the_declaration(
-    film, monkeypatch
-):
+def test_a_record_binds_no_declaration_and_the_pre_render_check_holds_it_to_none(film, monkeypatch):
+    # The gate's node binds the declaration's tables the gate reads (`bindings.pictured`), which
+    # the plan holds; its record binds no digest of the declaration whole, and the render's check
+    # does not hold it to one (design decision 4 of key-outputs-by-their-inputs).
     edition = Edition("zh")
     audits(monkeypatch, CLEAN)
     record = gates.check_picture(edition)
-    assert record["declaration_sha256"] == repository.sha(film / repository.DECLARATION)
+    assert "declaration_sha256" not in record
     rendering.require_passing_gates(edition)
     (film / repository.DECLARATION).write_text('slug = "edited"\n')
-    with pytest.raises(
-        PictureError, match="binds another declaration_sha256; run filmkit build check-picture"
-    ):
-        rendering.require_passing_gates(edition)
+    rendering.require_passing_gates(edition)
 
 
 def test_a_clean_picture_writes_a_passing_record_of_what_it_checked(film, monkeypatch):

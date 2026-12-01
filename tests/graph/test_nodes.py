@@ -337,14 +337,16 @@ def test_the_picture_gate_reads_the_uncaptioned_stage_its_mass_audit_draws():
 
 
 @pytest.mark.parametrize("name", ["render-picture", "render-picture-uncaptioned"])
-def test_a_render_reads_the_declaration_aside_and_does_not_bind_it(name):
-    # Task 10.2's recorder found each render reading content/film.toml: it holds the picture
-    # gate's record to it, which the gate binds whole; the render's own inputs stay its tables.
-    # Since measure-balance-on-content the gate also binds the uncaptioned stage's record.
+def test_a_render_reads_the_stage_record_aside_and_neither_reads_nor_binds_the_declaration(name):
+    # Task 10.2's recorder found each render reading content/film.toml, to hold the picture gate's
+    # record to it, which the gate bound whole; since measure-balance-on-content the gate also
+    # binds the uncaptioned stage's record. The gate's record binds no digest of the declaration
+    # (design decision 4 of key-outputs-by-their-inputs), so a render reads only the stage's
+    # record aside, and its own inputs stay its tables.
     node, edition = chain.table().node(f"{name}:zh")
     declaration = repository.ROOT / repository.DECLARATION
     record = edition.rendered(captions=False).stage / STAGE_RECORD
-    assert chain.aside(name, edition) == {"declaration": declaration, "uncaptioned_stage": record}
+    assert chain.aside(name, edition) == {"uncaptioned_stage": record}
     assert declaration not in node.inputs(edition).values()
 
 

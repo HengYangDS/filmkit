@@ -324,11 +324,10 @@ note = "He heard labelled said as written."
 """
 
 
-@pytest.fixture
-def declared(tmp_path, monkeypatch):
+def stand_in_readers(tmp_path, monkeypatch, names):
     """A copy of the sample's declaration and every file it names below a new root, and a
-    stand-in table of two nodes, one that reads the declaration's `picture` table and one that
-    reads its `narration` table, each run once; the declaration and the table."""
+    stand-in table of a node for each name, which reads that table or part of the declaration and
+    is named by it, each run once; the declaration and the table."""
     root = tmp_path.resolve()
     named = [path for _, path in declared_sources.named_files(film.FILM)]
     for path in (repository.DECLARATION, *named):
@@ -342,13 +341,20 @@ def declared(tmp_path, monkeypatch):
         places = {f"declaration.{name}": table}
         return nodes.Node(name, {"default": lambda e: places}, lambda e: {}, "light")
 
-    readers = (reader("picture"), reader("narration"))
+    readers = tuple(reader(name) for name in names)
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in readers})
     monkeypatch.delenv(opens.NODE, raising=False)
     for node in readers:
         with runs.run("zh", node.name):
             pass
     return declaration, nodes.load(readers, {}, ("zh",))
+
+
+@pytest.fixture
+def declared(tmp_path, monkeypatch):
+    """The sample's declaration copied, with a node that reads its `picture` table and one that
+    reads its `narration` table (`stand_in_readers`)."""
+    return stand_in_readers(tmp_path, monkeypatch, ("picture", "narration"))
 
 
 def test_a_hearing_recorded_leaves_a_node_that_reads_only_the_picture_fresh(declared, monkeypatch):
@@ -369,3 +375,35 @@ def test_a_hearing_recorded_leaves_a_node_that_reads_only_the_picture_fresh(decl
     ]
     # The changed declaration was loaded once to state both nodes' tables.
     assert loaded == [declaration.parents[1]]
+
+
+# The parts of the narration table each node binds (design decision 4 of
+# key-outputs-by-their-inputs, row 6r): its flow and terms, and each edition's hearings.
+PARTS = ("narration.flow_and_terms", "narration.heard.zh", "narration.heard.en")
+
+
+def test_a_hearing_recorded_changes_its_edition_s_hearings_and_no_other_part(tmp_path, monkeypatch):
+    declaration, table = stand_in_readers(tmp_path, monkeypatch, PARTS)
+    states = {entry.key: entry.state for entry in plan.plan(table).entries}
+    assert set(states.values()) == {"fresh"}
+    declaration.write_text(declaration.read_text() + HEARD)
+    found = {entry.key: entry for entry in plan.plan(table).entries}
+    assert {key: entry.state for key, entry in found.items()} == {
+        "narration.flow_and_terms:zh": "fresh",
+        "narration.heard.zh:zh": "fresh",
+        "narration.heard.en:zh": "stale",
+    }
+    assert [reason.text for reason in found["narration.heard.en:zh"].reasons] == [
+        "input declaration.narration.heard.en changed: content/film.toml#narration.heard.en"
+    ]
+
+
+def test_the_narration_s_flow_and_terms_are_one_part_and_its_hearings_by_edition_others():
+    declared = film.FILM
+    before = records.table_digests(declared)
+    assert set(PARTS) <= set(before)
+    flow = declared.narration.flow.model_copy(update={"unmarked_limit_s": 0.9})
+    narration = declared.narration.model_copy(update={"flow": flow})
+    after = records.table_digests(declared.model_copy(update={"narration": narration}))
+    changed = {name for name in after if after[name] != before[name]}
+    assert changed == {"narration", "narration.flow_and_terms"}

@@ -443,14 +443,29 @@ def test_no_node_binds_the_release_s_sources_and_every_one_its_identity_and_edit
         assert "release" not in bound_tables(table, key) >= set(bindings.LOADED), key
 
 
-def test_the_sound_gate_binds_the_hearings_only_where_the_film_declares_a_thought_line(
+def test_the_sound_gate_binds_its_edition_s_hearings_only_where_the_film_declares_a_thought_line(
     monkeypatch,
 ):
-    # The sample declares no thought line: its gate reads no hearing (`thought_findings`).
-    assert "narration" not in bound_tables(chain.table(), "check-sound:zh")
+    # The sample declares no thought line: its gate reads no hearing (`thought_findings`). Where
+    # the film declares one, the gate binds its own edition's hearings, a part of the narration
+    # table, and no other part of it (design decision 4 of key-outputs-by-their-inputs).
+    parts = {"narration", "narration.heard.zh", "narration.heard.en", "narration.flow_and_terms"}
+    assert not parts & bound_tables(chain.table(), "check-sound:zh")
     review = bindings.FILM.review.model_copy(update={"clarity_thought_margin_db": 1.0})
     monkeypatch.setattr(bindings, "FILM", bindings.FILM.model_copy(update={"review": review}))
-    assert "narration" in bound_tables(chain.table(), "check-sound:zh")
+    assert parts & bound_tables(chain.table(), "check-sound:zh") == {"narration.heard.zh"}
+
+
+def test_a_read_of_the_narration_table_is_a_read_of_the_parts_the_node_declares(declared_film):
+    # The recorder sees a read of the table, not of the part its owner reads: a node that declares
+    # one part of the narration table may read the table, which is then not unread.
+    root, log, _ = declared_film
+    heard = records.Part(root / repository.DECLARATION, "narration.heard.zh")
+    places = {"declaration.narration.heard.zh": heard}
+    reader = nodes.Node("reader", {"default": lambda e: places}, lambda e: {}, "light")
+    python_child(root, log, "from filmkit.film import FILM\nFILM.narration.heard\n", "reader:zh")
+    report = opens.check(log, nodes.load([reader], {}, ("zh",)))
+    assert (report.ok, report.unread) == (True, {}), report.findings
 
 
 def test_an_edit_of_the_player_s_colours_reaches_the_two_packages_alone():

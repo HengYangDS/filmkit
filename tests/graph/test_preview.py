@@ -27,7 +27,7 @@ import filmkit.picture.still_scan as still_scan
 import filmkit.repository as repository
 from filmkit.captions.documents import chapter_bounds
 from filmkit.delivery.packaging import audio_arguments
-from filmkit.graph import cli, records, runs
+from filmkit.graph import bindings, cli, records, runs
 from filmkit.production import STAGE_RECORD, Edition
 
 # The reports of a clean picture as the gate reads them, the frame audit's and the others'.
@@ -173,11 +173,19 @@ def test_an_audit_only_preview_stages_a_chapter_and_judges_it_as_the_gate_does(
     assert most == [1]
     assert calls[0][1][2:] == ["--from", str(start), "--to", str(end)]
     assert asked == [(start, end), (start, end)]
-    # The judgement names what it judged by SHA-256, and the preview prints it.
+    # The judgement names what it judged by SHA-256, and the preview prints it: the composition,
+    # the timeline and each table of the declaration that the picture gate's node binds (design
+    # decision 4 of key-outputs-by-their-inputs), and no digest of the declaration whole.
     judged = repository.read(folder / "judgement.json")
     places = gates.bound_inputs(edition)
-    named = {key: repository.sha(places[key]) for key in picture_preview.JUDGED}
+    named = {key: repository.sha(places[key]) for key in ("composition_sha256", "timeline_sha256")}
+    tables = {
+        name: records.stated(part).sha256 for name, part in bindings.pictured(edition).items()
+    }
+    named |= tables
+    assert {"declaration.identity", "declaration.editions", "declaration.picture"} == set(tables)
     assert {key: judged[key] for key in named} == named
+    assert "declaration_sha256" not in judged
     assert json.loads(out.splitlines()[-1]) == {
         "verdict": "pass",
         "stretch": [start, end],

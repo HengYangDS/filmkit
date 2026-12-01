@@ -12,6 +12,7 @@ import filmkit.picture.gates as gates
 import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.film_picture import Spacing
+from filmkit.graph import bindings, records
 from filmkit.picture.rendering import PictureError
 from filmkit.picture.spacing_gates import spacing_findings
 from filmkit.production import Edition
@@ -148,12 +149,16 @@ def test_a_film_that_declares_no_floors_passes_an_empty_rules_file(film, monkeyp
     assert repository.read(Path(frame_env[gates.SPACING_VARIABLE])) == {}
 
 
-def test_the_record_binds_the_floors_through_the_declaration(film, monkeypatch):
+def test_the_gate_s_node_binds_the_floors_through_the_picture_table(film, monkeypatch):
+    # The record binds no digest of the declaration; the node `check-picture` binds the picture
+    # table, which holds the floors (design decision 4 of key-outputs-by-their-inputs).
     edition = Edition("zh")
     audits(monkeypatch, CLEAN)
-    before = gates.check_picture(edition)["declaration_sha256"]
+    assert "declaration_sha256" not in gates.check_picture(edition)
+    table = bindings.pictured(edition)["declaration.picture"]
+    before = records.stated(table).sha256
     path = film / repository.DECLARATION
     declared = path.read_text()
     assert "\nstack = 1.0\n" in declared
     path.write_text(declared.replace("\nstack = 1.0\n", "\nstack = 1.25\n", 1))
-    assert gates.check_picture(edition)["declaration_sha256"] != before
+    assert records.stated(table).sha256 != before
