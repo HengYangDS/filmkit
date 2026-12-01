@@ -12,7 +12,6 @@ from stand_ins import CODES, owner
 import filmkit.child_processes as child_processes
 import filmkit.repository as repository
 from filmkit.graph import build, chain, cli, nodes, plan, records, runs
-from filmkit.review import set_aside
 from filmkit.soundtrack.assembly import AssemblyError
 
 
@@ -129,25 +128,27 @@ def test_a_gate_s_refusal_stands_until_what_it_reads_changes(table, monkeypatch)
 
 
 def test_a_refusal_answered_outside_a_node_s_inputs_runs_again_once_answered(table, monkeypatch):
-    # The assembly refuses while a review round binds the edition's films; the set-aside that
-    # answers it is no input of the node, so its refusal does not stand.
-    rounds = {"zh": [7]}
-    monkeypatch.setattr(set_aside, "binding_rounds", lambda edition: rounds.get(edition.code, []))
-    guarded = replace(
-        table.nodes["assemble"], run=lambda e: set_aside.after_set_aside(e, owner("assemble"))
-    )
-    held = {**table.nodes, "assemble": guarded}
+    # The package refuses while a tool it needs is not on the host, which is no input of the node,
+    # so its refusal does not stand: once the tool is there, the next build runs it again.
+    answered = []
+
+    def packaged(edition):
+        if edition.code == "zh" and not answered:
+            raise build.REFUSALS[0]("a tool the package needs is not on the host")
+        owner("package-film")(edition)
+
+    held = {**table.nodes, "package-film": replace(table.nodes["package-film"], run=packaged)}
     monkeypatch.setattr(runs, "table", lambda: held)
     table = nodes.load(held.values(), CODES)
     (line,) = build.build(table, ["all"]).refused
-    assert line.startswith("assemble:zh: the current zh films are bound by the prompts of review")
-    assert "first run filmkit review set-aside --round 7" in line
-    (entry,) = [e for e in plan.plan(table, ["assemble:zh"]).entries if e.key == "assemble:zh"]
+    assert line == "package-film:zh: a tool the package needs is not on the host"
+    (entry,) = [
+        e for e in plan.plan(table, ["package-film:zh"]).entries if e.key == "package-film:zh"
+    ]
     assert (entry.state, entry.standing) == ("stale", None)
-    # The round is set aside: the next build runs the assembly again.
-    rounds.clear()
+    answered.append(True)
     again = build.build(table, ["all"])
-    assert "assemble:zh" in again.ran and (again.refused, again.status) == ([], 0)
+    assert "package-film:zh" in again.ran and (again.refused, again.status) == ([], 0)
 
 
 @pytest.mark.parametrize(

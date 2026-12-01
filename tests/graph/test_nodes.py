@@ -21,7 +21,6 @@ from filmkit.graph.records import Folder
 from filmkit.narration import converge, readings
 from filmkit.narration import narrate as narration_narrate
 from filmkit.production import STAGE_RECORD, Edition
-from filmkit.review import set_aside
 
 
 @pytest.fixture(scope="module")
@@ -309,7 +308,7 @@ def test_each_node_s_run_calls_its_owner_with_the_edition(name, monkeypatch):
     module, owner = OWNERS[name]
     called = []
     monkeypatch.setattr(importlib.import_module(module), owner, lambda *a, **o: called.append(a))
-    monkeypatch.setattr(set_aside, "require_set_aside", lambda edition: None)
+
     # The sample derives its uncaptioned pictures (`capture = "software"`), and a stage is as
     # long as the runtime its timeline gives.
     monkeypatch.setattr(derivation, "uncaptioned_way", lambda e, native: {"way": "derived"})

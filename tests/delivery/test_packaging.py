@@ -538,7 +538,10 @@ def test_a_finished_package_retires_the_receipt_of_an_earlier_failed_attempt(
     assert not (edition.evidence / "packaging-failure.json").exists()
 
 
-def test_a_package_resumes_its_verified_films_and_refuses_changed_inputs(packaging_root):
+def test_a_package_resumes_its_verified_films_and_refuses_a_changed_one(packaging_root):
+    # A package in the run's key folder was left by a run of the same inputs, since a run of other
+    # inputs writes another key's folder (design decision 1 of key-outputs-by-their-inputs): its
+    # films are reused where they hold their recorded bytes, and one that differs is refused.
     _, edition, calls = packaging_root
     delivery_packaging.package_film(edition)
     recorded = edition.film_package.read_text()
@@ -548,11 +551,6 @@ def test_a_package_resumes_its_verified_films_and_refuses_changed_inputs(packagi
     assert edition.film_package.read_text() == recorded
     edition.film("1080p-captioned").write_text("changed\n")
     with pytest.raises(PackagingError, match="Completed package member differs"):
-        delivery_packaging.package_film(edition)
-    (repository.ROOT / "VERSION").write_text("1.3.1\n")
-    assert delivery_packaging.stale_bindings(edition, json.loads(recorded)) == ["version_sha256"]
-    edition.soundtrack.write_text("another soundtrack")
-    with pytest.raises(PackagingError, match="bound to different production inputs"):
         delivery_packaging.package_film(edition)
 
 

@@ -67,7 +67,6 @@ from filmkit.graph.nodes import FILM as ONCE
 from filmkit.graph.records import Folder
 from filmkit.narration import selection
 from filmkit.production import CODES, Edition
-from filmkit.review import set_aside
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -221,7 +220,7 @@ TABLE = (
         documents,
         "light",
         tools=MEDIA,
-        run=lambda e: set_aside.after_set_aside(e, assembly.assemble),
+        run=lambda e: assembly.assemble(e),
     ),
     Node(
         "check-sound",

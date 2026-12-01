@@ -24,15 +24,16 @@ from filmkit.graph import runs, verify
 from filmkit.production import CODES, Edition
 from filmkit.review import ReviewError
 
-PURPOSE = "superseded by its repairs"
-
 
 @pytest.mark.usefixtures("root")
 def test_the_command_reports_only_its_own_refusals(put):
     # A malformed review is a fault to see in full, not a refusal to report.
-    put(review_files.round_directory(3) / "review-zh.json", "{")
+    folder = review_files.round_directory(3)
+    for code in CODES:
+        put(folder / f"{code}-review.md", f"# {code} review\n")
+        put(folder / f"review-{code}.json", "{")
     with pytest.raises(json.JSONDecodeError):
-        review_round.run(["set-aside", "--round", "3", "--purpose", PURPOSE, "--dry-run"])
+        review_round.run(["record", "--round-dir", str(folder), "--dry-run"])
 
 
 @pytest.mark.usefixtures("unleveled")

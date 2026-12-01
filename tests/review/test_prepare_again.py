@@ -60,17 +60,20 @@ def test_a_second_preparation_replaces_every_file_of_the_first(root, put, ready,
     first = names(folder)
     # A corrected note, the films as they stood: no file of the first preparation remains. The
     # readback stays one, marked, and lists its screenshots with the bytes they now hold, since
-    # the screenshots it lists by their bytes are the preparation's.
+    # the screenshots it lists by their bytes are the preparation's; the prompts, marked, still
+    # name the current films, as a round prepared again must (design decision 10 of
+    # key-outputs-by-their-inputs).
     receipt = folder / "player-check.json"
     read = json.loads(receipt.read_text())
     for path in folder.iterdir():
-        path.write_text("first")
+        prompt = path.name.startswith("prompt-")
+        path.write_text(f"{path.read_text()}first" if prompt else "first")
     shots = [shot | {"sha256": repository.sha(shot["path"])} for shot in read["screenshots"]]
     put(receipt, read | {"first": True, "screenshots": shots})
     put(changes, "- Repairs: 07.6 names all eight checks.\n")
     prepare(*previous, "--changes", changes)
     assert names(folder) == first
-    assert b"first" not in tree(folder).values()
+    assert not any(body.endswith(b"first") for body in tree(folder).values())
     assert "first" not in json.loads(receipt.read_text())
     prompt = folder / "prompt-zh.md"
     assert "all eight checks" in prompt.read_text()

@@ -1,9 +1,7 @@
 """Prepare and record one independent review round of every edition.
 
-A round sets the packages of the previous build aside before the next render
-(`filmkit.review.set_aside`), prepares its directory, build/evidence/reviews/round-<n>/, with
-one command, and records the finished reviews as the production reviews that
-`filmkit.delivery.verification` accepts.
+A round prepares its directory, build/evidence/reviews/round-<n>/, with one command, and records
+the finished reviews as the production reviews that `filmkit.delivery.verification` accepts.
 
 `prepare` writes what the round's reviewers read: the register check's report on the film's
 words (`filmkit.register`), the members a delivery would hold laid out in the round's folder of
@@ -18,25 +16,16 @@ The round's folder of films stands while the round is open; each preparation rem
 folder of a round that holds each edition's review (design decision 6 of
 key-outputs-by-their-inputs). It checks what it reads
 before it derives anything, writes the note and the dispositions first and the prompts last,
-and prepares a round again only while the round holds nothing but a preparation.
+and prepares a round again only while the round holds nothing but a preparation and its prompts
+name the current films (design decision 10 of key-outputs-by-their-inputs).
 
-Setting aside and recording are planned and checked in full before anything moves or is written,
-and --dry-run stops after the plan. A refused input raises `ReviewError`, which each command
+Recording is planned and checked in full before anything is written, and --dry-run stops after
+the plan. A refused input raises `ReviewError`, which each command
 reports as its refusal in one line. `prepare` reports the same way the refusals of the owners
 it asks (`OWNER_REFUSALS`); a fault, such as a tool's failed process or a missing record of the
 engine's own, is not caught and shows in full.
 
-A reviewed round's packages are set aside by the round's reviews; an unreviewed build's, such as
-a preview the owner watched, with --unreviewed by the consumer folder that holds its films, under
-the round's label or one given with --label. --language limits a set-aside to one edition, and
---without-picture leaves the rendered pictures in place, for the editions it names or for both.
-
-Usage: filmkit review set-aside --round <n> --purpose <text>
-           [--review-dir <dir>] [--language <code>] [--without-picture [<code> ...]] [--dry-run]
-       filmkit review set-aside --unreviewed --consumer <dir>
-           (--round <n> | --label <label>) --purpose <text>
-           [--language <code>] [--without-picture [<code> ...]] [--dry-run]
-       filmkit review prepare --round <n>
+Usage: filmkit review prepare --round <n>
            [--previous <dir> --dispositions <file>] [--changes <file>]
        filmkit review record --round-dir <dir> [--dry-run]
 """
@@ -58,7 +47,6 @@ import filmkit.review.listening_plan as review_listening_plan
 import filmkit.review.measurement as review_measurement
 import filmkit.review.prompts as round_prompts
 import filmkit.review.record as review_record
-import filmkit.review.set_aside as set_aside
 import filmkit.soundtrack.level as soundtrack_level
 import filmkit.sources as sources
 from filmkit.film import MATERIAL
@@ -171,6 +159,18 @@ def reviewed_films() -> list[Path]:
     ]
 
 
+def names_films(text: str, code: str) -> bool:
+    """Whether a prompt names each of an edition's current films as `round_prompts.prompts`
+    writes it, a line `- <folder>/<name> (SHA-256 <digest>)` however indented, wherever its
+    folder lies: a round of an earlier engine names the films at their places of today."""
+    lines = [line.strip() for line in text.splitlines()]
+    for film in Edition(code).films:
+        tail = f"/{film.name} (SHA-256 {repository.sha(film)})"
+        if not any(line.startswith("- ") and line.endswith(tail) for line in lines):
+            return False
+    return True
+
+
 def given(path: Path | None) -> bytes | None:
     """The bytes of a file the caller names, refused when it is missing; None when none is
     named."""
@@ -178,15 +178,16 @@ def given(path: Path | None) -> bytes | None:
 
 
 def refuse_more_than_a_preparation(number: int, round_dir: Path) -> None:
-    """Refuse a round that holds an entry a preparation does not write, and one whose label
-    holds set-aside films.
+    """Refuse a round that holds an entry a preparation does not write, and one whose prompts
+    name films other than the current ones.
 
     A review, a reviewer's working folder or any other entry says that the round is under way:
     preparing it again would change what its reviewers read. An entry that bears a prepared
     file's name and is no file, a folder for one, is such an entry too, and so is an image that
-    the round's readback does not list (`prepared_names`). A set-aside under the round's label
-    moved the films its prompts named, so the films in place are another build's and the label
-    is taken: they are the next round's. Finder's `.DS_Store` is no entry, as in a delivery.
+    the round's readback does not list (`prepared_names`). A prompt names each of its edition's
+    films by name and SHA-256 (`round_prompts.prompts`): where the current films are others, they
+    are the next round's (design decision 10 of key-outputs-by-their-inputs). Finder's
+    `.DS_Store` is no entry, as in a delivery.
     """
     written = {*prepared_names(round_dir), delivery_folder.FINDER_METADATA}
     held = sorted(round_dir.iterdir()) if round_dir.is_dir() else []
@@ -197,13 +198,14 @@ def refuse_more_than_a_preparation(number: int, round_dir: Path) -> None:
             "does not write; a round is prepared again only while it holds nothing else"
         )
         raise ReviewError(msg)
-    aside = repository.ROOT / set_aside.SUPERSEDED / set_aside.round_label(number)
-    if aside.exists():
-        msg = (
-            f"the films of round {number} were set aside under its label, "
-            f"{repository.relative(aside)}; prepare round {number + 1}"
-        )
-        raise ReviewError(msg)
+    for code in CODES:
+        prompt = round_dir / round_prompts.PROMPT.format(code=code)
+        if prompt.is_file() and not names_films(prompt.read_text(encoding="utf-8"), code):
+            msg = (
+                f"round {number}'s prompts name films other than the current {code} ones; "
+                f"prepare round {number + 1}"
+            )
+            raise ReviewError(msg)
 
 
 def prepare(
@@ -389,31 +391,6 @@ def record_report(records: list[ProductionReview], *, dry_run: bool) -> dict:
     }
 
 
-def run_set_aside(options: argparse.Namespace) -> dict:
-    codes = CODES if options.language is None else (options.language,)
-    kept = codes if options.without_picture == [] else tuple(options.without_picture or ())
-    pictures = tuple(code for code in codes if code not in kept)
-    if options.unreviewed:
-        if options.consumer is None or options.review_dir is not None:
-            msg = "an unreviewed set-aside names its --consumer and reads no reviews"
-            raise ReviewError(msg)
-        label = options.label or set_aside.round_label(options.round)
-        plans = set_aside.plan_unreviewed(
-            label, options.purpose, options.consumer.resolve(), codes=codes, pictures=pictures
-        )
-    else:
-        if options.round is None or options.consumer is not None:
-            msg = "a reviewed set-aside names its --round and no consumer; see --unreviewed"
-            raise ReviewError(msg)
-        review_dir = (options.review_dir or round_directory(options.round)).resolve()
-        plans = set_aside.plan_set_aside(
-            options.round, options.purpose, review_dir, codes=codes, pictures=pictures
-        )
-    if not options.dry_run:
-        set_aside.move_aside(plans)
-    return set_aside.set_aside_report(plans, dry_run=options.dry_run)
-
-
 def run_prepare(options: argparse.Namespace) -> dict:
     try:
         return prepare(
@@ -434,53 +411,9 @@ def run_record(options: argparse.Namespace) -> dict:
     return record_report(records, dry_run=options.dry_run)
 
 
-def set_aside_options(aside: argparse.ArgumentParser) -> None:
-    label = aside.add_mutually_exclusive_group(required=True)
-    label.add_argument("--round", type=int, metavar="N", help="the round, labelled round-N")
-    label.add_argument(
-        "--label", metavar="NAME", help="an unreviewed build's own label, in lowercase words"
-    )
-    aside.add_argument(
-        "--purpose",
-        required=True,
-        metavar="TEXT",
-        help="why the packages are superseded, recorded in each manifest",
-    )
-    aside.add_argument(
-        "--review-dir",
-        type=Path,
-        metavar="DIR",
-        help="the round's reviews (default build/evidence/reviews/round-N)",
-    )
-    aside.add_argument(
-        "--unreviewed",
-        action="store_true",
-        help="set aside a build nobody reviewed, bound by the copies --consumer holds",
-    )
-    aside.add_argument(
-        "--consumer",
-        type=Path,
-        metavar="DIR",
-        help="the folder whose <edition>/ holds each edition's films byte-identical",
-    )
-    aside.add_argument("--language", choices=CODES, help="set aside this edition only")
-    aside.add_argument(
-        "--without-picture",
-        nargs="*",
-        choices=CODES,
-        metavar="CODE",
-        help="leave the rendered pictures in place, for the editions named or for every edition",
-    )
-    aside.add_argument("--dry-run", action="store_true", help="plan without moving anything")
-    aside.set_defaults(run=run_set_aside)
-
-
 def command_parser(prog: str | None = None) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    set_aside_options(
-        commands.add_parser("set-aside", help="move the previous build's packages aside")
-    )
     prompt = commands.add_parser(
         "prepare", help="write the round's directory: its inputs, its readback and its prompts"
     )
@@ -514,8 +447,8 @@ def command_parser(prog: str | None = None) -> argparse.ArgumentParser:
 
 
 def run(argv: list[str] | None = None, prog: str | None = None) -> None:
-    """Run one command of a review round, `prepare`, `record` or `set-aside`, as `filmkit review`
-    does: its result printed, or its refusal in one line."""
+    """Run one command of a review round, `prepare` or `record`, as `filmkit review` does: its
+    result printed, or its refusal in one line."""
     options = command_parser(prog).parse_args(argv)
     try:
         result = options.run(options)

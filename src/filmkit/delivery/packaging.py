@@ -289,28 +289,13 @@ def film_bindings(edition: Edition) -> dict:
     return {key: sha(path) for key, path in film_inputs(edition).items()}
 
 
-def stale_bindings(edition: Edition, package: dict) -> list[str]:
-    """The fields of a film package record that the current inputs no longer match.
-
-    An input that is missing now matches no record.
-    """
-    stale = [
-        key
-        for key, path in film_inputs(edition).items()
-        if not path.is_file() or package.get(key) != sha(path)
-    ]
-    return stale + (["caption_owner"] if package.get("caption_owner") != CAPTION_OWNER else [])
-
-
 def resume_package(edition: Edition) -> dict:
-    """The edition's film package: the recorded one when it binds the current inputs, else new."""
+    """The edition's film package, its films carried from the package that stands in the run's
+    key folder: a run of the same inputs left it, since a run into another key writes an empty
+    folder (design decision 1 of key-outputs-by-their-inputs); else new."""
     package = {**film_bindings(edition), "editions": [], "caption_owner": CAPTION_OWNER}
     if edition.film_package.exists():
-        previous = read(edition.film_package)
-        if stale_bindings(edition, previous):
-            msg = "Existing package is bound to different production inputs"
-            raise PackagingError(msg)
-        package["editions"] = previous["editions"]
+        package["editions"] = read(edition.film_package)["editions"]
     return package
 
 
@@ -628,9 +613,9 @@ def package_film(edition: Edition) -> None:
     """Write every delivered film with the exact soundtrack and media metadata.
 
     Both pictures must be valid and their equivalence record must pass and bind them. A film
-    recorded by a package bound to the current inputs is reused when its bytes are the recorded
-    ones; the edition's folder never receives a film before its checks pass. The finished
-    package supersedes the failure receipt of an earlier attempt, which is retired.
+    that the package in the run's key folder records is reused when its bytes are the recorded
+    ones (`resume_package`); the edition's folder never receives a film before its checks pass.
+    The finished package supersedes the failure receipt of an earlier attempt, which is retired.
     """
     for captions in (True, False):
         picture = edition.rendered(captions).file

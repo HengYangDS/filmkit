@@ -17,7 +17,7 @@ comparison that fails inside an attempt is recorded there with the receipts so f
 refusal names the attempt's folder and the commands that bring the edition back: `render-picture`
 for each picture not rendered again, then `compare-pictures`.
 A faulty render is evidence of a fault rather than a reproducible artifact, so the kept pictures
-stay with the edition's evidence and not with the reviewed builds that `set-aside` keeps. Each
+stay with the edition's evidence. Each
 render and comparison runs as the node whose work it does again (`filmkit.graph.runs.node`), so
 those nodes' run records bind the repaired pictures and the new comparison.
 

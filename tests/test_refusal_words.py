@@ -1,6 +1,6 @@
 """The refusals that name a step to run name the verb that runs it (design decision 18 of
-build-a-film-by-its-verbs): `filmkit build <node>:<code>` for a node, `filmkit review set-aside`
-for the set-aside, and never the retired `produce` command."""
+build-a-film-by-its-verbs): `filmkit build <node>:<code>` for a node, and never the retired
+`produce` command."""
 
 import ast
 import re
@@ -9,7 +9,6 @@ from pathlib import Path
 import filmkit.picture.faults as faults
 from filmkit.graph import chain, target
 from filmkit.production import Edition
-from filmkit.review import set_aside
 
 SOURCE = Path(chain.__file__).resolve().parents[1]
 
@@ -32,7 +31,6 @@ def test_a_node_is_named_by_the_verb_that_builds_it():
     assert Edition("zh").unassembled().args[0].endswith("run filmkit build assemble:zh")
     assert faults.render_again("en", "captioned").startswith("filmkit build render-picture:en, ")
     assert faults.REPAIR.format(code="zh") == "python -m filmkit.picture.repair --language zh"
-    assert set_aside.SET_ASIDE_COMMAND.startswith("filmkit review set-aside --round {number}")
 
 
 def test_no_string_of_the_engine_names_a_node_to_run_without_its_verb_or_names_produce():

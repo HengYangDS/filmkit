@@ -10,7 +10,7 @@ Usage: filmkit supply [PART...]
        filmkit build [TARGET...]
        filmkit preview CODE [--chapter N | --span S-E] [--audit-only]
        filmkit verify [--technical-only] [--release [DIR] [--clean-clone] [--report FILE]]
-       filmkit review prepare|record|set-aside ...
+       filmkit review prepare|record ...
        filmkit deliver [--to DIR] [--dry-run]
        filmkit release [--replace] [--dry-run]
 
@@ -66,7 +66,7 @@ does:
   (`filmkit.delivery.reproduction`). With `--release`, `--clean-clone` first refuses a checkout
   that is not a clean clone of a tag built in place (`filmkit.delivery.clean_clone`), and `--report`
   writes the comparison's whole report to the file it names, the one file the verb writes.
-- `review` prepares, records or sets aside a review round (`filmkit.review.round`).
+- `review` prepares or records a review round (`filmkit.review.round`).
 - `deliver` asks the records, then each edition's films and recorded review, before it fills the
   film's delivery folder or the one `--to` names, or with `--dry-run` plans the copy
   (`filmkit.delivery.folder`).
@@ -98,7 +98,7 @@ if TYPE_CHECKING:
 
 
 # The review's commands, whose options `filmkit.review.round` states.
-REVIEW_COMMANDS = ("prepare", "record", "set-aside")
+REVIEW_COMMANDS = ("prepare", "record")
 
 
 # Each option that a verb withdrew and the command that replaced it. The verb still takes the
@@ -219,7 +219,7 @@ def arguments() -> argparse.ArgumentParser:
         help="write the comparison's whole report to FILE as JSON before its verdict; needs "
         "--release",
     )
-    reviewing = verbs.add_parser("review", help="prepare, record or set aside a review round")
+    reviewing = verbs.add_parser("review", help="prepare or record a review round")
     reviewing.add_argument("command", choices=REVIEW_COMMANDS)
     reviewing.add_argument(
         "options", nargs=argparse.REMAINDER, help="the command's options; --help lists them"
