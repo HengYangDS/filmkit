@@ -10,17 +10,15 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import tempfile
 import wave
 from fractions import Fraction
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import numpy as np
 
 import filmkit.repository as repository
 from filmkit.specification import RATE
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 class MediaError(ValueError):
@@ -197,6 +195,13 @@ def decoded_recording(path: Path, work: Path) -> np.ndarray:
             .reshape(-1, 2)
             .copy()
         )
+
+
+def decoded(path: Path) -> np.ndarray:
+    """A recording decoded as the assembly decodes it (`decoded_recording`), through a work file
+    removed after."""
+    with tempfile.TemporaryDirectory(prefix="filmkit-decode-") as work:
+        return decoded_recording(path, Path(work) / "recording.wav")
 
 
 def loudness(path: Path, timeout: int) -> dict:

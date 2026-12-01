@@ -30,7 +30,9 @@ if TYPE_CHECKING:
 FALL_MS = 6
 FALL_VOICING = 0.8
 FALL_GAIN_DB = 6
-# The gains a take is judged at before its gain in the soundtrack is known.
+# The gains a take is judged at before its gain in the soundtrack is known: the phrase line judges
+# them on the take as the assembly decodes it, 3.01 dB below the take's own scale, and the ending
+# on the take's own scale.
 FALL_GAINS = tuple(range(FALL_GAIN_DB + 1))
 LOUD_DBFS, STOPPED_DBFS = -40.0, -65.0
 # A phrase end inside a take is heard where the aligned end of its last unit lies in a run of

@@ -1,15 +1,16 @@
 """The line `rate` of a take: its caption cues, timed as the sound gate will time them, held to
 its language's reading rate.
 
-A take of a thought is decoded as the assembly decodes a recording (`media.decoded_recording`),
-aligned with the thought's display text, the text its cues show, and its pauses inside the
-thought shaped as the assembly shapes them (`soundtrack.quiet.shape_inner_quiet`). Its cues are
-the edition's own timing on that thought alone (`captions.timing.thought_cues`), the last held
-only by the least quiet the pause contract gives after it (`soundtrack.pauses.least_quiet_after`),
-and the cues above the rate that the film does not declare are the sound gate's
-(`captions.timing.fast_cues`). A take whose words the timing cannot place fails the line. Where
-the language declares no rate, or the script no caption timing or no pause contract, without
-which the assembly lays out nothing, the line is not judged. No hearing settles it.
+A take of a thought is read on the samples its judgment decodes it to
+(`filmkit.narration.judgment`), aligned with the thought's display text, the text its cues show,
+and its pauses inside the thought shaped as the assembly shapes them
+(`soundtrack.quiet.shape_inner_quiet`). Its cues are the edition's own timing on that thought
+alone (`captions.timing.thought_cues`), the last held only by the least quiet the pause contract
+gives after it (`soundtrack.pauses.least_quiet_after`), and the cues above the rate that the film
+does not declare are the sound gate's (`captions.timing.fast_cues`). A take whose words the timing
+cannot place fails the line. Where the language declares no rate, or the script no caption timing
+or no pause contract, without which the assembly lays out nothing, the line is not judged. No
+hearing settles it.
 
 A take's margin from the line is its fastest cue that the film does not declare, below the rate,
 as a share of the rate (`share`).
@@ -28,9 +29,8 @@ after it move up to the heard quiet's length earlier (`soundtrack.pauses.design_
 from __future__ import annotations
 
 import dataclasses
-import tempfile
 from itertools import chain
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import filmkit.media as media
 import filmkit.repository as repository
@@ -57,6 +57,9 @@ from filmkit.soundtrack.pauses import (
 from filmkit.soundtrack.policy import designed_pause_policy
 from filmkit.soundtrack.quiet import shape_inner_quiet
 from filmkit.specification import RATE
+
+if TYPE_CHECKING:
+    import numpy as np
 
 NO_RATE = "not judged: the language declares no reading rate"
 NO_TIMING = "not judged: the script declares no caption timing or no pause contract"
@@ -120,26 +123,21 @@ def display_text(plan: Plan, thought: str) -> str | None:
     return segment["utterance_groups"][index - 1]
 
 
-def measured(plan: Plan, thought: str, path: Path, items: list[dict]) -> dict:
-    """The line's measure of a take of `thought` at `path`, whose alignment with the thought's
-    display text is `items`: its cues (`timed`), or the reason the line is not judged, or what
-    kept the timing from placing its words (`unplaced`)."""
+def measured(plan: Plan, thought: str, audio: np.ndarray, items: list[dict]) -> dict:
+    """The line's measure of a take of `thought` whose samples are `audio`, as its judgment
+    decodes them (`filmkit.narration.judgment`), and whose alignment with the thought's display
+    text is `items`: its cues (`timed`), or the reason the line is not judged, or what kept the
+    timing from placing its words (`unplaced`)."""
     if plan.why:
         return {"why": plan.why}
     segment, index = _place(plan, thought)
     text = segment["utterance_groups"][index - 1]
     try:
-        shaped = shape_inner_quiet(_decoded(path), items, text, [text], RATE, plan.policy)
+        shaped = shape_inner_quiet(audio, items, text, [text], RATE, plan.policy)
         words = _words(shaped.items)
         return timed(plan, segment, index, words, len(shaped.samples) / RATE - words[-1]["end"])
     except (AlignmentError, CaptionError) as error:
         return {"rate": reading_rate(plan.code), "unplaced": str(error)}
-
-
-def _decoded(path: Path):
-    """A recording decoded as the assembly decodes it, through a work file removed after."""
-    with tempfile.TemporaryDirectory(prefix="filmkit-caption-rate-") as work:
-        return media.decoded_recording(path, Path(work) / "recording.wav")
 
 
 def _words(items: list[dict]) -> list[dict]:
@@ -220,7 +218,7 @@ def _segment(plan: Plan, record: dict, items: list[dict]) -> list[dict]:
     text, groups = segment["text"], segment["utterance_groups"]
     unplaced = {"rate": reading_rate(plan.code)}
     try:
-        audio = _decoded(repository.ROOT / record["path"])
+        audio = media.decoded(repository.ROOT / record["path"])
         shaped = shape_inner_quiet(audio, items, text, groups, RATE, plan.policy)
         spans = thought_spans(text, shaped.items, groups)
     except (AlignmentError, CaptionError) as error:

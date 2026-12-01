@@ -33,6 +33,15 @@ declares a floor for the edition, and its verdict on each line:
            hearing settles it; a language that declares no rate, or a script that declares no
            caption timing or no pause contract, has it recorded and not judged.
 
+A take's phrase ends and its caption cues are measured on the take as the assembly decodes a
+recording, by the function it decodes with (`media.decoded_recording`, through `media.decoded`):
+16-bit stereo at the film's rate, each channel of a mono take 3.01 dB below it, the samples from
+which the assembly builds the soundtrack that the sound gate judges. The take is decoded once for
+both. Its phrase ends are judged on the first channel, at the film's rate and at the gains
+`take_edges.FALL_GAINS`, each placed by the take's own alignment, so that a stop's `end_sample`
+counts samples at the film's rate. Every other measure reads the take at its own rate, or the
+recognizer's or the clarity measure's reading of it.
+
 Every limit but `UNIT_LIMIT` is the film's declaration or the engine's constant in the module
 named. A take is refused when a line fails, and `failed` names every failing line at once. The
 owner's hearing of one take passes the lines it settles for that take alone
@@ -69,6 +78,7 @@ from mlx_audio.audio_io import write
 from mlx_audio.stt.utils import load_model
 
 import filmkit.languages as languages
+import filmkit.media as media
 import filmkit.narration.caption_rate as caption_rate
 import filmkit.narration.cmudict as cmudict
 import filmkit.narration.flow as flow
@@ -108,6 +118,7 @@ from filmkit.narration.thought_groups import validate_group_inputs
 from filmkit.narration.transcription import load_asr, transcribe
 from filmkit.production import Edition
 from filmkit.soundtrack.policy import designed_pause_policy, segment_releases
+from filmkit.specification import RATE
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -399,10 +410,12 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
     The take's alignment places its first item for the opening and its phrase ends, and gives
     its flow and the terms it says; its transcript is compared with its text by unit and by
     reading; and its alignment with its display text times its caption cues (`caption_rate`).
+    Its phrase ends and its cues are measured on its one decode, as the module's docstring says.
     """
     with wave.open(str(path)) as source:
         rate = source.getframerate()
         pcm = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
+    decoded = media.decoded(path)
     heard = transcribe(bench.asr, path, bench.language)
     found = bench.aligner["model"].generate(str(path), text=spoken_text, language=bench.language)
     items = [dataclasses.asdict(item) for item in found.items]
@@ -414,7 +427,7 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
         "wav_sha256": repository.sha(path),
         **opening(pcm, rate, items[0]["start_time"] if items else None),
         **ending(pcm, rate),
-        "phrase_stops": _phrase_stops(pcm, rate, items, spoken_text),
+        "phrase_stops": _phrase_stops(decoded[:, 0], RATE, items, spoken_text),
         "heard": heard,
         "differing_units": unit_distance(recognition_units(spoken_text), recognition_units(heard)),
         "differing_units_by_reading": by_reading.distance,
@@ -423,7 +436,7 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
         **terms.take_terms(bench.standards, words, recording, thought),
         "short": too_short(len(pcm), rate),
         "caption_rate": caption_rate.measured(
-            bench.captions, thought, path, _shown(path, thought, spoken_text, items, bench)
+            bench.captions, thought, decoded, _shown(path, thought, spoken_text, items, bench)
         ),
     }
 
