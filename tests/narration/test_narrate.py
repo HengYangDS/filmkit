@@ -166,6 +166,27 @@ def test_a_narration_by_hand_is_refused_before_any_step_while_the_plan_holds_it(
     assert (asked, len(commands)) == (["zh"], 4)
 
 
+def test_a_whole_narration_by_hand_is_refused_while_the_plan_calls_it_stale(commands, monkeypatch):
+    # A narration by hand judges no take, and its whole record would make the node fresh on what no
+    # judgment saw, as after an upgrade of the host's FFmpeg; `filmkit narrate` judges every take.
+    monkeypatch.setattr(narration_narrate, "judged", lambda code: (None, True))
+    with pytest.raises(SystemExit) as refused:
+        narration_narrate.main(["--language", "zh"])
+    assert refused.value.code == (
+        "narrate:zh is stale and a narration by hand judges no take: filmkit narrate --edition zh"
+    )
+    assert (commands, records.place("narrate", "zh").exists()) == ([], False)
+    # A retake writes a partial record, which never makes the node fresh; the convergence's own
+    # narration and a dry run are not refused on that account.
+    narration_narrate.main(["--language", "zh", "--ids", "06,07"])
+    assert records.place("narrate", "zh", partial=True).exists()
+    assert not records.place("narrate", "zh").exists()
+    narration_narrate.main(["--language", "zh", "--converging"])
+    assert records.read(records.place("narrate", "zh")).outcome == "pass"
+    narration_narrate.main(["--language", "zh", "--dry-run"])
+    assert (len(commands), commands[-1][0][-1]) == (7, "--dry-run")
+
+
 def test_a_dry_run_writes_no_record(commands):
     narration_narrate.main(["--language", "zh", "--dry-run"])
     assert not (repository.ROOT / "build/evidence").exists()
