@@ -429,8 +429,8 @@ def test_a_thoughts_last_cue_is_held_by_the_next_thoughts_first_line_as_the_timi
     assert (cue["start"], cue["end"]) == (0.0, pytest.approx(1.23))
 
 
-# Two random cases of the independent review's search (seed 20261201): unauthored English
-# segments whose first thought ends inside a caption sentence, as that search laid them out.
+# Three random cases of the independent reviews' searches (seed 20261201): unauthored English
+# segments whose first thought ends inside a caption sentence, as those searches laid them out.
 EDGES = json.loads((Path(__file__).parent / "thought-edge-segments.json").read_text())
 CROSSING = "Caption crosses a thought-group boundary: 01"
 
@@ -474,3 +474,41 @@ def test_a_thought_that_a_line_of_its_phrasing_spans_is_refused_on_every_path():
     take = [{"text": "it", "start": 0.1, "end": 0.2}, {"text": "stops.", "start": 0.3, "end": 0.6}]
     with pytest.raises(CaptionError, match=CROSSING):
         captions_timing.thought_cues(script, 3, take, hold=2.9, timing=TIMING, code="en")
+
+
+@pytest.mark.parametrize("mark", ["&", "—", "–", "/"])
+def test_a_token_without_a_sound_at_a_thoughts_edge_stays_in_the_cue_of_the_line_it_begins(mark):
+    # Case 20: the first thought ends in "&", which holds no spoken unit, and the grammar's line
+    # "& the team checks every value before it is stored in the archive." begins with it, in the
+    # units of the second thought, whose line it is. The gate's cues of each thought show the
+    # edition's text, the token included, as with a dash or a slash in its place.
+    case = EDGES["20"]
+    groups = [group.replace("&", mark) for group in case["utterance_groups"]]
+    segment = {**case, "text": "".join(groups), "utterance_groups": groups}
+    edition = [cue["text"] for cue in captions_timing.timed_caption_cues(closing(segment), "en")]
+    assert edition == [
+        "Once the owner of the source has read the record again ",
+        f"{mark} the team checks every value before it is stored in the archive.",
+    ]
+    gate = alone(segment, "closing")
+    assert [[cue["text"] for cue in cues] for cues in gate.values()] == [edition[:1], edition[1:]]
+
+
+def test_the_hold_before_a_thought_reads_its_first_line_from_where_that_line_begins():
+    # Case 20 with a sentence after it: the second thought's first line, as the timing takes it,
+    # is "& the team checks every value before it is stored in the archive. ", which begins at
+    # the "&" and ends a sentence. The first thought's last cue is held by the least quiet less
+    # the lead, as the phrasing's line of the segment reads it too (`leads_after`).
+    case, after = EDGES["20"], EDGES["20"]["words"][-1]["end"]
+    words = [(word["text"], word["start"], word["end"]) for word in case["words"]]
+    more = ["Then", "more", "words", "follow", "here."]
+    words += [(w, after + 0.6 + 0.3 * n, after + 0.85 + 0.3 * n) for n, w in enumerate(more)]
+    groups = [case["utterance_groups"][0], f"{case['utterance_groups'][1]} {' '.join(more)}"]
+    segment = unauthored(groups, words, words[-1][2] + 0.5)
+    assert captions_timing.leads_after(segment, 1, "en")
+    holds = captions_timing.thought_holds(
+        laid(segment), policy=POLICY, following="paragraph", timing=TIMING, code="en"
+    )
+    assert holds[0] == pytest.approx(0.13)
+    edition = [cue["text"] for cue in edition_of([segment])]
+    assert edition[1] == "& the team checks every value before it is stored in the archive. "

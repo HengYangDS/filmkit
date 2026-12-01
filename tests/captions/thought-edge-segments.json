@@ -83,5 +83,42 @@
     "voice_end": 8.436,
     "end": 9.136,
     "gap_kind": "paragraph"
+  },
+  "20": {
+    "id": "01",
+    "text": "Once the owner of the source has read the record again & the team checks every value before it is stored in the archive.",
+    "utterance_groups": [
+      "Once the owner of the source has read the record again & ",
+      "the team checks every value before it is stored in the archive."
+    ],
+    "words": [
+      { "text": "Once", "start": 0.0, "end": 0.242 },
+      { "text": "the", "start": 0.269, "end": 0.455 },
+      { "text": "owner", "start": 0.475, "end": 0.707 },
+      { "text": "of", "start": 0.733, "end": 0.942 },
+      { "text": "the", "start": 1.166, "end": 1.347 },
+      { "text": "source", "start": 1.367, "end": 1.756 },
+      { "text": "has", "start": 1.799, "end": 2.072 },
+      { "text": "read", "start": 2.225, "end": 2.509 },
+      { "text": "the", "start": 2.541, "end": 2.789 },
+      { "text": "record", "start": 3.275, "end": 3.542 },
+      { "text": "again", "start": 3.572, "end": 3.837 },
+      { "text": "the", "start": 4.103, "end": 4.338 },
+      { "text": "team", "start": 4.611, "end": 4.866 },
+      { "text": "checks", "start": 4.894, "end": 5.173 },
+      { "text": "every", "start": 5.203, "end": 5.493 },
+      { "text": "value", "start": 5.525, "end": 5.827 },
+      { "text": "before", "start": 5.861, "end": 6.115 },
+      { "text": "it", "start": 6.548, "end": 6.685 },
+      { "text": "is", "start": 6.7, "end": 6.865 },
+      { "text": "stored", "start": 6.884, "end": 7.134 },
+      { "text": "in", "start": 7.162, "end": 7.331 },
+      { "text": "the", "start": 7.35, "end": 7.602 },
+      { "text": "archive.", "start": 7.63, "end": 8.009 }
+    ],
+    "voice_start": 0.0,
+    "voice_end": 8.309,
+    "end": 9.009,
+    "gap_kind": "paragraph"
   }
 }
