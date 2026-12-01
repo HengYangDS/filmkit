@@ -47,7 +47,7 @@ import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.picture import encoding
 from filmkit.picture.errors import PictureError
-from filmkit.repository import sha, write
+from filmkit.repository import relative, sha, write
 
 # The canvas package that draws the pictures, its manifest below the film's npm packages, and
 # the version the engine draws with.
@@ -312,6 +312,23 @@ def take_report(command: list[str]) -> dict:
     return report
 
 
+def unfinished_end(exit_code: int | None, timed_out: bool, deadline: float) -> str | None:
+    """How a renderer that could not finish ended, in words: its deadline, a signal (a negative
+    status) or a status other than 0 or 1, which no refusal may stand on (design decision 19 of
+    build-a-film-by-its-verbs); None for a renderer that exited 0 or 1."""
+    if timed_out or exit_code is None:
+        return f"passed its deadline of {deadline:g} s"
+    if exit_code < 0:
+        try:
+            name = signal.Signals(-exit_code).name
+        except ValueError:
+            name = f"signal {-exit_code}"
+        return f"was ended by {name}"
+    if exit_code not in (child_processes.FINISHED, child_processes.REFUSED):
+        return f"exited with status {exit_code}"
+    return None
+
+
 def record_render(
     command: list[str], page: Path, output: Path, receipt: Path, deadline: float, picture: str
 ) -> dict:
@@ -321,8 +338,10 @@ def record_render(
     The receipt names the picture, the command, the canvas that drew it with the native library
     and the text renderer its processes report, the operating system, and what else the
     renderer reports: the spans, the frames it gave its encoders and the digest of the drawn
-    frames. A render that does not exit 0 within its deadline, that reports no drawn frames, or
-    whose staged page changed meanwhile, raises `PictureError` after its receipt is written.
+    frames. After its receipt is written, a renderer that could not finish (`unfinished_end`)
+    raises `child_processes.UnfinishedError`, in one line that names how it ended and its
+    receipt; a render that exits 1, that reports no drawn frames, or whose staged page changed
+    meanwhile, raises `PictureError`, a refusal.
     """
     source = sha(page)
     # A report left by a run that was cut short is not this run's.
@@ -349,7 +368,11 @@ def record_render(
     }
     write(receipt, record)
     print(json.dumps({key: record[key] for key in ("exit", "timed_out", "elapsed_seconds")}))
-    if exit_code != 0 or timed_out or source != sha(page):
+    ended = unfinished_end(exit_code, timed_out, deadline)
+    if ended is not None:
+        msg = f"The renderer did not finish: it {ended}; its receipt is {relative(receipt)}"
+        raise child_processes.UnfinishedError(msg)
+    if exit_code != 0 or source != sha(page):
         msg = "Native picture render did not complete from the current stage"
         raise PictureError(msg)
     if not isinstance(record["drawn_sha256"], str):

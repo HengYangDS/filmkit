@@ -15,7 +15,9 @@ stops at the first comparison that passes, and refuses when the last attempt sti
 or a later comparison holds a finding it cannot repair, naming the attempts it made. A render or
 comparison that fails inside an attempt is recorded there with the receipts so far, and the
 refusal names the attempt's folder and the commands that bring the edition back: `render-picture`
-for each picture not rendered again, then `compare-pictures`.
+for each picture not rendered again, then `compare-pictures`. A render that could not finish, or
+another cause that `child_processes.unfinished` names, ends the command with status 2 in one line,
+as `filmkit build` ends.
 A faulty render is evidence of a fault rather than a reproducible artifact, so the kept pictures
 stay with the edition's evidence. Each
 render and comparison runs as the node whose work it does again (`filmkit.graph.runs.node`), so
@@ -31,6 +33,7 @@ import json
 import re
 import shutil
 import signal
+import sys
 from pathlib import Path
 
 import filmkit.child_processes as child_processes
@@ -254,6 +257,12 @@ def main(argv: list[str] | None = None) -> None:
         except (*REFUSALS, UnassembledError) as error:
             msg = f"repair-pictures: {error}"
             raise SystemExit(msg) from None
+        except Exception as error:
+            cause = child_processes.unfinished(error)
+            if cause is None:
+                raise
+            print(f"repair-pictures: {cause}", file=sys.stderr)
+            raise SystemExit(child_processes.UNFINISHED) from None
 
 
 if __name__ == "__main__":

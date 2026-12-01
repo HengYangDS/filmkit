@@ -460,8 +460,9 @@ def render_picture(edition: Edition, deadline: int, *, captions: bool = True) ->
     With `captions` False it renders the uncaptioned picture, from its own stage to its own file
     and receipt, with the same settings. The edition's picture must have passed check-picture as
     it stands. At the deadline the renderer's process group is sent SIGTERM and, after
-    `renderer.STOP_GRACE_SECONDS`, SIGKILL. A render that does not exit 0 within its deadline, or
-    whose stage changed meanwhile, raises `PictureError` after its receipt is written.
+    `renderer.STOP_GRACE_SECONDS`, SIGKILL. After its receipt is written, a renderer that could not
+    finish raises `child_processes.UnfinishedError`, and one that exits 1, or whose stage changed
+    meanwhile, raises `PictureError` (`renderer.record_render`).
     """
     renderer.require_renderer()
     require_passing_gates(edition)
