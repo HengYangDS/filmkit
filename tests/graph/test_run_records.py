@@ -302,6 +302,66 @@ def test_another_browser_build_makes_the_nodes_that_drive_it_stale_naming_both(
     ]
 
 
+def test_check_picture_run_under_another_browser_build_makes_both_renders_stale(
+    root, builds, monkeypatch
+):
+    # `gates.check_picture` names each report where it stands, in its run's key folder, and both
+    # renders read its record (`chain.py`), so another browser build, which gives the gate a new
+    # key, gives its record other bytes once it runs again: the renders, which pin no browser, wait
+    # behind the gate, then are stale by its record, a film with no draws included. Stand-ins of
+    # the three, reading and writing as the table declares them.
+    pinned, other = builds
+    gates = {"picture_gates": "{code}/gates.json"}
+    gate = browsing("check-picture", gates | {"report": "{code}/report.json"})
+    renders = [
+        stand_ins.stand_in(name, gates, {"picture": "{code}/" + name})
+        for name in ("render-picture", "render-picture-uncaptioned")
+    ]
+    held = {node.name: node for node in (gate, *renders)}
+    monkeypatch.setattr(runs, "table", lambda: held)
+    zh = Edition("zh")
+
+    def check():
+        with runs.run("zh", gate.name):
+            written = gate.outputs(zh)
+            written["report"].parent.mkdir(parents=True, exist_ok=True)
+            written["report"].write_text("no findings")
+            written["picture_gates"].write_text(str(written["report"].relative_to(root)))
+
+    def render():
+        for node in renders:
+            with runs.run("zh", node.name):
+                drawn = node.outputs(zh)["picture"]
+                drawn.parent.mkdir(parents=True, exist_ok=True)
+                drawn.write_text("drawn")
+
+    def states():
+        found = plan.plan(nodes.load(held.values(), ("zh",))).entries
+        return {e.key: (e.state, [r.text for r in e.reasons]) for e in found}
+
+    monkeypatch.setenv("FILM_CHROMIUM_PATH", str(pinned))
+    check()
+    render()
+    assert {state for state, _ in states().values()} == {"fresh"}
+    monkeypatch.setenv("FILM_CHROMIUM_PATH", str(other))
+    before = states()
+    assert before["check-picture:zh"] == (
+        "stale",
+        [f"another Chrome: recorded {PINNED}, running {records.digest(other)}"],
+    )
+    check()
+    after = states()
+    assert after["check-picture:zh"] == ("fresh", [])
+    for node in renders:
+        key = f"{node.name}:zh"
+        assert before[key] == ("behind", [])
+        state, reasons = after[key]
+        assert (state, [reason.partition(":")[0] for reason in reasons]) == (
+            "stale",
+            ["input picture_gates changed"],
+        )
+
+
 def test_another_ffmpeg_makes_a_node_that_encodes_stale_naming_both_versions(
     root, builds, monkeypatch
 ):
