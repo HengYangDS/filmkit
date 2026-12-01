@@ -188,9 +188,14 @@ def load_request(argv: list[str] | None = None) -> Request:
 
     reference = places(options.language, FILM.slug).reference
     _check_cast(cast, reference)
-    segments = _chosen(script["segments"], options.ids)
-    language = validate_language_reference({**script, "segments": segments}, cast, options.language)
+    chosen = _chosen(script["segments"], options.ids)
     contract, contract_sha256 = pronunciation(options.language)
+    # Each segment's spoken text is derived from its text through the edition's pronunciation, so
+    # that the language check reads it beside the text.
+    segments = [
+        {**segment, "spoken_text": pronunciation_text(segment, contract)} for segment in chosen
+    ]
+    language = validate_language_reference({**script, "segments": segments}, cast, options.language)
     return Request(
         cast=cast,
         reference=reference,
@@ -198,10 +203,7 @@ def load_request(argv: list[str] | None = None) -> Request:
         contract=contract,
         contract_path=places(options.language, FILM.slug).pronunciation,
         contract_sha256=contract_sha256,
-        segments=[
-            {**segment, "spoken_text": pronunciation_text(segment, contract)}
-            for segment in segments
-        ],
+        segments=segments,
         folder=folder,
         receipt=receipt,
         merge=bool(options.ids),

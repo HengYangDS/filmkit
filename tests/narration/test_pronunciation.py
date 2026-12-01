@@ -175,13 +175,14 @@ def test_a_target_and_a_rule_that_cite_unlisted_sources_are_named_in_one_refusal
 
 @pytest.mark.parametrize("code", CODES)
 def test_the_reviewed_contract_derives_every_spoken_text_of_the_script(code):
+    # Each segment's spoken text is derived from its text, and its thoughts' join to it.
     edition = Edition(code)
     script = repository.read(edition.script)
     contract, _ = narration_pronunciation.pronunciation(code)
     for segment in script["segments"]:
-        assert (
-            narration_pronunciation.pronunciation_text(segment, contract) == segment["spoken_text"]
-        )
+        plans = narration_pronunciation.native_utterance_plan(segment, contract)
+        spoken = narration_pronunciation.pronunciation_text(segment, contract)
+        assert "".join(plan["spoken_text"] for plan in plans) == spoken
 
 
 @pytest.mark.parametrize(
@@ -220,10 +221,11 @@ def test_a_normalization_rule_maps_whole_words(rule, text, spoken):
     assert narration_pronunciation.pronunciation_text({"text": text}, contract) == spoken
 
 
-def test_stale_spoken_copy_is_refused():
+def test_a_spoken_text_is_derived_from_the_text_alone_and_compared_with_no_copy():
+    # A former copy of the spoken text that a section still holds is read by no one.
     section = {"text": "保存在OpenSpec中。", "spoken_text": "保存在OpenSpec中。"}
-    with pytest.raises(ValueError, match="Speech text differs from the declared pronunciation"):
-        narration_pronunciation.pronunciation_text(section, {"normalization": [OPEN_SPEC]})
+    derived = narration_pronunciation.pronunciation_text(section, {"normalization": [OPEN_SPEC]})
+    assert derived == "保存在Open Spec中。"
 
 
 def test_each_edition_reads_its_own_pronunciation(tmp_path, monkeypatch):
@@ -428,7 +430,6 @@ def test_authored_utterance_groups_refuse_source_or_pronunciation_drift():
     section = {
         "id": "01",
         "text": "OpenSpec 保存意图。然后核验事实。",
-        "spoken_text": "Open Spec 保存意图。然后核验事实。",
         "utterance_groups": ["OpenSpec 保存意图。", "然后核验事实。"],
     }
     contract = {"normalization": [OPEN_SPEC]}
@@ -450,22 +451,20 @@ def test_authored_utterance_groups_refuse_source_or_pronunciation_drift():
 
 
 def test_a_spoken_text_its_thoughts_are_not_given_is_named_with_the_one_they_are_given():
+    # A rule whose display form runs across a thought's end respells the segment's text and
+    # neither of its thoughts.
     section = {
         "id": "01",
-        "text": "OpenSpec 保存意图。然后核验事实。",
-        "spoken_text": "Open Spec 保存意图。然后核验事实。",
-        "utterance_groups": ["OpenSpec 保存意图。", "然后核验事实。"],
+        "text": "保存意图。然后核验事实。",
+        "utterance_groups": ["保存意图。", "然后核验事实。"],
     }
+    across = {"display": "。然", "spoken": "。燃", "kind": "homophone"}
     with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
-        narration_pronunciation.native_utterance_plan(section, {"normalization": []})
+        narration_pronunciation.native_utterance_plan(section, {"normalization": [across]})
     assert str(refusal.value) == (
-        "segment 01: its spoken_text is not “OpenSpec 保存意图。然后核验事实。”, which its "
+        "segment 01: its spoken text is not “保存意图。然后核验事实。”, which its "
         "edition's normalization gives its thoughts"
     )
-    section.pop("spoken_text")
-    with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
-        narration_pronunciation.native_utterance_plan(section, {"normalization": [OPEN_SPEC]})
-    assert str(refusal.value) == "segment 01: it states no spoken_text"
 
 
 @pytest.mark.parametrize(
@@ -482,7 +481,7 @@ def test_a_spoken_text_its_thoughts_are_not_given_is_named_with_the_one_they_are
         ),
     ],
 )
-def test_a_segment_whose_thoughts_do_not_read_is_named_with_its_missing_spoken_text(section, rules):
+def test_a_segment_whose_thoughts_do_not_read_is_named_by_its_thoughts_alone(section, rules):
     with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
         narration_pronunciation.native_utterance_plan(section, {"normalization": [OPEN_SPEC]})
-    assert str(refusal.value) == f"segment 01: {rules}; it states no spoken_text"
+    assert str(refusal.value) == f"segment 01: {rules}"

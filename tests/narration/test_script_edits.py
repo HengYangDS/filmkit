@@ -1,4 +1,4 @@
-"""Exact script edits that keep the narration mirrors, spoken texts and retakes bound."""
+"""Exact script edits that keep the narration mirrors and retakes bound."""
 
 import copy
 import hashlib
@@ -73,10 +73,7 @@ def test_edit_script_replaces_and_splits_thoughts_and_rebinds_retakes(
         ["首句。", "第二句。"],
         ["甲句。", "乙句。", "丙句。"],
     ]
-    assert [(s["text"], s["spoken_text"]) for s in segments] == [
-        ("首句。第二句。", "首句。第二句。"),
-        ("甲句。乙句。丙句。", "甲句。乙句。丙句。"),
-    ]
+    assert [s["text"] for s in segments] == ["首句。第二句。", "甲句。乙句。丙句。"]
     # The edit writes the script and the cast alone: the edition's folder holds its pronunciation,
     # which the fixture wrote, and no copy of its narration.
     assert sorted(path.name for path in paths["script"].parent.iterdir()) == [
@@ -151,7 +148,6 @@ def test_an_edit_returns_new_documents_and_leaves_its_inputs_unchanged():
         cast,
         [["02.2", "丙", "丁"]],
         [["02.1", "甲句。"]],
-        contract={"normalization": []},
         code="zh",
     )
     assert (script, cast) == inputs
@@ -374,9 +370,9 @@ def test_a_rewording_outside_an_anchor_keeps_it_and_names_none(tmp_path, write_e
     report = apply(tmp_path, capsys, {"replace": {"zh": [["03.2", "最先是", "首先是"]]}})
     segment = segment_of(paths, "03")
     assert segment["anchored_groups"] == ["依据{order}有先后{/order}。", "首先是{law}法律{/law}。"]
-    # The plain thoughts, the text and the spoken text are filled from them.
+    # The plain thoughts and the text are filled from them.
     assert segment["utterance_groups"] == ["依据有先后。", "首先是法律。"]
-    assert segment["text"] == segment["spoken_text"] == "依据有先后。首先是法律。"
+    assert segment["text"] == "依据有先后。首先是法律。"
     moves = {key: value for key, value in report["zh"][0].items() if key.startswith("anchors_")}
     assert moves and not any(moves.values())
 

@@ -25,12 +25,11 @@ the refusal names `filmkit edit --edits`, with which its author removes it first
 its new words after.
 Marks that an edit places stand immediately before their first unit and after their last.
 
-Each segment whose thoughts changed has its text rebuilt from its plain thoughts and its spoken
-text derived through the edition's pronunciation, and each bound retake follows its
-exact text to its new index; a retake whose text no longer occurs exactly once is released. An
-edit of marks alone is written and keeps the text, the speech and every retake. After the edits,
-each retake of a segment the edited script holds that no longer binds its thought's speech there
-through the edition's pronunciation is released too, by the one rule that names it
+Each segment whose thoughts changed has its text rebuilt from its plain thoughts, and each bound
+retake follows its exact text to its new index; a retake whose text no longer occurs exactly once is
+released. An edit of marks alone is written and keeps the text, the speech and every retake. After
+the edits, each retake of a segment the edited script holds that no longer binds its thought's
+speech there through the edition's pronunciation is released too, by the one rule that names it
 (`filmkit.narration.retakes.stale_retakes`), a retake whose own spoken text an edit of the
 pronunciation changed among them; it is named among its segment's released retakes by its index
 before the edits, and a segment whose thoughts no edit changed gets an entry for it.
@@ -92,7 +91,7 @@ from filmkit.captions import CaptionError
 from filmkit.film import FILM
 from filmkit.narration import anchors, references
 from filmkit.narration.anchors import Mark, Thought
-from filmkit.narration.pronunciation import pronunciation, pronunciation_text
+from filmkit.narration.pronunciation import pronunciation
 from filmkit.narration.retakes import rebind, stale_retakes
 from filmkit.narration.run_on import script_thoughts
 from filmkit.narration.spoken_units import units
@@ -121,7 +120,6 @@ def edit(
     replace: list = (),
     split: list = (),
     *,
-    contract: dict,
     code: str,
     rewrite: list = (),
     anchor: list = (),
@@ -134,7 +132,6 @@ def edit(
         cast: The edition's cast, whose thought retakes follow their text.
         replace: The [thought, old, new] replacements.
         split: The [thought, seam] splits.
-        contract: The edition's pronunciation, which derives each spoken text.
         code: The edition's code, which names it in a refusal.
         rewrite: The [segment, thoughts] rewrites.
         anchor: The [thought, [first, after], id, words] marks.
@@ -169,7 +166,7 @@ def edit(
         sid, found = segment["id"], thoughts[segment["id"]]
         if found == before[sid]:
             continue
-        changed.append(_write_segment(segment, found, before[sid], cast, contract))
+        changed.append(_write_segment(segment, found, before[sid], cast))
         if sid in marked or "anchored_groups" in segment:
             changed[-1].update({f"anchors_{kind}": items for kind, items in notes[sid].items()})
     anchors.require(script, code)
@@ -183,13 +180,11 @@ def _thoughts(segment: dict) -> list[Thought]:
     return [Thought(text, ()) for text in segment.get("utterance_groups", [])]
 
 
-def _write_segment(
-    segment: dict, found: list[Thought], before: list[Thought], cast: dict, contract: dict
-) -> dict:
+def _write_segment(segment: dict, found: list[Thought], before: list[Thought], cast: dict) -> dict:
     """Fill a changed segment from its thoughts, in place, and report its thoughts and retakes.
 
     A segment left without a mark is plain again; one whose plain thoughts are unchanged keeps
-    its text, its spoken text and its retakes, and names none moved or released, so that each
+    its text and its retakes, and names none moved or released, so that each
     retake the one rule releases after the edits is named once (`_release_retakes`).
     """
     sid, groups = segment["id"], [thought.text for thought in found]
@@ -204,7 +199,6 @@ def _write_segment(
         moved, released = rebind(bound, groups)
         segment["utterance_groups"] = groups
         segment["text"] = "".join(groups)
-        segment["spoken_text"] = pronunciation_text({"text": segment["text"]}, contract)
         if bound:
             cast["retakes"][sid]["groups"] = moved
     return _change_report(sid, plain, groups, moved, released)
@@ -530,7 +524,7 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     contract, _ = pronunciation(code)
     cast = repository.read(edition.cast)
     thoughts = {kind: asked[kind] for kind in THOUGHT_KINDS}
-    edited, recast, changed = edit(script, cast, contract=contract, code=code, **thoughts)
+    edited, recast, changed = edit(script, cast, code=code, **thoughts)
     changed = _release_retakes(edited, cast, recast, contract, changed)
     entries = {entry["segment"]: entry for entry in changed}
     _carry_lines(code, script, edited, asked["captions"], entries)

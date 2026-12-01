@@ -40,7 +40,7 @@ HAN = f"[{languages.pattern('han')}]"
 # decision 1 of bind-the-part-each-node-reads), which the nodes `narrate` and `select` bind of
 # it (`filmkit.graph.bindings.sources`), and the fields of a segment it holds.
 SPOKEN = "spoken"
-SPOKEN_SEGMENT = ("id", "text", "spoken_text", "utterance_groups")
+SPOKEN_SEGMENT = ("id", "text", "utterance_groups")
 
 
 class PronunciationError(ValueError):
@@ -293,7 +293,7 @@ def _arpabets(value: object):
 def spoken(script: dict) -> dict:
     """What the narration, its convergence and the selection read of a script: its pause policy,
     `voice_performance`, and its segments in their order, each by the fields `SPOKEN_SEGMENT`
-    names, its id, text, spoken text and thoughts; a field the script does not hold is left out.
+    names, its id, text and thoughts; a field the script does not hold is left out.
     Their nodes are stale by a change of these and fresh after any other, its anchors and
     chapters among them. The narration's judgment also reads the whole script for its line
     `rate` (`filmkit.narration.caption_rate.plan`): its `caption_timing`, and each segment's
@@ -317,13 +317,11 @@ def read_spoken(path: str | Path) -> dict:
 
 
 def pronunciation_text(section: dict, contract: dict) -> str:
-    """Derive speech copy from an edition's pronunciation."""
+    """The spoken text that an edition's pronunciation, `contract`, derives from a section's text:
+    each of its normalization rules applied in turn."""
     derived = section["text"]
     for rule in contract["normalization"]:
         derived = _normalized(derived, rule)
-    if section.get("spoken_text", derived) != derived:
-        msg = "Speech text differs from the declared pronunciation mapping"
-        raise ValueError(msg)
     return derived
 
 
@@ -377,28 +375,20 @@ def native_utterance_plan(section: dict, contract: dict) -> list[dict]:
     """The section's authored thoughts and their spoken text, before any model or write.
 
     Raises:
-        ThoughtsError: the section's thoughts do not read (`authored_groups`), named in one line
-            with its missing spoken text where it states none; or it states no spoken text or one
-            other than its edition's normalization gives its thoughts, named with the one they are
-            given.
+        ThoughtsError: the section's thoughts do not read (`authored_groups`), named in one line;
+            or their spoken texts do not join to the one its edition's normalization derives from
+            its text, which only a rule whose display form runs across a thought's end gives,
+            named with the one they are given.
     """
-    spoken = section.get("spoken_text")
-    try:
-        thoughts = authored_groups(section)
-    except ThoughtsError as error:
-        if isinstance(spoken, str):
-            raise
-        raise ThoughtsError(f"{error}; it states no spoken_text") from error
+    thoughts = authored_groups(section)
     plans = [
         {"text": text, "spoken_text": pronunciation_text({"text": text}, contract)}
         for text in thoughts
     ]
     derived = "".join(item["spoken_text"] for item in plans)
-    if not isinstance(spoken, str):
-        raise ThoughtsError(f"segment {section.get('id')}: it states no spoken_text")
-    if derived != spoken:
+    if derived != pronunciation_text(section, contract):
         msg = (
-            f"segment {section.get('id')}: its spoken_text is not “{derived}”, which its "
+            f"segment {section.get('id')}: its spoken text is not “{derived}”, which its "
             "edition's normalization gives its thoughts"
         )
         raise ThoughtsError(msg)
