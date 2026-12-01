@@ -1,0 +1,112 @@
+## Context
+
+The engine at the lane's head `10d962f1`, on which `derive-each-segments-spoken-text` (row 6v) has landed, read on 1 December 2026 [S7]. Paths are below `src/filmkit/` unless they name another root, and each `path:line` stands at that commit. At `5a259f37`, the lane's head when this draft was last revised, no line it cites had moved and `measure/prototype.diff` applied whole: below `src/`, `tests/` and `docs/`, the commits after `10d962f1` changed only `narration/pronunciation.py`, seven test files below `tests/narration/`, none of which it cites, and `docs/verbs.md` at `:19`.
+
+- **What a retake binds.** A thought's retake is keyed by its thought's index, from 1, under its segment's `groups`, and binds its seed to the thought's text and, where it records them, to the spoken text it was auditioned on and to a run-on (`narration/retakes.py:1-16`, `:35-42`); synthesis applies it only to a thought with that text and speech (`:45-83`). The capability's purpose is that a seed is never narrated against speech it was not chosen for (`openspec/specs/narration-retakes/spec.md:5`).
+- **What an edit does with a changed segment's retakes.** Where an edit changes a segment's plain thoughts, `_write_segment` asks `rebind` of the segment's retakes and its new thoughts and writes what it keeps as the segment's retakes (`narration/script_edits.py:198-205`); `_write_segment` holds the thoughts before the edit beside them (`:192-193`). `rebind` moves each retake to the one new thought whose text has the retake's SHA-256, and releases it where none or several have (`narration/retakes.py:198-215`). The module's docstring says so: each bound retake follows its exact text, and one whose text no longer occurs exactly once is released (`narration/script_edits.py:28-31`). No main requirement states that rule; narration-anchors says that retakes follow the plain thoughts (`openspec/specs/narration-anchors/spec.md:109`), so an edit of marks alone asks nothing of `rebind` (`narration/script_edits.py:194-199`).
+- **The fault** [S2]. `rebind` writes each match into its result at the matched index without asking whether another retake took it (`narration/retakes.py:211-212`). With segment 05 saying `甲句。` in both its thoughts, retaken by seeds 7 and 5, an edit of 05.1 reports `retakes_moved` `{"2": 5}` and `retakes_released` `[]`, and the cast keeps seed 5 alone; an edit of 05.2 reports `{"1": 5}`, so seed 5, auditioned on 05.2, stands on 05.1. Either way seed 7 is gone and named nowhere. `filmkit edit --edits` gave the same on a copy of the sample at `6951c16d`, as a dry run and applied. The reproduction's test fails there, two cases of two; this draft ran it again in a clone of `10d962f1`, with the same result [S3].
+- **Its neighbours** [S2]. In a segment whose thoughts say T, T and U, both T retaken: an edit of U releases both retakes and names both, since T is no longer said exactly once, though neither thought changed; an edit of both T thoughts the same way releases and names both; an edit of marks alone keeps both and names none.
+- **How a release is named.** After the edits, `_release_retakes` releases every retake that the one rule `stale_retakes` names, by segment and index (`narration/retakes.py:109-134`), and names one that had moved by its index before the edit, which it finds as the first retake of the former cast equal to it in every field (`narration/script_edits.py:556-576`, the search at `:573-574`). The convergence releases by the same rule and names each by segment and index alone (`narration/converge.py:438-448`).
+- **Where edits come from.** `filmkit edit --edits` gives replacements, which keep a thought's index; splits, after which later thoughts move on by one; and rewrites of a whole segment (`narration/script_edits.py:4-12`, `:157-165`). A sheets run gives each segment with a changed thought one rewrite of all its thoughts, each at its own index (`narration/sheets.py:22-28`, `:279-289`). `rebind` sees thoughts, not edits.
+- **The films' segments** [S5], read on 1 December 2026: in the sample at `10d962f1`, the ETHOS film at `65a7519` and its December lane at `954cbee`, `ddwg-film` at `697f793`, the essentials film at `52483aa` and the fused film's two preview copies, 14 editions with 524 thought retakes, no segment says one text in two of its thoughts, none holds two retakes of one text, and every retake binds its own thought's text.
+- **Room** [S6]. By ETHOS `0.2.0-beta.12`'s counter at `10d962f1`, in effective lines: `narration/retakes.py` 133, `narration/script_edits.py` 421, `tests/narration/test_script_edits.py` 467, `tests/narration/test_retakes.py` 318. ETHOS's pre-commit hook refuses a staged file of more than 500.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- After any edit, each retake of a segment the edit changed stands on its own thought, as the rule reads which thoughts the edit left, moves with its exact text to the one thought the edit wrote that says it, or is released, and the edit's report names it once, by its own index.
+- No two retakes stand on one thought after an edit, and no retake moves onto a thought the rule reads as left by the edit.
+
+**Non-Goals:**
+
+- **A thought's identity that the edit's words do not give.** Where a rewrite written by hand removes, adds or swaps thoughts beside one of the same text, which of two equal thoughts it kept is not in its words; the rule reads it from the thoughts' indices and the segment's ends (decisions 1 and 5, Risks).
+- **A new take at the edit.** The edit loads no model; the narration makes a released thought's take anew (`release-a-retake-whose-run-on-changed`, decision 1).
+- **The convergence's release**, which names each retake by segment and index already (Context).
+- **The report's form.** Its keys and what each holds stay as `docs/verbs.md:45` describes them.
+
+## Decisions
+
+### 1. A thought keeps its identity where the edit left its text
+
+- **Rests on:** `rebind` sees the segment's thoughts and not the edits that made them, and `_write_segment` holds the thoughts before the edit beside those after it; replacements and every sheets run keep each thought at its index, and only a split or a rewrite changes their number (Context).
+- **Options:** (a) the text alone, today's rule; (b) the text alone with every retake that would meet released, the smallest change of (a); (c) the same index; (d) the edit's own operations, carried through `edit`; (e) a longest common subsequence of the thoughts; (f) the segment's common start and end alone; (g) the same index where the segment keeps its number of thoughts, and the common start and end where the number changes.
+- **Chosen:** (g). A thought the edit left keeps its retake while it says the retake's text. (a) is the fault. (b) loses no retake and gives (a)'s outcome wherever every text is said once, but it releases or moves the retake of a thought the edit did not touch: in both of the reproduction's cases it releases the retake of the thought the edit left as well [S4, `repro-rules.out`]; on the grid it releases 20,788 retakes whose thought stands and moves 2,180 onto a twin the edit left, where (g) does neither; on the random kinds at seed 20261201 it releases 11,402 whose thought stands and moves 1,325 onto a twin, where (g) releases 1,111 and moves 277, and keeps 95 on another retake's own thought, which (b) never does [S4, `probe-smallest-20261201.out`, `probe-20261201.out`]. (c) is wrong once a split moves later thoughts on: with Z, A, A and a split of Z, the third thought after the edit is the second before it. (d) is exact for replacements and splits, but a rewrite, which every sheets run gives, carries no operations, so it would leave the sheets on another rule. (e) pairs the edited 05.1 with the 05.2 left, in the reproduction's own case [S4, `lcs_twin.out`]. (f) is exact for one replacement or one split, but releases the retakes of thoughts that an edit left between two thoughts it changed: 307 in the probe's 3,035 rewrites in place, as a sheets run gives them, and 770 in its 4,104 cases of two or three replacements [S4, `probe-ends-20261201.out`], none under (g).
+- **Measured** [S4]: on a grid of every segment of one to four thoughts over three shapes, every set of retakes and every single replacement or split, 18,280 cases, (g) keeps each retake on its own thought or releases one whose thought the edit wrote, every time; the engine's rule loses 2,180 and releases 18,608 that still bind. On 20,000 random segments at each of the seeds 20261201 and 20261202, (g) loses none; on replacements of any number, single splits and in-place rewrites it never releases a retake whose thought stands, nor moves one onto a thought that is not its own other than by its exact text onto a thought the edit wrote. Its residual is decision 2's.
+- **Scope:** `rebind` and a helper of its own, `_left`, in `narration/retakes.py`; `_write_segment` passes the thoughts before the edit.
+- **Decided by:** the engine's maintainer, on drafting (1 December 2026), and kept on the second reading's weighing of (b) the same day.
+
+### 2. Where retakes would meet, all are released; a follower goes only to a written thought
+
+- **Rests on:** decision 1 gives no identity to a thought the edit wrote; the queue's row asks that two retakes of one text stay two [S1].
+- **Chosen:** a retake whose own thought the edit changed moves to the one thought the edit wrote that says its exact text, as today's rule moves it, where no other retake moves there too; otherwise it is released. Where two or more would meet, no rule left can say whose thought it is, so all are released and named; none is lost. A thought the edit left keeps the take it had, its own retake or its segment's seed, since moving a retake onto it would change the sound of a thought the edit did not touch, as the reproduction's second case does.
+- **Considered:** keeping the retake keyed at the thought's index, which keeps the wrong one once a split moves later thoughts on; keeping the earliest, which has no ground.
+- **Residual, probed** [S4]: the rule's reading of which thoughts the edit left can differ from the author's where a split joins other changes in one segment, or a rewrite removes, adds or swaps thoughts, with one text said twice among them. At seed 20261201 (20261202): of the retakes of 2,500 (2,547) segments edited by splits beside other changes, 553 (567) are released though their thoughts stand and 56 (53) move by their exact text onto a twin the edit left; of 4,384 (4,393) such rewrites, 558 (668) are released though their thoughts stand, 221 (231) move onto a twin, and 95 (130) stay on a thought that is another retake's own. Each such retake that stays binds the text it stands on, and each is named in the report. The probe says one text twice before or after the edit in 14,217 of its 20,000 segments at seed 20261201, and no film's segment says one text twice (Context).
+- **Scope:** `rebind`.
+- **Decided by:** the engine's maintainer, on drafting (1 December 2026).
+
+### 3. A released retake is named by the edit's own move
+
+- **Rests on:** `_release_retakes` finds the index before the edit of a moved retake by comparing values (Context).
+- **Shown:** at `10d962f1`, with two retakes alike in every field and auditioned on a spoken text their thoughts no longer have, an edit of 05.1 names `["1"]`: the overwrite keeps the second, which the search names by the first's index [S3, `tests-head.out`]. With decision 1's rule alone, a retake that the edit left on its thought and the release then releases is named by the first's index too: `["1", "1"]` in both cases of alike retakes, the first named twice and the second never [S3, `tests-rule-alone.out`].
+- **Chosen:** `rebind` returns the index before the edit of each retake it keeps, by its index after; `_write_segment` and `edit` pass these moves on, by segment, and `_release_retakes` takes them in place of the former cast and names a moved retake by them. The two code changes are one step, since the rule alone names a retake twice.
+- **Considered:** asking the rule again in the release, which needs the former script and a second reading; a field of the report, which changes the form that `docs/verbs.md:45` describes.
+- **Scope:** `narration/script_edits.py`: `edit`, `_write_segment`, `_edition`, `_release_retakes`; at `10d962f1` `edit` is called by `_edition` and one test, and `rebind` by `_write_segment` and one test (`tests/narration/test_retakes.py:403`).
+- **Decided by:** the engine's maintainer, on drafting (1 December 2026).
+
+### 4. The neighbours
+
+- **Rests on:** the neighbours the reproduction tried (Context, [S2]).
+- **Changes:** an edit of U in T, T, U keeps both T retakes on their thoughts, where today it releases both (Context), and the edit's own test shows it, failing at `10d962f1` by releasing both [S3, `tests-head.out`]; a split before two retaken thoughts of one text keeps both, where today it releases both; an edit of one of two retaken thoughts of one text releases that thought's retake and keeps the other's, the fault's fix.
+- **Stays:** an edit of both T thoughts the same way releases and names both, as their thoughts no longer say their text and the thoughts the edit wrote say another; an edit of marks alone keeps both and names none, since `rebind` is not asked. Wherever each thought of a segment says a text of its own before the edit and after it, the two rules give each retake the same outcome: in 5,783 and 5,615 random cases and 208 of the grid, none differs [S4].
+- **Scope:** `rebind`.
+- **Decided by:** the engine's maintainer, on drafting (1 December 2026).
+
+### 5. What each film's adoption costs, and what its next edit can change
+
+- **Rests on:** the films' segments (Context); decision 2's residual.
+- **Chosen:** the rule writes nothing and changes no take until a film edits a segment, so no output byte, record or verdict of any film changes on adoption. Not breaking: no declaration, source or report changes form.
+- **A film's next edit:** where an edit makes a text said twice in a segment, the new rule can give a retake another outcome than today's. Over the probe's segments that say every text once before the edit, 9,023 and 8,841 with the grid at seeds 20261201 and 20261202, the rules place 1,146 and 1,152 retakes apart [S4]: 1,101 and 1,112 stay on their own thought where today's rule releases them; 45 and 40, all in rewrites that remove, add or swap thoughts, stay on a thought that says their text but is not their own, where today's releases them, the residual that Risks names. Over these segments, the new rule releases no retake that today's keeps. No film's segment says one text in two thoughts today, so an edit that keeps it so gives every retake today's outcome.
+- **Scope:** the films' adoption and their next edits; the engine changes no film's source.
+- **Decided by:** the engine's maintainer, on drafting (1 December 2026), restated on the second reading the same day.
+
+### 6. Place in 0.42.0, the files it shares, and the landing check
+
+- **Rests on:** the lane's Changes, their designs and tasks at `10d962f1` [S7].
+- **Shared files:** `derive-each-segments-spoken-text` (row 6v) landed before this Change, in the commits after `afdb60f6` up to `10d962f1`, and this Change's lines rest on its lines: `measure/prototype.diff` applies at `10d962f1` whole. In `narration/script_edits.py` 6v rewrote the module docstring's sentence on the rule (`:28-31`), removed `contract` from `edit` and `_write_segment` and from their calls (`:119-129`, `:171`, `:185`, `:529`), and removed the spoken text that `_write_segment` wrote; it changed `tests/narration/test_script_edits.py`, 467 effective lines after it; `docs/verbs.md`, the paragraph on the edit's report (`:45`) and one on `filmkit edit --successors` after it; and `CHANGELOG.md`; its delta of `script-edits` modifies the requirement on caption lines, beside the two this Change adds. With `key-outputs-by-their-inputs` (row 8): `docs/verbs.md`, the review verb's row, and `CHANGELOG.md`. With `run-the-browser-tools-as-the-engine-tools-run` (row 8b), `give-the-behaviour-gate-its-hosted-time` (row 15b) and `move-coverage-and-node-to-latest-stable` (row 15c): `CHANGELOG.md` alone. No other Change of the lane changes `narration/retakes.py` or `tests/narration/test_retakes.py`.
+- **Chosen:** built on `10d962f1` or the later head the films' coordinator names, carrying every landed Change's lines of each shared file; task 1.1 names each line that a Change landed after `10d962f1` changed, and a Change built later that changes a file this Change changes carries this Change's lines. The landing check is the lane's one check after the last Change of 0.42.0 lands, held for every Change of the lane in a host ticket of its own. Its gates run the engine's whole suites, so a run on each Change's head would repeat the same work on heads that the next Change replaces, and the host's admission rules let no two tickets run the same work on one head.
+- **Scope:** this Change's place in the lane.
+- **Decided by:** the engine's maintainer, on drafting (1 December 2026).
+
+### 7. The tests, within the ceiling
+
+- **Rests on:** Room (Context); the queue's brief asks that the reproduction's two cases go into `tests/narration/test_script_edits.py`.
+- **Chosen:** `tests/narration/test_script_edits.py` takes one test of five cases through the edit: the reproduction's two; an edit of a third thought, which today's rule answers by releasing both retakes; and two of retakes alike in every field, one of their thoughts edited and a third thought edited. The file grows by 25 effective lines to 492 [S6]. The rule's own cases, another thought edited, a split before them, a rewrite around one of them and two retakes that would meet, are cases of `rebind` in `tests/narration/test_retakes.py`, 337 effective lines, beside its existing test, which takes the thoughts before the edit, now keeps the retake of the thought that ends the segment before and after the edit, and holds a rewrite that swaps two thoughts. The test hunks stand as Ruff formats them at 100 columns [S3, `ruff-format.out`].
+- **Scope:** `tests/narration/test_script_edits.py` and `tests/narration/test_retakes.py`.
+- **Decided by:** the engine's maintainer, on drafting (1 December 2026).
+
+## Risks / Trade-offs
+
+- [A hand-written rewrite that removes, adds or swaps a thought beside one of the same text leaves a retake on the equal thought the author did not mean: in the probe, 45 and 40 retakes over its segments that said every text once before the edit (decision 5), and over its reshaping rewrites 95 and 130 on another retake's own thought and 221 and 231 on a twin (decision 2)] → the report names each kept and released retake by index, the thought the retake stands on says the text and speech it was auditioned on, and no film's segment says one text twice (Context).
+- [A retake whose thought a split or a rewrite left between two changed thoughts is released though it still binds] → it is named under `retakes_released`, and the narration makes its take anew; only a take that a line then refuses costs a round of candidates.
+- [`edit` returns one value more] → its one caller and its one test change with it (decision 3).
+
+## Migration Plan
+
+Built and landed in 0.42.0's lane on `10d962f1` or a later head (decision 6) and released in 0.42.0. A film adopts with no change of its sources (decision 5). Each commit runs ETHOS's pre-commit hook and the focused tests of its task; the lane's one landing check and the release's proof of its archived head each run in a host ticket of their own. To roll back, revert the Change's commits; no film's source holds anything only this Change writes.
+
+## Open Questions
+
+None.
+
+## Sources
+
+Each source that task 1.2 copies stands in `build/evidence/keep-each-retake-on-its-own-thought/` of the lane, whole, listed with its SHA-256 in that folder's `SHA256SUMS`; a path below names its copy there.
+
+- **[S1]** The engine's queue of 28 November 2026, as it stood on 1 December 2026, section "The queue", row 6z: `sources/queue-row-6z.md`.
+- **[S2]** The reproduction at `6951c16d`, read only, on 1 December 2026: its hand-back `sources/repro-6z/handback.md`, its failing test `sources/repro-6z/test_case.py` and its base `sources/repro-6z/base.txt`.
+- **[S3]** This draft's prototype in a clone of `10d962f1`: `measure/prototype.diff`, whose four files Ruff's `ruff format --isolated --line-length 100 --check` finds formatted, `measure/runs/ruff-format.out`. The reproduction's test there, `measure/runs/repro-head.out`. The prototype's tests at that head, `measure/runs/tests-head.out`; with the rule alone, `measure/runs/tests-rule-alone.out`; and with the whole prototype, `measure/runs/tests-prototype.out`, the six test files below `tests/narration/` that run the edit or the rule, with the reproduction's test. `tests/graph/test_cli.py` and `tests/test_check.py` need the npm packages, which the clone does not install: they fail alike at that head and with the prototype, `measure/runs/tests-environment-head.out` and `measure/runs/tests-environment.out`, as does one case of `tests/narration/test_anchors.py` that draws the sample's composition.
+- **[S4]** The probe of the rule against the engine's: `measure/probe_rebind.py` and its runs `measure/runs/probe-20261201.out` and `measure/runs/probe-20261202.out`; the same probe with option (b) of decision 1 as its base rule, `measure/smallest.diff` and `measure/runs/probe-smallest-20261201.out`, and with option (f) in place of the chosen rule, `measure/ends.diff` and `measure/runs/probe-ends-20261201.out`; the reproduction's two cases through the engine's rule, option (b) and the chosen rule, `measure/repro_rules.py` and `measure/runs/repro-rules.out`; and the longest common subsequence of the reproduction's case, `measure/lcs_twin.py` and `measure/runs/lcs_twin.out`.
+- **[S5]** The probe of the films' segments, read only: `measure/probe_films.py` and `measure/runs/probe_films.out`.
+- **[S6]** The effective lines by ETHOS `0.2.0-beta.12`'s counter (`ethos.measure.effective_code_lines_for_source`): `measure/count.py`, `measure/runs/effective-lines-10d962f1.out` and `measure/runs/effective-lines-prototype.out`.
+- **[S7]** The engine at `10d962f1`, the head of the 0.42.0 lane once 6v had landed, read on 1 December 2026, with its main specifications and the designs and tasks of its Changes.
