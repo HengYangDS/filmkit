@@ -28,7 +28,7 @@ import filmkit.soundtrack.assembly as assembly
 import filmkit.soundtrack.gates as sound_gates
 import filmkit.tools as tools
 from filmkit.film import FILM
-from filmkit.graph import build_command, key
+from filmkit.graph import build_command, key, runs
 from filmkit.graph.bindings import (
     ASSEMBLED,
     LOADED,
@@ -72,8 +72,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-# The tools whose reads the check of each run's opens sees only through their arguments.
-MEDIA, BROWSER = ("FFmpeg", "ffprobe"), ("Chrome",)
+# The tools whose reads the check of each run's opens sees only through their arguments, and
+# whose builds the nodes' records pin (`runs.pins`).
+MEDIA, BROWSER = ("FFmpeg", "ffprobe"), (runs.BROWSER,)
 # The geometry check's step, which every film's task line passed (design decision 14).
 GEOMETRY_STEP = "2"
 
@@ -291,6 +292,8 @@ TABLE = (
             "reports": Folder(work("picture-gates/{code}")(e), "*"),
         },
         "heavy",
+        # The whole-turns audit of the gate drives the browser where the film declares draws.
+        tools=BROWSER,
         run=lambda e: picture_gates.check_picture(e),
     ),
     Node(

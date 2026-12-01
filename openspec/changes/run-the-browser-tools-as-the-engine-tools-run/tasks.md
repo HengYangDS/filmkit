@@ -30,7 +30,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
   Done when each test fails on the base for its stated reason. At the base the three fail, each because no record pins a browser (`runs/red-7.out`); the staleness reads each node's pins through the engine's reasons, as the plan does, and a stand-in node through the plan itself.
 
-- [ ] 3.2 Pin the browser build in `graph/runs.py` and name the browser among the tools of `check-picture` in `graph/chain.py` (design decisions 5 and 6). Done when the tests of 3.1 in `test_run_records.py` pass, and so do that file whole and `tests/graph/test_nodes.py`.
+- [x] 3.2 Pin the browser build in `graph/runs.py` and name the browser among the tools of `check-picture` in `graph/chain.py` (design decisions 5 and 6). Done when the tests of 3.1 in `test_run_records.py` pass, and so do that file whole and `tests/graph/test_nodes.py`. `runs.browser` reads the build once a process, and both files pass (`runs/green-8.out`), as do the other readers of `runs.py` and `chain.py`.
 
 ## 4. Records and acceptance
 

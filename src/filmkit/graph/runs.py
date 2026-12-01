@@ -52,11 +52,13 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 import filmkit.child_processes as child_processes
+import filmkit.picture.browser as picture_browser
 from filmkit.graph import host, nodes, opens, places, records
 from filmkit.production import CODES, Edition
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
 
 # The key of the host's 1-minute load average at a command's two ends.
 LOAD, ENDS = "load_1m", ("start", "end")
@@ -220,8 +222,11 @@ ENCODERS = {
     for program, tool in child_processes.HOST_TOOLS.items()
     if tool.pinned
 }
-# What a pin states of an encoder the host does not have.
+# What a pin states of an encoder the host does not have, or of a browser build that stands nowhere.
 ABSENT = "absent"
+# The name a node's tools and records give the browser build the checks drive
+# (`filmkit.picture.browser`).
+BROWSER = "Chrome"
 
 
 @functools.cache
@@ -238,11 +243,26 @@ def encoder(tool: str) -> str:
     return lines[0].strip() if done.returncode == 0 and lines else ABSENT
 
 
+@functools.cache
+def browser(path: Path) -> str:
+    """The browser build an executable is: the pinned build by its product and version where its
+    SHA-256 is the pinned one, any other by its SHA-256, since its version could be read only by
+    starting it, or `ABSENT` where it cannot be read; read once a process."""
+    try:
+        found = records.digest(path)
+    except OSError:
+        return ABSENT
+    return " ".join(picture_browser.BROWSER) if found == picture_browser.BROWSER_SHA256 else found
+
+
 def pins(node: nodes.Node) -> dict[str, str]:
     """What a node's records pin besides the engine: the model snapshots of model work, each
-    repository with its revision, and the version of each encoder the node runs (`ENCODERS`), so
-    that another snapshot or another encoder makes the node stale."""
+    repository with its revision, the version of each encoder the node runs (`ENCODERS`) and the
+    browser build a node that drives the browser runs (`browser`), so that another snapshot,
+    encoder or browser build makes the node stale."""
     found = {tool: encoder(tool) for tool in node.tools if tool in ENCODERS}
+    if BROWSER in node.tools:
+        found[BROWSER] = browser(picture_browser.browser_path())
     if not node.gpu:
         return found
     from filmkit.narration import snapshots
