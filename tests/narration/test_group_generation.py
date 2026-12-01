@@ -217,11 +217,12 @@ def test_a_run_on_thought_is_narrated_into_what_follows_and_kept_up_to_its_cut(
     assert len(audio) == second["start_sample"] + 25200
 
 
-def test_a_run_on_cut_inside_the_voice_records_its_request_refused_and_no_take(
-    retained_group_record, monkeypatch
+@pytest.mark.parametrize("cut", [12000, 48000], ids=["inside the voice", "past the take's end"])
+def test_a_run_on_cut_that_does_not_hold_records_its_request_refused_and_no_take(
+    retained_group_record, monkeypatch, cut
 ):
-    narrate, _, _ = run_on_take(retained_group_record, monkeypatch, 12000)
-    with pytest.raises(RuntimeError) as refused:
+    narrate, _, _ = run_on_take(retained_group_record, monkeypatch, cut)
+    with pytest.raises(narration_group_generation.RefusedCutError) as refused:
         narrate()
     root = retained_group_record[0]
     assert not list((root / "build/fresh").rglob("02-*.wav"))
@@ -232,12 +233,11 @@ def test_a_run_on_cut_inside_the_voice_records_its_request_refused_and_no_take(
     assert repository.read(request) == {
         "state": "refused",
         "fingerprint": fingerprint,
-        "cut_sample": 12000,
+        "cut_sample": cut,
         "native_frames": 45600,
     }
     # The narration fails naming the thought, by its segment and its place, and its cut.
-    assert str(refused.value).startswith("26.2: ")
-    assert "12000" in str(refused.value)
+    assert str(refused.value).startswith(f"26.2: its run-on cut at sample {cut} ")
 
 
 def test_a_thought_whose_request_stands_refused_is_narrated_again_when_planned(
@@ -246,7 +246,7 @@ def test_a_thought_whose_request_stands_refused_is_narrated_again_when_planned(
     # The voice first says the thought on through its cut, then, asked again, ends it before.
     voiced = dying_float(1.9)
     narrate, calls, _ = run_on_take(retained_group_record, monkeypatch, 25200, voiced)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(narration_group_generation.RefusedCutError):
         narrate()
     _, _, grouped = narrate()
     assert calls == ["First thought.", *[" Second thought. Next words."] * 2]
