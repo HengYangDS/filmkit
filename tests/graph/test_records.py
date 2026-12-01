@@ -347,7 +347,7 @@ def stand_in_readers(tmp_path, monkeypatch, names):
     for node in readers:
         with runs.run("zh", node.name):
             pass
-    return declaration, nodes.load(readers, {}, ("zh",))
+    return declaration, nodes.load(readers, ("zh",))
 
 
 @pytest.fixture

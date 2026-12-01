@@ -25,29 +25,19 @@ fresh, no gate it waits for holds it, and every input of its way exists; a waiti
 each gate that holds it with that gate's state. A node without a record is `unmeasured`, beside
 the class the table expects of it.
 
-A path that several runs write is judged by decision 5: among the standing records that state it
-as an output, a partial record among them, the one whose run ended last binds the file, which is
-compared with that record alone. An earlier binding of the path holds through a later run of a
-rewriter that follows its node and read the path as it stated it, or of a `replaces` writer, with
-no order between the two, where that later binding holds itself: a chain of such runs reaches the
-latest record. The input of a reader that a rewriter follows is such a binding. A writer's output
-that no holding run carries is stale, replaced by an earlier writer's run. Bytes that the binding
-record does not state, and bytes that a rewriter read after an earlier writer's run that no
-declared writer's run between them wrote, are bytes that no declared writer accounts for, and
-every node whose record binds the path through the writers is stale for them. A node whose
-partial record ended after its record, with other outputs than that record states, is stale,
-changed by a partial run (decision 8).
+Each place has one writer (design decision 3 of key-outputs-by-their-inputs). Where a node's
+partial record ended after its record, each output that the partial record states is compared
+with it, the run that wrote it last; a node whose partial record ended after its record, with
+other outputs than that record states, is stale, changed by a partial run (decision 8).
 
-Each reason has a kind. `unaccounted` (bytes no record of a declared writer accounts for) and
-`blind` (a file whose size and time held while its digest changed, which only `full` sees) are
-the two that `filmkit verify` refuses; the others (`record`, `input`, `missing`, `order`,
-`partial`) it lists.
+Each reason has a kind. `unaccounted` (bytes no record of its writer accounts for) and `blind` (a
+file whose size and time held while its digest changed, which only `full` sees) are the two that
+`filmkit verify` refuses; the others (`record`, `input`, `missing`, `partial`) it lists.
 """
 
 from __future__ import annotations
 
 import os
-from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from functools import partial
@@ -127,33 +117,6 @@ class Standing:
 
 
 @dataclass(frozen=True)
-class Binding:
-    """A standing record that states a path several runs write: the node, the side and name it
-    states the path under, the state, when its run ended, the writer's kind and the nodes a
-    rewriter follows, and for a rewriter the input's name, the digest it read and the digest its
-    chain of runs first read (`records.RunRecord.carried`), the same where it carried none."""
-
-    key: str
-    node: str
-    side: str
-    name: str
-    state: records.State
-    end: datetime
-    kind: str
-    after: tuple[str, ...] = ()
-    read: tuple[str, str, str] | None = None
-
-
-@dataclass
-class Settled:
-    """What the judgment of the paths several runs write found: each node's reasons, and the
-    files left out of each node's own judgment, by side and name."""
-
-    reasons: dict[str, list[Reason]] = field(default_factory=lambda: defaultdict(list))
-    settled: dict[str, set[tuple[str, str]]] = field(default_factory=lambda: defaultdict(set))
-
-
-@dataclass(frozen=True)
 class Planned:
     """A plan: its entries in the derived order, and how many files it hashed."""
 
@@ -189,165 +152,23 @@ def ended(record: records.RunRecord | records.PartialRecord) -> datetime:
     return datetime.fromisoformat(record.started_at) + timedelta(seconds=record.seconds)
 
 
-def followed(table: nodes.Table) -> set[tuple[str, Path]]:
-    """Each reader that a rewriter of a path follows, with the path: the reader's binding of it
-    holds through that rewriter's later run."""
-    pairs = set()
-    for output, writers in table.shared.items():
-        names = {writer.node for writer in writers}
-        for writer in writers:
-            if writer.kind != nodes.REWRITES:
-                continue
-            rewriter = table.nodes[writer.node]
-            for _, edition in rewriter.instances(table.codes):
-                path = nodes.place(rewriter.outputs(edition)[output])
-                code = edition.code if edition else None
-                pairs |= {(nodes.key(a, code), path) for a in writer.after if a not in names}
-    return pairs
-
-
-def kind_of(table: nodes.Table, node: str, output: str) -> nodes.Writer:
-    """A node's kind as a writer of an output: as `SHARED` declares it, else `replaces`."""
-    declared = (w for w in table.shared.get(output, ()) if w.node == node)
-    return next(declared, nodes.Writer(node, nodes.REPLACES))
-
-
-def bound(table: nodes.Table, stand: dict[str, Standing]) -> dict[Path, list[Binding]]:
-    """Each path by the standing records that state it as an output, and the inputs of the
-    readers that a rewriter of it follows."""
-    follows, paths = followed(table), defaultdict(list)
-    for key, s in stand.items():
-        writes = {nodes.place(p): n for n, p in s.node.outputs(s.edition).items()}
-        reads = {nodes.place(p): n for n, p in s.node.inputs(s.edition, s.way).items()}
-        for record in (s.whole, s.partial):
-            if record is None:
-                continue
-            for path, name in writes.items():
-                if name not in record.outputs:
-                    continue
-                partial = isinstance(record, records.PartialRecord)
-                writer = nodes.Writer(s.node.name, nodes.REPLACES)
-                writer = writer if partial else kind_of(table, s.node.name, name)
-                taken = None if partial else reads.get(path)
-                was = record.inputs.get(taken) if taken else None
-                origin = record.carried.get(taken, was.sha256) if was else None
-                read = (taken, was.sha256, origin) if was else None
-                state, end = record.outputs[name], ended(record)
-                paths[path].append(
-                    Binding(key, s.node.name, "output", name, state, end, *writer[1:], read)
-                )
-        if s.whole is not None:
-            for path, name in reads.items():
-                if (key, path) in follows and name in s.whole.inputs:
-                    state, end = s.whole.inputs[name], ended(s.whole)
-                    paths[path].append(Binding(key, s.node.name, "input", name, state, end, READS))
-    return paths
-
-
-def carried(earlier: Binding, by: Binding) -> bool:
-    """Whether a later run carries an earlier binding of a path: a rewriter that follows the
-    earlier node and read the path as it stated it, or a `replaces` peer of a `replaces` writer."""
-    if by.end <= earlier.end or by is earlier:
-        return False
-    if by.kind == nodes.REWRITES and earlier.node in by.after:
-        return by.read is not None and earlier.state.sha256 in by.read[1:]
-    return by.kind == earlier.kind == nodes.REPLACES and earlier.side == "output"
-
-
-def holding(latest: Binding, binders: list[Binding], writers: list[Binding]) -> list[Binding]:
-    """The bindings of a path that hold: the latest writer's, and each that a holding binding
-    carries, so that a run whose own binding a later writer replaced carries nothing."""
-    held = [latest]
-    grew = True
-    while grew:
-        grew = False
-        for b in binders:
-            if all(b is not h for h in held) and any(carried(b, by) for by in held):
-                held.append(b)
-                grew = True
-    return held
-
-
-def unwritten(earlier: Binding, writers: list[Binding]) -> Binding | None:
-    """The later run of a rewriter that follows an earlier writer and read other bytes than it
-    wrote, where no declared writer's run between the two wrote the bytes the rewriter read: the
-    bytes it read were written by no declared writer. None where there is no such run."""
-    for by in writers:
-        if by.end <= earlier.end or by.kind != nodes.REWRITES or earlier.node not in by.after:
-            continue
-        if by.read is None or earlier.state.sha256 in by.read[1:]:
-            continue
-        read = by.read[1]
-        if not any(earlier.end < c.end < by.end and c.state.sha256 == read for c in writers):
-            return by
-    return None
-
-
-def settle(paths: dict[Path, list[Binding]], full: bool) -> Settled:
-    """Judge each path that several standing records bind by decision 5."""
-    out = Settled()
-    for binders in paths.values():
-        writers = [b for b in binders if b.side == "output"]
-        if not writers or len(binders) < 2:
-            continue
-        latest = max(writers, key=lambda b: b.end)
-        compared = records.compare("output", latest.name, latest.state, full=full)
-        relative = latest.state.path
-        for b in binders:
-            out.settled[b.key].add((b.side, b.name))
-            if b.read is not None:
-                out.settled[b.key].add(("input", b.read[0]))
-        unaccounted = []
-        if compared.result == "missing":
-            out.reasons[latest.key].append(
-                Reason("missing", f"output {latest.name} missing: {relative}", relative)
-            )
-        elif compared.result == "blind":
-            says = f"{relative} {records.SAYS['blind']}"
-            for key in {b.key for b in binders}:
-                out.reasons[key].append(Reason("blind", says, relative))
-        elif compared.result == "changed":
-            unaccounted.append(f"{relative} changed by no declared writer")
-        before = {by.key for b in writers if (by := unwritten(b, writers)) is not None}
-        unaccounted += [
-            f"{relative} changed by no declared writer before the run of {key}"
-            for key in sorted(before)
-        ]
-        for text in unaccounted:
-            for key in {b.key for b in binders}:
-                out.reasons[key].append(Reason("unaccounted", text, relative))
-        if before:
-            continue
-        held = holding(latest, binders, writers)
-        for b in binders:
-            if any(b is h for h in held):
-                continue
-            if b.side == "input":
-                out.settled[b.key].discard((b.side, b.name))
-                continue
-            later = sorted(c.key for c in writers if c.end > b.end and c.key != b.key)
-            says = f"its output {b.name} replaced by an earlier writer's run ({', '.join(later)})"
-            if not any(c.node in b.after for c in writers if c.end > b.end):
-                says = f"its output {b.name} was changed before the run of {', '.join(later)}"
-            out.reasons[b.key].append(Reason("order", says, relative))
-    return out
-
-
-def judged(
-    s: Standing, settled: Settled, key: str, running: records.Engine, full: bool
-) -> list[Reason]:
-    """One node's reasons."""
+def judged(s: Standing, running: records.Engine, full: bool) -> list[Reason]:
+    """One node's reasons: each output that a partial record which ended after its record states
+    is compared with that partial record."""
     places = s.node.inputs(s.edition, s.way).items()
     declared = {name: records.below_root(nodes.place(path)) for name, path in places}
+    later = s.partial if s.whole and s.partial and ended(s.partial) > ended(s.whole) else None
+    outputs = later.outputs if later else {}
     judgment = records.judge(
         s.record,
         declared=declared,
         running=running,
         full=full,
-        settled=frozenset(settled.settled.get(key, ())),
+        settled=frozenset(("output", name) for name in outputs),
     )
     reasons = [Reason("record", text) for text in judgment.own]
-    for compared in judgment.files:
+    rewritten = [records.compare("output", n, state, full=full) for n, state in outputs.items()]
+    for compared in (*judgment.files, *rewritten):
         if compared.result not in records.SAYS:
             continue
         kind = compared.result if compared.result in ("missing", "blind") else compared.side
@@ -356,7 +177,7 @@ def judged(
         reasons.append(Reason(kind, text, compared.path))
     if s.partial is not None and changed_by_part(s.partial, s.whole):
         reasons.append(Reason("partial", "changed by a partial run"))
-    return reasons + settled.reasons.get(key, [])
+    return reasons
 
 
 def changed_by_part(partial: records.PartialRecord, whole: records.RunRecord | None) -> bool:
@@ -545,7 +366,6 @@ def judge_all(
     """Each node of `keys` judged, in the derived order, from each node's records as they stand,
     read here unless `stand` holds them."""
     stand = stand or {key: standing(table, key) for key in table.order}
-    settled = settle(bound(table, stand), full)
     states: dict[str, str] = {}
     said: dict[str, list[Reason]] = {}
     alone: dict[str, bool] = {}
@@ -553,7 +373,7 @@ def judge_all(
     entries, held = [], {}
     for key in (k for k in table.order if k in keys):
         s = stand[key]
-        reasons = said[key] = judged(s, settled, key, engines[s.node.name], full)
+        reasons = said[key] = judged(s, engines[s.node.name], full)
         if s.node.per == nodes.FILM and reasons:
             alone[key] = judged_alone(stand, key, reasons)
         upstream = table.upstream(key)

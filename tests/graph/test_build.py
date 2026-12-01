@@ -31,7 +31,7 @@ def table(stand_in_table, monkeypatch):
         for node in stand_ins.TABLE
     )
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
-    return nodes.load(held, stand_ins.SHARED, CODES)
+    return nodes.load(held, CODES)
 
 
 def keys(*names, codes=CODES):
@@ -84,7 +84,7 @@ def test_a_hearing_runs_the_selection_alone(stand_in_table, monkeypatch):
     chained = (select, *(node for node in stand_ins.SELECTING if node.name != "select"))
     held = tuple(replace(node, run=owner(node.name)) for node in chained)
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
-    table = nodes.load(held, stand_ins.SELECTING_SHARED, CODES)
+    table = nodes.load(held, CODES)
     for code in CODES:
         (repository.ROOT / code / "heard.txt").write_text("heard nothing")
     build.build(table, ["all"])
@@ -103,7 +103,7 @@ def failing(table, monkeypatch, name, fault, judges=None):
 
     held = {**table.nodes, name: replace(table.nodes[name], run=fails, judges=judges)}
     monkeypatch.setattr(runs, "table", lambda: held)
-    loaded = nodes.load(held.values(), stand_ins.SHARED, CODES)
+    loaded = nodes.load(held.values(), CODES)
     monkeypatch.setattr(chain, "table", lambda: loaded)
     return loaded
 
@@ -156,7 +156,7 @@ def test_a_refusal_answered_outside_a_node_s_inputs_runs_again_once_answered(tab
     )
     held = {**table.nodes, "assemble": guarded}
     monkeypatch.setattr(runs, "table", lambda: held)
-    table = nodes.load(held.values(), stand_ins.SHARED, CODES)
+    table = nodes.load(held.values(), CODES)
     (line,) = build.build(table, ["all"]).refused
     assert line.startswith("assemble:zh: the current zh films are bound by the prompts of review")
     assert "first run filmkit review set-aside --round 7" in line
@@ -214,7 +214,7 @@ def test_an_interrupt_runs_no_further_node(table, monkeypatch):
     stage = replace(table.nodes["stage"], run=interrupted)
     held = {**table.nodes, "stage": stage}
     monkeypatch.setattr(runs, "table", lambda: held)
-    table = nodes.load(held.values(), stand_ins.SHARED, CODES)
+    table = nodes.load(held.values(), CODES)
     with pytest.raises(KeyboardInterrupt):
         build.build(table, ["all"])
     # The interrupted node's record says it did not pass; no node after it has one.

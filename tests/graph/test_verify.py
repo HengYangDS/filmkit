@@ -1,6 +1,6 @@
-"""`filmkit verify` on stand-in nodes and files: a refusal for bytes no declared writer accounts
-for, for a change that kept a file's size and time, and for every node that is not fresh and
-passed, and nothing written (design decision 6 of record-every-run, 11 of
+"""`filmkit verify` on stand-in nodes and files: a refusal for bytes no record of its writer
+accounts for, for a change that kept a file's size and time, and for every node that is not fresh
+and passed, and nothing written (design decision 6 of record-every-run, 11 of
 build-a-film-by-its-verbs)."""
 
 import json
@@ -93,7 +93,7 @@ def test_a_hand_edit_that_a_reader_read_is_refused(stand_in_table, capsys):
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
     assert (
-        "refused: zh/timeline.json: its bytes are accounted for by no record of a declared "
+        "refused: zh/timeline.json: its bytes are accounted for by no record of its "
         "writer; it is bound by assemble:zh"
     ) in lines
 
@@ -105,7 +105,7 @@ def test_a_hand_edit_of_the_entry_page_is_refused(stand_in_table, capsys):
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
     assert (
-        "refused: page.html: its bytes are accounted for by no record of a declared writer; it "
+        "refused: page.html: its bytes are accounted for by no record of its writer; it "
         "is bound by entry"
     ) in lines
 
@@ -147,7 +147,7 @@ def test_a_refused_run_and_a_waiting_render_are_refused_naming_the_node(
         for node in stand_ins.TABLE
     ]
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
-    table = nodes.load(held, stand_ins.SHARED, CODES)
+    table = nodes.load(held, CODES)
     whole()
     with pytest.raises(SystemExit):
         ran("check-sound", refuse="check-sound: a gated finding")

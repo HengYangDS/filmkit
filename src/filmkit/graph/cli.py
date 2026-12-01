@@ -190,8 +190,8 @@ def arguments() -> argparse.ArgumentParser:
     verifying = verbs.add_parser(
         "verify",
         help="hash every file a run record states and judge every node; exit 1 for a node that "
-        "is not fresh and passed and for bytes no declared writer accounts for; writes no file but "
-        "the report --report names",
+        "is not fresh and passed and for bytes no record of its writer accounts for; writes no "
+        "file but the report --report names",
     )
     verifying.add_argument(
         "--technical-only",

@@ -8,7 +8,7 @@ of the module that owns it, in this order, and the first refusal stops it in one
 any file is written:
 
 - the build as its run records bind it, of `filmkit verify` (`filmkit.graph.verify`), which
-  refuses bytes that no declared writer accounts for and a change that kept a file's size and
+  refuses bytes that no record of its writer accounts for and a change that kept a file's size and
   time;
 - each edition's bound inputs that no run record states, of the film verifier, which decodes no
   film for them; then its uncaptioned stage, of the staging, since the record states that

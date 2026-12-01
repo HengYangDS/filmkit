@@ -269,7 +269,7 @@ def test_a_preparation_is_refused_for_a_film_changed_by_no_declared_writer(put, 
     put(film, "a film changed by hand\n")
     assert refusal().startswith(
         f"prepare: filmkit verify refuses: {repository.relative(film)}: its bytes are "
-        "accounted for by no record of a declared writer; it is bound by package-film:zh"
+        "accounted for by no record of its writer; it is bound by package-film:zh"
     )
     assert not review_files.round_directory(ROUND).exists()
     assert "prompts" not in [step for step, _ in ready]

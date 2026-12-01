@@ -155,7 +155,7 @@ def test_a_node_of_one_edition_is_asked_of_that_edition_alone(stand_in_table, mo
         stand_ins.stand_in("qualify", {"stage": "{code}/stage.txt"}, {"q": "{code}/q.json"}),
         editions=lambda codes: codes[:1],
     )
-    table = nodes.load((*stand_ins.TABLE, qualify), stand_ins.SHARED, CODES)
+    table = nodes.load((*stand_ins.TABLE, qualify), CODES)
     monkeypatch.setattr(runs, "table", lambda: {n.name: n for n in (*stand_ins.TABLE, qualify)})
     assert nodes.key("qualify", "en") not in table.edges
     for code in CODES:
@@ -189,7 +189,7 @@ def test_a_film_wide_node_is_planned_and_asked_for_by_its_name(stand_in_table, m
         "gpu",
     )
     held = (*(n for n in stand_ins.TABLE if n.name != "narrate"), narrate, check)
-    table = nodes.load(held, stand_ins.SHARED, CODES)
+    table = nodes.load(held, CODES)
     monkeypatch.setattr(runs, "table", lambda: {n.name: n for n in held})
     with runs.run(None, "check"):
         (root / "verdict.json").write_text("pass")

@@ -53,7 +53,6 @@ def film(tmp_path, monkeypatch):
     monkeypatch.setattr(repository, "ROOT", root)
     table = nodes.load(
         [stand_in("stand", ["in.txt"], ["out.json"]), stand_in("other", ["out.json"])],
-        {},
         ("zh",),
     )
     return root, tmp_path / "opens.jsonl", table
@@ -350,7 +349,7 @@ def test_a_read_of_a_source_a_part_of_which_the_node_declares_is_a_read_of_the_p
     reader = nodes.Node("reader", {"default": lambda e: places}, lambda e: {}, "light")
     code = "(repository.ROOT / 'content/zh/film-script.json').read_text()\n"
     python_child(root, log, code, "reader:zh")
-    report = opens.check(log, nodes.load([reader], {}, ("zh",)))
+    report = opens.check(log, nodes.load([reader], ("zh",)))
     assert (report.ok, report.seen, report.unread) == (True, {"reader:zh"}, {})
 
 
@@ -387,7 +386,7 @@ def declared_film(tmp_path, monkeypatch):
     reader = nodes.Node(
         "reader", {"default": lambda e: {"declaration.picture": picture}}, lambda e: {}, "light"
     )
-    return root, tmp_path / "opens.jsonl", nodes.load([reader], {}, ("zh",))
+    return root, tmp_path / "opens.jsonl", nodes.load([reader], ("zh",))
 
 
 def tables_named(report) -> list[str]:
@@ -464,7 +463,7 @@ def test_a_read_of_the_narration_table_is_a_read_of_the_parts_the_node_declares(
     places = {"declaration.narration.heard.zh": heard}
     reader = nodes.Node("reader", {"default": lambda e: places}, lambda e: {}, "light")
     python_child(root, log, "from filmkit.film import FILM\nFILM.narration.heard\n", "reader:zh")
-    report = opens.check(log, nodes.load([reader], {}, ("zh",)))
+    report = opens.check(log, nodes.load([reader], ("zh",)))
     assert (report.ok, report.unread) == (True, {}), report.findings
 
 

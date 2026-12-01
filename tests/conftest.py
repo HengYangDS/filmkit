@@ -602,12 +602,7 @@ def table_of(monkeypatch):
             for node in chain.TABLE
             if node.name in names
         ]
-        shared = {
-            output: kept
-            for output, writers in chain.SHARED.items()
-            if (kept := tuple(w for w in writers if w.node in names))
-        }
-        table = nodes.load(held, shared, chain.CODES)
+        table = nodes.load(held, chain.CODES)
         monkeypatch.setattr(chain, "table", lambda: table)
         monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
         return table

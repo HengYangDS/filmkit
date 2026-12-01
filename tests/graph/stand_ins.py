@@ -40,14 +40,12 @@ TABLE = (
     stand_in("compare", {"picture": "{code}/picture"}, {"compared": "{code}/compared.json"}),
     stand_in("narrate", {"script": "{code}/script.txt"}, {"takes": "{code}/takes.txt"}, "gpu"),
 )
-SHARED = {}
-# A chain whose assemble reads the selection that select writes, as the engine's table has it; it
-# shares no place.
+# A chain whose assemble reads the selection that select writes, as the engine's table has it.
 SELECTING = (
     stand_in("select", {"script": "{code}/script.txt"}, {"selected": "{code}/selected.txt"}),
     stand_in("assemble", {"selected": "{code}/selected.txt"}, {"timeline": "{code}/timeline.json"}),
 )
-SELECTING_SHARED = {}
+
 # What each stand-in command writes.
 WRITES = {
     "assemble": lambda root, code: {
@@ -81,7 +79,7 @@ def scratch(root):
     for code in CODES:
         (root / code).mkdir()
         (root / code / "script.txt").write_text(f"the {code} script")
-    return nodes.load(TABLE, SHARED, CODES)
+    return nodes.load(TABLE, CODES)
 
 
 def ran(name, code="zh", *, refuse=None, whole=True):
@@ -129,7 +127,11 @@ def chain(*codes):
 def judging(monkeypatch, reasons):
     """The engine's table over the sample, each node judged by the stand-in reasons
     `reasons(key)` gives it, fresh where it gives none, with every input standing."""
-    monkeypatch.setattr(plan, "judged", lambda s, settled, key, running, full: reasons(key))
+    monkeypatch.setattr(
+        plan,
+        "judged",
+        lambda s, running, full: reasons(nodes.key(s.node.name, s.edition and s.edition.code)),
+    )
     monkeypatch.setattr(plan, "exists", lambda path: True)
     return engine_chain.table()
 
@@ -137,7 +139,7 @@ def judging(monkeypatch, reasons):
 def selecting(monkeypatch):
     """Load the chain that selects (`SELECTING`) in place of the stand-in one; the table."""
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in SELECTING})
-    return nodes.load(SELECTING, SELECTING_SHARED, CODES)
+    return nodes.load(SELECTING, CODES)
 
 
 def entries(table, *targets):

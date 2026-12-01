@@ -254,7 +254,7 @@ def test_another_ffmpeg_makes_a_node_that_encodes_stale_naming_both_versions(roo
     assert read("encode").engine.pins == version
     assert read("stand").engine.pins == {}
     version["FFmpeg"] = "ffmpeg version 9.1"
-    found = {e.key: e for e in plan.plan(nodes.load(held.values(), {}, ("zh",))).entries}
+    found = {e.key: e for e in plan.plan(nodes.load(held.values(), ("zh",))).entries}
     assert found["stand:zh"].state == "fresh"
     assert (found["encode:zh"].state, [reason.text for reason in found["encode:zh"].reasons]) == (
         "stale",

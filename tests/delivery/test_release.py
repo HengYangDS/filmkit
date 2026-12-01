@@ -221,7 +221,7 @@ def test_a_soundtrack_changed_by_no_declared_writer_refuses_the_release_and_its_
     for arguments in (["--dry-run"], []):
         assert unchanged_refusal(built, arguments).startswith(
             f"filmkit verify refuses: {repository.relative(soundtrack)}: its bytes are "
-            "accounted for by no record of a declared writer; it is bound by assemble:zh"
+            "accounted for by no record of its writer; it is bound by assemble:zh"
         )
 
 

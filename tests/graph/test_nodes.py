@@ -66,11 +66,9 @@ def test_each_reader_follows_every_writer_of_its_inputs(table):
             if other == name:
                 continue
             writer, of = table.node(other)
-            for output, written in writer.outputs(of).items():
+            for written in writer.outputs(of).values():
                 path = nodes.place(written)
-                # A rewriter declared to follow the reader comes after it.
-                later = nodes.follows(writer.name, output, node.name, table.shared)
-                if path in outputs or later:
+                if path in outputs:
                     continue
                 if any(nodes.overlaps(path, read) for read in reads):
                     assert other in table.upstream(name), (name, other, path)
@@ -95,7 +93,7 @@ def test_a_film_wide_node_comes_before_the_edition_nodes_that_read_its_output():
         "light",
         per=nodes.FILM,
     )
-    loaded = nodes.load((stand_in("narrate", reads=["verdict.json"]), check), {}, ("zh", "en"))
+    loaded = nodes.load((stand_in("narrate", reads=["verdict.json"]), check), ("zh", "en"))
     # One run for the film, keyed by its name alone, before each edition's reader.
     assert set(loaded.edges) == {"check", "narrate:zh", "narrate:en"}
     assert loaded.edges["narrate:zh"] == loaded.edges["narrate:en"] == {"check"}
@@ -112,19 +110,15 @@ def test_a_film_wide_node_comes_before_the_edition_nodes_that_read_its_output():
 def test_a_table_with_a_cycle_is_refused_naming_its_nodes():
     looped = (stand_in("a", reads=["y"], writes=["x"]), stand_in("b", reads=["x"], writes=["y"]))
     with pytest.raises(nodes.TableError, match=r"cycle: .*a:zh.*b:zh|cycle: .*b:zh.*a:zh"):
-        nodes.load(looped, {}, ("zh",))
+        nodes.load(looped, ("zh",))
 
 
 def test_two_writers_of_one_place_are_refused_when_the_table_loads():
-    # One writer a place (design decision 3 of key-outputs-by-their-inputs): no declaration lets
-    # a second node write it.
+    # One writer a place (design decision 3 of key-outputs-by-their-inputs).
     both = (stand_in("a", writes=["page"]), stand_in("b", writes=["page"]))
     refusal = r"page is written by a:zh, b:zh: a place has one writer$"
     with pytest.raises(nodes.TableError, match=refusal):
-        nodes.load(both, {}, ("zh",))
-    declared = {"page": (nodes.Writer("a", nodes.REPLACES), nodes.Writer("b", nodes.REPLACES))}
-    with pytest.raises(nodes.TableError, match=refusal):
-        nodes.load(both, declared, ("zh",))
+        nodes.load(both, ("zh",))
 
 
 def test_the_entry_page_is_the_film_wide_entry_s_from_every_edition_s_timeline(table):
@@ -164,18 +158,12 @@ def test_a_node_whose_places_bind_one_name_to_two_places_is_refused_naming_it():
         "light",
     )
     with pytest.raises(nodes.TableError, match=r"bind composition to two places"):
-        nodes.load([clashing], {}, ("zh",))
+        nodes.load([clashing], ("zh",))
     # The same place under one name twice is no clash.
     same = nodes.Places(script=root / "script.json")
     assert same | owner == {**owner}
     same |= {"script": root / "script.json"}
     assert same == {"script": root / "script.json"}
-
-
-def test_a_rewriter_follows_the_writers_it_names():
-    rewritten = (stand_in("a", writes=["t"]), stand_in("b", reads=["t"], writes=["t"]))
-    shared = {"t": (nodes.Writer("a", nodes.REPLACES), nodes.Writer("b", nodes.REWRITES, ("a",)))}
-    assert nodes.load(rewritten, shared, ("zh",)).order == ("a:zh", "b:zh")
 
 
 def measured() -> set[str]:
@@ -283,7 +271,7 @@ def test_the_renderer_is_qualified_for_the_edition_the_film_declares(monkeypatch
     picture = chain.FILM.picture.model_copy(update={"qualified_edition": "zh"})
     film = chain.FILM.model_copy(update={"picture": picture})
     monkeypatch.setattr(chain, "FILM", film)
-    table = nodes.load(chain.TABLE, chain.SHARED, ("en", "zh"))
+    table = nodes.load(chain.TABLE, ("en", "zh"))
     assert nodes.key("qualify-renderer", "zh") in table.edges
     assert nodes.key("qualify-renderer", "en") not in table.edges
 

@@ -10,14 +10,11 @@ None for a film-wide node, that returns paths by name, and its outputs likewise;
 its members by a pattern (`records.Folder`). `run` is the node's owner call, which `filmkit
 build` makes.
 
-A path that several nodes write is declared in the table's shared paths with each writer and its
-kind: one that
-`rewrites` it after the writers it names, or one that `replaces` it whole (design decision 5).
-The edges follow: a node that reads a path comes after each node that writes it, a rewriter
-after the writers it names, and replacers of one path have no edge between them. Loading a
-table refuses a cycle, naming its nodes, a path that two nodes write with no declaration,
-naming the path and the nodes, and a node whose places bind one name to two places, naming the
-name: a union of `Places` refuses it, so that no place is lost under another's name.
+Each place has one writer (design decision 3 of key-outputs-by-their-inputs), and the edges
+follow: a node that reads a place comes after the node that writes it. Loading a table refuses a
+cycle, naming its nodes, a place that two runs write, naming the place and the runs, and a node
+whose places bind one name to two places, naming the name: a union of `Places` refuses it, so
+that no place is lost under another's name.
 """
 
 from __future__ import annotations
@@ -38,8 +35,6 @@ from filmkit.production import CODES, Edition
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
 
-# The kinds of a writer of a path that several nodes write (design decision 5).
-REWRITES, REPLACES = "rewrites", "replaces"
 # How often a node runs: once for each edition it applies to, or once for the film.
 EDITION, FILM = "edition", "film"
 Per = Literal["edition", "film"]
@@ -111,17 +106,8 @@ class Node:
         return self.ways[self.way(edition, way)](edition)
 
 
-class Writer(NamedTuple):
-    """A node that writes a path several nodes write, its kind, and for a rewriter the writers
-    it follows."""
-
-    node: str
-    kind: str
-    after: tuple[str, ...] = ()
-
-
 class TableError(ValueError):
-    """A node table that cannot be ordered, leaves a writer undeclared or binds one name of a
+    """A node table that cannot be ordered, gives a place two writers or binds one name of a
     node's places to two places."""
 
 
@@ -169,12 +155,10 @@ def overlaps(a: Path, b: Path) -> bool:
 
 @dataclass(frozen=True)
 class Table:
-    """A loaded table: its nodes by name, its declared writers by output name, its editions,
-    each node's predecessors by key, the gates each waits for by key, and the order derived over
-    both."""
+    """A loaded table: its nodes by name, its editions, each node's predecessors by key, the gates
+    each waits for by key, and the order derived over both."""
 
     nodes: dict[str, Node]
-    shared: dict[str, tuple[Writer, ...]]
     codes: tuple[str, ...]
     edges: dict[str, frozenset[str]]
     order: tuple[str, ...]
@@ -222,30 +206,18 @@ def written(nodes: dict[str, Node], codes: Iterable[str]) -> dict[Path, list[tup
     return found
 
 
-def undeclared(paths: dict[Path, list[tuple[str, str]]], shared: dict) -> list[str]:
-    """Each path two nodes write that `shared` does not declare with exactly those writers."""
-    refused = []
-    for path, by in paths.items():
-        if len(by) < 2:
-            continue
-        names = {name for _, name in by}
-        nodes = sorted({split(named)[0] for named, _ in by})
-        declared = len(names) == 1 and {w.node for w in shared.get(next(iter(names)), ())}
-        if declared != set(nodes):
-            keys = ", ".join(sorted(named for named, _ in by))
-            refused.append(f"{repository.relative(path)} is written by {keys} with no declaration")
-    return refused
+def doubled(paths: dict[Path, list[tuple[str, str]]]) -> list[str]:
+    """Each place that two runs write, with the runs."""
+    return [
+        f"{repository.relative(path)} is written by {', '.join(sorted(k for k, _ in by))}: a "
+        "place has one writer"
+        for path, by in paths.items()
+        if len(by) > 1
+    ]
 
 
-def follows(writer: str, output: str, other: str, shared: dict) -> bool:
-    """Whether a declared rewriter of an output comes after another node: one it names."""
-    return any(w.node == writer and other in w.after for w in shared.get(output, ()))
-
-
-def edges(nodes: dict[str, Node], shared: dict, codes: tuple[str, ...]) -> dict[str, set[str]]:
-    """Each node's predecessors: the writers of each path it reads, but a rewriter that names
-    the reader among those it follows, and for a rewriter the nodes it names; replacers of one
-    path have no edge between them."""
+def edges(nodes: dict[str, Node], codes: tuple[str, ...]) -> dict[str, set[str]]:
+    """Each node's predecessors: the writer of each place it reads, but itself."""
     paths = written(nodes, codes)
     before: dict[str, set[str]] = {
         named: set() for node in nodes.values() for named, _ in node.instances(codes)
@@ -254,21 +226,8 @@ def edges(nodes: dict[str, Node], shared: dict, codes: tuple[str, ...]) -> dict[
         for reader, edition in node.instances(codes):
             reads = {place(p) for way in node.ways.values() for p in way(edition).values()}
             for out, by in paths.items():
-                if not any(overlaps(read, out) for read in reads):
-                    continue
-                for named, output in by:
-                    writer = split(named)[0]
-                    if writer == node.name or follows(writer, output, node.name, shared):
-                        continue
-                    before[reader].add(named)
-    for by in paths.values():
-        for named, output in by:
-            name, code = split(named)
-            for writer in shared.get(output, ()):
-                if writer.node == name and writer.kind == REWRITES:
-                    before[named].update(
-                        k for after in writer.after if (k := key(after, code)) in before
-                    )
+                if any(overlaps(read, out) for read in reads):
+                    before[reader].update(k for k, _ in by if split(k)[0] != node.name)
     return before
 
 
@@ -295,18 +254,17 @@ def waited(nodes: dict[str, Node], codes: tuple[str, ...]) -> dict[str, set[str]
 
 def load(
     nodes: Iterable[Node],
-    shared: dict,
     codes: tuple[str, ...] = CODES,
     groups: dict[str, tuple[str, ...]] | None = None,
 ) -> Table:
-    """Load a table, with the groups of its nodes that targets may name: refused for a path two
-    nodes write with no declaration, naming it and its writers, for a cycle of paths and waits,
-    naming its nodes, and for a group that names a node the table lacks."""
+    """Load a table, with the groups of its nodes that targets may name: refused for a place two
+    runs write, naming it and the runs, for a cycle of paths and waits, naming its nodes, and for
+    a group that names a node the table lacks."""
     named = {node.name: node for node in nodes}
-    refused = undeclared(written(named, codes), shared)
+    refused = doubled(written(named, codes))
     if refused:
         raise TableError("; ".join(refused))
-    before = edges(named, shared, codes)
+    before = edges(named, codes)
     gates = waited(named, codes)
     sorter = graphlib.TopologicalSorter({k: before[k] | gates.get(k, set()) for k in before})
     try:
@@ -320,7 +278,7 @@ def load(
     strays = sorted({n for members in grouped.values() for n in members} - set(named))
     if strays:
         raise TableError(f"a group names no node of the table: {', '.join(strays)}")
-    return Table(named, dict(shared), tuple(codes), frozen, order, held, grouped)
+    return Table(named, tuple(codes), frozen, order, held, grouped)
 
 
 def stands(path: Path) -> bool:

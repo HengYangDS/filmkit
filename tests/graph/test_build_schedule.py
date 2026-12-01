@@ -30,7 +30,7 @@ def table(stand_in_table, monkeypatch):
         for node in stand_ins.TABLE
     )
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
-    return nodes.load(held, stand_ins.SHARED, CODES)
+    return nodes.load(held, CODES)
 
 
 def test_a_stale_narration_is_refused_naming_the_narration_verb(table):
@@ -85,7 +85,7 @@ def test_heavy_work_whose_host_tools_are_missing_is_named_before_any_ticket(
     held = {**table.nodes, "render": replace(table.nodes["render"], tools=media)}
     monkeypatch.setattr(runs, "table", lambda: held)
     monkeypatch.setattr(runs, "encoder", lambda tool: "stand-in 1.0")
-    table = nodes.load(held.values(), stand_ins.SHARED, CODES)
+    table = nodes.load(held.values(), CODES)
     monkeypatch.setattr(engine_chain, "table", lambda: table)
     monkeypatch.setenv("PATH", str(tmp_path / "no-tools"))
     missing = [
@@ -176,7 +176,7 @@ def test_a_gate_behind_a_node_that_will_run_is_scheduled_as_if_it_had_not_refuse
         "render": replace(table.nodes["render"], waits=(nodes.Wait("check-sound"),)),
     }
     monkeypatch.setattr(runs, "table", lambda: held)
-    table = nodes.load(held.values(), stand_ins.SHARED, CODES)
+    table = nodes.load(held.values(), CODES)
     for code in CODES:
         (repository.ROOT / code / "source.txt").write_text(f"the {code} picture's source")
     (line,) = build.build(table, ["all"]).refused

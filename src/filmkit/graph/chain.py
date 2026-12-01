@@ -62,7 +62,7 @@ from filmkit.graph.bindings import (
     uncaptioned_way,
     work,
 )
-from filmkit.graph.nodes import EVERY, Node, Places, Table, Wait, Writer, load
+from filmkit.graph.nodes import EVERY, Node, Places, Table, Wait, load
 from filmkit.graph.nodes import FILM as ONCE
 from filmkit.graph.records import Folder
 from filmkit.narration import selection
@@ -406,9 +406,7 @@ TABLE = tuple(
     for node in TABLE
 )
 
-# The paths that several nodes write: none, since a place has one writer (design decision 3 of
-# key-outputs-by-their-inputs).
-SHARED: dict[str, tuple[Writer, ...]] = {}
+
 # Reads a node makes that are no input of it, each with its reason, of two kinds: a read that
 # holds a gate's record to what the gate binds, which the node binds through the gate's record and
 # its wait for the gate, not by the bytes; and the check's read of
@@ -485,4 +483,4 @@ NOT_IN_ALL = ("narrate",)
 
 def table() -> Table:
     """The engine's table over the film's editions."""
-    return load(TABLE, SHARED, CODES, GROUPS)
+    return load(TABLE, CODES, GROUPS)

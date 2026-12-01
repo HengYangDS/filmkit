@@ -187,7 +187,7 @@ def prepare(
 
     What only reads comes first, so that a refusal there changes no file and leaves a round
     without a directory as it was. First of all `filmkit verify` judges the build by its run
-    records (`filmkit.graph.verify`): a round binds no film whose bytes no declared writer
+    records (`filmkit.graph.verify`): a round binds no film whose bytes no record of its writer
     accounts for. A round's number is 0 or more (`round_directory`). The
     changes note and the dispositions are read, since either may be the round's own copy of an
     earlier preparation. Then everything the prompts read is read and checked

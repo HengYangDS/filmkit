@@ -2,7 +2,7 @@
 included, and the build refused unless every node of the table is fresh and passed and every
 byte is accounted for (design decision 6 of record-every-run, 11 of build-a-film-by-its-verbs).
 
-It refuses, each named in one line: bytes that no record of a declared writer accounts for,
+It refuses, each named in one line: bytes that no record of its writer accounts for,
 which a writer the table does not know left, and a file whose size and time held while its
 digest changed, which the plan's comparison by size and time cannot see, each with every node
 whose record binds it; the nodes of the table without a record, together; and each other node
@@ -22,7 +22,7 @@ from filmkit.graph import narrate_command, nodes, plan, target
 
 # What a refusal says of a path, by the kind of reason it refuses.
 SAYS = {
-    "unaccounted": "its bytes are accounted for by no record of a declared writer",
+    "unaccounted": "its bytes are accounted for by no record of its writer",
     "blind": "it changed while keeping its size and time",
 }
 
