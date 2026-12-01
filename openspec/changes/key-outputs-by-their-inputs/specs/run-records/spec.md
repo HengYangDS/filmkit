@@ -77,7 +77,7 @@ The narration's recordings folder and its alignment and transcript caches SHALL 
 
 ### Requirement: An input another node wrote is judged by that node's record
 
-A recorded input that another node wrote SHALL be fresh where that node's standing record states the output at the recorded digest, the two compared by its place of today, and the plan SHALL hash no file for it. `filmkit verify` SHALL hash it as that node's output, and its reader SHALL take it as current at that digest wherever the writer's key folder places it.
+A recorded input that another node wrote SHALL be fresh where that node's standing record states the output, or the member of an output folder that holds it, at the recorded digest, the two compared by its place of today, and the plan SHALL hash no file for it. `filmkit verify` SHALL hash it as that node's output, and its reader SHALL take it as current at that digest wherever the writer's key folder places it.
 
 #### Scenario: Equal bytes from a new key
 
@@ -88,6 +88,11 @@ A recorded input that another node wrote SHALL be fresh where that node's standi
 
 - **WHEN** `select:en` writes a selection with other bytes
 - **THEN** `assemble:en` is stale, naming the selection
+
+#### Scenario: A file inside another node's output folder
+
+- **WHEN** `stage-picture-uncaptioned:zh` has written its stage folder into its key folder, and `check-picture:zh` recorded the `stage.json` inside it with the digest of the member that the writer's standing record states
+- **THEN** `check-picture:zh` is fresh, and the plan hashes no file of the stage folder
 
 #### Scenario: A render over a timeline of equal bytes
 

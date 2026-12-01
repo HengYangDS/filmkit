@@ -20,7 +20,9 @@ own inputs (design decision 11).
 
 `production.Edition`, the graph's bindings and each owner that names an output's place by hand
 resolve it here; the plan judges an input that stands in another node's key folder by that
-node's standing record (`settled`).
+node's standing record (`settled`). The writer of a file inside an output folder, as the picture
+gate reads the uncaptioned stage's record inside the stage, is that folder's writer, whose record
+states the file as a member of the folder (`writer`, `output_of`).
 """
 
 from __future__ import annotations
@@ -126,10 +128,29 @@ def _writers() -> dict[str, tuple[str, str | None, str]]:
     return found
 
 
-def writer(path: Path) -> tuple[str, str | None, str] | None:
-    """The writer of a place of today, resolved: its node, its edition and the output's name;
-    None for a place no node writes, a store among them."""
-    return _writers().get(str(path))
+def writer(path: Path) -> tuple[str, str | None, str, str] | None:
+    """The writer of a place of today, resolved: its node, its edition, the output's name and the
+    place's path below that output, empty for the output itself and a member's path for a file
+    inside an output folder; None for a place no node writes, a store among them."""
+    found = _writers()
+    for above in (path, *path.parents):
+        by = found.get(str(above))
+        if by is not None:
+            return (*by, "" if above == path else path.relative_to(above).as_posix())
+    return None
+
+
+def output_of(record: records.RunRecord | None, output: str, below: str) -> records.State | None:
+    """What a writer's record states of a place: the output itself, or for a place below an
+    output folder the member there as a file; None where the record states neither."""
+    stated = record.outputs.get(output) if record else None
+    if not below or stated is None:
+        return stated
+    held = stated.members if isinstance(stated, records.FolderState) else ()
+    member = next((member for member in held if member.path == below), None)
+    if member is None:
+        return None
+    return records.FileState(**{**member.model_dump(), "path": f"{stated.path}/{below}"})
 
 
 def stores() -> list[tuple[str | None, str, Path]]:
@@ -195,9 +216,8 @@ def settled(recorded: records.State) -> str | None:
     today_path = unkeyed(recorded.path)
     if today_path == recorded.path:
         return "own"
-    writer = _writers().get(str(repository.ROOT / today_path))
-    record = standing(writer[0], writer[1]) if writer else None
-    stated = record.outputs.get(writer[2]) if record and writer else None
+    found = writer(repository.ROOT / today_path)
+    stated = output_of(standing(found[0], found[1]), *found[2:]) if found else None
     if stated is None:
         return "missing"
     return None if stated.sha256 == recorded.sha256 else "changed"

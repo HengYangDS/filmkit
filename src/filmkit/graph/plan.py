@@ -224,10 +224,11 @@ def restored(
     for name, place in s.node.inputs(s.edition, way).items():
         writer = place_rule.writer(nodes.place(today[name]))
         if writer is not None:
-            node, code, output = writer
+            node, code, output, below = writer
             record = kept.get(nodes.key(node, code)) or place_rule.standing(node, code)
-            if record is not None and output in record.outputs:
-                inputs[name] = record.outputs[output]
+            stated = place_rule.output_of(record, output, below)
+            if stated is not None:
+                inputs[name] = stated
                 continue
         if records.file_of(place).exists():
             inputs[name] = records.stated(place, known.get(name))
