@@ -38,7 +38,6 @@ def stage(tmp_path, monkeypatch, code, groups, words, captions=()):
         "title": "Scene 01",
         "utterance_groups": list(groups),
         "text": text,
-        "spoken_text": text,
     }
     script = {
         "title": "Sample Reel",

@@ -116,7 +116,6 @@ SCRIPT = {
             "id": "01",
             "chapter": "one",
             "text": "一。二。",
-            "spoken_text": "一。二。",
             "utterance_groups": ["一。", "二。"],
             "anchored_groups": ["{a}一{/a}。", "二。"],
         }

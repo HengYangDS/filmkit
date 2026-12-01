@@ -88,7 +88,11 @@ def test_the_edit_writes_each_successor_in_its_place_and_keeps_every_other_byte(
     refused = film.problems(declared)
     assert len(refused) == 3
     assert all(line.endswith("filmkit edit --successors writes it") for line in refused)
-    assert declared_sources.successors(declared) == {"dry_run": False, "renamed": RENAMED}
+    assert declared_sources.successors(declared) == {
+        "dry_run": False,
+        "renamed": RENAMED,
+        "removed": [],
+    }
     assert tree(declared) == renamed
     assert film.problems(declared) == []
 
@@ -100,7 +104,11 @@ def test_the_edit_writes_each_successor_where_another_edition_holds_no_part(decl
     renamed = formerly(declared)
     (declared / "content/en/pronunciation.json").unlink()
     del renamed["content/en/pronunciation.json"]
-    assert declared_sources.successors(declared) == {"dry_run": False, "renamed": RENAMED}
+    assert declared_sources.successors(declared) == {
+        "dry_run": False,
+        "renamed": RENAMED,
+        "removed": [],
+    }
     assert tree(declared) == renamed
 
 
@@ -108,7 +116,7 @@ def test_the_dry_run_names_each_file_place_and_spelling_and_writes_nothing(decla
     formerly(declared)
     before = tree(declared)
     report = declared_sources.successors(declared, dry_run=True)
-    assert report == {"dry_run": True, "renamed": RENAMED}
+    assert report == {"dry_run": True, "renamed": RENAMED, "removed": []}
     assert tree(declared) == before
 
 
@@ -147,15 +155,9 @@ ENGLISH = "content/en/film-script.json"
 
 
 def stated(root: Path) -> tuple[dict[str, bytes], list[dict]]:
-    """Write the film's scripts below a root in the engine's form without a spoken text, then the
-    English one with each segment's spoken text right after its text; the film's files as the
+    """Write the English script of the film below a root, which states no spoken text, with each
+    segment's spoken text right after its text, in the engine's form; the film's files as the
     removal is to leave them, and what it reports it removes."""
-    for code in ("zh", "en"):
-        path = root / f"content/{code}" / film.SCRIPT
-        script = json.loads(path.read_text())
-        for segment in script["segments"]:
-            segment.pop("spoken_text", None)
-        path.write_text(repository.serialized(script))
     removed = tree(root)
     script = json.loads((root / ENGLISH).read_text())
     segments = []

@@ -49,7 +49,7 @@ def write_edition(tmp_path, monkeypatch):
         for sid, groups in thoughts.items():
             # Thoughts written with marks are a segment's anchored ones, its plain ones filled.
             plain = anchors.plain(groups)
-            segment = {"id": sid, "text": "".join(plain), "spoken_text": "".join(plain)}
+            segment = {"id": sid, "text": "".join(plain)}
             segments.append({**segment, "utterance_groups": plain})
             if plain != groups:
                 segments[-1]["anchored_groups"] = list(groups)

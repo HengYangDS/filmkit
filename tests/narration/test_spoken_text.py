@@ -39,8 +39,8 @@ def test_a_rule_added_to_a_pronunciation_alone_respells_the_plan_and_refuses_no_
 def test_a_segment_that_states_no_spoken_text_is_planned_on_its_derived_one(copied):
     respelled()
     contract, _ = pronunciation("en")
-    segments = repository.read(Edition("en").script)["segments"]
-    segment = {key: value for key, value in segments[1].items() if key != "spoken_text"}
+    segment = repository.read(Edition("en").script)["segments"][1]
+    assert "spoken_text" not in segment
     plans = native_utterance_plan(segment, contract)
     assert [plan["text"] for plan in plans] == segment["utterance_groups"]
     assert "".join(plan["spoken_text"] for plan in plans) == pronunciation_text(segment, contract)
@@ -49,9 +49,8 @@ def test_a_segment_that_states_no_spoken_text_is_planned_on_its_derived_one(copi
 
 def test_the_timeline_the_checks_derive_holds_each_spoken_text_right_after_its_text(copied):
     # The script states no spoken text, as no script does once the key is withdrawn.
-    script = repository.read(Edition("en").script)
-    bare = [{k: v for k, v in s.items() if k != "spoken_text"} for s in script["segments"]]
-    repository.write(Edition("en").script, {**script, "segments": bare})
+    bare = repository.read(Edition("en").script)["segments"]
+    assert [s["id"] for s in bare if "spoken_text" in s] == []
     respelled()
     segments = api.derived_timeline("en")["segments"]
     for segment in segments:

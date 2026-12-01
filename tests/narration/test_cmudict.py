@@ -10,6 +10,7 @@ import pytest
 import filmkit.narration.cmudict as cmudict
 import filmkit.narration.recognition as recognition
 import filmkit.repository as repository
+from filmkit.narration.pronunciation import pronunciation_text
 
 ENGINE = Path(__file__).resolve().parents[2]
 SAMPLE = ENGINE / "examples/sample-film/content/en/film-script.json"
@@ -153,10 +154,12 @@ PINNED = {
 @pytest.mark.cmudict
 def test_the_spellings_the_rule_takes_over_the_pinned_file():
     script = json.loads(SAMPLE.read_text(encoding="utf-8"))
+    # Each segment says the spoken text its edition's pronunciation derives from its text.
+    contract = json.loads(SAMPLE.with_name("pronunciation.json").read_text(encoding="utf-8"))
     sample = {
         unit
         for segment in script["segments"]
-        for unit in recognition.recognition_units(segment.get("spoken_text") or segment["text"])
+        for unit in recognition.recognition_units(pronunciation_text(segment, contract))
     }
     words = sorted(sample | set(PINNED))
     # The bootstrap places the file below the film's root, the sample's, which the tests build;

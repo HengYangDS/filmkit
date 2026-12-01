@@ -25,6 +25,8 @@ from filmkit.repository import DECLARATION, EVIDENCE
 
 # What a renamed key's refusal adds: the verb that writes its new name in its place.
 SUCCESSORS = "filmkit edit --successors writes it"
+# What a removable key's refusal adds: the verb that removes it.
+REMOVES = "filmkit edit --successors removes it"
 
 
 class Withdrawn(NamedTuple):
@@ -33,8 +35,9 @@ class Withdrawn(NamedTuple):
     `performance` table `voice_performance`, a `segment` of it, its `cast` or its pronunciation
     `part`, or the values a `normalization-kind` rule of a part may take), the key, and what to do
     instead; the name the loader reads its value under where it was `renamed`, the `shape` of a
-    value withdrawn in one form alone, and the one value `when` a row refuses, for a flag whose
-    two values each say another thing."""
+    value withdrawn in one form alone, the one value `when` a row refuses, for a flag whose two
+    values each say another thing, and whether it is `removable`: the key goes with nothing to
+    move, and `filmkit edit --successors` removes it from a source the engine writes whole."""
 
     kind: str
     key: str
@@ -42,6 +45,7 @@ class Withdrawn(NamedTuple):
     renamed: str | None = None
     shape: type | None = None
     when: bool | None = None
+    removable: bool = False
 
     def held(self, value: object) -> bool:
         """Whether a value is a table that holds the key in its withdrawn form, or at the row's one
@@ -64,9 +68,12 @@ class Withdrawn(NamedTuple):
     @property
     def refusal(self) -> str:
         """What a refusal says after the place that holds the key: the key as it names it and what
-        to do instead, and for a renamed key the verb that writes its new name."""
+        to do instead, and for a renamed key the verb that writes its new name, for a removable
+        one the verb that removes it."""
         line = f"{self.said}; {self.instead}"
-        return line if self.renamed is None else f"{line}; {SUCCESSORS}"
+        if self.renamed is not None:
+            return f"{line}; {SUCCESSORS}"
+        return f"{line}; {REMOVES}" if self.removable else line
 
 
 # Every edition's places, as the place rule gives them, by the code and file prefix they take.
@@ -133,6 +140,13 @@ UNGROUPED = (
         for key in ("chapter_index", "chapter_title")
     ),
     Withdrawn("segment", "language", BY_CODE),
+    Withdrawn(
+        "segment",
+        "spoken_text",
+        "remove it: the engine derives a segment's spoken text from its text and its edition's "
+        "pronunciation",
+        removable=True,
+    ),
     *(
         Withdrawn(
             "performance",

@@ -315,7 +315,7 @@ def test_the_chinese_contract_lists_its_names_as_terms(film):
     segment = script["segments"][2]
     groups = segment["utterance_groups"]
     groups[0] = groups[0].replace("接着渲染", "接着用 HyperFrames 渲染")
-    segment["text"] = segment["spoken_text"] = "".join(groups)
+    segment["text"] = "".join(groups)
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     edit(lambda contract: contract["languages"]["Chinese"].update(embedded_names=[]))
     refusal = "HyperFrames has no declared spoken form; it is said in 03.1"
@@ -336,7 +336,7 @@ def test_a_part_that_holds_its_names_under_the_former_key_is_read_under_its_succ
     segment = script["segments"][2]
     groups = segment["utterance_groups"]
     groups[0] = groups[0].replace("接着渲染", "接着用 HyperFrames 渲染")
-    segment["text"] = segment["spoken_text"] = "".join(groups)
+    segment["text"] = "".join(groups)
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     def formerly(contract) -> None:
@@ -385,7 +385,7 @@ def test_a_declared_term_is_spelled_alike_and_its_reference_is_in_the_text(film,
     segment["utterance_groups"][0] = segment["utterance_groups"][0].replace(
         "接着渲染", "接着用 HyperFrames 渲染"
     )
-    segment["text"] = segment["spoken_text"] = "".join(segment["utterance_groups"])
+    segment["text"] = "".join(segment["utterance_groups"])
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     edit(lambda contract: contract["languages"]["Chinese"].update(embedded_names=["HyperFrames"]))
 
@@ -465,12 +465,6 @@ def test_a_respelled_latin_name_is_declared_as_a_term_before_narration(film, mon
 
     def say(spoken: str, names: list[str]) -> None:
         """Both editions say HyperFrames in 03.1, respelled `spoken` in every language."""
-
-        def respell(segment) -> None:
-            segment["spoken_text"] = segment["text"].replace("HyperFrames", spoken)
-
-        for code in scripts:
-            segment_of(code, respell)
         rule = {"display": "HyperFrames", "spoken": spoken, "kind": "name"}
 
         def respelled(contract) -> None:

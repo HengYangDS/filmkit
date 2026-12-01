@@ -143,7 +143,7 @@ def test_a_segment_that_authors_no_lines_is_broken_again_from_its_languages_own(
     segment = repository.read(SCRIPT)["segments"][2]
     at = own.index(line)
     assert segment["caption_phrases"] == [*own[:at], line[:cut], line[cut:], *own[at + 1 :]]
-    assert (segment["text"], segment["spoken_text"]) == (former["text"], former["spoken_text"])
+    assert segment["text"] == former["text"]
     entry = entries(report)["03"]
     assert (entry["thoughts_before"], entry["new_thoughts"]) == (2, [])
     assert entry["caption_lines"] == [

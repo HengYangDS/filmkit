@@ -26,8 +26,8 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import filmkit.withdrawn as withdrawn
-from filmkit.places import IDENTITY, Places, places
-from filmkit.repository import ARTIFACTS, DECLARATION, EVIDENCE
+from filmkit.places import IDENTITY, WRITTEN, Places, places
+from filmkit.repository import ARTIFACTS, DECLARATION, EVIDENCE, serialized
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Iterator
@@ -37,6 +37,9 @@ if TYPE_CHECKING:
 
 # The prompt's fields the engine fills no longer, and the field that replaces each.
 WITHDRAWN_FIELDS = {"other": "{others}", "other_language": "{others}"}
+# The file names of an edition's sources that the engine writes whole in its form
+# (`filmkit.places.WRITTEN`), the only sources `successors` removes a removable key from.
+WHOLE = frozenset(PurePosixPath(getattr(places("<code>", "<slug>"), name)).name for name in WRITTEN)
 
 
 def _fields(line: str) -> set[str]:
@@ -241,12 +244,16 @@ def successors(root: Path, *, dry_run: bool = False) -> dict:
     """`filmkit edit --successors`: the new name of each renamed key or value
     (`filmkit.withdrawn`) that the loader finds held, written where the declaration or an
     edition's source writes the former one, as a TOML bare key, a JSON key or a JSON string,
-    every other byte kept; with `dry_run`, each reported and nothing written. The rows are
-    written in the table's order, its groups oldest first, so that a key renamed twice ends at
-    its last name. It reads the sources as `withdrawn_problems` does, before the film loads.
+    every other byte kept; then each removable key that a source the engine writes whole holds
+    (`WHOLE`) removed, and that source written whole in the engine's form
+    (`filmkit.repository.serialized`); with `dry_run`, each reported and nothing written. The
+    rows are written in the table's order, its groups oldest first, so that a key renamed twice
+    ends at its last name. It reads the sources as `withdrawn_problems` does, before the film
+    loads.
 
     Returns:
-        Whether it was a dry run, and each rename's file, place, former name and successor.
+        Whether it was a dry run, each rename's file, place, former name and successor, and each
+        removal's file, place and key.
 
     Raises:
         ValueError: a place that declares the successor too, or a source whose rewritten text
@@ -296,9 +303,19 @@ def successors(root: Path, *, dry_run: bool = False) -> dict:
             )
     if refused:
         raise ValueError("; ".join(refused))
+    removed = []
+    declared = value(DECLARATION)
+    for row in (row for row in withdrawn.WITHDRAWN if row.removable):
+        for place in list(_places(declared, value)) if isinstance(declared, dict) else ():
+            whole = PurePosixPath(place.source).name in WHOLE
+            if whole and place.kind == row.kind and row.held(place.table):
+                del _at(values[place.source], place.path)[row.key]
+                removed.append({"file": place.source, "place": place.where, "key": row.key})
     for source in () if dry_run else changed:
         (root / source).write_bytes(str(texts[source]).encode("utf-8"))
-    return {"dry_run": dry_run, "renamed": renamed}
+    for source in () if dry_run else dict.fromkeys(entry["file"] for entry in removed):
+        (root / source).write_bytes(serialized(values[source]).encode("utf-8"))
+    return {"dry_run": dry_run, "renamed": renamed, "removed": removed}
 
 
 def _succeed(value: Any, place: Place, row: withdrawn.Withdrawn) -> None:

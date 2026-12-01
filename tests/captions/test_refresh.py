@@ -94,7 +94,7 @@ def test_a_caption_revision_of_a_script_that_states_no_spoken_text_is_a_presenta
     # The timeline holds the segment's spoken text, which the engine derives; the script states
     # none, as no script does once the key is withdrawn.
     def revise(script) -> None:
-        script["segments"][0].pop("spoken_text", None)
+        assert "spoken_text" not in script["segments"][0]
         script["segments"][0]["caption_phrases"] = ["甲乙。", "丙丁。"]
 
     revise_script(edition, revise)
@@ -116,7 +116,7 @@ def test_a_copy_change_needs_a_new_assembly(edition):
     revise_script(
         edition,
         lambda script: script["segments"][0].update(
-            text="甲己。丙丁。", spoken_text="甲己。丙丁。", utterance_groups=["甲己。", "丙丁。"]
+            text="甲己。丙丁。", utterance_groups=["甲己。", "丙丁。"]
         ),
     )
     with pytest.raises(ValueError, match="requires the exact current script and waveform"):
@@ -152,7 +152,6 @@ def test_a_word_changed_with_its_anchor_still_needs_a_new_assembly(edition):
             anchored_groups=["甲乙。", "{last}丙戊{/last}。"],
             utterance_groups=groups,
             text="".join(groups),
-            spoken_text="".join(groups),
         )
 
     revise_script(edition, reword)

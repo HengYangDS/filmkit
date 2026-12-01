@@ -110,8 +110,6 @@ def test_a_script_that_states_a_spoken_text_is_refused_beside_the_declaration_s_
     for code in ("zh", "en"):
         path = declared / f"content/{code}" / film.SCRIPT
         script = json.loads(path.read_text())
-        for segment in script["segments"]:
-            segment.pop("spoken_text", None)
         if code == "en":
             script["segments"][1]["spoken_text"] = script["segments"][1]["text"]
         else:

@@ -268,7 +268,7 @@ def speak(edition: dict, monkeypatch, groups: list[str], words: list[tuple]) -> 
         wav_sha256=sha256(recording.read_bytes()),
         duration=len(pcm) / 24000,
     )
-    edition["script"]["segments"][0].update(text=text, spoken_text=text, utterance_groups=groups)
+    edition["script"]["segments"][0].update(text=text, utterance_groups=groups)
     edition["alignment"]["records"][0].update(
         items=[{"text": word, "start_time": a, "end_time": b} for word, a, b in words],
         wav_sha256=record["wav_sha256"],

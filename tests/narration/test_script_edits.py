@@ -89,11 +89,6 @@ def test_edit_script_replaces_and_splits_thoughts_and_rebinds_retakes(
 
 def test_an_edit_that_changes_a_segments_thoughts_writes_no_spoken_text(tmp_path, write_edition):
     paths = write_edition("zh", SCRIPT, RETAKES, normalization=[OPEN_SPEC])
-    # The script states no spoken text, as no script does once the key is withdrawn.
-    script = repository.read(paths["script"])
-    for segment in script["segments"]:
-        segment.pop("spoken_text")
-    repository.write(paths["script"], script)
     write_edits(tmp_path, {"replace": {"zh": [["01.1", "第一", "OpenSpec "]]}})
     cli.main(["edit", "--edits", "edits.json"])
     segments = repository.read(paths["script"])["segments"]
@@ -136,7 +131,6 @@ def test_an_edit_returns_new_documents_and_leaves_its_inputs_unchanged():
             {
                 "id": "02",
                 "text": "甲句。乙句。丙句。",
-                "spoken_text": "甲句。乙句。丙句。",
                 "utterance_groups": ["甲句。乙句。", "丙句。"],
             }
         ]
@@ -435,7 +429,7 @@ def test_a_first_anchor_is_written_and_keeps_the_thoughts_and_their_retake(
     segment = segment_of(paths, "01")
     assert segment["anchored_groups"] == ["第一句。", "第{second}二句{/second}。"]
     assert {key: segment[key] for key in plain} == plain
-    assert segment["spoken_text"] == segment["text"]
+    assert "spoken_text" not in segment
     assert repository.read(paths["cast"])["retakes"]["01"] == RETAKES["01"]
     assert report["zh"][0]["anchors_marked"] == ["second"]
 

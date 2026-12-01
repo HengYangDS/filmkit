@@ -105,10 +105,10 @@ def test_the_edit_writes_or_reports_each_successor_and_takes_no_edits_file_besid
     renamed = [{"file": place, "place": place, "former": "documents_folder"}]
     renamed[0]["successor"] = "delivery_folder"
     status, said = ended(capsys, "edit", "--successors", "--dry-run")
-    assert (status, json.loads(said)) == (0, {"dry_run": True, "renamed": renamed})
+    assert (status, json.loads(said)) == (0, {"dry_run": True, "renamed": renamed, "removed": []})
     assert declaration.read_text() == former
     status, said = ended(capsys, "edit", "--successors")
-    assert (status, json.loads(said)) == (0, {"dry_run": False, "renamed": renamed})
+    assert (status, json.loads(said)) == (0, {"dry_run": False, "renamed": renamed, "removed": []})
     assert declaration.read_text() == text
     with pytest.raises(SystemExit) as refusal:
         cli.main(["edit", "--edits", "edits.json", "--successors"])
