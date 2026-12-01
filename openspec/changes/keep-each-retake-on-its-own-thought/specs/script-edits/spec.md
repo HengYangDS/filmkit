@@ -2,7 +2,7 @@
 
 ### Requirement: An edit keeps each retake on its own thought or releases it
 
-When an edit changes a segment's plain thoughts, each of its retakes SHALL stay on its own thought while the edit leaves that thought's text: where the segment keeps its number of thoughts, the thought at the same index; otherwise one before the first changed thought or after the last, its index moved by the thoughts added or removed. Any other retake SHALL move to the one thought the edit wrote that says its exact text where no other retake would move too; every other retake SHALL be released.
+When an edit changes a segment's plain thoughts, each retake that binds its own thought's text SHALL stay on that thought while the edit leaves that text: where the segment keeps its number of thoughts, the thought at the same index; otherwise one before the first changed thought or after the last, its index moved by the thoughts added or removed. Any other retake SHALL move to the one thought the edit wrote that says its exact text where no other retake moves too; the rest SHALL be released.
 
 #### Scenario: One of two retaken thoughts of one text edited
 

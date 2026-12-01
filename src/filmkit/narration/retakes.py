@@ -201,9 +201,9 @@ def rebind(bound: dict, before: list[str], after: list[str]) -> tuple[dict[str, 
     its exact text, or release it.
 
     `before` and `after` are the segment's plain thoughts before and after the edit. A retake
-    stays on its own thought while the edit left that thought's text (`_left`). A retake of any
-    other thought moves to the one thought the edit wrote that says its exact text, where no
-    other retake moves there too. Every other retake is released.
+    that binds its own thought's text stays on that thought while the edit left that text
+    (`_left`). Any other retake moves to the one thought the edit wrote that says its exact
+    text, where no other retake moves there too. Every other retake is released.
 
     Returns:
         The index before the edit of each kept retake by its index after it, in index order, and
