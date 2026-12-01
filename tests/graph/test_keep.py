@@ -1,11 +1,14 @@
 """What a successful `filmkit build` keeps, on stand-in nodes and files (design decision 9 of
 key-outputs-by-their-inputs): each node of its closure keeps the key folder its standing record
 names, and its other key folders, its replaced records and its outputs at their places of today
-go; a node outside the closure, the stores, what a refused build left and every file an open
-round names stay. And what a later build adopts of what a refused build left (design decision
-8): a kept key, made the standing one where its outputs hash as its record states."""
+go; a node outside the closure, the stores, what a refused build left, every file an open round
+names and, in a folder where each edition's runs of a node write, the key folders that the node's
+records of another edition name stay. And what a later build adopts of what a refused build left
+(design decision 8): a kept key, made the standing one where its outputs hash as its record
+states."""
 
 import os
+from dataclasses import replace
 
 import stand_ins
 from stand_ins import CODES
@@ -13,7 +16,7 @@ from stand_ins import CODES
 import filmkit.repository as repository
 import filmkit.review.files as review_files
 import filmkit.review.prompts as review_prompts
-from filmkit.graph import build, places, plan, records
+from filmkit.graph import build, nodes, places, plan, records, runs
 from filmkit.soundtrack.assembly import AssemblyError
 
 # A key no stand-in run gives, as a refused or interrupted build of other inputs leaves one.
@@ -50,6 +53,26 @@ def put(path, text):
     repository.write_text(repository.ROOT / path, text)
 
 
+def covering(table, monkeypatch, refuse=None):
+    """The table with `cover`, which writes each edition's cover below one folder, `covers/`, so
+    that every edition's key folders stand in one folder of the node, as the engine's stages
+    write theirs; its owner refuses the edition `refuse` names. The table."""
+
+    def covered(root, code):
+        return {"cover": "cover of " + stand_ins.read(root, f"{code}/timeline.json")}
+
+    def cover(edition):
+        if edition.code == refuse:
+            raise AssemblyError("the cover refuses")
+        stand_ins.wrote("cover", edition.code)
+
+    reads, writes = {"timeline": "{code}/timeline.json"}, {"cover": "covers/{code}.txt"}
+    held = {**table.nodes, "cover": replace(stand_ins.stand_in("cover", reads, writes), run=cover)}
+    monkeypatch.setitem(stand_ins.WRITES, "cover", covered)
+    monkeypatch.setattr(runs, "table", lambda: held)
+    return nodes.load(held.values(), CODES)
+
+
 def test_a_successful_build_keeps_only_what_each_standing_record_names(table):
     assert build.build(table, ["all"]).status == 0
     first = key_of("assemble")
@@ -79,6 +102,36 @@ def test_a_node_outside_the_closure_and_the_stores_are_kept(table):
     assert build.build(table, ["all"]).status == 0
     assert not (repository.ROOT / left).exists()
     assert (repository.ROOT / "zh/takes.txt").read_text() == "the narration's takes"
+
+
+def test_a_folder_that_both_editions_write_keeps_each_editions_standing_key(table, monkeypatch):
+    covered = covering(table, monkeypatch)
+    assert build.build(covered, ["all"]).status == 0
+    found = stand_ins.entries(covered, "all")
+    for code in CODES:
+        assert found[f"cover:{code}"].state == "fresh", stand_ins.texts(found[f"cover:{code}"])
+    standing = sorted(key_of("cover", code) for code in CODES)
+    assert keys_of("cover", "covers/zh.txt") == standing
+    assert build.build(covered, ["all"]).ran == []
+
+
+def test_a_build_of_one_edition_keeps_what_the_other_left_in_a_folder_both_write(
+    table, monkeypatch
+):
+    assert build.build(covering(table, monkeypatch), ["all"]).status == 0
+    first = key_of("cover", "en")
+    script = repository.ROOT / "en/script.txt"
+    held = script.read_text()
+    script.write_text("the en script, edited")
+    assert build.build(covering(table, monkeypatch, refuse="en"), ["all"]).status == 1
+    script.write_text(held)
+    covered = covering(table, monkeypatch)
+    # The English runs stand outside the closure of the Chinese cover, whose build passes.
+    assert build.build(covered, ["cover:zh"]).status == 0
+    assert first in keys_of("cover", "covers/en.txt")
+    built = build.build(covered, ["cover:en"])
+    assert (built.ran, built.status, key_of("cover", "en")) == ([], 0, first)
+    assert "cover:en" in built.adopted
 
 
 def test_a_refused_build_removes_nothing(table, monkeypatch):
