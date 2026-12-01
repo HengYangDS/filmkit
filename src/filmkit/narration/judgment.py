@@ -128,6 +128,9 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
+# `tail` is the line of the sound a take holds after its last word once its voice has decayed
+# (`take_edges.sound_after`), where the ending's `tail_drop_db` and `tail_voicing` measure how
+# its last syllable dies away.
 LINES = tuple("length ending phrase tail opening pause terms units clarity rate".split())
 # The units of a take's transcript that may differ from its text by reading. A take says its
 # text: by reading, a homophone, a spelling and a spacing of the recognizer's are no differences
@@ -161,7 +164,7 @@ GATE_NOT_ASKED = "not asked: no alignment of the receipt's recordings stands bes
 NOT_OPENING = "not judged: the thought does not open its recording"
 NO_FLOOR = "not judged: the film declares no clarity floor for the edition"
 NO_FRAMES = "not judged: the take keeps no frame to measure"
-NO_LAST_WORD = "not judged: no item of the take is aligned, or it was measured before the line"
+NO_LAST_WORD = "not judged: no item of the take is aligned"
 NO_THOUGHT_LINE = clarity.NO_THOUGHT_LINE
 
 
