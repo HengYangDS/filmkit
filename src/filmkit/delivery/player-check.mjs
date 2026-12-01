@@ -207,21 +207,24 @@ async function readPlayers(browser, binding, receiptPath, report, screenshots) {
   await page.close();
 }
 
-/** What ends a read that does not end by itself, in one place: `ended` rejects with `Unfinished`
- * once `deadline` ms have passed, the browser disconnects, or the process is asked to end
- * (`ENDING`), which the report then names as its `signal`. `release()` stops watching the browser,
- * before the check closes it, and `disarm()` takes the rest back. */
+/** What ends a check that does not end by itself, in one place, watched from the browser's launch:
+ * `ended` rejects with `Unfinished` once `deadline` ms have passed, the browser disconnects, or the
+ * process is asked to end (`ENDING`), which the report then names as its `signal`. `fired()` tells
+ * whether one of them came, whichever error the check met first. `release()` stops watching the
+ * browser, before the check closes it, and `disarm()` takes the rest back. */
 function readEnd(report, deadline, browser) {
   let release, disarm;
+  let fired = false;
   const ended = new Promise((_, reject) => {
-    const timer = setTimeout(
-      () => reject(new Unfinished("Owned browser deadline exceeded")),
-      deadline,
-    );
-    const lost = () => reject(new Unfinished("The browser disconnected during the read"));
+    const end = (cause) => {
+      fired = true;
+      reject(new Unfinished(cause));
+    };
+    const timer = setTimeout(() => end("Owned browser deadline exceeded"), deadline);
+    const lost = () => end("The browser disconnected before the check closed it");
     const asked = (signal) => {
       report.signal = signal;
-      reject(new Unfinished(`The check was asked to end by ${signal}`));
+      end(`The check was asked to end by ${signal}`);
     };
     browser.on("disconnected", lost);
     process.on(ENDING, asked);
@@ -231,7 +234,7 @@ function readEnd(report, deadline, browser) {
       process.off(ENDING, asked);
     };
   });
-  return { ended, release, disarm };
+  return { ended, release, disarm, fired: () => fired };
 }
 
 /** Read the bound delivery's players back within an owned browser deadline and write the receipt.
@@ -272,8 +275,10 @@ export async function checkPlayers(
       finished = false;
       throw error;
     });
-    report.browser_version = await browser.version();
+    // Watched from its launch, so that a browser lost or a deadline met while the check asks its
+    // version leaves the check unfinished, as during the read.
     end = readEnd(report, deadline, browser);
+    report.browser_version = await Promise.race([browser.version(), end.ended]);
     const reading = readPlayers(browser, binding, receiptPath, report, screenshots);
     // A read still running when it is ended fails once its browser closes; that late failure is
     // already reported.
@@ -283,7 +288,9 @@ export async function checkPlayers(
   } catch (error) {
     report.pass = false;
     report.error = String(error.stack ?? error);
-    if (error instanceof Unfinished) finished = false;
+    // A lost browser fails the request it leaves pending before it says that it disconnected, so
+    // the watch, not the error, tells a check that could not finish.
+    if (end?.fired()) finished = false;
   } finally {
     // The check's own close is no lost browser.
     end?.release();
