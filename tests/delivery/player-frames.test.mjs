@@ -38,6 +38,12 @@ const filmFrame = (shift = 0) =>
 const COVER = image(80, 45, GROUND, { x: 0, y: 0, w: 80, h: 22, color: [236, 230, 218] });
 const BOX = [0, 0, 80, 45];
 const frame = (at, picture) => ({ at, samples: samplesOf(picture, BOX) });
+/* A switch's frames as the check holds them: those it received before the click, written here with a time before it,
+ * and those it received after. */
+const around = (frames) => ({
+  before: frames.filter((f) => f.at < 0),
+  after: frames.filter((f) => f.at >= 0),
+});
 
 test("the grid samples the box above the controls, and a sample outside the image is not compared", () => {
   const samples = samplesOf(filmFrame(), BOX);
@@ -62,7 +68,11 @@ test("a frame is flat when nearly all its samples lie near one colour", () => {
 test("a switch that keeps the film on the screen paints neither the cover nor a flat frame", () => {
   const frames = [frame(-30, filmFrame()), frame(10, filmFrame()), frame(40, filmFrame(1))];
   frames.push(frame(300, filmFrame(1)));
-  assert.deepEqual(paintedFrames(frames, coverSamples(COVER)), { frames: 4, cover: [], flat: [] });
+  assert.deepEqual(paintedFrames(around(frames), coverSamples(COVER)), {
+    frames: 4,
+    cover: [],
+    flat: [],
+  });
 });
 
 test("a switch that shows the poster or bare ground is caught with each frame's time", () => {
@@ -74,7 +84,7 @@ test("a switch that shows the poster or bare ground is caught with each frame's 
     frame(68, image(80, 45, [0, 0, 0])),
     frame(300, filmFrame()),
   ];
-  assert.deepEqual(paintedFrames(frames, coverSamples(COVER)), {
+  assert.deepEqual(paintedFrames(around(frames), coverSamples(COVER)), {
     frames: 6,
     cover: [17, 34],
     flat: [51, 68],
@@ -84,17 +94,17 @@ test("a switch that shows the poster or bare ground is caught with each frame's 
 test("a film that shows its own title card or bare ground at the switch is not taken for a flash", () => {
   // The film's own title card is the cover's picture: the frames around the switch are as near to it.
   const titled = [frame(-30, COVER), frame(20, COVER), frame(300, COVER)];
-  assert.deepEqual(paintedFrames(titled, coverSamples(COVER)).cover, []);
+  assert.deepEqual(paintedFrames(around(titled), coverSamples(COVER)).cover, []);
   // A film that stands on bare ground at the switch keeps doing so.
   const bare = image(80, 45, GROUND);
   const quiet = [frame(-30, bare), frame(20, bare), frame(300, filmFrame())];
-  assert.deepEqual(paintedFrames(quiet, coverSamples(COVER)).flat, []);
+  assert.deepEqual(paintedFrames(around(quiet), coverSamples(COVER)).flat, []);
 });
 
 test("a switch whose frames were not read around it is not judged as clean", () => {
-  assert.equal(paintedFrames([frame(10, filmFrame())], coverSamples(COVER)).unread, true);
-  assert.equal(paintedFrames([frame(-10, filmFrame())], coverSamples(COVER)).unread, true);
-  assert.equal(paintedFrames([], coverSamples(COVER)).unread, true);
+  assert.equal(paintedFrames(around([frame(10, filmFrame())]), coverSamples(COVER)).unread, true);
+  assert.equal(paintedFrames(around([frame(-10, filmFrame())]), coverSamples(COVER)).unread, true);
+  assert.equal(paintedFrames(around([]), coverSamples(COVER)).unread, true);
 });
 
 /* A PNG of decoded RGBA pixels, every scanline unfiltered. */
@@ -138,8 +148,13 @@ function castOf(picture, scroll) {
 test("the screencast is read in the film's box at each frame's scroll and timed from the click", async () => {
   const sent = [],
     listeners = {},
-    clicked = Date.now();
-  const cast = (at, picture, scrollOffsetY) =>
+    realClock = globalThis.performance;
+  // The check's clock as the stand-in advances it: the check clicks at 1000 ms, and each frame reaches it `at` ms
+  // from the click. The browser's own stamp, on the epoch's clock, is not read.
+  const CLICK = 1000;
+  let now = 0;
+  const cast = (at, picture, scrollOffsetY) => {
+    now = CLICK + at;
     listeners["Page.screencastFrame"]({
       data: png(castOf(picture, scrollOffsetY)).toString("base64"),
       metadata: {
@@ -147,20 +162,18 @@ test("the screencast is read in the film's box at each frame's scroll and timed 
         offsetTop: 0,
         scrollOffsetX: 0,
         scrollOffsetY,
-        timestamp: (clicked + at) / 1000,
+        timestamp: Date.now() / 1000,
       },
       sessionId: at,
     });
+  };
   const client = {
     on: (type, listener) => (listeners[type] = listener),
     send: async (method, params) => {
       sent.push(method);
       if (method !== "Page.startScreencast") return;
       assert.deepEqual(params, { format: "png", everyNthFrame: 1, maxWidth: 800, maxHeight: 500 });
-      // The page scrolls down 10 px after the first frame, so the box rises in the cast.
       cast(-40, filmFrame(), 0);
-      cast(20, COVER, 10);
-      cast(200, filmFrame(), 10);
     },
     detach: async () => sent.push("detach"),
   };
@@ -170,11 +183,20 @@ test("the screencast is read in the film's box at each frame's scroll and timed 
       assert.equal(selector, "#film");
       return read({ getBoundingClientRect: () => ({ x: 20, y: 15, width: 80, height: 45 }) });
     },
+    // The page scrolls down 10 px after the first frame, so the box rises in the cast.
+    click: async (selector) => {
+      assert.equal(selector, "#captions");
+      cast(20, COVER, 10);
+      cast(200, filmFrame(), 10);
+    },
   };
   globalThis.window = { scrollX: 0, scrollY: 0 };
+  globalThis.performance = { now: () => now };
   try {
     const watch = await watchScreen(page, coverSamples(COVER));
-    watch.clicked = clicked;
+    // The film's frame came 40 ms before the click.
+    now = CLICK;
+    await watch.click("#captions");
     assert.deepEqual(await watch.stop(), { frames: 3, cover: [20], flat: [] });
     assert.deepEqual(sent, [
       "Page.startScreencast",
@@ -186,6 +208,7 @@ test("the screencast is read in the film's box at each frame's scroll and timed 
     ]);
   } finally {
     delete globalThis.window;
+    globalThis.performance = realClock;
   }
 });
 
@@ -237,9 +260,7 @@ test("a switch is read by the order of its frames and its click, whatever time t
     for (const [name, stamp] of Object.entries(stamps)) {
       const page = stampingBrowser(stamp),
         watch = await watchScreen(page, coverSamples(COVER));
-      // As watchedSwitch clicks at the base: the moment of the click on Date.now(), then the page's click.
-      watch.clicked = Date.now();
-      await page.click("#captions");
+      await watch.click("#captions");
       const painted = await watch.stop();
       assert.equal(painted.unread, undefined, `${name}: the switch was not watched`);
       assert.deepEqual([painted.frames, painted.cover.length, painted.flat], [3, 1, []], name);
@@ -300,9 +321,7 @@ test(
         await page.$eval("#film", (film) => film.scrollIntoView({ block: "start" }));
         const watch = await watchScreen(page, coverSamples(COVER));
         await page.$eval("#film", (film) => film.offsetTop);
-        // As watchedSwitch clicks at the base: the moment of the click on Date.now(), then the page's click.
-        watch.clicked = Date.now();
-        await page.click("#captions");
+        await watch.click("#captions");
         await new Promise((resolve) => setTimeout(resolve, 300));
         const painted = await watch.stop();
         await page.close();

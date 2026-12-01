@@ -130,17 +130,18 @@ export function flat(samples) {
   return near.length >= FLAT * held.length;
 }
 
-/** What a switch painted, from its frames' times after the click (`at`, in ms) and samples, in order, and the cover's
- * samples: how many frames were read, and the times of those that painted the cover or one flat colour. The last
- * frame before the click and the last frame read are the film's frames around the switch. */
-export function paintedFrames(frames, cover) {
-  const before = frames.findLast((frame) => frame.at < 0),
-    after = frames.at(-1);
-  const read = { frames: frames.length, cover: [], flat: [] };
-  if (!before || after === before) return { ...read, unread: true };
-  const flatAround = flat(before.samples) || flat(after.samples);
-  for (const { at, samples } of frames.filter((frame) => frame.at >= 0)) {
-    const near = Math.min(distance(samples, before.samples), distance(samples, after.samples)),
+/** What a switch painted, from the frames the check received before its click and those it received after, `before`
+ * and `after`, each in order of arrival with its samples, a frame after the click with its time after the click (`at`,
+ * in ms), and the cover's samples: how many frames were read, and the times of those that painted the cover or one flat
+ * colour. The last frame received before the click and the last frame read are the film's frames around the switch. */
+export function paintedFrames({ before, after }, cover) {
+  const ahead = before.at(-1),
+    last = after.at(-1);
+  const read = { frames: before.length + after.length, cover: [], flat: [] };
+  if (!ahead || !last) return { ...read, unread: true };
+  const flatAround = flat(ahead.samples) || flat(last.samples);
+  for (const { at, samples } of after) {
+    const near = Math.min(distance(samples, ahead.samples), distance(samples, last.samples)),
       fromCover = distance(samples, cover);
     if (fromCover <= COVER && fromCover + NEARER < near) read.cover.push(Math.round(at));
     else if (!flatAround && flat(samples)) read.flat.push(Math.round(at));
@@ -151,13 +152,18 @@ export function paintedFrames(frames, cover) {
 /** The cover's samples on the grid over the whole of it, as the poster fills the film's box. */
 export const coverSamples = (image) => samplesOf(image, [0, 0, image.width, image.height]);
 
-/** Start a screencast of the page and return, once its first frame has come, `stop()`, which ends it and resolves what
- * the switch painted in the box of the page's film, judged against `cover`, the cover's samples, with each frame's time
- * after `clicked`, a Date.now() the caller sets just before its click. A page that sends no frame within FIRST ms is
- * watched all the same, and a switch without a frame before its click reads as not watched. */
+/** Start a screencast of the page and return, once its first frame has come, `click(selector)`, which clicks the
+ * control after it has set apart the frames received so far as those before the click, and `stop()`, which ends the
+ * screencast and resolves what the switch painted in the box of the page's film, judged against `cover`, the cover's
+ * samples. Which frames came before the click is read from the order in which the check received them and made the
+ * click; each frame's time is the moment the check received it, on its own monotonic clock, less the moment of the
+ * click, `clicked`. A page that sends no frame within FIRST ms is watched all the same, and a switch without a frame
+ * received before its click reads as not watched. */
 export async function watchScreen(page, cover) {
   const client = await page.createCDPSession(),
-    frames = [];
+    before = [],
+    after = [];
+  let arriving = before;
   const box = await page.$eval("#film", (video) => {
     const r = video.getBoundingClientRect();
     return [r.x + window.scrollX, r.y + window.scrollY, r.width, r.height];
@@ -168,28 +174,32 @@ export async function watchScreen(page, cover) {
     setTimeout(resolve, FIRST);
   });
   client.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
-    frames.push({ data, metadata });
+    arriving.push({ data, metadata, received: performance.now() });
     first();
     client.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
   });
   await client.send("Page.startScreencast", { format: "png", everyNthFrame: 1, ...CAST });
   await started;
-  const watching = { clicked: Date.now() };
+  const watching = {
+    clicked: null,
+    async click(selector) {
+      watching.clicked = performance.now();
+      arriving = after;
+      await page.click(selector);
+    },
+  };
   watching.stop = async () => {
     await client.send("Page.stopScreencast").catch(() => {});
     await client.detach().catch(() => {});
-    const sampled = frames.map(({ data, metadata }) => {
+    const sampled = ({ data, metadata, received }) => {
       const image = decodePng(Buffer.from(data, "base64")),
         scale = image.width / metadata.deviceWidth,
         [x, y, width, height] = box;
       const placed = [x - metadata.scrollOffsetX, y - metadata.scrollOffsetY - metadata.offsetTop];
       const inFrame = [placed[0] * scale, placed[1] * scale, width * scale, height * scale];
-      return {
-        at: metadata.timestamp * 1000 - watching.clicked,
-        samples: samplesOf(image, inFrame),
-      };
-    });
-    return paintedFrames(sampled, cover);
+      return { at: received - watching.clicked, samples: samplesOf(image, inFrame) };
+    };
+    return paintedFrames({ before: before.map(sampled), after: after.map(sampled) }, cover);
   };
   return watching;
 }
