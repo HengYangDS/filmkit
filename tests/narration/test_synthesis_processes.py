@@ -1,5 +1,6 @@
 """The synthesis narrating in several processes: the division it asks for, the one receipt it
-writes from the retained recordings, the single process it keeps, and a child that fails."""
+writes from the retained recordings, the single process it keeps, a child that fails, and the
+one line that refuses a narration whose process failed or whose run-on cut does not hold."""
 
 import json
 
@@ -9,7 +10,7 @@ import test_synthesis
 import filmkit.narration.processes as processes
 import filmkit.narration.synthesis as narration_synthesis
 import filmkit.repository as repository
-from filmkit.narration.processes import ProcessesError
+from filmkit.narration.retakes import retake_entry
 
 # The synthesis tests' sources and voice double, the fixture under its own name.
 ARGUMENTS, GROUPS, write_sources = (
@@ -37,8 +38,9 @@ class Child:
 
 def children(monkeypatch, fail=()):
     """Stand in for the children: each runs the synthesis itself, in this process and with the
-    voice double, on its own segments as a single narration process; one whose segments are in
-    `fail` writes a refusal and exits 1 instead."""
+    voice double, on its own segments as a single narration process, one that refuses with its
+    one line in its log and the status 1; one whose segments are in `fail` writes a refusal and
+    exits 1 instead."""
     started = []
 
     def start(command, log):
@@ -50,7 +52,11 @@ def children(monkeypatch, fail=()):
             return Child(1)
         with monkeypatch.context() as single:
             single.setenv(processes.VARIABLE, "1")
-            narration_synthesis.main(arguments)
+            try:
+                narration_synthesis.main(arguments)
+            except SystemExit as refused:
+                log.write_text(f"{refused.code}\n")
+                return Child(1)
         log.write_text("narrated\n")
         return Child(0)
 
@@ -151,7 +157,8 @@ def test_a_failed_child_refuses_and_leaves_the_edition_receipt_as_it_was(
     repository.write("receipt.json", {"records": [{"id": "00", "earlier": True}]})
     before = (tmp_path / "receipt.json").read_bytes()
     started = children(monkeypatch, fail=("02,04",))
-    with pytest.raises(ProcessesError, match="segments 02, 04 exited 1 .*Invalid generated"):
+    failed = "^zh: A narration process failed: segments 02, 04 exited 1 .*Invalid generated"
+    with pytest.raises(SystemExit, match=failed):
         narration_synthesis.main(ARGUMENTS)
     # The other child ran to its end, and no model was loaded here to narrate what failed.
     assert [child["ids"] for child in started] == ["02,04", "01,03"]
@@ -184,13 +191,13 @@ def test_every_run_clears_the_work_an_earlier_run_left_and_keeps_its_own(
 ):
     work = work_of(tmp_path)
     children(monkeypatch, fail=("02,04",))
-    with pytest.raises(ProcessesError):
+    with pytest.raises(SystemExit):
         narration_synthesis.main(ARGUMENTS)
     (work / "note-of-the-first-run.txt").write_text("left by the failed run\n")
     assert (work / "process-2.json").is_file()
     # A run that fails again starts from an empty folder: nothing of the first run is left.
     children(monkeypatch, fail=("02", "04"))
-    with pytest.raises(ProcessesError):
+    with pytest.raises(SystemExit):
         narration_synthesis.main(ARGUMENTS)
     assert sorted(path.name for path in work.iterdir()) == ["process-1.log", "process-2.log"]
     # A run that generates one segment in its own process clears the folder too, so no child's
@@ -200,6 +207,30 @@ def test_every_run_clears_the_work_an_earlier_run_left_and_keeps_its_own(
     monkeypatch.setattr(processes, "start", None)
     narration_synthesis.main([*ARGUMENTS, "--ids", "02"])
     assert not work.exists()
+
+
+def test_a_run_on_cut_that_does_not_hold_refuses_the_narration_in_one_line(
+    tmp_path, sources, monkeypatch
+):
+    # 02.1 is read on into 02.2 and cut while the voice double's take still sounds.
+    taken = retake_entry(1, LONG[0], {"spoken_text": LONG[1], "cut_sample": 24000})
+    cast = repository.read("cast.json")
+    repository.write("cast.json", {**cast, "retakes": {"02": {"groups": {"1": taken}}}})
+    with pytest.raises(SystemExit) as refused:
+        narration_synthesis.main([*ARGUMENTS, "--ids", "02"])
+    # The line names the edition, the thought, and its retake's seed, cut and take's length.
+    line = (
+        "zh: 02.1: its run-on cut at sample 24000 does not hold on the take synthesized at seed 1"
+    )
+    assert refused.value.code == f"{line}, 48000 samples long"
+    # In several processes, the one that narrates 02 ends with that line, which the narration's
+    # one line quotes from its log.
+    children(monkeypatch)
+    with pytest.raises(SystemExit) as refused:
+        narration_synthesis.main(ARGUMENTS)
+    log = repository.relative(work_of(tmp_path) / "process-1.log")
+    failed = f"zh: A narration process failed: segments 02, 04 exited 1 ({log}: {line}"
+    assert refused.value.code == f"{failed}, 48000 samples long)"
 
 
 def test_a_child_that_ends_well_without_its_recording_is_refused(sources, monkeypatch):
@@ -216,7 +247,7 @@ def test_a_child_that_ends_well_without_its_recording_is_refused(sources, monkey
 def test_a_value_that_is_no_count_refuses_before_any_effect(tmp_path, sources, monkeypatch):
     monkeypatch.setenv(processes.VARIABLE, "many")
     started = children(monkeypatch)
-    with pytest.raises(ProcessesError, match="FILMKIT_NARRATION_PROCESSES names 'many'"):
+    with pytest.raises(SystemExit, match="^zh: FILMKIT_NARRATION_PROCESSES names 'many'"):
         narration_synthesis.main(ARGUMENTS)
     assert started == []
     assert not (tmp_path / "audio").exists()

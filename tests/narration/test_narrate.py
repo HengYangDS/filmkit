@@ -1,6 +1,7 @@
 """Narrating, aligning and transcribing one edition through the production commands."""
 
 import json
+import subprocess
 import sys
 
 import pytest
@@ -104,6 +105,22 @@ def test_narrate_edition_runs_the_whole_edition_from_the_root(commands, capsys):
     # steps alone.
     printed = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [line["step"] for line in printed] == ["narration", "alignment", "transcription"]
+
+
+def test_a_step_that_fails_ends_the_narration_with_what_the_step_said(
+    commands, monkeypatch, capsys
+):
+    def failing(command, **options):
+        commands.append((command, options))
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(narration_narrate.child_processes, "run", failing)
+    with pytest.raises(SystemExit) as ended:
+        narration_narrate.main(["--language", "zh"])
+    # The synthesis said why on standard error; the narration adds nothing, runs no later step
+    # and ends with the status 1, its run recorded as ended by an error.
+    assert (ended.value.code, len(commands), capsys.readouterr().err) == (1, 1, "")
+    assert records.read(records.place("narrate", "zh")).outcome == "error"
 
 
 def test_a_dry_run_runs_only_the_narration_plan(commands):
