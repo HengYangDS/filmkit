@@ -13,3 +13,8 @@ The player check SHALL tell the frames before a switch's click from those after 
 
 - **WHEN** the browser's stamps count from another moment than the check's clock, so that every frame's stamp lies long before the click
 - **THEN** the frames received after the click are judged as frames after it, and the switch is read as on a browser whose stamps agree with the check's clock
+
+#### Scenario: A switch with no frame on one side of its click
+
+- **WHEN** no frame of the screencast reaches the check before it makes a switch's click, or none after it
+- **THEN** the readback reads the switch as not watched, fails the page naming the switch, and delivery refuses
