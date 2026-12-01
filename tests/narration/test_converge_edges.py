@@ -6,7 +6,7 @@ import wave
 
 import numpy as np
 import pytest
-from converging import RATE, SEED, counts, placed, record_of, seed_of
+from converging import RATE, SEED, counts, placed, record_of, seed_of, unmeasured, write_checks
 
 import filmkit.child_processes as child_processes
 import filmkit.narration.candidates as narration_candidates
@@ -246,3 +246,143 @@ def test_the_narration_is_given_twice_the_time_it_may_itself_wait_for_its_childr
     assert command[-5:] == ["-m", "filmkit.narration.narrate", "--language", "en", "--converging"]
     assert options["seconds"] == 4 * child_processes.STOP_SECONDS
     assert json.loads(capsys.readouterr().out)["step"] == "narration"
+
+
+def halting(voiced) -> np.ndarray:
+    """A take of the second thought that holds 0.9 s of quiet after its first word.
+
+    Aligned alone, its words are placed before that quiet and it is fluent; where the segment's
+    alignment places its second word after the quiet, the selection's gate refuses the pause.
+    """
+    quiet = np.zeros(round(0.9 * RATE), dtype=np.int16)
+    return np.concatenate([voiced(seconds=1.2), quiet, voiced(seconds=0.9, quiet_first=False)])
+
+
+def test_a_choice_the_narration_refuses_is_named_with_the_round_it_sent_its_thought_to(
+    studio, voiced
+):
+    # Round 1's candidate halts as the first take does: it passes every line alone, and the
+    # selection's gate refuses its pause on round 1's narration. Round 2's settles the thought.
+    studio.words = lambda record: placed(record, gap=1.9)
+    studio.begin([voiced(), halting(voiced)])
+    studio.sound = lambda seed, _text: (
+        halting(voiced) if seed == seed_of(11) else voiced(seconds=3.0)
+    )
+    cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "1"])
+    (entry,) = record_of()["thoughts"]
+    assert entry["first"] == {"seed": SEED, "failed": ["gate-pause"]}
+    assert [take["failed"] for take in entry["candidates"]] == [[], []]
+    assert entry["chosen"] == [
+        {"round": 1, "seed": seed_of(11), "kind": "plain"},
+        {"round": 2, "seed": seed_of(12), "kind": "plain"},
+    ]
+    later = [{"round": 2, "seed": seed_of(11), "failed": ["gate-pause"]}]
+    assert entry.get("later_refusals") == later
+    assert (entry["final"], entry["settled"]) == ({"seed": seed_of(12), "failed": []}, True)
+
+
+def test_a_take_refused_again_by_the_lines_already_named_adds_nothing(studio, voiced):
+    studio.begin([voiced(), voiced(natural=False)])
+    studio.sound = lambda _seed, _text: voiced(natural=False)
+    with pytest.raises(SystemExit, match=r"26\.2: not narratable as written"):
+        cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "1"])
+    (entry,) = record_of()["thoughts"]
+    # Round 2 was taken on the first take, refused by the lines its `first` names.
+    assert [take["round"] for take in entry["candidates"]] == [1, 2]
+    assert entry["first"] == entry["final"] == {"seed": SEED, "failed": ["ending"]}
+    assert "later_refusals" not in entry
+
+
+def after_a_quiet(record: dict) -> list[tuple[str, float, float]]:
+    """A segment's words as `placed` places them, but a run-on take's last word after its quiet.
+
+    Where the first thought holds a run-on take, that thought's last word is placed 2.3 s into it,
+    after the quiet the take holds.
+    """
+    found = placed(record)
+    first = record["utterance_groups"]["records"][0]
+    if "run_on" in first:
+        start = first["start_sample"] / RATE
+        found[1] = ("thought", start + 2.3, start + 2.9)
+    return found
+
+
+def read_on_after_a_quiet(studio, voiced) -> None:
+    """The stand-in edition, its first thought's run-on candidate halting after its first word.
+
+    The first thought's take ends abruptly. Its run-on candidate holds 0.9 s of quiet after its
+    first word, then ends naturally in the quiet before the next words. Aligned alone, the take
+    cut from it is fluent; the segment's alignment places its last word after the quiet, and the
+    selection's gate refuses the pause.
+    """
+    whole = "First thought. Second thought."
+    read_on = np.concatenate(
+        [
+            voiced(seconds=1.2),
+            np.zeros(round(0.9 * RATE), dtype=np.int16),
+            voiced(seconds=0.9, quiet_first=False),
+            np.zeros(round(0.2 * RATE), dtype=np.int16),
+            np.full(round(0.8 * RATE), 3000, dtype=np.int16),
+        ]
+    )
+    studio.sound = lambda _seed, text: read_on if text == whole else voiced(natural=False)
+    studio.aligner.placed[whole] = [
+        ("First", 0.15, 0.55),
+        ("thought", 2.3, 2.9),
+        ("Second", 3.35, 3.7),
+        ("thought", 3.7, 4.0),
+    ]
+    studio.words = after_a_quiet
+    studio.begin([voiced(natural=False), voiced()])
+
+
+def test_a_choice_the_last_narration_refuses_is_named_with_no_round(studio, voiced):
+    read_on_after_a_quiet(studio, voiced)
+    with pytest.raises(SystemExit) as refused:
+        cli.main(["narrate", "--edition", "en", "--rounds", "0", "--takes", "1"])
+    lines = str(refused.value).splitlines()
+    assert lines[1] == "  26.1: not narratable as written; its take fails gate-pause"
+    (entry,) = record_of()["thoughts"]
+    (candidate,) = entry["candidates"]
+    assert (candidate["kind"], candidate["failed"]) == ("run-on", [])
+    assert entry["chosen"] == [{"round": "run-on", "seed": seed_of(11), "kind": "run-on"}]
+    # No round followed the run-on round: the item names the take and its lines alone.
+    later = [{"seed": seed_of(11), "failed": ["gate-pause"], "run_on": candidate["run_on"]}]
+    assert entry.get("later_refusals") == later
+
+
+def test_a_second_run_after_a_later_refusal_writes_the_same_record(studio, voiced):
+    read_on_after_a_quiet(studio, voiced)
+    arguments = ["narrate", "--edition", "en", "--rounds", "0", "--takes", "1"]
+    with pytest.raises(SystemExit):
+        cli.main(arguments)
+    former = record_of()
+    named = [
+        (item["seed"], item["failed"]) for item in former["thoughts"][0].get("later_refusals", [])
+    ]
+    assert named == [(seed_of(11), ["gate-pause"])]
+    with pytest.raises(SystemExit):
+        cli.main(arguments)
+    assert unmeasured(record_of()) == unmeasured(former)
+
+
+def test_a_refusal_a_later_run_meets_first_is_named_with_that_run_s_round(studio, voiced):
+    studio.words = placed
+    studio.begin([voiced(), voiced(natural=False)])
+    studio.sound = lambda seed, _text: (
+        halting(voiced) if seed == seed_of(11) else voiced(seconds=3.0)
+    )
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    (entry,) = record_of()["thoughts"]
+    assert (entry["final"], entry["settled"]) == ({"seed": seed_of(11), "failed": []}, True)
+    # The segment is aligned again with the second thought's last word after the quiet its take
+    # holds, as a later narration may align it: the selection's gate now refuses that take.
+    studio.words = lambda record: placed(record, gap=1.9)
+    receipt = repository.read(narration_converge.evidence_paths("en")["receipt"])
+    write_checks("en", receipt["records"], studio.words)
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "2"])
+    (entry,) = record_of()["thoughts"]
+    later = [{"round": 1, "seed": seed_of(11), "failed": ["gate-pause"]}]
+    assert entry.get("later_refusals") == later
+    assert entry["chosen"][-1] == {"round": 1, "seed": seed_of(12), "kind": "plain"}
+    assert (entry["final"], entry["settled"]) == ({"seed": seed_of(12), "failed": []}, True)

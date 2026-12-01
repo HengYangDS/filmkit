@@ -108,6 +108,8 @@ COMMAND, MEASURED = "converge", "run"
 # The record's key that names the retakes a run released before it first narrated.
 RELEASED = "retakes_released"
 RUN_ON = "run-on"
+# The key of an entry that names each later refusal of its thought (`refused_again`).
+LATER = "later_refusals"
 NOT_NARRATABLE = "not narratable as written"
 UNTRIED = "refused by the last narration, with no round left: no candidate was tried"
 CARRIED = ("run_on", "thought_end", "next_start", "run_on_take")
@@ -265,21 +267,40 @@ def entries(former: dict, rows: list[dict]) -> dict[str, dict]:
     }
 
 
+def take_of(row: dict) -> dict:
+    """The take a judged thought holds: its seed, its failed lines and, where bound, its run-on."""
+    take = {"seed": row["seed"], "failed": row["failed"]}
+    if "run_on_bound" in row:
+        take["run_on"] = row["run_on_bound"]
+    return take
+
+
 def entry_of(found: dict, row: dict) -> dict:
     """The record's entry of a refused thought, begun with the take it had when first refused."""
-    first = {"seed": row["seed"], "failed": row["failed"]}
-    if "run_on_bound" in row:
-        first["run_on"] = row["run_on_bound"]
     return found.setdefault(
         row["thought"],
         {
             "thought": row["thought"],
             "spoken_sha256": row["spoken_sha256"],
-            "first": first,
+            "first": take_of(row),
             "candidates": [],
             "chosen": [],
         },
     )
+
+
+def refused_again(entry: dict, row: dict, number: int | str | None) -> None:
+    """Name a later refusal of a thought under its entry, which was begun before.
+
+    The refusal is the take the thought holds now and the lines that refuse it, with the round that
+    it sends the thought to, or with none after the thought's last round; nothing is named where
+    the entry's first refusal or one of its later ones names that take and those lines.
+    """
+    take = take_of(row)
+    named = [entry["first"]]
+    named += [{k: v for k, v in item.items() if k != "round"} for item in entry.get(LATER, [])]
+    if take not in named:
+        entry.setdefault(LATER, []).append(take if number is None else {"round": number, **take})
 
 
 def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
@@ -291,7 +312,10 @@ def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
     proposals = []
     checked = judgment.checked(script, cast, records, refused, edition.places.reference)
     for record, child, row in checked:
+        begun = row["thought"] in found
         entry = entry_of(found, row)
+        if begun:
+            refused_again(entry, row, number)
         following = None
         if run_on:
             thoughts = receipt_thoughts(records)
@@ -350,6 +374,9 @@ def write_record(
     for name, row in final.items():
         if not row["failed"] and name not in found:
             continue
+        if row["failed"] and ended and name in found:
+            # The run's last narration refused the take after the thought's last round.
+            refused_again(found[name], row, None)
         entry = entry_of(found, row)
         entry["final"] = {"seed": row["seed"], "failed": row["failed"]}
         entry["settled"] = settled(row)
