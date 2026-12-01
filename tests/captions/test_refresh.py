@@ -88,6 +88,23 @@ def test_a_presentation_revision_records_what_it_replaces(edition):
     assert list(receipt)[-1] == "caption_revision"
 
 
+def test_a_caption_revision_of_a_script_that_states_no_spoken_text_is_a_presentation_revision(
+    edition,
+):
+    # The timeline holds the segment's spoken text, which the engine derives; the script states
+    # none, as no script does once the key is withdrawn.
+    def revise(script) -> None:
+        script["segments"][0].pop("spoken_text", None)
+        script["segments"][0]["caption_phrases"] = ["甲乙。", "丙丁。"]
+
+    revise_script(edition, revise)
+    captions_refresh.refresh_captions(edition)
+    receipt, (segment,) = read(edition.audio_assembly), read(edition.timeline)["segments"]
+    assert receipt["caption_revision"]["scope"] == captions_refresh.PRESENTATION_SCOPE
+    assert segment["caption_phrases"] == ["甲乙。", "丙丁。"]
+    assert segment["spoken_text"] == "甲乙。丙丁。"
+
+
 def test_a_presentation_revision_requires_the_assembled_waveform(edition):
     revise_script(edition, lambda script: script["segments"][0].update(visual_events=[]))
     edition.soundtrack.write_bytes(b"RIFF another narration")

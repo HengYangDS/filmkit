@@ -221,6 +221,16 @@ def test_the_derived_picture_reads_what_the_validation_of_the_captioned_picture_
         assert not missing, sorted(str(path) for path in missing)
 
 
+def test_the_assembly_binds_the_pronunciation_its_timeline_derives_each_spoken_text_through(table):
+    # The pronunciation reads the declaration's [pronunciation] sources, as the narration's does.
+    for code in table.codes:
+        edition = Edition(code)
+        assembled = table.nodes["assemble"].inputs(edition)
+        narrated = table.nodes["narrate"].inputs(edition)
+        for name in ("pronunciation", "declaration.pronunciation"):
+            assert assembled.get(name) == narrated[name], (code, name)
+
+
 def test_the_table_loads_beside_a_receipt_that_cannot_be_read(tmp_path, monkeypatch):
     root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)

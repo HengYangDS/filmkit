@@ -307,6 +307,9 @@ def test_a_pronunciation_refused_in_a_film_with_terms_is_named_under_its_own_edi
 
 # The Chinese edition's pronunciation, whose faults the cases below name.
 CHINESE = Edition("zh").places.pronunciation
+# Why the picture reads draw no edition whose pronunciation does not read: its timeline derives
+# each segment's spoken text through it.
+UNREAD = "its pronunciation does not read, which the question declaration or readings names"
 
 
 def test_a_pronunciation_of_another_form_is_named_once_under_its_own_edition(copied):
@@ -316,6 +319,7 @@ def test_a_pronunciation_of_another_form_is_named_once_under_its_own_edition(cop
     assert said.startswith(f"zh: {CHINESE} is not an edition's pronunciation: normalization.0: ")
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
     assert verdict["outcome"] == "refuse"
+    assert verdict["picture_reads"]["not_loaded"] == {"zh": UNREAD}
 
 
 # How the Chinese pronunciation cannot be read, each with what the loader's one line says of it.
@@ -334,6 +338,7 @@ def test_a_pronunciation_that_cannot_be_read_is_named_by_the_loader_alone(copied
     (named,) = verdict["findings"]["declaration"]
     assert said in named and CHINESE in named
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"declaration": [named]}
+    assert verdict["picture_reads"]["not_loaded"] == {"zh": UNREAD}
 
 
 def test_a_term_one_normalization_does_not_give_is_named_once_under_its_edition(

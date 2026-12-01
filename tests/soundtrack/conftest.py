@@ -123,6 +123,8 @@ def two_chapters(tmp_path, monkeypatch, performance):
     }
     (tmp_path / edition.script).parent.mkdir(parents=True)
     (tmp_path / edition.script).write_text(json.dumps(script, ensure_ascii=False))
+    # The pronunciation that derives each segment's spoken text: it respells nothing.
+    repository.write(edition.places.pronunciation, {"normalization": []})
     edition.narration_selected.write_text(json.dumps({"records": records}, ensure_ascii=False))
     edition.alignment_selected.write_text(json.dumps({"records": alignments}, ensure_ascii=False))
     return edition

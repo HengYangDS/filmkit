@@ -1,6 +1,7 @@
 """A segment's spoken text, derived where it is read from its text through its edition's
 pronunciation, which no script states (OpenSpec Change `derive-each-segments-spoken-text`)."""
 
+import filmkit.api as api
 import filmkit.narration.converge as narration_converge
 import filmkit.repository as repository
 from filmkit.narration.pronunciation import (
@@ -44,3 +45,18 @@ def test_a_segment_that_states_no_spoken_text_is_planned_on_its_derived_one(copi
     assert [plan["text"] for plan in plans] == segment["utterance_groups"]
     assert "".join(plan["spoken_text"] for plan in plans) == pronunciation_text(segment, contract)
     assert plans[-1]["spoken_text"].endswith("so every re-build produces the same voice.")
+
+
+def test_the_timeline_the_checks_derive_holds_each_spoken_text_right_after_its_text(copied):
+    # The script states no spoken text, as no script does once the key is withdrawn.
+    script = repository.read(Edition("en").script)
+    bare = [{k: v for k, v in s.items() if k != "spoken_text"} for s in script["segments"]]
+    repository.write(Edition("en").script, {**script, "segments": bare})
+    respelled()
+    segments = api.derived_timeline("en")["segments"]
+    for segment in segments:
+        keys = list(segment)
+        assert keys[keys.index("text") + 1] == "spoken_text", segment["id"]
+    said = {segment["id"]: segment["spoken_text"] for segment in segments}
+    assert said == {s["id"]: s["text"].replace("rebuild", "re-build") for s in bare}
+    assert [sid for sid, spoken in said.items() if "re-build" in spoken] == ["02", "04"]

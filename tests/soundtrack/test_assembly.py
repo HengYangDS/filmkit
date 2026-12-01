@@ -21,7 +21,8 @@ from filmkit.film import FILM
 
 REPOSITORY = repository.ROOT
 RATE = 48000
-# The timeline that the assembly wrote for the two chapters before any script marked an anchor.
+# The timeline that the assembly wrote for the two chapters before any script marked an anchor,
+# each segment's spoken text derived since (written_by.since).
 GOLDEN = json.loads((Path(__file__).parent / "golden/two-chapters-timeline.json").read_text())
 
 
@@ -348,6 +349,18 @@ def test_a_timeline_without_anchors_keeps_the_bytes_written_before_anchors(two_c
 
 
 @pytest.mark.ffmpeg
+def test_the_assembly_writes_each_derived_spoken_text_right_after_its_text(two_chapters):
+    # The script states none; the edition's pronunciation respells 丙丁 as 饼丁.
+    rule = {"display": "丙丁", "spoken": "饼丁", "kind": "homophone"}
+    repository.write(two_chapters.places.pronunciation, {"normalization": [rule]})
+    soundtrack_assembly.assemble(two_chapters)
+    for segment in json.loads(two_chapters.timeline.read_text())["segments"]:
+        keys = list(segment)
+        assert keys[keys.index("text") + 1] == "spoken_text", segment["id"]
+        assert (segment["text"], segment["spoken_text"]) == ("甲乙。丙丁。", "甲乙。饼丁。")
+
+
+@pytest.mark.ffmpeg
 def test_each_anchor_takes_the_times_of_its_first_and_last_words(two_chapters):
     path = repository.ROOT / two_chapters.script
     script = json.loads(path.read_text())
@@ -489,6 +502,7 @@ def english_edition(tmp_path, monkeypatch, performance) -> production.Edition:
         "segments": segments,
     }
     repository.write(edition.script, script)
+    repository.write(edition.places.pronunciation, {"normalization": []})
     repository.write(edition.narration_selected, {"records": records})
     repository.write(edition.alignment_selected, {"records": alignments})
     return edition
