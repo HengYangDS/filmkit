@@ -17,8 +17,10 @@ measures (`filmkit.graph.host`) and names the node and edition in `FILMKIT_NODE`
 child inherits (`filmkit.graph.opens`), and a whole run's key in `FILMKIT_KEY`, beside it: each
 output the run writes resolves to its key folder, which the opening makes (`filmkit.graph.places`).
 A run into the key of a replaced record first removes that key's folders and the replaced record,
-which another run left; a run of the standing record's key must leave the bytes that record
-states, and its close fails it, naming each place where it left others (design decision 1 of
+which another run left. A run of the standing record's key, where that record passed and every
+output stands as it states when the run opens, must leave those bytes, and its close fails it,
+naming each place where it left others; an output removed or changed since, as a refusal asks of
+a faulty picture, the run makes again (`intact`, design decision 1 of
 key-outputs-by-their-inputs).
 The close states the outputs, takes the start, seconds,
 load, phases and settings from the same `Run`, and writes the node's run record, or for a run
@@ -305,6 +307,7 @@ class NodeRun:
             self.key = (
                 places.key(node.name, code, way, self.inputs, engine, attempt) if whole else None
             )
+            self.held = self.key is not None and intact(self.before, self.key)
             if self.key:
                 key_folders(node, edition, self.key)
         self.label, self.outer = nodes.key(node.name, code), os.environ.get(opens.NODE)
@@ -350,7 +353,7 @@ class NodeRun:
         previous_class = self.before.host_class if self.before else None
         known = self.before.outputs if self.before else {}
         outputs = stated(self.node.outputs(self.edition), known)
-        if self.key and self.before and self.before.key == self.key:
+        if self.held and self.before:
             left = [
                 state.path
                 for name, state in outputs.items()
@@ -374,6 +377,16 @@ class NodeRun:
             records.write(records.RunRecord(**common, inputs=self.inputs, key=self.key))
         else:
             records.write(records.PartialRecord(**common))
+
+
+def intact(record: records.RunRecord | None, run_key: str) -> bool:
+    """Whether a run of this key is held to the bytes a record states: the record is of the key,
+    passed and states each output as it stands, compared by size and time and hashed only where
+    they differ."""
+    if record is None or record.key != run_key or record.outcome != "pass":
+        return False
+    found = (records.compare("output", n, s, full=False) for n, s in record.outputs.items())
+    return all(compared.result in ("same", "touched") for compared in found)
 
 
 def key_folders(node: nodes.Node, edition: Edition | None, run_key: str) -> None:

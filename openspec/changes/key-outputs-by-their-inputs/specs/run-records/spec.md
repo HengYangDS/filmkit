@@ -21,7 +21,7 @@ The engine SHALL derive each edge from the places that nodes read and write, eac
 
 ### Requirement: A run writes its outputs below a key of its inputs
 
-A run SHALL write each output at its place of today with `<node>/<key>/` before the last part, its key the first 16 hexadecimal digits of the SHA-256 of its node, edition, way, inputs by name and digest, engine version, `released.json` digest, pins and, for a redo, attempt. A run into the folder of a replaced record's key SHALL remove it first; a run of the standing record's key SHALL fail where it leaves other bytes there.
+A run SHALL write each output at its place of today with `<node>/<key>/` before the last part, its key the first 16 hexadecimal digits of the SHA-256 of its node, edition, way, inputs by name and digest, engine version, `released.json` digest, pins and, for a redo, attempt. A run into the folder of a replaced record's key SHALL remove it first.
 
 #### Scenario: A rebuild leaves the earlier outputs as they were
 
@@ -33,10 +33,19 @@ A run SHALL write each output at its place of today with `<node>/<key>/` before 
 - **WHEN** `select:en` runs again with every input unchanged, as the convergence of a narration that reuses every take runs it
 - **THEN** it writes the folder of its standing record's key with the bytes that record states, and no node after it is stale
 
+### Requirement: A run of the standing key leaves its bytes and makes again a removed output
+
+Where the standing record passed and every output stood as it states when a run of its key opened, the run SHALL fail where it leaves other bytes in that key's folder, naming each place. Where an output was removed or changed since, the run SHALL make it again in that folder.
+
 #### Scenario: Other bytes in the standing key's folder
 
-- **WHEN** a run of the standing record's key leaves there a file that the record does not state
+- **WHEN** every output stands as the passing standing record states it, and a run of that record's key leaves there a file that the record does not state
 - **THEN** the run fails, naming the file
+
+#### Scenario: An output removed from its key's folder
+
+- **WHEN** the picture of `render-picture-uncaptioned:zh` is removed from its standing record's key folder, as a refusal of `compare-pictures` asks, and `filmkit build render-picture-uncaptioned:zh` runs
+- **THEN** the render writes the picture again in that folder, its run passes, and `compare-pictures:zh` is stale
 
 ### Requirement: A place resolves through its writer's standing record
 
