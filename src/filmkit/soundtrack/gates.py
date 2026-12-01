@@ -255,13 +255,13 @@ def sound_findings(clarity_measured: dict, endings_measured: dict) -> list[str]:
 
 def bound_inputs(edition: Edition) -> dict[str, Path]:
     """The inputs the gate record binds, by the key of each one's SHA-256: the soundtrack and
-    the timeline it measures, the assembly record whose levels its endings read, and the film's
-    declaration, whose clarity floors it holds them to."""
+    the timeline it measures and the assembly record whose levels its endings read. The tables of
+    the declaration whose floors it holds them to its node binds (`graph.bindings.gated`; design
+    decision 4 of key-outputs-by-their-inputs)."""
     return {
         "soundtrack_sha256": edition.soundtrack,
         "timeline_sha256": edition.timeline,
         "assembly_sha256": edition.audio_assembly,
-        "declaration_sha256": repository.ROOT / repository.DECLARATION,
     }
 
 

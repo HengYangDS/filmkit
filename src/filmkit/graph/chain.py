@@ -34,7 +34,6 @@ from filmkit.graph.bindings import (
     ASSEMBLED,
     LOADED,
     NARRATED,
-    SELECTED,
     authored,
     caches,
     check_outputs,
@@ -56,6 +55,7 @@ from filmkit.graph.bindings import (
     pictured,
     rendered,
     root,
+    selected,
     sources,
     stage,
     staged_picture,
@@ -194,7 +194,7 @@ TABLE = (
     ),
     Node(
         "select",
-        {"default": lambda e: declared(e, SELECTED) | sources(e) | narration(e)},
+        {"default": lambda e: selected(e) | sources(e) | narration(e)},
         lambda e: {
             "narration_selected": e.narration_selected,
             "alignment_selected": e.alignment_selected,
@@ -455,14 +455,14 @@ SHARED = {
 # its path, and a change outside that part leaves the check fresh, as the convergence and the
 # audition need, since they write the cast after the check.
 # A render holds the picture gate's record to what the gate binds and the render does not read
-# itself (`rendering.require_passing_gates`): the declaration, which the gate binds whole, and the
-# uncaptioned stage's record, on which the mass audit measured. The render binds the gate's record
-# and waits for it, so their bytes are no input of the render. Once `key-outputs-by-their-inputs`
-# drops the gate's input digests, these reads go with them.
-GATE_ASIDE = {"declaration_sha256": "declaration", "uncaptioned_stage_sha256": "uncaptioned_stage"}
+# itself (`rendering.require_passing_gates`): the uncaptioned stage's record, on which the mass
+# audit measured. The render binds the gate's record and waits for it, so the stage record's bytes
+# are no input of the render. The gate's record binds no digest of the declaration, whose tables
+# the gate's node binds (design decision 4 of key-outputs-by-their-inputs); this read goes with
+# R3, which replaces the picture owners' comparisons of digests.
+GATE_ASIDE = {"uncaptioned_stage_sha256": "uncaptioned_stage"}
 GATE_BINDING = (
-    "a render holds the picture gate's record to the declaration, which the gate binds whole, "
-    "and to the uncaptioned stage's record",
+    "a render holds the picture gate's record to the uncaptioned stage's record",
     lambda e: {name: picture_gates.bound_inputs(e)[key] for key, name in GATE_ASIDE.items()},
 )
 ASIDE: dict[str, tuple[str, Callable[[Edition], Places]]] = {

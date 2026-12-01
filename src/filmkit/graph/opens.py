@@ -422,7 +422,7 @@ class _Judged:
         inputs = list(self.node.inputs(self.edition, way).values())
         outputs = list(self.node.outputs(self.edition).values())
         self.reads, self.writes = real([*inputs, *outputs]), real(outputs)
-        # The declaration's tables it declares, and those its run read.
+        # The declaration's tables and parts of tables it declares, and the tables its run read.
         self.tables = {
             item.name
             for item in inputs
@@ -445,15 +445,17 @@ class _Judged:
 
 def real(places: Iterable[object]) -> list[tuple[Path, str | None]]:
     """Each declared place by its real path and, for a folder, its pattern: a table of the
-    declaration as `<declaration>#<table>`, as the recorder names a read of it, and any other
-    part of a source as the source, every read of which is a read of the part, since its owner
-    reads the source only through the part's function (design decision 1 of
+    declaration, or a part of one, as `<declaration>#<table>`, as the recorder names a read of
+    the table, so that a read of the narration table is a read of each part of it a node
+    declares (`records.table_of`; design decision 4 of key-outputs-by-their-inputs); and any
+    other part of a source as the source, every read of which is a read of the part, since its
+    owner reads the source only through the part's function (design decision 1 of
     bind-the-part-each-node-reads)."""
     from filmkit.graph import records
 
     return [
         (
-            Path(os.path.realpath(f"{item.path}#{item.name}"))
+            Path(os.path.realpath(f"{item.path}#{records.table_of(item.name)}"))
             if isinstance(item, records.Part) and records.is_table(item)
             else Path(os.path.realpath(place(item))),
             getattr(item, "pattern", None),
@@ -502,7 +504,7 @@ def check(log: Path, table=None) -> Report:
     outputs; a `.partial` sibling renamed over its target is no write, the target is, and a
     rename's source that the same process did not write is a removal from its place."""
     import filmkit.repository as repository
-    from filmkit.graph import bindings, chain
+    from filmkit.graph import bindings, chain, records
 
     table = table or chain.table()
     # The files the engine reads at start-up, read once a check, at its first start-up read.
@@ -559,7 +561,8 @@ def check(log: Path, table=None) -> Report:
             f"{'its outputs do' if writes else 'its declaration does'} not name"
         )
     for name, judging in judged.items():
-        unread = sorted(judging.tables - judging.read - set(bindings.LOADED))
+        read = judging.read | set(bindings.LOADED)
+        unread = sorted(part for part in judging.tables if records.table_of(part) not in read)
         if unread:
             report.unread[name] = unread
     return report

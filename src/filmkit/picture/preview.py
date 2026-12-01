@@ -13,8 +13,9 @@ build/runtime/work/preview/<code>-<start>-<end>/, whole: the stretch's uncaption
 1920 x 1080, and its captioned stage beside it unless it only audits; the audits' reports, which
 the picture gate's own two functions run one after another and judge over the stretch
 (`gates.audited`, `gates.audit_findings`); and the judgement, which names the composition, the
-timeline and the declaration by their SHA-256, read before the preview staged and again after it
-judged. Unless it only audits, the folder then holds the picture drawn from the captioned stage at
+timeline by their SHA-256 and the declaration's tables that the picture gate's node binds by
+their digests, read before the preview staged and again after it judged. Unless it only audits,
+the folder then holds the picture drawn from the captioned stage at
 60 fps in `renderer.spans()` spans with its receipt, `preview.mp4` with the soundtrack's stretch
 muxed in the film package's audio arguments, and its still scan in the stretch's own times. The
 preview prints each gated finding in the gate's words, each still run at the limit, and, for its
@@ -49,11 +50,14 @@ from filmkit.specification import FPS
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from filmkit.graph.records import State
+
 # The previews' folders, one for each edition's stretch, below the film's root.
 WORK = Path("build/runtime/work/preview")
 # The bindings of a gate record that a judgement names, read before the stage and after the
-# judgement (`gates.bound_inputs`).
-JUDGED = ("composition_sha256", "timeline_sha256", "declaration_sha256")
+# judgement (`gates.bound_inputs`), beside the declaration's tables that the picture gate's node
+# binds (`judged_inputs`; design decision 4 of key-outputs-by-their-inputs).
+JUDGED = ("composition_sha256", "timeline_sha256")
 
 
 def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) -> int:
@@ -85,12 +89,11 @@ def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) 
     with measured("audits"):
         gates.audited(edition, folder / "audits", folder / "stage-uncaptioned", (start, end))
         judged = gates.audit_findings(edition, folder / "audits", (start, end))
-    changed = [name for name, digest in judged_inputs(edition).items() if bound[name] != digest]
+    again = judged_inputs(edition)
+    changed = [now.path for name, now in again.items() if bound[name].sha256 != now.sha256]
     if changed:
-        places = gates.bound_inputs(edition)
-        named = ", ".join(repository.relative(places[name]) for name in changed)
-        raise PictureError(f"{named} changed while the {code} preview judged it")
-    judgement(folder, (start, end), bound, judged)
+        raise PictureError(f"{', '.join(changed)} changed while the {code} preview judged it")
+    judgement(folder, (start, end), {name: state.sha256 for name, state in bound.items()}, judged)
     if audit_only:
         return 1 if judged.gated else 0
     with measured("draw"):
@@ -145,11 +148,15 @@ def stretch(timeline: dict, runtime: int, chapter: int | None, span: str | None)
     return int(found[1]), int(found[2])
 
 
-def judged_inputs(edition: Edition) -> dict[str, str]:
-    """The SHA-256 of the composition, the timeline and the declaration, as a gate record binds
-    them (`gates.bound_inputs`)."""
+def judged_inputs(edition: Edition) -> dict[str, State]:
+    """The composition and the timeline as a gate record binds them (`JUDGED`), and each table of
+    the declaration that the picture gate's node binds (`bindings.pictured`), as a run record
+    states each: its path below the root and its digest."""
+    from filmkit.graph import bindings, records
+
     places = gates.bound_inputs(edition)
-    return {name: repository.sha(places[name]) for name in JUDGED}
+    named = {name: places[name] for name in JUDGED} | bindings.pictured(edition)
+    return {name: records.stated(place) for name, place in named.items()}
 
 
 def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.Judgement) -> None:
@@ -170,7 +177,7 @@ def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.
     repository.write(folder / "judgement.json", record)
     for finding in judged.gated:
         print(finding)
-    shown = ("verdict", "stretch", "frames_checked", *JUDGED)
+    shown = ("verdict", "stretch", "frames_checked", *bound)
     print(json.dumps({key: record[key] for key in shown}))
 
 

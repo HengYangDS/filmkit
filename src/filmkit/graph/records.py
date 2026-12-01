@@ -35,7 +35,7 @@ import filmkit.repository as repository
 
 if TYPE_CHECKING:
     import os
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
 # The schema this engine writes and reads; a record of any other is unreadable.
 SCHEMA = 1
@@ -154,9 +154,10 @@ class Part(NamedTuple):
     """A named part of a source as an input: the source's file and the part's name (design
     decision 1 of bind-the-part-each-node-reads). A part of the film's declaration is one of its
     top-level tables, by the name the file gives it, `identity` for the declaration's own values
-    (design decision 12 of build-a-film-by-its-verbs); a part of a JSON source is one that `parts`
-    names, which its owner reads through the part's one function. A record states a part at
-    `<file>#<name>`, with the file's size and time and the digest of the part's canonical JSON."""
+    (design decision 12 of build-a-film-by-its-verbs), or a part of its narration table
+    (`narration_parts`); a part of a JSON source is one that `parts` names, which its owner reads
+    through the part's one function. A record states a part at `<file>#<name>`, with the file's
+    size and time and the digest of the part's canonical JSON."""
 
     path: Path
     name: str
@@ -177,12 +178,51 @@ def parts() -> dict[str, Callable[[dict], object]]:
 
 
 def is_table(part: Part) -> bool:
-    """Whether a part is a table of the declaration: one that `parts` does not name."""
+    """Whether a part is of the declaration, a table or a part of one (`table_of`): one that
+    `parts` does not name."""
     return part.name not in parts()
 
 
 # The table of the declaration's own values, which no table of the file holds.
 IDENTITY = "identity"
+# The narration table and the part of it that holds its flow and its terms, which the selection
+# and the assembly read; each edition's hearings are a part of their own (`heard`), which the
+# edition's selection and sound gate read (design decision 4 of key-outputs-by-their-inputs).
+NARRATION = "narration"
+FLOW_AND_TERMS = f"{NARRATION}.flow_and_terms"
+
+
+def heard(code: str) -> str:
+    """The name of the part of the narration table that holds an edition's hearings."""
+    return f"{NARRATION}.heard.{code}"
+
+
+def table_of(name: str) -> str:
+    """The table of the declaration that holds a part of it by the part's name: the narration
+    table for each of its parts, and a table itself for a table."""
+    return name.partition(".")[0]
+
+
+def narration_parts(table: dict, codes: Iterable[str]) -> dict[str, object]:
+    """The parts of the narration table as its JSON holds them: its flow and its terms, and the
+    hearings of each edition that `codes` or a hearing names, each in the order the table holds
+    them, as the selection and the sound gate read them (`record.edition == edition.code`)."""
+    listed = table.get("heard")
+    hearings = [r for r in listed if isinstance(r, dict)] if isinstance(listed, list) else []
+    named = dict.fromkeys([*codes, *(record.get("edition") for record in hearings)])
+    return {FLOW_AND_TERMS: {"flow": table.get("flow"), "terms": table.get("terms")}} | {
+        heard(code): [record for record in hearings if record.get("edition") == code]
+        for code in named
+    }
+
+
+def digests_of(tables: dict[str, object]) -> dict[str, str]:
+    """The digest of each table of a declaration's JSON, and of each part of its narration table
+    (`narration_parts`), over the editions its `editions` table names."""
+    narration, editions = tables.get(NARRATION), tables.get("editions")
+    codes = editions if isinstance(editions, dict) else {}
+    found = narration_parts(narration, codes) if isinstance(narration, dict) else {}
+    return {name: canonical(value) for name, value in {**tables, **found}.items()}
 
 
 def table_names(model: type[BaseModel]) -> dict[str, str]:
@@ -203,8 +243,8 @@ def canonical(value: object) -> str:
 
 
 def table_digests(declaration: BaseModel) -> dict[str, str]:
-    """Each table of a loaded declaration by the digest of its canonical JSON
-    (`model_dump(mode="json")`, sorted keys)."""
+    """Each table of a loaded declaration, and each part of its narration table, by the digest
+    of its canonical JSON (`model_dump(mode="json")`, sorted keys; `digests_of`)."""
     dumped = declaration.model_dump(mode="json", by_alias=True)
     grouped: dict[str, dict] = {}
     for name, table in table_names(type(declaration)).items():
@@ -213,7 +253,7 @@ def table_digests(declaration: BaseModel) -> dict[str, str]:
             grouped.setdefault(IDENTITY, {})[field] = dumped[field]
         else:
             grouped[table] = dumped[field]
-    return {table: canonical(value) for table, value in grouped.items()}
+    return digests_of(grouped)
 
 
 # Each declaration's table digests, by its path, size and time.
@@ -221,8 +261,9 @@ _TABLES: dict[tuple[str, int, int], dict[str, str]] = {}
 
 
 def tables_of(path: Path, found: os.stat_result) -> dict[str, str]:
-    """The table digests of the declaration at a path, at the size and time it has: of the film it
-    loads, or, for one that does not load, of its TOML's tables, so that a change still shows."""
+    """The table and part digests of the declaration at a path, at the size and time it has: of
+    the film it loads, or, for one that does not load, of its TOML's tables, so that a change
+    still shows."""
     named = (str(path), found.st_size, found.st_mtime_ns)
     if named not in _TABLES:
         import filmkit.film as film
@@ -235,7 +276,7 @@ def tables_of(path: Path, found: os.stat_result) -> dict[str, str]:
             raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
             own = {k: v for k, v in raw.items() if not isinstance(v, dict)}
             tables = {k: v for k, v in raw.items() if isinstance(v, dict)}
-            _TABLES[named] = {k: canonical(v) for k, v in {**tables, IDENTITY: own}.items()}
+            _TABLES[named] = digests_of({**tables, IDENTITY: own})
     return _TABLES[named]
 
 

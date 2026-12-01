@@ -24,7 +24,7 @@ import filmkit.review.clarity as clarity
 from filmkit.declared_sources import CAST_LOADED, citations, holds_identity
 from filmkit.film import FILM
 from filmkit.graph.nodes import Places, stands
-from filmkit.graph.records import Folder, Part
+from filmkit.graph.records import FLOW_AND_TERMS, Folder, Part, heard
 from filmkit.narration import alignment_records, readings, transcript_records
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import SPOKEN
@@ -36,11 +36,12 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 # The tables of the declaration each node's run reads, each bound by its digest, and no other
-# (design decision 12 of build-a-film-by-its-verbs). The check of each run's opens holds every
-# node the light suite runs to its tables both ways (`opens.Report.unread`), but the three that
-# bind the declaration whole as a file, `check`, `check-sound` and `check-picture`, which it holds
-# only to the tables they declare and did not read; the others are read from their owners' code
-# (2026-11-25). Every run reads the film's identity, by the file prefix
+# (design decision 12 of build-a-film-by-its-verbs), and of the narration table the part it reads
+# (`records.narration_parts`; design decision 4 of key-outputs-by-their-inputs). The check of
+# each run's opens holds every node the light suite runs to its tables both ways
+# (`opens.Report.unread`), but the source check, which binds the declaration whole as a file and
+# which it holds only to the tables it declares and did not read; the others are read from their
+# owners' code (2026-11-25). Every run reads the film's identity, by the file prefix
 # that every place takes (`production.Edition`), and its editions, which every engine process
 # derives as it loads (`production.CODES`). No node reads the release's sources, which
 # `filmkit release` reads (decision 15).
@@ -50,14 +51,14 @@ LOADED = ("identity", "editions")
 # of the narration's table leaves it fresh (design decision 9).
 NARRATED = (*LOADED, "pronunciation")
 # The selection's: the pronunciation each recording is held to and the narration's flow and terms
-# (`narration.selection`).
-SELECTED = (*NARRATED, "narration")
+# (`narration.selection`); its own edition's hearings besides (`selected`).
+SELECTED = (*NARRATED, FLOW_AND_TERMS)
 # The assembly's: the pronunciation that derives each segment's spoken text in its timeline
 # (`film.timeline_values`), and the narration's flow and terms, which the assembled speech is held
 # to (`soundtrack.assembly`).
-ASSEMBLED = (*NARRATED, "narration")
+ASSEMBLED = (*NARRATED, FLOW_AND_TERMS)
 # The sound gate's: the reading rate's exceptions and the clarity floors, line and exceptions
-# (`soundtrack.gates`, `review.clarity`); the owner's hearings besides where it reads them
+# (`soundtrack.gates`, `review.clarity`); its own edition's hearings besides where it reads them
 # (`gated`).
 GATED = (*LOADED, "captions", "review")
 # A stage's, a picture's and its checks': the fonts and the picture's exceptions and switches
@@ -85,14 +86,20 @@ def declared(edition: Edition | None, tables: tuple[str, ...]) -> Places:
     return Places({f"declaration.{t}": Part(path, t) for t in tables})
 
 
+def selected(edition: Edition) -> Places:
+    """What the selection reads of the declaration (`SELECTED`), with the owner's hearings of its
+    own edition's takes (`records.heard`), which it holds the takes it selects to."""
+    return declared(edition, (*SELECTED, heard(edition.code)))
+
+
 def gated(edition: Edition) -> Places:
-    """What the sound gate reads of the declaration (`GATED`), with the narration's table, the
-    owner's hearings, where the film holds the edition's thoughts to a line
+    """What the sound gate reads of the declaration (`GATED`), with the owner's hearings of its
+    own edition's takes (`records.heard`), where the film holds the edition's thoughts to a line
     (`clarity.thought_lines`): only a gate that holds each thought to its line reads them
     (`soundtrack.gates.thought_findings`)."""
     held = clarity.thought_lines(edition.code, film=FILM).line is not None
-    heard = ("narration",) if held else ()
-    return declared(edition, (*GATED, *heard))
+    hearings = (heard(edition.code),) if held else ()
+    return declared(edition, (*GATED, *hearings))
 
 
 def pictured(edition: Edition | None) -> Places:
