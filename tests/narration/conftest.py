@@ -174,7 +174,6 @@ def narrated(retained_records, declared, stand_ins, tmp_path, monkeypatch):
         section = {
             "id": "26",
             "text": record["text"],
-            "spoken_text": record["spoken_text"],
             "utterance_groups": [plan["text"] for plan in plans],
         }
         repository.write(edition.script, {"segments": [section]})

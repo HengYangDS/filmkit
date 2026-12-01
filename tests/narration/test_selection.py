@@ -30,7 +30,6 @@ def edition(retained_group_record, monkeypatch):
     section = {
         "id": record["id"],
         "text": record["text"],
-        "spoken_text": record["spoken_text"],
         "utterance_groups": [plan["text"] for plan in plans],
     }
     repository.write(Edition("en").places.pronunciation, {"normalization": []})

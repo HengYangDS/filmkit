@@ -317,8 +317,7 @@ def test_a_chinese_bench_reads_the_editions_other_latin_units_from_its_script(
     rule = {"display": "NAME", "spoken": "Naim", "kind": "name"}
     groups = ["NAME 和 Agent 一起。", "再用 Node.js 跑。"]
     text = "".join(groups)
-    spoken = text.replace("NAME", "Naim")
-    segment = {"id": "01", "text": text, "spoken_text": spoken, "utterance_groups": groups}
+    segment = {"id": "01", "text": text, "utterance_groups": groups}
     for code in ("zh", "en"):
         repository.write(Edition(code).places.pronunciation, {"normalization": [rule]})
         repository.write(Edition(code).script, {"segments": [segment]})
@@ -487,7 +486,6 @@ def test_a_receipt_that_lacks_a_segment_of_the_script_is_refused(narrated, voice
         {
             "id": "27",
             "text": "Third thought. Fourth thought.",
-            "spoken_text": "Third thought. Fourth thought.",
             "utterance_groups": ["Third thought.", " Fourth thought."],
         }
     )
@@ -513,8 +511,7 @@ def test_a_test_languages_bench_takes_its_sources_reading_check(monkeypatch, tmp
     rule = {"display": "NAME", "spoken": "Naim", "kind": "name"}
     groups = ["NAME 和 Agent 一起。", "再用 Node.js 跑。"]
     text = "".join(groups)
-    segment = {"id": "01", "text": text, "spoken_text": text.replace("NAME", "Naim")}
-    segment["utterance_groups"] = groups
+    segment = {"id": "01", "text": text, "utterance_groups": groups}
     for code in ("zh", "xa", "en", "xb"):
         repository.write(Edition(code).places.pronunciation, {"normalization": [rule]})
         repository.write(Edition(code).script, {"segments": [segment]})

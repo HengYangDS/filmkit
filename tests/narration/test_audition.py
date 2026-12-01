@@ -216,7 +216,6 @@ def auditioned(retained_group_record, declared, monkeypatch):
     section = {
         "id": "26",
         "text": record["text"],
-        "spoken_text": record["spoken_text"],
         "utterance_groups": [plan["text"] for plan in plans],
     }
     repository.write(edition.script, {"segments": [section]})

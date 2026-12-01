@@ -98,7 +98,7 @@ def test_a_language_that_hears_its_latin_words_by_their_letters_reads_no_diction
     repository.write(Edition("zh").places.pronunciation, {"normalization": []})
     groups = ["先看 their 目标。", "再看 there 的。"]
     text = "".join(groups)
-    segment = {"id": "01", "text": text, "spoken_text": text, "utterance_groups": groups}
+    segment = {"id": "01", "text": text, "utterance_groups": groups}
     repository.write(Edition("zh").script, {"segments": [segment]})
     monkeypatch.setattr(narration_cmudict, "supplied", pytest.fail)
     assert narration_judgment.pronunciations("zh") is None

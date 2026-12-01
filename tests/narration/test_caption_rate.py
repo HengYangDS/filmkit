@@ -149,7 +149,6 @@ def test_a_thoughts_cues_are_timed_on_the_authored_lines_that_fall_in_it(judged)
 def test_a_chinese_take_has_its_rate_line_recorded_as_not_judged(judged, stand_ins, voiced):
     text, groups = "这是开始。", ["这是开始。", "然后结束。"]
     segment = {"id": "01", "chapter": "a", "text": "".join(groups), "utterance_groups": groups}
-    segment["spoken_text"] = segment["text"]
     repository.write(Edition("zh").places.pronunciation, {"normalization": []})
     zh = {"caption_timing": TIMING, "voice_performance": PERFORMANCE, "segments": [segment]}
     repository.write(Edition("zh").script, zh)
