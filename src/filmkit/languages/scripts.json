@@ -4,8 +4,8 @@
     "filmkit.languages in Python and by scripts.mjs in Node, in three groups: the scripts, the",
     "numerals and the marks. A class holds code-point ranges, each as FIRST-LAST in hexadecimal,",
     "the characters it names, or the classes it is made of. The scripts are",
-    "Unicode's scripts Han and Latin, as Node 26.13.1's ICU reads their Script property; a language declares",
-    "the scripts it writes by these names."
+    "Unicode's scripts Han and Latin, each the code points that Unicode 17.0's Script property gives",
+    "it; a language declares the scripts it writes by these names."
   ],
   "scripts": {
     "han": {
