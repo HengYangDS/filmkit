@@ -568,3 +568,99 @@ def test_the_hold_before_a_thought_reads_its_first_line_from_where_that_line_beg
     assert holds[0] == pytest.approx(0.13)
     edition = [cue["text"] for cue in edition_of([segment])]
     assert edition[1] == "& the team checks every value before it is stored in the archive. "
+
+
+def test_an_authored_line_that_holds_two_thoughts_is_refused_on_every_path():
+    # A Chinese segment authors one line over both its thoughts. The edition and the thought
+    # timed alone each refuse the segment, naming it, as no cue crosses a thought.
+    words = [(c, 0.2 * n, 0.2 * n + 0.18) for n, c in enumerate("它停了团队核对每个值")]
+    groups, tail = ["它停了。", "团队核对每个值。"], {"tail_seconds": 0.25}
+    segment = {**unauthored(groups, words, 2.5), "caption_phrases": ["".join(groups)]}
+    with pytest.raises(CaptionError, match=CROSSING):
+        captions_timing.timed_caption_cues({"caption_timing": tail, "segments": [segment]}, "zh")
+    first = segment["words"][:3]
+    with pytest.raises(CaptionError, match=CROSSING):
+        captions_timing.thought_cues(segment, 1, first, hold=0.3, timing=tail, code="zh")
+
+
+WAITS = ["It stops. ", "Then it waits; ", "the team checks every value, ", "and the film follows."]
+WAITS_WORDS = [
+    ("It", 0.5, 0.8), ("stops.", 0.8, 1.2), ("Then", 1.65, 1.85), ("it", 1.85, 2.05),
+    ("waits;", 2.05, 2.4), ("the", 2.55, 2.75), ("team", 2.8, 3.05), ("checks", 3.1, 3.35),
+    ("every", 3.4, 3.6), ("value,", 3.65, 3.85), ("and", 4.05, 4.25), ("the", 4.3, 4.45),
+    ("film", 4.5, 4.8), ("follows.", 4.85, 5.15),
+]  # fmt: skip
+
+
+def test_a_first_line_that_the_edition_starts_early_may_join_the_next_on_the_thoughts_timeline():
+    # The second thought's first line ends at a semicolon and is shown 0.9 s from its first word.
+    # The edition starts it 0.1 s early, after the word before it, so that it is shown a second and
+    # joins nothing; the thought's own timeline starts at its first word, where it stays brief and
+    # joins the next line of the thought. The sound gate and the line both pass every cue.
+    groups = [WAITS[0], "".join(WAITS[1:])]
+    segment = {**unauthored(groups, WAITS_WORDS, 8.0), "caption_phrases": WAITS}
+    edition = captions_timing.timed_caption_cues(closing(segment), "en")
+    assert [cue["text"] for cue in edition] == WAITS
+    assert (edition[1]["start"], edition[1]["end"]) == pytest.approx((1.55, 2.55 - 2 / 60))
+    gate = alone(segment, "closing")
+    joined = [WAITS[1] + WAITS[2], WAITS[3]]
+    assert [[cue["text"] for cue in cues] for cues in gate.values()] == [WAITS[:1], joined]
+    assert gate["01.2"][0]["start"] == 1.65
+    assert captions_timing.fast_cues(edition, "en", ()) == []
+    assert all(captions_timing.fast_cues(cues, "en", ()) == [] for cues in gate.values())
+
+
+RECORD = ["It reads the record; ", "then waits; ", "the film follows. "]
+RECORD += ["Then the team checks every value; ", "and so on."]
+RECORD_WORDS = [
+    ("It", 0.0, 0.15), ("reads", 0.2, 0.45), ("the", 0.5, 0.6), ("record;", 0.65, 1.0),
+    ("then", 1.1, 1.4), ("waits;", 1.45, 1.85), ("the", 2.15, 2.3), ("film", 2.35, 2.6),
+    ("follows.", 2.65, 2.95), ("Then", 3.18, 3.35), ("the", 3.4, 3.5), ("team", 3.55, 3.8),
+    ("checks", 3.85, 4.1), ("every", 4.15, 4.35), ("value;", 4.4, 4.7), ("and", 4.9, 5.0),
+    ("so", 5.05, 5.2), ("on.", 5.25, 5.5),
+]  # fmt: skip
+
+
+def test_the_bound_may_carry_to_the_cue_before_and_join_it_to_the_thoughts_first_line():
+    # The least quiet after the first thought takes the lead off the join, since the next thought's
+    # first line ends at a semicolon, though the edition does not start that line early. On the
+    # thought's own timeline the last line is then brief and starts early, which ends "then waits; "
+    # under a second, and that line joins the thought's first; the edition shows all three apart.
+    groups = ["".join(RECORD[:3]), "".join(RECORD[3:])]
+    segment = {**unauthored(groups, RECORD_WORDS, 8.5), "caption_phrases": RECORD}
+    edition = captions_timing.timed_caption_cues(closing(segment), "en")
+    assert [cue["text"] for cue in edition] == RECORD
+    gate = alone(segment, "closing")
+    assert [cue["text"] for cue in gate["01.1"]] == [RECORD[0] + RECORD[1], RECORD[2]]
+    assert captions_timing.fast_cues(edition, "en", ()) == []
+    assert all(captions_timing.fast_cues(cues, "en", ()) == [] for cues in gate.values())
+
+
+OWNER = ["The owner checks, ", "every value. ", "Then it waits."]
+OWNER_WORDS = [
+    ("The", 0.0, 0.2), ("owner", 0.25, 0.55), ("checks,", 0.6, 0.9), ("every", 1.12, 1.45),
+    ("value.", 1.5, 1.98), ("Then", 2.21, 2.4), ("it", 2.42, 2.5), ("waits.", 2.52, 2.8),
+]  # fmt: skip
+
+
+def test_the_edition_may_join_a_thoughts_last_two_lines_that_its_own_timeline_keeps_apart():
+    # The next thought's brief first line starts 0.1 s early and ends "every value. " 0.99 s after
+    # its first word, so that the edition joins it to the line before. On the thought's own timeline
+    # that line ends at the least quiet after the thought, the same moment, but its own early start
+    # shows it a second where the joins are read, and it is then counted from its first word: the
+    # two lines stay apart. The sound gate and the line both pass every cue.
+    groups = ["".join(OWNER[:2]), OWNER[2]]
+    segment = {**unauthored(groups, OWNER_WORDS, 6.0), "caption_phrases": OWNER}
+    edition = captions_timing.timed_caption_cues(closing(segment), "en")
+    shown = [(cue["text"], cue["start"], cue["end"]) for cue in edition]
+    assert shown == [
+        (groups[0], 0.0, pytest.approx(2.11 - 2 / 60)),
+        (groups[1], pytest.approx(2.11), 6.0),
+    ]
+    gate = alone(segment, "closing")
+    assert [(cue["text"], cue["start"], cue["end"]) for cue in gate["01.1"]] == [
+        (OWNER[0], 0.0, pytest.approx(1.11 - 2 / 60)),
+        (OWNER[1], 1.12, pytest.approx(2.11)),
+    ]
+    assert captions_timing.fast_cues(edition, "en", ()) == []
+    assert all(captions_timing.fast_cues(cues, "en", ()) == [] for cues in gate.values())
