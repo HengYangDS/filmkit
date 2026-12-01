@@ -11,6 +11,7 @@ import pytest
 import sample_sound
 import sourced
 
+import filmkit.delivery.packaging as packaging
 import filmkit.film as film
 import filmkit.picture.derivation as derivation
 import filmkit.repository as repository
@@ -117,14 +118,43 @@ def test_a_table_with_a_cycle_is_refused_naming_its_nodes():
         nodes.load(looped, {}, ("zh",))
 
 
-def test_an_undeclared_second_writer_is_refused_naming_the_path():
+def test_two_writers_of_one_place_are_refused_when_the_table_loads():
+    # One writer a place (design decision 3 of key-outputs-by-their-inputs): no declaration lets
+    # a second node write it.
     both = (stand_in("a", writes=["page"]), stand_in("b", writes=["page"]))
-    with pytest.raises(
-        nodes.TableError, match=r"page is written by a:zh, b:zh with no declaration"
-    ):
+    refusal = r"page is written by a:zh, b:zh: a place has one writer$"
+    with pytest.raises(nodes.TableError, match=refusal):
         nodes.load(both, {}, ("zh",))
     declared = {"page": (nodes.Writer("a", nodes.REPLACES), nodes.Writer("b", nodes.REPLACES))}
-    assert nodes.load(both, declared, ("zh",)).edges == {"a:zh": set(), "b:zh": set()}
+    with pytest.raises(nodes.TableError, match=refusal):
+        nodes.load(both, declared, ("zh",))
+
+
+def test_the_entry_page_is_the_film_wide_entry_s_from_every_edition_s_timeline(table):
+    # The entry page needs every edition's timeline, so it is the output of one film-wide node,
+    # light (design decision 3 of key-outputs-by-their-inputs).
+    node, edition = table.node("entry")
+    assert (edition, node.expected) == (None, "light")
+    page = repository.ROOT / packaging.LANGUAGE_INDEX
+    assert node.outputs(None) == {"entry": page}
+    assert {Edition(code).timeline for code in table.codes} <= set(node.inputs(None).values())
+
+
+def test_the_package_of_one_edition_reads_and_writes_nothing_of_the_other_s(table):
+    # No edition's package reads another edition's timeline or writes a place the other's nodes
+    # read or write, so a package of one edition leaves the other's nodes fresh (design decision
+    # 3 of key-outputs-by-their-inputs).
+    node, edition = table.node("package-film:zh")
+    read = {nodes.place(p) for p in node.inputs(edition).values()}
+    written = {nodes.place(p) for p in node.outputs(edition).values()}
+    for key in table.edges:
+        other, theirs = table.node(key)
+        if theirs is None or theirs.code == "zh":
+            continue
+        places = {nodes.place(p) for p in other.inputs(theirs).values()}
+        made = {nodes.place(p) for p in other.outputs(theirs).values()}
+        assert not written & (places | made), key
+        assert not read & made, key
 
 
 def test_a_node_whose_places_bind_one_name_to_two_places_is_refused_naming_it():

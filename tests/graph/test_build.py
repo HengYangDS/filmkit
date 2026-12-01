@@ -79,6 +79,24 @@ def test_a_gate_run_again_with_unchanged_inputs_downstream_leaves_the_waiting_no
     assert build.build(table, ["render:zh"]).ran == []
 
 
+def test_a_hearing_runs_the_selection_alone(stand_in_table, monkeypatch):
+    # Row 6r's case (design decision 4 of key-outputs-by-their-inputs) as slice 3 leaves it: a
+    # hearing, which the selection reads and which changes none of its bytes, runs the selection
+    # of its edition, which writes equal bytes, and no node after it, since the assembly is the
+    # sound's one writer and holds the selection by its digest (design decision 3).
+    heard = {"script": "{code}/script.txt", "heard": "{code}/heard.txt"}
+    select = stand_ins.stand_in("select", heard, {"selected": "{code}/selected.txt"})
+    chained = (select, *(node for node in stand_ins.SELECTING if node.name != "select"))
+    held = tuple(replace(node, run=owner(node.name)) for node in chained)
+    monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
+    table = nodes.load(held, stand_ins.SELECTING_SHARED, CODES)
+    for code in CODES:
+        (repository.ROOT / code / "heard.txt").write_text("heard nothing")
+    build.build(table, ["all"])
+    (repository.ROOT / "en/heard.txt").write_text("a hearing of an English take")
+    assert build.build(table, ["all"]).ran == ["select:en"]
+
+
 def failing(table, monkeypatch, name, fault, judges=None):
     """The table with a node whose owner raises `fault` for the Chinese edition, and whose refusal
     stands where `judges` says why the node's verdict depends only on its record."""

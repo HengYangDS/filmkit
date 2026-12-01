@@ -147,6 +147,21 @@ def test_a_reader_binding_holds_only_through_a_rewriter_whose_own_binding_holds(
     ]
 
 
+def test_a_selection_written_again_with_equal_bytes_leaves_every_node_after_it_fresh(
+    stand_in_table, monkeypatch
+):
+    # The first note's case (design, "Row 6r, the two notes and the rest of row 8"): a narration
+    # that reuses every take runs the selection again, which writes equal bytes; no node after it
+    # is stale, since the assembly is the sound's one writer (design decision 3 of
+    # key-outputs-by-their-inputs).
+    table = selecting(monkeypatch)
+    for node in stand_ins.SELECTING:
+        ran(node.name)
+    ran("select")
+    _, found = judged(table, *(nodes.key(node.name, "zh") for node in stand_ins.SELECTING))
+    assert {key: entry.state for key, entry in found.items()} == dict.fromkeys(found, "fresh")
+
+
 def test_a_node_is_ready_only_when_every_node_upstream_passed_and_its_inputs_exist(stand_in_table):
     _, found = judged(stand_in_table, "check-sound:zh")
     assert found["assemble:zh"].ready
