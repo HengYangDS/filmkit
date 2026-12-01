@@ -1,16 +1,31 @@
 """A convergence's release, before it first narrates, of each retake that no longer binds its
 thought's speech (`retakes.stale_retakes`): a run-on retake whose words no longer follow its
 thought, and a retake whose recorded spoken text the pronunciation no longer gives its thought;
-and its record of each run's releases."""
+its release, before it first narrates and after a narration that fails, of each run-on retake
+whose cut synthesis refused on the take it made; and its record of each run's releases."""
 
+import json
+import random
+import shutil
+import subprocess
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
-from converging import THOUGHTS, record_of, seed_of, unmeasured
+from converging import RATE, THOUGHTS, record_of, seed_of, unmeasured
 
 import filmkit.narration.converge as narration_converge
+import filmkit.narration.group_generation as narration_group_generation
 import filmkit.repository as repository
 from filmkit.graph import cli
 from filmkit.narration.retakes import retake_entry
+from filmkit.narration.thought_groups import group_settings
 from filmkit.production import Edition
+
+# The stand-in edition's three thoughts, when a test narrates three, and the seed of the runs of
+# the seeded case, with their count.
+SAID = (*THOUGHTS, " Third thought.")
+SEED, RUNS = 20261201, 200
 
 
 def read_on(words: str, cut: int = 24000) -> dict:
@@ -94,3 +109,171 @@ def test_a_convergence_releases_no_run_on_whose_words_still_follow(studio, voice
     cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
     assert (repository.ROOT / cast).read_bytes() == held
     assert record_of()[narration_converge.RELEASED] == []
+
+
+def run_ons(*indices: int) -> dict:
+    """The cast's retakes of the edition of three thoughts: each thought named read on into the
+    thought that follows it, its cut inside its voice on the takes `Refusing` gives."""
+    groups = {}
+    for index in indices:
+        run_on = {"spoken_text": SAID[index], "cut_sample": 24000}
+        text = SAID[index - 1]
+        groups[str(index)] = retake_entry(seed_of(13), text, run_on, spoken_text=text)
+    return {"26": {"groups": groups}}
+
+
+def begun(narrated, voiced, retakes: dict) -> None:
+    """The stand-in edition of three thoughts narrated anew, each take accepted, its cast holding
+    `retakes`, and nothing in its folder of recordings."""
+    for folder in ("build/audio", narration_converge.evidence_paths("en")["folder"]):
+        shutil.rmtree(repository.ROOT / folder, True)
+    narrated([voiced()] * 3, [{"text": text, "spoken_text": text} for text in SAID])
+    cast = Edition("en").cast
+    repository.write(cast, {**repository.read(cast), "retakes": retakes})
+
+
+class Refusing:
+    """A voice that says each thought dying away, and each thought read on into the next voiced
+    through its cut."""
+
+    sample_rate = RATE
+
+    def __init__(self, voiced) -> None:
+        self.voiced = voiced
+
+    def generate(self, **request):
+        pcm = self.voiced(natural=request["text"] in SAID)
+        yield SimpleNamespace(audio=(pcm / 32767).astype(np.float32))
+
+
+def refused_narration(voiced) -> None:
+    """A narration that synthesis refuses, as its process then fails: the segment synthesized by
+    the engine (`group_generation.generate_native_groups`) with the `Refusing` voice, which
+    records the first run-on thought's request refused."""
+    (job,) = narration_converge.speech_jobs("en")
+    settings = group_settings(job.fingerprint, job.speech)
+    try:
+        narration_group_generation.generate_native_groups(
+            Refusing(voiced), job.plan, job.path, settings
+        )
+    except RuntimeError as refusal:
+        raise subprocess.CalledProcessError(1, ["narrate"]) from refusal
+    pytest.fail("synthesis kept a run-on take voiced through its cut")
+
+
+def narrating(monkeypatch, voiced, draw) -> list[str]:
+    """The convergence's narration, due at first, as a stand-in that does what `draw` gives each
+    time it runs: `refuse`, a narration that synthesis refuses where a run-on retake stands
+    (`refused_narration`) and that narrates where none does; `fail`, one that fails for another
+    cause; `narrate`, one that leaves the receipt as it stands. Returns what each narration did:
+    `refused`, `failed` or `narrated`."""
+    taken = []
+
+    def narrate(_code: str) -> None:
+        groups = repository.read(Edition("en").cast)["retakes"]["26"]["groups"]
+        standing = any("run_on" in take for take in groups.values())
+        asked = draw()
+        refused = asked == "refuse" and standing
+        taken.append("failed" if asked == "fail" else "refused" if refused else "narrated")
+        if taken[-1] == "refused":
+            refused_narration(voiced)
+        if taken[-1] == "failed":
+            raise subprocess.CalledProcessError(1, ["narrate"])
+
+    monkeypatch.setattr(narration_converge, "narration_due", lambda _code: True)
+    monkeypatch.setattr(narration_converge, "narrate", narrate)
+    return taken
+
+
+def said_released(capsys) -> list[list[str]]:
+    """The retakes each `release` line of the command's report names, in order."""
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line[:1] == "{"]
+    return [line["released"] for line in lines if line.get("step") == "release"]
+
+
+def test_a_run_on_cut_that_synthesis_refuses_is_released_and_its_thought_narrated_again(
+    studio, narrated, voiced, monkeypatch, capsys
+):
+    begun(narrated, voiced, run_ons(1))
+    taken = narrating(monkeypatch, voiced, iter(["refuse", "refuse"]).__next__)
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    # Released after the narration that synthesis refused, named once, and narrated again at the
+    # segment's seed; the take then made is judged and settled.
+    assert taken == ["refused", "narrated"]
+    assert repository.read(Edition("en").cast)["retakes"] == {"26": {"groups": {}}}
+    assert said_released(capsys) == [["26.1"]]
+    record = record_of()
+    assert (record[narration_converge.RELEASED], record["state"]) == (["26.1"], "ended")
+    assert record["unsettled"] == {}
+
+
+def test_a_refusal_an_earlier_narration_left_is_released_before_the_first_narration(
+    studio, narrated, voiced, monkeypatch, capsys
+):
+    begun(narrated, voiced, run_ons(1))
+    taken = narrating(monkeypatch, voiced, iter(["refuse", "refuse"]).__next__)
+    # A narration outside the convergence leaves 26.1's request refused.
+    with pytest.raises(subprocess.CalledProcessError):
+        narration_converge.narrate("en")
+    capsys.readouterr()
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    assert taken == ["refused", "narrated"]
+    assert repository.read(Edition("en").cast)["retakes"] == {"26": {"groups": {}}}
+    assert said_released(capsys) == [["26.1"]]
+    assert record_of()[narration_converge.RELEASED] == ["26.1"]
+
+
+def test_a_narration_that_fails_with_no_refused_run_on_ends_the_run_and_releases_nothing(
+    studio, narrated, voiced, monkeypatch, capsys
+):
+    begun(narrated, voiced, run_ons(1))
+    held = (repository.ROOT / Edition("en").cast).read_bytes()
+    taken = narrating(monkeypatch, voiced, iter(["fail"]).__next__)
+    with pytest.raises(SystemExit) as ended:
+        cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    assert (ended.value.code, taken) == (2, ["failed"])
+    assert (repository.ROOT / Edition("en").cast).read_bytes() == held
+    assert said_released(capsys) == []
+    assert record_of()[narration_converge.RELEASED] == []
+
+
+def test_each_refused_run_on_is_released_once_and_a_run_ends_one_narration_after_its_last(
+    studio, narrated, voiced, monkeypatch, capsys
+):
+    # Each run's cast holds a random set of 26.1's and 26.2's run-on retakes; a narration before
+    # the run may leave the first refused, and each narration of the run is refused by synthesis,
+    # fails for another cause or narrates, at random. Synthesis refuses the first run-on thought
+    # that stands, so the run releases the run-ons it holds in their order, each once.
+    draws, seen = random.Random(SEED), set()
+    taken = narrating(monkeypatch, voiced, lambda: draws.choice(["refuse", "fail", "narrate"]))
+    for run in range(RUNS):
+        held = sorted(draws.sample([1, 2], draws.randint(0, 2)))
+        begun(narrated, voiced, run_ons(*held))
+        left = bool(held) and draws.random() < 0.3
+        if left:
+            with pytest.raises(subprocess.CalledProcessError):
+                refused_narration(voiced)
+        capsys.readouterr()
+        taken.clear()
+        try:
+            cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+            ended = 0
+        except SystemExit as stopped:
+            ended = stopped.code
+        refusals = left + taken.count("refused")
+        released = [f"26.{index}" for index in held[:refusals]]
+        said = said_released(capsys)
+        assert record_of()[narration_converge.RELEASED] == released, (run, held, left, taken)
+        assert [name for line in said for name in line] == released, run
+        # The run ends within one narration more than it released retakes, on the narration
+        # that narrated or on a failure that leaves no refused run-on.
+        assert len(taken) == taken.count("refused") + 1, run
+        assert ended == (0 if taken[-1] == "narrated" else 2), (run, taken)
+        seen.add((left, len(released), taken[-1]))
+    # The runs reach each class: a refusal left before the run, two releases in one run, and a
+    # run that ends narrated or failed after a release and with none.
+    assert any(left for left, _, _ in seen)
+    assert {2} <= {count for _, count, _ in seen}
+    assert {(0, "failed"), (0, "narrated"), (1, "failed"), (1, "narrated")} <= {
+        (min(count, 1), end) for _, count, end in seen
+    }
