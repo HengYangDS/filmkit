@@ -766,12 +766,17 @@ For an edition whose language declares a reading rate, the judgment SHALL refuse
 
 ### Requirement: A take's cues are timed as the sound gate will time them
 
-The line SHALL time a thought's cues by the function that times the edition's cues, on the edition's caption lines that fall in the thought as its segment's display copy sets them, each quote mark in the role that the whole segment gives it, the take's words aligned with the thought's display text, and its pauses inside the thought shaped as the assembly shapes them. A take whose words the timing cannot place SHALL fail the line.
+The line SHALL time a thought's cues by the function that times the edition's cues, on the caption lines its segment authors in the thought or else those that function chooses from the thought's own words, as its segment's display copy sets them, each quote mark in the role the whole segment gives it, the take's words aligned with the thought's display text, and its pauses inside the thought shaped as the assembly shapes them. A take whose words the timing cannot place SHALL fail the line.
 
 #### Scenario: Authored lines
 
 - **WHEN** a segment authors its caption lines
 - **THEN** each thought's cues are timed on the authored lines that fall in it
+
+#### Scenario: Lines the reading rate chooses
+
+- **WHEN** a segment authors no caption lines, a thought's last sentence has the grammar's lines A and B, together over 66 characters, B reads within the rate up to the next thought's first word but not up to the end of the least quiet after the thought, and the next thought's brief first line starts early
+- **THEN** the thought's cues hold the lines that the edition's cues of the thought hold
 
 #### Scenario: A quotation that closes in the next thought
 
@@ -795,7 +800,7 @@ The line SHALL time a thought's cues by the function that times the edition's cu
 
 ### Requirement: A thought's last cue is held only by the least quiet after it
 
-The line SHALL hold a thought's last cue past its last word only by the least quiet the layout gives there: inside a segment, the join's least designed pause less two join margins of 0.065 s, less the declared lead where the next thought's first caption line ends a sentence or at a semicolon, never under zero; at a segment's end, the least clip end, the tail guard or the recording's end if sooner, plus 0.4 of the least gap of the next segment's kind, or the closing pause after the last segment.
+The line SHALL hold a thought's last cue past its last word only by the layout's least quiet: at a join, its least designed pause less two join margins of 0.065 s, less the declared lead where the next thought's first caption line, as the timing or, for a take alone, the phrasing chooses it, ends a sentence or at a semicolon, never under zero; at a segment's end, the tail guard or the recording's end if sooner, plus 0.4 of the next segment kind's least gap, or the closing pause after the last.
 
 #### Scenario: A join inside a segment
 
@@ -816,6 +821,11 @@ The line SHALL hold a thought's last cue past its last word only by the least qu
 
 - **WHEN** a segment's last thought's recording runs 0.20 s past its last word, the tail guard is 0.30 s and a paragraph gap follows, whose range begins at 0.9 s
 - **THEN** its last cue is held 0.56 s past its last word
+
+#### Scenario: A next first line the reading rate breaks
+
+- **WHEN** the segment's words are aligned, and the timing breaks the next thought's first sentence otherwise than the grammar, so that its first line ends at a semicolon or a sentence's end under one choice and not under the other
+- **THEN** the thought's last cue is held by the least quiet that the timing's first line gives
 
 ### Requirement: A thought's last cue is counted from its first word
 
