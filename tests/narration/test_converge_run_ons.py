@@ -154,7 +154,7 @@ def refused_narration(voiced) -> None:
     settings = group_settings(job.fingerprint, job.speech)
     try:
         narration_group_generation.generate_native_groups(
-            Refusing(voiced), job.plan, job.path, settings
+            Refusing(voiced), job.plan, job.path, settings, job.segment["id"]
         )
     except RuntimeError as refusal:
         raise subprocess.CalledProcessError(1, ["narrate"]) from refusal

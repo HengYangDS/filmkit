@@ -14,7 +14,7 @@ finds the request refused (`refused`, `filmkit.narration.converge`).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import mlx.core as mx
@@ -30,16 +30,11 @@ from filmkit.narration.thought_groups import (
     GROUP_POLICY,
     RetainedUtteranceError,
     child_receipt,
-    child_request,
     join_quiet,
+    planned_thought,
     retained_group,
-    thought_wave,
 )
-from filmkit.narration.voice_model import (
-    MLX_CACHE_LIMIT_BYTES,
-    NATIVE_STREAM,
-    request_fingerprint,
-)
+from filmkit.narration.voice_model import MLX_CACHE_LIMIT_BYTES, NATIVE_STREAM
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -129,12 +124,13 @@ def _native_results(model, text: str, reference: Path, reference_text: str, sett
 
 
 def generate_native_groups(
-    model, plans: list[dict], path: Path, settings: dict
+    model, plans: list[dict], path: Path, settings: dict, segment: str
 ) -> tuple[np.ndarray, int, dict]:
     """Retain native complete-thought recordings and join them with measured added quiet.
 
     Every thought is checked before any is generated: a received one is reused, and an
-    unresolved one refuses the whole recording before any effect.
+    unresolved one refuses the whole recording before any effect. `segment` is the id of the
+    segment whose thoughts these are, which names a thought whose run-on cut does not hold.
 
     Returns:
         The joined PCM, the number of chunks the model yielded and the groups' receipt.
@@ -144,7 +140,9 @@ def generate_native_groups(
         for index, thought in enumerate(plans, 1)
     ]
     path.with_suffix("").mkdir(parents=True, exist_ok=True)
-    children = [child.retained or _record_child(model, child, settings) for child in planned]
+    children = [
+        child.retained or _record_child(model, child, settings, segment) for child in planned
+    ]
     audio, joins, starts = _join([pcm for _, pcm in children], model.sample_rate)
     records = [
         {
@@ -169,18 +167,12 @@ def too_short(frames: int, rate: int) -> bool:
     return frames <= rate
 
 
-def request_file(settings: dict, thought: dict, index: int, path: Path) -> Path:
-    """Where a planned thought's current request stands: beside its recording in its segment's
-    folder, named by the request that synthesis makes for it from the speech settings its
-    recording's thoughts share, its plan and its place, for the recording at `path`, as
-    `generate_native_groups` takes them."""
-    fingerprint = request_fingerprint(child_request(settings, thought, index))
-    return thought_wave(path, index, fingerprint).with_suffix(".request.json")
-
-
 def refused(settings: dict, thought: dict, index: int, path: Path) -> bool:
-    """Whether a planned thought's current request stands refused (`request_file`)."""
-    return _stands_refused(request_file(settings, thought, index, path))
+    """Whether a thought's current request stands refused: the request that synthesis plans for
+    it (`thought_groups.planned_thought`) from the speech settings, the plan and the place that
+    `generate_native_groups` takes, for the recording at `path`."""
+    planned = PlannedChild(*planned_thought(settings, thought, index, path), None)
+    return _stands_refused(planned.request_file)
 
 
 def _stands_refused(request: Path) -> bool:
@@ -190,18 +182,15 @@ def _stands_refused(request: Path) -> bool:
 def _planned_child(model, settings: dict, thought: dict, index: int, path: Path) -> PlannedChild:
     """Plan one thought: reuse its received recording, or refuse an unresolved one. A request
     that stands refused is no request: the thought is synthesized again."""
-    request = child_request(settings, thought, index)
-    fingerprint = request_fingerprint(request)
-    wave = thought_wave(path, index, fingerprint)
-    planned = PlannedChild(request, fingerprint, wave, None)
-    if wave.exists() and planned.receipt.exists():
+    planned = PlannedChild(*planned_thought(settings, thought, index, path), None)
+    if planned.wave.exists() and planned.receipt.exists():
         child = repository.read(planned.receipt)
-        pcm, _ = retained_group(child, request, wave, repository.ROOT.resolve())
+        pcm, _ = retained_group(child, planned.request, planned.wave, repository.ROOT.resolve())
         if child["sample_rate"] != model.sample_rate:
             msg = "Retained utterance sample rate changed"
             raise RetainedUtteranceError(msg)
-        return PlannedChild(request, fingerprint, wave, (child, pcm))
-    left = [wave, planned.receipt]
+        return replace(planned, retained=(child, pcm))
+    left = [planned.wave, planned.receipt]
     if not _stands_refused(planned.request_file):
         left.append(planned.request_file)
     if any(file.exists() or file.is_symlink() for file in left):
@@ -210,15 +199,19 @@ def _planned_child(model, settings: dict, thought: dict, index: int, path: Path)
     return planned
 
 
-def _record_child(model, planned: PlannedChild, settings: dict) -> tuple[dict, np.ndarray]:
-    """Record one thought, retain its recording and receipt, and return them with its PCM.
+def _record_child(
+    model, planned: PlannedChild, settings: dict, segment: str
+) -> tuple[dict, np.ndarray]:
+    """Record one thought of `segment`, retain its recording and receipt, and return them with
+    its PCM.
 
     A thought with a run-on is narrated on into it and kept up to its declared cut, where the cut
     holds; where it does not, the request is recorded refused, with the cut and the native take's
     length, and no recording is written.
 
     Raises:
-        RefusedCutError: the run-on's cut does not hold, named by the thought and its cut.
+        RefusedCutError: the run-on's cut does not hold, named by the thought, `segment.index`,
+            its cut, its seed and the native take's length.
     """
     repository.write(planned.request_file, {"state": "started", "fingerprint": planned.fingerprint})
     run_on = planned.request.get("run_on")
@@ -237,8 +230,6 @@ def _record_child(model, planned: PlannedChild, settings: dict) -> tuple[dict, n
         if audio is None:
             state = {"state": REFUSED, "fingerprint": planned.fingerprint, "cut_sample": cut}
             repository.write(planned.request_file, {**state, "native_frames": native})
-            # A recording's folder is named for its segment and its request's fingerprint.
-            segment = planned.wave.parent.name.rsplit("-", 1)[0]
             msg = (
                 f"{segment}.{planned.request['index']}: its run-on cut at sample {cut} does not "
                 f"hold on the take synthesized at seed {planned.request['seed']}, {native} "

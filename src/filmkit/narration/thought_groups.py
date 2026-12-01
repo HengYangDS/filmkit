@@ -242,6 +242,17 @@ def thought_wave(parent: Path, index: int, fingerprint: str) -> Path:
     return parent.with_suffix("") / f"{index:02d}-{fingerprint[:12]}.wav"
 
 
+def planned_thought(
+    settings: dict, thought: dict, index: int, parent: Path
+) -> tuple[dict, str, Path]:
+    """A thought as synthesis plans it for the recording at `parent`, from the speech settings
+    that recording's thoughts share, its plan and its place: its request (`child_request`), the
+    request's fingerprint and where its recording stands (`thought_wave`). It reads nothing."""
+    request = child_request(settings, thought, index)
+    fingerprint = request_fingerprint(request)
+    return request, fingerprint, thought_wave(parent, index, fingerprint)
+
+
 def child_receipt(
     request: dict,
     *,
@@ -568,8 +579,7 @@ def _verify_child(
         msg = "Retained utterance settings differ"
         raise RetainedUtteranceError(msg)
     thought = {key: child[key] for key in THOUGHT_KEYS if key in child}
-    request = child_request(settings, thought, index)
-    expected = thought_wave(parent, index, request_fingerprint(request))
+    request, _, expected = planned_thought(settings, thought, index, parent)
     receipt = group_path(child.get("receipt"), root)
     if receipt != expected.with_suffix(".json") or repository.sha(receipt) != child.get(
         "receipt_sha256"

@@ -363,7 +363,7 @@ def record_segment(model, job: Job) -> dict:
         },
     )
     audio, chunks, groups = generate_native_groups(
-        model, job.plan, job.path, group_settings(job.fingerprint, speech)
+        model, job.plan, job.path, group_settings(job.fingerprint, speech), segment["id"]
     )
     if not np.isfinite(audio).all() or len(audio) <= model.sample_rate:
         msg = "Invalid generated narration"

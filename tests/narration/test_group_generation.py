@@ -33,6 +33,7 @@ def test_received_utterance_drift_refuses_before_recovery(
             plans,
             root / record["path"],
             {"parent_fingerprint": record["fingerprint"], **settings},
+            "26",
         )
     assert before == {p: p.read_bytes() for p in (root / "build").rglob("*") if p.is_file()}
 
@@ -52,6 +53,7 @@ def test_received_utterances_reuse_and_pending_child_refuses(retained_group_reco
         plans,
         root / record["path"],
         {"parent_fingerprint": record["fingerprint"], **settings},
+        "26",
     )
     assert grouped == {
         "policy": "Source-exact native complete thoughts; preserve all tails; quiet minimum 0.30s",
@@ -71,6 +73,7 @@ def test_received_utterances_reuse_and_pending_child_refuses(retained_group_reco
             plans,
             root / record["path"],
             {"parent_fingerprint": record["fingerprint"], **settings},
+            "26",
         )
 
 
@@ -100,6 +103,7 @@ def test_grouped_recovery_preflights_every_child_before_effect(retained_group_re
             plans,
             root / record["path"],
             {"parent_fingerprint": record["fingerprint"], **settings},
+            "26",
         )
     assert {path: path.read_bytes() for path in root.rglob("*") if path.is_file()} == before
 
@@ -125,7 +129,7 @@ def test_new_thoughts_join_with_only_the_quiet_they_lack(retained_group_record, 
     path = root / "build/fresh/26-000000000000.wav"
     retaken = [plans[0], {**plans[1], "seed": 7}]
     audio, chunks, grouped = narration_group_generation.generate_native_groups(
-        Model(), retaken, path, {"parent_fingerprint": "f" * 64, **settings}
+        Model(), retaken, path, {"parent_fingerprint": "f" * 64, **settings}, "26"
     )
     assert [call["text"] for call in calls] == ["First thought.", " Second thought."]
     assert all(call["ref_audio"] == str(root / settings["reference_audio"]) for call in calls)
@@ -200,7 +204,7 @@ def run_on_take(retained_group_record, monkeypatch, cut: int, *takes: np.ndarray
 
     def narrate():
         return narration_group_generation.generate_native_groups(
-            Model(), retaken, path, {"parent_fingerprint": "f" * 64, **settings}
+            Model(), retaken, path, {"parent_fingerprint": "f" * 64, **settings}, "26"
         )
 
     return narrate, calls, run_on
