@@ -32,7 +32,7 @@ edit of marks alone is written and keeps the text, the speech and every retake. 
 each run-on retake of a segment the edited script holds is released too where its run-on is no
 run-on in form, or is not the spoken text that follows its thought in the edited script through
 the edition's pronunciation, or where nothing follows its thought
-(`filmkit.narration.retakes.stale_run_ons`); it is named among its segment's released retakes by
+(`filmkit.narration.retakes.stale_retakes`); it is named among its segment's released retakes by
 its index before the edits, and a segment whose thoughts no edit changed gets an entry for it.
 Where an edit changes a segment's text, one map of its former text to its new
 (`filmkit.narration.text_map`) carries its authored caption lines, each break with the words
@@ -92,7 +92,7 @@ from filmkit.film import FILM
 from filmkit.narration import anchors, references
 from filmkit.narration.anchors import Mark, Thought
 from filmkit.narration.pronunciation import pronunciation, pronunciation_text
-from filmkit.narration.retakes import rebind, stale_run_ons
+from filmkit.narration.retakes import rebind, stale_retakes
 from filmkit.narration.run_on import script_thoughts
 from filmkit.narration.spoken_units import units
 from filmkit.narration.text_map import TextMap
@@ -513,7 +513,7 @@ def write(planned: Plan) -> None:
 
 def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str | None, dict]:
     """One edition's edits applied to copies of its sources: its thoughts and anchors (`edit`),
-    the release of its run-on retakes that no longer follow (`_release_run_ons`), each changed
+    the release of its run-on retakes that no longer follow (`_release_retakes`), each changed
     segment's authored lines and readings carried, the re-breaks of its lines and its texts
     outside its narration, the summary in the declaration's text `declared`, then the binding of
     its reference recording on the retakes left (`filmkit.narration.references.bind`).
@@ -528,7 +528,7 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     cast = repository.read(edition.cast)
     thoughts = {kind: asked[kind] for kind in THOUGHT_KINDS}
     edited, recast, changed = edit(script, cast, contract=contract, code=code, **thoughts)
-    changed = _release_run_ons(edited, cast, recast, contract, changed)
+    changed = _release_retakes(edited, cast, recast, contract, changed)
     entries = {entry["segment"]: entry for entry in changed}
     _carry_lines(code, script, edited, asked["captions"], entries)
     readings = _carry_readings(code, script, edited, entries)
@@ -554,12 +554,12 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     return Edited(edited, sources, order, recordings, bound), declared, texts
 
 
-def _release_run_ons(
+def _release_retakes(
     script: dict, former: dict, cast: dict, contract: dict, changed: list[dict]
 ) -> list[dict]:
     """Release from the edited cast each run-on retake of the edition that no longer reads on into
     what follows its thought in the edited script, through the edition's pronunciation
-    (`retakes.stale_run_ons`), and name it under its segment's `retakes_released` by its index
+    (`retakes.stale_retakes`), and name it under its segment's `retakes_released` by its index
     in the cast before the edit (`former`), out of `retakes_moved` where it had moved; a segment
     whose thoughts no edit changed gets an entry for it.
 
@@ -568,7 +568,7 @@ def _release_run_ons(
     """
     entries = {entry["segment"]: entry for entry in changed}
     segments = {segment["id"]: segment for segment in script["segments"]}
-    for sid, key in stale_run_ons(cast, script_thoughts(script, contract)):
+    for sid, key in stale_retakes(cast, script_thoughts(script, contract)):
         take = cast["retakes"][sid]["groups"].pop(key)
         entry = entries.setdefault(sid, _unchanged_report(segments[sid]))
         if entry["retakes_moved"].pop(key, None) is not None:
@@ -626,7 +626,7 @@ def _ruled(code: str, sid: str, rule: Callable, *args: Any) -> Any:
 
 def _unchanged_report(segment: dict) -> dict:
     """The entry of a segment whose thoughts no edit changed: one whose lines an edit broke
-    again, or one holding a run-on retake that the release released (`_release_run_ons`)."""
+    again, or one holding a run-on retake that the release released (`_release_retakes`)."""
     groups = segment.get("utterance_groups", [])
     entry = _change_report(segment["id"], groups, groups, {}, [])
     if "anchored_groups" in segment:

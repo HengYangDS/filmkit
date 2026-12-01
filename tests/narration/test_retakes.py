@@ -321,7 +321,7 @@ def run_on_take(words: str | None) -> dict:
 )
 def test_a_run_on_retake_that_reads_into_what_follows_is_not_stale(key, words):
     cast = {"retakes": {"24": {"groups": {key: run_on_take(words)}}}}
-    assert narration_retakes.stale_run_ons(cast, THOUGHTS) == []
+    assert narration_retakes.stale_retakes(cast, THOUGHTS) == []
 
 
 def test_a_run_on_retake_that_no_longer_reads_into_what_follows_is_stale():
@@ -345,7 +345,7 @@ def test_a_run_on_retake_that_no_longer_reads_into_what_follows_is_stale():
     # No run-on's form, other words, an index no thought has and the edition's last thought; a
     # segment that the thoughts do not hold is narrated by nothing and not read.
     stale = [("24", "1"), ("24", "2"), ("24", "3"), ("25", "1")]
-    assert narration_retakes.stale_run_ons(cast, THOUGHTS) == stale
+    assert narration_retakes.stale_retakes(cast, THOUGHTS) == stale
 
 
 def test_a_bound_retake_follows_its_exact_text_or_is_released():

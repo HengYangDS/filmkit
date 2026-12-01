@@ -12,7 +12,7 @@ end too, by one rule over the edition's thoughts in narration order (`following_
 whether they are read from a narration receipt (`receipt_thoughts`), as by the audition and the
 convergence's run-on round, or derived from a script through the edition's pronunciation
 (`script_thoughts`), as by the edit, the binding and the convergence's release of a retake whose
-run-on no longer follows (`filmkit.narration.retakes.stale_run_ons`).
+run-on no longer follows (`filmkit.narration.retakes.stale_retakes`).
 """
 
 from __future__ import annotations

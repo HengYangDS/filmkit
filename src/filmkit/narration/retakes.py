@@ -11,7 +11,7 @@ bound before filmkit 0.6.0 records no spoken text and binds by its text alone.
 A run-on retake also holds only while its run-on is the spoken text that follows its thought in
 the edition, by the one rule of what follows a thought (`run_on.following_spoken_text`): a
 binding refuses a proposal whose run-on is not, and an edit and a convergence release each such
-retake (`stale_run_ons`), so that narration makes the thought's take anew.
+retake (`stale_retakes`), so that narration makes the thought's take anew.
 """
 
 from __future__ import annotations
@@ -105,7 +105,7 @@ def thought_text(script: dict, segment: str, index: int) -> str | None:
     return None
 
 
-def stale_run_ons(cast: dict, thoughts: list[tuple[str, int, str]]) -> list[tuple[str, str]]:
+def stale_retakes(cast: dict, thoughts: list[tuple[str, int, str]]) -> list[tuple[str, str]]:
     """The run-on retakes of a cast that no longer read on into what follows their thought, each
     as its segment and its key, in the cast's order.
 
@@ -142,7 +142,7 @@ def bind_proposals(
     Each proposal must record the spoken text its audition narrated, and that text must be the
     one the edition's pronunciation contract derives from the thought's current text; a run-on
     it proposes must be a run-on in form and the spoken text that follows the thought in the
-    current script (`stale_run_ons`), and is refused in the same words where it is neither.
+    current script (`stale_retakes`), and is refused in the same words where it is neither.
 
     Returns:
         The cast with the bound retakes, the bound "segment.index=seed" entries and the
@@ -169,7 +169,7 @@ def bind_proposals(
             row.get("proposed_run_on"),
             spoken_text=row["spoken_text"],
         )
-        if stale_run_ons(
+        if stale_retakes(
             {"retakes": {row["segment"]: {"groups": {str(row["index"]): entry}}}}, thoughts
         ):
             msg = (

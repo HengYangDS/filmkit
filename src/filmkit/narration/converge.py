@@ -31,7 +31,7 @@ The command needs no targets file, no phrase and no seed from a person:
 
 Before its first narration, the command releases each run-on retake of the cast whose run-on is
 not the spoken text that follows its thought in the current script through the current
-pronunciation (`filmkit.narration.retakes.stale_run_ons`), as after a change of the
+pronunciation (`filmkit.narration.retakes.stale_retakes`), as after a change of the
 pronunciation alone, so that the narration makes those thoughts' takes anew.
 
 A thought whose take reads under its clarity line, with no hearing of that take that settles it,
@@ -95,7 +95,7 @@ import filmkit.repository as repository
 from filmkit.narration.candidates import FIRST, STRIDE, bind
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import pronunciation, read_spoken
-from filmkit.narration.retakes import stale_run_ons
+from filmkit.narration.retakes import stale_retakes
 from filmkit.narration.run_on import following_spoken_text, receipt_thoughts, script_thoughts
 from filmkit.production import Edition
 
@@ -340,7 +340,7 @@ def write_record(
     fit: dict | None = None,
 ) -> dict:
     """Write the convergence record as the thoughts of the last judgment, `state`, stand, with the
-    run-on retakes the run released (`released_run_ons`) and each term reference heard or to be
+    run-on retakes the run released (`released_retakes`) and each term reference heard or to be
     heard (`judge.heard_references`); only an ended run names the unsettled and holds `fit`, what
     the count said of the settled edition."""
     _, rows, bench, held = state
@@ -403,14 +403,14 @@ def left(code: str) -> dict:
     return former
 
 
-def released_run_ons(code: str) -> tuple[dict, list[str]]:
+def released_retakes(code: str) -> tuple[dict, list[str]]:
     """The edition's cast without each run-on retake that no longer reads on into what follows its
-    thought in the current script through the current pronunciation (`retakes.stale_run_ons`),
+    thought in the current script through the current pronunciation (`retakes.stale_retakes`),
     and the released thoughts by their names, `segment.index`; nothing is written here."""
     edition = Edition(code)
     cast = repository.read(edition.cast)
     contract, _ = pronunciation(code)
-    stale = stale_run_ons(cast, script_thoughts(repository.read(edition.script), contract))
+    stale = stale_retakes(cast, script_thoughts(repository.read(edition.script), contract))
     for sid, key in stale:
         del cast["retakes"][sid]["groups"][key]
     return cast, [f"{sid}.{key}" for sid, key in stale]
@@ -418,7 +418,7 @@ def released_run_ons(code: str) -> tuple[dict, list[str]]:
 
 def begin(code: str, asked: dict, former: dict, released: list[str]) -> None:
     """Say that a run is under way before its first effect: no thought is unsettled by it yet,
-    and it releases the run-on retakes it names (`released_run_ons`). `former` is the record
+    and it releases the run-on retakes it names (`released_retakes`). `former` is the record
     that a former run left (`left`)."""
     # A former run's fit and measurement are not this run's: nothing of the count is kept
     # between runs.
@@ -454,7 +454,7 @@ def converge(
     with. `former` is what the checks gave the caller (`admitted`); `stale`, that the plan calls
     the node `narrate` stale, which a narration makes fresh whether or not a take is due."""
     asked = {"rounds": rounds, "takes": takes}
-    cast, released = released_run_ons(code)
+    cast, released = released_retakes(code)
     begin(code, asked, former, released)
     if released:
         # Released before the first narration, which makes those thoughts' takes anew.
