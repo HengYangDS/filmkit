@@ -21,7 +21,7 @@ after the module `unfinished.mjs` (`--import` in `NODE_OPTIONS`), which ends one
 finish, by an error that nothing catches, with status 2: that status, any other, and a signal
 are no finding, and the run raises them as the failure of a child
 (`subprocess.CalledProcessError`), which no node may record as a refusal (design decision 19 of
-build-a-film-by-its-verbs).
+build-a-film-by-its-verbs). The renderer starts in the same environment (`node_environment`).
 
 When the wait is cut short, as by an interrupt of the command, the
 tool is asked to end (SIGTERM) and waited for, so that it ends what it started itself, as a tool
@@ -42,6 +42,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -134,6 +135,16 @@ def stage_tools() -> Path:
     return cache
 
 
+def node_environment(variables: Mapping[str, str]) -> dict[str, str]:
+    """The environment an engine Node program starts in: the variables given, the recorder's
+    options (`opens.node_options`) and, after them, `--import` of `unfinished.mjs`, joined in
+    `NODE_OPTIONS`, which a Node process's children inherit."""
+    environment = {**variables, **opens.node_options()}
+    ending = f"--import={UNFINISHED.as_uri()}"
+    environment["NODE_OPTIONS"] = " ".join(filter(None, [environment.get("NODE_OPTIONS"), ending]))
+    return environment
+
+
 def run(
     tool: str,
     arguments: list[str],
@@ -163,14 +174,9 @@ def run(
         msg = f"No browser build at {browser}; supply it with filmkit supply"
         raise child_processes.MissingToolError(msg)
     script = stage_tools() / TOOLS[tool].module
-    variables = {
-        **os.environ,
-        **(environment or {}),
-        "FILM_CHROMIUM_PATH": str(browser),
-        **opens.node_options(),
-    }
-    ending = f"--import={UNFINISHED.as_uri()}"
-    variables["NODE_OPTIONS"] = " ".join(filter(None, [variables.get("NODE_OPTIONS"), ending]))
+    variables = node_environment(
+        {**os.environ, **(environment or {}), "FILM_CHROMIUM_PATH": str(browser)}
+    )
     if TOOLS[tool].measures and metrics.VARIABLE not in variables:
         variables[metrics.VARIABLE] = str(metrics.current_table())
     with contextlib.ExitStack() as stack:
