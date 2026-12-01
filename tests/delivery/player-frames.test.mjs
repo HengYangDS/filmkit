@@ -1,8 +1,11 @@
 /** Exercise how the readback judges what a player paints through a switch: the grid it samples over the film's box,
  * the frames that paint the cover or one flat colour, a switch whose frames were not read, and the screencast it
- * watches the switch with, on a stand-in page. */
+ * watches the switch with, on a stand-in page and in the browser build supplied below the sample film. */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { constants } from "node:fs";
+import { access } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 
 import {
@@ -13,6 +16,7 @@ import {
   samplesOf,
   watchScreen,
 } from "../../src/filmkit/delivery/player-frames.mjs";
+import { browserPath, launchBrowser } from "../../src/filmkit/picture/headless-browser.mjs";
 
 /* An image of one colour with a block of another, as decoded RGBA pixels. */
 function image(width, height, ground, block = null) {
@@ -184,3 +188,133 @@ test("the screencast is read in the film's box at each frame's scroll and timed 
     delete globalThis.window;
   }
 });
+
+/* A stand-in browser whose screencast stamps each frame `stamp(now)`, `now` being the check's Date.now() as the frame is
+ * sent. Its page sends the film's frame when the screencast starts, as a still page does, and on the click a frame of
+ * the cover and one of the film. */
+function stampingBrowser(stamp) {
+  const listeners = {};
+  const cast = (picture) =>
+    listeners["Page.screencastFrame"]({
+      data: png(castOf(picture, 0)).toString("base64"),
+      metadata: {
+        deviceWidth: 160,
+        offsetTop: 0,
+        scrollOffsetX: 0,
+        scrollOffsetY: 0,
+        timestamp: stamp(Date.now()) / 1000,
+      },
+      sessionId: 0,
+    });
+  const client = {
+    on: (type, listener) => (listeners[type] = listener),
+    send: async (method) => {
+      if (method === "Page.startScreencast") cast(filmFrame());
+    },
+    detach: async () => {},
+  };
+  return {
+    createCDPSession: async () => client,
+    $eval: async (_, read) =>
+      read({ getBoundingClientRect: () => ({ x: 20, y: 15, width: 80, height: 45 }) }),
+    click: async () => {
+      cast(COVER);
+      cast(filmFrame(1));
+    },
+  };
+}
+
+test("a switch is read by the order of its frames and its click, whatever time the browser stamps on them", async () => {
+  // Chrome Headless Shell 158.0.8127.88 stamps its frames up to 11 ms ahead of the check's clock and 152.0.7977.30
+  // up to 3.4 ms behind it; a stamp may also count from another origin, here the process's start.
+  const stamps = {
+    ahead: (now) => now + 8,
+    behind: (now) => now - 1,
+    elsewhere: () => performance.now(),
+  };
+  globalThis.window = { scrollX: 0, scrollY: 0 };
+  try {
+    for (const [name, stamp] of Object.entries(stamps)) {
+      const page = stampingBrowser(stamp),
+        watch = await watchScreen(page, coverSamples(COVER));
+      // As watchedSwitch clicks at the base: the moment of the click on Date.now(), then the page's click.
+      watch.clicked = Date.now();
+      await page.click("#captions");
+      const painted = await watch.stop();
+      assert.equal(painted.unread, undefined, `${name}: the switch was not watched`);
+      assert.deepEqual([painted.frames, painted.cover.length, painted.flat], [3, 1, []], name);
+      assert.ok(Number.isInteger(painted.cover[0]) && painted.cover[0] >= 0, name);
+    }
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+/* The sample film, below whose root `filmkit supply browser` installs the pinned browser build. */
+const SAMPLE = fileURLToPath(new URL("../../examples/sample-film/", import.meta.url));
+
+/* Run with the sample's root as the folder a check runs in, where the engine's checks find their browser. */
+async function atSample(run) {
+  const before = process.cwd();
+  process.chdir(SAMPLE);
+  try {
+    return await run();
+  } finally {
+    process.chdir(before);
+  }
+}
+
+/* The browser the checks launch at the sample's root, FILM_CHROMIUM_PATH or the newest build supplied below it, or
+ * none where no such executable stands. */
+const supplied = await atSample(browserPath)
+  .then((path) => access(path, constants.X_OK))
+  .then(() => true)
+  .catch(() => false);
+
+/* A still page whose film, the stand-in's film frame at eight times its size below a spacer, moves its mark when the
+ * captions control is clicked, as a player keeps its film on the screen through a switch. */
+const STILL = `<body style="margin:0;background:#234"><div style="height:1200px"></div>
+<div id="film" style="position:relative;width:640px;height:360px;background:rgb(${GROUND})">
+<div id="mark" style="position:absolute;left:80px;top:80px;width:192px;height:120px;background:rgb(${INK})"></div>
+</div><button id="captions">captions</button>
+<script>document.getElementById("captions").onclick = () =>
+  (document.getElementById("mark").style.left = "88px");</script></body>`;
+
+test(
+  "in the browser build supplied below the sample, each switch of a still page is read around its click",
+  {
+    skip:
+      !supplied &&
+      "no browser build is supplied below the sample film; filmkit supply browser there supplies the pinned one",
+  },
+  async () => {
+    const browser = await atSample(() =>
+      launchBrowser({ defaultViewport: { width: 1600, height: 1000, deviceScaleFactor: 1 } }),
+    );
+    const build = await browser.version();
+    try {
+      for (let n = 1; n <= 4; n++) {
+        const page = await browser.newPage();
+        await page.setContent(STILL);
+        // As watchedSwitch does: the film scrolled into view, the watch started, the film read once more, the click.
+        await page.$eval("#film", (film) => film.scrollIntoView({ block: "start" }));
+        const watch = await watchScreen(page, coverSamples(COVER));
+        await page.$eval("#film", (film) => film.offsetTop);
+        // As watchedSwitch clicks at the base: the moment of the click on Date.now(), then the page's click.
+        watch.clicked = Date.now();
+        await page.click("#captions");
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        const painted = await watch.stop();
+        await page.close();
+        assert.equal(
+          painted.unread,
+          undefined,
+          `${build}, switch ${n}: the switch was not watched`,
+        );
+        assert.deepEqual([painted.cover, painted.flat], [[], []], `${build}, switch ${n}`);
+      }
+    } finally {
+      await browser.close();
+    }
+  },
+);
