@@ -435,6 +435,29 @@ def test_a_first_anchor_is_written_and_keeps_the_thoughts_and_their_retake(
     assert report["zh"][0]["anchors_marked"] == ["second"]
 
 
+@pytest.mark.parametrize(
+    ("key", "taken", "released"),
+    [
+        ("2", retake_entry(5, "第三句。", spoken_text="第三句。"), ["2"]),
+        ("3", retake(5, "第三句。"), ["3"]),
+        ("2", retake(5, "第三句。"), []),
+    ],
+    ids=["another spoken text", "a plain retake keyed to no thought", "another text alone"],
+)
+def test_an_edit_of_marks_alone_names_each_retake_it_releases_once(
+    tmp_path, write_edition, capsys, key, taken, released
+):
+    # A cast edited by hand beside 01.1's retake. The one rule releases, and names once, a retake
+    # that records another spoken text or names no thought of its segment; it reads no display
+    # text, so a retake of another text alone is kept and named nowhere.
+    groups = {"1": retake(7, "第一句。"), key: taken}
+    paths = write_edition("zh", SCRIPT, {"01": {"groups": groups}})
+    report = apply(tmp_path, capsys, {"anchor": {"zh": [["01.1", [0, 2], "first", "第一"]]}})
+    assert (report["zh"][0]["retakes_moved"], report["zh"][0]["retakes_released"]) == ({}, released)
+    kept = {index: take for index, take in groups.items() if index not in released}
+    assert repository.read(paths["cast"])["retakes"]["01"]["groups"] == kept
+
+
 def test_an_anchor_edit_marks_its_span_with_the_marks_inside_it(tmp_path, write_edition, capsys):
     paths = write_edition("zh", {"05": ["工作计划、临时约定，再往下。"]}, {})
     apply(tmp_path, capsys, {"anchor": {"zh": [["05.1", [0, 8], "plans", "工作计划临时约定"]]}})

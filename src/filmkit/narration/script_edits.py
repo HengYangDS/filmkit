@@ -189,7 +189,8 @@ def _write_segment(
     """Fill a changed segment from its thoughts, in place, and report its thoughts and retakes.
 
     A segment left without a mark is plain again; one whose plain thoughts are unchanged keeps
-    its text, its spoken text and its retakes.
+    its text, its spoken text and its retakes, and names none moved or released, so that each
+    retake the one rule releases after the edits is named once (`_release_retakes`).
     """
     sid, groups = segment["id"], [thought.text for thought in found]
     plain = [thought.text for thought in before]
@@ -197,9 +198,10 @@ def _write_segment(
         segment["anchored_groups"] = [thought.written() for thought in found]
     else:
         segment.pop("anchored_groups", None)
-    bound = cast.get("retakes", {}).get(sid, {}).get("groups", {})
-    moved, released = rebind(bound, groups)
+    moved, released = {}, []
     if groups != plain:
+        bound = cast.get("retakes", {}).get(sid, {}).get("groups", {})
+        moved, released = rebind(bound, groups)
         segment["utterance_groups"] = groups
         segment["text"] = "".join(groups)
         segment["spoken_text"] = pronunciation_text({"text": segment["text"]}, contract)
