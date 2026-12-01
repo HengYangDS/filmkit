@@ -9,12 +9,14 @@ from pathlib import Path
 import pytest
 
 import filmkit.delivery.entry as delivery_entry
+import filmkit.delivery.folder as delivery_folder
 import filmkit.delivery.packaging as delivery_packaging
 import filmkit.delivery.player as delivery_player
 import filmkit.production as production
 import filmkit.repository as repository
 from filmkit.delivery.packaging import PackagingError
 from filmkit.film import FILM
+from filmkit.graph import build, places, records
 
 # The line under the entry page's title at version 1.3.0.
 ENTRY_VERSION = (
@@ -117,6 +119,32 @@ def test_delivery_index_uses_sibling_languages_and_preserves_language_players(
     # The page's own rule, its links in their order and its root, is the loader's to refuse
     # (`filmkit.delivery.entry`); packaging asks it no more.
     assert "both sibling" not in Path(delivery_packaging.__file__).read_text()
+
+
+def test_a_build_of_entry_writes_the_page_in_its_key_folder_where_the_delivery_reads_it(
+    tmp_path, monkeypatch, table_of
+):
+    # `filmkit build entry` runs the node into its run's key folder, its record states the page
+    # there, the build's cleanup leaves it, and the delivery takes the page from there (design
+    # decision 1 of key-outputs-by-their-inputs): no run writes a place of today.
+    template = (repository.ROOT / delivery_packaging.INDEX).read_bytes()
+    root = tmp_path.resolve()
+    monkeypatch.setattr(repository, "ROOT", root)
+    source = root / delivery_packaging.INDEX
+    source.parent.mkdir(parents=True)
+    source.write_bytes(template)
+    (root / "VERSION").write_text("1.3.0\n")
+    for code, runtime in (("zh", 1636), ("en", 1476)):
+        repository.write(production.Edition(code).timeline, {"duration": runtime})
+    built = build.build(table_of("entry"), ["entry"])
+    assert (built.ran, built.status) == (["entry"], 0)
+    record = records.read(records.place("entry", None))
+    page = places.keyed(root / delivery_packaging.LANGUAGE_INDEX, "entry", record.key)
+    delivered = {path: place for place, path in delivery_folder.plan(root)}["index.html"]
+    found = (sorted(record.outputs), page.is_file(), records.below_root(delivered))
+    found += (delivered.is_file(),)
+    assert found == (["entry"], True, records.below_root(page), True), found
+    assert ENTRY_VERSION in page.read_text()
 
 
 def test_the_entry_page_waits_for_both_editions_runtimes(tmp_path, monkeypatch):
