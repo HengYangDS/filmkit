@@ -2,14 +2,16 @@
 
 After a build that no refusal, failure or signal ended, each node of its closure keeps below
 its places only the key folder that its standing record names: its other key folders, its
-replaced records and its outputs at their places of today go (`clean`). A store keeps its place,
-a node outside the closure is not visited, and a node with no standing record of this engine is
-left as it stands. Every file that an open round names stays, wherever it stands
-(`named_by_rounds`): a round is open from its preparation until it holds each edition's review.
-A round of this release names its outputs in the list beside its prompts; a round prepared on an
-earlier engine names them in its players' binding and as `ROOT/` paths in its prompts, a group
-of codes such as `{zh,en}` read as each code and a cited folder as the files that stand directly
-in it.
+replaced records and its outputs at their places of today go (`clean`). Where every edition's
+run of a node writes below one folder, as the stages do, that folder holds every edition's key
+folders, and an edition's cleanup leaves each key that a record of the node's run for another
+edition names, standing or replaced (`others`). A store keeps its place, a node outside the
+closure is not visited, and a node with no standing record of this engine is left as it stands.
+Every file that an open round names stays, wherever it stands (`named_by_rounds`): a round is
+open from its preparation until it holds each edition's review. A round of this release names
+its outputs in the list beside its prompts; a round prepared on an earlier engine names them in
+its players' binding and as `ROOT/` paths in its prompts, a group of codes such as `{zh,en}`
+read as each code and a cited folder as the files that stand directly in it.
 """
 
 from __future__ import annotations
@@ -91,7 +93,7 @@ def standing_files(path: Path) -> set[Path]:
 
 def clean(table: nodes.Table, closure: Iterable[str]) -> None:
     """Remove, for each node of a built closure, what its standing record does not name below
-    its places, but each file an open round names."""
+    its places, but each file an open round names and each key of another edition's run."""
     kept = named_by_rounds()
     for key in closure:
         node, edition = table.node(key)
@@ -99,6 +101,7 @@ def clean(table: nodes.Table, closure: Iterable[str]) -> None:
         record = places.standing(node.name, code)
         if record is None:
             continue
+        named = {record.key, *others(node, table.codes, code)}
         with places.today():
             outputs = node.outputs(edition)
         for name, place in outputs.items():
@@ -108,10 +111,25 @@ def clean(table: nodes.Table, closure: Iterable[str]) -> None:
             removed(today, kept)
             folder = today.parent / node.name
             for keyed in sorted(folder.iterdir()) if folder.is_dir() else []:
-                if KEY.fullmatch(keyed.name) and keyed.name != record.key:
+                if KEY.fullmatch(keyed.name) and keyed.name not in named:
                     removed(keyed, kept)
         for replaced in sorted(records.replaced(node.name, code, record.key).parent.glob("*.json")):
             removed(replaced, kept)
+
+
+def others(node: nodes.Node, codes: tuple[str, ...], code: str | None) -> set[str]:
+    """The keys that the records of a node's runs for the editions other than `code` name, each
+    standing record's and each replaced record's."""
+    found: set[str] = set()
+    for _, edition in node.instances(codes):
+        other = edition.code if edition else None
+        if other == code:
+            continue
+        record = places.standing(node.name, other)
+        folder = records.replaced(node.name, other, "").parent
+        found |= {record.key} if record else set()
+        found |= {path.stem for path in folder.glob("*.json")} if folder.is_dir() else set()
+    return found
 
 
 def removed(path: Path, kept: set[Path]) -> None:

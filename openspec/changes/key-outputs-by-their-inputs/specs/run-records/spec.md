@@ -96,7 +96,7 @@ A recorded input that another node wrote SHALL be fresh where that node's standi
 
 ### Requirement: A successful build keeps what its records and open rounds name
 
-After a `filmkit build` that no refusal, failure or signal ended, it SHALL remove, for each node of its closure, every key folder and replaced record below the node's places that its standing record does not name, and the node's outputs at their places of today, except a file that an open round names, and SHALL remove nothing else. A round SHALL be open from its preparation until it holds each edition's review.
+After a `filmkit build` that no refusal, failure or signal ended, it SHALL remove, for each node of its closure, every key folder below the node's places that neither its standing record nor a record of its run for another edition names, its replaced records and its outputs at their places of today, except a file that an open round names, and SHALL remove nothing else. A round SHALL be open from its preparation until it holds each edition's review.
 
 #### Scenario: The first build on this release
 
@@ -122,6 +122,11 @@ After a `filmkit build` that no refusal, failure or signal ended, it SHALL remov
 
 - **WHEN** `filmkit build sound:zh` passes after the English edition was built twice
 - **THEN** every key folder of the English nodes stands as before
+
+#### Scenario: Two editions' key folders in one folder
+
+- **WHEN** both editions' stages stand in their key folders below `build/runtime/work/stage-picture/` and `filmkit build all` passes
+- **THEN** each edition's stage stands in its key folder there, and a second `filmkit build all` runs nothing
 
 ### Requirement: A kept key is adopted
 
