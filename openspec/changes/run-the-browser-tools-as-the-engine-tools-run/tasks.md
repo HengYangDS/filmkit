@@ -25,10 +25,10 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 3. Slice 2: the browser pin
 
-- [ ] 3.1 Write the slice's tests (design decision 9), each failing on the base for the reason it states:
+- [x] 3.1 Write the slice's tests (design decision 9), each failing on the base for the reason it states:
   - `tests/graph/test_run_records.py`: a node whose tools name the browser pins a stand-in executable whose SHA-256 the test makes the pinned one by the pinned product and version, another executable by its SHA-256 and a missing one as `absent`, and no other node pins a browser; another build named after a build leaves `check-picture`, `geometry-check` and `player-check-cover` stale, each naming both builds, and no other node; and `test_another_ffmpeg_makes_a_node_that_encodes_stale_naming_both_versions` (`:247-257`), whose node names `Chrome` among its tools, expects the browser among its pins where it expected none.
 
-  Done when each test fails on the base for its stated reason.
+  Done when each test fails on the base for its stated reason. At the base the three fail, each because no record pins a browser (`runs/red-7.out`); the staleness reads each node's pins through the engine's reasons, as the plan does, and a stand-in node through the plan itself.
 
 - [ ] 3.2 Pin the browser build in `graph/runs.py` and name the browser among the tools of `check-picture` in `graph/chain.py` (design decisions 5 and 6). Done when the tests of 3.1 in `test_run_records.py` pass, and so do that file whole and `tests/graph/test_nodes.py`.
 

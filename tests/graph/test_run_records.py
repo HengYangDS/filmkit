@@ -15,6 +15,7 @@ import stand_ins
 
 import filmkit.narration.fitting as fitting
 import filmkit.narration.narrate as narrate
+import filmkit.picture.browser as picture_browser
 import filmkit.picture.repair as picture_repair
 import filmkit.repository as repository
 import filmkit.soundtrack.gates as sound_gates
@@ -22,6 +23,10 @@ from filmkit.graph import nodes, opens, plan, records, runs
 from filmkit.production import Edition
 
 SAMPLE_ROOT = repository.ROOT
+# What a record pins of the browser build the engine pins, by its product and version.
+PINNED = " ".join(picture_browser.BROWSER)
+# The nodes whose tools name the browser.
+BROWSING = ["check-picture", "geometry-check", "player-check-cover"]
 
 
 @pytest.fixture
@@ -236,7 +241,70 @@ def test_a_failure_of_the_seam_reaches_no_command_and_leaves_the_last_record(
         assert opens.NODE not in os.environ
 
 
-def test_another_ffmpeg_makes_a_node_that_encodes_stale_naming_both_versions(root, monkeypatch):
+@pytest.fixture
+def builds(tmp_path, monkeypatch):
+    """The executables of two browser builds, the first made the pinned one by its SHA-256, with
+    the encoders' versions stated, so that no encoder is run."""
+    pinned, other = tmp_path / "pinned" / "chrome", tmp_path / "other" / "chrome"
+    for path, text in ((pinned, "the pinned build"), (other, "another build")):
+        path.parent.mkdir()
+        path.write_text(text)
+    monkeypatch.setattr(picture_browser, "BROWSER_SHA256", records.digest(pinned))
+    monkeypatch.setattr(runs, "encoder", lambda tool: f"{tool} version 8.0.1")
+    return pinned, other
+
+
+def browsing(name, writes):
+    """A stand-in node that reads in.txt, writes `writes` and names the browser among its tools."""
+    return replace(stand_ins.stand_in(name, {"in": "in.txt"}, writes), tools=("Chrome",))
+
+
+def test_a_node_that_drives_the_browser_pins_the_build_it_drives(root, builds, monkeypatch):
+    pinned, other = builds
+    browse = browsing("browse", {"page": "page.png"})
+    # The pinned build by its product and version, another by its bytes, and none as absent.
+    for named, pin in (
+        (pinned, PINNED),
+        (other, records.digest(other)),
+        (pinned.with_name("none"), runs.ABSENT),
+    ):
+        monkeypatch.setenv("FILM_CHROMIUM_PATH", str(named))
+        assert runs.pins(browse) == {"Chrome": pin}
+    # Of the engine's nodes, only those whose tools name the browser pin it.
+    pinning = [name for name, node in runs.table().items() if "Chrome" in runs.pins(node)]
+    assert sorted(pinning) == BROWSING
+
+
+def test_another_browser_build_makes_the_nodes_that_drive_it_stale_naming_both(
+    root, builds, monkeypatch
+):
+    pinned, other = builds
+    expected = [f"another Chrome: recorded {PINNED}, running {records.digest(other)}"]
+    table = runs.table()
+    monkeypatch.setenv("FILM_CHROMIUM_PATH", str(pinned))
+    built = {name: records.engine(runs.pins(node)) for name, node in table.items()}
+    browse = browsing("browse", {"page": "page.png"})
+    monkeypatch.setattr(runs, "table", lambda: {"browse": browse})
+    with runs.run("zh", "browse"):
+        (root / "page.png").write_text("page")
+    monkeypatch.setenv("FILM_CHROMIUM_PATH", str(other))
+    # Of the engine's nodes, the three that drive the browser are stale, each naming both builds.
+    running = {name: records.engine(runs.pins(node)) for name, node in table.items()}
+    stale = {name: records.engine_reasons(built[name], running[name]) for name in table}
+    assert {name: reasons for name, reasons in stale.items() if reasons} == dict.fromkeys(
+        BROWSING, expected
+    )
+    # The plan reads a node's record as stale by those reasons.
+    found = plan.plan(nodes.load([browse], ("zh",))).entries
+    assert [(e.key, e.state, [r.text for r in e.reasons]) for e in found] == [
+        ("browse:zh", "stale", expected)
+    ]
+
+
+def test_another_ffmpeg_makes_a_node_that_encodes_stale_naming_both_versions(
+    root, builds, monkeypatch
+):
+    monkeypatch.setenv("FILM_CHROMIUM_PATH", str(builds[0]))
     version = {"FFmpeg": "ffmpeg version 8.0.1", "ffprobe": "ffprobe version 8.0.1"}
     monkeypatch.setattr(runs, "encoder", lambda tool: version[tool])
     encode = replace(
@@ -248,9 +316,9 @@ def test_another_ffmpeg_makes_a_node_that_encodes_stale_naming_both_versions(roo
     with runs.run("zh", "encode"):
         (root / "film.mp4").write_text("film")
     stand_in_run(root)
-    # The encoders the node runs are pinned by their versions; a browser and a node that runs no
-    # encoder pin none.
-    assert read("encode").engine.pins == version
+    # The encoders the node runs are pinned by their versions and the browser by its build; a node
+    # that runs neither pins none.
+    assert read("encode").engine.pins == {**version, "Chrome": PINNED}
     assert read("stand").engine.pins == {}
     version["FFmpeg"] = "ffmpeg version 9.1"
     found = {e.key: e for e in plan.plan(nodes.load(held.values(), ("zh",))).entries}
