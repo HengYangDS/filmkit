@@ -393,17 +393,43 @@ def test_a_retake_that_still_binds_its_thought_s_speech_is_not_stale(sid, key, t
     assert narration_retakes.stale_retakes(cast, RESPELLED) == []
 
 
-def test_a_bound_retake_follows_its_exact_text_or_is_released():
+def test_a_bound_retake_stays_on_its_thought_follows_its_exact_text_or_is_released():
     bound = {
         "1": {"seed": 7, "text_sha256": sha256("甲。")},
         "2": {"seed": 5, "text_sha256": sha256("乙。")},
         "3": {"seed": 9, "text_sha256": sha256("丙。")},
     }
     before = copy.deepcopy(bound)
-    moved, released = narration_retakes.rebind(bound, ["丙。", "新。", "甲。", "丙。"])
-    assert moved == {"3": {"seed": 7, "text_sha256": sha256("甲。")}}
-    assert released == ["2", "3"]
+    after = ["丙。", "新。", "甲。", "丙。"]
+    moves, released = narration_retakes.rebind(bound, ["甲。", "乙。", "丙。"], after)
+    # 丙 ends the segment before and after the edit, so its thought keeps its retake; 甲 moves
+    # to the one thought between the edit's first and last changed thoughts that says it.
+    assert moves == {"3": "1", "4": "3"}
+    assert released == ["2"]
+    # A rewrite that swaps two thoughts moves each retake with its text.
+    swapped = narration_retakes.rebind(bound, ["甲。", "乙。", "丙。"], ["乙。", "甲。", "丙。"])
+    assert swapped == ({"1": "2", "2": "1", "3": "3"}, [])
     assert bound == before
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "moves", "released"),
+    [
+        (["甲。", "甲。", "丙。"], ["甲。", "甲。", "丁。"], {"1": "1", "2": "2"}, []),
+        (["丙。丁。", "甲。", "甲。"], ["丙。", "丁。", "甲。", "甲。"], {"3": "2", "4": "3"}, []),
+        (["甲。", "甲。", "丙。"], ["丁。", "甲。", "戊。"], {"2": "2"}, ["1"]),
+        (["甲。", "甲。", "丙。"], ["乙。", "丙。", "甲。"], {}, ["1", "2"]),
+    ],
+    ids=["another edited", "a split before them", "a rewrite around one", "one place for two"],
+)
+def test_retakes_of_a_text_said_twice_stay_on_their_own_thoughts_or_are_released(
+    before, after, moves, released
+):
+    # Each retake of 甲 stays on its own thought where the edit left it; two that would move to
+    # the one thought the edit wrote that says 甲 are both released.
+    taken = {"seed": 7, "text_sha256": sha256("甲。")}
+    bound = {str(at): {**taken, "seed": at} for at, text in enumerate(before, 1) if text == "甲。"}
+    assert narration_retakes.rebind(bound, before, after) == (moves, released)
 
 
 def test_a_thought_entry_binds_its_seed_to_its_text():

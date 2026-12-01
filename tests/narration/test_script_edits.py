@@ -137,7 +137,7 @@ def test_an_edit_returns_new_documents_and_leaves_its_inputs_unchanged():
     }
     cast = {"retakes": copy.deepcopy(RETAKES)}
     inputs = copy.deepcopy((script, cast))
-    edited, recast, changed = narration_script_edits.edit(
+    edited, recast, changed, moves = narration_script_edits.edit(
         script,
         cast,
         [["02.2", "丙", "丁"]],
@@ -148,6 +148,7 @@ def test_an_edit_returns_new_documents_and_leaves_its_inputs_unchanged():
     assert edited["segments"][0]["utterance_groups"] == ["甲句。", "乙句。", "丁句。"]
     assert edited["segments"][0]["text"] == "甲句。乙句。丁句。"
     assert recast["retakes"]["02"] == {"seed": 9228, "groups": {}}
+    assert moves == {"02": {}}
     assert changed == [
         {
             "segment": "02",
@@ -580,3 +581,35 @@ def test_a_test_language_finds_words_at_their_edges_as_its_source():
         == (narration_script_edits.occurrences(chinese, "昨晚", "zh"))
         == [(0, 0), (0, 5)]
     )
+
+
+# A segment that says one text in two thoughts, each retaken (queue row 6z), and two retakes
+# alike in every field, both auditioned on a spoken text their thoughts no longer have.
+FIRST, SECOND = retake(7, "甲句。"), retake(5, "甲句。")
+STALE = retake_entry(3, "甲句。", spoken_text="旧句。")
+
+
+@pytest.mark.parametrize(
+    ("said", "taken", "edited", "kept", "released"),
+    [
+        (2, (FIRST, SECOND), "05.1", {"2": SECOND}, ["1"]),
+        (2, (FIRST, SECOND), "05.2", {"1": FIRST}, ["2"]),
+        (2, (STALE, STALE), "05.1", {}, ["1", "2"]),
+        (3, (FIRST, SECOND), "05.3", {"1": FIRST, "2": SECOND}, []),
+        (3, (STALE, STALE), "05.3", {}, ["1", "2"]),
+    ],
+    ids=["05.1 edited", "05.2 edited", "alike, 05.1 edited", "05.3 edited", "alike, 05.3 edited"],
+)
+def test_an_edit_names_each_retake_of_a_text_said_twice_once(
+    tmp_path, write_edition, capsys, said, taken, edited, kept, released
+):
+    # The thought the edit left keeps its own retake; every other is released and named once, by
+    # its own index before the edit, though two retakes are alike in every field.
+    thoughts = ["甲句。", "甲句。", "丙句。"][:said]
+    groups = {"1": taken[0], "2": dict(taken[1])}
+    paths = write_edition("zh", {"05": thoughts}, {"05": {"groups": groups}})
+    old = thoughts[int(edited[-1]) - 1][0]
+    (changed,) = apply(tmp_path, capsys, {"replace": {"zh": [[edited, old, "乙"]]}})["zh"]
+    seeds = {index: take["seed"] for index, take in kept.items()}
+    assert (changed["retakes_moved"], changed["retakes_released"]) == (seeds, released)
+    assert repository.read(paths["cast"])["retakes"]["05"]["groups"] == kept
