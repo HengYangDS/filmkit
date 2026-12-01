@@ -4,17 +4,14 @@ holds nothing but a preparation."""
 import json
 from functools import partial
 
-from preparing import PREPARED, ROUND, names, passing_players, prepare, refusal, tree
+from preparing import PREPARED, names, passing_players, prepare, refusal, tree
 
 import filmkit.delivery.folder as delivery_folder
 import filmkit.repository as repository
+import filmkit.review.files as review_files
 import filmkit.review.measurement as review_measurement
-import filmkit.review.round as review_round
-import filmkit.review.set_aside as review_set_aside
 from filmkit.production import CODES, Edition
 from filmkit.review import ReviewError
-
-PURPOSE = "superseded by its repairs"
 
 
 def test_a_round_that_holds_anything_but_a_preparation_is_refused_by_name(put, ready):
@@ -37,40 +34,24 @@ def test_a_round_that_holds_anything_but_a_preparation_is_refused_by_name(put, r
     assert (folder / ".DS_Store").read_text() == "finder"
 
 
-def test_a_round_whose_films_were_set_aside_is_refused_naming_the_next(root, put, ready):
+def test_a_round_whose_prompts_name_other_films_is_refused_naming_the_next(put, ready):
+    # The round's prompts name its films by name and SHA-256 (design decision 10 of
+    # key-outputs-by-their-inputs): built again with the same bytes, the round is prepared again;
+    # built with other bytes, they are the next round's.
     folder = prepare()
-    built = {
-        path: path.read_bytes()
-        for edition in map(Edition, CODES)
-        for path in (
-            *edition.films,
-            edition.film_package,
-            *review_set_aside.built_pictures(edition),
-        )
-    }
-    consumer = root / "Movies/preview"
-    for code in CODES:
-        for film in Edition(code).films:
-            put(consumer / code / film.name, built[film])
-    aside = ["set-aside", "--unreviewed", "--consumer", str(consumer), "--purpose", PURPOSE]
-
-    def rebuilt(*label):
-        """Set the build aside under a label, and build it again."""
-        review_round.run([*aside, *label])
-        for path, body in built.items():
-            put(path, body)
-
-    # Set aside under a label of its own, the round keeps its number and is prepared again.
-    rebuilt("--label", "preview-1")
+    film = Edition("en").film("uhd")
+    built = film.read_bytes()
+    put(film, built)
     prepare()
-    # Set aside under the round's label, the label is taken: the films are the next round's.
-    rebuilt("--round", str(ROUND))
+    put(film, b"the English UHD film, built again")
     before = tree(folder)
+    laid = sorted(review_files.round_films(folder).rglob("*"))
+    films = {path: path.read_bytes() for path in laid if path.is_file()}
     assert refusal() == (
-        "prepare: the films of round 19 were set aside under its label, "
-        "build/artifacts/film/superseded/round-19; prepare round 20"
+        "prepare: round 19's prompts name films other than the current en ones; prepare round 20"
     )
     assert tree(folder) == before
+    assert {path: path.read_bytes() for path in films} == films
 
 
 def test_a_second_preparation_replaces_every_file_of_the_first(root, put, ready, previous):

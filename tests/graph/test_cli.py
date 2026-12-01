@@ -52,7 +52,7 @@ OPTIONS = {
     "build": ["TARGET"],
     "preview": ["CODE", "--chapter", "--span", "--audit-only"],
     "verify": ["--technical-only", "--release", "--clean-clone", "--report"],
-    "review": ["{prepare,record,set-aside}"],
+    "review": ["{prepare,record}"],
     "deliver": ["--to", "--dry-run"],
     "release": ["--replace", "--dry-run"],
 }
@@ -90,6 +90,15 @@ def test_a_review_command_states_its_own_options_under_the_verb(capsys):
     assert status == 0
     assert said.startswith("usage: filmkit review record ")
     assert "--round-dir" in said
+
+
+def test_the_set_aside_is_an_unknown_command(capsys):
+    # A round reads its films from its own folder and a build keeps what an open round names, so no
+    # rebuild moves them (design decision 10 of key-outputs-by-their-inputs).
+    with pytest.raises(SystemExit) as refused:
+        cli.main(["review", "set-aside", "--round", "3", "--purpose", "x"])
+    assert refused.value.code == 2
+    assert "argument command: invalid choice: 'set-aside'" in capsys.readouterr().err
 
 
 def test_the_edit_writes_or_reports_each_successor_and_takes_no_edits_file_beside(
