@@ -2,6 +2,14 @@
 
 This is the only narration module that runs the voice model, so validation and review code
 never loads the speech runtime.
+
+A thought's request, beside its recording in its segment's folder, says `started` while the
+thought is synthesized and `received` once its recording and receipt are retained. A run-on
+thought whose recorded cut does not hold on the take synthesized at its seed
+(`run_on.cut_run_on`) has no recording: its request says `refused`, with the cut and the native
+take's length, and the narration fails naming the thought (`RefusedCutError`). A narration that
+plans the thought again synthesizes it again; the convergence releases its retake first, where it
+finds the request refused (`refused`, `filmkit.narration.converge`).
 """
 
 from __future__ import annotations
@@ -35,6 +43,13 @@ from filmkit.narration.voice_model import (
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+# The state of a thought's request whose run-on cut did not hold on the take synthesis made.
+REFUSED = "refused"
+
+
+class RefusedCutError(RuntimeError):
+    """A run-on thought whose recorded cut did not hold on the take synthesized at its seed."""
 
 
 @dataclass(frozen=True)
@@ -154,8 +169,27 @@ def too_short(frames: int, rate: int) -> bool:
     return frames <= rate
 
 
+def request_file(settings: dict, thought: dict, index: int, path: Path) -> Path:
+    """Where a planned thought's current request stands: beside its recording in its segment's
+    folder, named by the request that synthesis makes for it from the speech settings its
+    recording's thoughts share, its plan and its place, for the recording at `path`, as
+    `generate_native_groups` takes them."""
+    fingerprint = request_fingerprint(child_request(settings, thought, index))
+    return thought_wave(path, index, fingerprint).with_suffix(".request.json")
+
+
+def refused(settings: dict, thought: dict, index: int, path: Path) -> bool:
+    """Whether a planned thought's current request stands refused (`request_file`)."""
+    return _stands_refused(request_file(settings, thought, index, path))
+
+
+def _stands_refused(request: Path) -> bool:
+    return request.is_file() and repository.read(request).get("state") == REFUSED
+
+
 def _planned_child(model, settings: dict, thought: dict, index: int, path: Path) -> PlannedChild:
-    """Plan one thought: reuse its received recording, or refuse an unresolved one."""
+    """Plan one thought: reuse its received recording, or refuse an unresolved one. A request
+    that stands refused is no request: the thought is synthesized again."""
     request = child_request(settings, thought, index)
     fingerprint = request_fingerprint(request)
     wave = thought_wave(path, index, fingerprint)
@@ -167,9 +201,10 @@ def _planned_child(model, settings: dict, thought: dict, index: int, path: Path)
             msg = "Retained utterance sample rate changed"
             raise RetainedUtteranceError(msg)
         return PlannedChild(request, fingerprint, wave, (child, pcm))
-    if any(
-        file.exists() or file.is_symlink() for file in (wave, planned.receipt, planned.request_file)
-    ):
+    left = [wave, planned.receipt]
+    if not _stands_refused(planned.request_file):
+        left.append(planned.request_file)
+    if any(file.exists() or file.is_symlink() for file in left):
         msg = "Unresolved native utterance; inspect before replay"
         raise RetainedUtteranceError(msg)
     return planned
@@ -178,7 +213,12 @@ def _planned_child(model, settings: dict, thought: dict, index: int, path: Path)
 def _record_child(model, planned: PlannedChild, settings: dict) -> tuple[dict, np.ndarray]:
     """Record one thought, retain its recording and receipt, and return them with its PCM.
 
-    A thought with a run-on is narrated on into it and kept up to its declared cut.
+    A thought with a run-on is narrated on into it and kept up to its declared cut, where the cut
+    holds; where it does not, the request is recorded refused, with the cut and the native take's
+    length, and no recording is written.
+
+    Raises:
+        RefusedCutError: the run-on's cut does not hold, named by the thought and its cut.
     """
     repository.write(planned.request_file, {"state": "started", "fingerprint": planned.fingerprint})
     run_on = planned.request.get("run_on")
@@ -192,7 +232,19 @@ def _record_child(model, planned: PlannedChild, settings: dict) -> tuple[dict, n
     )
     native = len(audio)
     if run_on:
-        audio = cut_run_on(audio, run_on["cut_sample"], model.sample_rate)
+        cut = run_on["cut_sample"]
+        audio = cut_run_on(audio, cut, model.sample_rate)
+        if audio is None:
+            state = {"state": REFUSED, "fingerprint": planned.fingerprint, "cut_sample": cut}
+            repository.write(planned.request_file, {**state, "native_frames": native})
+            # A recording's folder is named for its segment and its request's fingerprint.
+            segment = planned.wave.parent.name.rsplit("-", 1)[0]
+            msg = (
+                f"{segment}.{planned.request['index']}: its run-on cut at sample {cut} does not "
+                f"hold on the take synthesized at seed {planned.request['seed']}, {native} "
+                "samples long"
+            )
+            raise RefusedCutError(msg)
     if audio.ndim != 1 or not np.isfinite(audio).all() or too_short(len(audio), model.sample_rate):
         msg = "Invalid native utterance recording"
         raise RuntimeError(msg)

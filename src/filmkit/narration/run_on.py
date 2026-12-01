@@ -5,7 +5,11 @@ that follows it in the film, so the model finishes that syllable on its way to t
 The take is cut where 30 ms of heard quiet first complete after the thought's last aligned
 unit ends, before the next unit has begun, and the thought before the cut must end naturally.
 A cast's retake records the run-on text and its cut, so synthesis narrates the same take and
-cuts it at the same sample without the aligner.
+cuts it at the same sample without the aligner. The cut holds where it lies inside the take that
+synthesis makes and the samples before it end naturally (`cut_run_on`); a take's request names no
+library version, so after a move of the voice library a seed may make other bytes on which the
+cut no longer holds, and synthesis then records the thought's request refused
+(`filmkit.narration.group_generation`).
 
 The run-on text is the spoken text of the thought that follows in the film, across a segment's
 end too, by one rule over the edition's thoughts in narration order (`following_spoken_text`),
@@ -108,19 +112,17 @@ def run_on_cut(pcm: np.ndarray, rate: int, thought_end: float, next_start: float
     return None
 
 
-def cut_run_on(audio: np.ndarray, cut: int, rate: int) -> np.ndarray:
-    """A run-on take's thought: its float samples before the cut, which must end it naturally.
+def cut_run_on(audio: np.ndarray, cut: int, rate: int) -> np.ndarray | None:
+    """A run-on take's thought: its float samples before the cut where the cut holds, or None
+    where it does not.
 
-    The samples are judged as the 16-bit PCM that a recording of them retains.
+    The cut holds where it lies inside the take and the samples before it end naturally, judged
+    as the 16-bit PCM that a recording of them retains.
     """
     if not 0 < cut < len(audio):
-        msg = "A run-on cut lies outside its take"
-        raise RuntimeError(msg)
+        return None
     pcm = (np.clip(audio[:cut], -1.0, 1.0) * 32767).astype(np.int16)
-    if not ending(pcm, rate)["natural"]:
-        msg = "A run-on take does not end naturally at its cut"
-        raise RuntimeError(msg)
-    return audio[:cut]
+    return audio[:cut] if ending(pcm, rate)["natural"] else None
 
 
 def valid_run_on(run_on: object) -> bool:
