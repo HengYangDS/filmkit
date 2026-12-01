@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-01
+
 ### Added
 
 - **`filmkit supply` supplies the parts that a run names** (OpenSpec Change `run-the-cmudict-test-in-every-proof`). The words after the verb name parts by their keys in the supply's report, `source`, `browser`, `dictionary`, `fonts` and `models`, from one table in `filmkit.supply` (`PARTS`); the supply takes the parts named in that order and reports their entries alone. With none named it supplies every part and reports what it did at 0.40.0, so no film's output bytes change. A word that names no part is refused in one line that names the parts, before any part is supplied.
@@ -932,7 +934,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/HengYangDS/filmkit/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/HengYangDS/filmkit/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/HengYangDS/filmkit/compare/v0.38.0...v0.39.0
 [0.38.0]: https://github.com/HengYangDS/filmkit/compare/v0.37.1...v0.38.0
