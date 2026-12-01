@@ -30,8 +30,9 @@
  * out, the median offsets from the content centre and the share of frames within 90 px; and `outside_scenes`, the
  * frames that draw no scene. It exits 0 whatever it finds: the picture gate refuses by the report
  * (filmkit.picture.gates). A stage it refuses to weigh, a frame without its ground or a record without a duration
- * (`Refusal`), it reports as `{"refused": reason}` and exits 1, so that a reader of the run reads why in the report, as
- * in the gate's refusal (engine finding 9a of 0.34.0). */
+ * (`Refusal`), and a stage the renderer's `openPicture` refuses (`StageError`), it reports as `{"refused": reason}` and
+ * exits 1, so that a reader of the run reads why in the report, as in the gate's refusal (engine finding 9a of
+ * 0.34.0). */
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -41,6 +42,7 @@ import { openPicture } from "./native-canvas.mjs";
 import { CONTENT_CENTRE, MASS, massRuns, REVIEWED_BAND } from "./rules/balance.mjs";
 import { massLit } from "./rules/ink.mjs";
 import { sampledRuns } from "./rules/runs.mjs";
+import { StageError } from "./stage-contract.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 // The frames drawn between two turns of the event loop, which frees the readbacks of the frames before.
@@ -264,7 +266,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === SELF) {
   try {
     console.log(JSON.stringify(await measureMass(positionals[0], values["text-renderer"])));
   } catch (error) {
-    if (!(error instanceof Refusal)) throw error;
+    if (!(error instanceof Refusal || error instanceof StageError)) throw error;
     console.log(JSON.stringify({ refused: error.message }));
     process.exitCode = 1;
   }

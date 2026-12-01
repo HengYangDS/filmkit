@@ -24,6 +24,15 @@
  * not part of it. A CRC-32 costs 1 ms a UHD frame in this thread where a SHA-256 costs 10 ms, which is more than
  * drawing the frame.
  *
+ * It ends as the engine's tools end (design decision 19 of build-a-film-by-its-verbs): with 1 for what it refuses,
+ * a `StageError` of the stage's contract, and with 2 for a wrong invocation. A stage it refuses is a record that names
+ * no faces or no language, a face that does not register, a font no face registers, a composition that throws as it
+ * draws, named with its time and frame, and a spans' folder that holds what no render wrote; a span that ends with 1
+ * refuses the render. Any other error is thrown on: the engine starts the module after `unfinished.mjs`
+ * (`filmkit.tools.node_environment`), which ends it with 2, as an encoder that fails or takes fewer frames than its
+ * span, a join that fails, spans that ran two canvases, a count of frames that differs, a report it cannot write, and
+ * a span that ends otherwise or by a signal.
+ *
  * The module handles no signal: the command that starts it gives it a session of its own and ends that process
  * group, the span processes and the encoders with it (`filmkit.picture.renderer.run_renderer`). */
 import { spawn } from "node:child_process";
@@ -46,7 +55,7 @@ import vm from "node:vm";
 import { crc32 } from "node:zlib";
 import { createCanvas, getTextRenderer, GlobalFonts, setTextRenderer } from "@napi-rs/canvas";
 import { compositionScope } from "./headless-composition.mjs";
-import { RECORD } from "./stage-contract.mjs";
+import { RECORD, StageError } from "./stage-contract.mjs";
 
 // The encoder threads of each span of a film drawn in several: the count the whole-film measurements ran with.
 const SPAN_THREADS = 2;
@@ -121,17 +130,21 @@ function loadedLibrary() {
 export function openPicture(stage, textRenderer, width = null) {
   const record = JSON.parse(readFileSync(join(stage, RECORD), "utf8"));
   if (!Array.isArray(record.faces) || typeof record.language !== "string")
-    throw Error(`The record of ${stage} names no faces or no language; stage the picture again`);
+    throw new StageError(
+      `The record of ${stage} names no faces or no language; stage the picture again`,
+    );
   for (const { family, path } of record.faces) {
     if (!GlobalFonts.registerFromPath(resolve(stage, path), family))
-      throw Error(`The face ${family} did not register from ${path} in ${stage}`);
+      throw new StageError(`The face ${family} did not register from ${path} in ${stage}`);
   }
   // A font the stage holds and no face registers would be left out of the picture without a word.
   const fonts = join(stage, "fonts");
   const held = existsSync(fonts) ? readdirSync(fonts).map((name) => `fonts/${name}`) : [];
   const unregistered = held.filter((path) => !record.faces.some((face) => face.path === path));
   if (unregistered.length)
-    throw Error(`The stage ${stage} holds ${unregistered.join(", ")}, which no face registers`);
+    throw new StageError(
+      `The stage ${stage} holds ${unregistered.join(", ")}, which no face registers`,
+    );
   // The text renderer is set once, before any canvas exists.
   setTextRenderer(textRenderer);
   const wide = width ?? record.width;
@@ -176,6 +189,19 @@ function passErrors(stream) {
   stream.on("end", () => pending && pass(pending));
 }
 
+/** Draw one frame of the composition: a composition that throws as it draws is refused, named with the time and the
+ * frame at which it failed. */
+function drawFrame(picture, frame, fps) {
+  try {
+    picture.renderFrame(frame / fps);
+  } catch (error) {
+    const seconds = +(frame / fps).toFixed(3);
+    throw new StageError(
+      `The composition failed at ${seconds} s, frame ${frame}: ${error?.message ?? error}`,
+    );
+  }
+}
+
 /** Draw the frames first to last exclusive into one encoder; the frames' CRC-32, four bytes each. A draw that
  * fails ends the encoder before the failure goes on, and an encoder that takes fewer frames than the span fails it. */
 async function drawSpan(picture, { first, last, fps, encoder, threads, faststart, output }) {
@@ -193,7 +219,7 @@ async function drawSpan(picture, { first, last, fps, encoder, threads, faststart
   const checksums = Buffer.alloc((last - first) * 4);
   try {
     for (let frame = first; frame < last && status === null; frame++, given++) {
-      picture.renderFrame(frame / fps);
+      drawFrame(picture, frame, fps);
       const pixels = picture.canvas.data();
       checksums.writeUInt32BE(crc32(pixels), given * 4);
       if (!child.stdin.write(pixels))
@@ -239,12 +265,16 @@ async function drawInSpans(options, plan) {
       ended(child, (status) => {
         if (status === 0 || failed !== null) return;
         // The film cannot be joined without this span, so the others end now.
-        failed = `Span ${index + 1} of ${spans.length} ended with ${status}`;
+        failed = { index, status };
         for (const other of children) if (other !== child) other.kill();
       }),
     ),
   );
-  if (failed !== null) throw Error(failed);
+  if (failed !== null) {
+    // A span that refused refuses the render; any other end is the span's failure to finish.
+    const ended = `Span ${failed.index + 1} of ${spans.length} ended with ${failed.status}`;
+    throw failed.status === 1 ? new StageError(ended) : Error(ended);
+  }
   // The list names the spans beside it, in the film's order.
   writeFileSync(join(work, "spans.txt"), spans.map((span) => `file '${span.name}.mp4'\n`).join(""));
   const joining = spawn(
@@ -274,7 +304,7 @@ function clearSpans(work) {
   const names = readdirSync(work),
     other = names.filter((name) => !SPAN_FILE.test(name));
   if (other.length)
-    throw Error(
+    throw new StageError(
       `${work} holds ${other[0]}, which no render wrote; name a folder for the spans alone`,
     );
   for (const name of names) rmSync(join(work, name));
@@ -383,6 +413,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === SELF) {
     const report = await render(process.argv.slice(2));
     if (report) console.log(JSON.stringify(report));
   } catch (error) {
+    // Any other error is thrown on, for `unfinished.mjs` to end with 2.
+    if (!(error instanceof StageError || error instanceof UsageError)) throw error;
     // The process ends by its status once its words are written, whatever a failed render left running.
     const status = error instanceof UsageError ? 2 : 1;
     process.stderr.write(`${error.message}\n`, () => process.exit(status));
