@@ -113,17 +113,12 @@ def test_a_segment_that_states_no_text_is_named_once_and_given_no_place(copied):
     assert found == dict.fromkeys(found, [])
 
 
-def test_a_spoken_text_the_normalization_no_longer_gives_is_named_with_the_one_it_gives(copied):
+def test_a_rule_added_to_a_normalization_names_no_segment(copied):
+    # The English normalization respells "soundtrack", a word of the sample's English segments;
+    # no script is written, and each segment's spoken text is derived through the rule.
     part = copied / Edition("en").places.pronunciation
     rule = {"display": "soundtrack", "spoken": "sound track", "kind": "name"}
     part.write_text(json.dumps({**json.loads(part.read_text()), "normalization": [rule]}))
-    segments = json.loads((copied / Edition("en").script).read_text(encoding="utf-8"))["segments"]
-    asked_with(
-        readings=[
-            f"en: segment {segment['id']}: its spoken_text is not "
-            f"“{segment['spoken_text'].replace('soundtrack', 'sound track')}”, which its edition's "
-            "normalization gives its thoughts"
-            for segment in segments
-            if "soundtrack" in segment["spoken_text"]
-        ]
-    )
+    verdict = check.asked(repository.ROOT, write=False)
+    assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, [])
+    assert verdict["outcome"] == "pass"

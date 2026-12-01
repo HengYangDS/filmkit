@@ -9,6 +9,7 @@ import pytest
 import filmkit.narration.script_edits as narration_script_edits
 import filmkit.repository as repository
 from filmkit.graph import cli
+from filmkit.narration.pronunciation import pronunciation_text
 from filmkit.narration.retakes import retake_entry
 from filmkit.production import Edition
 
@@ -89,13 +90,21 @@ def test_edit_script_replaces_and_splits_thoughts_and_rebinds_retakes(
     }
 
 
-def test_an_edited_segment_speaks_through_the_pronunciation_contract(tmp_path, write_edition):
+def test_an_edit_that_changes_a_segments_thoughts_writes_no_spoken_text(tmp_path, write_edition):
     paths = write_edition("zh", SCRIPT, RETAKES, normalization=[OPEN_SPEC])
+    # The script states no spoken text, as no script does once the key is withdrawn.
+    script = repository.read(paths["script"])
+    for segment in script["segments"]:
+        segment.pop("spoken_text")
+    repository.write(paths["script"], script)
     write_edits(tmp_path, {"replace": {"zh": [["01.1", "第一", "OpenSpec "]]}})
     cli.main(["edit", "--edits", "edits.json"])
-    segment = repository.read(paths["script"])["segments"][0]
-    assert segment["text"] == "OpenSpec 句。第二句。"
-    assert segment["spoken_text"] == "Open Spec 句。第二句。"
+    segments = repository.read(paths["script"])["segments"]
+    assert segments[0]["text"] == "OpenSpec 句。第二句。"
+    assert [s["id"] for s in segments if "spoken_text" in s] == []
+    # The narration derives the edited segment's spoken text through the pronunciation.
+    contract = {"normalization": [OPEN_SPEC]}
+    assert pronunciation_text(segments[0], contract) == "Open Spec 句。第二句。"
 
 
 @pytest.mark.parametrize(
