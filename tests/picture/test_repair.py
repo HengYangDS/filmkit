@@ -4,6 +4,7 @@ names, within an attempt limit, keeping each faulty picture, its receipt and the
 import hashlib
 import signal
 import sys
+from pathlib import Path
 
 import pytest
 from test_faults import (
@@ -29,13 +30,20 @@ from filmkit.picture.rendering import PictureError
 from filmkit.production import Edition
 
 # The command a refusal names to render a picture of the pair again: its file removed first, since a
-# fresh node's build runs nothing.
+# fresh node's build runs nothing. A picture that no node's run wrote stands at its place of today.
 PICTURE = "build/artifacts/film/zh/sample-reel-final-picture"
 RENDER = f"filmkit build render-picture:zh, after removing {PICTURE}.mp4"
-NATIVE = (
-    "filmkit build render-picture-uncaptioned:zh with zh in [picture] native_uncaptioned, "
-    f"after removing {PICTURE}-uncaptioned.mp4"
-)
+
+
+def native(removed=f"{PICTURE}-uncaptioned.mp4"):
+    """The command a refusal names to render the uncaptioned picture again, its file removed."""
+    return (
+        "filmkit build render-picture-uncaptioned:zh with zh in [picture] native_uncaptioned, "
+        f"after removing {removed}"
+    )
+
+
+NATIVE = native()
 COMPARE = "filmkit build compare-pictures:zh"
 # The fault that compare-pictures attributes to the uncaptioned picture holding FRAGMENT.
 FAULT = {
@@ -99,10 +107,12 @@ def rendered(edition, takes, captioned=(), uncaptioned=()):
 
 
 def outputs(film_root) -> list[str]:
-    """The picture each render wrote, in order."""
+    """The picture each render wrote, in order, by its file's name: a render outside a node's run
+    writes at the place of today, and a repair's render in its run's key folder."""
     places = [Edition("zh").rendered(captions) for captions in (True, False)]
-    named = {str(rendered.file): rendered.name for rendered in places}
-    return [named[run["argv"][run["argv"].index("--output") + 1]] for run in film_root.runs()]
+    named = {rendered.file.name: rendered.name for rendered in places}
+    written = [Path(run["argv"][run["argv"].index("--output") + 1]) for run in film_root.runs()]
+    return [named[path.name] for path in written]
 
 
 def held(edition) -> dict[str, str]:
@@ -144,13 +154,15 @@ def test_an_injected_fault_is_repaired_in_one_attempt_of_its_picture(pair, film_
     assert attempt["kept"] == {
         f"{REPAIRS}/1/{name}": hashlib.sha256(data).hexdigest() for name, data in kept.items()
     }
-    assert attempt["rendered"] == {"uncaptioned": repository.read(faulty.receipt)}
+    # The picture rendered again, which stands in its run's key folder.
+    repaired = pair.rendered(False)
+    assert attempt["rendered"] == {"uncaptioned": repository.read(repaired.receipt)}
     assert (attempt["verdict"], attempt["findings"]) == ("pass", [])
     assert not (repository.ROOT / REPAIRS / "2").exists()
     # The repair's render states, as `render-picture --uncaptioned --native` does, why the
     # picture is rendered and not derived, and the passing record carries the statement.
     asked = {"way": "rendered", "reason": "a render of its own stage was asked for"}
-    assert repository.read(faulty.receipt)["uncaptioned"] == asked
+    assert repository.read(repaired.receipt)["uncaptioned"] == asked
     assert passed["uncaptioned"] == asked
 
 
@@ -161,11 +173,16 @@ def test_a_fault_that_remains_is_refused_after_the_last_attempt(pair, film_root,
     takes(False, FRAGMENT)
     with pytest.raises(PictureError) as refused:
         picture_repair.repair_pictures(pair, 2, 60)
+    # The refusal names the faulty picture where the last attempt's render left it: in its run's
+    # key folder.
+    removed = repository.relative(pair.rendered(False).file)
+    assert removed.startswith("build/artifacts/film/zh/render-picture-uncaptioned/")
+    assert (repository.ROOT / removed).is_file()
     assert str(refused.value) == (
         f"The zh pictures still hold one-frame faults after 2 attempts, kept in {REPAIRS} as "
         "attempts 1, 2: encoded frame 77 at 1.283 s: the uncaptioned picture holds a one-frame "
         f"fault of 150 levels in box [40, 10, 44, 14] outside the caption band; render it again "
-        f"with {NATIVE}"
+        f"with {native(removed)}"
     )
     assert outputs(film_root) == ["captioned", *["uncaptioned"] * 3]
     for number in (1, 2):
