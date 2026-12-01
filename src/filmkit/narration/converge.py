@@ -369,7 +369,7 @@ def write_record(
     fit: dict | None = None,
 ) -> dict:
     """Write the convergence record as the thoughts of the last judgment, `state`, stand, with the
-    retakes the run released (`released_retakes`) and each term reference heard or to be
+    retakes the run released (`without_stale_retakes`) and each term reference heard or to be
     heard (`judge.heard_references`); only an ended run names the unsettled and holds `fit`, what
     the count said of the settled edition."""
     _, rows, bench, held = state
@@ -435,7 +435,7 @@ def left(code: str) -> dict:
     return former
 
 
-def released_retakes(code: str) -> tuple[dict, list[str]]:
+def without_stale_retakes(code: str) -> tuple[dict, list[str]]:
     """The edition's cast without each retake that no longer binds its thought's speech in the
     current script through the current pronunciation (`retakes.stale_retakes`), and the released
     thoughts by their names, `segment.index`; nothing is written here."""
@@ -450,7 +450,7 @@ def released_retakes(code: str) -> tuple[dict, list[str]]:
 
 def begin(code: str, asked: dict, former: dict, released: list[str]) -> None:
     """Say that a run is under way before its first effect: no thought is unsettled by it yet,
-    and it releases the retakes it names (`released_retakes`). `former` is the record
+    and it releases the retakes it names (`without_stale_retakes`). `former` is the record
     that a former run left (`left`)."""
     # A former run's fit and measurement are not this run's: nothing of the count is kept
     # between runs.
@@ -486,7 +486,7 @@ def converge(
     with. `former` is what the checks gave the caller (`admitted`); `stale`, that the plan calls
     the node `narrate` stale, which a narration makes fresh whether or not a take is due."""
     asked = {"rounds": rounds, "takes": takes}
-    cast, released = released_retakes(code)
+    cast, released = without_stale_retakes(code)
     begin(code, asked, former, released)
     if released:
         # Released before the first narration, which makes those thoughts' takes anew.
