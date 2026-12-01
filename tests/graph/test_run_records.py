@@ -20,6 +20,7 @@ import filmkit.picture.repair as picture_repair
 import filmkit.repository as repository
 import filmkit.soundtrack.gates as sound_gates
 from filmkit.graph import nodes, opens, plan, records, runs
+from filmkit.narration import snapshots
 from filmkit.production import Edition
 
 SAMPLE_ROOT = repository.ROOT
@@ -327,3 +328,23 @@ def test_another_ffmpeg_makes_a_node_that_encodes_stale_naming_both_versions(
         "stale",
         ["another FFmpeg: recorded ffmpeg version 8.0.1, running ffmpeg version 9.1"],
     )
+
+
+def test_a_narration_pins_the_ffmpeg_its_takes_are_judged_on(root, monkeypatch):
+    # The convergence of `filmkit narrate` judges every take on FFmpeg's decode after it narrates,
+    # so a whole narration's record pins FFmpeg and ffprobe beside its model snapshots, and another
+    # FFmpeg makes it stale, naming both versions.
+    version = {"FFmpeg": "ffmpeg version 9.1", "ffprobe": "ffprobe version 9.1"}
+    monkeypatch.setattr(runs, "encoder", lambda tool: version[tool])
+    monkeypatch.setattr(narrate.processes, "count", lambda: 1)
+    monkeypatch.setattr(narrate, "run_steps", lambda code, ids, scope: None)
+    narrate.narrate("zh", "", narrate.Scope.ALL)
+    recorded = read("narrate").engine
+    models = (snapshots.VOICE, snapshots.RECOGNIZER, snapshots.ALIGNER)
+    assert recorded.pins == {**{model.repo: model.revision for model in models}, **version}
+    node = runs.table()["narrate"]
+    assert records.engine_reasons(recorded, records.engine(runs.pins(node))) == []
+    version["FFmpeg"] = "ffmpeg version 9.2"
+    assert records.engine_reasons(recorded, records.engine(runs.pins(node))) == [
+        "another FFmpeg: recorded ffmpeg version 9.1, running ffmpeg version 9.2"
+    ]

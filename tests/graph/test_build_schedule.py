@@ -276,6 +276,32 @@ def test_the_sample_after_its_narration_names_its_light_work_before_its_heavy_wo
     assert not {"check-picture:zh", "render-picture:zh", "validate-picture:zh"} & named
 
 
+def test_a_stale_narration_names_the_ffmpeg_its_takes_are_judged_on_where_the_host_lacks_it(
+    monkeypatch, tmp_path, capsys
+):
+    # The narration's tools name FFmpeg and ffprobe, on whose decode `filmkit narrate` judges every
+    # take. Where the host has neither, the plan names both installs for a stale narration, one line
+    # each, and the build of the edition's sound names them beside the narration's line and exits 2.
+    table = judging(monkeypatch, {"narrate:zh"})
+    monkeypatch.setattr(runs, "encoder", lambda tool: "stand-in 1.0")
+    monkeypatch.setenv("PATH", str(tmp_path / "no-tools"))
+    missing = [
+        "No ffmpeg on the path; install it as Homebrew does: brew install ffmpeg",
+        "No ffprobe on the path; install it as Homebrew does: brew install ffmpeg",
+    ]
+    judged = plan.judge_all(table, plan.wanted(table, ["narrate:zh"]), False)
+    assert build.missing_tools(table, judged) == missing
+    cli.main(["plan", "narrate:zh", "--json"])
+    assert json.loads(capsys.readouterr().out)["missing_tools"] == missing
+    built = build.build(table, ["sound:zh"])
+    assert (built.ran, built.refused, built.failed, built.status) == (
+        [],
+        ["narrate:zh is stale and narration is no build's: filmkit narrate --edition zh"],
+        missing,
+        child_processes.UNFINISHED,
+    )
+
+
 def test_an_english_retake_asks_no_chinese_render_and_no_chinese_package(monkeypatch):
     # After the English narration ran again, its sound is stale; once the light work it names
     # has run, the heavy work that will run is the English edition's alone, since no Chinese
