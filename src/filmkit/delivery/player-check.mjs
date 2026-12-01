@@ -12,7 +12,10 @@
  * three seek points; a chapter jump and a transcript time that play from their time; the language links; the sizes the
  * files list names, each film and cover link opening its file in a new tab while the player stays, no link that opens
  * raw text, and the bytes each download saves without leaving the page. Requests outside the destination are refused
- * and recorded; screenshots are written beside the receipt.
+ * and recorded; screenshots are written beside the receipt. The receipt states whether the check `finished`: a browser
+ * that does not launch, a read past its deadline and a browser that disconnects before the check closes it leave it
+ * unfinished, and the check then ends with 2 (`statusOf`), as the engine's tools end where they cannot finish; a page
+ * that fails its read is the check's finding, 1.
  * cover: paints window.renderCover() from a staged UHD document and compares its pixels with the tracked cover; a
  * painting with no tracked cover yet is written, reported uncompared and fails, so the painting can become the cover.
  * No human hearing or complete-film playback is claimed.
@@ -42,6 +45,12 @@ const DEADLINE = 300000;
  * browser's driver, which kills its browser and exits the process with status 130: the check then
  * writes no receipt. */
 const ENDING = "SIGTERM";
+/* The status of a check that did not finish: `UNFINISHED` of unfinished.mjs, which `filmkit.tools.run` starts the
+ * check after; this module does not import it, which would end its errors twice. */
+const UNFINISHED = 2;
+
+/** What ended a read that did not finish, its words its cause. */
+class Unfinished extends Error {}
 
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -198,30 +207,37 @@ async function readPlayers(browser, binding, receiptPath, report, screenshots) {
   await page.close();
 }
 
-/** What ends a read that does not end by itself, in one place: `ended` rejects once `deadline` ms
- * have passed or the process is asked to end (`ENDING`), which the report then names as its
- * `signal`; `disarm()` takes both back. */
-function readEnd(report, deadline) {
-  let disarm;
+/** What ends a read that does not end by itself, in one place: `ended` rejects with `Unfinished`
+ * once `deadline` ms have passed, the browser disconnects, or the process is asked to end
+ * (`ENDING`), which the report then names as its `signal`. `release()` stops watching the browser,
+ * before the check closes it, and `disarm()` takes the rest back. */
+function readEnd(report, deadline, browser) {
+  let release, disarm;
   const ended = new Promise((_, reject) => {
-    const timer = setTimeout(() => reject(Error("Owned browser deadline exceeded")), deadline);
+    const timer = setTimeout(
+      () => reject(new Unfinished("Owned browser deadline exceeded")),
+      deadline,
+    );
+    const lost = () => reject(new Unfinished("The browser disconnected during the read"));
     const asked = (signal) => {
       report.signal = signal;
-      reject(Error(`The check was asked to end by ${signal}`));
+      reject(new Unfinished(`The check was asked to end by ${signal}`));
     };
+    browser.on("disconnected", lost);
     process.on(ENDING, asked);
+    release = () => browser.off("disconnected", lost);
     disarm = () => {
       clearTimeout(timer);
       process.off(ENDING, asked);
     };
   });
-  return { ended, disarm };
+  return { ended, release, disarm };
 }
 
 /** Read the bound delivery's players back within an owned browser deadline and write the receipt.
  * `launch` launches the browser and `deadline` is the read's time in ms. A read that throws, meets
- * its deadline or is asked to end (`ENDING`) closes the same way: the browser is closed and the
- * receipt written, listing what the read wrote. */
+ * its deadline, loses its browser or is asked to end (`ENDING`) closes the same way: the browser is
+ * closed and the receipt written, listing what the read wrote and whether the check `finished`. */
 export async function checkPlayers(
   bindingPath,
   receiptPath,
@@ -245,15 +261,19 @@ export async function checkPlayers(
   // The screenshots' paths as the read names them, each before its player is read.
   const screenshots = [];
   let browser, end;
+  let finished = true;
   try {
     const problems = bindingProblems(binding);
     if (problems.length) throw Error(`Not a delivery binding: ${problems.join("; ")}`);
     browser = await launch({
       args: ["--autoplay-policy=no-user-gesture-required"],
       defaultViewport: { width: 1600, height: 1000, deviceScaleFactor: 1 },
+    }).catch((error) => {
+      finished = false;
+      throw error;
     });
     report.browser_version = await browser.version();
-    end = readEnd(report, deadline);
+    end = readEnd(report, deadline, browser);
     const reading = readPlayers(browser, binding, receiptPath, report, screenshots);
     // A read still running when it is ended fails once its browser closes; that late failure is
     // already reported.
@@ -263,12 +283,16 @@ export async function checkPlayers(
   } catch (error) {
     report.pass = false;
     report.error = String(error.stack ?? error);
+    if (error instanceof Unfinished) finished = false;
   } finally {
+    // The check's own close is no lost browser.
+    end?.release();
     if (browser) await browser.close();
     report.browser_closed = true;
     // Listed once the browser is closed, so that a read that stopped, met its deadline or was asked
     // to end leaves no screenshot beside the receipt that the receipt does not name.
     report.screenshots = await writtenScreenshots(screenshots);
+    report.finished = finished;
     report.finished_at = new Date().toISOString();
     await writeFile(receiptPath, JSON.stringify(report, null, 2) + "\n");
     // A signal is held off until the receipt is written.
@@ -277,13 +301,19 @@ export async function checkPlayers(
   return report;
 }
 
-/** Print a check's summary and end the process as the check ended: with status 0 for a pass and 1
- * for a refusal, or, for a check that a signal ended, by that signal, now that its receipt is
- * written. */
+/** A check's status, read from its report: 2 where it did not finish, else 0 for a pass and 1 for
+ * a refusal. */
+export function statusOf(report) {
+  if (report.finished === false) return UNFINISHED;
+  return report.pass ? 0 : 1;
+}
+
+/** Print a check's summary and end the process as the check ended: with its status (`statusOf`),
+ * or, for a check that a signal ended, by that signal, now that its receipt is written. */
 export function endAs(report) {
   const pages = report.pages.map((item) => `${item.page}: ${item.verdict}`);
   console.log(JSON.stringify({ pass: report.pass, error: report.error, pages }));
-  process.exitCode = report.pass ? 0 : 1;
+  process.exitCode = statusOf(report);
   if (report.signal) process.kill(process.pid, report.signal);
 }
 
