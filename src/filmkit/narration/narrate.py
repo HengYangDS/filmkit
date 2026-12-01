@@ -10,7 +10,10 @@ that loads models is refused, before any step, while the plan calls the edition'
 ready (`judged`), as while the source check is refused, has no record or is stale by a reason
 other than a changed input, is stale by an input it alone judges, or is stale by an input the
 narration reads anew (`filmkit.graph.plan.holds`), unless the convergence of `filmkit narrate`
-runs it (--converging), which asked the plan before its first model loaded.
+runs it (--converging), which asked the plan before its first model loaded. A whole narration
+that the convergence does not run is refused too while the plan calls the node stale, naming
+`filmkit narrate`: it judges no take, and its record would make the node fresh on what no
+judgment saw, another FFmpeg among them.
 
 Usage: python -m filmkit.narration.narrate
     --language <code> [--ids 06,07] [--dry-run] [--converging]
@@ -36,6 +39,7 @@ import time
 import filmkit.child_processes as child_processes
 import filmkit.graph.runs as seam
 import filmkit.repository as repository
+from filmkit.graph import key, narrate_command
 from filmkit.graph import places as place_rule
 from filmkit.narration import processes
 from filmkit.narration.snapshots import ALIGNER as ALIGNER_SNAPSHOT
@@ -162,7 +166,12 @@ def main(argv: list[str] | None = None) -> None:
     options = parser.parse_args(argv)
     scope = Scope.PLAN if options.dry_run else Scope.ALL
     if scope is not Scope.PLAN and not options.converging:
-        refused, _ = judged(options.language)
+        refused, stale = judged(options.language)
+        if not refused and stale and not options.ids:
+            # A narration by hand judges no take; the convergence judges every take after it.
+            node = key("narrate", options.language)
+            refused = f"{node} is stale and a narration by hand judges no take: "
+            refused += narrate_command(options.language)
         if refused:
             raise SystemExit(refused)
     stopped = "The narration was stopped by {request}; its running step was ended with it"
