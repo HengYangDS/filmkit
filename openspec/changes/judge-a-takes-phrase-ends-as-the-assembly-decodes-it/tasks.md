@@ -12,7 +12,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 3. The words
 
-- [ ] 3.1 Under `Unreleased` in `CHANGELOG.md`, under `Fixed`, one entry: the narration judges a take's phrase ends on the take decoded as the assembly decodes it, the samples the sound gate judges in the soundtrack; a take is decoded once for its phrase line and its line `rate`; a film's next convergence judges every take again; among the takes of the films on 0.41.0, the line changes for one, which its film has since retaken (design decision 5). Done when no page restates the basis, and the Markdown format check and ETHOS's pre-commit hook pass on the page.
+- [x] 3.1 Under `Unreleased` in `CHANGELOG.md`, under `Fixed`, one entry: the narration judges a take's phrase ends on the take decoded as the assembly decodes it, the samples the sound gate judges in the soundtrack; a take is decoded once for its phrase line and its line `rate`; a film's next convergence judges every take again; among the takes of the films on 0.41.0, the line changes for one, which its film has since retaken (design decision 5). Done when no page restates the basis, and the Markdown format check and ETHOS's pre-commit hook pass on the page. Held: one entry under `Unreleased`, `Fixed`, handed back alone as `changelog-4.txt`. No page restates the basis: no line of `docs/`, `README.md`, `CONTRIBUTING.md`, `AGENTS.md` or `openspec/specs/` names the phrase line with a decode, a rate or a sample (`runs/3.1-pages.txt`). The Markdown format check passes, and so do ETHOS's prose gate and markdown lint over 106 Markdown files and the pre-commit hook's checks of the staged page, its layout and its size (`runs/3.1-checks.txt`).
 
 ## 4. Acceptance
 
