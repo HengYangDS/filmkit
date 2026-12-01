@@ -11,9 +11,9 @@ ready (`judged`), as while the source check is refused, has no record or is stal
 other than a changed input, is stale by an input it alone judges, or is stale by an input the
 narration reads anew (`filmkit.graph.plan.holds`), unless the convergence of `filmkit narrate`
 runs it (--converging), which asked the plan before its first model loaded. A whole narration
-that the convergence does not run is refused too while the plan calls the node stale, naming
-`filmkit narrate`: it judges no take, and its record would make the node fresh on what no
-judgment saw, another FFmpeg among them.
+that the convergence does not run is refused too while the plan calls the node ready and stale,
+naming `filmkit narrate`: it judges no take, and its record would make the node fresh on what
+no judgment saw, another FFmpeg among them.
 
 Usage: python -m filmkit.narration.narrate
     --language <code> [--ids 06,07] [--dry-run] [--converging]
@@ -136,21 +136,21 @@ def judged(code: str) -> tuple[str | None, bool]:
     build-a-film-by-its-verbs): the line that refuses it while the plan calls it not ready,
     naming each node before it that is not fresh with the verb that runs it, else None; and
     whether its node is stale, which a narration that reuses every take makes fresh."""
-    from filmkit.graph import chain, nodes, plan, verify
+    from filmkit.graph import chain, plan, verify
 
-    key, table = nodes.key("narrate", code), chain.table()
-    entries = plan.plan(table, [key]).entries
-    own = next(entry for entry in entries if entry.key == key)
+    node, table = key("narrate", code), chain.table()
+    entries = plan.plan(table, [node]).entries
+    own = next(entry for entry in entries if entry.key == node)
     stale = own.state == plan.STALE
     if own.ready:
         return None, stale
     before = [
         verify.to_build(entry, table)
         for entry in entries
-        if entry.key != key and entry.state != plan.FRESH
+        if entry.key != node and entry.state != plan.FRESH
     ]
     why = "; ".join(before) or "an input it reads is missing"
-    return f"{key} is not ready, so it is not narrated: {why}", stale
+    return f"{node} is not ready, so it is not narrated: {why}", stale
 
 
 def main(argv: list[str] | None = None) -> None:
