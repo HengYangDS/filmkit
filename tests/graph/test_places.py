@@ -1,0 +1,186 @@
+"""Each output's place: its place of today below its node and its run's key, resolved inside the
+writer's open run, from the writer's standing record outside it and as of today with no record
+(design decisions 1 and 2 of key-outputs-by-their-inputs). The stand-in chain writes and reads
+through the rule, as the engine's owners do through `production.Edition`."""
+
+import pytest
+import stand_ins
+from stand_ins import CODES, ran, texts
+
+import filmkit.repository as repository
+from filmkit.graph import nodes, opens, plan, records, runs
+from filmkit.production import Edition
+
+
+def keyed():
+    """The module that places each output (`filmkit.graph.places`), asked where a case needs it."""
+    from filmkit.graph import places
+
+    return places
+
+
+def today(name):
+    return repository.ROOT / name
+
+
+def standing(name, code="zh"):
+    return records.read(records.place(name, code))
+
+
+def stated(name, output, code="zh"):
+    """Where a node's standing record states one of its outputs."""
+    return records.at(standing(name, code).outputs[output])
+
+
+def test_inputs_of_equal_bytes_in_other_folders_name_one_key(stand_in_table):
+    places = keyed()
+    one, other = today("a/script.txt"), today("b/script.txt")
+    for path in (one, other):
+        path.parent.mkdir()
+        path.write_text("the script")
+    engine = records.engine({})
+    found = [
+        places.key("assemble", "zh", "default", {"script": records.stated(path)}, engine)
+        for path in (one, other)
+    ]
+    assert found[0] == found[1]
+    assert len(found[0]) == 16
+    other.write_text("another script")
+    changed = places.key("assemble", "zh", "default", {"script": records.stated(other)}, engine)
+    assert changed != found[0]
+
+
+def test_a_place_resolves_to_its_key_folder_in_a_run_then_by_the_standing_record(stand_in_table):
+    places = keyed()
+    timeline = today("zh/timeline.json")
+    # With no record a place is its place of today.
+    assert places.resolve(timeline) == timeline
+    with runs.run("zh", "assemble"):
+        inside = places.resolve(timeline)
+        stand_ins.wrote("assemble", "zh")
+    assert (inside.parent.parent, inside.name) == (timeline.parent / "assemble", timeline.name)
+    assert inside.is_file()
+    assert not timeline.exists()
+    assert places.resolve(timeline) == stated("assemble", "timeline") == inside
+
+
+def test_an_editions_place_resolves_through_the_rule(monkeypatch):
+    places = keyed()
+    edition = Edition("zh")
+    with places.today():
+        timeline = edition.timeline
+    monkeypatch.setenv(opens.NODE, "assemble:zh")
+    monkeypatch.setenv(places.KEY, "0123456789abcdef")
+    assert edition.timeline == timeline.parent / "assemble/0123456789abcdef" / timeline.name
+
+
+def test_two_builds_of_other_inputs_leave_two_key_folders_and_a_refusal_changes_neither(
+    stand_in_table,
+):
+    keyed()
+    ran("assemble")
+    ran("check-sound")
+    first = stated("assemble", "timeline")
+    before = first.read_bytes()
+    today("zh/script.txt").write_text("the zh script, edited")
+    ran("assemble")
+    with pytest.raises(SystemExit):
+        ran("check-sound", refuse="the gate refuses")
+    second = stated("assemble", "timeline")
+    assert second != first
+    assert second.parent.parent == first.parent.parent
+    assert first.read_bytes() == before
+    assert second.read_text() == "timeline of the zh script, edited"
+
+
+def test_an_upstream_run_of_new_inputs_and_equal_outputs_leaves_its_readers_fresh(
+    stand_in_table, monkeypatch
+):
+    keyed()
+    monkeypatch.setitem(stand_ins.WRITES, "assemble", lambda root, code: {"timeline": "one"})
+    ran("assemble")
+    ran("check-sound")
+    first = stated("assemble", "timeline")
+    today("zh/script.txt").write_text("the zh script, edited")
+    ran("assemble")
+    assert stated("assemble", "timeline") != first
+    planned = plan.plan(stand_in_table, ("check-sound:zh",))
+    found = {entry.key: entry for entry in planned.entries}
+    assert found["check-sound:zh"].state == "fresh", texts(found["check-sound:zh"])
+    # The reader's input is judged by its writer's record: no file of the new folder is hashed.
+    assert planned.hashed == 0
+
+
+def test_a_run_that_leaves_other_bytes_in_its_standing_keys_folder_fails(
+    stand_in_table, monkeypatch
+):
+    keyed()
+    ran("assemble")
+    timeline = stated("assemble", "timeline")
+    monkeypatch.setitem(stand_ins.WRITES, "assemble", lambda root, code: {"timeline": "other"})
+    ran("assemble")
+    record = standing("assemble")
+    assert record.outcome == "error"
+    assert records.below_root(timeline) in record.refusal
+
+
+def test_a_replaced_record_stands_under_its_key_and_a_run_into_that_key_empties_its_folder(
+    stand_in_table,
+):
+    keyed()
+    ran("assemble")
+    first = standing("assemble")
+    folder = stated("assemble", "timeline").parent
+    script = today("zh/script.txt")
+    script.write_text("the zh script, edited")
+    ran("assemble")
+    kept = records.place("assemble", "zh").parent / "assemble" / f"{first.key}.json"
+    assert records.read(kept) == first
+    # An interrupted run left a file; the edit is undone and the first key is run again.
+    (folder / "left.txt").write_text("left by an interrupted run")
+    script.write_text("the zh script")
+    ran("assemble")
+    assert standing("assemble").key == first.key
+    assert sorted(path.name for path in folder.iterdir()) == ["timeline.json"]
+
+
+def test_a_package_at_its_place_of_today_is_not_where_its_run_writes(stand_in_table):
+    # The second note of row 8: a package of other inputs at its place of today stands in no
+    # run's key folder, so the run writes its own and the old one stays as it is.
+    places = keyed()
+    old = today("zh/package.txt")
+    old.write_text("0.38.0's package")
+    ran("assemble")
+    ran("check-sound")
+    with runs.run("zh", "package-film"):
+        inside = places.resolve(old)
+        assert not inside.exists()
+        stand_ins.wrote("package-film", "zh")
+    assert standing("package-film").outcome == "pass"
+    assert old.read_text() == "0.38.0's package"
+    assert inside.read_text().startswith("package of ")
+
+
+def test_the_narrations_stores_keep_their_places(monkeypatch):
+    places = keyed()
+    with places.today():
+        narrated = {code: runs.table()["narrate"].outputs(Edition(code)) for code in CODES}
+    stores = {name for name in ("recordings", "alignments", "transcripts")}
+    assert {(code, name) for code, name, _ in places.stores()} == {
+        (code, name) for code in CODES for name in stores
+    }
+    monkeypatch.setenv(opens.NODE, "narrate:zh")
+    monkeypatch.setenv(places.KEY, "0123456789abcdef")
+    for name, place in narrated["zh"].items():
+        path = records.file_of(place)
+        resolved = places.resolve(path)
+        assert (resolved == path) == (name in stores), name
+
+
+@pytest.mark.parametrize("built", [False, True])
+def test_a_table_loads_the_same_order_on_an_empty_build_and_a_built_one(stand_in_table, built):
+    keyed()
+    before = stand_in_table.order
+    if built:
+        stand_ins.chain(*CODES)
+    assert nodes.load(stand_ins.TABLE, CODES).order == before
