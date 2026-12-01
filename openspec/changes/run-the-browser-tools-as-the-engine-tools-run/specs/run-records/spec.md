@@ -12,4 +12,5 @@ A node that drives the browser, `check-picture`, `geometry-check` or `player-che
 #### Scenario: Another browser named
 
 - **WHEN** `FILM_CHROMIUM_PATH` names another browser build after a whole build
-- **THEN** `check-picture`, `geometry-check` and `player-check-cover` of each edition are stale, each naming the build it recorded and the other build's SHA-256, and no node that drives no browser is stale by it
+- **THEN** `check-picture`, `geometry-check` and `player-check-cover` of each edition are stale, each naming the build it recorded and the other build's SHA-256, and no node that drives no browser is stale by the build
+- **AND** once `check-picture` of an edition has run under that build, its gate record, which names each report in the run's key folder, has changed, and `render-picture` of that edition, and `render-picture-uncaptioned` in its native way, are stale by that record
