@@ -106,15 +106,19 @@ def thought_text(script: dict, segment: str, index: int) -> str | None:
 
 
 def stale_retakes(cast: dict, thoughts: list[tuple[str, int, str]]) -> list[tuple[str, str]]:
-    """The run-on retakes of a cast that no longer read on into what follows their thought, each
-    as its segment and its key, in the cast's order.
+    """The thought retakes of a cast that no longer bind their thought's speech, each as its
+    segment and its key, in the cast's order: the one rule by which an edit and a convergence
+    release a retake, and a binding refuses a proposal's run-on.
 
-    `thoughts` are the edition's thoughts in narration order (`run_on.receipt_thoughts` or
-    `run_on.script_thoughts`). A retake of a segment they hold is stale where its run-on is no
-    run-on in form (`run_on.valid_run_on`), where it is not the spoken text that follows its
-    thought among them (`run_on.following_spoken_text`), where they hold no thought of its key,
-    and where no thought follows its own; the retakes of a segment they do not hold, which
-    nothing narrates, are not read.
+    `thoughts` are the edition's thoughts in narration order, each its segment, its index and its
+    spoken text (`run_on.receipt_thoughts` or `run_on.script_thoughts`). A retake of a segment
+    they hold is stale where its key names no thought of its segment among them; where it records
+    a spoken text whose SHA-256 is not that of its thought's spoken text; or, where it reads on,
+    where no thought follows its own, where its run-on is no run-on in form
+    (`run_on.valid_run_on`) or where its run-on is not the spoken text that follows its thought
+    among them (`run_on.following_spoken_text`). A retake that records no spoken text is held to
+    the rest, as synthesis binds it by its text alone. The retakes of a segment they do not hold,
+    which nothing narrates, are not read.
     """
     places = {(sid, str(index)): place for place, (sid, index, _) in enumerate(thoughts)}
     held = {sid for sid, _, _ in thoughts}
@@ -124,14 +128,22 @@ def stale_retakes(cast: dict, thoughts: list[tuple[str, int, str]]) -> list[tupl
             continue
         for key, take in retake.get("groups", {}).items():
             place = places.get((sid, key))
-            if "run_on" in take and not (
-                place is not None
-                and place + 1 < len(thoughts)
-                and valid_run_on(take["run_on"])
-                and take["run_on"]["spoken_text"] == following_spoken_text(thoughts, sid, int(key))
-            ):
+            if place is None or not _binds(take, thoughts, place):
                 stale.append((sid, key))
     return stale
+
+
+def _binds(take: dict, thoughts: list[tuple[str, int, str]], place: int) -> bool:
+    """Whether a thought's retake binds the speech of the thought at `place` among `thoughts`: the
+    spoken text it records, where it records one, and its run-on, where it reads on."""
+    sid, index, spoken = thoughts[place]
+    if "spoken_sha256" in take and take["spoken_sha256"] != repository.content_sha(spoken):
+        return False
+    return "run_on" not in take or (
+        place + 1 < len(thoughts)
+        and valid_run_on(take["run_on"])
+        and take["run_on"]["spoken_text"] == following_spoken_text(thoughts, sid, index)
+    )
 
 
 def bind_proposals(
