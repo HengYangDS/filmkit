@@ -1,0 +1,125 @@
+"""What a successful `filmkit build` keeps (design decision 9 of key-outputs-by-their-inputs).
+
+After a build that no refusal, failure or signal ended, each node of its closure keeps below
+its places only the key folder that its standing record names: its other key folders, its
+replaced records and its outputs at their places of today go (`clean`). A store keeps its place,
+a node outside the closure is not visited, and a node with no standing record of this engine is
+left as it stands. Every file that an open round names stays, wherever it stands
+(`named_by_rounds`): a round is open from its preparation until it holds each edition's review.
+A round of this release names its outputs in the list beside its prompts; a round prepared on an
+earlier engine names them in its players' binding and as `ROOT/` paths in its prompts, a group
+of codes such as `{zh,en}` read as each code and a cited folder as the files that stand directly
+in it.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import filmkit.repository as repository
+from filmkit.graph import places, records
+from filmkit.production import CODES
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from filmkit.graph import nodes
+
+# A place a prompt cites below the root, a group of codes in it written with or without spaces.
+CITED = re.compile(r"ROOT/((?:\{[^{}]*\}|[^\s`'\"()\[\]<>{}])+)")
+GROUP = re.compile(r"\{([^{}]*)\}")
+# A key folder's name.
+KEY = re.compile(rf"[0-9a-f]{{{places.DIGITS}}}")
+
+
+def open_rounds() -> list[Path]:
+    """Each round's folder that does not yet hold each edition's review."""
+    from filmkit.review import files
+
+    folder = repository.ROOT / files.REVIEWS
+    held = sorted(folder.iterdir()) if folder.is_dir() else []
+    return [
+        round_dir
+        for round_dir in held
+        if files.ROUND_NAME.fullmatch(round_dir.name)
+        and not all(files.review_files(round_dir, code)[0].is_file() for code in CODES)
+    ]
+
+
+def named_by_rounds() -> set[Path]:
+    """Every file that an open round names."""
+    from filmkit.review import prompts
+
+    found: set[Path] = set()
+    for round_dir in open_rounds():
+        listed = round_dir / prompts.OUTPUTS
+        if listed.is_file():
+            outputs = repository.read(listed)["outputs"]
+            found |= {repository.ROOT / item["path"] for item in outputs}
+            continue
+        binding = round_dir / prompts.BINDING
+        if binding.is_file():
+            bound = repository.read(binding)
+            found |= {Path(bound["destination"]) / m["path"] for m in bound.get("members", [])}
+        for code in CODES:
+            prompt = round_dir / prompts.PROMPT.format(code=code)
+            text = prompt.read_text(encoding="utf-8") if prompt.is_file() else ""
+            for cited in CITED.findall(text):
+                for path in each_code(cited.rstrip(".,;:")):
+                    found |= standing_files(repository.ROOT / path)
+    return found
+
+
+def each_code(cited: str) -> list[str]:
+    """A cited place, each group such as `{zh,en}` read as each of its members."""
+    group = GROUP.search(cited)
+    if group is None:
+        return [cited]
+    head, tail = cited[: group.start()], cited[group.end() :]
+    parts = (part.strip() for part in group.group(1).split(","))
+    return [path for part in parts for path in each_code(head + part + tail)]
+
+
+def standing_files(path: Path) -> set[Path]:
+    """A cited file, or the files that stand directly in a cited folder."""
+    return {item for item in path.iterdir() if item.is_file()} if path.is_dir() else {path}
+
+
+def clean(table: nodes.Table, closure: Iterable[str]) -> None:
+    """Remove, for each node of a built closure, what its standing record does not name below
+    its places, but each file an open round names."""
+    kept = named_by_rounds()
+    for key in closure:
+        node, edition = table.node(key)
+        code = edition.code if edition else None
+        record = places.standing(node.name, code)
+        if record is None:
+            continue
+        with places.today():
+            outputs = node.outputs(edition)
+        for name, place in outputs.items():
+            if name in node.stores:
+                continue
+            today = records.file_of(place)
+            removed(today, kept)
+            folder = today.parent / node.name
+            for keyed in sorted(folder.iterdir()) if folder.is_dir() else []:
+                if KEY.fullmatch(keyed.name) and keyed.name != record.key:
+                    removed(keyed, kept)
+        for replaced in sorted(records.replaced(node.name, code, record.key).parent.glob("*.json")):
+            removed(replaced, kept)
+
+
+def removed(path: Path, kept: set[Path]) -> None:
+    """Remove a file or a folder, but each file of `kept` and the folders that hold one."""
+    if path.is_dir():
+        if any(item.is_relative_to(path) for item in kept):
+            for item in sorted(path.iterdir()):
+                removed(item, kept)
+        else:
+            shutil.rmtree(path)
+    elif path.exists() and path not in kept:
+        path.unlink()

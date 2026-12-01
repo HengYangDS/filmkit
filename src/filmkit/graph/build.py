@@ -30,6 +30,10 @@ closure: the build then fails, as a node that cannot start one would, and runs n
 `filmkit build all`, which runs outside any ticket, names them before a ticket is taken, as
 `filmkit plan` does.
 
+A build that every node of the closure passed then removes what their standing records no longer
+name below their places, but what an open round names (`filmkit.graph.keep`; design decision 9
+of key-outputs-by-their-inputs).
+
 The build ends with one line for each node that refused or failed. It returns 2 where a node
 failed, an exception of its owner that is no refusal, whose traceback it prints, or a tool the
 host lacks; else 1 where a node refused or was held; and 0 where every node of the closure is
@@ -50,7 +54,7 @@ import filmkit.child_processes as child_processes
 import filmkit.tools as tools
 from filmkit.captions import CaptionError
 from filmkit.delivery.packaging import PackagingError
-from filmkit.graph import build_command, host, narrate_command, nodes, plan, records, runs
+from filmkit.graph import build_command, host, keep, narrate_command, nodes, plan, records, runs
 from filmkit.media import MediaError
 from filmkit.narration.anchors import AnchorError
 from filmkit.picture.errors import PictureError
@@ -254,4 +258,6 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
             stopped.add(key)
             unfinished = status >= child_processes.UNFINISHED
             (built.failed if unfinished else built.refused).append(said)
+    if built.status == child_processes.FINISHED:
+        keep.clean(table, closure)
     return built
