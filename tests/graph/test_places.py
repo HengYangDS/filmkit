@@ -10,6 +10,7 @@ from stand_ins import CODES, ran, texts
 import filmkit.repository as repository
 from filmkit.graph import build, nodes, opens, plan, records, runs
 from filmkit.production import Edition
+from filmkit.soundtrack.assembly import AssemblyError
 
 
 def keyed():
@@ -30,6 +31,49 @@ def standing(name, code="zh"):
 def stated(name, output, code="zh"):
     """Where a node's standing record states one of its outputs."""
     return records.at(standing(name, code).outputs[output])
+
+
+def staging(table, monkeypatch, refuse=False):
+    """The table with `stage-uncaptioned`, which writes a folder holding its record, and
+    `check-picture`, which reads that folder and the record inside it, as the engine's picture
+    gate reads the uncaptioned stage and its `stage.json`; the gate refuses where `refuse` says.
+    The table."""
+
+    def folder(edition):
+        return keyed().resolve(today(f"{edition.code}/uncaptioned"))
+
+    def script(edition):
+        return {"script": today(f"{edition.code}/script.txt")}
+
+    def staged(edition):
+        return {"stage": records.Folder(folder(edition), "**/*")}
+
+    def read(edition):
+        return staged(edition) | {"stage_record": folder(edition) / "stage.json"}
+
+    def written(edition):
+        return {"gate": keyed().resolve(today(f"{edition.code}/gate.txt"))}
+
+    def stage(edition):
+        made = folder(edition)
+        made.mkdir(parents=True, exist_ok=True)
+        (made / "stage.json").write_text("stage of " + script(edition)["script"].read_text())
+        (made / "frame.txt").write_text("a frame")
+
+    def gate(edition):
+        if refuse:
+            raise AssemblyError("the gate refuses")
+        written(edition)["gate"].write_text("gate of " + read(edition)["stage_record"].read_text())
+
+    held = {
+        **table.nodes,
+        "stage-uncaptioned": nodes.Node(
+            "stage-uncaptioned", {"default": script}, staged, "light", run=stage
+        ),
+        "check-picture": nodes.Node("check-picture", {"default": read}, written, "light", run=gate),
+    }
+    monkeypatch.setattr(runs, "table", lambda: held)
+    return nodes.load(held.values(), CODES)
 
 
 def test_inputs_of_equal_bytes_in_other_folders_name_one_key(stand_in_table):
@@ -144,6 +188,36 @@ def test_a_build_makes_again_in_its_key_an_output_a_person_removed(table, monkey
     # The comparison read the picture that was removed; the render is fresh.
     found = stand_ins.entries(table, "all")
     assert (found["render:zh"].state, found["compare:zh"].state) == ("fresh", "stale")
+
+
+def test_a_file_inside_another_nodes_output_folder_is_judged_by_that_nodes_record(
+    table, monkeypatch
+):
+    staged = staging(table, monkeypatch)
+    assert build.build(staged, ["check-picture:zh"]).status == 0
+    planned = plan.plan(staged, ["check-picture:zh"])
+    found = {entry.key: entry for entry in planned.entries}
+    assert found["check-picture:zh"].state == "fresh", texts(found["check-picture:zh"])
+    assert planned.hashed == 0
+    assert build.build(staged, ["check-picture:zh"]).ran == []
+    # A stage of other bytes leaves the gate stale, naming the record inside it.
+    today("zh/script.txt").write_text("the zh script, edited")
+    assert build.build(staged, ["stage-uncaptioned:zh"]).ran == ["stage-uncaptioned:zh"]
+    said = texts(stand_ins.entries(staged, "check-picture:zh")["check-picture:zh"])
+    assert any(text.startswith("input stage_record changed: ") for text in said), said
+
+
+def test_an_undo_adopts_a_reader_of_a_file_inside_a_kept_output_folder(table, monkeypatch):
+    assert build.build(staging(table, monkeypatch), ["check-picture:zh"]).status == 0
+    held = today("zh/script.txt").read_text()
+    today("zh/script.txt").write_text("the zh script, edited")
+    assert build.build(staging(table, monkeypatch, refuse=True), ["check-picture:zh"]).status == 1
+    today("zh/script.txt").write_text(held)
+    staged = staging(table, monkeypatch)
+    found = stand_ins.entries(staged, "check-picture:zh")
+    assert found["check-picture:zh"].state == "kept", texts(found["check-picture:zh"])
+    built = build.build(staged, ["check-picture:zh"])
+    assert (built.ran, built.adopted) == ([], ["stage-uncaptioned:zh", "check-picture:zh"])
 
 
 def test_a_replaced_record_stands_under_its_key_and_a_run_into_that_key_empties_its_folder(
