@@ -339,6 +339,12 @@ def _normalized(text: str, rule: dict) -> str:
     return whole.sub(lambda _match: spoken, text)
 
 
+# The fields of a segment that the language check reads, each as its refusal names it: the text,
+# and the spoken text, which no script states and which the request derives through the
+# edition's pronunciation.
+FIELDS_READ = {"text": "text", "spoken_text": "spoken text, derived through its pronunciation,"}
+
+
 def validate_language_reference(narration: dict, cast: dict, code: str) -> str:
     """Hold an edition's text and its cast's reference transcript to the edition's language.
 
@@ -354,12 +360,12 @@ def validate_language_reference(narration: dict, cast: dict, code: str) -> str:
     read = {*language.scripts, *language.embedded}
     others = [name for name in languages.classes()["scripts"] if name not in read]
     for item in narration["segments"]:
-        for field in ("text", "spoken_text"):
+        for field, named in FIELDS_READ.items():
             for script in others:
                 found = languages.compiled(script).search(item.get(field, ""))
                 if found:
                     msg = (
-                        f"{code} {item['id']}: its {field} holds {found[0]!r} of the {script} "
+                        f"{code} {item['id']}: its {named} holds {found[0]!r} of the {script} "
                         f"script, which {language.english_name} neither writes nor reads as "
                         "another language"
                     )
