@@ -57,7 +57,7 @@ The engine at `bb3fe132`, an ancestor of the tag `v0.41.0`, read on 1 December 2
 ### 4. Place in 0.42.0 and the landing check
 
 - **Rests on:** the queue places row 6u in 0.42.0 after 0.41.0's release [S1]; `release-a-retake-whose-speech-changed` (row 6t) changes other functions of `narration/converge.py` and its own lines of `CHANGELOG.md`.
-- **Chosen:** built in 0.42.0's lane on the head the films' coordinator names; 6t, built before or after it, carries the other's lines of `narration/converge.py` and `CHANGELOG.md`. Where row 8's Change, `key-outputs-by-their-inputs`, changes a file this Change changes, the later of the two carries the other's lines. The landing check is the one the lane states for every Change since `one-proof-per-head`: the three behaviour gates on its head in a host ticket of its own.
+- **Chosen:** built in 0.42.0's lane on the head the films' coordinator names; 6t, built before or after it, carries the other's lines of `narration/converge.py` and `CHANGELOG.md`. Where row 8's Change, `key-outputs-by-their-inputs`, changes a file this Change changes, the later of the two carries the other's lines. The landing check is the lane's one check after the last Change of 0.42.0 lands: the three behaviour gates on that head in a host ticket of its own, held for every Change of the lane. The gates run the engine's whole suites, so a run on each Change's head would repeat the same work on heads that the next Change replaces, and the host's admission rules let no two tickets run the same work on one head; the lane's other Changes state the same check.
 - **Scope:** this Change's place in the lane.
 - **Decided by:** the engine's maintainer, on opening the lane (drafted 1 December 2026).
 
