@@ -20,7 +20,7 @@ None.
 ### Modified Capabilities
 
 - `spoken-readings`: a segment's spoken text is derived where it is read; no script states it, and the timeline carries it after the segment's text.
-- `film-engine`: the requirement that the check names a segment whose thoughts do not read is restated without the spoken-text rule, since no script states a spoken text to name; `filmkit edit --successors` removes each withdrawn key its table marks for removal.
+- `film-engine`: the requirement that the check names a segment whose thoughts do not read is restated without the spoken-text rule, since no script states a spoken text to name; the picture reads draw only an edition whose pronunciation reads, and record each other as not loaded with why; `filmkit edit --successors` removes each withdrawn key its table marks for removal.
 - `narration-anchors`: the edit fills a segment's thoughts and text from its anchored thoughts, and no spoken text.
 - `script-edits`: a re-break of an unchanged segment keeps its text, and no stored spoken text.
 

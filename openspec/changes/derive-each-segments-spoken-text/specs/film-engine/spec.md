@@ -38,6 +38,22 @@ Where a source the engine writes whole holds a key that the engine's table of wi
 - **WHEN** the English segment 01 states no text, no thoughts and no anchored thoughts
 - **THEN** the question `readings` names `en`, segment 01 and that it states no text once, no question gives it a place, and the check reaches its verdict
 
+## MODIFIED Requirements
+
+### Requirement: The picture reads draw each edition whose anchors keep their rules
+
+Where `filmkit check` asks the picture reads, they SHALL draw each edition whose script keeps its anchors' rules and whose pronunciation reads, and judge each such edition whose picture loads, and SHALL record each other edition as not loaded, with the reason that the question `anchors` names it, whatever rule its script breaks, or that the question `declaration` or `readings` names its pronunciation; `picture_reads` SHALL name nothing that `anchors` names.
+
+#### Scenario: A mark that opens and does not close
+
+- **WHEN** an English anchored thought opens a mark that it does not close
+- **THEN** the question `anchors` names the mark, `picture_reads` names nothing, the English picture reads are recorded as not loaded with that reason, and the Chinese picture is drawn and judged
+
+#### Scenario: A pronunciation that does not read
+
+- **WHEN** the Chinese pronunciation is missing, cannot be read, or is not an edition's pronunciation
+- **THEN** the question `declaration` names it once where it is missing or cannot be read, and `readings` where it is not an edition's pronunciation, no other question names anything, the Chinese picture reads are recorded as not loaded with the reason that its pronunciation does not read, and the English picture is drawn
+
 ## REMOVED Requirements
 
 ### Requirement: The check names a segment whose thoughts do not read once
