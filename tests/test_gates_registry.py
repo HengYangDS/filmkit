@@ -1,6 +1,7 @@
-"""The engine's gate registry: the sample film's source check is a gate of its own, and each of
-the engine's two suites runs once a proof, as a verified command; and the carrier of the sources
-the engine writes, which the documentation states for a film, as the sample declares it."""
+"""The engine's gate registry: the sample film's source check is a gate of its own, each of the
+engine's two suites runs once a proof, as a verified command, and the Python suite's gate runs
+under a deadline of its own, inside the hosted job's; and the carrier of the sources the engine
+writes, which the documentation states for a film, as the sample declares it."""
 
 import re
 import tomllib
@@ -11,6 +12,8 @@ from filmkit.places import WRITTEN, places
 
 ENGINE = Path(__file__).resolve().parents[1]
 REGISTRY = ENGINE / "system/gates.toml"
+# The CI declaration, which gives both forges' jobs their one deadline.
+CI = ENGINE / ".config/ci/verification.toml"
 BEHAVIOUR = "provider.code-behavior"
 # The engine's format policy, the page that states a film's layout, and the sample's folder.
 POLICY, LAYOUT = (
@@ -61,6 +64,24 @@ def test_the_behaviour_provider_judges_two_declared_commands_in_both_proof_sets(
     assert all(gate["command"] for gate in judged)
     for held in declared["proof_sets"].values():
         assert {"native-behavior", "node-behavior"} <= set(held)
+
+
+def test_the_python_suite_s_gate_runs_under_a_deadline_of_its_own_inside_the_hosted_job_s():
+    """`native-behavior` declares a deadline of its own, and every declared one is inside the job's.
+
+    ETHOS runs a gate under its `timeout_seconds`. Each deadline that a gate declares is shorter
+    than the hosted job's, the CI declaration's `timeout_minutes`, which both forges' jobs run
+    under; the design derives the budget (design decision 6 of
+    give-the-behaviour-gate-its-hosted-time).
+    """
+    deadlines = {
+        gate["id"]: gate["timeout_seconds"]
+        for gate in gates()["gates"]
+        if "timeout_seconds" in gate
+    }
+    assert "native-behavior" in deadlines
+    job = tomllib.loads(CI.read_text(encoding="utf-8"))["timeout_minutes"] * 60
+    assert {gate: seconds for gate, seconds in deadlines.items() if seconds >= job} == {}
 
 
 def stated_increment() -> dict:
