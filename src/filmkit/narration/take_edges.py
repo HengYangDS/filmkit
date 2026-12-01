@@ -2,7 +2,7 @@
 
 A take that opens its recording must begin its clip in quiet, in its own heard quiet or in its
 released onset, and every take must end naturally: quiet at its end, with a final syllable that
-dies away rather than being cut.
+dies away rather than being cut, and nothing heard after its last word once its voice has decayed.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from filmkit.soundtrack.pauses import opening_onset
-from filmkit.soundtrack.quiet import HEARD_QUIET_DBFS, clip_start
+from filmkit.soundtrack.quiet import FRAME_SECONDS, HEARD_QUIET_DBFS, clip_start
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -39,6 +39,11 @@ LOUD_DBFS, STOPPED_DBFS = -40.0, -65.0
 # at least this much heard quiet, or where such a run begins within PHRASE_REACH_SECONDS after it.
 PHRASE_QUIET_SECONDS = 0.08
 PHRASE_REACH_SECONDS = 0.1
+# A take's voice has decayed after its last word once it holds this much heard quiet: no word of
+# the films read on 1 December 2026 held more than 0.11 s of heard quiet inside it, a stop's
+# closure, so a late consonant after its closure stays with its word. Whatever is heard after
+# that quiet, voiced or not, stands in the join's quiet that the assembly designs.
+DECAYED_SECONDS = 0.2
 
 
 def voicing(x: np.ndarray, rate: int) -> float:
@@ -217,6 +222,36 @@ def ending(pcm: np.ndarray, rate: int, gains: tuple[float, ...] = FALL_GAINS) ->
         "natural": bool(
             quiet and tail_decay["decays"] and not (stops and fall["final_voicing"] >= FALL_VOICING)
         ),
+    }
+
+
+def sound_after(pcm: np.ndarray, rate: int, last_end: float) -> dict | None:
+    """The sound a mono 16-bit take holds after its last word, or None where it holds none.
+
+    The take is read from `last_end`, the end of its last aligned item in seconds, to its end, in
+    frames of FRAME_SECONDS. Its voice has decayed at the first run of at least DECAYED_SECONDS of
+    frames at or below HEARD_QUIET_DBFS, and every frame above that line after the run is a sound
+    after the last word: the first one's time after the word, the heard frames' seconds and the
+    loudest one's level in dBFS.
+    """
+    frame = round(FRAME_SECONDS * rate)
+    start = min(len(pcm), max(0, round(last_end * rate)))
+    x = pcm[start:].astype(np.float64) / 32768
+    levels = 20 * np.log10(
+        np.sqrt(np.mean(x[: len(x) // frame * frame].reshape(-1, frame) ** 2, axis=1)) + 1e-12
+    )
+    quiet = levels <= HEARD_QUIET_DBFS
+    edges = np.diff(np.concatenate([[0], quiet.astype(int), [0]]))
+    runs = zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1), strict=True)
+    least = round(DECAYED_SECONDS / FRAME_SECONDS)
+    decayed = next((int(stop) for begin, stop in runs if stop - begin >= least), None)
+    heard = np.flatnonzero(~quiet[decayed:]) + decayed if decayed is not None else []
+    if not len(heard):
+        return None
+    return {
+        "after_word_seconds": round((start + int(heard[0]) * frame) / rate - last_end, 3),
+        "heard_seconds": round(len(heard) * frame / rate, 3),
+        "loudest_dbfs": round(float(levels[heard].max()), 1),
     }
 
 
