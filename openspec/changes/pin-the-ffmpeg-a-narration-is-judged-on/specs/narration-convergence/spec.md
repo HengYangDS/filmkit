@@ -2,7 +2,7 @@
 
 ### Requirement: A whole narration by hand refuses a stale narration
 
-A whole narration, `python -m filmkit.narration.narrate` with no `--ids` and no `--dry-run`, that the convergence of `filmkit narrate` does not run SHALL refuse before any model loads while the plan calls `narrate:<code>` stale, in one line that names `filmkit narrate --edition <code>`. A narration of chosen segments and a dry run SHALL not refuse on that account.
+A whole narration, `python -m filmkit.narration.narrate` with no `--ids` and no `--dry-run`, that the convergence of `filmkit narrate` does not run SHALL refuse before any model loads while the plan calls `narrate:<code>` ready and stale, in one line that names `filmkit narrate --edition <code>`. A narration of chosen segments and a dry run SHALL not refuse on that account.
 
 #### Scenario: A whole narration by hand of a stale narration
 

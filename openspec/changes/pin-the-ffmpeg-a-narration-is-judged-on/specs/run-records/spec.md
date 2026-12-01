@@ -2,7 +2,7 @@
 
 ### Requirement: A node that encodes binds the host's encoders
 
-A node that runs FFmpeg, ffprobe or ExifTool SHALL state the version of each among its pins, and SHALL be stale where the host's version differs from its record's. The node `narrate` SHALL so state FFmpeg and ffprobe, though its run starts neither: `filmkit narrate` judges every take on that FFmpeg's decode after each narration, unless a request to end or a fault stops it before it judges. Both SHALL count among its heavy work's programs, which `filmkit plan` names where the host lacks them.
+A node that runs FFmpeg, ffprobe or ExifTool SHALL state the version of each among its pins, and SHALL be stale where the host's version differs from its record's. The node `narrate` SHALL so state FFmpeg and ffprobe, though its run starts neither: `filmkit narrate` judges every take on that FFmpeg's decode after each narration, unless a request to end or a fault stops it before it judges. Both SHALL count among its heavy work's tools where heavy work's host programs are found before any ticket.
 
 #### Scenario: An FFmpeg upgrade
 
@@ -23,3 +23,17 @@ A node that runs FFmpeg, ffprobe or ExifTool SHALL state the version of each amo
 
 - **WHEN** `narrate:zh` is stale and the host has neither FFmpeg nor ffprobe
 - **THEN** `filmkit plan narrate:zh` names `brew install ffmpeg` for FFmpeg and for ffprobe, one line each, in its text and under `missing_tools` in its JSON
+
+### Requirement: Heavy work's host programs are found before any ticket
+
+Where heavy work will run, `filmkit plan` SHALL name, and `filmkit build` SHALL name before any node runs, each program that the heavy work's tools name and the host lacks, in one line with its Homebrew install; the build then runs no node and exits 2, beside any refusal of its closure, so a build of all names them outside any ticket. Where no heavy work will run, neither SHALL ask for one.
+
+#### Scenario: A host without FFmpeg and ExifTool
+
+- **WHEN** heavy work that will run starts FFmpeg, ffprobe and ExifTool, the host has none of them, and light work can run first
+- **THEN** `filmkit plan` names `brew install ffmpeg` for FFmpeg and for ffprobe and `brew install exiftool` for ExifTool, one line each, in its text and under `missing_tools` in its JSON, and `filmkit build all` names the same lines beside the light invocation to run first, runs no node and exits 2
+
+#### Scenario: Light work on the same host
+
+- **WHEN** the light invocation that the build named runs
+- **THEN** it runs its nodes as before, and the build of all that follows names the same lines again
