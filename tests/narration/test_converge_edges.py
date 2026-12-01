@@ -311,10 +311,10 @@ def test_a_choice_the_narration_refuses_with_no_round_left_is_named_with_its_rou
 
 
 def after_a_quiet(record: dict) -> list[tuple[str, float, float]]:
-    """A segment's words as `placed` places them, but a run-on take's last word after its quiet.
+    """A segment's words as `placed` places them, but a run-on take's last word in its quiet.
 
     Where the first thought holds a run-on take, that thought's last word is placed 2.3 s into it,
-    after the quiet the take holds.
+    in the quiet the take holds.
     """
     found = placed(record)
     first = record["utterance_groups"]["records"][0]
@@ -394,7 +394,7 @@ def test_a_refusal_a_later_run_meets_first_is_named_with_that_run_s_round(studio
     cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
     (entry,) = record_of()["thoughts"]
     assert (entry["final"], entry["settled"]) == ({"seed": seed_of(11), "failed": []}, True)
-    # The segment is aligned again with the second thought's last word after the quiet its take
+    # The segment is aligned again with the second thought's last word in the quiet its take
     # holds, as a later narration may align it: the selection's gate now refuses that take.
     studio.words = lambda record: placed(record, gap=1.9)
     receipt = repository.read(narration_converge.evidence_paths("en")["receipt"])
