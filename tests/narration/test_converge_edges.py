@@ -170,19 +170,11 @@ def test_a_thought_first_refused_by_the_last_narration_is_named_with_no_candidat
 
 
 def test_a_thought_the_selections_gates_refuse_goes_to_the_next_round(studio, voiced, capsys):
-    # The first take of the second thought holds 0.9 s of quiet after its first word. Aligned
-    # alone, its words are placed before that quiet and it is fluent; the segment's own
-    # alignment places its second word after the quiet, and the selection's gate refuses the
-    # pause. The candidate speaks without a pause and passes both.
-    halting = np.concatenate(
-        [
-            voiced(seconds=1.2),
-            np.zeros(round(0.9 * RATE), dtype=np.int16),
-            voiced(seconds=0.9, quiet_first=False),
-        ]
-    )
+    # The first take of the second thought halts: the segment's own alignment places its second
+    # word in the quiet the take holds, and the selection's gate refuses the pause, while aligned
+    # alone the take passes every line (`halting`). The candidate speaks on and passes both.
     studio.words = lambda record: placed(record, gap=1.9)
-    studio.begin([voiced(), halting])
+    studio.begin([voiced(), halting(voiced)])
     studio.sound = lambda _seed, _text: voiced(seconds=3.0)
     cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
     (entry,) = record_of()["thoughts"]
@@ -249,13 +241,13 @@ def test_the_narration_is_given_twice_the_time_it_may_itself_wait_for_its_childr
 
 
 def halting(voiced) -> np.ndarray:
-    """A take of the second thought that holds 0.9 s of quiet after its first word.
+    """A take of the second thought that says its words in its first second, then holds quiet.
 
-    Aligned alone, its words are placed before that quiet and it is fluent; where the segment's
-    alignment places its second word after the quiet, the selection's gate refuses the pause.
+    Aligned alone, its words are placed in that second: it is fluent, and nothing is heard after
+    its last word. Where the segment's alignment places its second word in the quiet, the
+    selection's gate refuses the pause.
     """
-    quiet = np.zeros(round(0.9 * RATE), dtype=np.int16)
-    return np.concatenate([voiced(seconds=1.2), quiet, voiced(seconds=0.9, quiet_first=False)])
+    return np.concatenate([voiced(seconds=0.9), np.zeros(round(2.1 * RATE), dtype=np.int16)])
 
 
 def test_a_choice_the_narration_refuses_is_named_with_the_round_it_sent_its_thought_to(
@@ -333,20 +325,18 @@ def after_a_quiet(record: dict) -> list[tuple[str, float, float]]:
 
 
 def read_on_after_a_quiet(studio, voiced) -> None:
-    """The stand-in edition, its first thought's run-on candidate halting after its first word.
+    """The stand-in edition, its first thought's run-on candidate halting before its next words.
 
-    The first thought's take ends abruptly. Its run-on candidate holds 0.9 s of quiet after its
-    first word, then ends naturally in the quiet before the next words. Aligned alone, the take
-    cut from it is fluent; the segment's alignment places its last word after the quiet, and the
-    selection's gate refuses the pause.
+    The first thought's take ends abruptly. Its run-on candidate says the thought in its first
+    second and holds quiet until the next words. Aligned alone, the take cut from it is fluent
+    and holds nothing after its last word; the segment's alignment places its last word in the
+    quiet, and the selection's gate refuses the pause.
     """
     whole = "First thought. Second thought."
     read_on = np.concatenate(
         [
-            voiced(seconds=1.2),
-            np.zeros(round(0.9 * RATE), dtype=np.int16),
-            voiced(seconds=0.9, quiet_first=False),
-            np.zeros(round(0.2 * RATE), dtype=np.int16),
+            voiced(seconds=0.9),
+            np.zeros(round(2.3 * RATE), dtype=np.int16),
             np.full(round(0.8 * RATE), 3000, dtype=np.int16),
         ]
     )

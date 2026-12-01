@@ -2,7 +2,7 @@
 
 The command reads the edition's current narration receipt, the one its cast declares, checks
 that it holds exactly the script's thoughts, each with its current text and bound recording,
-and measures and judges each thought's take by every line, its captions' reading rate the ninth
+and measures and judges each thought's take by every line, its captions' reading rate the tenth
 (`filmkit.narration.judgment`). Where the narration's alignment of those recordings stands beside
 the receipt, it also asks the selection's gates about each segment as they will measure it, and
 times each segment's caption cues as the sound gate will; a thought they refuse is refused here

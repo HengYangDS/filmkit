@@ -3,17 +3,20 @@
 A take is one recording of one thought: the take a narration receipt holds, or a candidate
 generated beside it. `measured` takes its measures once, with the functions the assembly and
 the gates use: how it begins (`take_edges.opening`) and ends (`take_edges.ending`), the phrase
-ends it cuts (`take_edges.phrase_ends` at the aligned phrase joins), its unmarked pauses
-against the film's flow limits (`flow.take_flow`), the first vowel of every declared term
-it says against the term's reference (`terms.take_terms`), and how its transcript differs
-from its text, by unit and by reading (`recognition`). `judge` adds its clarity, where the film
-declares a floor for the edition, and its verdict on each line:
+ends it cuts (`take_edges.phrase_ends` at the aligned phrase joins), the sound it holds after
+its last aligned item (`take_edges.sound_after`), its unmarked pauses against the film's flow
+limits (`flow.take_flow`), the first vowel of every declared term it says against the term's
+reference (`terms.take_terms`), and how its transcript differs from its text, by unit and by
+reading (`recognition`). `judge` adds its clarity, where the film declares a floor for the
+edition, and its verdict on each line:
 
   length   it is longer than the second under which the engine refuses a recording
            (`group_generation.too_short`);
   ending   it ends naturally, or the film's pause contract declares a release for the
            thought's join (`take_edges.kept_ending`, which the assembly asks too);
   phrase   it cuts no phrase end; a take whose alignment misses its text fails here;
+  tail     it holds no sound after its last word once its voice has decayed, voiced or not
+           (`take_edges.sound_after`); a take with no aligned item has it not judged;
   opening  a thought that opens its recording (`take_edges.opens_recording`) begins in quiet,
            as the assembly begins its clip;
   pause    it holds no unmarked pause above its limit that the film does not keep;
@@ -113,6 +116,7 @@ from filmkit.narration.take_edges import (
     opening,
     opens_recording,
     phrase_ends,
+    sound_after,
 )
 from filmkit.narration.thought_groups import validate_group_inputs
 from filmkit.narration.transcription import load_asr, transcribe
@@ -124,7 +128,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-LINES = ("length", "ending", "phrase", "opening", "pause", "terms", "units", "clarity", "rate")
+LINES = tuple("length ending phrase tail opening pause terms units clarity rate".split())
 # The units of a take's transcript that may differ from its text by reading. A take says its
 # text: by reading, a homophone, a spelling and a spacing of the recognizer's are no differences
 # (`filmkit.narration.recognition`), so a unit that still differs is a word a listener hears as
@@ -137,6 +141,7 @@ SAID = {
     "length": "is no longer than the second under which the engine refuses a recording",
     "ending": "ends abruptly where its join declares no release",
     "phrase": "cuts a phrase end, or its alignment misses its text",
+    "tail": "holds a sound after its last word",
     "opening": "opens its recording in sound",
     "pause": "holds an unmarked pause above its limit",
     "terms": "says a declared term beyond its reference's bounds",
@@ -156,6 +161,7 @@ GATE_NOT_ASKED = "not asked: no alignment of the receipt's recordings stands bes
 NOT_OPENING = "not judged: the thought does not open its recording"
 NO_FLOOR = "not judged: the film declares no clarity floor for the edition"
 NO_FRAMES = "not judged: the take keeps no frame to measure"
+NO_LAST_WORD = "not judged: no item of the take is aligned, or it was measured before the line"
 NO_THOUGHT_LINE = clarity.NO_THOUGHT_LINE
 
 
@@ -405,11 +411,13 @@ def standards(code: str, references: list, aligner: dict, language: str) -> list
 
 
 def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
-    """A written take's waveform hash, its opening, ending and phrase ends, and what was heard.
+    """A written take's waveform hash, its opening, ending, phrase ends and the sound after its
+    last word, and what was heard.
 
-    The take's alignment places its first item for the opening and its phrase ends, and gives
-    its flow and the terms it says; its transcript is compared with its text by unit and by
-    reading; and its alignment with its display text times its caption cues (`caption_rate`).
+    The take's alignment places its first item for the opening, its phrase ends and its last
+    item, after which the sound is read (a take with no aligned item records no such key), and
+    gives its flow and the terms it says; its transcript is compared with its text by unit and
+    by reading; and its alignment with its display text times its caption cues (`caption_rate`).
     Its phrase ends and its cues are measured on its one decode, as the module's docstring says.
     """
     with wave.open(str(path)) as source:
@@ -419,6 +427,7 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
     heard = transcribe(bench.asr, path, bench.language)
     found = bench.aligner["model"].generate(str(path), text=spoken_text, language=bench.language)
     items = [dataclasses.asdict(item) for item in found.items]
+    last_end = items[-1]["end_time"] if items else None
     words, recording = flow.timed(items), flow.Recording.of(pcm, rate)
     by_reading = compared(spoken_text, heard, bench.words, bench.names)
     stood = [{"term": term, "unit": unit} for term, unit in by_reading.stood_for]
@@ -428,6 +437,7 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
         **opening(pcm, rate, items[0]["start_time"] if items else None),
         **ending(pcm, rate),
         "phrase_stops": _phrase_stops(decoded[:, 0], RATE, items, spoken_text),
+        **({} if last_end is None else {"sound_after_last_word": sound_after(pcm, rate, last_end)}),
         "heard": heard,
         "differing_units": unit_distance(recognition_units(spoken_text), recognition_units(heard)),
         "differing_units_by_reading": by_reading.distance,
@@ -549,6 +559,9 @@ def judge(take: dict, segment: str, index: int, held: Held) -> dict:
             "release_declared": released,
         },
         "phrase": {"passes": take["phrase_stops"] == []},
+        "tail": {"passes": take["sound_after_last_word"] is None}
+        if "sound_after_last_word" in take
+        else {"passes": None, "why": NO_LAST_WORD},
         "opening": {"passes": bool(take["clip_opens_quiet"])}
         if opens_recording(index)
         else {"passes": None, "why": NOT_OPENING},
