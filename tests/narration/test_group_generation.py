@@ -167,48 +167,90 @@ def dying_float(seconds: float) -> np.ndarray:
     return (np.sin(2 * np.pi * 180 * np.arange(n) / RATE) * 0.3 * envelope).astype(np.float32)
 
 
-def run_on_take(retained_group_record, monkeypatch, cut: int):
-    """Narrate the fixture's thoughts with a run-on on the second, cut at the given sample."""
+def run_on_take(retained_group_record, monkeypatch, cut: int, *takes: np.ndarray):
+    """Narrate the fixture's thoughts with a run-on on the second, cut at the given sample.
+
+    The voice says the second thought on into its next words as each of `takes` in turn, then as
+    a take whose voice dies away by 1 s, 0.1 s of quiet before the next words begin.
+
+    Returns:
+        A narration of the thoughts, which narrates them once each time it is called, the texts
+        the voice was asked to say, and the run-on.
+    """
     root, _, plans, settings = retained_group_record
     monkeypatch.setattr(repository, "ROOT", root)
     following = np.full(19200, 0.1, dtype=np.float32)
-    takes = {
-        "First thought.": np.full(36000, 0.1, dtype=np.float32),
-        " Second thought. Next words.": np.concatenate(
-            [dying_float(1.0), np.zeros(2400, dtype=np.float32), following]
-        ),
-    }
-    calls = []
+    ending = np.concatenate([dying_float(1.0), np.zeros(2400, dtype=np.float32), following])
+    queued, calls = list(takes), []
 
     class Model:
         sample_rate = RATE
 
         def generate(self, **request):
             calls.append(request["text"])
-            yield SimpleNamespace(audio=takes[request["text"]])
+            if request["text"] == "First thought.":
+                yield SimpleNamespace(audio=np.full(36000, 0.1, dtype=np.float32))
+            else:
+                yield SimpleNamespace(audio=queued.pop(0) if queued else ending)
 
     monkeypatch.setattr(narration_group_generation.mx.random, "seed", lambda _: None)
     run_on = {"spoken_text": " Next words.", "cut_sample": cut}
     retaken = [plans[0], {**plans[1], "seed": 7, "run_on": run_on}]
     path = root / "build/fresh/26-000000000000.wav"
-    result = narration_group_generation.generate_native_groups(
-        Model(), retaken, path, {"parent_fingerprint": "f" * 64, **settings}
-    )
-    return result, calls, run_on
+
+    def narrate():
+        return narration_group_generation.generate_native_groups(
+            Model(), retaken, path, {"parent_fingerprint": "f" * 64, **settings}
+        )
+
+    return narrate, calls, run_on
 
 
 def test_a_run_on_thought_is_narrated_into_what_follows_and_kept_up_to_its_cut(
     retained_group_record, monkeypatch
 ):
-    (audio, _, grouped), calls, run_on = run_on_take(retained_group_record, monkeypatch, 25200)
+    narrate, calls, run_on = run_on_take(retained_group_record, monkeypatch, 25200)
+    audio, _, grouped = narrate()
     assert calls == ["First thought.", " Second thought. Next words."]
     second = grouped["records"][1]
     assert (second["frames"], second["native_frames"], second["run_on"]) == (25200, 45600, run_on)
     assert len(audio) == second["start_sample"] + 25200
 
 
-def test_a_run_on_cut_inside_the_voice_records_nothing(retained_group_record, monkeypatch):
-    with pytest.raises(RuntimeError, match="run-on take does not end naturally"):
-        run_on_take(retained_group_record, monkeypatch, 12000)
+def test_a_run_on_cut_inside_the_voice_records_its_request_refused_and_no_take(
+    retained_group_record, monkeypatch
+):
+    narrate, _, _ = run_on_take(retained_group_record, monkeypatch, 12000)
+    with pytest.raises(RuntimeError) as refused:
+        narrate()
     root = retained_group_record[0]
     assert not list((root / "build/fresh").rglob("02-*.wav"))
+    # The thought's request stands refused, with the cut and the native take's length.
+    (request,) = (root / "build/fresh").rglob("02-*.request.json")
+    fingerprint = repository.read(request)["fingerprint"]
+    assert request.name == f"02-{fingerprint[:12]}.request.json"
+    assert repository.read(request) == {
+        "state": "refused",
+        "fingerprint": fingerprint,
+        "cut_sample": 12000,
+        "native_frames": 45600,
+    }
+    # The narration fails naming the thought, by its segment and its place, and its cut.
+    assert str(refused.value).startswith("26.2: ")
+    assert "12000" in str(refused.value)
+
+
+def test_a_thought_whose_request_stands_refused_is_narrated_again_when_planned(
+    retained_group_record, monkeypatch
+):
+    # The voice first says the thought on through its cut, then, asked again, ends it before.
+    voiced = dying_float(1.9)
+    narrate, calls, _ = run_on_take(retained_group_record, monkeypatch, 25200, voiced)
+    with pytest.raises(RuntimeError):
+        narrate()
+    _, _, grouped = narrate()
+    assert calls == ["First thought.", *[" Second thought. Next words."] * 2]
+    second = grouped["records"][1]
+    assert (second["frames"], second["native_frames"]) == (25200, 45600)
+    request = (retained_group_record[0] / second["path"]).with_suffix(".request.json")
+    assert repository.read(request) == {"state": "received", "fingerprint": second["fingerprint"]}
