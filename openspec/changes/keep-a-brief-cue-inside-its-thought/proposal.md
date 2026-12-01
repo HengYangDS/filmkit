@@ -8,7 +8,7 @@ The third re-check of `break-captions-by-reading-rate` found it outside that Cha
 
 - **A brief or fast cue joins only a cue of its own thought.** The timing reads each cue's thought where it places the cue's line, from the same thought ends by which it refuses a line across a thought's edge, and `steady_short_cues` joins two cues only where their segment and their thought are the same. Its description, which already says so, now holds.
 - **The hold is unchanged.** A cue that joins nothing still holds into the quiet before the next cue of its segment, across its thought's pause; it shows only its own words and moves no cue's start.
-- **One statement in the specifications.** The caption-text requirement on a fast English cue says "of its thought" where it said "of its segment"; a new requirement states that no caption cue crosses a thought and refuses a line that would; and another states the brief join, which stood in no requirement: its measures, its thought and its hold. A new narration-convergence requirement states what the line's timing then gives: on the words the edition lays out, a thought's own cues show the edition's cues of that thought, line for line, but where the bound after the thought lets the timing join the thought's last two lines.
+- **One statement in the specifications.** The caption-text requirement on a fast English cue says "of its thought" where it said "of its segment"; a new requirement states that no caption cue crosses a thought and refuses a line that would; and another states the brief join, which stood in no requirement: its measures, its thought and its hold. A new narration-convergence requirement states what the line's timing then gives: on the words the edition lays out, a thought's own cues show the edition's text of that thought in the edition's lines, but where the thought's own timeline times a line differently, from its first word, without the early start that the word before may give the first line, to the least quiet after it, the timing may join the thought's lines otherwise than the edition does.
 - **No film's output byte changes.** Measured on the twelve consumer editions and the sample's two: every cue and every caption record byte-identical, and no cue across a thought's edge before or after.
 
 ## Capabilities
@@ -20,7 +20,7 @@ None.
 ### Modified Capabilities
 
 - `caption-text`: an English cue read too fast joins only a cue of its thought; no caption cue crosses a thought; a cue shown under a second joins a cue of its thought by stated measures, or holds.
-- `narration-convergence`: a thought's own cues show the edition's cues of that thought, but where the bound joins its last two lines.
+- `narration-convergence`: a thought's own cues show the edition's text of that thought in its lines, but where the thought timed alone, from its first word to the bound after it, joins its lines otherwise.
 
 ## Impact
 
