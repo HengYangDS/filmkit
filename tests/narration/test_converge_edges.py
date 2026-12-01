@@ -293,6 +293,31 @@ def test_a_take_refused_again_by_the_lines_already_named_adds_nothing(studio, vo
     assert "later_refusals" not in entry
 
 
+@pytest.mark.parametrize("rounds", [1, 2])
+def test_a_choice_the_narration_refuses_with_no_round_left_is_named_with_its_round(
+    studio, voiced, rounds
+):
+    # Each round's choice of the film's last thought halts as its first take does: it passes every
+    # line alone, and the selection's gate refuses its pause on the narration that follows.
+    studio.words = lambda record: placed(record, gap=1.9)
+    studio.begin([voiced(), halting(voiced)])
+    studio.sound = lambda _seed, _text: halting(voiced)
+    with pytest.raises(SystemExit) as refused:
+        cli.main(["narrate", "--edition", "en", "--rounds", str(rounds), "--takes", "1"])
+    seeds = [seed_of(11 + k) for k in range(rounds)]
+    taken = [f"round {number}" for number in range(2, rounds + 1)] + ["the run-on round"]
+    assert str(refused.value).splitlines() == [
+        "en: 1 thoughts are unsettled",
+        "  26.2: not narratable as written; its take fails gate-pause",
+        *(f"    plain candidate {seed}: accepted when judged" for seed in seeds),
+        *(
+            f"    {name} was taken for take {seed}, which fails gate-pause"
+            for name, seed in zip(taken, seeds, strict=True)
+        ),
+        "    no run-on candidate: 26.2: no thought follows it to read on into",
+    ]
+
+
 def after_a_quiet(record: dict) -> list[tuple[str, float, float]]:
     """A segment's words as `placed` places them, but a run-on take's last word after its quiet.
 
@@ -340,8 +365,12 @@ def test_a_choice_the_last_narration_refuses_is_named_with_no_round(studio, voic
     read_on_after_a_quiet(studio, voiced)
     with pytest.raises(SystemExit) as refused:
         cli.main(["narrate", "--edition", "en", "--rounds", "0", "--takes", "1"])
-    lines = str(refused.value).splitlines()
-    assert lines[1] == "  26.1: not narratable as written; its take fails gate-pause"
+    assert str(refused.value).splitlines() == [
+        "en: 1 thoughts are unsettled",
+        "  26.1: not narratable as written; its take fails gate-pause",
+        f"    run-on candidate {seed_of(11)}: accepted when judged",
+        f"    after its last round, take {seed_of(11)} fails gate-pause",
+    ]
     (entry,) = record_of()["thoughts"]
     (candidate,) = entry["candidates"]
     assert (candidate["kind"], candidate["failed"]) == ("run-on", [])

@@ -539,8 +539,25 @@ def converge(
     return record
 
 
+def refusal_said(item: dict) -> str:
+    """The command's line for a later refusal of an unsettled thought.
+
+    It names the round that was taken for the refused take, or that the refusal came after the
+    thought's last round, and the lines that refuse the take.
+    """
+    lines = ", ".join(item["failed"])
+    if "round" not in item:
+        return f"    after its last round, take {item['seed']} fails {lines}"
+    taken = "the run-on round" if item["round"] == RUN_ON else f"round {item['round']}"
+    return f"    {taken} was taken for take {item['seed']}, which fails {lines}"
+
+
 def said(code: str, record: dict) -> str:
-    """What an unsettled edition is refused with: each thought, and what each candidate failed."""
+    """What an unsettled edition is refused with.
+
+    Each thought, what each candidate failed, and each later refusal its entry names
+    (`refusal_said`).
+    """
     found = {entry["thought"]: entry for entry in record["thoughts"]}
     lines = [f"{code}: {len(record['unsettled'])} thoughts are unsettled"]
     for name, verdict in record["unsettled"].items():
@@ -553,6 +570,7 @@ def said(code: str, record: dict) -> str:
             + (f"fails {', '.join(take['failed'])}" if take["failed"] else "accepted when judged")
             for take in entry.get("candidates", [])
         ]
+        lines += [refusal_said(item) for item in entry.get(LATER, [])]
         if "no_run_on" in entry:
             lines.append(f"    no run-on candidate: {entry['no_run_on']}")
     return "\n".join(lines)
