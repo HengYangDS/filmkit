@@ -135,13 +135,16 @@ export function flat(samples) {
  * in ms), and the cover's samples: how many frames were read, and the times of those that painted the cover or one flat
  * colour. The last frame received before the click and the last frame read are the film's frames around the switch. */
 export function paintedFrames({ before, after }, cover) {
-  const ahead = before.at(-1),
-    last = after.at(-1);
+  const lastBefore = before.at(-1),
+    lastAfter = after.at(-1);
   const read = { frames: before.length + after.length, cover: [], flat: [] };
-  if (!ahead || !last) return { ...read, unread: true };
-  const flatAround = flat(ahead.samples) || flat(last.samples);
+  if (!lastBefore || !lastAfter) return { ...read, unread: true };
+  const flatAround = flat(lastBefore.samples) || flat(lastAfter.samples);
   for (const { at, samples } of after) {
-    const near = Math.min(distance(samples, ahead.samples), distance(samples, last.samples)),
+    const near = Math.min(
+        distance(samples, lastBefore.samples),
+        distance(samples, lastAfter.samples),
+      ),
       fromCover = distance(samples, cover);
     if (fromCover <= COVER && fromCover + NEARER < near) read.cover.push(Math.round(at));
     else if (!flatAround && flat(samples)) read.flat.push(Math.round(at));
