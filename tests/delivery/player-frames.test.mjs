@@ -339,12 +339,16 @@ async function atSample(run) {
   }
 }
 
-/* The browser the checks launch at the sample's root, FILM_CHROMIUM_PATH or the newest build supplied below it, or
- * none where no such executable stands. */
-const supplied = await atSample(browserPath)
-  .then((path) => access(path, constants.X_OK))
+/* The browser the engine's launcher chooses at the sample's root: FILM_CHROMIUM_PATH, or else the newest build supplied
+ * below it, the pinned one where the supply placed it; and whether an executable stands there. */
+const chosen = await atSample(browserPath).catch(() => null);
+const supplied = await access(chosen, constants.X_OK)
   .then(() => true)
   .catch(() => false);
+/* Why the guard does not run: the path FILM_CHROMIUM_PATH names, where it is set, or else the build the sample lacks. */
+const absent = process.env.FILM_CHROMIUM_PATH
+  ? `FILM_CHROMIUM_PATH names ${process.env.FILM_CHROMIUM_PATH}, where no browser executable stands`
+  : "no browser build is supplied below the sample film; filmkit supply browser there supplies the pinned one";
 
 /* A still page whose film, the stand-in's film frame at eight times its size below a spacer, moves its mark when the
  * captions control is clicked, as a player keeps its film on the screen through a switch. */
@@ -357,16 +361,13 @@ const STILL = `<body style="margin:0;background:#234"><div style="height:1200px"
 
 test(
   "in the browser build supplied below the sample, each switch of a still page is read around its click",
-  {
-    skip:
-      !supplied &&
-      "no browser build is supplied below the sample film; filmkit supply browser there supplies the pinned one",
-  },
-  async () => {
+  { skip: !supplied && absent },
+  async (t) => {
     const browser = await atSample(() =>
       launchBrowser({ defaultViewport: { width: 1600, height: 1000, deviceScaleFactor: 1 } }),
     );
     const build = await browser.version();
+    t.diagnostic(`the browser: ${build}, ${chosen}`);
     try {
       for (let n = 1; n <= 4; n++) {
         const page = await browser.newPage();
