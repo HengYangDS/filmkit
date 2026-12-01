@@ -15,7 +15,7 @@ import filmkit.narration.caption_rate as caption_rate
 import filmkit.production as production
 import filmkit.repository as repository
 import filmkit.soundtrack.assembly as soundtrack_assembly
-from filmkit.captions import CaptionError, refresh
+from filmkit.captions import CaptionError
 from filmkit.captions.timing import caption_receipt_fields
 from filmkit.film import FILM
 
@@ -308,27 +308,6 @@ def test_natural_thought_takes_assemble_the_same_soundtrack(two_chapters):
     bind_thought_takes(two_chapters)
     soundtrack_assembly.assemble(two_chapters)
     assert two_chapters.soundtrack.read_bytes() == unbound
-
-
-# What the assembly writes beside the soundtrack: the timeline, its record and the five documents.
-WRITTEN = ("timeline", "audio_assembly", "srt", "vtt", "chapters", "transcript", "chapter_metadata")
-
-
-@pytest.mark.ffmpeg
-def test_a_caption_refresh_after_an_assembly_writes_each_file_with_the_same_bytes(two_chapters):
-    # The refresh repeats the assembly's steps on the same script, so it adds no byte after it
-    # (design decision 3 of key-outputs-by-their-inputs). The selection is bound to the script
-    # and a cast as `select` binds it, which the refresh asks.
-    cast = repository.ROOT / two_chapters.cast
-    repository.write(cast, {"voice": "a stand-in"})
-    script = repository.sha(repository.ROOT / two_chapters.script)
-    selected = repository.read(two_chapters.narration_selected)
-    selected |= {"script_sha256": script, "cast_sha256": repository.sha(cast)}
-    repository.write(two_chapters.narration_selected, selected)
-    soundtrack_assembly.assemble(two_chapters)
-    kept = {name: getattr(two_chapters, name).read_bytes() for name in WRITTEN}
-    refresh.refresh_captions(two_chapters)
-    assert {name: getattr(two_chapters, name).read_bytes() for name in WRITTEN} == kept
 
 
 @pytest.mark.ffmpeg

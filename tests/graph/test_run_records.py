@@ -197,17 +197,15 @@ def test_the_sample_s_sound_chain_records_each_node_as_its_table_entry_declares(
     for key, path in sound_gates.bound_inputs(edition).items():
         stated = checked.inputs[key.removesuffix("_sha256")]
         assert (stated.path, stated.sha256) == (records.below_root(path), gate[key])
-    # What assemble wrote, and the selected narration it read, hold through refresh-captions'
-    # record, which read them as they stood and wrote them again.
-    assembled, refreshed = found["assemble"], found["refresh-captions"]
+    # What assemble wrote stands as its record states, and the selection it read is the one that
+    # select wrote.
+    assembled = found["assemble"]
     for name in ("timeline", "assembly"):
-        assert refreshed.inputs[name].sha256 == assembled.outputs[name].sha256
-        assert refreshed.outputs[name].sha256 == records.digest(
-            nodes.place(table["refresh-captions"].outputs(edition)[name])
+        assert assembled.outputs[name].sha256 == records.digest(
+            nodes.place(table["assemble"].outputs(edition)[name])
         )
     selected = found["select"].outputs["narration_selected"].sha256
     assert assembled.inputs["narration_selected"].sha256 == selected
-    assert refreshed.inputs["narration_selected"].sha256 == selected
 
 
 def test_a_failure_of_the_seam_reaches_no_command_and_leaves_the_last_record(

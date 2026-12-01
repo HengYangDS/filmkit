@@ -43,8 +43,7 @@ def keys(*names, codes=CODES):
     return {nodes.key(name, code) for name in names for code in codes}
 
 
-EVERY = ("assemble", "refresh-captions", "check-sound", "package-metadata", "stage", "render")
-EVERY += ("compare",)
+EVERY = ("assemble", "check-sound", "package-metadata", "stage", "render", "compare")
 
 
 def states(table):

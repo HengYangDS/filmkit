@@ -105,11 +105,10 @@ def shown_text(cue: dict) -> str:
 
 
 def caption_receipt_fields(timeline: dict, code: str) -> dict:
-    """The assembly receipt's caption fields, which its assembly and the refreshing of its captions
-    both write whole: the number of cues, how they are timed, each cue still read faster than the
-    edition's reading rate, with its rate, each caption sentence whose lines the times chose
-    (`captions_rebroken_for_rate`), each cue that ends inside a list, and each pair of cues left
-    touching (`captions_left_touching`)."""
+    """The assembly receipt's caption fields, which its assembly writes whole: the number of cues,
+    how they are timed, each cue still read faster than the edition's reading rate, with its rate,
+    each caption sentence whose lines the times chose (`captions_rebroken_for_rate`), each cue that
+    ends inside a list, and each pair of cues left touching (`captions_left_touching`)."""
     captions, rate = timeline["captions"], reading_rate(code)
     return {
         "caption_count": len(captions),

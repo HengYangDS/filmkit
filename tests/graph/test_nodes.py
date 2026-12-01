@@ -44,10 +44,7 @@ def test_each_node_follows_the_writers_of_what_it_reads(table):
             for name, node in table.nodes.items()
             if code in node.codes(table.codes)
         }
-        assert nodes.key("assemble", code) in up["refresh-captions"]
-        assert {nodes.key("assemble", code), nodes.key("refresh-captions", code)} <= up[
-            "check-sound"
-        ]
+        assert nodes.key("assemble", code) in up["check-sound"]
         assert {nodes.key("check-picture", code), nodes.key("stage-picture", code)} <= up[
             "render-picture"
         ]
@@ -57,7 +54,7 @@ def test_each_node_follows_the_writers_of_what_it_reads(table):
     assert zh not in table.upstream(en)
     assert en not in table.upstream(zh)
     # Every edition's entry link names its runtime, so the page waits for every timeline.
-    assert nodes.key("refresh-captions", "en") in table.upstream(zh)
+    assert nodes.key("assemble", "en") in table.upstream(zh)
 
 
 def test_each_reader_follows_every_writer_of_its_inputs(table):
@@ -303,7 +300,6 @@ def test_a_qualified_edition_the_film_does_not_declare_is_refused():
 OWNERS = {
     "select": ("filmkit.narration.selection", "select"),
     "assemble": ("filmkit.soundtrack.assembly", "assemble"),
-    "refresh-captions": ("filmkit.captions.refresh", "refresh_captions"),
     "check-sound": ("filmkit.soundtrack.gates", "check_sound"),
     "stage-picture": ("filmkit.picture.rendering", "stage_picture"),
     "stage-picture-uncaptioned": ("filmkit.picture.rendering", "stage_picture"),

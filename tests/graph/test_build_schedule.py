@@ -198,7 +198,7 @@ def test_a_gate_behind_a_node_that_will_run_is_scheduled_as_if_it_had_not_refuse
     assert {"check-sound:zh", "render:zh"} <= {e.key for e in build.will_run(table, judged)}
     (line,) = build.refusals(table, judged)
     named = line.removeprefix("light work can run now and runs first, outside any ticket: ")
-    assert {"assemble:zh", "refresh-captions:zh", "check-sound:zh"} <= set(named.split()[2:])
+    assert {"assemble:zh", "check-sound:zh"} <= set(named.split()[2:])
 
 
 def judging(monkeypatch, stale: set[str]) -> nodes.Table:

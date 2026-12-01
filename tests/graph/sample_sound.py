@@ -55,7 +55,7 @@ WORD = re.compile(
 # The editions narrated, and the commands run after, each with its edition, in the order of the
 # sample's tasks: every node the light suite can run.
 NARRATED = ("zh", "en")
-SOUND = ("select", "assemble", "refresh-captions", "check-sound")
+SOUND = ("select", "assemble", "check-sound")
 CHAIN = (
     *((command, "zh") for command in SOUND),
     *((command, "en") for command in SOUND),

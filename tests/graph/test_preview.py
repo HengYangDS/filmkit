@@ -53,14 +53,14 @@ RATIO = re.compile(r"(audits|draw): \d+\.\d s of CPU over \d+\.\d s of wall time
 
 @pytest.fixture(scope="module")
 def assembled(tmp_path_factory):
-    """A copy of the sample whose Chinese edition is narrated on stand-in takes, then selected,
-    assembled and its captions refreshed as the film's tasks run them (`sample_sound`)."""
+    """A copy of the sample whose Chinese edition is narrated on stand-in takes, then selected and
+    assembled as the film's tasks run them (`sample_sound`)."""
     root = sourced.copy_film((tmp_path_factory.mktemp("assembled") / "film").resolve())
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(repository, "ROOT", root)
         with runs.run("zh", "narrate"):
             sample_sound.narrate("zh")
-    for command in ("select", "assemble", "refresh-captions"):
+    for command in ("select", "assemble"):
         sample_sound.run(root, command, "zh")
     return root
 
@@ -279,8 +279,8 @@ def test_an_edit_while_previewing_is_refused_naming_the_file(film, monkeypatch, 
     [
         # An edit of the composition, which the source check judges.
         ("check", PICTURE, "filmkit build check"),
-        # A timeline whose caption refresh is stale.
-        ("refresh-captions:zh", WORDS, "filmkit build refresh-captions:zh"),
+        # A timeline whose assembly is stale.
+        ("assemble:zh", WORDS, "filmkit build assemble:zh"),
     ],
 )
 def test_a_preview_is_refused_before_it_stages_while_the_plan_holds_what_it_reads(

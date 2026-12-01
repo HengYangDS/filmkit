@@ -11,7 +11,7 @@ from dataclasses import replace
 import pytest
 import sample_sound
 import stand_ins
-from stand_ins import CODES, chain, ran, read, wrote
+from stand_ins import CODES, chain, ran, wrote
 
 import filmkit.graph.nodes as nodes
 import filmkit.repository as repository
@@ -52,7 +52,7 @@ def test_a_change_that_kept_size_and_time_is_fresh_to_the_plan_and_refused(stand
     assert status == 1
     assert (
         "refused: zh/timeline.json: it changed while keeping its size and time; it is bound by "
-        "assemble:zh, check-sound:zh, refresh-captions:zh"
+        "assemble:zh, check-sound:zh"
     ) in lines
     with pytest.raises(verify.VerifyError, match="zh/timeline.json: it changed while keeping"):
         verify.check(stand_in_table)
@@ -77,32 +77,23 @@ def test_rewrites_replacements_repairs_and_retakes_pass(stand_in_table, capsys):
     ]
 
 
-def test_an_earlier_writer_run_again_and_an_edited_script_are_refused(stand_in_table, capsys):
+def test_an_edited_script_is_refused(stand_in_table, capsys):
     whole()
-    ran("assemble")
-    status, lines = verified(stand_in_table, capsys)
-    assert status == 1
-    assert (
-        "refused: refresh-captions:zh: stale: its output timeline replaced by an earlier "
-        "writer's run (assemble:zh)"
-    ) in lines
-    assert "refused: check-sound:zh: behind" in lines
     (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
     assert "refused: assemble:zh: stale: input script changed: zh/script.txt" in lines
 
 
-def test_a_hand_edit_that_a_rewriter_carried_forward_is_refused(stand_in_table, capsys):
+def test_a_hand_edit_that_a_reader_read_is_refused(stand_in_table, capsys):
     ran("assemble")
     (repository.ROOT / "zh/timeline.json").write_text("HAND-EDITED timeline")
-    ran("refresh-captions")
     ran("check-sound")
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
     assert (
         "refused: zh/timeline.json: its bytes are accounted for by no record of a declared "
-        "writer; it is bound by assemble:zh, refresh-captions:zh"
+        "writer; it is bound by assemble:zh"
     ) in lines
 
 
@@ -167,41 +158,10 @@ def test_a_refused_run_and_a_waiting_render_are_refused_naming_the_node(
     assert "refused: render:zh: waiting for check-sound:zh (stale)" in lines
 
 
-def refreshing(monkeypatch):
-    """Let the stand-in refresh-captions change the timeline at each run, as a refresh after a
-    caption edit does."""
-    write = stand_ins.WRITES["refresh-captions"]
-
-    def changed(root, code):
-        return {**write(root, code), "timeline": read(root, f"{code}/timeline.json") + " +"}
-
-    monkeypatch.setitem(stand_ins.WRITES, "refresh-captions", changed)
-
-
-def test_a_rewriter_run_again_on_its_own_output_passes(stand_in_table, capsys, monkeypatch):
-    refreshing(monkeypatch)
-    whole()
-    ran("refresh-captions")
-    ran("check-sound")
-    ran("package-metadata")
-    status, lines = verified(stand_in_table, capsys)
-    assert status == 0, lines
-
-
-def test_a_hand_edit_between_two_runs_of_a_rewriter_is_refused(stand_in_table, capsys, monkeypatch):
-    refreshing(monkeypatch)
-    chain()
-    (repository.ROOT / "zh/timeline.json").write_text("HAND-EDITED timeline")
-    ran("refresh-captions")
-    status, lines = verified(stand_in_table, capsys)
-    assert status == 1
-    assert any(line.startswith("refused: zh/timeline.json: its bytes") for line in lines), lines
-
-
 @pytest.mark.ffmpeg
-def test_two_caption_edits_each_refreshed_verify_on_the_sample(built, tmp_path, monkeypatch):
+def test_two_caption_edits_each_assembled_verify_on_the_sample(built, tmp_path, monkeypatch):
     # The reviewer's case on the real engine: a copy of the built sample, its Chinese script
-    # edited twice for presentation only, refresh-captions and check-sound run after each.
+    # edited twice for presentation only, assemble and check-sound run after each.
     root = (tmp_path / "film").resolve()
     shutil.copytree(built[0], root, symlinks=True)
     monkeypatch.setattr(repository, "ROOT", root)
@@ -210,7 +170,7 @@ def test_two_caption_edits_each_refreshed_verify_on_the_sample(built, tmp_path, 
         value = json.loads(script.read_text())
         value["caption_timing"]["tail_seconds"] = tail
         script.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
-        for command in ("refresh-captions", "check-sound"):
+        for command in ("assemble", "check-sound"):
             sample_sound.run(root, command, "zh")
     # The light suite builds part of the sample: no byte is refused, though nodes it did not
     # build are.

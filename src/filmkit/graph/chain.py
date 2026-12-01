@@ -27,7 +27,6 @@ import filmkit.repository as repository
 import filmkit.soundtrack.assembly as assembly
 import filmkit.soundtrack.gates as sound_gates
 import filmkit.tools as tools
-from filmkit.captions import refresh
 from filmkit.film import FILM
 from filmkit.graph import build_command, key
 from filmkit.graph.bindings import (
@@ -63,7 +62,7 @@ from filmkit.graph.bindings import (
     uncaptioned_way,
     work,
 )
-from filmkit.graph.nodes import EVERY, REPLACES, REWRITES, Node, Places, Table, Wait, Writer, load
+from filmkit.graph.nodes import EVERY, REPLACES, Node, Places, Table, Wait, Writer, load
 from filmkit.graph.nodes import FILM as ONCE
 from filmkit.graph.records import Folder
 from filmkit.narration import selection
@@ -220,27 +219,6 @@ TABLE = (
         "light",
         tools=MEDIA,
         run=lambda e: set_aside.after_set_aside(e, assembly.assemble),
-    ),
-    Node(
-        "refresh-captions",
-        {
-            "default": lambda e: (
-                declared(e, LOADED)
-                | authored(e)
-                | {"narration_selected": e.narration_selected}
-                | {
-                    k: v
-                    for k, v in documents(e).items()
-                    if k in ("timeline", "assembly", "soundtrack")
-                }
-            )
-        },
-        lambda e: (
-            {k: v for k, v in documents(e).items() if k != "soundtrack"}
-            | {"narration_selected": e.narration_selected}
-        ),
-        "light",
-        run=lambda e: set_aside.after_set_aside(e, refresh.refresh_captions),
     ),
     Node(
         "check-sound",
@@ -429,20 +407,10 @@ TABLE = tuple(
 
 # The paths that several nodes write, by the name each writer gives the output, with each
 # writer's kind (design decision 5; build/evidence/record-every-run/research.md).
-_DOCUMENTS = (Writer("assemble", REPLACES), Writer("refresh-captions", REPLACES))
 _PACKAGE = (Writer("package-metadata", REPLACES), Writer("package-film", REPLACES))
-SHARED = {
-    "timeline": (Writer("assemble", REPLACES), Writer("refresh-captions", REWRITES, ("assemble",))),
-    "assembly": (Writer("assemble", REPLACES), Writer("refresh-captions", REWRITES, ("assemble",))),
-    "narration_selected": (
-        Writer("select", REPLACES),
-        Writer("refresh-captions", REWRITES, ("select", "assemble")),
-    ),
-    **dict.fromkeys(("srt", "vtt", "chapters", "transcript", "chapter_metadata"), _DOCUMENTS),
-    **dict.fromkeys(
-        ("cover_png", "cover_jpg", "player", "shot_plan", "viewing_package", "entry"), _PACKAGE
-    ),
-}
+SHARED = dict.fromkeys(
+    ("cover_png", "cover_jpg", "player", "shot_plan", "viewing_package", "entry"), _PACKAGE
+)
 # Reads a node makes that are no input of it, each with its reason, of three kinds: a read of a
 # later node's output, which as an input would close a cycle (build/evidence/record-every-run/
 # research.md); a read that holds a gate's record to what the gate binds, which the node binds
@@ -500,7 +468,7 @@ NOT_NODES = {
 # 2 of build-a-film-by-its-verbs); `narrate` is its own, and the target `all` holds every node but
 # it, which `filmkit narrate` runs.
 GROUPS = {
-    "sound": ("select", "assemble", "refresh-captions", "check-sound"),
+    "sound": ("select", "assemble", "check-sound"),
     "audit": (
         "stage-picture",
         "stage-picture-uncaptioned",

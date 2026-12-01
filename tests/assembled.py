@@ -1,5 +1,5 @@
-"""An assembled edition below a scratch root, as the caption refresh and the picture's staging read
-it: its script, cast, timeline, waveform, receipt and selection."""
+"""An assembled edition below a scratch root, as the picture's staging reads it: its script, cast,
+timeline, waveform, receipt and selection."""
 
 import hashlib
 import json
@@ -7,6 +7,7 @@ from pathlib import Path
 
 import derived_languages
 
+import filmkit.narration.anchors as anchors
 import filmkit.production as production
 import filmkit.repository as repository
 from filmkit.film import FILM, timeline_values
@@ -24,9 +25,10 @@ def write_json(path, value) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False))
 
 
-def stage(tmp_path, monkeypatch, code, groups, words, captions=()):
+def stage(tmp_path, monkeypatch, code, groups, words, captions=(), anchored=None):
     """Stage an assembled edition: script, cast, timeline, waveform, receipt and selection. A
-    test language's edition takes the release of the sample's edition it derives from."""
+    test language's edition takes the release of the sample's edition it derives from; the
+    segment's anchored groups, where given, mark anchors that take their times from its words."""
     source = derived_languages.DERIVED.get(code, (code,))[0]
     release = json.loads((SAMPLE / production.Edition(source).script).read_text())["release"]
     monkeypatch.setattr(repository, "ROOT", tmp_path.resolve())
@@ -39,6 +41,8 @@ def stage(tmp_path, monkeypatch, code, groups, words, captions=()):
         "utterance_groups": list(groups),
         "text": text,
     }
+    if anchored is not None:
+        segment["anchored_groups"] = list(anchored)
     script = {
         "title": "Sample Reel",
         "caption_timing": {"tail_seconds": 0.25, "short_cue_lead_seconds": 0.1},
@@ -62,7 +66,8 @@ def stage(tmp_path, monkeypatch, code, groups, words, captions=()):
         "words": [{"text": word, "start": start, "end": end} for word, start, end in words],
         "end": 6.0,
     }
-    # What an assembly writes beside and over the script's keys (`production.ASSEMBLED`).
+    # What an assembly writes beside and over the script's keys (`production.ASSEMBLED`), with
+    # the anchors it places from the words.
     timeline = {
         **derived,
         "edition": edition.code,
@@ -72,6 +77,7 @@ def stage(tmp_path, monkeypatch, code, groups, words, captions=()):
         "timing_state": "Assembled",
         "captions": list(captions),
     }
+    anchors.place(timeline, code)
     write_json(edition.timeline, timeline)
     edition.soundtrack.write_bytes(b"RIFF narration")
     write_json(

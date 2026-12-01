@@ -21,7 +21,7 @@ def judged(table, *targets, full=False):
 def test_a_chain_that_ran_in_order_is_fresh_and_ready_and_nothing_is_hashed(stand_in_table):
     chain()
     planned, found = judged(stand_in_table, "check-sound:zh")
-    assert list(found) == ["assemble:zh", "refresh-captions:zh", "check-sound:zh"]
+    assert list(found) == ["assemble:zh", "check-sound:zh"]
     for entry in found.values():
         assert (entry.state, entry.reasons, entry.ready) == ("fresh", [], True), entry.key
         assert (entry.host_class, entry.expected) == ("light", "light")
@@ -43,7 +43,7 @@ def test_an_edited_source_makes_its_readers_stale_and_the_nodes_after_them_behin
     chain()
     (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
     _, found = judged(stand_in_table, "check-sound:zh")
-    assert found["assemble:zh"].state == found["refresh-captions:zh"].state == "stale"
+    assert found["assemble:zh"].state == "stale"
     assert texts(found["assemble:zh"]) == ["input script changed: zh/script.txt"]
     assert [r.kind for r in found["assemble:zh"].reasons] == ["input"]
     assert (found["check-sound:zh"].state, found["check-sound:zh"].ready) == ("behind", False)
@@ -94,57 +94,16 @@ def test_two_replacing_writers_of_a_page_are_fresh_until_a_hand_edit(stand_in_ta
         assert [r.kind for r in entry.reasons] == ["unaccounted"]
 
 
-def test_assemble_run_again_after_refresh_captions_leaves_it_stale_and_check_sound_behind(
-    stand_in_table,
-):
-    chain()
-    before = (repository.ROOT / "zh/timeline.json").read_bytes()
-    ran("assemble")
-    assert (repository.ROOT / "zh/timeline.json").read_bytes() == before
-    _, found = judged(stand_in_table, "check-sound:zh")
-    assert found["assemble:zh"].state == "fresh"
-    assert texts(found["refresh-captions:zh"]) == [
-        "its output timeline replaced by an earlier writer's run (assemble:zh)"
-    ]
-    assert (found["check-sound:zh"].state, found["check-sound:zh"].ready) == ("behind", False)
-
-
-def test_a_hand_edit_that_a_rewriter_carried_forward_is_changed_by_no_declared_writer(
-    stand_in_table,
-):
-    ran("assemble")
-    (repository.ROOT / "zh/timeline.json").write_text("HAND-EDITED timeline")
-    ran("refresh-captions")
-    ran("check-sound")
-    _, found = judged(stand_in_table, "check-sound:zh")
-    for key in ("assemble:zh", "refresh-captions:zh"):
-        assert [(r.kind, r.text) for r in found[key].reasons] == [
-            (
-                "unaccounted",
-                "zh/timeline.json changed by no declared writer before the run of "
-                "refresh-captions:zh",
-            )
-        ], key
-    assert found["check-sound:zh"].state == "behind"
-
-
-def test_a_reader_binding_holds_only_through_a_rewriter_whose_own_binding_holds(
+def test_a_selection_made_again_from_another_script_leaves_the_assembly_stale(
     stand_in_table, monkeypatch
 ):
     table = selecting(monkeypatch)
-    for name in ("select", "assemble", "refresh-captions"):
-        ran(name)
-    _, found = judged(table, "refresh-captions:zh")
-    assert {entry.state for entry in found.values()} == {"fresh"}
-    # The selection is made again from another script: the reader's binding of the old selection
-    # holds no longer, though the rewriter read the bytes the reader read.
+    for node in stand_ins.SELECTING:
+        ran(node.name)
     (repository.ROOT / "zh/script.txt").write_text("the zh script, selected again")
     ran("select")
-    _, found = judged(table, "refresh-captions:zh")
+    _, found = judged(table, "assemble:zh")
     assert texts(found["assemble:zh"]) == ["input selected changed: zh/selected.txt"]
-    assert texts(found["refresh-captions:zh"]) == [
-        "its output selected replaced by an earlier writer's run (select:zh)"
-    ]
 
 
 def test_a_selection_written_again_with_equal_bytes_leaves_every_node_after_it_fresh(
@@ -165,7 +124,7 @@ def test_a_selection_written_again_with_equal_bytes_leaves_every_node_after_it_f
 def test_a_node_is_ready_only_when_every_node_upstream_passed_and_its_inputs_exist(stand_in_table):
     _, found = judged(stand_in_table, "check-sound:zh")
     assert found["assemble:zh"].ready
-    assert not found["refresh-captions:zh"].ready
+    assert not found["check-sound:zh"].ready
     chain()
     (repository.ROOT / "zh/script.txt").unlink()
     _, found = judged(stand_in_table, "check-sound:zh")
@@ -218,20 +177,6 @@ def test_a_node_of_one_edition_is_asked_of_that_edition_alone(stand_in_table, mo
     assert {entry.state for entry in found.values()} == {"fresh"}
     lines = verify.verify(table).refusals
     assert not any("qualify:en" in line for line in lines), lines
-
-
-def test_a_rewriter_run_twice_keeps_its_earlier_writers_fresh(stand_in_table, monkeypatch):
-    write = stand_ins.WRITES["refresh-captions"]
-    monkeypatch.setitem(
-        stand_ins.WRITES,
-        "refresh-captions",
-        lambda root, code: {**write(root, code), "timeline": write(root, code)["timeline"] + "+"},
-    )
-    chain()
-    ran("refresh-captions")
-    _, found = judged(stand_in_table, "check-sound:zh")
-    assert found["assemble:zh"].state == found["refresh-captions:zh"].state == "fresh"
-    assert texts(found["check-sound:zh"]) == ["input timeline changed: zh/timeline.json"]
 
 
 def test_a_film_wide_node_is_planned_and_asked_for_by_its_name(stand_in_table, monkeypatch):

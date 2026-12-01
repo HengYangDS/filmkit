@@ -10,7 +10,6 @@ import staged_inputs
 from assembled import stage
 from staged_inputs import COMPOSITION, RUNTIME, put
 
-import filmkit.captions.refresh as refresh
 import filmkit.picture.rendering as picture_rendering
 import filmkit.repository as repository
 from filmkit.film import FILM
@@ -109,15 +108,12 @@ def test_candidate_inputs_refuse_a_timeline_or_soundtrack_of_other_sources():
         picture_rendering.candidate_picture_inputs(edition)
 
 
-def test_an_edition_refreshed_after_an_anchor_is_added_stages_as_following_its_script(
+def test_an_edition_assembled_with_an_anchor_stages_it_at_the_times_of_its_words(
     tmp_path, monkeypatch
 ):
     words = (("甲", 2.0, 2.4), ("乙", 2.4, 2.8), ("丙", 3.4, 3.8), ("丁", 3.8, 4.2))
-    edition = stage(tmp_path, monkeypatch, "zh", ["甲乙。", "丙丁。"], words)
-    script = repository.read(edition.script)
-    script["segments"][0]["anchored_groups"] = ["甲乙。", "{last}丙丁{/last}。"]
-    put(repository.ROOT / edition.script, script)
-    refresh.refresh_captions(edition)
+    anchored = ["甲乙。", "{last}丙丁{/last}。"]
+    edition = stage(tmp_path, monkeypatch, "zh", ["甲乙。", "丙丁。"], words, anchored=anchored)
     picture_rendering.stage_picture(edition, None, 9, 3840, 2160)
     staged = repository.read(edition.rendered(True).stage / picture_rendering.DATA)
     # The stage's data holds the anchor with the times of its words, 丙 to 丁.

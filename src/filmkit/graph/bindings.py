@@ -108,8 +108,8 @@ def pictured(edition: Edition | None) -> Places:
 
 
 def authored(edition: Edition) -> Places:
-    """The edition's script and cast, each whole, as the assembly and the caption refresh read
-    them: the script's anchors, chapters and caption phrases among what they read."""
+    """The edition's script and cast, each whole, as the assembly reads them: the script's anchors,
+    chapters and caption phrases among what it reads."""
     return Places(script=root(edition.script), cast=root(edition.cast))
 
 
@@ -204,7 +204,7 @@ def caches(edition: Edition) -> Places:
 
 
 def documents(edition: Edition) -> Places:
-    """What the assembly writes and the caption refresh writes again."""
+    """What the assembly writes."""
     return Places(
         soundtrack=edition.soundtrack,
         timeline=edition.timeline,

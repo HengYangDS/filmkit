@@ -382,16 +382,14 @@ def test_a_declaration_without_its_author_is_refused_naming_it(declared):
     assert "\nauthor\n  Field required" in problem
 
 
-def test_staging_and_the_refresh_read_no_chapter_value_a_script_states():
-    # Every comparison of a timeline with its script leaves out what the engine derives.
-    import filmkit.captions.refresh as refresh
+def test_staging_reads_no_chapter_value_a_script_states():
+    # The comparison of a timeline with its script leaves out what the engine derives.
     import filmkit.picture.rendering as rendering
 
     script = repository.read(production.Edition("en").script)
     timeline = film.timeline_values(script, film.FILM, "en")
     script["segments"][0] |= {"chapter_title": "Stated", "chapter_index": 7}
     assert rendering.follows_script(timeline, script)
-    assert refresh.narration_source(script) == refresh.narration_source(timeline)
 
 
 @pytest.mark.parametrize(

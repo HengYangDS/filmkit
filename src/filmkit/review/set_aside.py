@@ -17,10 +17,9 @@ their label is round-<n>. An unreviewed build, such as a preview the owner watch
 a consumer folder that holds its films byte-identical in <consumer>/<code>/, and is labelled
 round-<n> or by a name of its own. Every planned edition is checked before anything moves.
 
-Assembling an edition's soundtrack or refreshing its captions rewrites the inputs of its
-packaged build in place, so the nodes `assemble` and `refresh-captions` refuse both while the
-prompts of a review round bind the edition's current films and that round has not set the
-edition aside (`require_set_aside`).
+Assembling an edition's soundtrack rewrites the inputs of its packaged build in place, so the
+node `assemble` refuses while the prompts of a review round bind the edition's current films and
+that round has not set the edition aside (`require_set_aside`).
 """
 
 from __future__ import annotations
@@ -280,8 +279,8 @@ def after_set_aside(edition: Edition, owner: Callable[[Edition], object]) -> obj
     """Run an owner that rewrites the edition's build in place, unless a round still binds it.
 
     Refused while a review round's prompts bind the edition's films and that round has not set
-    them aside (`require_set_aside`); the nodes `assemble` and `refresh-captions` run their owners
-    through it (design decision 8 of build-a-film-by-its-verbs).
+    them aside (`require_set_aside`); the node `assemble` runs its owner through it (design
+    decision 8 of build-a-film-by-its-verbs).
     """
     require_set_aside(edition)
     return owner(edition)

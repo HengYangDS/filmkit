@@ -25,11 +25,6 @@ def stand_in(name, reads, writes, expected="light"):
 
 TABLE = (
     stand_in("assemble", {"script": "{code}/script.txt"}, {"timeline": "{code}/timeline.json"}),
-    stand_in(
-        "refresh-captions",
-        {"script": "{code}/script.txt", "timeline": "{code}/timeline.json"},
-        {"timeline": "{code}/timeline.json", "srt": "{code}/captions.srt"},
-    ),
     stand_in("check-sound", {"timeline": "{code}/timeline.json"}, {"gate": "{code}/gate.json"}),
     stand_in("package-metadata", {"gate": "{code}/gate.json"}, {"page": "page.html"}),
     stand_in("stage", {"script": "{code}/script.txt"}, {"stage": "{code}/stage.txt"}),
@@ -37,41 +32,19 @@ TABLE = (
     stand_in("compare", {"picture": "{code}/picture"}, {"compared": "{code}/compared.json"}),
     stand_in("narrate", {"script": "{code}/script.txt"}, {"takes": "{code}/takes.txt"}, "gpu"),
 )
-SHARED = {
-    "timeline": (
-        nodes.Writer("assemble", nodes.REPLACES),
-        nodes.Writer("refresh-captions", nodes.REWRITES, ("assemble",)),
-    ),
-    "page": (nodes.Writer("package-metadata", nodes.REPLACES),),
-}
-# A chain whose assemble reads the selection that refresh-captions rewrites after select and
-# assemble, as the engine's table has it: a reader that a rewriter follows (design decision 5).
+SHARED = {"page": (nodes.Writer("package-metadata", nodes.REPLACES),)}
+# A chain whose assemble reads the selection that select writes, as the engine's table has it; it
+# shares no place.
 SELECTING = (
     stand_in("select", {"script": "{code}/script.txt"}, {"selected": "{code}/selected.txt"}),
     stand_in("assemble", {"selected": "{code}/selected.txt"}, {"timeline": "{code}/timeline.json"}),
-    stand_in(
-        "refresh-captions",
-        {"selected": "{code}/selected.txt", "timeline": "{code}/timeline.json"},
-        {"timeline": "{code}/timeline.json", "selected": "{code}/selected.txt"},
-    ),
 )
-SELECTING_SHARED = {
-    "timeline": SHARED["timeline"],
-    "selected": (
-        nodes.Writer("select", nodes.REPLACES),
-        nodes.Writer("refresh-captions", nodes.REWRITES, ("select", "assemble")),
-    ),
-}
-# What each stand-in command writes: refresh-captions rewrites the timeline as it read it.
+SELECTING_SHARED = {}
+# What each stand-in command writes.
 WRITES = {
     "assemble": lambda root, code: {
         "timeline": "timeline of "
         + (maybe(root, f"{code}/selected.txt") or read(root, f"{code}/script.txt"))
-    },
-    "refresh-captions": lambda root, code: {
-        "timeline": read(root, f"{code}/timeline.json"),
-        "srt": "captions",
-        "selected": maybe(root, f"{code}/selected.txt"),
     },
     "check-sound": lambda root, code: {"gate": "gate of " + read(root, f"{code}/timeline.json")},
     "package-metadata": lambda root, code: {"page": f"page of {code}"},
@@ -132,7 +105,7 @@ def wrote(name, code):
 
 def chain(*codes):
     for code in codes or ("zh",):
-        for name in ("assemble", "refresh-captions", "check-sound"):
+        for name in ("assemble", "check-sound"):
             ran(name, code)
 
 

@@ -8,7 +8,6 @@ from itertools import pairwise
 import pytest
 
 import filmkit.api as api
-import filmkit.captions.refresh as refresh
 import filmkit.check as check
 import filmkit.child_processes as child_processes
 import filmkit.concepts as concepts
@@ -217,7 +216,6 @@ def broken(tmp_path, monkeypatch):
     "command",
     [
         lambda zh: assembly.assemble(zh),
-        lambda zh: refresh.refresh_captions(zh),
         lambda zh: rendering.stage_picture(zh, None, 9, 3840, 2160),
         lambda zh: gates.check_picture(zh),
         lambda zh: script_edits.apply_edits(repository.read("edits.json")),
@@ -225,7 +223,6 @@ def broken(tmp_path, monkeypatch):
     ],
     ids=[
         "assemble",
-        "refresh-captions",
         "stage-picture",
         "check-picture",
         "script_edits",
@@ -257,7 +254,7 @@ def test_a_timeline_whose_anchors_are_not_its_words_times_is_refused(broken, com
     hand = {"order": {"start": 0, "end": 5, "units": [2, 5], "thought": 1}}
     put(zh.timeline, {"segments": [{**marked, "words": words, "anchors": hand}], "duration": 9})
     before = tree(broken)
-    with pytest.raises((AnchorError, PictureError), match="run filmkit build refresh-captions"):
+    with pytest.raises((AnchorError, PictureError), match="run filmkit build assemble"):
         command(zh)
     assert tree(broken) == before
 
@@ -318,7 +315,7 @@ def test_the_report_gives_the_times_an_editions_timeline_holds(editions, capsys)
     }
     anchors.main([])
     assert f"{order['start']:.2f}-{order['end']:.2f} s" in capsys.readouterr().out
-    # A marks edit that no refresh adopted leaves the timeline's times stale: none is given.
+    # A marks edit that no assembly adopted leaves the timeline's times stale: none is given.
     marked = editions["zh"]
     marked["segments"][1] = segment("26", "失败。")
     put(repository.ROOT / zh.script, marked)
@@ -326,7 +323,7 @@ def test_the_report_gives_the_times_an_editions_timeline_holds(editions, capsys)
     listed = json.loads(capsys.readouterr().out)["editions"]["zh"]
     assert listed["stale"] is True and "start" not in listed["segments"]["03"][0]
     anchors.main([])
-    assert "are stale: run filmkit build refresh-captions:zh" in capsys.readouterr().out
+    assert "are stale: run filmkit build assemble:zh" in capsys.readouterr().out
 
 
 def test_the_engine_places_the_anchors_on_a_timeline_of_other_words(editions):

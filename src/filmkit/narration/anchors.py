@@ -273,7 +273,7 @@ def require_placed(timeline: dict, code: str) -> None:
     ]:
         msg = (
             f"The {code} timeline's anchors are not those its marks take from its words; run"
-            f" {target('refresh-captions', code)}"
+            f" {target('assemble', code)}"
         )
         raise AnchorError(msg)
 
@@ -393,7 +393,7 @@ def printed(listed: dict) -> list[str]:
         rows = [(sid, row) for sid, rows in edition["segments"].items() for row in rows]
         source = edition["timeline"]
         if edition["stale"]:
-            times = f"the times in {source} are stale: run {target('refresh-captions', code)}"
+            times = f"the times in {source} are stale: run {target('assemble', code)}"
         else:
             times = f"times from {source}" if source else "no timeline holds their times"
         count = f"{len(rows)} anchor{'s' * (len(rows) != 1)} in {len(edition['segments'])} segment"
