@@ -12,7 +12,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 3. The words
 
-- [ ] 3.1 State the record's later refusals and the command's line for them in the docstring of `narration/converge.py`, and record the Change under `Unreleased` in `CHANGELOG.md`, under `Changed`, with what a film's next convergence writes (design decision 3). Done when the Markdown format check and ETHOS's pre-commit hook pass on the pages.
+- [x] 3.1 State the record's later refusals and the command's line for them in the docstring of `narration/converge.py`, and record the Change under `Unreleased` in `CHANGELOG.md`, under `Changed`, with what a film's next convergence writes (design decision 3). Done when the Markdown format check and ETHOS's pre-commit hook pass on the pages. Held: the module docstring of `narration/converge.py` states, beside what else the record holds, each later refusal it names under `later_refusals`, each take and its lines once, and that the command names each with an unsettled thought; the docstrings of `take_of`, `refused_again`, `refusal_said` and `said`, written with the code of tasks 2.1 and 2.2, state the rest. `Unreleased` gains `Changed` with one entry, before `Fixed`, which says what a film's next convergence writes and that an entry that meets no later refusal is written as before. On the step the Markdown format check passes, ETHOS's pre-commit checks pass by the hook's own functions, its prose gate and markdown lint pass, and every case of the files task 2.1 names passes, 109.
 
 ## 4. Acceptance
 

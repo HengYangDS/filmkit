@@ -45,18 +45,22 @@ was made from, states the rounds and takes asked for and names each retake the r
 before it first narrated (`retakes_released`). It names each term reference heard or to be
 heard and counts those to be heard, as `judge`'s record does (`judge.heard_references`), with
 no change of the exit status. It holds for each thought that was ever refused the take it had,
-every candidate with its request, its measures and the lines it failed, each choice, and the take
-it has now. A thought that is still refused after its
-candidates is named there as not narratable as written: no line is lowered for it, and the
-text or the film's declarations are its owner's to change. A thought first refused by the
-last narration, when no round is left, is named as refused with no candidate tried. The
-command then exits 1 and names each such thought with what each candidate failed. The record
-of an ended run holds its `fit`: the runtime the count gives and the seconds of the rounding's
-fraction that the gaps and the credits take, or why the count was not asked. The command also
-exits 1, with one line, for a settled edition that the selection or the assembly refuses, with
-that reason. A fault of the count that is no refusal keeps its traceback, after the record is
-ended with it. A cast that declares `runtime_fit`, which nothing reads, is refused with the
-film as the engine loads (`filmkit.withdrawn`), before the command runs.
+every candidate with its request, its measures and the lines it failed, each choice, and the
+take it has now. It names under `later_refusals` each take the thought held when a later round
+began, a later run's round 1 among them, with that round and the lines that refused it, and each
+take the run's last narration refused after the thought's last round, with no round. Each take
+and its lines are named once, by the take it had or by one item, so that a run that meets a
+refusal its entry names adds nothing (`refused_again`). A thought that is still refused after
+its candidates is named there as not narratable as written: no line is lowered for it, and the
+text or the film's declarations are its owner's to change. A thought first refused by the last
+narration, when no round is left, is named as refused with no candidate tried. The command then
+exits 1 and names each such thought with what each candidate failed and each later refusal its
+entry names. The record of an ended run holds its `fit`: the runtime the count gives and the
+seconds of the rounding's fraction that the gaps and the credits take, or why the count was not
+asked. The command also exits 1, with one line, for a settled edition that the selection or the
+assembly refuses, with that reason. A fault of the count that is no refusal keeps its traceback,
+after the record is ended with it. A cast that declares `runtime_fit`, which nothing reads, is
+refused with the film as the engine loads (`filmkit.withdrawn`), before the command runs.
 
 A run that changes nothing is a no-op: with nothing missing and nothing refused it narrates
 nothing and leaves the cast as it is, and a candidate whose recording a former run left in
