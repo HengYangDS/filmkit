@@ -8,13 +8,14 @@ language declares a reading rate, each thought's lines are chosen with its words
 fewer lines read too fast (`_thoughts`). The declared caption timing gives a cue's tail after
 its last word, the early start a brief cue that ends a line may take, and, for English, the
 full-interval hold. A brief cue, or an English cue read faster than 25 characters per second,
-then joins its sentence or holds into the quiet after it. Last, each pause under half a second
-between two cues becomes two of the film's frames, unless that would put the earlier cue above
-its language's rate or show it under 4/5 s, when the two touch (`captions_left_touching`). The
-assembly receipt lists each English cue still read faster, with its rate, and the cues above the
-rate that the film does not declare are the sound gate's and the narration's one rule
-(`fast_cues`); it lists too, refusing nothing, each sentence whose lines the times chose, each cue
-that ends inside a list and each pair of cues left touching (`caption_receipt_fields`).
+then joins its sentence inside its thought or holds into the quiet after it. Last, each pause
+under half a second between two cues becomes two of the film's frames, unless that would put
+the earlier cue above its language's rate or show it under 4/5 s, when the two touch
+(`captions_left_touching`). The assembly receipt lists each English cue still read faster, with
+its rate, and the cues above the rate that the film does not declare are the sound gate's and
+the narration's one rule (`fast_cues`); it lists too, refusing nothing, each sentence whose
+lines the times chose, each cue that ends inside a list and each pair of cues left touching
+(`caption_receipt_fields`).
 
 `thought_cues` times one thought's cues by the same timing on a timeline of that thought alone,
 which ends where its caller bounds the quiet after it, the least that the edition's pause contract
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import math
 import re
+from bisect import bisect_right
 from dataclasses import dataclass
 from itertools import accumulate, pairwise
 from typing import TYPE_CHECKING
@@ -341,16 +343,18 @@ def _segment_cues(
     timing: CaptionTiming,
     code: str,
     quiet: tuple[dict, str] | None = None,
-) -> tuple[list[dict], list[tuple[float, float]]]:
-    """A segment's cues on its exact aligned words, one for each of its caption `lines`, and the
-    speech span each one may show. Where no lines are given, they are the segment's authored
-    lines, or else its language's phrasing as the timing takes it (`_thoughts`), `quiet` the
-    edition's pause contract and the gap after the segment where it declares them.
+) -> tuple[list[dict], list[tuple[float, float]], list[int]]:
+    """A segment's cues on its exact aligned words, one for each of its caption `lines`, the
+    speech span each one may show and the thought, from 1, whose spoken units it holds. Where no
+    lines are given, they are the segment's authored lines, or else its language's phrasing as the
+    timing takes it (`_thoughts`), `quiet` the edition's pause contract and the gap after the
+    segment where it declares them.
 
     A cue starts on its first word, within the voice, and holds the declared tail after its
     last word, but not into the next word or past the segment (`_shown`). Its text is its phrase
     as the segment's typeset text sets it, so the cues of a segment join into that text. A cue's
-    span runs from the end of the word before it to the end of its own last word.
+    span runs from the end of the word before it to the end of its own last word. Its thought is
+    read from the thought ends by which a line across a thought's edge is refused (`_across`).
     """
     stream, times = aligned_lookup(segment["text"], _items(segment["words"]))
     ends = thought_ends(segment["text"], segment["utterance_groups"])
@@ -361,7 +365,7 @@ def _segment_cues(
         lines = [
             line for chosen, _ in _thoughts(segment, times, timing, code, quiet) for line in chosen
         ]
-    cues, spans, position, offset = [], [], 0, 0
+    cues, spans, thoughts, position, offset = [], [], [], 0, 0
     for phrase in lines:
         length = len(units(phrase))
         if stream[position : position + length] != units(phrase):
@@ -384,9 +388,10 @@ def _segment_cues(
         )
         before = times[position - 1][1] if position else segment["voice_start"]
         spans.append((max(segment["voice_start"], before), times[position + length - 1][1]))
+        thoughts.append(bisect_right(ends, position) + 1)
         position += length
         offset += len(phrase)
-    return cues, spans
+    return cues, spans, thoughts
 
 
 def _ends_a_line(cue: dict) -> bool:
@@ -438,19 +443,20 @@ def _timed(
 ) -> list[dict]:
     """`timed_caption_cues`, each segment's caption lines as `lines` gives them, where given."""
     timing = _caption_timing(timeline, code)
-    cues, spans = [], []
+    cues, spans, thoughts = [], [], []
     for segment, quiet in zip(timeline["segments"], _quiet(timeline, code), strict=True):
         given = None if lines is None else lines(segment, code)
-        segment_cues, segment_spans = _segment_cues(segment, given, timing, code, quiet)
+        segment_cues, segment_spans, own = _segment_cues(segment, given, timing, code, quiet)
         cues.extend(segment_cues)
         spans.extend(segment_spans)
+        thoughts.extend(own)
     for cue, following in pairwise(cues):
         cue["end"] = min(cue["end"], following["start"])
     _lead_short_sentence_ends(cues, spans, timing.lead)
     if timing.full_interval:
         _hold_full_interval(cues, timeline["segments"])
     limit = languages.language(code).captions.limit
-    cues = steady_short_cues(cues, limit, rate=reading_rate(code))
+    cues = steady_short_cues(cues, limit, rate=reading_rate(code), thoughts=thoughts)
     _two_frames(cues, reading_rate(code))
     if any(cue["end"] <= cue["start"] for cue in cues):
         msg = "Caption alignment must have a positive readable interval"
@@ -598,17 +604,22 @@ def fast_cues(cues: list[dict], code: str, exceptions: tuple) -> list[dict]:
 
 
 def steady_short_cues(
-    cues: list[dict], limit: int, minimum: float = BRIEF_CUE_SECONDS, rate: float | None = None
+    cues: list[dict],
+    limit: int,
+    minimum: float = BRIEF_CUE_SECONDS,
+    rate: float | None = None,
+    thoughts: list[int] | None = None,
 ) -> list[dict]:
     """Give every caption time to be read: join a brief or fast cue to its sentence or hold it.
 
     A cue shorter than ``minimum``, or read faster than ``rate`` characters per second, joins
     an adjacent cue of the same segment and thought, under 0.25 s of quiet, when no sentence
     ends between them and the joined line still fits; otherwise it holds into the quiet before
-    the following cue of the segment until it is read in time, and that cue still starts on its
-    first word.
+    the following cue of the segment, across its thought's pause, until it is read in time, and
+    that cue still starts on its first word. ``thoughts`` gives each cue's thought within its
+    segment (`_segment_cues`); without it, the cues of a segment are read as one thought's.
     """
-    result = [dict(cue) for cue in cues]
+    result, of = [dict(cue) for cue in cues], list(thoughts or [1] * len(cues))
     index = 0
     while index < len(result):
         cue = result[index]
@@ -622,6 +633,7 @@ def steady_short_cues(
             first, second = result[left], result[right]
             if (
                 first["segment"] == second["segment"]
+                and of[left] == of[right]
                 and second["start"] - first["end"] < CUE_JOIN_QUIET_SECONDS
                 and not SENTENCE_END.search(first["text"])
                 and len(first["text"] + second["text"]) <= limit
@@ -632,7 +644,7 @@ def steady_short_cues(
                     "text": first["text"] + second["text"],
                     "segment": first["segment"],
                 }
-                result[left : right + 1] = [joined]
+                result[left : right + 1], of[left : right + 1] = [joined], [of[left]]
                 index = left
                 break
         else:

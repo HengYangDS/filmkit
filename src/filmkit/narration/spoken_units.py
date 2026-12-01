@@ -21,8 +21,8 @@ from filmkit.languages.quotation import CLOSING, OPENING
 SENTENCE_ENDS = characters("sentence-ends")
 # Marks that end a clause without ending its sentence.
 SEMICOLONS = characters("semicolons")
-# Marks after which a caption line ends: a sentence end or a semicolon. Only a sentence end
-# keeps a brief cue from joining the cue after it.
+# Marks after which a caption line ends: a sentence end or a semicolon. Of the two, only a
+# sentence end keeps a brief cue from joining the cue after it, as a thought's edge does.
 LINE_ENDS = SENTENCE_ENDS + SEMICOLONS
 # Closing quotes and brackets that follow a sentence end and belong to its sentence.
 CLOSING_MARKS = characters("sentence-closers")
