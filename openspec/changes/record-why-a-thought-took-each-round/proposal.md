@@ -22,7 +22,7 @@ None.
 
 ## Impact
 
-- **Engine:** `narration/converge.py` alone: the take a judged thought holds, which begins an entry's `first` and names a later refusal (`entry_of`, `round_of`), and the words of an unsettled thought (`said`).
+- **Engine:** `narration/converge.py` alone: the take a judged thought holds, which begins an entry's `first` and names a later refusal (`entry_of`, with `take_of` drawn out of it, `round_of` and `refused_again`), the record's writer, which names the last narration's refusals (`write_record`), and the words of an unsettled thought (`said`, `refusal_said`).
 - **Tests:** cases in `tests/narration/test_converge_edges.py`, red at the lane's base where they show the gap and green after; every existing convergence test passes unchanged.
 - **Documentation:** the docstring of `narration/converge.py` and `CHANGELOG.md`.
 - **Films** (design decision 3): no output byte of any film changes, and no film must act. The record is read by the convergence alone and by people; no node of the build graph and no film's script reads it [S4]. A film's next convergence on a release that carries this Change names each later refusal it meets.
