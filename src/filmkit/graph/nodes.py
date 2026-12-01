@@ -60,13 +60,15 @@ _AS_IF_STANDING: contextvars.ContextVar[bool] = contextvars.ContextVar("as_if", 
 class Node:
     """One command of the build chain: its ways, each with its inputs, its outputs, the host
     class it is expected to measure at, and whether it is model work. A node of several ways
-    takes `default_way` where no run says which; `tools` names the tools it starts whose reads
-    are seen only through their arguments; `editions`, given the film's editions in their
-    declared order, names those an edition's node applies to, every one by default; `per` says
-    whether it runs for each edition or once for the film; `run` is its owner call, given the
-    edition, None for a film-wide node. `judges` is, for a gate whose verdict depends only on what
-    its record states, why: its refusal stands while nothing it reads changes; every other node,
-    None, runs again when a build asks it (design decision 3 of build-a-film-by-its-verbs)."""
+    takes `default_way` where no run says which; `tools` names the host tools whose versions its
+    records pin (`runs.pins`): those it starts, whose reads are seen only through their
+    arguments, and, for the narration, those its verb judges its takes with; `editions`, given
+    the film's editions in their declared order, names those an edition's node applies to, every
+    one by default; `per` says whether it runs for each edition or once for the film; `run` is
+    its owner call, given the edition, None for a film-wide node. `judges` is, for a gate whose
+    verdict depends only on what its record states, why: its refusal stands while nothing it
+    reads changes; every other node, None, runs again when a build asks it (design decision 3 of
+    build-a-film-by-its-verbs)."""
 
     name: str
     ways: dict[str, Callable[[Edition | None], Places]]

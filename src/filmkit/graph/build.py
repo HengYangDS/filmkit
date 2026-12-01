@@ -31,11 +31,11 @@ has more than one name, unless every such node is measured and their last second
 work that will run is a heavy or GPU node, by its measured class or else the class the table
 expects, that is stale or behind; a waiting node is never counted. A closure with no heavy work
 that will run is a light invocation, which runs outside any ticket. The host's programs that
-the heavy work that will run starts are found before any node runs, and each the host lacks is
-named in one line with its Homebrew install (`missing_tools`), beside any refusal of the
-closure: the build then fails, as a node that cannot start one would, and runs nothing. So
-`filmkit build all`, which runs outside any ticket, names them before a ticket is taken, as
-`filmkit plan` does.
+the tools of the heavy work that will run name (`nodes.Node`) are found before any node runs,
+and each the host lacks is named in one line with its Homebrew install (`missing_tools`),
+beside any refusal of the closure: the build then fails, as a node that cannot start one would,
+and runs nothing. So `filmkit build all`, which runs outside any ticket, names them before a
+ticket is taken, as `filmkit plan` does.
 
 A build that every node of the closure passed then removes what their standing records no longer
 name below their places, but what an open round names (`filmkit.graph.keep`; design decision 9
@@ -246,8 +246,9 @@ def refusals(table: nodes.Table, entries: list[plan.Entry]) -> list[str]:
 
 
 def missing_tools(table: nodes.Table, entries: list[plan.Entry]) -> list[str]:
-    """Each host program that the heavy work among the nodes that will run starts by name
-    (`Node.tools`) and that the host lacks (`lacking`); none for a light invocation."""
+    """Each host program that the tools of the heavy work among the nodes that will run name, as
+    `Node` defines them (`Node.tools`), and that the host lacks (`lacking`); none for a light
+    invocation."""
     weighty = [entry for entry in will_run(table, entries) if heavy(entry)]
     return lacking(tool for entry in weighty for tool in table.node(entry.key)[0].tools)
 
@@ -264,7 +265,8 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
     """Make the targets fresh: each stale node of their closure run and each kept node adopted in
     the derived order, a node downstream of one that refused or failed, or held by a gate that did
     not pass, left as it stands (`Built.held`); nothing runs where the closure must be scheduled
-    otherwise (`refusals`) or the host lacks a program its heavy work starts (`missing_tools`)."""
+    otherwise (`refusals`) or the host lacks a program its heavy work's tools name
+    (`missing_tools`)."""
     closure = plan.wanted(table, list(targets))
     with records.once():
         judged = plan.judge_all(table, closure, False)

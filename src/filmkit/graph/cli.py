@@ -46,8 +46,8 @@ does:
 - `plan` prints, for the nodes a target names (`<node>:<code>`, `<node>:all`, a group, or `all`;
   every node where none is named) and every node upstream of them, each node's state and
   reasons, its host class as measured and as expected, its last seconds and whether it is ready
-  (`filmkit.graph.plan`), and each host program that the heavy work that will run starts and
-  the host lacks (`filmkit.graph.build.missing_tools`); it writes nothing.
+  (`filmkit.graph.plan`), and each host program that the tools of the heavy work that will run
+  name and the host lacks (`filmkit.graph.build.missing_tools`); it writes nothing.
 - `build` makes the targets fresh, `all` where none is named (`filmkit.graph.build`): it prints
   each node it ran, each kept node it adopted without a run and those it held, and each refusal
   on standard error.

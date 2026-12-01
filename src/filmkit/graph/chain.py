@@ -190,6 +190,9 @@ TABLE = (
         lambda e: narration(e) | caches(e),
         "gpu",
         gpu=True,
+        # The convergence of `filmkit narrate` judges every take on FFmpeg's decode after each
+        # narration, so the narration's records pin the FFmpeg its takes are judged on (`Node`).
+        tools=MEDIA,
         # The takes and the two caches are named by their members' own inputs, and keep their
         # places (design decision 11 of key-outputs-by-their-inputs).
         stores=("recordings", "alignments", "transcripts"),

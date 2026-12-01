@@ -257,9 +257,9 @@ def browser(path: Path) -> str:
 
 def pins(node: nodes.Node) -> dict[str, str]:
     """What a node's records pin besides the engine: the model snapshots of model work, each
-    repository with its revision, the version of each encoder the node runs (`ENCODERS`) and the
-    browser build a node that drives the browser runs (`browser`), so that another snapshot,
-    encoder or browser build makes the node stale."""
+    repository with its revision, the version of each encoder among the node's tools
+    (`ENCODERS`) and the browser build a node that drives the browser runs (`browser`), so that
+    another snapshot, encoder or browser build makes the node stale."""
     found = {tool: encoder(tool) for tool in node.tools if tool in ENCODERS}
     if BROWSER in node.tools:
         found[BROWSER] = browser(picture_browser.browser_path())
