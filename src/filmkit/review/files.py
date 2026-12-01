@@ -2,7 +2,8 @@
 
 Each step of `filmkit.review.round` refuses a missing input with `ReviewError` before it moves or
 writes anything, and the reviewer prompts cite a path below the film's root as ROOT/<path>. A
-round's directory is round-<n> below `REVIEWS`, and n is the round's number, 0 or more.
+round's directory is round-<n> below `REVIEWS`, and n is the round's number, 0 or more; its
+folder of films bears the same name below `FILMS`.
 """
 
 from __future__ import annotations
@@ -17,6 +18,10 @@ from filmkit.review import ReviewError
 
 # Below the film's root, the folder that holds each review round's directory.
 REVIEWS = Path("build/evidence/reviews")
+# Below the film's root, the folder that holds each round's folder of films: the members a
+# delivery would hold, laid out as it holds them, which the round's reviewers read (design
+# decision 6 of key-outputs-by-their-inputs).
+FILMS = Path("build/artifacts/review")
 # The name of a round's directory, which holds the round's number.
 ROUND_NAME = re.compile(r"round-(\d+)")
 
@@ -43,6 +48,11 @@ def round_directory(number: int) -> Path:
         msg = f"a round's number is 0 or more, not {number}"
         raise ReviewError(msg)
     return repository.ROOT / REVIEWS / f"round-{number}"
+
+
+def round_films(directory: Path) -> Path:
+    """The folder of films of the round whose directory this is."""
+    return repository.ROOT / FILMS / directory.name
 
 
 def round_number(directory: Path) -> int | None:

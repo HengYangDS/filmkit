@@ -12,10 +12,11 @@ gave it, with what was passed over.
 The destination holds exactly the delivery members: the language entry page and, per
 edition, its four films, the UHD and the 1080p film each with the captions drawn and without
 them, the cover as PNG and JPEG, SRT and VTT subtitles, the transcript, chapters as JSON and
-FFmetadata, and the player. They lie below
-build/artifacts/film as they lie below the destination. rsync copies each member whose bytes
-differ and removes every other entry except Finder's .DS_Store files and the app-managed
-.claude folder; each entry it replaces or removes moves into
+FFmetadata, and the player. A delivery lays them out, each cloned from its place in the build,
+in its work folder build/runtime/work/delivery/members/ as they lie below the destination
+(`lay_out`), and removes that folder when it ends. rsync copies each member whose bytes
+differ from that folder and removes every other entry except Finder's .DS_Store files and the
+app-managed .claude folder; each entry it replaces or removes moves into
 build/artifacts/delivery/predecessors/<time>/, outside the destination, as the rollback copy.
 shasum then checks every member against its source's SHA-256 from
 build/evidence/delivery/SHA256SUMS, and the readback, which the player check reads, records
@@ -23,12 +24,13 @@ each member with the film's file prefix and each edition's runtime by its code i
 build/evidence/delivery/delivery-readback.json.
 
 Before rsync changes anything, the player check (`filmkit.tools player-check players`) reads
-the entry page and both players back in a real browser from build/artifacts/film, which holds
+the entry page and both players back in a real browser from the laid-out folder, which holds
 the members as the destination will, turning each player's captions off and on and playing all
 four of its films, and delivery refuses a page that fails, naming the page and its problems;
 its receipt is build/evidence/delivery/player-check.json, which the readback names with its
-SHA-256. A dry run reads no player. A review round asks for the same readback of the same
-members into its own directory (`bind_players`, `read_bound_players`), with no delivery.
+SHA-256. A dry run reads no player. A review round lays the same members out in its own folder
+and asks for the same readback into its own directory (`lay_out`, `bind_players`,
+`read_bound_players`), with no delivery.
 
 A delivery empties its destination of whatever is no member, so it refuses, before anything is
 read back or changed and in a dry run too, a destination it must not fill (`refuse_unfit`): an
@@ -56,6 +58,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -81,8 +84,9 @@ XDG_USER_DIRS = "user-dirs.dirs"
 XDG_LINE = re.compile(
     rf"""^[ \t]*{XDG_VIDEOS}[ \t]*=[ \t]*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')[ \t]*(?:\#.*)?$"""
 )
-# The folder below which every member lies as it lies below the destination.
-SOURCE = LANGUAGE_INDEX.parent
+# The delivery's work folder, where it lays the members out as they lie below the destination
+# (design decision 6 of key-outputs-by-their-inputs).
+MEMBERS = Path("build/runtime/work/delivery/members")
 PREDECESSORS = Path("build/artifacts/delivery/predecessors")
 SUMS = Path("build/evidence/delivery/SHA256SUMS")
 READBACK = Path("build/evidence/delivery/delivery-readback.json")
@@ -93,7 +97,11 @@ PLAYERS = Path("build/evidence/delivery/player-check.json")
 # The destination entries a delivery preserves: Finder's files and the app-managed folder.
 FINDER_METADATA = ".DS_Store"
 APP_FOLDER = ".claude"
-# Seconds that rsync or shasum may take.
+# macOS's own cp with its option that clones a file where the file system clones and copies it
+# elsewhere. It is named by its path: a cp that PATH holds first may be another's, as GNU's,
+# which refuses the option.
+SYSTEM_COPY = ("/bin/cp", "-c")
+# Seconds that rsync, shasum or the copy of one file may take.
 DEADLINE = 3600
 # How the rsync 3 that delivery requires begins its version report; macOS's own rsync is openrsync.
 RSYNC_3 = "rsync  version 3."
@@ -252,6 +260,32 @@ def plan(root: Path) -> list[tuple[Path, str]]:
     return members
 
 
+def copy(source: Path, target: Path) -> None:
+    """Copy a build file to another place: on macOS with the system's own `cp -c`, a clone where
+    the file system clones and a copy elsewhere; on another platform, whose cp has no such
+    option, with a copy that keeps the file's times."""
+    if sys.platform == "darwin":
+        repository.run([*SYSTEM_COPY, str(source), str(target)], timeout=DEADLINE)
+    else:
+        shutil.copy2(source, target)
+
+
+def lay_out(members: list[tuple[Path, str]], folder: Path) -> list[tuple[Path, str]]:
+    """Lay the members out in a folder as the destination holds them, and return each laid-out
+    file with its path there: the folder is emptied, then each member is copied from its source
+    to its path in it (`copy`), so that a clone shares its source's blocks and the folder costs
+    no disk while the sources stand (design decision 6 of key-outputs-by-their-inputs)."""
+    if folder.exists():
+        shutil.rmtree(folder)
+    laid = []
+    for source, path in members:
+        target = folder / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        copy(source, target)
+        laid.append((target, path))
+    return laid
+
+
 def differing_members(root: Path, folder: Path) -> dict[str, str]:
     """Each delivery member that a folder does not hold with the build's bytes, by its path
     there, with what was found: it is missing, it is no file, as a folder in its place, it
@@ -373,14 +407,12 @@ def check_players(binding: Path, receipt: Path) -> int:
     return tools.run("player-check", ["players", str(binding), str(receipt)])
 
 
-def bind_players(root: Path, members: list[tuple[Path, str]], binding: Path | None = None) -> Path:
-    """Write the members as the player check reads them from their sources, and return the
-    binding: the folder that holds them, the film's file prefix and each edition's runtime by
-    its code, and each member's
-    path and SHA-256. It lies in the delivery's work folder unless another place is named."""
-    binding = binding or root / PLAYERS_BINDING
+def bind_players(folder: Path, members: list[tuple[Path, str]], binding: Path) -> Path:
+    """Write the binding of the members as the player check reads them, laid out in a folder
+    (`lay_out`), and return it: that folder, the film's file prefix and each edition's runtime by
+    its code, and each member's path and its source's SHA-256, which the folder holds."""
     bound = {
-        "destination": str(root / SOURCE),
+        "destination": str(folder),
         "film": bound_film(),
         "members": [{"path": path, "sha256": repository.sha(source)} for source, path in members],
     }
@@ -420,10 +452,10 @@ def read_bound_players(
     return {"receipt": str(named), "sha256": repository.sha(receipt)}
 
 
-def read_players(root: Path, members: list[tuple[Path, str]]) -> dict:
-    """Read every page back from the members' sources, and refuse a page that fails; the
-    binding and the receipt lie in the delivery's own places."""
-    return read_bound_players(root, bind_players(root, members))
+def read_players(root: Path, members: list[tuple[Path, str]], folder: Path) -> dict:
+    """Read every page back from the members laid out in a folder, and refuse a page that fails;
+    the binding and the receipt lie in the delivery's own places."""
+    return read_bound_players(root, bind_players(folder, members, root / PLAYERS_BINDING))
 
 
 def deliver(root: Path, destination: Path, *, dry_run: bool = False, rule: str = "--to") -> dict:
@@ -460,11 +492,13 @@ def deliver(root: Path, destination: Path, *, dry_run: bool = False, rule: str =
     ):
         (root / place).parent.mkdir(parents=True, exist_ok=True)
         (root / place).write_text(text)
-    players = None if dry_run else read_players(root, members)
+    laid = root / MEMBERS
     kept = PREDECESSORS / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     command = [
         "rsync",
         "--archive",
+        # The laid-out folders are made anew for each delivery, so their times say nothing.
+        "--omit-dir-times",
         "--checksum",
         # Removals wait until every member is in place.
         "--delete-after",
@@ -475,10 +509,15 @@ def deliver(root: Path, destination: Path, *, dry_run: bool = False, rule: str =
         "--itemize-changes",
         "--mkpath",
         *(["--dry-run"] if dry_run else []),
-        f"{root / SOURCE}/",
+        f"{laid}/",
         f"{destination}/",
     ]
-    synced = run(command, root)
+    try:
+        lay_out(members, laid)
+        players = None if dry_run else read_players(root, members, laid)
+        synced = run(command, root)
+    finally:
+        shutil.rmtree(laid, ignore_errors=True)
     if synced.returncode != 0:
         msg = f"rsync failed: {synced.stderr.strip()}"
         raise DeliveryRefusedError(msg)

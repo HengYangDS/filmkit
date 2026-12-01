@@ -54,10 +54,9 @@ than an asset with the bytes the record states is therefore refused, naming the 
 sibling path that is a link or no folder is refused by its path, with `--replace` too: the
 command replaces a folder of its own and follows no link. A folder that already holds exactly
 the record's assets is left as it is. Otherwise the whole set is staged in the sibling folder
-build/artifacts/release.staging, each asset and then the checksums file. On macOS an asset is
-copied with the system's own `/bin/cp -c`, a clone where the file system clones and a copy
-elsewhere, whatever cp PATH holds first; on another platform, whose cp has no such option, with
-a copy that keeps the file's times. The staged set is held to the record, the release folder is
+build/artifacts/release.staging, each asset and then the checksums file. An asset is copied as
+a delivery lays its members out (`filmkit.delivery.folder.copy`), a clone where the file system
+clones. The staged set is held to the record, the release folder is
 removed and the staged one renamed to it. A run that writes removes the sibling first where an
 interrupted run left it. The manifest is written last. `--dry-run` asks and refuses as a run
 does, prints the record and changes no file.
@@ -78,7 +77,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
 from contextlib import contextmanager
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING
@@ -108,12 +106,7 @@ if TYPE_CHECKING:
 
 # The folder the release's assets are staged in, beside the release folder.
 STAGING = RELEASE.with_name(f"{RELEASE.name}.staging")
-# macOS's own cp with its option that clones a file where the file system clones and copies it
-# elsewhere. It is named by its path: a cp that PATH holds first may be another's, as GNU's,
-# which refuses the option.
-SYSTEM_COPY = ("/bin/cp", "-c")
-# Seconds the copy of one asset may take, where the file system does not clone.
-DEADLINE = 3600
+
 # A film-bound source's path as the manifest's model lists one. The rule is stated there alone:
 # the refusal of another path names the model and prints its pattern.
 SOURCE_PATH = TypeAdapter(reproduction.SourcePath)
@@ -369,16 +362,6 @@ def held(written: Release, folder: Path) -> tuple[list[str], bool]:
     return others, not others and len(entries) == len(listed)
 
 
-def copy(source: Path, target: Path) -> None:
-    """Copy a build file to its staged name: on macOS with the system's own `cp -c`, a clone
-    where the file system clones and a copy elsewhere; on another platform, whose cp has no such
-    option, with a copy that keeps the file's times."""
-    if sys.platform == "darwin":
-        repository.run([*SYSTEM_COPY, str(source), str(target)], timeout=DEADLINE)
-    else:
-        shutil.copy2(source, target)
-
-
 def staging_failure(written: Release, staging: Path) -> str | None:
     """Stage the record's whole set in a folder, each asset copied and then the checksums file,
     and hold the staged set to the record: None, or what failed, in one line."""
@@ -389,7 +372,7 @@ def staging_failure(written: Release, staging: Path) -> str | None:
     }
     try:
         for staged, source in files.items():
-            copy(source, staging / staged)
+            delivery_folder.copy(source, staging / staged)
         staged = CHECKSUMS
         (staging / staged).write_text(reproduction.checksums(written))
     except (OSError, subprocess.SubprocessError) as error:

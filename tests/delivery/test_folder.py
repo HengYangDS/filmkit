@@ -368,8 +368,8 @@ def test_the_players_readback_lies_where_a_delivery_keeps_it_or_where_it_is_told
     plan = delivery_folder.plan(root)
     # A delivery's readback lies where it does today: the binding in the delivery's work folder,
     # the receipt and the screenshots beside it in the delivery's evidence.
-    receipt = root / delivery_folder.PLAYERS
-    assert delivery_folder.read_players(root, plan) == {
+    receipt, laid = root / delivery_folder.PLAYERS, root / delivery_folder.MEMBERS
+    assert delivery_folder.read_players(root, plan, laid) == {
         "receipt": str(delivery_folder.PLAYERS),
         "sha256": repository.sha(receipt),
     }
@@ -387,7 +387,7 @@ def test_the_players_readback_lies_where_a_delivery_keeps_it_or_where_it_is_told
     # receipt and the screenshots there and changes nothing of the delivery's.
     folder = root / "build/evidence/reviews/round-3"
     binding, receipt = folder / "player-check-artifacts.json", folder / "player-check.json"
-    bound = delivery_folder.bind_players(root, plan, binding)
+    bound = delivery_folder.bind_players(laid, plan, binding)
     assert delivery_folder.read_bound_players(root, bound, receipt) == {
         "receipt": "build/evidence/reviews/round-3/player-check.json",
         "sha256": repository.sha(receipt),

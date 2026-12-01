@@ -4,7 +4,8 @@
 declaration's other problems, before any work, each in one line that says what to write instead.
 The review prompt may cite no field the engine no longer fills, `{other}` or `{other_language}`,
 and may name no edition's files by their path or the declared codes grouped in braces, which
-`{editions}` and `{others}` state for every edition (`filmkit.review.prompts`). The entry page
+`{editions}` and `{others}` state for every edition, and no place below build/artifacts or
+build/evidence, which `{outputs}` and `{editions}` name (`filmkit.review.prompts`). The entry page
 must keep its rule (`filmkit.delivery.entry`). No place of the film may declare a key the engine
 has withdrawn (`filmkit.withdrawn`), read where the declaration names an edition's files
 and where their code derives them (`filmkit.places.places`); `filmkit edit --successors` writes,
@@ -28,7 +29,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 import filmkit.withdrawn as withdrawn
 from filmkit.places import IDENTITY, WRITTEN, Places, places
-from filmkit.repository import ARTIFACTS, DECLARATION, EVIDENCE, serialized
+from filmkit.repository import BUILT, DECLARATION, serialized
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Iterator
@@ -38,6 +39,16 @@ if TYPE_CHECKING:
 
 # The prompt's fields the engine fills no longer, and the field that replaces each.
 WITHDRAWN_FIELDS = {"other": "{others}", "other_language": "{others}"}
+# A place below build/artifacts or build/evidence however its separators and its letter case are
+# spelled: `//` and `/./` name the same path, and on a volume that folds case `BUILD/Evidence` the
+# same folder. A word that only ends in `build`, as `rebuild/evidence/`, names none.
+SEPARATOR = r"[/\\]+(?:\.[/\\]+)*"
+BELOW_BUILT = re.compile(
+    r"(?<![\w.-])(?:"
+    + "|".join(SEPARATOR.join(map(re.escape, folder.parts)) for folder in BUILT)
+    + rf"){SEPARATOR}",
+    re.IGNORECASE,
+)
 # The file names of an edition's sources that the engine writes whole in its form
 # (`filmkit.places.WRITTEN`), the only sources `successors` removes a removable key from.
 WHOLE = frozenset(PurePosixPath(getattr(places("<code>", "<slug>"), name)).name for name in WRITTEN)
@@ -54,7 +65,8 @@ def _fields(line: str) -> set[str]:
 
 def prompt_problems(root: Path, declared: dict) -> list[str]:
     """Each line of the review prompt that cites a withdrawn field, names an edition's files by
-    their path or groups the declared codes in braces, with its number and the field to use.
+    their path, names a place below build/artifacts or build/evidence or groups the declared codes
+    in braces, with its number and the field to use.
 
     It reads the declaration as declared, so that its other problems hide none of these; a prompt
     that is not named, cannot be read or is no text is the declaration's other problems' to name.
@@ -75,11 +87,6 @@ def prompt_problems(root: Path, declared: dict) -> list[str]:
     # Each edition's folders, and where its files stood: the folder the withdrawn `sources`
     # still names and the one above the editions' folders.
     named = [f"{folder}/" for folder in folders]
-    named += [
-        f"{root_folder.as_posix()}/{code}/"
-        for root_folder in (ARTIFACTS, EVIDENCE)
-        for code in editions
-    ]
     former = {table.get("sources") for table in editions.values() if isinstance(table, dict)}
     former |= {PurePosixPath(folder).parent.as_posix() for folder in folders}
     named += [
@@ -88,6 +95,7 @@ def prompt_problems(root: Path, declared: dict) -> list[str]:
         for name in (SCRIPT, CAST, NARRATION_COPY)
     ]
     grouped = re.compile(rf"\{{\{{?\s*(?:{codes})(?:\s*,\s*(?:{codes}))+\s*\}}\}}?")
+
     found = []
     for number, line in enumerate(text.splitlines(), 1):
         where = f"{prompt}:{number}"
@@ -108,6 +116,11 @@ def prompt_problems(root: Path, declared: dict) -> list[str]:
             found.append(
                 f"{where} names an edition's files by their path; name every edition's files by "
                 "{editions}"
+            )
+        if BELOW_BUILT.search(line):
+            found.append(
+                f"{where} names a place below {' or '.join(f.as_posix() for f in BUILT)}; name an "
+                "output by {outputs} and an edition's delivered files by {editions}"
             )
         if grouped.search(line):
             found.append(

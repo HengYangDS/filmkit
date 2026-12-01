@@ -1,9 +1,11 @@
 """Write each edition's independent reviewer prompt for one review round.
 
 The film declares the prompt as a `str.format` template (`review.prompt`), which each round fills
-for each edition with the exact packaged films and their SHA-256, the round's own inputs, the
-canonical source, the concept contract and the reading occurrence plans, the delivery format, the
-pause, level and clarity policies the film declares, and the previous round's review. A film that
+for each edition with the films laid out in the round's folder of films and their SHA-256
+(`{media}`), each edition's folder there as its delivered files (`{editions}`), the outputs the
+build's records state (`{outputs}`), the round's own inputs, the canonical source, the concept
+contract and the reading occurrence plans, the delivery format, the pause, level and clarity
+policies the film declares, and the previous round's review. A film that
 declares a concept contract gets prompts only when its template cites the contract and the
 reading occurrence plans and its dimensions score concept fidelity.
 
@@ -36,6 +38,12 @@ design that keeps it; or deferred, with its owner and reason (`DISPOSITIONS`). `
 states those of the edition's previous findings in these three groups, and a first round states
 none. A round after the first is refused without the file or with a template that does not cite
 the field.
+
+`{outputs}` names, by name and place, each file that the standing record of each of every
+edition's nodes states below build/evidence and each that its `assemble`'s states below
+build/artifacts, the prompt's own edition first. Beside the prompts the round keeps the list of
+the places it named with their SHA-256 (`OUTPUTS`), which a build's cleanup reads (design
+decisions 7 and 9 of key-outputs-by-their-inputs).
 """
 
 from __future__ import annotations
@@ -50,6 +58,7 @@ import filmkit.repository as repository
 import filmkit.sources as sources
 import filmkit.specification as specification
 from filmkit.film import FILM
+from filmkit.graph import chain, nodes, plan, records
 from filmkit.narration.readings import plan_path
 from filmkit.production import CODES, Edition
 from filmkit.review import RUNTIME_FIELD, ReviewError
@@ -58,6 +67,7 @@ from filmkit.review.files import (
     edition_review,
     present,
     review_files,
+    round_films,
     round_findings,
     round_number,
 )
@@ -74,6 +84,10 @@ ROUND_INPUTS = (LISTENING_PLAN, MEASUREMENTS, BINDING, REGISTER)
 # Each edition's files that the prompts write into the round's directory: its sentences, for a
 # film with levels, and its prompt.
 SENTENCES, PROMPT = "sentences-{code}.json", "prompt-{code}.md"
+# Beside the prompts, the list of the places `{outputs}` names with their SHA-256.
+OUTPUTS = "outputs.json"
+# The node whose outputs below build/artifacts `{outputs}` names: the assembly's documents.
+ASSEMBLE = "assemble"
 # The fields that each edition's films and its sentences file fill.
 EDITION_FIELDS = ("media", "sentences")
 # The reviewer prompt, filled per edition: the str.format template the film declares.
@@ -530,6 +544,7 @@ def read_round(
         still_scan.require_film_scan(Edition(code))
     stated = stated_dispositions(previous, dispositions)
     context = prompt_context(out_dir, previous, changes)
+    films = round_films(out_dir)
     fields = {}
     for code in CODES:
         fields[code] = {
@@ -541,7 +556,8 @@ def read_round(
             # Each edition's own runtime: the editions need not last alike.
             RUNTIME_FIELD: Edition(code).runtime,
             "others": others_text(code),
-            "editions": editions_text(code),
+            "editions": editions_text(code, films),
+            "outputs": outputs_text(code),
         }
     # A field is filled by its first name: `{root.name}` asks for `root`, and `{}` for none.
     filled = {*fields[CODES[0]], *EDITION_FIELDS}
@@ -565,16 +581,48 @@ def others_text(code: str) -> str:
     return f"the {listed} edition{'s' if len(named) > 1 else ''}"
 
 
-def editions_text(code: str) -> str:
-    """`{editions}`: every edition's script, timeline and folder of delivered files, the prompt's
-    own edition first and the others in the declared order."""
-    ordered = [code, *(other for other in CODES if other != code)]
+def ordered(code: str) -> list[str]:
+    """Every edition's code, the given edition's first and the others in the declared order."""
+    return [code, *(other for other in CODES if other != code)]
+
+
+def editions_text(code: str, films: Path) -> str:
+    """`{editions}`: every edition's script, timeline and folder of delivered files in the
+    round's folder of films, the prompt's own edition first and the others in the declared
+    order."""
     return "; ".join(
         f"{Edition(each).language} ({each}): script {cited(repository.ROOT / Edition(each).script)}"
-        f", timeline {cited(Edition(each).timeline)}, delivered files "
-        f"{cited(Edition(each).artifacts)}/"
-        for each in ordered
+        f", timeline {cited(Edition(each).timeline)}, delivered files {cited(films / each)}/"
+        for each in ordered(code)
     )
+
+
+def outputs(code: str) -> list[tuple[str, Path]]:
+    """What `{outputs}` names, by name and place, the prompt's own edition first and the others
+    in the declared order: each file that the standing record of each of an edition's nodes
+    states below build/evidence, and each that its `assemble`'s states below build/artifacts,
+    the timeline and the soundtrack among them (design decision 7 of key-outputs-by-their-inputs).
+    A record's folders are the narration's stores, which no prompt names; the films and the
+    pictures, which no `assemble` writes, the prompts name in the round's folder of films."""
+    table = chain.table()
+    artifacts, evidence = (f"{folder.as_posix()}/" for folder in repository.BUILT)
+    named = []
+    for each in ordered(code):
+        for key in table.order:
+            name, of = nodes.split(key)
+            record = plan.standing(table, key).whole if of == each else None
+            below = (evidence, artifacts) if name == ASSEMBLE else (evidence,)
+            named += [
+                (f"{key} {output}", records.at(state))
+                for output, state in (record.outputs.items() if record else ())
+                if isinstance(state, records.FileState) and state.path.startswith(below)
+            ]
+    return named
+
+
+def outputs_text(code: str) -> str:
+    """`{outputs}`: each output `outputs` names, a line each with its name and place, or none."""
+    return "\n".join(f"- {name}: {cited(path)}" for name, path in outputs(code)) or "none"
 
 
 def prompts(
@@ -585,23 +633,27 @@ def prompts(
 ) -> dict:
     """Write each edition's independent reviewer prompt for one round.
 
-    Each prompt names the exact packaged films with their SHA-256, the previous round's
-    review and its findings, or that the round is the first, the round's own inputs and the
-    policies the film declares. changes holds Markdown context bullets for this round, such
+    Each prompt names the films laid out in the round's folder of films with the SHA-256 of
+    their sources, whose bytes the folder holds, the previous round's review and its findings,
+    or that the round is the first, the round's own inputs and the policies the film declares.
+    changes holds Markdown context bullets for this round, such
     as the repairs since the previous review, and dispositions the disposition of each finding
     of the previous round (`stated_dispositions`). The previous review is context to verify,
     never a score to inherit. Nothing is written unless everything that only reads passes
     (`read_round`), the round's inputs exist and every edition's films are in place. For a film
     with levels, each edition's sentences are then written into the round's directory as
-    sentences-<code>.json, and the prompts after them.
+    sentences-<code>.json, then the list of the places `{outputs}` names with their SHA-256
+    (`OUTPUTS`), and the prompts after them.
     """
     fields, rows = read_round(previous, out_dir, changes, dispositions)
     present([out_dir / name for name in ROUND_INPUTS])
     listed = {code: out_dir / SENTENCES.format(code=code) for code in rows}
+    films = round_films(out_dir)
     texts = {}
     for code in CODES:
         media = "\n".join(
-            f"- {film} (SHA-256 {repository.sha(film)})" for film in present(Edition(code).films)
+            f"- {films / code / film.name} (SHA-256 {repository.sha(film)})"
+            for film in present(Edition(code).films)
         )
         texts[code] = TEMPLATE.format(
             **fields[code],
@@ -610,6 +662,9 @@ def prompts(
         )
     for code, path in listed.items():
         repository.write(path, {"edition": code, "sentences": rows[code]})
+    named = dict.fromkeys(path for code in CODES for _, path in outputs(code))
+    places = [{"path": repository.relative(p), "sha256": repository.sha(p)} for p in named]
+    repository.write(out_dir / OUTPUTS, {"outputs": places})
     written = []
     for code, text in texts.items():
         path = out_dir / PROMPT.format(code=code)

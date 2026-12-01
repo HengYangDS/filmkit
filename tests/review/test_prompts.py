@@ -97,8 +97,10 @@ def test_prompts_cite_the_exact_media_previous_findings_and_round_inputs(
     }
     zh, en = ((out / f"prompt-{code}.md").read_text() for code in CODES)
     uhd = Edition("zh").film("uhd")
+    # The films are named in the round's folder of films, with their sources' SHA-256.
+    laid = root / "build/artifacts/review/round-5/zh" / uhd.name
     for expected in (
-        f"- {uhd} (SHA-256 {repository.sha(uhd)})",
+        f"- {laid} (SHA-256 {repository.sha(uhd)})",
         "and the read-only source /source/guidelines. ",
         (
             "Canonical source: charter, decide, data, deliver, human-agent, communicate, "
@@ -519,7 +521,7 @@ def test_the_other_editions_and_every_editions_files_follow_the_declared_order(m
         monkeypatch.setattr(review_prompts, "CODES", codes)
         assert review_prompts.others_text("en") == "the Chinese (zh) and Xb (xb) editions"
         assert review_prompts.others_text("zh") == "the English (en) and Xb (xb) editions"
-        files = review_prompts.editions_text("xb")
+        files = review_prompts.editions_text("xb", repository.ROOT / "build/artifacts/review")
         assert [part.split(":")[0] for part in files.split("; ")] == [
             "Xb (xb)",
             "Chinese (zh)",
@@ -527,4 +529,5 @@ def test_the_other_editions_and_every_editions_files_follow_the_declared_order(m
         ]
     monkeypatch.setattr(review_prompts, "CODES", ("zh",))
     assert review_prompts.others_text("zh") == "no other edition"
-    assert review_prompts.editions_text("zh").startswith("Chinese (zh): script ")
+    films = repository.ROOT / "build/artifacts/review"
+    assert review_prompts.editions_text("zh", films).startswith("Chinese (zh): script ")

@@ -584,17 +584,32 @@ def test_an_unreadable_cast_is_named(declared):
     assert problem.startswith("content/en/voice-reference.json cannot be read: ")
 
 
-def test_a_prompt_line_that_names_a_place_below_build_is_refused_naming_outputs(declared):
-    # A prompt names an output by `{outputs}` (design decision 7 of key-outputs-by-their-inputs).
+@pytest.mark.parametrize(
+    ("named", "refused"),
+    [
+        ("ROOT/build/evidence/editions/{code}/audio-assembly.json", True),
+        ("ROOT/BUILD//Evidence/./editions/{code}/audio-assembly.json", True),
+        ("{root}\\build\\artifacts\\film\\{code}\\timeline.json", True),
+        ("ROOT/docs/rebuild/evidence/notes.md", False),
+    ],
+)
+def test_a_prompt_line_that_names_a_place_below_build_is_refused_naming_outputs(
+    declared, named, refused
+):
+    # A prompt names an output by `{outputs}` (design decision 7 of key-outputs-by-their-inputs),
+    # however the place's separators and letter case are spelled; a word that only ends in
+    # `build` names no such place.
     prompt = declared / film.FILM.review.prompt
     lines = prompt.read_text(encoding="utf-8").splitlines()
-    added = "Read ROOT/build/evidence/editions/{code}/audio-assembly.json for the assembly."
-    prompt.write_text("\n".join([*lines, added]) + "\n", encoding="utf-8")
+    prompt.write_text(
+        "\n".join([*lines, f"Read {named} for the assembly."]) + "\n", encoding="utf-8"
+    )
     name = film.FILM.review.prompt
-    assert film.problems(declared) == [
+    said = (
         f"{name}:{len(lines) + 1} names a place below build/artifacts or build/evidence; name an "
         "output by {outputs} and an edition's delivered files by {editions}"
-    ]
+    )
+    assert film.problems(declared) == ([said] if refused else [])
 
 
 def test_a_prompt_that_names_a_former_place_or_is_no_template_is_refused(declared):

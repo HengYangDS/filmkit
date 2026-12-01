@@ -6,12 +6,17 @@ one command, and records the finished reviews as the production reviews that
 `filmkit.delivery.verification` accepts.
 
 `prepare` writes what the round's reviewers read: the register check's report on the film's
-words (`filmkit.register`), the binding of the members a delivery would hold and the
-real-browser readback of their players (`filmkit.delivery.folder`), the listening plan
+words (`filmkit.register`), the members a delivery would hold laid out in the round's folder of
+films, build/artifacts/review/round-<n>/, with their binding and the real-browser readback of
+their players (`filmkit.delivery.folder`), the listening plan
 (`filmkit.review.listening_plan`), the measurements (`filmkit.review.measurement`), the changes
 note and the dispositions it was given, and each edition's sentences and reviewer prompt with
-the exact media hashes and the previous round's findings with the disposition of each, or the
-statement that the round is the first (`filmkit.review.prompts`). It checks what it reads
+the films in the round's folder of films and their SHA-256, the outputs the prompt names with
+the list of their places beside the prompts, and the previous round's findings with the
+disposition of each, or the statement that the round is the first (`filmkit.review.prompts`).
+The round's folder of films stands while the round is open; each preparation removes the
+folder of a round that holds each edition's review (design decision 6 of
+key-outputs-by-their-inputs). It checks what it reads
 before it derives anything, writes the note and the dispositions first and the prompts last,
 and prepares a round again only while the round holds nothing but a preparation.
 
@@ -63,7 +68,15 @@ from filmkit.picture.errors import PictureError
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 from filmkit.production import CODES, Edition, UnassembledError, review_report
 from filmkit.review import ReviewError
-from filmkit.review.files import edition_review, present, review_files, round_directory
+from filmkit.review.files import (
+    FILMS,
+    REVIEWS,
+    edition_review,
+    present,
+    review_files,
+    round_directory,
+    round_films,
+)
 from filmkit.review.record import DIMENSIONS, SCHEMA_VERSION, overall
 
 # The round's files that a preparation names besides those the prompts name and write
@@ -134,11 +147,27 @@ def prepared_names(round_dir: Path) -> list[str]:
     each = (round_prompts.SENTENCES, round_prompts.PROMPT)
     return [
         *round_prompts.ROUND_INPUTS,
+        round_prompts.OUTPUTS,
         READBACK,
         CHANGES,
         DISPOSITIONS,
         *(name.format(code=code) for code in CODES for name in each),
         *listed_screenshots(round_dir),
+    ]
+
+
+def reviewed_films() -> list[Path]:
+    """The folder of films of each round that holds each edition's review: no reviewer reads it
+    again, and each preparation removes it (design decision 6 of key-outputs-by-their-inputs)."""
+    folder = repository.ROOT / FILMS
+    held = sorted(folder.iterdir()) if folder.is_dir() else []
+    return [
+        films
+        for films in held
+        if all(
+            review_files(repository.ROOT / REVIEWS / films.name, code)[0].is_file()
+            for code in CODES
+        )
     ]
 
 
@@ -199,11 +228,14 @@ def prepare(
     Then the films and the other members a delivery would hold, and the round itself
     (`refuse_more_than_a_preparation`).
 
-    Every file of an earlier preparation is then removed (`prepared_names`), and the round is
+    Every file of an earlier preparation is then removed (`prepared_names`), and so is the folder
+    of films of each round that holds each edition's review (`reviewed_films`), and the round is
     written in this order: the copies of the note and the dispositions from what was read, the
-    register report as the check gave it, the binding of the delivery's members, the listening
-    plan, the measurements, the real-browser readback of the members' players with its
-    screenshots, and each edition's sentences and prompt. The copies come first: they may be
+    register report as the check gave it, the delivery's members laid out in the round's folder
+    of films (`delivery_folder.lay_out`) and their binding, the listening plan, the
+    measurements, the real-browser readback of the members' players with its screenshots, and
+    each edition's sentences, the list of the outputs the prompts name and the prompts. The
+    copies come first: they may be
     the only ones, so they are back before anything that can refuse. The measurements come
     before the browser starts, so what they refuse is known first. The prompts come last: a
     round without prompts binds no film and starts no reviewer, so a preparation that stops
@@ -222,14 +254,16 @@ def prepare(
     refuse_more_than_a_preparation(number, round_dir)
     for name in prepared_names(round_dir):
         (round_dir / name).unlink(missing_ok=True)
+    for films in reviewed_films():
+        shutil.rmtree(films)
     kept = {name: round_dir / name for name, body in copies.items() if body is not None}
     for name, copy in kept.items():
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_bytes(copies[name])
     repository.write(round_dir / round_prompts.REGISTER, words)
-    binding = delivery_folder.bind_players(
-        repository.ROOT, members, round_dir / round_prompts.BINDING
-    )
+    films = round_films(round_dir)
+    delivery_folder.lay_out(members, films)
+    binding = delivery_folder.bind_players(films, members, round_dir / round_prompts.BINDING)
     review_listening_plan.listening_plan(round_dir / round_prompts.LISTENING_PLAN)
     review_measurement.write(round_dir / round_prompts.MEASUREMENTS)
     delivery_folder.read_bound_players(repository.ROOT, binding, round_dir / READBACK, outcome="")
@@ -269,14 +303,16 @@ def review_records(round_dir: Path) -> list[ProductionReview]:
         edition = Edition(code)
         source, report = present(list(review_files(round_dir, code)))
         review, entry = edition_review(source, code)
-        current = {
-            repository.relative(film): repository.sha(film) for film in present(edition.films)
-        }
-        reviewed = {
-            repository.relative(repository.ROOT / item["path"]): item["sha256"]
-            for item in entry.get("media", [])
-        }
-        if reviewed != current:
+        films = present(edition.films)
+        current = {repository.relative(film): repository.sha(film) for film in films}
+        # The reviewers read the films laid out in the round's folder of films, so a review
+        # covers the current films by name and SHA-256 (design decision 6 of
+        # key-outputs-by-their-inputs).
+        named = sorted((film.name, sha) for film, sha in zip(films, current.values(), strict=True))
+        reviewed = sorted(
+            (Path(item["path"]).name, item["sha256"]) for item in entry.get("media", [])
+        )
+        if reviewed != named:
             msg = f"{code}: reviewed media differ from the current delivered films"
             raise ReviewError(msg)
         scores = reviewed_scores(code, entry)

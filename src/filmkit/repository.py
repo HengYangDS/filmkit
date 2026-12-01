@@ -29,6 +29,10 @@ RELEASE_RECORD = "content/release.json"
 # media server, needs no film whose declaration loads.
 ARTIFACTS = Path("build/artifacts/film")
 EVIDENCE = Path("build/evidence/editions")
+# The folders below the root that hold what the build writes: its artifacts and its evidence. A
+# review prompt names a place below either by a field alone (design decision 7 of
+# key-outputs-by-their-inputs).
+BUILT = (ARTIFACTS.parent, EVIDENCE.parent)
 # The variable that names the film's root, wherever the engine runs.
 ROOT_VARIABLE = "FILMKIT_ROOT"
 

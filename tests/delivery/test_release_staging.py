@@ -18,6 +18,7 @@ from release_build import (
 )
 
 import filmkit.child_processes as child_processes
+import filmkit.delivery.folder as delivery_folder
 import filmkit.delivery.release as release
 import filmkit.delivery.reproduction as reproduction
 import filmkit.repository as repository
@@ -341,22 +342,22 @@ def test_a_failure_while_staging_leaves_the_folder_and_the_manifest_as_they_were
 ):
     cli.main(["release"])
     built.editions["en"].review("# Review of en, recorded again\n")
-    copy = release.copy
+    copy = delivery_folder.copy
 
     def failing(source, target):
         if target.name == "sample-reel-en.srt":
-            command = [*release.SYSTEM_COPY, str(source), str(target)]
+            command = [*delivery_folder.SYSTEM_COPY, str(source), str(target)]
             raise subprocess.CalledProcessError(1, command, stderr=b"cp: No space left\n")
         copy(source, target)
 
-    monkeypatch.setattr(release, "copy", failing)
+    monkeypatch.setattr(delivery_folder, "copy", failing)
     before = built.tree()
     line = refused(["--replace"])
     assert "sample-reel-en.srt" in line
     assert "No space left" in line
     # The folder and the manifest hold the bytes they held, and no half-staged set is left.
     assert built.tree() == before
-    monkeypatch.setattr(release, "copy", copy)
+    monkeypatch.setattr(delivery_folder, "copy", copy)
     # A build file that moves while the set is staged is a failure too: the staged bytes are
     # held to the record before they take the folder's place.
     moved = Edition("zh").artifacts / "sample-reel-zh.vtt"
@@ -386,7 +387,7 @@ def test_on_macos_each_asset_is_copied_by_the_systems_own_cp_whatever_path_holds
         commands.append(command)
         shutil.copyfile(command[-2], command[-1])
 
-    monkeypatch.setattr(release, "sys", SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr(delivery_folder, "sys", SimpleNamespace(platform="darwin"))
     monkeypatch.setattr(repository, "run", copied)
     cli.main(["release"])
     files = {
@@ -406,7 +407,7 @@ def test_on_another_platform_each_asset_is_copied_without_the_systems_option(bui
     def asked(command, timeout=120):
         pytest.fail(f"-c is macOS's option, and no command is run elsewhere: {command}")
 
-    monkeypatch.setattr(release, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(delivery_folder, "sys", SimpleNamespace(platform="linux"))
     monkeypatch.setattr(repository, "run", asked)
     cli.main(["release"])
     assert sorted(reproduction.published(reproduction.load())) == built.staged()
