@@ -63,6 +63,9 @@ from filmkit.narration.readings import plan_path
 from filmkit.production import CODES, Edition
 from filmkit.review import RUNTIME_FIELD, ReviewError
 from filmkit.review.files import (
+    BINDING,
+    OUTPUTS,
+    PROMPT,
     cited,
     edition_review,
     present,
@@ -75,17 +78,15 @@ from filmkit.review.record import DIMENSIONS
 from filmkit.review.sentences import sentences
 
 # The round's own inputs that each reviewer prompt names: the listening plan, the measurements,
-# the binding of the delivery members whose players were read back and the register report.
+# the binding of the delivery members whose players were read back (`BINDING`) and the register
+# report.
 LISTENING_PLAN = "pronunciation-listening-plan.json"
 MEASUREMENTS = "measurements.json"
-BINDING = "player-check-artifacts.json"
 REGISTER = "register.json"
 ROUND_INPUTS = (LISTENING_PLAN, MEASUREMENTS, BINDING, REGISTER)
-# Each edition's files that the prompts write into the round's directory: its sentences, for a
-# film with levels, and its prompt.
-SENTENCES, PROMPT = "sentences-{code}.json", "prompt-{code}.md"
-# Beside the prompts, the list of the places `{outputs}` names with their SHA-256.
-OUTPUTS = "outputs.json"
+# Each edition's sentences, which the prompts write into the round's directory for a film with
+# levels, beside its prompt (`PROMPT`).
+SENTENCES = "sentences-{code}.json"
 # The node whose outputs below build/artifacts `{outputs}` names: the assembly's documents.
 ASSEMBLE = "assemble"
 # The fields that each edition's films and its sentences file fill.

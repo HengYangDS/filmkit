@@ -24,6 +24,13 @@ REVIEWS = Path("build/evidence/reviews")
 FILMS = Path("build/artifacts/review")
 # The name of a round's directory, which holds the round's number.
 ROUND_NAME = re.compile(r"round-(\d+)")
+# The files of a round's directory that its preparation writes and a build's cleanup reads (design
+# decision 9 of key-outputs-by-their-inputs): each edition's reviewer prompt, the binding of the
+# delivery members whose players the round read back, and the list of the places that `{outputs}`
+# named with their SHA-256 (`filmkit.review.prompts`).
+PROMPT = "prompt-{code}.md"
+BINDING = "player-check-artifacts.json"
+OUTPUTS = "outputs.json"
 
 
 def cited(path: Path) -> str:

@@ -50,22 +50,23 @@ def open_rounds() -> list[Path]:
 
 
 def named_by_rounds() -> set[Path]:
-    """Every file that an open round names."""
-    from filmkit.review import prompts
+    """Every file that an open round names, found by the names of a round's files
+    (`filmkit.review.files`)."""
+    from filmkit.review import files
 
     found: set[Path] = set()
     for round_dir in open_rounds():
-        listed = round_dir / prompts.OUTPUTS
+        listed = round_dir / files.OUTPUTS
         if listed.is_file():
             outputs = repository.read(listed)["outputs"]
             found |= {repository.ROOT / item["path"] for item in outputs}
             continue
-        binding = round_dir / prompts.BINDING
+        binding = round_dir / files.BINDING
         if binding.is_file():
             bound = repository.read(binding)
             found |= {Path(bound["destination"]) / m["path"] for m in bound.get("members", [])}
         for code in CODES:
-            prompt = round_dir / prompts.PROMPT.format(code=code)
+            prompt = round_dir / files.PROMPT.format(code=code)
             text = prompt.read_text(encoding="utf-8") if prompt.is_file() else ""
             for cited in CITED.findall(text):
                 for path in each_code(cited.rstrip(".,;:")):
