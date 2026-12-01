@@ -1,0 +1,70 @@
+## Context
+
+See [proposal.md](proposal.md). The engine at 0.41.0 (`792be194`) declares five gates in `system/gates.toml`, and both proof sets hold all five (`:10-12`); a full proof adds ETHOS's own gates, 13 in all. `native-behavior` (`:43-94`) runs the Python suite in two pytest workers on the two CPUs that its `cpu_reservation` holds, and declares no deadline. Both forges' jobs run the full proof under the CI declaration's one deadline of 45 minutes (`.config/ci/verification.toml:4`, projected to `.github/workflows/ci.yml:20` and `.gitlab-ci.yml:26`) and keep only ETHOS's bounded summary of it, `build/evidence/ci/verification.json` (`.github/workflows/ci.yml:48-54`, `.gitlab-ci.yml:34-40`). `one-proof-per-head` named this deadline as the one to set from hosted seconds once a hosted run neared 600 s (`openspec/changes/archive/2026-11-30-one-proof-per-head/design.md:497-499`).
+
+How ETHOS 0.2.0-beta.12 sets a gate's deadline, read in its installed package: `gate_timeout` returns the gate's own `timeout_seconds` with the source `gate`, else the paradigm's `timeout.gate_seconds` with the source `repository` or `default` (`ethos/adapters/gates/runner.py:511-515`). The default is 600 s and the bound 7200 s (`ethos/contracts/paradigm/paradigm.toml:130-140`); a repository's own value in `.ethos/rules.toml` covers every gate of the repository (`:105-110`); the gate contract refuses a gate's own value above the bound (`ethos/contracts/gates.py:164`, `:239-245`). One deadline covers a verified command and the provider's judgment of its reports (`runner.py:165`, `:300`). A proof names each gate's deadline and its source in the `gate_completed` event it writes to standard error; its payload names the gate's duration alone (`measures.md`, M1). ETHOS's maintainers, reading their development head `264cb6501` for this Change, report the same default, bound and refusal, the quality specification's requirement "Every gate runs under a recorded deadline", and no page of ETHOS's documentation for adopters that names a gate's deadline; they read it there and did not try it against filmkit. No page under the documentation that beta.12 ships names `timeout_seconds` either.
+
+The measures stand in `build/evidence/give-the-behaviour-gate-its-hosted-time/measures.md`: the maintainer's host's runs (M1), GitHub's (M2), GitLab's (M3), the suite's own durations (M4) and the budget's computation (M5). The decisions below cite them by item.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- `native-behavior` ends within its own deadline on every host that runs it, in a run as slow as the slowest measured and in one up to twice as slow.
+- The rule that derives the budget stands once, in this design's decisions 2 to 5; the specification holds what the repository's declarations and its test enforce.
+
+**Non-Goals:**
+
+- A faster suite. Its time is spread over many tests (M4), and the slow run was the runner's (M2).
+- A deadline for the other gates, none of which any record brings near half of the default (M1, M3).
+- ETHOS's default, and what its hosted record keeps, which are ETHOS's (decision 7).
+- Running a stopped gate again, which would hide the cause and double the wait.
+
+## Decisions
+
+The decisions are the engine's maintainer's, made on 1 December 2026 for this Change.
+
+1. **The gate's own deadline.**
+   - **Rests on:** ETHOS's two places for a deadline, the gate's own `timeout_seconds` and the repository's `timeout.gate_seconds`, which covers every gate.
+   - **Chosen:** the gate's own, on `native-behavior` alone.
+   - **Compared:** the repository's value, which would give the same longer deadline to the twelve other gates, eleven of which end within seconds on the maintainer's host (M1), so that a hang in any of them would hold the proof that long.
+   - **Applies to:** `system/gates.toml`.
+2. **The budget is twice the slowest run measured on any host that runs the gate, rounded up to a whole minute, and leaves the hosted job room for its other parts.**
+   - **Rests on:** the slowest run measured is one stopped run, estimated from its progress (M2), and the suite grows between derivations (M4). The factor two is a chosen margin: it keeps a worker as slow again as that run, or a suite of twice the time, inside the deadline. A run that its deadline stopped counts as its duration over the share of tests it finished; where a forge keeps no gate duration, the proof step that held the gate bounds it from above.
+   - **Chosen:** twice the upper end of M2's estimate, rounded up to a whole minute; M5 computes it and is the one place the number stands. It holds only if the budget plus twice the rest of the slowest job measured stays inside the job's 45 minutes, which M5 checks. Cost: a hang in the suite holds a host ticket and a hosted job for the whole budget, against 10 minutes now.
+   - **Compared:** the slowest run rounded up (720 s), which leaves no room for a slower worker or the suite's growth; twice the median of M2's four proof steps (944.6 s), which keeps the slowest run measured with 1.4 times its time; three times (2040 s), which holds a slower tail at 34 minutes per hang; a round figure with no measure behind it.
+   - **Reopened when:** decision 5's trigger fires, or a forge's record names the gate's own time in a passing hosted run (decision 7).
+3. **A gate declares a budget once a run of it takes more than half of ETHOS's default on a host that runs it.**
+   - **Rests on:** decision 2's margin: a gate at half the default ends past it on a runner twice as slow.
+   - **Chosen:** the rule names `native-behavior` today. `node-behavior` keeps ETHOS's default (M1, M3) and joins the rule when a run of it passes 300 s.
+   - **Compared:** a budget for every test gate now, each from no measure.
+4. **The measures come from ETHOS's records and the forges' job records, and stand once, in `measures.md`.**
+   - **Rests on:** ETHOS keeps each local gate's duration in its gate results, the suite's own reports in its retained artifacts and each gate's deadline in its proof's events; a GitHub job's record names each step's start and end (`gh run view --json jobs`); a GitLab guest keeps the proof's payload in its checkout (M3).
+   - **Chosen:** the Change reads them once (task 1.1) and keeps the reading in its evidence; the rule's next derivation reads the same records.
+   - **Compared:** a tracked file of durations in the repository, a second record of what ETHOS and the forges already keep.
+5. **The budget is derived again when a run is slower than the run it came from.**
+   - **Rests on:** decision 2, and the two kinds of record: a gate's own time where a record names it (M1, M3), and on GitHub only the proof step that holds the gate (M2).
+   - **Chosen:** at each release, the gate's own time is compared with the upper end of M2's estimate, and a hosted proof step with the step that a complete run on M2's slow worker would take (M5); a run past either has the budget derived again by decision 2 before the tag. The new budget rests on a gate's own time where a record names it; where only a step does, the step bounds the gate from above, which can lengthen the budget by at most twice the time of the proof's other gates.
+   - **Compared:** the stopped run's own step, which held a gate cut off before its end, so that a complete run as slow would pass it; half the budget against a whole proof step, which mixes the gate with the other gates and would fire on a run faster than the one the budget came from; deriving again only after a timeout, which stops a release first.
+6. **A test holds the gate to a deadline of its own, shorter than the hosted job's.**
+   - **Rests on:** a deadline at or past the job's own could never end the gate on a hosted run. The job's room for its other parts rests on measures that no repository file holds, and decision 2 checks it when the budget is derived.
+   - **Chosen:** `tests/test_gates_registry.py` reads `system/gates.toml` and `.config/ci/verification.toml`: `native-behavior` declares `timeout_seconds`, and every gate's own deadline is shorter than the job's.
+   - **Compared:** half the job's deadline (1350 s), which the rule's own budget (M5) passes; a margin written into the test, a second copy of a measure; a test that restates the budget, a second copy of M5's number.
+7. **ETHOS's part.**
+   - **Rests on:** two findings. The default of 600 s meets every repository ETHOS governs on a hosted runner, and no page for adopters names a gate's own deadline (the maintainers' reading above). The record that a hosted job keeps is ETHOS's bounded summary of the proof: it names a failing gate's duration and moves the passing gates' records into a payload that stays on the runner (`bound.moved`, `bound.detail.path` in the stopped run's `verification.json`), with no gate's native reports, so a governed repository measures a passing gate on GitHub only by its job step (M2).
+   - **Chosen:** the engine's maintainer sends both findings to ETHOS's maintainers with `measures.md` (task 3.1), as the owner's C-5 asks of a fault found in a source. This Change rests on beta.12 as it is.
+
+## Risks / Trade-offs
+
+- A hang in the Python suite holds a local host ticket and a hosted job for the whole budget (M5), against 10 minutes now. → No test of the suite took longer than 20 s at `792be194` on the maintainer's host (M4); the job's 45 minutes bound the hosted cost.
+- A hosted runner more than twice as slow as the slowest seen stops a release as on 1 December. → Decision 5 derives the budget again from that run.
+- The hosted measure rests on one stopped run, estimated from its progress. → Task 1.1 reads every run's job record at `792be194` and GitLab's own gate times; a slower complete run moves the budget.
+- The budget is one more number in the gate's declaration. → Decisions 2 to 5 derive it from named records, and a test holds it inside the job.
+
+## Migration Plan
+
+The Change lands in the 0.42.0 lane and ships with 0.42.0. The release's one proof names the gate's deadline and its source `gate` in its `gate_completed` event, which the release keeps beside the proof's JSON (M1); the release then compares each run with decision 5's trigger before its tag. To roll back, remove the line; ETHOS's default applies again. No film is touched.
+
+## Open Questions
+
+None.
