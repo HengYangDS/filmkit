@@ -3,6 +3,7 @@
 import dataclasses
 import json
 import wave
+from types import SimpleNamespace
 
 import numpy as np
 import pronounced
@@ -13,6 +14,7 @@ import filmkit.narration.group_generation as narration_group_generation
 import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
 import filmkit.narration.readings as narration_readings
+import filmkit.narration.take_edges as narration_take_edges
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
 import filmkit.soundtrack.assembly as soundtrack_assembly
@@ -76,6 +78,7 @@ def measured(
         "differing_units": units[0],
         "differing_units_by_reading": units[1],
         "short": short,
+        "sound_after_last_word": None,
     }
 
 
@@ -99,6 +102,24 @@ def test_every_failing_line_of_a_take_is_named_at_once():
     # A run-on take that found no quiet to be cut in holds the next words: no release keeps it.
     uncut = {**measured(natural=False), "run_on": None}
     assert narration_judgment.judge(uncut, "26", 2, held)["failed"] == ["ending"]
+
+
+BREATH = {"after_word_seconds": 0.73, "heard_seconds": 0.58, "loudest_dbfs": -50.4}
+
+
+def test_a_take_that_holds_a_sound_after_its_last_word_is_refused():
+    held = narration_judgment.Held({})
+    take = {**measured(), "sound_after_last_word": BREATH}
+    breath = narration_judgment.judge(take, "26", 2, held)
+    assert (breath["failed"], breath["lines"]["tail"]) == (["tail"], {"passes": False})
+    assert narration_judgment.refusal([{"thought": "26.2", **breath}]) == [
+        "  26.2: tail: it holds a sound after its last word"
+    ]
+    assert narration_judgment.judge(measured(), "26", 2, held)["lines"]["tail"] == {"passes": True}
+    # A take with no aligned item has no last word to read after: the line is not judged.
+    unaligned = {key: value for key, value in take.items() if key != "sound_after_last_word"}
+    line = narration_judgment.judge(unaligned, "26", 2, held)["lines"]["tail"]
+    assert line == {"passes": None, "why": narration_judgment.NO_LAST_WORD}
 
 
 def test_a_take_is_held_to_its_words_by_reading_and_not_to_the_recognizers_spelling():
@@ -130,6 +151,30 @@ def test_a_take_of_one_second_or_less_is_refused_as_the_engine_refuses_such_a_re
         assert take_row["short"] is short
         assert ("length" in narration_judgment.judge(take_row, "26", 2, held)["failed"]) is short
         assert narration_group_generation.too_short(len(pcm), 24000) is short
+
+
+def test_a_take_records_the_sound_it_holds_after_its_last_word(narrated, voiced, monkeypatch):
+    narrated([voiced(), voiced()])
+    record = repository.read(Edition("en").ear_first / "narration-receipt.json")["records"][0]
+    bench, held = narration_judgment.studio("en", [record])
+    path = repository.ROOT / "02-take.wav"
+    # A breath that rises and dies away 0.6 s after the voice has decayed, by 1.0 s; the
+    # stand-in aligner ends the last word at 0.95 s.
+    window = np.sin(np.pi * (np.arange(12000) + 0.5) / 12000)
+    breath = np.random.default_rng(5).normal(0, 10 ** (-47 / 20) * 32767, 12000) * window
+    for sound, failed in ((breath.astype("<i2"), ["tail"]), (np.zeros(0, "<i2"), [])):
+        pcm = np.concatenate([voiced(seconds=0.9), np.zeros(14400, "<i2"), sound])
+        with wave.open(str(path), "wb") as take_file:
+            take_file.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+            take_file.writeframes(pcm.tobytes())
+        take = narration_judgment.measured(path, "26.2", " Second thought.", bench)
+        assert take["sound_after_last_word"] == narration_take_edges.sound_after(pcm, 24000, 0.95)
+        assert narration_judgment.judge(take, "26", 2, held)["failed"] == failed
+    # A take with no aligned item has no last word: its record holds no such key.
+    monkeypatch.setattr(narrated.aligner, "generate", lambda *_, **__: SimpleNamespace(items=[]))
+    take = narration_judgment.measured(path, "26.2", " Second thought.", bench)
+    assert "sound_after_last_word" not in take
+    assert narration_judgment.judge(take, "26", 2, held)["lines"]["tail"]["passes"] is None
 
 
 def test_clarity_is_judged_only_where_the_film_declares_a_line_for_a_single_thought(

@@ -1,6 +1,7 @@
 """How a take begins and ends: heard quiet at its start, and a natural, decaying end."""
 
 import numpy as np
+import pytest
 
 import filmkit.narration.take_edges as narration_take_edges
 
@@ -251,3 +252,36 @@ def test_opening_accepts_the_takes_whose_clip_the_assembly_begins_in_quiet():
         longer = narration_take_edges.opening(take, RATE, 0.2 + lead)
         assert not longer["onset_releasable"]
         assert longer["clip_opens_quiet"] is opens
+
+
+def after_word(*parts: np.ndarray) -> tuple[np.ndarray, float]:
+    """A take of a loud word, `parts` and 0.5 s of quiet, and the end of the word in seconds."""
+    word = np.concatenate([np.zeros(240), voiced(0.5)])
+    return pcm(np.concatenate([word, *parts, hiss(0.5, -80, 2)])), len(word) / RATE
+
+
+def test_a_sound_heard_after_the_last_word_has_decayed_is_found():
+    # A breath 0.7 s after the last word, heard for 0.6 s at -50 dBFS.
+    breath, end = after_word(hiss(0.7, -80, 3), hiss(0.6, -50, 6))
+    found = narration_take_edges.sound_after(breath, RATE, end)
+    assert (found["after_word_seconds"], found["heard_seconds"]) == (0.7, 0.6)
+    assert found["loudest_dbfs"] == pytest.approx(-50, abs=1)
+    # A click of 5 ms is found as a breath is; a breath under the heard line is quiet.
+    click, end = after_word(hiss(0.4, -80, 3), hiss(0.005, -40, 7))
+    found = narration_take_edges.sound_after(click, RATE, end)
+    assert (found["after_word_seconds"], found["heard_seconds"]) == (0.4, 0.01)
+    hushed, end = after_word(hiss(0.7, -80, 3), hiss(0.6, -62, 6))
+    assert narration_take_edges.sound_after(hushed, RATE, end) is None
+
+
+def test_what_ends_the_last_word_is_no_sound_after_it():
+    # A stop's release after a closure of 0.12 s, which is less than DECAYED_SECONDS.
+    burst = hiss(0.04, -40, 8) * np.exp(-np.arange(round(0.04 * RATE)) / (0.01 * RATE))
+    late, end = after_word(hiss(0.12, -80, 3), burst)
+    assert narration_take_edges.sound_after(late, RATE, end) is None
+    # A soft last syllable at -45 dBFS whose aligned end comes 0.2 s before the syllable ends.
+    soft, end = after_word(voiced(0.3) * 10 ** (-45 / 20) / np.sqrt(0.05))
+    assert narration_take_edges.sound_after(soft, RATE, end + 0.1) is None
+    # A voice that only decays.
+    fading, end = after_word(voiced(0.25) * np.exp(-np.arange(round(0.25 * RATE)) / 480))
+    assert narration_take_edges.sound_after(fading, RATE, end) is None
