@@ -9,6 +9,7 @@ import pytest
 import filmkit.narration.script_edits as narration_script_edits
 import filmkit.repository as repository
 from filmkit.graph import cli
+from filmkit.narration.retakes import retake_entry
 from filmkit.production import Edition
 
 OPEN_SPEC = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "name"}
@@ -281,6 +282,36 @@ def test_a_dry_run_reports_the_release_of_a_run_on_into_a_neighbour_and_writes_n
     cli.main(["edit", "--edits", "edits.json"])
     assert json.loads(capsys.readouterr().out)["editions"] == planned["editions"]
     assert repository.read(paths["cast"])["retakes"] == {"03": {"groups": {}}}
+
+
+# English segments whose 02.3 and 04.3 say "rebuild", which a rule the pronunciation gains respells;
+# the script still stores the spoken text each segment had before the rule.
+REBUILT = {
+    "01": ["We read the film.", " Then we judge it."],
+    "02": ["We find a fault.", " We fix it.", " We rebuild the film."],
+    "04": ["We check it.", " We hear it.", " We rebuild the take."],
+}
+REBUILD = {"display": "rebuild", "spoken": "re-build", "kind": "name"}
+
+
+def test_a_pronunciation_that_respelled_a_retaken_thought_releases_its_retake(
+    tmp_path, write_edition, capsys
+):
+    # 02.3's retake records the spoken text 02.3 had before the rule; 04.3's records none.
+    spoken = retake_entry(9, REBUILT["02"][2], spoken_text=REBUILT["02"][2])
+    plain = retake(5, REBUILT["04"][2])
+    retakes = {"02": {"groups": {"3": spoken}}, "04": {"groups": {"3": plain}}}
+    paths = write_edition("en", REBUILT, retakes, normalization=[REBUILD])
+    write_edits(tmp_path, {"replace": {"en": [["01.1", "read", "watch"]]}})
+    before = {name: path.read_bytes() for name, path in paths.items()}
+    cli.main(["edit", "--edits", "edits.json", "--dry-run"])
+    planned = json.loads(capsys.readouterr().out)
+    assert {name: path.read_bytes() for name, path in paths.items()} == before
+    assert planned["editions"] == {"en": [entry("01", 2, [], [1]), entry("02", 3, ["3"])]}
+    cli.main(["edit", "--edits", "edits.json"])
+    assert json.loads(capsys.readouterr().out)["editions"] == planned["editions"]
+    kept = {"02": {"groups": {}}, "04": {"groups": {"3": plain}}}
+    assert repository.read(paths["cast"])["retakes"] == kept
 
 
 def test_a_released_retake_that_had_moved_is_named_by_its_index_before_the_edit(

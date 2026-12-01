@@ -59,6 +59,17 @@ def test_a_run_that_repeats_nothing_after_a_release_names_none_and_keeps_the_res
     assert unmeasured(record_of()) == unmeasured(first) | {narration_converge.RELEASED: []}
 
 
+def test_a_thought_the_pronunciation_alone_respelled_is_released_first(studio, voiced, monkeypatch):
+    # 26.1's retake records the spoken text a former pronunciation gave it, "1st" for "First"; the
+    # pronunciation now speaks it as written, and no thought's text changed.
+    taken = retake_entry(seed_of(13), THOUGHTS[0], spoken_text="1st thought.")
+    narrated = converged_once(studio, voiced, monkeypatch, {"26": {"groups": {"1": taken}}})
+    # Released before the narration, which narrates 26.1 at its segment's seed.
+    assert [cast["retakes"] for cast in narrated] == [{"26": {"groups": {}}}]
+    assert repository.read(Edition("en").cast)["retakes"] == {"26": {"groups": {}}}
+    assert record_of()[narration_converge.RELEASED] == ["26.1"]
+
+
 @pytest.mark.parametrize(
     ("retakes", "released"),
     [(read_on(THOUGHTS[1], cut=0), ["26.1"]), ({"27": read_on(THOUGHTS[1])["26"]}, [])],

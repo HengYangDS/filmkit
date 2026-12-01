@@ -348,6 +348,51 @@ def test_a_run_on_retake_that_no_longer_reads_into_what_follows_is_stale():
     assert narration_retakes.stale_retakes(cast, THOUGHTS) == stale
 
 
+# English thoughts after a rule of the pronunciation respelled "rebuild" as "re-build", which 02.3
+# and 04.3 say; segment 02 has three thoughts.
+RESPELLED = [
+    ("02", 1, "We find a fault."),
+    ("02", 2, " We fix it."),
+    ("02", 3, " We re-build the film."),
+    ("04", 1, "We check it."),
+    ("04", 2, " We hear it."),
+    ("04", 3, " We re-build the take."),
+]
+
+
+def said(text: str, spoken: str | None = None, words: str | None = None) -> dict:
+    """A thought's retake bound to its text and, where given, the spoken text it was auditioned
+    on, reading on into `words`."""
+    take = {**run_on_take(words), "text_sha256": sha256(text)}
+    return take if spoken is None else {**take, "spoken_sha256": sha256(spoken)}
+
+
+@pytest.mark.parametrize(
+    ("sid", "key", "take"),
+    [
+        ("02", "3", said(" We rebuild the film.", " We rebuild the film.")),
+        ("02", "4", said(" We test it.")),
+    ],
+    ids=["own-speech-respelled", "plain-keyed-to-no-thought"],
+)
+def test_a_retake_that_no_longer_binds_its_thought_s_speech_is_stale(sid, key, take):
+    cast = {"retakes": {sid: {"groups": {key: take}}}}
+    assert narration_retakes.stale_retakes(cast, RESPELLED) == [(sid, key)]
+
+
+@pytest.mark.parametrize(
+    ("sid", "key", "take"),
+    [
+        ("04", "3", said(" We rebuild the take.")),
+        ("02", "2", said(" We fix it.", " We fix it.", " We re-build the film.")),
+    ],
+    ids=["no-spoken-text", "still-binds"],
+)
+def test_a_retake_that_still_binds_its_thought_s_speech_is_not_stale(sid, key, take):
+    cast = {"retakes": {sid: {"groups": {key: take}}}}
+    assert narration_retakes.stale_retakes(cast, RESPELLED) == []
+
+
 def test_a_bound_retake_follows_its_exact_text_or_is_released():
     bound = {
         "1": {"seed": 7, "text_sha256": sha256("甲。")},
