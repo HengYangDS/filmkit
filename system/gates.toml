@@ -90,6 +90,9 @@ trust_bearing = true
 tool_adapter = "ethos"
 writes_files = true
 cpu_reservation = 2
+# The suite's own deadline, which the design of give-the-behaviour-gate-its-hosted-time derives
+# from the measured runs and the registry's test holds inside the hosted job's.
+timeout_seconds = 1380
 network_policy = "offline"
 version_source = "locked-toolchain"
 
