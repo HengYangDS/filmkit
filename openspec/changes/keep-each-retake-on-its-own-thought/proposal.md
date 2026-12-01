@@ -27,7 +27,7 @@ None.
 - **Tests:** `tests/narration/test_script_edits.py`, one test of five cases: the reproduction's two, an edit of a third thought, and two of retakes alike in every field; `tests/narration/test_retakes.py`, the rule's cases beside its existing test, which takes the thoughts before the edit and holds a rewrite that swaps two thoughts.
 - **Documentation:** `docs/verbs.md` (the paragraph on the edit's report); `CHANGELOG.md` under `Unreleased`, `Fixed`.
 - **Films** (design decision 5): no output byte, record or verdict of any film changes on adoption, and no segment of any film read says one text in two of its thoughts or holds two retakes of one text [S5]. A film's next edit of a segment can give a retake another outcome than today's: a retake whose text the edit makes said twice stays on its own thought where today's rule releases it; and a rewrite that removes, adds or swaps thoughts can leave a retake on a thought that says its text but is not its own, a residual the probe measured at 45 and 40 retakes over its segments that said every text once before the edit (design decision 5, Risks).
-- **Release:** 0.42.0, built on `10d962f1`, where `derive-each-segments-spoken-text` (row 6v) has landed, carrying its lines (design decision 6); not breaking.
+- **Release:** 0.42.0, built on a later head than `10d962f1` (decision 6), on which `derive-each-segments-spoken-text` (row 6v) has landed, carrying its lines; not breaking.
 
 Owner: the engine's maintainer.
 
