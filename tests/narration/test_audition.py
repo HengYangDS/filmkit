@@ -201,11 +201,12 @@ def test_apply_names_the_hearings_its_binding_makes_stale(
 
 
 @pytest.fixture
-def auditioned(retained_group_record, declared, monkeypatch):
+def auditioned(retained_group_record, declared, decodes, monkeypatch):
     """An English edition whose declared receipt holds one grouped, bound recording.
 
-    The film declares no clarity floor, so no take is decoded for its clarity, and the fixture
-    lines of CMUdict stand in for the supplied dictionary (`pronounced`).
+    The film declares no clarity floor, so no take is decoded for its clarity; each take's decode
+    for its phrase ends is stood in for (`decodes`), and the fixture lines of CMUdict stand in for
+    the supplied dictionary (`pronounced`).
     """
     root, record, plans, settings = retained_group_record
     monkeypatch.setattr(repository, "ROOT", root)

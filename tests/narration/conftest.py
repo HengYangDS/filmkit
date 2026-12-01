@@ -17,6 +17,7 @@ import pronounced
 import pytest
 
 import filmkit.film as film
+import filmkit.media as media
 import filmkit.narration.anchors as anchors
 import filmkit.repository as repository
 from filmkit.production import Edition
@@ -138,9 +139,31 @@ def declared(monkeypatch):
     return declare
 
 
+def decoded(path, _work) -> np.ndarray:
+    """A take as FFmpeg decodes it for the assembly, 16-bit stereo at the film's rate: each of its
+    24 kHz samples twice, in both channels."""
+    with wave.open(str(path)) as source:
+        pcm = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
+    return np.repeat(np.repeat(pcm, 2)[:, None], 2, axis=1)
+
+
 @pytest.fixture
-def stand_ins(monkeypatch):
-    """The recognizer and the aligner every judgment of a test loads: `.recognizer`, `.aligner`."""
+def decodes(monkeypatch) -> list[Path]:
+    """The decode of a recording, as `decoded` stands in for it, and each file it decodes."""
+    found = []
+
+    def decode(path, work) -> np.ndarray:
+        found.append(Path(path))
+        return decoded(path, work)
+
+    monkeypatch.setattr(media, "decoded_recording", decode)
+    return found
+
+
+@pytest.fixture
+def stand_ins(monkeypatch, decodes):
+    """The recognizer and the aligner every judgment of a test loads, `.recognizer` and
+    `.aligner`; a judgment decodes each take it measures, and `decodes` stands in for that too."""
     import filmkit.narration.judgment as narration_judgment
 
     models = SimpleNamespace(recognizer=Recognizer(), aligner=Aligner())

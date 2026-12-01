@@ -6,12 +6,10 @@ import dataclasses
 import tomllib
 import wave
 
-import numpy as np
 import pytest
 from converging import record_of, seed_of
 from sourced import SAMPLE
 
-import filmkit.media as media
 import filmkit.narration.converge as narration_converge
 import filmkit.repository as repository
 from filmkit.graph import cli
@@ -39,13 +37,6 @@ def placing(path, *, text, language):
     return type("Found", (), {"items": items})
 
 
-def decoded(path, _work) -> np.ndarray:
-    """A take as FFmpeg decodes it for the assembly: its 24 kHz samples twice, in two channels."""
-    with wave.open(str(path)) as source:
-        pcm = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
-    return np.repeat(np.repeat(pcm, 2)[:, None], 2, axis=1)
-
-
 @pytest.fixture
 def timed(bench, studio, monkeypatch):
     """The bench's edition, whose script declares its caption timing, chapter and pause contract
@@ -65,7 +56,6 @@ def timed(bench, studio, monkeypatch):
         declare()
 
     monkeypatch.setattr(narration_converge, "narrate", narrating)
-    monkeypatch.setattr(media, "decoded_recording", decoded)
     monkeypatch.setattr(studio.aligner, "generate", placing)
 
     def begin(first: list) -> None:

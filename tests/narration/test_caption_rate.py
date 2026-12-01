@@ -11,7 +11,6 @@ import pytest
 from fit_bench import PERFORMANCE
 
 import filmkit.film as film
-import filmkit.media as media
 import filmkit.narration.caption_rate as caption_rate
 import filmkit.narration.judgment as narration_judgment
 import filmkit.repository as repository
@@ -35,14 +34,6 @@ def placed(where: float, said: str = "it", line: str = FAST) -> list[tuple[str, 
     first = [(word, *time) for word, time in zip(line.split(), times, strict=True)]
     rest = ["where", said, "begins", "and", "where", "every", "value", "is", "checked"]
     return first + [(word, where + 0.2 * n, where + 0.2 * n + 0.18) for n, word in enumerate(rest)]
-
-
-def decoded(path, _work) -> np.ndarray:
-    """A take decoded as FFmpeg decodes it for the assembly, 16-bit stereo at 48 kHz: each of its
-    24 kHz samples twice, in both channels."""
-    with wave.open(str(path)) as source:
-        pcm = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
-    return np.repeat(np.repeat(pcm, 2)[:, None], 2, axis=1)
 
 
 def write(path, pcm: np.ndarray) -> None:
@@ -75,10 +66,9 @@ def judged(tmp_path, monkeypatch, stand_ins, declared, voiced):
     `judged(words, ...)` writes the take `name` of `pcm`, a natural voice by default, that says
     `spoken`; the aligner places each text's words as `words` gives them, by text, and the
     recognizer hears `heard_as`, the spoken text by default. A hearing of the take settles the
-    lines `heard`. A take is decoded for its cues by `decoded`, which stands in for FFmpeg.
+    lines `heard`. A take is decoded as `stand_ins` decodes it, in place of FFmpeg.
     """
     monkeypatch.setattr(repository, "ROOT", tmp_path)
-    monkeypatch.setattr(media, "decoded_recording", decoded)
     pronounced.supplied(monkeypatch)
     declared(clarity_minimum_db=None)
     repository.write(Edition("en").places.pronunciation, {"normalization": []})
