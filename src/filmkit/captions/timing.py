@@ -194,14 +194,14 @@ def _timed_lines(
     close: float,
     timing: CaptionTiming,
     code: str,
-) -> list[str]:
-    """The lines of thought `index` (from 0) of a segment, whose units `times` holds, as the
-    phrasing chooses them from the segment's whole typeset copy, so that its caption sentences are
-    the segment's, each line of the thought weighed by its reading time: a line shown (`_shown`)
-    from its first word, never before `floor`, to the next line's first word, or the thought's
-    last line to `close`, for less than its reading time at the language's rate, a second at
-    least (`reading_time`), reads too fast. A line belongs to the thought its units begin in. A
-    line wholly outside the thought is another thought's to weigh, and a line across the
+) -> tuple[int, list[str]]:
+    """The lines of thought `index` (from 0) of a segment, whose units `times` holds, with where the
+    first begins, as the phrasing chooses them from the segment's whole typeset copy, so that its
+    caption sentences are the segment's, each line of the thought weighed by its reading time: a
+    line shown (`_shown`) from its first word, never before `floor`, to the next line's first word,
+    or the thought's last line to `close`, for less than its reading time at the language's rate, a
+    second at least (`reading_time`), reads too fast. A line belongs to the thought its units begin
+    in. A line wholly outside the thought is another thought's to weigh, and a line across the
     thought's edge is never taken, since no cue crosses a thought; where the phrasing's own line
     crosses it, its sentence keeps that line and the segment is refused (`_across`)."""
     display, rate = typeset(segment["text"], code), reading_rate(code)
@@ -224,20 +224,12 @@ def _timed_lines(
         return until - begin < reading_time(cue, BRIEF_CUE_SECONDS, rate) - 1e-9
 
     lines = segment_caption_phrases({"text": display}, code, too_fast)
-    edges = [spoken[at] for at in accumulate(map(len, lines), initial=0)]
+    offsets = list(accumulate(map(len, lines), initial=0))
+    edges = [spoken[at] for at in offsets]
     if any(at < edge < after for at, after in pairwise(edges) for edge in (0, count)):
         raise _across(segment)
-    return [line for line, at in zip(lines, edges[:-1], strict=True) if 0 <= at < count]
-
-
-def _thought_edges(groups: list[str]) -> list[int]:
-    """Where each thought's part of a segment's text begins, at its first character that is not
-    white space, and where the last ends: a line belongs to the thought whose part holds it."""
-    offsets = accumulate(map(len, groups[:-1]), initial=0)
-    starts = [
-        at + len(group) - len(group.lstrip()) for at, group in zip(offsets, groups, strict=True)
-    ]
-    return [*starts, len("".join(groups))]
+    own = [number for number, unit in enumerate(edges[:-1]) if 0 <= unit < count]
+    return offsets[own[0]], [lines[number] for number in own]
 
 
 def _across(segment: dict) -> CaptionError:
@@ -272,22 +264,20 @@ def _thoughts(
     a line across a thought's edge refuses the segment (`_across`), so every thought has its own.
     """
     groups, display = segment["utterance_groups"], typeset(segment["text"], code)
-    ends, edges = thought_ends(segment["text"], groups), _thought_edges(groups)
-    given = None
-    if _given(segment, code):
-        given = [lines for _, lines in _thought_lines(segment, code)]
+    ends, start = thought_ends(segment["text"], groups), 0
+    given = _thought_lines(segment, code) if _given(segment, code) else None
     found: list[tuple[list[str], float | None]] = []
     for index in range(len(groups) - 1, -1, -1):
         last, hold = times[ends[index] - 1][1], None
         if quiet and found:
-            shown = display[edges[index + 1] : edges[index + 1] + len(found[0][0][0])]
+            shown = display[start : start + len(found[0][0][0])]
             lead = timing.lead if _ends_a_line({"text": shown}) else 0.0
             hold = least_quiet_after(quiet[0], groups[index], None, lead=lead)
         elif quiet:
             left = segment["voice_end"] - last
             hold = least_quiet_after(quiet[0], groups[index], quiet[1], left=left)
         if given is not None:
-            lines = given[index]
+            start, lines = given[index]
         else:
             if hold is not None:
                 close = last + hold
@@ -295,7 +285,9 @@ def _thoughts(
                 after = times[ends[index]][0] if ends[index] < len(times) else segment["end"]
                 close = min(after, segment["end"])
             own = times[ends[index - 1] if index else 0 : ends[index]]
-            lines = _timed_lines(segment, index, own, segment["voice_start"], close, timing, code)
+            start, lines = _timed_lines(
+                segment, index, own, segment["voice_start"], close, timing, code
+            )
         found.insert(0, (lines, hold))
     return found
 
@@ -513,18 +505,18 @@ def thought_cues(
     timeline of that thought alone: its caption lines, its aligned `words` with their times, the
     declared caption `timing`, and an end `hold` seconds past its last word.
 
-    The thought is timed on its part of the segment's typeset copy, so that each cue shows what
-    the edition's cue of the same text shows and each quote mark keeps the role that the whole
-    segment gives it (`filmkit.languages.quotation`); no quote mark is a spoken unit, so its words
-    align with that copy as with the script. Its lines are the segment's where they stand before
-    timing (`_given`), as the edition's timing takes them; otherwise the timing chooses them from
-    the segment's caption sentences and the thought's own words, its last line shown to that
+    The thought is timed on the part of the segment's typeset copy that its lines span, so that each
+    cue shows what the edition's cue of the same text shows and each quote mark keeps the role that
+    the whole segment gives it (`filmkit.languages.quotation`); no quote mark is a spoken unit, so
+    its words align with that copy as with the script. Its lines are the segment's where they stand
+    before timing (`_given`), as the edition's timing takes them; otherwise the timing chooses them
+    from the segment's caption sentences and the thought's own words, its last line shown to that
     bound, as the edition's timing chooses them by the same bound (`thought_holds`). Its last cue,
-    which ends at that bound, may be brief there where it is not in the edition and start early:
-    it is counted instead from its first word, found by the cue's own place in the thought, and
-    the cue before it keeps the end that the early start gave it. Raises `CaptionError` where a
-    line crosses a thought's edge (`_across`) or the timing cannot place the words, or
-    `AlignmentError` for words that are not the thought's.
+    which ends at that bound, may be brief there where it is not in the edition and start early: it
+    is counted instead from its first word, found by the cue's own place in the thought, and the cue
+    before it keeps the end that the early start gave it. Raises `CaptionError` where a line crosses
+    a thought's edge (`_across`) or the timing cannot place the words, or `AlignmentError` for words
+    that are not the thought's.
 
     The lines are the segment's, which its phrasing holds to the segment's caption sentences, and
     are not held to the thought's own: on the thought alone a quotation that an earlier thought
@@ -536,17 +528,14 @@ def thought_cues(
         words[0]["start"],
         words[-1]["end"] + hold,
     )
+    _, times = aligned_lookup(segment["utterance_groups"][index - 1], _items(words))
     if _given(segment, code):
         start, lines = _thought_lines(segment, code)[index - 1]
-        edges = list(accumulate(map(len, lines), initial=start))
-        phrases, end = [display[at:until] for at, until in pairwise(edges)], edges[-1]
-        _, times = aligned_lookup(display[start:end], _items(words))
     else:
-        start, end = _thought_edges(segment["utterance_groups"])[index - 1 : index + 1]
-        _, times = aligned_lookup(display[start:end], _items(words))
         timed = _caption_timing({"caption_timing": timing}, code)
-        phrases = _timed_lines(segment, index - 1, times, floor, close, timed, code)
-    text = display[start:end]
+        start, lines = _timed_lines(segment, index - 1, times, floor, close, timed, code)
+    edges = list(accumulate(map(len, lines), initial=start))
+    phrases, text = [display[at:until] for at, until in pairwise(edges)], display[start : edges[-1]]
     alone = {
         "id": segment["id"],
         "text": text,
