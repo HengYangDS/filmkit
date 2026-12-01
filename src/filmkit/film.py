@@ -33,6 +33,7 @@ import filmkit.repository as repository
 from filmkit.declared import Declared, ThoughtName
 from filmkit.declared_sources import copied_players, named_files
 from filmkit.film_picture import Picture
+from filmkit.narration.pronunciation import pronunciation, pronunciation_text
 from filmkit.places import CAST, SCRIPT
 
 if TYPE_CHECKING:
@@ -46,6 +47,9 @@ CREDITS = "credits_duration"
 FPS = 60
 # The keys of a timeline's segment that the engine derives from its chapter (`timeline_values`).
 CHAPTER_VALUES = ("chapter_index", "chapter_title")
+# The keys of a timeline's segment that the engine derives (`timeline_values`): its chapter's and
+# its spoken text, which no comparison of a timeline with its script reads.
+DERIVED_VALUES = (*CHAPTER_VALUES, "spoken_text")
 EDITION_FILES = (SCRIPT, CAST)
 
 
@@ -533,14 +537,19 @@ def qualified_edition(film: Film) -> str:
     return film.picture.qualified_edition or next(iter(film.editions))
 
 
-def timeline_values(script: dict, film: Film) -> dict:
-    """A script with what the engine derives for its timeline (decision 10 of
-    treat-languages-as-equals): the film's `author`, the engine's `fps` and each segment's
+def timeline_values(script: dict, film: Film, code: str) -> dict:
+    """A script of the edition `code` with what the engine derives for its timeline (decision 10
+    of treat-languages-as-equals): the film's `author`, the engine's `fps`, each segment's
     `chapter_index` and `chapter_title`, from the script's `chapters` through the segment's
-    `chapter`. A value the script still states is replaced, so nothing reads it; it loads nothing.
+    `chapter`, and the spoken text of each segment that states a text, right after its text,
+    from it through the edition's pronunciation (`narration.pronunciation.pronunciation_text`). A
+    value the script still states is replaced, so nothing reads it; it reads the edition's
+    pronunciation alone, where a segment states a text.
 
     Raises:
         ValueError: a segment names a chapter that the script's chapters do not hold.
+        PronunciationError: the edition's pronunciation does not read
+            (`narration.pronunciation.pronunciation`).
     """
     chapters = {
         chapter["id"]: (index, chapter["title"])
@@ -550,11 +559,27 @@ def timeline_values(script: dict, film: Film) -> dict:
     if unheld:
         message = f"The script's chapters hold no chapter of segment {', '.join(unheld)}"
         raise ValueError(message)
+    said = [isinstance(s.get("text"), str) for s in script["segments"]]
+    contract = pronunciation(code)[0] if any(said) else {}
     segments = [
-        {**s, **dict(zip(CHAPTER_VALUES, chapters[s["chapter"]], strict=True))}
-        for s in script["segments"]
+        {
+            **(_spoken(s, pronunciation_text(s, contract)) if text else s),
+            **dict(zip(CHAPTER_VALUES, chapters[s["chapter"]], strict=True)),
+        }
+        for s, text in zip(script["segments"], said, strict=True)
     ]
     return {**script, "author": film.author, "fps": FPS, "segments": segments}
+
+
+def _spoken(segment: dict, spoken: str) -> dict:
+    """A segment with its spoken text right after its text, in place of one it states."""
+    placed = {}
+    for key, value in segment.items():
+        if key != "spoken_text":
+            placed[key] = value
+        if key == "text":
+            placed["spoken_text"] = spoken
+    return placed
 
 
 def read(root: Path) -> tuple[Film | None, list[str]]:

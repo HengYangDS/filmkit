@@ -265,7 +265,7 @@ def test_a_timeline_whose_anchors_are_not_its_words_times_is_refused(broken, com
 @pytest.fixture
 def editions(tmp_path, monkeypatch):
     """Two editions: the Chinese marks `order` in segment 03 and `fails` in 26, the English
-    `order` only."""
+    `order` only; each edition's pronunciation respells nothing."""
     monkeypatch.setattr(repository, "ROOT", tmp_path.resolve())
     scripts = {
         "zh": script(
@@ -277,6 +277,7 @@ def editions(tmp_path, monkeypatch):
     }
     for code, value in scripts.items():
         put(tmp_path / Edition(code).script, value)
+        put(tmp_path / Edition(code).places.pronunciation, {"normalization": []})
     return scripts
 
 

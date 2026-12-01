@@ -361,8 +361,11 @@ def test_the_metadata_check_reads_a_scripts_derived_chapter_title(tmp_path, monk
     timeline, edition = marked(tmp_path, monkeypatch)
     segment = {k: v for k, v in timeline["segments"][0].items() if k != "chapter_title"}
     script = {**timeline, "chapters": [{"id": "one", "title": "One"}], "segments": [segment]}
-    captions_documents.require_metadata_values(timeline_values(script, FILM), SCRIPT, edition)
+    repository.write(edition.places.pronunciation, {"normalization": []})
+    derived = timeline_values(script, FILM, "en")
+    captions_documents.require_metadata_values(derived, SCRIPT, edition)
     script["chapters"][0]["title"] = "Ends \\"
+    derived = timeline_values(script, FILM, "en")
     with pytest.raises(CaptionError) as refusal:
-        captions_documents.require_metadata_values(timeline_values(script, FILM), SCRIPT, edition)
+        captions_documents.require_metadata_values(derived, SCRIPT, edition)
     assert str(refusal.value).startswith(f'{SCRIPT} holds the title of chapter one (segment 01) "')

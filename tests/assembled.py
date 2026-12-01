@@ -48,8 +48,10 @@ def stage(tmp_path, monkeypatch, code, groups, words, captions=()):
         "segments": [segment],
     }
     write_json(tmp_path / edition.script, script)
+    # The pronunciation that derives the segment's spoken text: it respells nothing.
+    write_json(tmp_path / edition.places.pronunciation, {"normalization": []})
     # The assembly lays out the script with what the engine derives for every timeline.
-    derived = timeline_values(script, FILM)
+    derived = timeline_values(script, FILM, code)
     write_json(tmp_path / edition.cast, {})
     timed = {
         **derived["segments"][0],

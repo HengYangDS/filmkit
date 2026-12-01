@@ -35,8 +35,9 @@ It asks, in one run and whatever an earlier question found:
   (`filmkit.graph.chain`).
 - `anchors`: the rules of every script's anchors (`filmkit.narration.anchors`).
 - `picture_reads`: what each edition's picture reads of its anchors over the timeline the engine
-  derives from the edition's script (`filmkit.picture.anchor_reads`). An edition whose script
-  breaks its anchors' rules, which `anchors` names, is not drawn; it, a picture that does not load,
+  derives from the edition's script and pronunciation (`filmkit.picture.anchor_reads`). An edition
+  whose script breaks its anchors' rules, which `anchors` names, or whose pronunciation does not
+  read, which `declaration` or `readings` names, is not drawn; it, a picture that does not load,
   and a scene that throws are reported as not judged and refuse nothing.
 - `subsets`: each font subset the film declares that is none of `[picture] fonts`, and each that
   does not map a character the film draws, read from the tracked subsets

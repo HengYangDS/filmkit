@@ -58,7 +58,7 @@ def editions() -> tuple[str, ...]:
 
 def derived_timeline(code: str) -> dict:
     """The timeline that the checks before narration draw the edition's picture over, derived
-    from its script alone (`filmkit.narration.anchors.derived_timeline`)."""
+    from its script and its pronunciation (`filmkit.narration.anchors.derived_timeline`)."""
     script = _repository.read(Edition(code).script)
     return _anchors.derived_timeline(script, code)
 
@@ -67,7 +67,7 @@ def place_anchors(timeline: dict, code: str) -> dict:
     """A timeline of other words given what the engine derives for every timeline and the
     anchors its marks take from those words (`filmkit.narration.anchors.place`); the timeline
     given is not changed."""
-    placed = _film.timeline_values(timeline, _film.FILM)
+    placed = _film.timeline_values(timeline, _film.FILM, code)
     _anchors.place(placed, code)
     return placed
 

@@ -34,10 +34,11 @@ None.
   - `narration/script_edits.py`: `_write_segment` writes none.
   - `film.py`: `timeline_values` derives it, and the derived keys of a timeline's segment gain it.
   - `captions/refresh.py`: reads those keys.
-  - `narration/anchors.py` and `api.py`: pass the edition to `timeline_values`.
+  - `soundtrack/assembly.py`, `narration/anchors.py` and `api.py`: pass the edition's code to `timeline_values`.
   - `graph/bindings.py` and `graph/chain.py`: the node `assemble` binds the pronunciation it now reads.
+  - `picture/anchor_reads.py` and the module docstring of `check.py`: the check of what each picture reads draws no edition whose pronunciation does not read, and says why.
 - **Sample:** `examples/sample-film/content/{en,zh}/film-script.json` lose the key, by the verb.
-- **Tests:** `tests/narration/test_spoken_text.py`, new; `tests/test_check_segments.py`; `tests/test_withdrawn.py`; `tests/test_successors.py`; `tests/narration/test_script_edits.py`; `tests/narration/test_pronunciation.py`; `tests/narration/test_synthesis.py`; `tests/soundtrack/test_assembly.py` and its golden timeline; `tests/captions/test_refresh.py`; `tests/graph/test_records.py`; `tests/graph/test_nodes.py`; each fixture that writes a script segment's `spoken_text`.
+- **Tests:** `tests/narration/test_spoken_text.py`, new; `tests/test_check_segments.py`; `tests/test_withdrawn.py`; `tests/test_successors.py`; `tests/narration/test_script_edits.py`; `tests/narration/test_pronunciation.py`; `tests/narration/test_synthesis.py`; `tests/soundtrack/test_assembly.py`, its golden timeline and `tests/soundtrack/conftest.py`; `tests/captions/test_refresh.py`; `tests/graph/test_records.py`; `tests/graph/test_nodes.py`; `tests/test_check.py`; `tests/narration/test_anchors.py`; the other callers of `timeline_values`, `tests/assembled.py`, `tests/captions/test_documents.py`, `tests/delivery/test_player.py` and `tests/test_film_editions.py`; each fixture that writes a script segment's `spoken_text`.
 - **Documentation:**
   - `docs/film-layout.md`: the script's fields.
   - `docs/verbs.md`: the rows of `filmkit edit --successors` and of the edit's report.

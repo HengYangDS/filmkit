@@ -208,6 +208,7 @@ TABLE = (
             "default": lambda e: (
                 declared(e, ASSEMBLED)
                 | authored(e)
+                | {"pronunciation": sources(e)["pronunciation"]}
                 | {
                     "narration_selected": e.narration_selected,
                     "alignment_selected": e.alignment_selected,

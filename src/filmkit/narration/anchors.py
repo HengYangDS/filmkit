@@ -25,9 +25,10 @@ holds its first unit; `end`, the end of the word that holds its last; its `units
 `thought`, counted from 1. A segment that marks none holds an empty object, and a timeline whose
 script marks none holds no `anchors`.
 
-`derived_timeline` derives, from an edition's script alone, the timeline that the checks before
-narration draw the picture over: the script's fields; for each segment one word per Han character
-and per run of Latin letters and digits of its words as
+`derived_timeline` derives, from an edition's script, the timeline that the checks before narration
+draw the picture over: the script's fields with what the engine derives for every timeline, each
+segment's spoken text among them, through the edition's pronunciation; for each segment one word per
+Han character and per run of Latin letters and digits of its words as
 `filmkit.narration.thought_groups.segment_words` gives them, its thoughts or else its text as one, a
 segment that states no text read as an empty text, each 0.2 s long, 0.5 s between thoughts and 1.0 s
 before each segment; its anchors as `place` gives them; and no captions. The command prints each
@@ -292,9 +293,10 @@ def require_editions() -> dict[str, dict[str, list[Anchor]]]:
 
 def derived_timeline(script: dict, code: str) -> dict:
     """The timeline that the checks before narration draw an edition's picture over, derived from
-    its script alone, with what the engine derives for every timeline (`film.timeline_values`);
-    the same script gives the same bytes."""
-    script = timeline_values(script, FILM)
+    its script, with what the engine derives for every timeline (`film.timeline_values`), each
+    segment's spoken text through the edition's pronunciation; the same script and pronunciation
+    give the same bytes."""
+    script = timeline_values(script, FILM, code)
     segments, cursor = [], 0
     for segment in script["segments"]:
         start = cursor

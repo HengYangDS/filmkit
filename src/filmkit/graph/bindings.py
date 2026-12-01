@@ -52,9 +52,10 @@ NARRATED = (*LOADED, "pronunciation")
 # The selection's: the pronunciation each recording is held to and the narration's flow and terms
 # (`narration.selection`).
 SELECTED = (*NARRATED, "narration")
-# The assembly's: the narration's flow and terms, which the assembled speech is held to
-# (`soundtrack.assembly`).
-ASSEMBLED = (*LOADED, "narration")
+# The assembly's: the pronunciation that derives each segment's spoken text in its timeline
+# (`film.timeline_values`), and the narration's flow and terms, which the assembled speech is held
+# to (`soundtrack.assembly`).
+ASSEMBLED = (*NARRATED, "narration")
 # The sound gate's: the reading rate's exceptions and the clarity floors, line and exceptions
 # (`soundtrack.gates`, `review.clarity`); the owner's hearings besides where it reads them
 # (`gated`).

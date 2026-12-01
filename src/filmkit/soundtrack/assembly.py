@@ -531,8 +531,9 @@ def assemble(edition: Edition) -> None:
     if abrupt:
         msg = f"Thought takes end abruptly without a declared release: {', '.join(abrupt)}"
         raise AssemblyError(msg)
-    # The timeline's author, frame rate and each segment's chapter fields are the engine's.
-    script = timeline_values(script, FILM)
+    # The timeline's author, frame rate and each segment's chapter fields and spoken text are the
+    # engine's, the spoken text through the edition's pronunciation.
+    script = timeline_values(script, FILM, edition.code)
     segments = script["segments"]
     # Refused before a recording is decoded or a file written: a value the chapter metadata
     # cannot keep would otherwise be met after the soundtrack and the timeline were written.

@@ -75,13 +75,14 @@ Every engine site below is cited at `792be194`, the tag `v0.41.0`, unless it nam
 
 - **Rests on:** the precedent of `timeline_values` (Context). The timeline holds the copy right after `text` in every film read, and a film's picture code reads it there.
 - **Chosen:**
-  - `timeline_values` takes the edition, and derives each segment's spoken text through the edition's pronunciation, placed right after its text, as it derives the chapter values. The assembly, the derived timeline and `api.place_anchors` pass the edition, so the timeline the build writes and the one the checks derive carry the same text.
-  - The keys a timeline segment derives, named once (`film.py:47-48`), become the chapter values and `spoken_text`. The caption refresh's projection of a timeline leaves them out (`captions/refresh.py:63`), so a timeline still projects as its script does. The picture's check that a timeline follows its script compares the script's keys alone (`picture/rendering.py:68-84`), and needs no change.
+  - `timeline_values` takes the edition's code, and derives the spoken text of each segment that states a text through the edition's pronunciation, placed right after its text, as it derives the chapter values. The assembly, the derived timeline and `api.place_anchors` pass the edition's code, so the timeline the build writes and the one the checks derive carry the same text.
+  - The keys a timeline segment derives, named once (`film.py:47-48`), become the chapter values and `spoken_text`, as `DERIVED_VALUES` beside the chapter values that `timeline_values` reads. The caption refresh's projection of a timeline leaves them out (`captions/refresh.py:63`), so a timeline still projects as its script does. The picture's check that a timeline follows its script compares the script's keys alone (`picture/rendering.py:68-84`), and needs no change.
   - The node `assemble` binds what the derivation reads, the edition's pronunciation and the declaration's `pronunciation` table, as the narration's node binds them (`graph/bindings.py:48-51`, `:106-117`; `graph/chain.py:205-222`). The node `check` already binds each edition's pronunciation (`graph/bindings.py:152`).
+  - The check of what each picture reads before narration draws each edition over its derived timeline (`picture/anchor_reads.py:79-83`), which now reads the edition's pronunciation. An edition whose pronunciation does not read is not drawn and is reported as not judged with why, as an edition whose anchors break is; the question `declaration` or `readings` names the pronunciation, as before. Without this, `filmkit check` would stop on the pronunciation's error, which it catches only for the anchors (`check.py:449-453`), instead of naming it as a finding.
 - **Considered:**
   - The spoken text from the selected take's record, which the selection holds to the derivation: the derived timeline holds no record, so two derivations would stand.
   - No spoken text in the timeline: each film's timeline would move, and a picture that counts cues over `s.spoken_text ?? s.text` would count the display text where the two differ, as in the ETHOS film.
-- **Scope:** `film.py`, `soundtrack/assembly.py`, `narration/anchors.py`, `api.py`, `captions/refresh.py`, `graph/bindings.py` and `graph/chain.py`.
+- **Scope:** `film.py`, `soundtrack/assembly.py`, `narration/anchors.py`, `api.py`, `captions/refresh.py`, `graph/bindings.py`, `graph/chain.py`, `picture/anchor_reads.py` and the module docstring of `check.py`.
 - **Decided by:** the engine's maintainer, on opening the lane (drafted 1 December 2026).
 
 ### 4. Withdrawn, and removed by `filmkit edit --successors`
@@ -134,6 +135,7 @@ Every engine site below is cited at `792be194`, the tag `v0.41.0`, unless it nam
 | A script that states `spoken_text`                       | nothing, where the copy is current                                             | the loader names the script, each segment, the key, what to do instead and `filmkit edit --successors` |
 | A take recorded on other spoken text                     | the selection names the segment                                                | the same                                                                                               |
 | Thoughts whose spoken texts do not join to the segment's | the readings check and the narration name the segment and the text it is given | the same, the segment's text derived                                                                   |
+| A pronunciation that does not read, `filmkit check`      | `declaration` or `readings` names it; the edition's picture is drawn           | the same; the edition's picture is not drawn, and is reported as not judged with why                   |
 
 ## Risks / Trade-offs
 

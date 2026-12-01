@@ -5,17 +5,18 @@ through a recorder that notes every id the composition reads and gives a stand-i
 edition does not mark there, so that a scene goes on and every unmarked id of a draw is found.
 Two checks refuse by those ids, each naming every one with its segment and edition:
 
-- before narration (`check`), which narration's gate asks after its readings check, in a dry run
-  too and before any speech model loads: both scripts' anchors must keep their rules
+- before narration (`check`), which narration's gate asks after its readings check, in a dry run too
+  and before any speech model loads: both scripts' anchors must keep their rules
   (`filmkit.narration.anchors`), and the `anchor-reads` tool draws the composition for each edition
-  over the timeline the engine derives from that edition's script, every frame from 0 at a step of
-  `STEP`. An id is required only of an edition whose picture reads it. A scene that throws is named
-  as not judged, with its error and the ids it read in a frame that threw, and a composition that
-  does not load is named as not judged for its whole edition with its error's one line, whether or
-  not the film marks anchors; neither refuses, and the check's answer is then "not judged", not
-  "pass": the picture gate still refuses before any render. A tool that ends otherwise refuses
-  with the reason, and so does an unmarked id read by a scene that loads; a tool the host lacks,
-  `node` or the canvas the engine draws with, stops the check (`MissingToolError`). A film
+  over the timeline the engine derives from that edition's script and pronunciation, every frame
+  from 0 at a step of `STEP`. An id is required only of an edition whose picture reads it. A scene
+  that throws is named as not judged, with its error and the ids it read in a frame that threw, and
+  a composition that does not load is named as not judged for its whole edition with its error's one
+  line, whether or not the film marks anchors; an edition whose pronunciation does not read is not
+  drawn, and named as not judged with why; none of them refuses, and the check's answer is then "not
+  judged", not "pass": the picture gate still refuses before any render. A tool that ends otherwise
+  refuses with the reason, and so does an unmarked id read by a scene that loads; a tool the host
+  lacks, `node` or the canvas the engine draws with, stops the check (`MissingToolError`). A film
   without a composition is not asked.
 - the picture gate (`filmkit.picture.gates`), which refuses each unmarked id that the frame audit
   records while it draws the edition's timeline (`unmarked`), also when an audit fails.
@@ -30,6 +31,7 @@ import filmkit.repository as repository
 import filmkit.tools as tools
 from filmkit.narration import anchors
 from filmkit.narration.anchors import AnchorError
+from filmkit.narration.pronunciation import PronunciationError
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 from filmkit.production import CODES, Edition
 
@@ -40,6 +42,9 @@ NOT_ASKED = "not asked: the film has no composition"
 # Why the check before narration, its anchors' rules asked by its caller, draws no edition whose
 # script breaks them.
 BROKEN = "its script breaks its anchors' rules, which the question anchors names"
+# Why the check before narration draws no edition whose pronunciation does not read: its timeline
+# derives each segment's spoken text through it.
+UNREAD = "its pronunciation does not read, which the question declaration or readings names"
 
 
 def unmarked(reads: list[dict], code: str) -> list[str]:
@@ -66,8 +71,8 @@ def check(*, rules: bool = True) -> dict | str:
     Returns:
         The verdict, "pass" or "not judged"; for each edition the scenes the check could not
         judge; the editions not drawn, each with why: its composition does not load, with its
-        error's one line, or, with `rules` false, its script breaks its anchors' rules (`BROKEN`);
-        or `NOT_ASKED`.
+        error's one line, its pronunciation does not read (`UNREAD`), or, with `rules` false, its
+        script breaks its anchors' rules (`BROKEN`); or `NOT_ASKED`.
     """
     if rules:
         anchors.require_editions()
@@ -80,6 +85,9 @@ def check(*, rules: bool = True) -> dict | str:
                 timeline = anchors.derived_timeline(repository.read(Edition(code).script), code)
             except AnchorError:
                 unjudged[code], unloaded[code] = [], BROKEN
+                continue
+            except PronunciationError:
+                unjudged[code], unloaded[code] = [], UNREAD
                 continue
             drawn = _draw(code, timeline, Path(folder))
             if drawn["loads"] is False:

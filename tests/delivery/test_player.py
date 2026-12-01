@@ -367,14 +367,16 @@ def test_packaging_writes_the_engines_player_and_records_what_it_shows(tmp_path,
     sample = repository.ROOT
     script = repository.read(edition.script)
     monkeypatch.setattr(repository, "ROOT", tmp_path)
-    sources = (edition.script, production.Edition("en").script, edition.cover)
+    # The pronunciation derives each spoken text of the timeline below.
+    pronounced = edition.places.pronunciation
+    sources = (edition.script, production.Edition("en").script, edition.cover, pronounced)
     for path in (*sources, delivery_packaging.INDEX, COMPOSITION_SCRIPT):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(sample / path, tmp_path / path)
     # A timeline as assembly writes it: each scene's times beside its script fields and the
     # chapter values the engine derives.
     segments = []
-    for index, scene in enumerate(timeline_values(script, FILM)["segments"]):
+    for index, scene in enumerate(timeline_values(script, FILM, "zh")["segments"]):
         start = 12.0 * index
         voice = {"voice_start": start + 2, "voice_end": start + 10, "gap_kind": "thought"}
         segments.append({**scene, "start": start, "end": start + 12, **voice})
