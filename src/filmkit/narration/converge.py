@@ -33,7 +33,12 @@ Before its first narration, the command releases each retake of the cast that no
 its thought's speech in the current script through the current pronunciation, by the rule the
 edit releases by (`filmkit.narration.retakes.stale_retakes`), as after a change of the
 pronunciation alone that respells a retaken thought or the words a run-on reads into, so that
-the narration makes those thoughts' takes anew.
+the narration makes those thoughts' takes anew. Before its first narration too, and after any
+narration that fails, it releases each run-on retake of the cast whose thought's current request
+stands refused: synthesis refuses a run-on take whose recorded cut does not hold on the take its
+seed makes, as after a move of the voice library (`group_generation.refused`). It then narrates
+again, the thought at its segment's seed. A narration that fails with no such request ends the
+run with its failure; each release removes a retake from the cast, so the run ends.
 
 A thought whose take reads under its clarity line, with no hearing of that take that settles it,
 is for the owner's ear (`judgment.for_the_ear`): it is refused by no line, so it gets no candidate,
@@ -41,8 +46,8 @@ and it is not settled; the convergence names it with its take's path, audio SHA-
 line, records it apart (`for_the_ear`) and exits 1 while it waits.
 
 The record, convergence.json beside the receipt, binds the receipt, the script and the cast it
-was made from, states the rounds and takes asked for and names each retake the run released
-before it first narrated (`retakes_released`). It names each term reference heard or to be
+was made from, states the rounds and takes asked for and names each retake the run released, in
+the order of its release (`retakes_released`). It names each term reference heard or to be
 heard and counts those to be heard, as `judge`'s record does (`judge.heard_references`), with
 no change of the exit status. It holds for each thought that was ever refused the take it had,
 every candidate with its request, its measures and the lines it failed, each choice, and the
@@ -87,6 +92,7 @@ import gc
 import json
 import sys
 import time
+from dataclasses import replace
 
 import filmkit.child_processes as child_processes
 import filmkit.graph.runs as seam
@@ -102,6 +108,7 @@ from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import pronunciation, read_spoken
 from filmkit.narration.retakes import stale_retakes
 from filmkit.narration.run_on import following_spoken_text, receipt_thoughts, script_thoughts
+from filmkit.narration.thought_groups import group_settings
 from filmkit.production import Edition
 
 WORK = "build/runtime/work/convergence"
@@ -109,7 +116,7 @@ RECORD = "convergence.json"
 # The command's name in its measurement, which names no node of the table, and the record's key
 # that states the measurement.
 COMMAND, MEASURED = "converge", "run"
-# The record's key that names the retakes a run released before it first narrated.
+# The record's key that names the retakes a run released.
 RELEASED = "retakes_released"
 RUN_ON = "run-on"
 # The key of an entry that names each later refusal of its thought (`refused_again`).
@@ -126,13 +133,14 @@ UNRESOLVED = (
 __all__ = ["FIRST", "STRIDE", "converge", "converged"]
 
 
-def speech_jobs(code: str) -> list[synthesis.Job]:
-    """The synthesis's jobs for the edition's script and cast as they stand, one a segment, each
-    with its request's fingerprint."""
+def speech_jobs(code: str, cast: dict | None = None) -> list[synthesis.Job]:
+    """The synthesis's jobs for the edition's script and cast as they stand, or for `cast` in the
+    place of the edition's, one a segment, each with its request's fingerprint."""
     edition, paths = Edition(code), evidence_paths(code)
     sources = ["--language", code, "--script", edition.script, "--cast", edition.cast]
     sources += ["--folder", paths["folder"]]
-    return synthesis.speech_plan(synthesis.load_request([*sources, "--receipt", paths["receipt"]]))
+    request = synthesis.load_request([*sources, "--receipt", paths["receipt"]])
+    return synthesis.speech_plan(request if cast is None else replace(request, cast=cast))
 
 
 def narration_due(code: str) -> bool:
@@ -186,6 +194,26 @@ def narrate(code: str) -> None:
     with seam.phase("narration"):
         child_processes.run(command, cwd=repository.ROOT, seconds=4 * child_processes.STOP_SECONDS)
     report(code, step="narration", seconds=round(time.monotonic() - started, 1))
+
+
+def narrate_releasing(code: str, released: list[str]) -> None:
+    """Narrate the edition (`narrate`). After a narration that fails, release each run-on retake
+    whose thought's current request stands refused (`without_refused_run_ons`), name each in the
+    run's `released`, its record and a `release` line, and narrate again; end with the failure
+    where none stands refused."""
+    while True:
+        try:
+            narrate(code)
+            return
+        except Exception:
+            cast, freed = without_refused_run_ons(code)
+            if not freed:
+                raise
+            released += freed
+            path = Edition(code).ear_first / RECORD
+            repository.write(path, {**repository.read(path), RELEASED: released})
+            repository.write(Edition(code).cast, cast)
+            report(code, step="release", released=freed)
 
 
 def report(code: str, **said: object) -> None:
@@ -369,7 +397,7 @@ def write_record(
     fit: dict | None = None,
 ) -> dict:
     """Write the convergence record as the thoughts of the last judgment, `state`, stand, with the
-    retakes the run released (`without_stale_retakes`) and each term reference heard or to be
+    retakes the run released (`converge`) and each term reference heard or to be
     heard (`judge.heard_references`); only an ended run names the unsettled and holds `fit`, what
     the count said of the settled edition."""
     _, rows, bench, held = state
@@ -448,10 +476,29 @@ def without_stale_retakes(code: str) -> tuple[dict, list[str]]:
     return cast, [f"{sid}.{key}" for sid, key in stale]
 
 
+def without_refused_run_ons(code: str, cast: dict | None = None) -> tuple[dict, list[str]]:
+    """The edition's cast, or `cast`, without each run-on retake whose thought's current request
+    stands refused, the request that synthesis plans for it from that cast
+    (`group_generation.refused`), and the released thoughts by their names, `segment.index`;
+    nothing is written here, and a cast that holds no run-on retake is not planned."""
+    cast = repository.read(Edition(code).cast) if cast is None else cast
+    groups = [retake.get("groups", {}) for retake in cast.get("retakes", {}).values()]
+    if not any("run_on" in take for group in groups for take in group.values()):
+        return cast, []
+    freed = []
+    for job in speech_jobs(code, cast):
+        settings = group_settings(job.fingerprint, job.speech)
+        for index, thought in enumerate(job.plan, 1):
+            if "run_on" in thought and group_generation.refused(settings, thought, index, job.path):
+                del cast["retakes"][job.segment["id"]]["groups"][str(index)]
+                freed.append(f"{job.segment['id']}.{index}")
+    return cast, freed
+
+
 def begin(code: str, asked: dict, former: dict, released: list[str]) -> None:
     """Say that a run is under way before its first effect: no thought is unsettled by it yet,
-    and it releases the retakes it names (`without_stale_retakes`). `former` is the record
-    that a former run left (`left`)."""
+    and it releases the retakes it names (`without_stale_retakes`, `without_refused_run_ons`).
+    `former` is the record that a former run left (`left`)."""
     # A former run's fit and measurement are not this run's: nothing of the count is kept
     # between runs.
     former.pop("fit", None)
@@ -487,13 +534,15 @@ def converge(
     the node `narrate` stale, which a narration makes fresh whether or not a take is due."""
     asked = {"rounds": rounds, "takes": takes}
     cast, released = without_stale_retakes(code)
+    cast, freed = without_refused_run_ons(code, cast)
+    released += freed
     begin(code, asked, former, released)
     if released:
         # Released before the first narration, which makes those thoughts' takes anew.
         repository.write(Edition(code).cast, cast)
         report(code, step="release", released=released)
     if stale or narration_due(code):
-        narrate(code)
+        narrate_releasing(code, released)
     session = Session(code)
     state = session.judge()
     found = entries(former, state[1])
@@ -511,7 +560,7 @@ def converge(
             bound, _ = bind(code, proposals)
             report(code, step="bind", round=number, bound=bound)
             session.release()
-            narrate(code)
+            narrate_releasing(code, released)
             state = session.judge()
         name = RUN_ON if number == RUN_ON else f"round {number}"
         counted[name] = sum(1 for row in state[1] if settled(row))
