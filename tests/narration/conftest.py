@@ -140,8 +140,10 @@ def declared(monkeypatch):
 
 
 def decoded(path, _work) -> np.ndarray:
-    """A take as FFmpeg decodes it for the assembly, 16-bit stereo at the film's rate: each of its
-    24 kHz samples twice, in both channels."""
+    """A stand-in for `media.decoded_recording(path, work)`, the engine's decode of a recording by
+    FFmpeg, with its signature and no work file written: 16-bit stereo at the film's rate, each
+    24 kHz sample of the take twice, in both channels, at the take's own scale, where FFmpeg's
+    decode of a mono take is 3.01 dB below it."""
     with wave.open(str(path)) as source:
         pcm = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
     return np.repeat(np.repeat(pcm, 2)[:, None], 2, axis=1)
