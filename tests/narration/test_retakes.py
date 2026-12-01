@@ -419,16 +419,24 @@ def test_a_bound_retake_stays_on_its_thought_follows_its_exact_text_or_is_releas
         (["丙。丁。", "甲。", "甲。"], ["丙。", "丁。", "甲。", "甲。"], {"3": "2", "4": "3"}, []),
         (["甲。", "甲。", "丙。"], ["丁。", "甲。", "戊。"], {"2": "2"}, ["1"]),
         (["甲。", "甲。", "丙。"], ["乙。", "丙。", "甲。"], {}, ["1", "2"]),
+        (["甲乙。", "甲。", "丙。"], ["甲乙。", "甲。", "丁。"], {"2": "2"}, ["1"]),
     ],
-    ids=["another edited", "a split before them", "a rewrite around one", "one place for two"],
+    ids=[
+        "another edited",
+        "a split before them",
+        "a rewrite around one",
+        "one place for two",
+        "bound to another text",
+    ],
 )
 def test_retakes_of_a_text_said_twice_stay_on_their_own_thoughts_or_are_released(
     before, after, moves, released
 ):
     # Each retake of 甲 stays on its own thought where the edit left it; two that would move to
-    # the one thought the edit wrote that says 甲 are both released.
+    # the one thought the edit wrote that says 甲 are both released. A hand edit can leave a
+    # retake of 甲 on a thought that says more, 甲乙, and the edit releases it there.
     taken = {"seed": 7, "text_sha256": sha256("甲。")}
-    bound = {str(at): {**taken, "seed": at} for at, text in enumerate(before, 1) if text == "甲。"}
+    bound = {str(at): {**taken, "seed": at} for at, text in enumerate(before, 1) if "甲" in text}
     assert narration_retakes.rebind(bound, before, after) == (moves, released)
 
 
