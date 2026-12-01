@@ -6,7 +6,6 @@ import test_derived_pair
 
 import filmkit.delivery.verification as delivery_verification
 import filmkit.picture.equivalence as equivalence
-import filmkit.picture.rendering as picture_rendering
 import filmkit.repository as repository
 from filmkit.specification import FPS
 
@@ -16,7 +15,7 @@ compared = test_derived_pair.compared
 
 @pytest.fixture
 def verified(compared):
-    """A derived pair, compared, with the geometry record and shot plan the verifier reads."""
+    """A derived pair, compared, with the geometry record the verifier reads."""
     edition, _ = compared
     equivalence.compare_pictures(edition)
     sha = repository.sha
@@ -35,12 +34,6 @@ def verified(compared):
         "browser": "Chromium",
     }
     repository.write(edition.picture_geometry, geometry)
-    plan = {
-        "script_sha256": sha(edition.script),
-        "composition_sha256": sha(picture_rendering.COMPOSITION_SCRIPT),
-        "timeline_sha256": sha(edition.timeline),
-    }
-    repository.write(repository.ROOT / edition.shot_plan, plan)
     return edition
 
 

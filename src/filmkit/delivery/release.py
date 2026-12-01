@@ -10,9 +10,10 @@ any file is written:
 - the build as its run records bind it, of `filmkit verify` (`filmkit.graph.verify`), which
   refuses bytes that no declared writer accounts for and a change that kept a file's size and
   time;
-- each edition's bound inputs, of the film verifier, which decodes no film for them; then its
-  uncaptioned stage, of the staging, since the record states that stage's digest and the receipt
-  of a derived uncaptioned picture binds no stage; then its recorded review, of the verifier.
+- each edition's bound inputs that no run record states, of the film verifier, which decodes no
+  film for them; then its uncaptioned stage, of the staging, since the record states that
+  stage's digest and the receipt of a derived uncaptioned picture binds no stage; then its
+  recorded review, of the verifier.
   The line is the owner's words after the edition and, for the stage, the picture;
 - the film's own delivery folder, as the host names it when the command runs: every delivery
   member there holds the build's bytes. The folder is read, not the readback of a delivery,

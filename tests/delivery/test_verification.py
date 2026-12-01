@@ -17,7 +17,7 @@ def checked(tmp_path, monkeypatch):
     """Every check of an edition that the verifier owns replaced by a marker of its call, below
     an empty root."""
     monkeypatch.setattr(repository, "ROOT", tmp_path)
-    for name in ("narration", "picture", "package", "spotlight"):
+    for name in ("narration", "picture", "spotlight"):
         monkeypatch.setattr(delivery_verification, f"verify_{name}", lambda *_, n=name: n)
     monkeypatch.setattr(
         delivery_verification,

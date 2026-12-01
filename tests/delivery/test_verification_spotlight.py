@@ -89,7 +89,7 @@ def verify(tmp_path, monkeypatch):
     and the declared author read some times, once by default, or no `mdimport` for None; returns
     the verifier's report and the stand-in's calls."""
     monkeypatch.setattr(repository, "ROOT", tmp_path)
-    for name in ("narration", "picture", "package", "media", "review"):
+    for name in ("narration", "picture", "media", "review"):
         monkeypatch.setattr(delivery_verification, f"verify_{name}", lambda *_: {})
     monkeypatch.setattr(picture_still_scan, "require_film_scan", lambda _edition: {})
     tools = tmp_path / "bin"

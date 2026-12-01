@@ -1,12 +1,17 @@
-"""Verify delivered film editions against their current authored inputs.
+"""Verify delivered film editions in what no run record states.
 
-The checks cover narration custody, both rendered pictures and the record that they differ only
-by their captions, package bindings, the still scan of the 1080p captioned film
-(`filmkit.picture.still_scan.require_film_scan`), the film's version that the films and pages
-name, complete media decoding of all four films, the keywords and authors Spotlight imports from
-each film where the host has `mdimport`, and the recorded review thresholds. The pinned source is
-the source check's (`filmkit check`), whose record `filmkit verify` holds fresh and passed before
-the verifier runs (design decision 6 of check-the-source-at-its-pin).
+`filmkit verify` runs the record check before the verifier: each output's bytes are those its
+node's record states, written from the inputs that record binds, so the verifier compares no
+digest that a record holds (design decision 5 of key-outputs-by-their-inputs). The checks cover
+the narration's content (the caption contract, the soundtrack's shape and program level, the
+segment order and text, and each selected take's digest and voice record), the record that both
+rendered pictures differ only by their captions and the geometry of the captioned one, the still
+scan of the 1080p captioned film (`filmkit.picture.still_scan.require_film_scan`), complete media
+decoding of all four films with the film's version that they name, the keywords and authors
+Spotlight imports from each film where the host has `mdimport`, and the recorded review
+thresholds. The pinned source is the source check's (`filmkit check`), whose record
+`filmkit verify` holds fresh and passed before the verifier runs (design decision 6 of
+check-the-source-at-its-pin).
 Aesthetic judgment belongs to the review record; human listening stays separate.
 The verifier reads and decodes each edition's current delivered films and writes nothing. Each
 edition's report states the seconds each film's media took. Up to four films' media are verified
@@ -26,7 +31,6 @@ from typing import TYPE_CHECKING
 
 import filmkit.captions.timing as captions_timing
 import filmkit.delivery.packaging as packaging
-import filmkit.delivery.player as player
 import filmkit.delivery.spotlight as spotlight
 import filmkit.graph.runs as seam
 import filmkit.languages as languages
@@ -34,7 +38,6 @@ import filmkit.media as media
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.spoken_units as narration_spoken_units
 import filmkit.narration.thought_groups as narration_thought_groups
-import filmkit.picture.derivation as picture_derivation
 import filmkit.picture.equivalence as picture_equivalence
 import filmkit.picture.rendering as picture_rendering
 import filmkit.picture.still_scan as picture_still_scan
@@ -83,24 +86,20 @@ def verify_captions(timeline: dict, code: str) -> int:
 
 
 def verify_narration(edition: production.Edition) -> dict:
-    """Bind script, selected recordings, assembly, soundtrack and timeline."""
-    script_path, cast_path = repository.ROOT / edition.script, repository.ROOT / edition.cast
-    script, cast = repository.read(script_path), repository.read(cast_path)
-    script_sha256 = repository.sha(script_path)
+    """The narration's content: the soundtrack's shape and program level, the segment order and
+    text of the script, the timeline and the selection, each selected take's digest and voice
+    record, and the caption contract. The run records bind the script, the selection, the
+    assembly, the soundtrack and the timeline to each other."""
+    script = repository.read(repository.ROOT / edition.script)
+    cast = repository.read(repository.ROOT / edition.cast)
     selected = repository.read(edition.narration_selected)
     assembly = repository.read(edition.audio_assembly)
-    soundtrack = edition.soundtrack
     timeline = repository.read(edition.timeline)
-    if (
-        selected["script_sha256"] != script_sha256
-        or selected["cast_sha256"] != repository.sha(cast_path)
-        or assembly["script_sha256"] != script_sha256
-        or assembly["soundtrack_sha256"] != repository.sha(soundtrack)
-    ):
-        msg = "Narration custody differs from the current script"
-        raise VerificationError(msg)
-    with wave.open(str(soundtrack)) as audio:
-        shape = (audio.getnframes(), audio.getframerate(), audio.getnchannels())
+    try:
+        with wave.open(str(edition.soundtrack)) as audio:
+            shape = (audio.getnframes(), audio.getframerate(), audio.getnchannels())
+    except (wave.Error, EOFError):
+        shape = None
     if shape != (edition.runtime_in(timeline) * RATE, RATE, 2):
         msg = "Soundtrack must be exact 48 kHz stereo for the runtime"
         raise VerificationError(msg)
@@ -177,22 +176,13 @@ def require_covering_geometry(edition: production.Edition) -> dict:
 
 
 def verify_picture(edition: production.Edition) -> dict:
-    """Bind the captioned picture's render and whole-film geometry to its staged picture and the
-    uncaptioned picture to its render or its derivation, and require the passing record that the
-    two differ only by their captions."""
+    """Require the captioned picture's whole-film geometry and the passing record that the two
+    pictures differ only by their captions, verdicts that their records state until R3 joins
+    them to the run records; the pictures each receipt names. The renders' run records bind each
+    picture to its stage or its derivation."""
     render = repository.read(edition.render_receipt)
-    picture_rendering.validate_picture_binding(edition, render)
     uncaptioned = repository.read(edition.rendered(captions=False).receipt)
-    picture_rendering.validate_picture_binding(edition, uncaptioned, captions=False)
     geometry = require_covering_geometry(edition)
-    plan = repository.read(edition.shot_plan)
-    if (
-        plan["script_sha256"] != repository.sha(repository.ROOT / edition.script)
-        or plan["composition_sha256"] != repository.sha(repository.ROOT / COMPOSITION_SCRIPT)
-        or plan["timeline_sha256"] != repository.sha(edition.timeline)
-    ):
-        msg = "Shot plan differs from the current picture inputs"
-        raise VerificationError(msg)
     equivalence = picture_equivalence.require_equivalence(edition)
     encoded = equivalence["encoded"]
     compared = (
@@ -210,71 +200,6 @@ def verify_picture(edition: production.Edition) -> dict:
         "geometry_frames": geometry["checked"],
         "browser": geometry["browser"],
     }
-
-
-def language_index() -> dict:
-    """The record of the language entry page that a current viewing package holds."""
-    return {
-        "source": str(packaging.INDEX),
-        "source_sha256": repository.sha(repository.ROOT / packaging.INDEX),
-        "path": str(packaging.LANGUAGE_INDEX),
-        "sha256": repository.sha(repository.ROOT / packaging.LANGUAGE_INDEX),
-        "languages": list(production.CODES),
-    }
-
-
-def verify_package(edition: production.Edition) -> dict:
-    """Bind every delivered film, the picture each carries, the picture file each read and the
-    viewing package to their inputs, the film's `VERSION` among them; the viewing package's pages
-    must name its version."""
-    output = edition.artifacts
-    films = repository.read(edition.film_package)
-    names = sorted(film.name for film in edition.films)
-    pictures, sources = {}, {}
-    for kind, rendition in production.RENDITIONS.items():
-        own = edition.rendered(rendition.captions)
-        pictures[edition.film(kind).name] = own.name
-        # A member written before members named their source read its own picture.
-        read = picture_derivation.film_source(edition, rendition)[0].name
-        sources[edition.film(kind).name] = (own.file.name, read)
-    if (
-        packaging.stale_bindings(edition, films)
-        or sorted(member["path"] for member in films["editions"]) != names
-        or any(
-            member["sha256"] != repository.sha(output / member["path"])
-            or member.get("picture") != pictures[member["path"]]
-            or member.get("source", sources[member["path"]][0]) != sources[member["path"]][1]
-            for member in films["editions"]
-        )
-    ):
-        msg = "Film package differs from its current inputs"
-        raise VerificationError(msg)
-    viewing = repository.read(edition.viewing_package)
-    if [member["path"] for member in viewing["members"]] != list(
-        packaging.viewing_members(edition)
-    ):
-        msg = "Viewing package members differ from the declared viewing members"
-        raise VerificationError(msg)
-    if (
-        viewing["script_sha256"] != repository.sha(repository.ROOT / edition.script)
-        or viewing["timeline_sha256"] != repository.sha(edition.timeline)
-        or viewing.get("player") != player.player_binding(edition)
-        or viewing["author"] != specification.AUTHOR
-        or viewing.get("version") != packaging.film_version()
-        or viewing["chapters"] != specification.CHAPTERS
-        or any(
-            member["sha256"] != repository.sha(output / member["path"])
-            for member in viewing["members"]
-        )
-        or repository.sha(output / packaging.COVER_PNG)
-        != repository.sha(repository.ROOT / edition.cover)
-    ):
-        msg = "Viewing package differs from its current inputs"
-        raise VerificationError(msg)
-    if viewing.get("language_index") != language_index():
-        msg = "Viewing package language index differs from the current entry page"
-        raise VerificationError(msg)
-    return {"films": names, "viewing_members": len(viewing["members"])}
 
 
 def verify_media(edition: production.Edition, path: Path, rendition: production.Rendition) -> dict:
@@ -462,7 +387,8 @@ def verify_films(edition: production.Edition, files: list[Path], renditions: dic
 
 
 def verify_bindings(edition: production.Edition) -> dict:
-    """The checks of an edition's bound inputs, which decode no film, as the report states them.
+    """The checks of an edition's bound inputs that no run record states and that decode no film,
+    as the report states them.
 
     The still scan of the 1080p captioned film is one of them: its requirement reads the scan's
     record, so every caller of this function asks it.
@@ -470,7 +396,6 @@ def verify_bindings(edition: production.Edition) -> dict:
     return {
         "narration": verify_narration(edition),
         "picture": verify_picture(edition),
-        "package": verify_package(edition),
         "still_scan": picture_still_scan.require_film_scan(edition),
     }
 
