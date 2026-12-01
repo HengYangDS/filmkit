@@ -213,12 +213,17 @@ def narrate(code: str) -> None:
     edition, paths = Edition(code), evidence_paths(code)
     script, cast = repository.read(edition.script), repository.read(edition.cast)
     contract, contract_sha256 = pronunciation(code)
-    language = validate_language_reference(script, cast, code)
+    # Each segment's spoken text is derived through the edition's pronunciation before the language
+    # check reads it beside the text, as the request derives it (`synthesis.load_request`).
+    segments = [
+        {**written, "spoken_text": pronunciation_text(written, contract)}
+        for written in script["segments"]
+    ]
+    language = validate_language_reference({**script, "segments": segments}, cast, code)
     reference = places(code, FILM.slug).reference
     folder = repository.ROOT / paths["folder"]
     records, aligned = [], []
-    for written in script["segments"]:
-        segment = {**written, "spoken_text": pronunciation_text(written, contract)}
+    for segment in segments:
         thoughts = native_utterance_plan(segment, contract)
         seed, temperature, plan = segment_take(segment, cast, thoughts)
         speech = thought_groups.cast_speech(
