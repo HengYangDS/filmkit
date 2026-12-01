@@ -1,8 +1,9 @@
 """A convergence's release, before it first narrates, of each retake that no longer binds its
 thought's speech (`retakes.stale_retakes`): a run-on retake whose words no longer follow its
 thought, and a retake whose recorded spoken text the pronunciation no longer gives its thought;
-its release, before it first narrates and after a narration that fails, of each run-on retake
-whose cut synthesis refused on the take it made; and its record of each run's releases."""
+its release, before it first narrates and after a narration whose process fails, of each run-on
+retake whose cut synthesis refused on the take it made, and the rounds its thought then gets; and
+its record of each run's releases."""
 
 import json
 import random
@@ -146,19 +147,24 @@ class Refusing:
         yield SimpleNamespace(audio=(pcm / 32767).astype(np.float32))
 
 
-def refused_narration(voiced) -> None:
-    """A narration that synthesis refuses, as its process then fails: the segment synthesized by
-    the engine (`group_generation.generate_native_groups`) with the `Refusing` voice, which
-    records the first run-on thought's request refused."""
+def synthesized(voiced) -> None:
+    """The segment synthesized by the engine (`group_generation.generate_native_groups`) with the
+    `Refusing` voice, which records the first run-on thought's request refused and raises its
+    refusal (`RefusedCutError`)."""
     (job,) = narration_converge.speech_jobs("en")
     settings = group_settings(job.fingerprint, job.speech)
-    try:
-        narration_group_generation.generate_native_groups(
-            Refusing(voiced), job.plan, job.path, settings, job.segment["id"]
-        )
-    except RuntimeError as refusal:
-        raise subprocess.CalledProcessError(1, ["narrate"]) from refusal
+    narration_group_generation.generate_native_groups(
+        Refusing(voiced), job.plan, job.path, settings, job.segment["id"]
+    )
     pytest.fail("synthesis kept a run-on take voiced through its cut")
+
+
+def refused_narration(voiced) -> None:
+    """A narration that synthesis refuses (`synthesized`), as its process then fails."""
+    try:
+        synthesized(voiced)
+    except narration_group_generation.RefusedCutError as refusal:
+        raise subprocess.CalledProcessError(1, ["narrate"]) from refusal
 
 
 def narrating(monkeypatch, voiced, draw) -> list[str]:
@@ -232,6 +238,60 @@ def test_a_narration_that_fails_with_no_refused_run_on_ends_the_run_and_releases
     with pytest.raises(SystemExit) as ended:
         cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
     assert (ended.value.code, taken) == (2, ["failed"])
+    assert (repository.ROOT / Edition("en").cast).read_bytes() == held
+    assert said_released(capsys) == []
+    assert record_of()[narration_converge.RELEASED] == []
+
+
+def test_a_released_thought_whose_take_a_line_refuses_gets_candidates_in_a_round(
+    studio, narrated, voiced, monkeypatch, capsys
+):
+    # The take that the narration after the release makes of 26.1 at its segment's seed ends
+    # abruptly, and so does every candidate.
+    begun(narrated, voiced, run_ons(1))
+    taken = narrating(monkeypatch, voiced, iter(["refuse", "narrate"]).__next__)
+    narrate = narration_converge.narrate
+
+    def made_anew(code: str) -> None:
+        narrate(code)
+        shutil.rmtree(repository.ROOT / "build/audio")
+        plans = [{"text": text, "spoken_text": text} for text in SAID]
+        narrated([voiced(natural=False), voiced(), voiced()], plans)
+
+    monkeypatch.setattr(narration_converge, "narrate", made_anew)
+    studio.sound = lambda _seed, _text: voiced(natural=False)
+    with pytest.raises(SystemExit, match="en: 1 thoughts are unsettled"):
+        cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    assert taken == ["refused", "narrated"]
+    assert said_released(capsys) == [["26.1"]]
+    record = record_of()
+    assert record[narration_converge.RELEASED] == ["26.1"]
+    # 26.1, refused by its line, gets a candidate in round 1, as any refused thought does.
+    (entry,) = record["thoughts"]
+    assert (entry["thought"], entry["first"]["failed"]) == ("26.1", ["ending"])
+    first = entry["candidates"][0]
+    assert (first["kind"], first["round"], first["seed"]) == ("plain", 1, seed_of(11))
+    assert [*record["unsettled"]] == ["26.1"]
+
+
+def test_a_narration_that_raises_no_failed_process_releases_nothing(
+    studio, narrated, voiced, monkeypatch, capsys
+):
+    # The narration raises synthesis's own refusal, not a failed narration process, though 26.1's
+    # request then stands refused: the run ends with that error.
+    begun(narrated, voiced, run_ons(1))
+    held, asked = (repository.ROOT / Edition("en").cast).read_bytes(), []
+
+    def narrate(code: str) -> None:
+        asked.append(code)
+        if len(asked) == 1:
+            synthesized(voiced)
+
+    monkeypatch.setattr(narration_converge, "narration_due", lambda _code: True)
+    monkeypatch.setattr(narration_converge, "narrate", narrate)
+    with pytest.raises(SystemExit) as ended:
+        cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    assert (ended.value.code, asked) == (2, ["en"])
     assert (repository.ROOT / Edition("en").cast).read_bytes() == held
     assert said_released(capsys) == []
     assert record_of()[narration_converge.RELEASED] == []
