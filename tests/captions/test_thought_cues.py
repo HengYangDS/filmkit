@@ -494,6 +494,62 @@ def test_a_token_without_a_sound_at_a_thoughts_edge_stays_in_the_cue_of_the_line
     assert [[cue["text"] for cue in cues] for cues in gate.values()] == [edition[:1], edition[1:]]
 
 
+def test_a_brief_cue_at_a_thoughts_edge_joins_no_cue_of_the_next_thought():
+    # The authored line that ends the first thought carries the dash that opens the second, which
+    # holds no spoken unit, and is shown 0.7 s. It holds into the 0.1 s of quiet before the next
+    # thought's first line instead of joining it, so no cue shows a word of the next thought
+    # before that thought is heard, and each thought alone shows the edition's cues of it.
+    words = [("它", 1.0, 1.15), ("停", 1.15, 1.3), ("了", 1.3, 1.45)]
+    words += [(c, 1.8 + 0.15 * n, 1.95 + 0.15 * n) for n, c in enumerate("团队核对每个值")]
+    words += [(c, 3.0 + 0.15 * n, 3.15 + 0.15 * n) for n, c in enumerate("再存入档案")]
+    lines = ["它停了。——", "团队核对每个值，", "再存入档案。"]
+    segment = {
+        **unauthored(["它停了。", "——团队核对每个值，再存入档案。"], words, 4.5),
+        "caption_phrases": lines,
+    }
+    tail = {"tail_seconds": 0.25}
+    edition = captions_timing.timed_caption_cues(
+        {"caption_timing": tail, "segments": [segment]}, "zh"
+    )
+    assert [cue["text"] for cue in edition] == lines
+    shown = (edition[0]["start"], edition[0]["end"], edition[1]["start"])
+    assert shown == pytest.approx((1.0, 1.8, 1.8))
+    thoughts = [segment["words"][:3], segment["words"][3:]]
+    each = [
+        captions_timing.thought_cues(segment, n, own, hold=0.3, timing=tail, code="zh")
+        for n, own in enumerate(thoughts, 1)
+    ]
+    assert [[cue["text"] for cue in cues] for cues in each] == [lines[:1], lines[1:]]
+
+
+def test_a_line_that_carries_the_next_thoughts_dash_is_its_own_thoughts_cue_on_every_path():
+    # The first thought ends inside a quotation, so no caption sentence ends there, and its
+    # authored line carries the dash that opens the second. That line reads above the rate in the
+    # edition and joins no cue of the second thought, so the edition and each thought timed alone
+    # show the same cues, and one declared exception settles the sound gate and the line alike.
+    groups = ['She said "Stop. ', '— then check it again," and left the room.']
+    first = ["She", "said", "Stop"]
+    second = ["then", "check", "it", "again", "and", "left", "the", "room"]
+    words = [(w, 0.3 + 0.07 * n, 0.363 + 0.07 * n) for n, w in enumerate(first)]
+    words += [(w, 0.96 + 0.07 * n, 1.023 + 0.07 * n) for n, w in enumerate(second)]
+    segment = {
+        **unauthored(groups, words, 3.2),
+        "caption_phrases": ['She said "Stop. — ', 'then check it again," and left the room.'],
+    }
+    edition = captions_timing.timed_caption_cues(closing(segment), "en")
+    shown = ["She said “Stop. — ", "then check it again,” and left the room."]
+    assert [cue["text"] for cue in edition] == shown
+    gate = alone(segment, "closing")
+    assert [[cue["text"] for cue in cues] for cues in gate.values()] == [shown[:1], shown[1:]]
+    fast = "She said “Stop. —"
+    for cues, rate in ((edition, 30.4), (gate["01.1"], 51.1)):
+        found = captions_timing.fast_cues(cues, "en", ())
+        assert [(cue["text"], cue["characters_per_second"]) for cue in found] == [(fast, rate)]
+    kept = film.RateException(edition="en", text=fast, reason="a quoted interruption")
+    assert captions_timing.fast_cues(edition, "en", (kept,)) == []
+    assert all(captions_timing.fast_cues(cues, "en", (kept,)) == [] for cues in gate.values())
+
+
 def test_the_hold_before_a_thought_reads_its_first_line_from_where_that_line_begins():
     # Case 20 with a sentence after it: the second thought's first line, as the timing takes it,
     # is "& the team checks every value before it is stored in the archive. ", which begins at
