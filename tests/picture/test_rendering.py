@@ -20,7 +20,7 @@ import filmkit.picture.encoding as encoding
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
 import filmkit.repository as repository
-from filmkit.child_processes import MissingToolError
+from filmkit.child_processes import MissingToolError, UnfinishedError
 from filmkit.film import FILM
 from filmkit.picture.rendering import PictureError
 from filmkit.production import STAGE_RECORD
@@ -242,9 +242,9 @@ def test_rendering_records_a_completed_render_that_binds(staged, root, tmp_path,
 def test_rendering_refuses_a_failed_render_after_recording_it(staged, tmp_path, monkeypatch):
     edition = staged
     with pytest.raises(PictureError, match="did not complete"):
-        render(monkeypatch, edition, renderer(tmp_path, "raise SystemExit(3)"), 60)
+        render(monkeypatch, edition, renderer(tmp_path, "raise SystemExit(1)"), 60)
     receipt = repository.read(edition.render_receipt)
-    assert (receipt["exit"], receipt["timed_out"], receipt["output_sha256"]) == (3, False, None)
+    assert (receipt["exit"], receipt["timed_out"], receipt["output_sha256"]) == (1, False, None)
 
 
 def test_failed_rendering_stops_its_remaining_workers(staged, tmp_path, monkeypatch):
@@ -271,7 +271,7 @@ def test_failed_rendering_stops_its_remaining_workers(staged, tmp_path, monkeypa
         """,
     )
     try:
-        with pytest.raises(PictureError, match="did not complete"):
+        with pytest.raises(UnfinishedError, match="exited with status 3"):
             render(monkeypatch, staged, fake, 10)
         receipt = repository.read(staged.render_receipt)
         assert (receipt["exit"], receipt["timed_out"]) == (3, False)
@@ -386,7 +386,7 @@ def test_rendering_stops_the_whole_process_group_at_its_deadline(staged, tmp_pat
         """,
     )
     started = time.monotonic()
-    with pytest.raises(PictureError, match="did not complete"):
+    with pytest.raises(UnfinishedError, match="passed its deadline of 2 s"):
         render(monkeypatch, edition, fake, 2)
     assert time.monotonic() - started < 10
     receipt = repository.read(edition.render_receipt)

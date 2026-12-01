@@ -3,15 +3,18 @@ repository installs and FFmpeg, on a stage of a small composition of the test's 
 it writes are read by the engine's own contract of a picture's video (`filmkit.media`)."""
 
 import json
+import os
 import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
 from real_processes import wait_for
 
+import filmkit.child_processes as child_processes
 import filmkit.media as media
 import filmkit.picture.browser as picture_browser
 import filmkit.picture.renderer as picture_renderer
@@ -164,6 +167,39 @@ def test_a_draw_that_fails_midway_fails_the_render_at_once(stage, film_root):
         assert (receipt["exit"], receipt["timed_out"], receipt["drawn_sha256"]) == (1, False, None)
         found = subprocess.run(["pgrep", "-f", str(folder)], capture_output=True, text=True)
         assert found.stdout.split() == []
+
+
+def test_a_span_that_a_signal_ends_leaves_the_render_unfinished(stage, tmp_path, monkeypatch):
+    # An encoder that takes nothing holds each span at its first frame, until SIGKILL ends the
+    # first span.
+    encoders = tmp_path / "encoders"
+    encoders.mkdir()
+    (encoders / "ffmpeg").write_text("#!/bin/sh\nwhile :; do sleep 1; done\n")
+    (encoders / "ffmpeg").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{encoders}:{os.environ['PATH']}")
+    folder = stage("held", 1920, 1080)
+    first = folder.with_name(folder.name + "-spans") / "span-0.crc"
+
+    def running(named):
+        found = subprocess.run(["pgrep", "-f", str(named)], capture_output=True, text=True)
+        return [int(line) for line in found.stdout.split()]
+
+    def end_the_first():
+        if wait_for(lambda: running(first) != [], 60):
+            for pid in running(first):
+                os.kill(pid, signal.SIGKILL)
+
+    ending = threading.Thread(target=end_the_first)
+    ending.start()
+    try:
+        with pytest.raises(child_processes.UnfinishedError, match="exited with status 2"):
+            drawn(folder, 2)
+    finally:
+        ending.join()
+    receipt = repository.read(folder.with_suffix(".2.json"))
+    assert (receipt["exit"], receipt["timed_out"], receipt["drawn_sha256"]) == (2, False, None)
+    # Neither span and neither encoder is left.
+    assert wait_for(lambda: running(folder) == [], 20)
 
 
 def test_a_render_asked_to_end_leaves_no_span_and_no_encoder(stage, film_root, processes):

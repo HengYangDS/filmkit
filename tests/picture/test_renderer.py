@@ -275,6 +275,39 @@ def test_a_render_that_reports_no_drawn_frames_is_refused_after_its_receipt(
     assert (receipt["exit"], receipt["drawn_sha256"], receipt["spans"]) == (0, None, None)
 
 
+@pytest.mark.parametrize(
+    ("body", "deadline", "ended", "exit_code"),
+    [
+        ("raise SystemExit(2)", 60, "exited with status 2", 2),
+        ("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)", 60, "was ended by SIGKILL", -9),
+        ("import time\ntime.sleep(30)", 1, "passed its deadline of 1 s", None),
+    ],
+)
+def test_a_render_that_does_not_finish_is_a_failure_after_its_receipt(
+    film_root, tmp_path, monkeypatch, body, deadline, ended, exit_code
+):
+    # A renderer that could not finish is no refusal of the film's: the render raises it as a
+    # failure to finish, in one line that names how it ended and its receipt.
+    edition = Edition("zh")
+    film_root.staged(edition)
+    launched(monkeypatch, tmp_path, body)
+    with pytest.raises(child_processes.UnfinishedError) as failed:
+        picture_rendering.render_picture(edition, deadline)
+    receipt = repository.relative(edition.render_receipt)
+    assert str(failed.value) == f"The renderer did not finish: it {ended}; its receipt is {receipt}"
+    written = repository.read(edition.render_receipt)
+    assert (written["exit"], written["timed_out"]) == (exit_code, exit_code is None)
+
+
+def test_a_renderer_that_refuses_is_refused_after_its_receipt(film_root, tmp_path, monkeypatch):
+    edition = Edition("zh")
+    film_root.staged(edition)
+    launched(monkeypatch, tmp_path, "raise SystemExit(1)")
+    with pytest.raises(PictureError, match="did not complete"):
+        picture_rendering.render_picture(edition, 60)
+    assert repository.read(edition.render_receipt)["exit"] == 1
+
+
 def test_a_report_left_by_an_earlier_run_is_not_this_runs(film_root, tmp_path, monkeypatch):
     edition = Edition("zh")
     film_root.staged(edition)
@@ -282,7 +315,7 @@ def test_a_report_left_by_an_earlier_run_is_not_this_runs(film_root, tmp_path, m
     left = stage.with_name(stage.name + "-spans.json")
     left.write_text(json.dumps({"drawn_sha256": "cd" * 32}))
     launched(monkeypatch, tmp_path, "raise SystemExit(3)")
-    with pytest.raises(PictureError, match="did not complete"):
+    with pytest.raises(child_processes.UnfinishedError, match="exited with status 3"):
         picture_rendering.render_picture(edition, 60)
     assert repository.read(edition.render_receipt)["drawn_sha256"] is None
     assert not left.exists()

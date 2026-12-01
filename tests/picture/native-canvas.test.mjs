@@ -18,6 +18,17 @@ const run = promisify(execFile);
 const MODULE = fileURLToPath(
   new URL("../../src/filmkit/picture/native-canvas.mjs", import.meta.url),
 );
+// The module that ends an engine Node program with 2 where it cannot finish: the engine starts the renderer after it,
+// and the renderer's spans inherit it (design decision 1 of run-the-browser-tools-as-the-engine-tools-run).
+const ENDING = new URL("../../src/filmkit/unfinished.mjs", import.meta.url).href;
+/* The variables the engine starts the renderer with, the folder `bin` first on the PATH where one is named. */
+const started = (bin = null) => ({
+  env: {
+    ...process.env,
+    NODE_OPTIONS: `--import=${ENDING}`,
+    ...(bin ? { PATH: `${bin}:${process.env.PATH}` } : {}),
+  },
+});
 // The pictures' encoding as the engine's command gives it at 30 frames a second with a keyframe every 15.
 const ENCODER = [
   ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-g", "15", "-keyint_min", "15"],
@@ -232,7 +243,11 @@ test("a face that does not register fails the render", async () => {
   const folder = await stage("zh");
   await writeFile(join(folder, "fonts/ibm-plex-sans-bold.ttf"), "no font");
   await assert.rejects(
-    run(process.execPath, [MODULE, "render", folder, ...settings(join(folder, "..", "o.mp4"))]),
+    run(
+      process.execPath,
+      [MODULE, "render", folder, ...settings(join(folder, "..", "o.mp4"))],
+      started(),
+    ),
     (error) => error.code === 1 && /SampleLatinBold did not register/.test(error.stderr),
   );
 });
@@ -242,7 +257,7 @@ test("a stage is drawn with the faces its record names, all of them, and with no
   // A record that names no faces, as a stage of an earlier engine, is refused: the module reads no stylesheet.
   const unnamed = await stage("zh", { record: { faces: undefined } });
   await assert.rejects(
-    run(process.execPath, [MODULE, "render", unnamed, ...output(unnamed)]),
+    run(process.execPath, [MODULE, "render", unnamed, ...output(unnamed)], started()),
     (error) =>
       error.code === 1 &&
       /names no faces or no language; stage the picture again/.test(error.stderr),
@@ -250,7 +265,7 @@ test("a stage is drawn with the faces its record names, all of them, and with no
   // A font that the stage holds and no face registers is refused by its name.
   const more = await stage("zh", { record: { faces: FACES.slice(0, 3) } });
   await assert.rejects(
-    run(process.execPath, [MODULE, "render", more, ...output(more)]),
+    run(process.execPath, [MODULE, "render", more, ...output(more)], started()),
     (error) =>
       error.code === 1 &&
       /holds fonts\/ibm-plex-sans-bold\.ttf, which no face registers/.test(error.stderr),
@@ -265,24 +280,77 @@ const failing = (range = false) => `window.renderFrame = (seconds) => {
   if (seconds > 0.05) ${range ? "new Array(-1)" : "picture.noSuchCall()"};
 };`;
 
-test("a draw that fails midway ends the render at once, in one process and in spans", async () => {
+/* A stand-in for FFmpeg in a folder beside the stage, which it returns: it reads `frames` frames of the stage, or all
+ * its input where none are named, writes its output and exits 0. */
+async function encoderStandIn(folder, frames = null) {
+  const bin = join(folder, "..", "bin");
+  await mkdir(bin, { recursive: true });
+  const reads = frames === null ? "cat" : `head -c ${1920 * 1080 * 4 * frames}`;
+  const standIn = `#!/bin/sh
+for output; do :; done
+${reads} > /dev/null
+echo "a span" > "$output"
+exit 0
+`;
+  await writeFile(join(bin, "ffmpeg"), standIn);
+  await chmod(join(bin, "ffmpeg"), 0o755);
+  return bin;
+}
+
+test("a render whose encoder takes fewer frames than its span did not finish, though the encoder exits 0", async () => {
+  const folder = await stage("zh");
+  const bin = await encoderStandIn(folder, 1);
+  await assert.rejects(
+    run(
+      process.execPath,
+      [MODULE, "render", folder, ...settings(join(folder, "..", "o.mp4"))],
+      started(bin),
+    ),
+    (error) => error.code === 2 && /The encoder took \d+ of 60 frames/.test(error.stderr),
+  );
+});
+
+test("a render that cannot write its report did not finish", async () => {
+  // A stage of six frames.
+  const folder = await stage("zh", { record: { duration: 0.2 } });
+  const bin = await encoderStandIn(folder);
+  const report = join(folder, "..", "no-such-folder", "report.json");
+  await assert.rejects(
+    run(
+      process.execPath,
+      [MODULE, "render", folder, ...settings(join(folder, "..", "o.mp4"), "--report", report)],
+      started(bin),
+    ),
+    (error) => error.code === 2 && /ENOENT.*report\.json/.test(error.stderr),
+  );
+});
+
+test("a draw that fails midway is refused at once, naming the time at which the composition failed", async () => {
+  // In two spans of 30 frames each span fails, at its third frame or at its first.
+  const failed =
+    /The composition failed at (0\.067 s, frame 2|1 s, frame 30): .*(noSuchCall|Invalid array length)/;
   for (const [spans, script] of [
     [1, failing()],
     [2, failing()],
     [1, failing(true)],
   ]) {
     const folder = await stage("zh", { script });
+    const bin = await encoderStandIn(folder);
     const began = Date.now();
     await assert.rejects(
-      run(process.execPath, [
-        ...[MODULE, "render", folder],
-        ...settings(join(folder, "..", "o.mp4"), "--spans", String(spans)),
-      ]),
-      // The status is a failed render's, also for a RangeError of the composition; a span's failure is named.
+      run(
+        process.execPath,
+        [
+          ...[MODULE, "render", folder],
+          ...settings(join(folder, "..", "o.mp4"), "--spans", String(spans)),
+        ],
+        started(bin),
+      ),
+      // The status is a refusal's, also for a RangeError of the composition; a span's refusal is named.
       (error) =>
         error.code === 1 &&
         (spans === 1 || /Span [12] of 2 ended with 1/.test(error.stderr)) &&
-        /noSuchCall|Invalid array length/.test(error.stderr),
+        failed.test(error.stderr),
     );
     // It ended by itself, well before any deadline, and left no encoder and no span of this stage running.
     assert.ok(Date.now() - began < 20000);
@@ -291,38 +359,20 @@ test("a draw that fails midway ends the render at once, in one process and in sp
   }
 });
 
-test("an encoder that takes fewer frames than the span fails it, though it exits 0", async () => {
-  const folder = await stage("zh");
-  // A stand-in for FFmpeg that reads one frame, writes its output and exits 0.
-  const bin = join(folder, "..", "bin");
-  await mkdir(bin);
-  const standIn = `#!/bin/sh
-for output; do :; done
-head -c ${1920 * 1080 * 4} > /dev/null
-echo "one frame" > "$output"
-exit 0
-`;
-  await writeFile(join(bin, "ffmpeg"), standIn);
-  await chmod(join(bin, "ffmpeg"), 0o755);
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
-  await assert.rejects(
-    run(process.execPath, [MODULE, "render", folder, ...settings(join(folder, "..", "o.mp4"))], {
-      env,
-    }),
-    (error) => error.code === 1 && /The encoder took \d+ of 60 frames/.test(error.stderr),
-  );
-});
-
 test("the spans' folder holds nothing but spans, and one that holds anything else is refused", async () => {
   const folder = await stage("zh");
   const work = join(folder, "..", "kept");
   await mkdir(work);
   await writeFile(join(work, "notes.txt"), "a film's build");
   await assert.rejects(
-    run(process.execPath, [
-      ...[MODULE, "render", folder],
-      ...settings(join(folder, "..", "o.mp4"), "--spans", "2", "--work", work),
-    ]),
+    run(
+      process.execPath,
+      [
+        ...[MODULE, "render", folder],
+        ...settings(join(folder, "..", "o.mp4"), "--spans", "2", "--work", work),
+      ],
+      started(),
+    ),
     (error) => error.code === 1 && /holds notes\.txt, which no render wrote/.test(error.stderr),
   );
   assert.equal(await readFile(join(work, "notes.txt"), "utf8"), "a film's build");

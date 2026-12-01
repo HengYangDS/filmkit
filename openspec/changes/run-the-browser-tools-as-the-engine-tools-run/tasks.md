@@ -6,7 +6,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 2. Slice 1: the renderer and the players' check under the exit rule
 
-- [ ] 2.1 Write the slice's tests (design decision 9), each failing on the base for the reason it states:
+- [x] 2.1 Write the slice's tests (design decision 9), each failing on the base for the reason it states:
   - `tests/test_tools.py`: the environment an engine Node program starts in carries `--import` of `unfinished.mjs` after the caller's `NODE_OPTIONS` and the recorder's options, and the renderer's is that environment without the native-library variable;
   - `tests/picture/test_renderer.py`: `record_render` of a stand-in renderer that exits 2, of one that SIGKILL ends and of one past a one-second deadline each writes its receipt stating the exit and raises `UnfinishedError` naming it; one that exits 1 raises `PictureError` (a guard); and `test_a_report_left_by_an_earlier_run_is_not_this_runs` (`:276-287`), whose stand-in exits 3, expects `UnfinishedError` where it expected `PictureError`;
   - `tests/picture/native-canvas.test.mjs`, the module started as the engine starts it: an encoder that takes fewer frames than its span and a report the renderer cannot write each end it with 2; a draw that fails midway still ends it with 1 and now names the time at which the composition failed, which the base names nowhere (`native-canvas.mjs:202-208`, `:388`); a face that does not register and a spans' folder that holds another file each still end it with 1 (guards);
@@ -16,7 +16,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
   - `tests/delivery/player-receipt.test.mjs`: a launch that throws, a read past its deadline and a browser that disconnects during the read each leave a receipt with `finished` false and the status 2; a failing page still gives 1 (a guard);
   - `tests/delivery/test_folder.py`: a players' check that exits 2 delivers nothing, and the delivery raises its failure, not `DeliveryRefusedError` (a guard).
 
-  Done when each test fails on the base for its stated reason and each guard passes there.
+  Done when each test fails on the base for its stated reason and each guard passes there. At the base each test of the list fails for its stated reason and each guard passes (`runs/red-2-py.out`, `runs/red-2-node.out`, `runs/red-2-native-render.out`); the span's test, in a file marked `ffmpeg`, runs its own stand-in encoder. Three more readers of `record_render` read an unfinished render as a refusal, so they now expect the failure to finish and fail at the base too: `test_rendering.py`'s workers after status 3 and its group at the deadline, and `test_draft.py`'s draft. Two tests whose names say a render failed now end it with 1, a refusal, and pass at the base: `test_rendering.py`'s failed render and `test_repair.py`'s failed attempt (`runs/guard-2-repair-ffmpeg.out`).
 
 - [ ] 2.2 State once in `tools.py` the environment an engine Node program starts in, and start `tools.run` and `renderer.run_renderer` in it (design decision 1). Done when the first test of 2.1 passes, and so do `tests/test_tools.py` and `tests/picture/test_renderer.py` but for the tests of 2.4.
 - [ ] 2.3 Refuse with `StageError` in `picture/native-canvas.mjs` what design decision 2 lists, end any other error with 2, and read a `StageError` as the mass audit's refusal in `picture/mass-audit.mjs`. Done when the tests of 2.1 in `native-canvas.test.mjs` and `mass-audit.test.mjs` pass, and so do both files whole.

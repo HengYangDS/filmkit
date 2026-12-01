@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from importlib.metadata import version
 from pathlib import Path
 
@@ -96,6 +97,33 @@ def test_a_tool_runs_at_the_film_root_with_the_renderers_browser(
     monkeypatch.setenv("FILM_CHROMIUM_PATH", str(named))
     assert tools.run("geometry-check", []) == 0
     assert json.loads(capfd.readouterr().out)["browser"] == str(named)
+
+
+def test_an_engine_node_program_starts_after_the_tools_ending(film, tmp_path, monkeypatch, capfd):
+    # A tool and the renderer start in one environment: the caller's options, the recorder's, then
+    # the module that ends with 2 a program that cannot finish (`unfinished.mjs`).
+    monkeypatch.setenv("NODE_OPTIONS", "--no-warnings")
+    recorded = {"NODE_OPTIONS": "--no-warnings --no-deprecation"}
+    monkeypatch.setattr(tools.opens, "node_options", lambda: recorded)
+    monkeypatch.setenv(picture_renderer.LIBRARY_VARIABLE, str(tmp_path / "another.node"))
+    started = f"--no-warnings --no-deprecation --import={tools.UNFINISHED.as_uri()}"
+    package = tmp_path / "package"
+    (package / "picture").mkdir(parents=True)
+    (package / "picture/geometry-check.mjs").write_text("console.log(process.env.NODE_OPTIONS);")
+    monkeypatch.setattr(tools, "PACKAGE", package)
+    assert tools.run("geometry-check", []) == 0
+    assert capfd.readouterr().out == f"{started}\n"
+    # The renderer's is the same, without the variable that names another native library.
+    shown, renderer = tmp_path / "environment.json", tmp_path / "renderer"
+    renderer.write_text(
+        f"#!{sys.executable}\nimport json, os\n"
+        f"open({str(shown)!r}, 'w').write(json.dumps(dict(os.environ)))\n"
+    )
+    renderer.chmod(0o755)
+    assert picture_renderer.run_renderer([str(renderer)], 30) == (0, False)
+    environment = json.loads(shown.read_text())
+    assert environment["NODE_OPTIONS"] == started
+    assert picture_renderer.LIBRARY_VARIABLE not in environment
 
 
 @pytest.mark.parametrize(

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 
 import { measureMass, readLit } from "../../src/filmkit/picture/mass-audit.mjs";
-import { SAMPLE, scratchFolder, stage } from "./sample-film.mjs";
+import { FACES, SAMPLE, scratchFolder, stage } from "./sample-film.mjs";
 
 const TOOL = fileURLToPath(new URL("../../src/filmkit/picture/mass-audit.mjs", import.meta.url));
 // The module `filmkit.tools.run` imports before every tool, which ends a crash with status 2.
@@ -254,6 +254,27 @@ test("the tool writes a refusal's reason into its report and exits 1, as the gat
       {
         encoding: "utf8",
       },
+    );
+    assert.equal(ran.status, 1, ran.stderr);
+    const report = JSON.parse(ran.stdout);
+    assert.deepEqual(Object.keys(report), ["refused"]);
+    assert.match(report.refused, reason);
+  }
+});
+
+test("a stage whose fonts do not all register is refused in the audit's report, with status 1", async () => {
+  // The audit opens a stage with the renderer's own openPicture, whose refusals of a stage are the audit's.
+  const unregistered = await stage("en", { record: { faces: FACES.slice(0, 3) } });
+  const broken = await stage("en");
+  await writeFile(join(broken, "fonts/ibm-plex-sans-bold.ttf"), "no font");
+  for (const [folder, reason] of [
+    [unregistered, /holds fonts\/ibm-plex-sans-bold\.ttf, which no face registers$/],
+    [broken, /^The face SampleLatinBold did not register from fonts\/ibm-plex-sans-bold\.ttf in /],
+  ]) {
+    const ran = spawnSync(
+      process.execPath,
+      [`--import=${ENDING}`, TOOL, folder, "--text-renderer", "system"],
+      { encoding: "utf8" },
     );
     assert.equal(ran.status, 1, ran.stderr);
     const report = JSON.parse(ran.stdout);

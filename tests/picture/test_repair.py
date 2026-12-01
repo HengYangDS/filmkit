@@ -411,7 +411,7 @@ def test_one_attempt_renders_both_pictures_where_each_holds_a_fault(pair, film_r
 def test_a_render_that_fails_in_an_attempt_is_recorded_with_the_way_back(pair, film_root, takes):
     rendered(pair, takes, uncaptioned=[FRAGMENT])
     faulty = pair.rendered(False).file.read_bytes()
-    film_root.renderer.write_text(f"#!{sys.executable}\nraise SystemExit(3)\n")
+    film_root.renderer.write_text(f"#!{sys.executable}\nraise SystemExit(1)\n")
     with pytest.raises(PictureError) as refusal:
         picture_repair.repair_pictures(pair, 2, 60)
     folder = f"{REPAIRS}/1"
@@ -423,7 +423,7 @@ def test_a_render_that_fails_in_an_attempt_is_recorded_with_the_way_back(pair, f
     attempt = repository.read(repository.ROOT / folder / "attempt.json")
     assert attempt["error"] == "Native picture render did not complete from the current stage"
     assert [(name, receipt["exit"]) for name, receipt in attempt["rendered"].items()] == [
-        ("uncaptioned", 3)
+        ("uncaptioned", 1)
     ]
     assert "verdict" not in attempt
     assert (repository.ROOT / folder / pair.rendered(False).file.name).read_bytes() == faulty
@@ -471,6 +471,30 @@ def test_a_later_comparison_that_one_render_cannot_repair_names_the_attempts(
     )
     assert outputs(film_root) == ["captioned", "uncaptioned", "uncaptioned"]
     assert repository.read(repository.ROOT / REPAIRS / "1/attempt.json")["verdict"] == "refuse"
+
+
+def test_a_repair_whose_render_does_not_finish_ends_with_2_in_one_line(
+    pair, film_root, monkeypatch, capsys
+):
+    # The comparison refused a fault of the captioned picture, whose renderer then cannot finish:
+    # no refusal of the film's, so the repair ends as a command that could not finish.
+    faulty = pair.rendered(True)
+    faulty.file.parent.mkdir(parents=True, exist_ok=True)
+    faulty.file.write_bytes(b"a faulty picture")
+    repository.write(faulty.receipt, {"exit": 0, "timed_out": False})
+    repository.write(pair.caption_equivalence, {"verdict": "refuse", "findings": ["a fault"]})
+    monkeypatch.setattr(
+        picture_repair, "current_record", lambda e: repository.read(e.caption_equivalence)
+    )
+    named = {"captioned": [{**FAULT, "picture": "captioned"}]}
+    monkeypatch.setattr(picture_repair.faults, "repairable", lambda record, code: named)
+    film_root.renderer.write_text(f"#!{sys.executable}\nraise SystemExit(3)\n")
+    with pytest.raises(SystemExit) as ended:
+        picture_repair.main(["--language", "zh"])
+    assert ended.value.code == child_processes.UNFINISHED
+    attempt = repository.read(repository.ROOT / REPAIRS / "1" / "attempt.json")
+    assert attempt["error"].startswith("The renderer did not finish: it exited with status 3; ")
+    assert capsys.readouterr().err == f"repair-pictures: {attempt['error']}\n"
 
 
 def test_attempt_folders_are_numbered_by_ascii_digits_only(pair):

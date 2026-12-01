@@ -3,6 +3,7 @@
 import hashlib
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,8 @@ from filmkit.production import CODES
 
 # The build verifies: the delivery is asked of the folder alone (`delivered`).
 pytestmark = pytest.mark.usefixtures("verified_build")
+# The players' check as the engine runs it, which the delivery's film stands in for.
+CHECK_PLAYERS = delivery_folder.check_players
 
 
 def sha(text: str) -> str:
@@ -321,6 +324,27 @@ def test_a_player_check_the_host_cannot_run_delivers_nothing(film, monkeypatch):
     monkeypatch.setattr(delivery_folder, "rsync_version", lambda: "rsync  version 3.4.1")
     with pytest.raises(child_processes.MissingToolError, match="installs no @napi-rs/canvas"):
         delivery_folder.deliver(root, destination)
+    assert not destination.exists()
+
+
+def test_a_player_check_that_does_not_finish_delivers_nothing_and_refuses_nothing(
+    film, monkeypatch
+):
+    # The engine's tools raise a status of 2 as a failure to finish (`filmkit.tools.run`), before
+    # any page is read: no refusal of the film's stands on it.
+    root, destination = film
+    ran = []
+
+    def unfinished(tool, arguments, **_):
+        ran.append(tool)
+        raise subprocess.CalledProcessError(2, ["node", tool, *arguments])
+
+    monkeypatch.setattr(delivery_folder, "check_players", CHECK_PLAYERS)
+    monkeypatch.setattr(delivery_folder.tools, "run", unfinished)
+    monkeypatch.setattr(delivery_folder, "rsync_version", lambda: "rsync  version 3.4.1")
+    with pytest.raises(subprocess.CalledProcessError) as failed:
+        delivery_folder.deliver(root, destination)
+    assert (failed.value.returncode, ran) == (2, ["player-check"])
     assert not destination.exists()
 
 

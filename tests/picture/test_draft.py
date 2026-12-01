@@ -17,7 +17,7 @@ import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
 import filmkit.picture.still_scan as still_scan
 import filmkit.repository as repository
-from filmkit.child_processes import MissingToolError
+from filmkit.child_processes import MissingToolError, UnfinishedError
 from filmkit.picture.rendering import PictureError
 from filmkit.production import Edition
 
@@ -156,7 +156,7 @@ def test_a_draft_that_does_not_complete_writes_its_receipt_and_no_scan(
     draft.parent.mkdir(parents=True)
     draft.write_text("an earlier draft")
     earlier(edition)
-    with pytest.raises(PictureError, match="did not complete"):
+    with pytest.raises(UnfinishedError, match="did not finish"):
         picture_draft.render_draft(edition, deadline)
     receipt = repository.read(receipt_path)
     assert {key: receipt[key] for key in ends} == ends
