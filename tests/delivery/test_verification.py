@@ -62,7 +62,6 @@ def test_an_edition_is_qualified_as_its_four_current_films():
         "language",
         "narration",
         "picture",
-        "package",
         "still_scan",
         "media",
         "media_seconds",
@@ -114,10 +113,9 @@ def test_the_bound_inputs_and_the_review_are_checked_without_the_decode(editions
         inputs.review()
         bound = delivery_verification.verify_bindings(edition)
         # The source is the source check's, whose record `filmkit verify` holds.
-        assert list(bound) == ["narration", "picture", "package", "still_scan"]
+        assert list(bound) == ["narration", "picture", "still_scan"]
         assert bound["narration"]["soundtrack_sha256"] == repository.sha(edition.soundtrack)
         assert bound["picture"]["picture_sha256"] == repository.sha(edition.picture)
-        assert bound["package"]["films"] == sorted(film.name for film in edition.films)
         # The still scan's requirement is one of them, answered from the film's record.
         scanned = edition.film(picture_still_scan.SCANNED_FILM).name
         assert bound["still_scan"]["film"] == scanned
@@ -132,7 +130,7 @@ def test_the_bound_inputs_and_the_review_are_checked_without_the_decode(editions
 def test_the_verifier_reports_the_bound_inputs_where_it_reported_them(monkeypatch):
     edition = production.Edition("zh")
     assert delivery_verification.verify_bindings(edition) == {
-        name: name for name in ("narration", "picture", "package", "still_scan")
+        name: name for name in ("narration", "picture", "still_scan")
     }
     # The command's report holds what the one check gives, in the phase it ran them in.
     phases = []

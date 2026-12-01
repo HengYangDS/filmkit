@@ -1,5 +1,5 @@
-"""The verifier's binding of both rendered pictures, their equivalence, the captioned picture's
-geometry and its shot plan."""
+"""The verifier's reading of both rendered pictures: their equivalence and the captioned
+picture's geometry, which its run records do not state."""
 
 import pytest
 
@@ -26,8 +26,9 @@ def test_the_current_picture_passes(inputs, monkeypatch):
         "geometry_frames": 240,
         "browser": "Chromium",
     }
-    # Each receipt is bound to its own picture.
-    assert bound == [("captioned", True), ("uncaptioned", False)]
+    # No receipt is bound to its inputs here: the renders' run records bind them (design decision
+    # 5 of key-outputs-by-their-inputs).
+    assert bound == []
 
 
 @pytest.mark.parametrize(
@@ -74,11 +75,4 @@ def test_geometry_that_does_not_cover_the_staged_film_is_refused(inputs, key, va
 def test_a_restaged_picture_is_refused(inputs):
     inputs.edition.rendered().page.write_text("<html>restaged</html>")
     with pytest.raises(VerificationError, match="does not cover the current staged film"):
-        delivery_verification.verify_picture(inputs.edition)
-
-
-@pytest.mark.parametrize("key", ["script_sha256", "composition_sha256", "timeline_sha256"])
-def test_a_shot_plan_of_other_picture_inputs_is_refused(inputs, key):
-    inputs.change(inputs.root / inputs.edition.shot_plan, key, value="0" * 64)
-    with pytest.raises(VerificationError, match="Shot plan differs"):
         delivery_verification.verify_picture(inputs.edition)

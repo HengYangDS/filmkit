@@ -31,9 +31,12 @@ def test_a_build_that_the_films_folder_below_a_host_root_holds_passes_every_chec
     assert built.tree() == before
 
 
-def test_a_moved_soundtrack_refuses_as_the_verifier_words_it(built):
+def test_a_soundtrack_of_no_wave_refuses_as_the_verifier_words_it(built):
+    # The verifier asks the soundtrack's shape, which no run record states; the record check
+    # refuses its bytes where no record accounts for them (design decision 5 of
+    # key-outputs-by-their-inputs).
     built.editions["en"].edition.soundtrack.write_bytes(b"another soundtrack")
-    assert unchanged_refusal(built) == "en: Narration custody differs from the current script"
+    assert unchanged_refusal(built) == "en: Soundtrack must be exact 48 kHz stereo for the runtime"
 
 
 def test_an_edition_without_its_film_s_still_scan_refuses_as_the_scan_words_it(built):
@@ -133,7 +136,7 @@ def test_the_checks_refuse_in_their_order_and_the_first_stops_the_command(built)
     # The sources declared are asked last: every other refusal comes before this one's.
     built.declare(["content/absent.json"])
     absent = []
-    assert refused(absent).startswith("en: Narration custody differs")
+    assert refused(absent).startswith("en: Soundtrack must be exact 48 kHz stereo")
     # The Chinese edition was asked whole before the English one, whose stage was not reached.
     assert built.asked == [("zh", uncaptioned_stage("zh"), False)]
     edition.soundtrack.write_bytes(soundtrack)

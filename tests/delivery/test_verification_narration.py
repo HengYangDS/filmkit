@@ -1,4 +1,4 @@
-"""The verifier's narration custody and caption contract."""
+"""The verifier's reading of the narration's content and the caption contract."""
 
 import json
 
@@ -93,6 +93,24 @@ def test_current_narration_passes_and_validates_every_selected_recording(inputs)
     ]
 
 
+def test_a_selection_of_an_earlier_script_passes(inputs):
+    # A change of the script's anchors alone leaves the part of it that the selection binds as it
+    # was: the selection does not run again and states the earlier script's SHA-256, while the
+    # assembly, run again, states the current one. Their run records bind both, so the verifier
+    # compares no digest of them (design decision 5 of key-outputs-by-their-inputs).
+    edition = inputs.edition
+    script = inputs.root / edition.script
+    earlier = repository.sha(script)
+    inputs.change(script, "segments", "0", "anchored_groups", value=["{a}数据{/a}先行。"])
+    inputs.change(edition.audio_assembly, "script_sha256", value=repository.sha(script))
+    assert repository.read(edition.narration_selected)["script_sha256"] == earlier
+    assert delivery_verification.verify_narration(edition)["segments"] == 2
+
+
+def no_wave(inputs):
+    inputs.edition.soundtrack.write_bytes(b"no wave")
+
+
 def recording_changed(inputs):
     (inputs.edition.ear_first / "recordings/02.wav").write_text("another take")
 
@@ -112,10 +130,7 @@ def timeline(*keys, value):
 @pytest.mark.parametrize(
     ("damage", "message"),
     [
-        (selected("script_sha256", value="0"), "custody"),
-        (selected("cast_sha256", value="0"), "custody"),
-        (assembly("script_sha256", value="0"), "custody"),
-        (assembly("soundtrack_sha256", value="0"), "custody"),
+        (no_wave, "exact 48 kHz stereo"),
         (lambda inputs: inputs.soundtrack(2 * 44100, rate=44100), "exact 48 kHz stereo"),
         (lambda inputs: inputs.soundtrack(2 * 48000, channels=1), "exact 48 kHz stereo"),
         (lambda inputs: inputs.soundtrack(3 * 48000), "exact 48 kHz stereo"),
@@ -134,7 +149,7 @@ def timeline(*keys, value):
         (timeline("captions", "1", "end", value=7.5), "caption contract"),
     ],
 )
-def test_narration_custody_refusals(inputs, damage, message):
+def test_narration_content_refusals(inputs, damage, message):
     damage(inputs)
     with pytest.raises(VerificationError, match=message):
         delivery_verification.verify_narration(inputs.edition)

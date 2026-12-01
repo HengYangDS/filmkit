@@ -2,13 +2,10 @@
 
 import json
 
-import pytest
 import test_packaging
 
 import filmkit.delivery.packaging as delivery_packaging
-import filmkit.delivery.verification as delivery_verification
 import filmkit.repository as repository
-from filmkit.delivery.verification import VerificationError
 
 # The packaging tests' root, with FFmpeg and ExifTool simulated, under its own name.
 packaging_root = test_packaging.packaging_root
@@ -48,15 +45,3 @@ def test_a_derived_pairs_1080p_uncaptioned_film_names_the_captioned_file_it_read
     encodes = [command for command, _ in calls if command[0] == "ffmpeg" and "-f" in command]
     read = [command[command.index("-i") + 1].rsplit("/", 1)[-1] for command in encodes]
     assert read == [CAPTIONED, CAPTIONED, UNCAPTIONED, CAPTIONED]
-
-
-@pytest.mark.parametrize("source", [UNCAPTIONED, None])
-def test_the_verifier_refuses_a_member_that_names_another_source(inputs, source):
-    edition = inputs.edition
-    package = repository.read(edition.film_package)
-    assert all("source" in member for member in package["editions"])
-    delivery_verification.verify_package(edition)
-    package["editions"][0] = {**package["editions"][0], "source": source}
-    repository.write(edition.film_package, package)
-    with pytest.raises(VerificationError, match="Film package differs from its current inputs"):
-        delivery_verification.verify_package(edition)
