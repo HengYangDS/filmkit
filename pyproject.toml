@@ -45,7 +45,7 @@ packages = ["src/filmkit"]
 
 [dependency-groups]
 dev = [
-  "coverage==7.17.5",
+  "coverage==7.18.0",
   "pytest==9.2.0",
   "pytest-cov==7.1.0",
   "pytest-reportlog==1.0.0",
