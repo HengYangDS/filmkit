@@ -38,7 +38,11 @@ from mlx_audio.audio_io import write
 import filmkit.child_processes as child_processes
 import filmkit.repository as repository
 from filmkit.narration import carry, processes
-from filmkit.narration.group_generation import generate_native_groups, load_voice_model
+from filmkit.narration.group_generation import (
+    RefusedCutError,
+    generate_native_groups,
+    load_voice_model,
+)
 from filmkit.narration.pronunciation import (
     native_utterance_plan,
     pronunciation,
@@ -107,14 +111,21 @@ class Job:
 def main(argv: list[str] | None = None) -> None:
     """Narrate as the command line asks. A request to end while the narration's processes run,
     an interrupt, SIGTERM or a hang-up, ends them first and then the command, with one line
-    (`filmkit.child_processes.ending`)."""
+    (`filmkit.child_processes.ending`). A run-on thought whose cut does not hold on the take its
+    seed makes (`group_generation.RefusedCutError`), and narration processes that fail or whose
+    wait is cut short (`processes.ProcessesError`), refuse the narration in one line on standard
+    error that begins with the edition's code; a failed process's line quotes the last lines of
+    its log, the line it ended with among them."""
     with child_processes.ending("The narration was stopped by {request}"):
-        narrate(argv)
+        request = load_request(argv)
+        try:
+            narrate(request)
+        except (RefusedCutError, processes.ProcessesError) as refused:
+            raise SystemExit(f"{request.sources[0]}: {refused}") from None
 
 
-def narrate(argv: list[str] | None = None) -> None:
+def narrate(request: Request) -> None:
     """Plan the chosen segments, narrate those to generate and write the receipt."""
-    request = load_request(argv)
     jobs = speech_plan(request)
     if request.dry_run:
         for job in jobs:

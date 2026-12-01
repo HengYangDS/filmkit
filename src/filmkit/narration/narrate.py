@@ -16,9 +16,11 @@ Usage: python -m filmkit.narration.narrate
     --language <code> [--ids 06,07] [--dry-run] [--converging]
 --dry-run prints the narration plan without writing. Each step runs under this tool's
 interpreter, and none outlives a narration that is interrupted, asked to end (SIGTERM) or hung
-up on. A run that is not a dry run is a run of the node `narrate`, each step a phase
-(`filmkit.graph.runs`): one that narrates the whole edition writes the node's run record, and
-one of chosen segments (--ids) a partial record, which never makes the node fresh. The
+up on. A step that fails has said why on standard error, in its one line or its traceback: the
+narration then ends with the status 1 and adds nothing to it. A run that is not a dry run is a
+run of the node `narrate`, each step a phase (`filmkit.graph.runs`): one that narrates the whole
+edition writes the node's run record, and one of chosen segments (--ids) a partial record, which
+never makes the node fresh. The
 record of a run that narrates states how many processes the synthesis may use
 (`filmkit.narration.processes`), which `FILMKIT_NARRATION_PROCESSES` names; a value that is no
 count is refused before any step.
@@ -27,6 +29,7 @@ count is refused before any step.
 import argparse
 import enum
 import json
+import subprocess
 import sys
 import time
 
@@ -164,7 +167,11 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(refused)
     stopped = "The narration was stopped by {request}; its running step was ended with it"
     with child_processes.ending(stopped):
-        narrate(options.language, options.ids, scope)
+        try:
+            narrate(options.language, options.ids, scope)
+        except subprocess.CalledProcessError:
+            # The step said why; the run's record names the failure (`narrate`).
+            raise SystemExit(1) from None
 
 
 def narrate(code: str, ids: str, scope: Scope) -> None:

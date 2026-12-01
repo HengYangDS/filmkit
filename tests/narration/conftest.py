@@ -343,7 +343,8 @@ def engine(stand_ins, declared, voiced, monkeypatch, tmp_path):
 
     def narrate(code: str) -> None:
         state.narrations += 1
-        narration_synthesis.narrate([*sources, "--receipt", paths["receipt"]])
+        request = narration_synthesis.load_request([*sources, "--receipt", paths["receipt"]])
+        narration_synthesis.narrate(request)
         converging.write_checks(
             code, repository.read(paths["receipt"])["records"], converging.placed
         )

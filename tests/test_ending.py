@@ -41,7 +41,8 @@ note(sys.argv[1])
 time.sleep(30)
 """
 # What the synthesis does with a request to end, around the engine's narration in processes with
-# the stand-in as each process's command; `synthesis.main` is these two calls (SYNTHESIS).
+# the stand-in as each process's command; `synthesis.main` reads its request and narrates it with
+# these two calls (SYNTHESIS).
 NARRATION = """
 import json, pathlib, sys
 import filmkit.child_processes as child_processes
@@ -51,7 +52,7 @@ processes.repository.ROOT = root
 processes.child_command = lambda sources, ids, receipt: [
     sys.executable, "-B", standin, "process-" + "-".join(ids)
 ]
-def narrate(argv=None):
+def narrate(request=None):
     return processes.narrate(("script", "cast", "folder"), shares, root / "build/receipt.json")
 if __name__ == "__main__":
     with child_processes.ending("The narration was stopped by {request}"):
@@ -61,7 +62,7 @@ if __name__ == "__main__":
 SYNTHESIS = """
 import narration
 import filmkit.narration.synthesis as synthesis
-synthesis.narrate = narration.narrate
+synthesis.load_request, synthesis.narrate = lambda argv: argv, narration.narrate
 synthesis.main([])
 """
 # The narration command itself, its one step the script given.
