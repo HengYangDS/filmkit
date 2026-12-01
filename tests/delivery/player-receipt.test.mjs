@@ -85,10 +85,12 @@ async function boundDelivery(folder) {
  * as its read would further on; the player of the edition `hangs` then never opens, and any other
  * page's read stops there. A launcher with `fails` throws it. The browser tells its listeners that
  * it disconnected when it is closed, as the driver's does, and, where it `disconnects`, as the
- * player of `hangs` opens. Like the driver, the launcher ends the process at once on an interrupt,
- * with status 130, unless its options tell it to leave the interrupt to its caller. */
+ * player of `hangs` opens. A browser `lost` as the check asks its version ends as the driver's
+ * does when its connection closes: the pending request fails first, then the listeners are told.
+ * Like the driver, the launcher ends the process at once on an interrupt, with status 130, unless
+ * its options tell it to leave the interrupt to its caller. */
 const standIn =
-  ({ folder, writes, hangs, fails = null, disconnects = false }) =>
+  ({ folder, writes, hangs, fails = null, disconnects = false, lost = false }) =>
   async (options) => {
     // Read in node_modules/@puppeteer/browsers/lib/launch.js: `handleSIGINT`, `process.exit(130)`.
     if (options.handleSIGINT !== false) process.on("SIGINT", () => process.exit(130));
@@ -96,7 +98,14 @@ const standIn =
     const listeners = new Set();
     const disconnected = () => listeners.forEach((listener) => listener());
     return {
-      version: async () => "stand-in",
+      version: () => {
+        if (!lost) return Promise.resolve("stand-in");
+        // Read in node_modules/puppeteer-core/lib/puppeteer/cdp/Connection.js, `#onClose`: the
+        // pending requests are rejected, then `Disconnected` is emitted.
+        const pending = Promise.reject(Error("Protocol error (Browser.getVersion): Target closed"));
+        disconnected();
+        return pending;
+      },
       close: async () => disconnected(),
       on: (event, listener) => event === "disconnected" && listeners.add(listener),
       off: (event, listener) => listeners.delete(listener),
@@ -275,6 +284,12 @@ for (const [plan, deadline, error, title] of [
     /disconnected/,
     "its browser disconnects during the read",
   ],
+  [
+    { writes: [], hangs: null, lost: true },
+    undefined,
+    /Target closed/,
+    "its browser is lost as the check asks its version",
+  ],
 ])
   test(`a check did not finish where ${title}: its receipt says so and it ends with 2`, async () => {
     const { status, receipt } = await checked(plan, deadline);
@@ -284,6 +299,7 @@ for (const [plan, deadline, error, title] of [
   });
 
 test("a check that reads a failing page ends with 1", async () => {
-  const { status } = await checked({ writes: [], hangs: null });
+  const { status, receipt } = await checked({ writes: [], hangs: null });
   assert.equal(status, 1);
+  assert.equal(receipt.finished, true);
 });
