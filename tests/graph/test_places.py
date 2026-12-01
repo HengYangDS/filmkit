@@ -8,7 +8,7 @@ import stand_ins
 from stand_ins import CODES, ran, texts
 
 import filmkit.repository as repository
-from filmkit.graph import nodes, opens, plan, records, runs
+from filmkit.graph import build, nodes, opens, plan, records, runs
 from filmkit.production import Edition
 
 
@@ -122,6 +122,28 @@ def test_a_run_that_leaves_other_bytes_in_its_standing_keys_folder_fails(
     record = standing("assemble")
     assert record.outcome == "error"
     assert records.below_root(timeline) in record.refusal
+
+
+def test_a_build_makes_again_in_its_key_an_output_a_person_removed(table, monkeypatch):
+    # A render does not encode alike twice, and a refusal of the comparison asks for the picture's
+    # file to be removed and its node built: that build runs the standing record's key again.
+    made = iter(range(100))
+    monkeypatch.setitem(
+        stand_ins.WRITES, "render", lambda root, code: {"picture": f"picture {next(made)}"}
+    )
+    assert build.build(table, ["all"]).status == 0
+    first = standing("render")
+    picture = stated("render", "picture")
+    held = picture.read_text()
+    picture.unlink()
+    built = build.build(table, ["render:zh"])
+    assert (built.ran, built.status) == (["render:zh"], 0)
+    again = standing("render")
+    assert (again.outcome, again.refusal, again.key) == ("pass", None, first.key)
+    assert picture.read_text() != held
+    # The comparison read the picture that was removed; the render is fresh.
+    found = stand_ins.entries(table, "all")
+    assert (found["render:zh"].state, found["compare:zh"].state) == ("fresh", "stale")
 
 
 def test_a_replaced_record_stands_under_its_key_and_a_run_into_that_key_empties_its_folder(
