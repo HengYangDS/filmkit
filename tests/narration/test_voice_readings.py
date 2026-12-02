@@ -126,6 +126,16 @@ def test_a_reading_differs_by_its_tone_unless_one_side_is_neutral_or_a_sandhi(
     assert voice_readings.differs(declared, read, char) is differs
 
 
+def test_a_window_of_no_length_takes_its_neighbouring_words():
+    # The aligner gave 的 no length, as in the fused film's 13.8: its window runs from the start
+    # of the word before it to the end of the word after it; 条's keeps its own word's.
+    words = [("条目", 1.0, 1.4), ("的", 1.4, 1.4), ("名称", 1.4, 1.9)]
+    segment = {"id": "13", "text": "条目的名称。", "utterance_groups": ["条目的名称。"]}
+    segment["words"] = [{"text": text, "start": start, "end": end} for text, start, end in words]
+    found = voice_readings.windows([segment])
+    assert (found["13.1", 2], found["13.1", 0]) == ([1.0, 1.9], [1.0, 1.4])
+
+
 @pytest.fixture
 def sample(tmp_path, monkeypatch):
     """A copy of the sample's content as the film's root, its tokenizer linked."""

@@ -253,10 +253,27 @@ def heard_sha256(rows: Sequence[dict], thought: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def widened(times: Sequence[tuple[float, float]], unit: int) -> tuple[float, float]:
+    """A spoken unit's window among the units' `times`, each its aligned word's start and end:
+    that word's, or, where the aligner gave the word no length, from the start of the word
+    before it to the end of the word after it, as far as the segment holds them, so that the
+    window holds what is heard around it."""
+    start, end = times[unit]
+    if end > start:
+        return start, end
+    first, last = unit, unit
+    while first > 0 and times[first - 1] == times[unit]:
+        first -= 1
+    while last < len(times) - 1 and times[last + 1] == times[unit]:
+        last += 1
+    return times[max(first - 1, 0)][0], times[min(last + 1, len(times) - 1)][1]
+
+
 def windows(segments: Sequence[dict]) -> dict[tuple[str, int], list[float]]:
     """Each written character's window on an assembled soundtrack, by its thought and its place
     in the thought: the start and end, in seconds to the hundredth as the plan states times, of
-    the timeline segment's aligned word that holds its spoken unit (`aligned_lookup`)."""
+    the timeline segment's aligned word that holds its spoken unit (`aligned_lookup`), widened
+    to the words around it where that word has no length (`widened`)."""
     found = {}
     for segment in segments:
         items = [
@@ -268,7 +285,7 @@ def windows(segments: Sequence[dict]) -> dict[tuple[str, int], list[float]]:
         for number, thought in enumerate(segment.get("utterance_groups") or [segment["text"]], 1):
             for place, char in enumerate(thought):
                 if units(char):
-                    start, end = times[unit]
+                    start, end = widened(times, unit)
                     found[f"{segment['id']}.{number}", place] = [round(start, 2), round(end, 2)]
                     unit += len(units(char))
     return found
