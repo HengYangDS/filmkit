@@ -25,11 +25,17 @@ needs, are refused as stale.
 
 The voice's own tokenizer then reads each watched occurrence at its place in the spoken text the
 voice is given (`filmkit.narration.voice_readings`): an occurrence whose token reads it otherwise
-than declared is refused, with the token and its reading. A character that a `homophone` rule
-respells must lie in a declared word, and the dictionary must read the character the voice is
-given in its spoken thought as that word's declared reading; the respelling then admits it. Where
-a file of the voice's tokenizer is missing or differs from its pin, the check names it and
-`filmkit supply tokenizer`, beside the edition's findings that need no token.
+than declared is refused, with the token and its reading, unless its declared word records why in
+`token_disagreement` or a record of the owner's hearing of its thought names `readings`; a reason
+that no such occurrence needs, and a record of `readings` for a thought where nothing is listed,
+are refused. An occurrence the token cannot read refuses nothing. A character that a `homophone`
+rule respells must lie in a declared word, and the dictionary must read the character the voice
+is given in its spoken thought as that word's declared reading; the respelling then admits it.
+Where a file of the voice's tokenizer is missing or differs from its pin, the check names it and
+`filmkit supply tokenizer`, beside the edition's findings that need no token. An assembled
+edition's listening plan lists the occurrences the token reads otherwise or cannot read as its
+readings to hear (`plan_rows`, `filmkit.review.listening_plan.readings_to_hear`), and the delivery
+waits for the owner's hearing of each the token reads otherwise.
 
 Every word of a script that an edition's language reads as another's, as Latin script in Chinese,
 must be one of the names its pronunciation lists in `embedded_names`, and every word of
