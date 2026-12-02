@@ -70,7 +70,9 @@ def renamed_requests(request: Request) -> Iterator[Request]:
 
 def stated_digests(request: Request) -> set[str]:
     """The digests of the part that the takes of the request's segments were made under, as each
-    take's receipt in the recordings folder states it (`synthesis.record_segment`)."""
+    take's receipt in the recordings folder states it (`synthesis.record_segment`). A file named
+    as a receipt that cannot be read, or that states no digest, states none
+    (`repository.read_entry`), so a damaged or foreign file there adds no refusal."""
     if not request.folder.is_dir():
         return set()
     segments = {segment["id"] for segment in request.segments}
@@ -79,8 +81,9 @@ def stated_digests(request: Request) -> set[str]:
         for path in request.folder.iterdir()
         if (named := RECEIPT.fullmatch(path.name)) and named["segment"] in segments
     ]
-    stated = (repository.read(path).get("pronunciation_contract_sha256") for path in receipts)
-    return {digest for digest in stated if digest}
+    key = "pronunciation_contract_sha256"
+    entries = (repository.read_entry(path, (key,)) for path in receipts)
+    return {entry[key] for entry in entries if entry and isinstance(entry[key], str) and entry[key]}
 
 
 def former_requests(request: Request, renamed: list[Request] | None = None) -> list[Request]:

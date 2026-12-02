@@ -319,6 +319,20 @@ def test_a_dry_run_after_an_edit_of_the_pronunciation_names_what_it_carries(
     assert (files(tmp_path / "audio-zh"), len(voice.calls)) == (kept, calls)
 
 
+def test_a_file_named_as_a_receipt_that_cannot_be_read_states_no_digest(tmp_path, voice, capsys):
+    # A damaged or foreign file named as a take's receipt adds no refusal: the edit carries every
+    # take as where the file is absent, narrates nothing and leaves the file as it stands.
+    narrated(tmp_path)
+    damaged = tmp_path / "audio-zh" / "01-0123456789ab.json"
+    damaged.write_text('{"truncated": ')
+    edited(tmp_path, targets=[word("核验", "hé yàn")])
+    calls = len(voice.calls)
+    capsys.readouterr()
+    synthesis.main(arguments("zh"))
+    assert states(capsys.readouterr().out) == {"01": "carried", "02": "carried"}
+    assert (len(voice.calls), damaged.read_text()) == (calls, '{"truncated": ')
+
+
 def test_an_edit_narrates_anew_a_segment_whose_former_take_does_not_stand(tmp_path, voice, capsys):
     # The recording of 02's take is gone and its receipt stands: no take stands under the former
     # digest, so the edit narrates 02 anew, as where no take is carried, and leaves the receipt.
