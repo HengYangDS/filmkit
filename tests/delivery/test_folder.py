@@ -16,7 +16,7 @@ import filmkit.repository as repository
 from filmkit.delivery.folder import DeliveryRefusedError
 from filmkit.graph import cli
 from filmkit.picture.errors import PictureError
-from filmkit.production import CODES
+from filmkit.production import CODES, Edition
 
 # The build verifies: the delivery is asked of the folder alone (`delivered`).
 pytestmark = pytest.mark.usefixtures("verified_build")
@@ -26,6 +26,15 @@ CHECK_PLAYERS = delivery_folder.check_players
 
 def sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def readings_sources() -> set[str]:
+    """The editions' scripts and pronunciations that the delivery's film holds."""
+    return {
+        str(path)
+        for code in CODES
+        for path in (Edition(code).script, Edition(code).places.pronunciation)
+    }
 
 
 def members(root: Path) -> list[str]:
@@ -403,9 +412,10 @@ def test_the_players_readback_lies_where_a_delivery_keeps_it_or_where_it_is_told
         *(f"{evidence}/{name}" for name in ("player-check.json", "player-en.png", "player-zh.png")),
     }
     sources = {source.relative_to(root).as_posix() for source, _ in plan}
-    # Beside the members' sources stand the editions' timelines, which state their runtimes.
+    # Beside the members' sources stand the editions' timelines, which state their runtimes, and
+    # their scripts and pronunciations, which the readings to hear read.
     timelines = {f"build/artifacts/film/{code}/timeline.json" for code in ("zh", "en")}
-    assert set(film.tree(root)) == sources | kept | timelines
+    assert set(film.tree(root)) == sources | kept | timelines | readings_sources()
     delivered = film.tree(root)
     # A readback into another folder, as a review round asks for its own, writes the binding, the
     # receipt and the screenshots there and changes nothing of the delivery's.
@@ -454,11 +464,14 @@ def test_a_folder_is_compared_with_the_builds_members_and_each_that_differs_is_n
         "en/chapters.json": "holds other bytes",
     }
     # The comparison reads: the folder and the build hold what they held, the editions'
-    # timelines beside the members' sources.
+    # timelines, scripts and pronunciations beside the members' sources.
     held = film.tree(root)
-    assert {name: held[name] for name in held if not name.endswith("/timeline.json")} == {
-        source.relative_to(root).as_posix(): f"current {path}\n" for source, path in plan
-    }
+    beside = readings_sources()
+    assert {
+        name: held[name]
+        for name in held
+        if not name.endswith("/timeline.json") and name not in beside
+    } == {source.relative_to(root).as_posix(): f"current {path}\n" for source, path in plan}
     assert (destination / "notes.txt").read_text() == "notes\n"
     # A member's place that holds a folder is named as no file, not as missing.
     (destination / "zh/sample-reel-zh.vtt").unlink()

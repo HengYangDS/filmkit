@@ -46,9 +46,10 @@ The release's writer asks whether the film's own folder holds the build's member
 
 The film verifier binds every member to its package records; `filmkit deliver` asks it first,
 after the run records.
-Of the films it copies, delivery itself asks one thing, in a dry run too: each edition's passing
+Of the films it copies, delivery itself asks two things, in a dry run too: each edition's passing
 still scan (`filmkit.picture.still_scan.require_film_scan`), so that no order of commands
-delivers a film the scan has not passed.
+delivers a film the scan has not passed; and the owner's hearing of each disputed reading that
+each edition's listening plan lists, on the take its soundtrack holds (`unheard_readings`).
 A refusal before rsync leaves the destination unchanged.
 
 Run by `filmkit deliver [--to DIR] [--dry-run]` (`filmkit.graph.cli`).
@@ -65,14 +66,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import filmkit.child_processes as child_processes
+import filmkit.narration.hearings as hearings
 import filmkit.picture.still_scan as still_scan
 import filmkit.repository as repository
+import filmkit.review.listening_plan as review_listening_plan
 import filmkit.tools as tools
 from filmkit.delivery.packaging import LANGUAGE_INDEX, viewing_members
 from filmkit.film import FILM
 from filmkit.graph import places as place_rule
 from filmkit.picture.rendering import PictureError
 from filmkit.production import CODES, Edition
+from filmkit.review import ReviewError
 
 # The variable by which a host names the folder below which its films' delivery folders lie.
 ROOT_VARIABLE = "FILMKIT_DELIVERY_ROOT"
@@ -466,14 +470,44 @@ def read_players(root: Path, members: list[tuple[Path, str]], folder: Path) -> d
     return read_bound_players(root, bind_players(folder, members, root / PLAYERS_BINDING))
 
 
+def unheard_readings(edition: Edition) -> list[str]:
+    """Each disputed reading of an edition that its listening plan lists to be heard on the take
+    its soundtrack holds (`review.listening_plan.readings_to_hear`), named with its thought,
+    characters, window and take, and any record of hearing of another take; none for an edition
+    with no timeline, which the delivery refuses by its runtime's reading (design decision 7 of
+    carry-each-reading-to-the-voice).
+
+    Raises:
+        DeliveryRefusedError: the edition's pronunciation does not read, or the voice's tokenizer
+            is not supplied as pinned.
+    """
+    if not edition.timeline.is_file():
+        return []
+    try:
+        found = review_listening_plan.readings_to_hear(edition, repository.read(edition.timeline))
+    except ReviewError as error:
+        raise DeliveryRefusedError(str(error)) from None
+    return [
+        f"{edition.code} {entry['thought']}: {entry['character']} of {entry['word']}, declared "
+        f"{entry['reading']}, at {entry['window'][0]}–{entry['window'][1]} s of the soundtrack, "
+        f"is to be heard on its take {entry['path']} ({entry['wav_sha256']})"
+        + "".join(f"; {record} is stale" for record in entry.get("stale", []))
+        + "; record the owner's hearing of that take, naming readings"
+        for entry in found["disputed"]["entries"]
+        if entry["heard"] == hearings.TO_BE_HEARD
+    ]
+
+
 def deliver(root: Path, destination: Path, *, dry_run: bool = False, rule: str = "--to") -> dict:
     """Replace the destination's delivery with the current members and read it back. The report
     states the destination and the rule that gave it, which is the caller's naming of the folder
     unless `rule` says otherwise. A destination that must not be filled is refused first, in a
     dry run too (`refuse_unfit`), and so is an edition whose 1080p captioned film does not
-    hold its passing still scan, by the scan's own requirement and reason. That requirement
-    reads the records of the film the command runs in (`repository.ROOT`), so a `root` that is
-    another folder is refused: its members' scans would be asked of another film."""
+    hold its passing still scan, by the scan's own requirement and reason, and one with a
+    disputed reading to be heard (`unheard_readings`), each named in a line. That requirement
+    and the readings read the records of the film the command runs in (`repository.ROOT`), so a
+    `root` that is another folder is refused: its members' scans would be asked of another
+    film."""
     refuse_unfit(root, destination, rule)
     members = plan(root)
     missing = [path for source, path in members if not source.is_file()]
@@ -488,6 +522,9 @@ def deliver(root: Path, destination: Path, *, dry_run: bool = False, rule: str =
             still_scan.require_film_scan(Edition(code))
     except PictureError as error:
         raise DeliveryRefusedError(str(error)) from error
+    unheard = [line for code in CODES for line in unheard_readings(Edition(code))]
+    if unheard:
+        raise DeliveryRefusedError("\n".join(unheard))
     version = rsync_version()
     if not version.startswith(RSYNC_3):
         install = child_processes.HOST_TOOLS["rsync"].install

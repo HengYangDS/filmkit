@@ -97,11 +97,11 @@ def passing_scans(monkeypatch) -> None:
 
 @pytest.fixture
 def film(tmp_path, monkeypatch, passing_scans) -> Folder:
-    """A root whose current members are small texts, beside each edition's timeline, and an
-    absent destination.
+    """A root whose current members are small texts, beside each edition's timeline, script and
+    pronunciation, which hold no thought, and an absent destination.
 
     The players' real-browser readback passes every page, as its own tests read real pages, and
-    each edition's film passes its still scan (`passing_scans`).
+    each edition's film passes its still scan (`passing_scans`). No reading is to be heard.
     """
     folder = Folder(tmp_path / "root", tmp_path / "Movies" / FILM.delivery_folder)
     # The delivery asks the still scans of the film the command runs in, which is this root.
@@ -109,7 +109,10 @@ def film(tmp_path, monkeypatch, passing_scans) -> Folder:
     for source, path in delivery_folder.plan(folder.root):
         write_input(source, f"current {path}\n")
     for code, runtime in EDITION_RUNTIMES.items():
-        write_input(production.Edition(code).timeline, {"duration": runtime})
+        edition = production.Edition(code)
+        write_input(edition.timeline, {"duration": runtime, "segments": []})
+        write_input(folder.root / edition.script, {"segments": []})
+        write_input(folder.root / edition.places.pronunciation, {"normalization": []})
     monkeypatch.setattr(delivery_folder, "check_players", passing_players)
     return folder
 

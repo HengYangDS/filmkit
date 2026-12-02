@@ -18,7 +18,7 @@ thought that the readings to hear list (`filmkit.narration.voice_readings`). It 
 either; the readings check admits by it each occurrence of its thought that the voice's token
 reads otherwise, whatever its take, since the check reads no take. The listening plan names each
 of those occurrences heard where a record names `readings` for the take that holds it, and to be
-heard until then (`hearing`).
+heard until then (`hearing`); the delivery waits for the hearing of each.
 
 A record is refused when the declaration loads where it names an edition the film does not
 declare, a take that is no SHA-256, no line or another, a line twice, a listener other than the
