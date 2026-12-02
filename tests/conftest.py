@@ -37,6 +37,7 @@ from filmkit.narration.voice_model import MODEL, NATIVE_DECODER, REVISION
 SPEECH_RUNTIME_MODULES = [
     "narration/test_alignment.py",
     "narration/test_audition.py",
+    "narration/test_carry.py",
     "narration/test_converge.py",
     "narration/test_converge_carried.py",
     "narration/test_converge_edges.py",

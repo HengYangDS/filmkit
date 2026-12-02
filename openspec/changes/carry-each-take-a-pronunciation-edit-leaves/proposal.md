@@ -27,7 +27,7 @@ None.
 ## Impact
 
 - **Engine:** `narration/carry.py` (the former requests read from the segment's standing receipts; its docstring); `narration/synthesis.py` (the dry run's `carry`, which reads `carry.found` already; its docstring, which names what is carried).
-- **Tests:** cases in `tests/narration/test_carry.py`; `tests/narration/test_converge_carried.py`, new, beside `tests/narration/test_converge.py`, which has no room for the case (task 1.1), and named in `tests/conftest.py` among the modules that load the speech runtime.
+- **Tests:** cases in `tests/narration/test_carry.py`; `tests/narration/test_converge_carried.py`, new, beside `tests/narration/test_converge.py`, which has no room for the case (task 1.1); `tests/conftest.py`, which names both files among the modules that load the speech runtime.
 - **Documentation:** `docs/verbs.md` (what `filmkit narrate` keeps after an edit of the pronunciation); `CHANGELOG.md`, under `Changed`.
 - **Films:** nothing to do; after an edit of its pronunciation, a film's narration keeps every take whose spoken request the edit leaves.
 - **Release:** 0.43.0, its first Change, before `carry-each-reading-to-the-voice`; a minor release.
