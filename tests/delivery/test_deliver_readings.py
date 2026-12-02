@@ -12,6 +12,7 @@ from readings_to_hear import AS_STATED, listed_sha256
 
 import filmkit.delivery.folder as delivery_folder
 from filmkit.graph import cli
+from filmkit.narration.snapshots import VOICE
 
 # The build verifies: the delivery is asked of the folder alone.
 pytestmark = [pytest.mark.usefixtures("verified_build"), pytest.mark.voice_tokenizer]
@@ -106,6 +107,17 @@ def test_a_declared_reading_changed_after_its_hearing(film, monkeypatch, rsync):
         f"declared readings) is stale{record()}"
     )
     assert heard_as != listed_sha256("01.1") and rsync == []
+
+
+def test_a_tokenizer_that_is_not_supplied_refuses_the_delivery(film, monkeypatch, rsync):
+    readings_to_hear.assembled(film.root, monkeypatch)
+    (film.root / VOICE.folder / "vocab.json").unlink()
+    with pytest.raises(SystemExit) as refused:
+        deliver(film, "--dry-run")
+    assert str(refused.value) == (
+        f"the voice's tokenizer: {VOICE.folder}/vocab.json is missing; run filmkit supply tokenizer"
+    )
+    assert rsync == []
 
 
 def test_an_unread_reading_to_be_heard(film, monkeypatch, rsync):

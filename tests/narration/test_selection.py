@@ -455,6 +455,18 @@ def test_a_stale_hearing_of_the_readings_refuses_nothing_and_is_named(edition, m
     ]
 
 
+def test_a_stale_hearing_of_the_readings_that_also_settles_a_line_is_refused(edition, monkeypatch):
+    former = heard_of("26.2", "d" * 64, ("units", "readings"))
+    hearing(monkeypatch, former)
+    with pytest.raises(narration_selection.SelectionError) as refusal:
+        narration_selection.select(Edition("en"))
+    assert str(refusal.value) == (
+        f"narration.heard en 26.2 {former.take}: the take it names is not the thought's selected "
+        "take; remove the record or record the hearing of the selected take"
+    )
+    assert not (repository.ROOT / Edition("en").narration_selected).exists()
+
+
 def test_a_stale_hearing_that_also_settles_a_line_is_refused(edition, monkeypatch):
     former = heard_reference(edition, monkeypatch, ("units", "reference"))
     with pytest.raises(narration_selection.SelectionError) as refusal:

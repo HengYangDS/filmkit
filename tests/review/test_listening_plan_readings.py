@@ -13,6 +13,8 @@ from readings_to_hear import HEARD, REASON, listed_sha256
 
 import filmkit.repository as repository
 import filmkit.review.listening_plan as review_listening_plan
+from filmkit.narration.snapshots import VOICE
+from filmkit.review import ReviewError
 
 pytestmark = pytest.mark.voice_tokenizer
 
@@ -108,6 +110,16 @@ def test_a_reading_the_token_cannot_read(root, monkeypatch):
         ],
     }
     assert found["other_unseen"] == 0
+
+
+def test_a_tokenizer_that_is_not_supplied_is_named_by_the_plan(root, monkeypatch):
+    edition = readings_to_hear.assembled(root, monkeypatch)
+    (root / VOICE.folder / "vocab.json").unlink()
+    with pytest.raises(ReviewError) as refused:
+        review_listening_plan.readings_to_hear(edition, repository.read(edition.timeline))
+    assert str(refused.value) == (
+        f"the voice's tokenizer: {VOICE.folder}/vocab.json is missing; run filmkit supply tokenizer"
+    )
 
 
 def test_a_respelled_reading(root, monkeypatch):

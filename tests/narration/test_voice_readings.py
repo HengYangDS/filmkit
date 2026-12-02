@@ -285,6 +285,14 @@ def test_a_reason_the_token_s_reading_needs(sample):
     assert row["admitted"] == f"token_disagreement: {TOKEN_REASON}"
 
 
+def test_a_single_character_cannot_record_a_token_disagreement():
+    target = word("得", "de") | {"token_disagreement": "The voice joins it to the next word."}
+    assert readings.declared_words({"targets": [target]}) == (
+        [],
+        ["得: a single character cannot record a token disagreement"],
+    )
+
+
 @pytest.mark.voice_tokenizer
 def test_a_reason_no_occurrence_needs(sample):
     # The voice is given 这是 | 长期 | 计划 | 。, whose token 长期 reads 长 cháng.

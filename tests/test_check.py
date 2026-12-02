@@ -479,6 +479,19 @@ def test_a_tokenizer_that_is_not_supplied_is_named_beside_the_edition_s_other_re
     assert verdict["outcome"] == "refuse"
 
 
+def test_a_tokenizer_file_that_differs_from_its_pin_is_named_under_readings(copied):
+    # The copy's file is a link to the sample's; another file of other bytes stands in its place.
+    merges = copied / VOICE.folder / "merges.txt"
+    held = merges.read_bytes()
+    merges.unlink()
+    merges.write_bytes(held + b"\n")
+    verdict = check.asked(repository.ROOT, write=False)
+    assert verdict["findings"]["readings"] == [
+        f"zh: the voice's tokenizer: {VOICE.folder}/merges.txt differs from its pinned SHA-256; "
+        "run filmkit supply tokenizer"
+    ]
+
+
 def test_a_drawn_character_the_subsets_do_not_map_is_a_finding_of_each(copied):
     # A thought draws in one place a character that no subset maps.
     path = copied / Edition("zh").script
