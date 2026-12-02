@@ -29,9 +29,9 @@
  * no faces or no language, a face that does not register, a font no face registers, a composition that throws as it
  * draws, named with its time and frame, and a spans' folder that holds what no render wrote; a span that ends with 1
  * refuses the render. Any other error is thrown on: the engine starts the module after `unfinished.mjs`
- * (`filmkit.tools.node_environment`), which ends it with 2, as an encoder that fails or takes fewer frames than its
- * span, a join that fails, spans that ran two canvases, a count of frames that differs, a report it cannot write, and
- * a span that ends otherwise or by a signal.
+ * (`filmkit.child_processes.node_environment`), which ends it with 2, as an encoder that fails or takes fewer frames
+ * than its span, a join that fails, spans that ran two canvases, a count of frames that differs, a report it cannot
+ * write, and a span that ends otherwise or by a signal.
  *
  * The module handles no signal: the command that starts it gives it a session of its own and ends that process
  * group, the span processes and the encoders with it (`filmkit.picture.renderer.run_renderer`). */

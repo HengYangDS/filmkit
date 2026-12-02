@@ -104,9 +104,9 @@ def test_an_engine_node_program_starts_after_the_tools_ending(film, tmp_path, mo
     # the module that ends with 2 a program that cannot finish (`unfinished.mjs`).
     monkeypatch.setenv("NODE_OPTIONS", "--no-warnings")
     recorded = {"NODE_OPTIONS": "--no-warnings --no-deprecation"}
-    monkeypatch.setattr(tools.opens, "node_options", lambda: recorded)
+    monkeypatch.setattr(child_processes.opens, "node_options", lambda: recorded)
     monkeypatch.setenv(picture_renderer.LIBRARY_VARIABLE, str(tmp_path / "another.node"))
-    started = f"--no-warnings --no-deprecation --import={tools.UNFINISHED.as_uri()}"
+    started = f"--no-warnings --no-deprecation --import={child_processes.NODE_ENDING.as_uri()}"
     package = tmp_path / "package"
     (package / "picture").mkdir(parents=True)
     (package / "picture/geometry-check.mjs").write_text("console.log(process.env.NODE_OPTIONS);")

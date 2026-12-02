@@ -264,7 +264,7 @@ def run_renderer(command: list[str], deadline: float) -> tuple[int | None, bool]
 
     The renderer runs in its own session with its input closed, so stopping it reaches every
     process it started, in the environment of every engine Node program
-    (`filmkit.tools.node_environment`) without the variable that names another native library to
+    (`child_processes.node_environment`) without the variable that names another native library to
     the canvas's loader. Its end is waited for without reaping it, so that its number is still its
     own when what is left of its group is ended, which is done after every run: after a failed
     exit that is its remaining spans and encoders. A wait that is cut short by a request to
@@ -272,10 +272,7 @@ def run_renderer(command: list[str], deadline: float) -> tuple[int | None, bool]
     (`filmkit.child_processes`), stops the group before the cause propagates, undisturbed by a
     further request.
     """
-    # The tools import this module, so it imports them where they are used.
-    import filmkit.tools as tools
-
-    environment = tools.node_environment(
+    environment = child_processes.node_environment(
         {name: value for name, value in os.environ.items() if name != LIBRARY_VARIABLE}
     )
     # From a first request to end until the renderer's group is ended, every further one is

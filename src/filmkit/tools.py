@@ -21,7 +21,8 @@ after the module `unfinished.mjs` (`--import` in `NODE_OPTIONS`), which ends one
 finish, by an error that nothing catches, with status 2: that status, any other, and a signal
 are no finding, and the run raises them as the failure of a child
 (`subprocess.CalledProcessError`), which no node may record as a refusal (design decision 19 of
-build-a-film-by-its-verbs). The renderer starts in the same environment (`node_environment`).
+build-a-film-by-its-verbs). The renderer starts in the same environment
+(`child_processes.node_environment`).
 
 When the wait is cut short, as by an interrupt of the command, the
 tool is asked to end (SIGTERM) and waited for, so that it ends what it started itself, as a tool
@@ -42,7 +43,6 @@ import shutil
 import signal
 import subprocess
 import tempfile
-from collections.abc import Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -51,7 +51,6 @@ import filmkit.picture.browser as picture_browser
 import filmkit.picture.renderer as picture_renderer
 import filmkit.released as released
 import filmkit.repository as repository
-from filmkit.graph import opens
 from filmkit.picture import metrics
 
 # The engine's Node modules, which the package carries below this module's folder, and the data
@@ -84,9 +83,6 @@ TOOLS = {
     "whole-turns": Tool("picture/whole-turns.mjs", browses=True),
     "anchor-reads": Tool("picture/anchor-reads.mjs"),
 }
-# What every tool is started after: the end of a tool that cannot finish, from the engine's own
-# package, which no test's stand-in package replaces.
-UNFINISHED = Path(__file__).resolve().parent / "unfinished.mjs"
 # The copies, below the film's root, in a folder for each engine version.
 CACHE = picture_browser.TOOL_CACHE / released.ENGINE
 # Seconds a tool has to end, once the command's wait for it was cut short and it was asked to,
@@ -135,16 +131,6 @@ def stage_tools() -> Path:
     return cache
 
 
-def node_environment(variables: Mapping[str, str]) -> dict[str, str]:
-    """The environment an engine Node program starts in: the variables given, the recorder's
-    options (`opens.node_options`) and, after them, `--import` of `unfinished.mjs`, joined in
-    `NODE_OPTIONS`, which a Node process's children inherit."""
-    environment = {**variables, **opens.node_options()}
-    ending = f"--import={UNFINISHED.as_uri()}"
-    environment["NODE_OPTIONS"] = " ".join(filter(None, [environment.get("NODE_OPTIONS"), ending]))
-    return environment
-
-
 def run(
     tool: str,
     arguments: list[str],
@@ -174,7 +160,7 @@ def run(
         msg = f"No browser build at {browser}; supply it with filmkit supply"
         raise child_processes.MissingToolError(msg)
     script = stage_tools() / TOOLS[tool].module
-    variables = node_environment(
+    variables = child_processes.node_environment(
         {**os.environ, **(environment or {}), "FILM_CHROMIUM_PATH": str(browser)}
     )
     if TOOLS[tool].measures and metrics.VARIABLE not in variables:

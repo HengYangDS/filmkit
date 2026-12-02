@@ -1,6 +1,6 @@
-"""How a run of a renderer ends: the renderer's end is waited for without reaping it, and what is
-left of its process group is ended while its number is still its own. Stand-in renderers, which
-render nothing."""
+"""How a run of a renderer starts and ends: it starts where no film's declaration loads, its end
+is waited for without reaping it, and what is left of its process group is ended while its number
+is still its own. Stand-in renderers, which render nothing."""
 
 import sys
 
@@ -25,6 +25,13 @@ import time
 note("worker")
 time.sleep(60)
 """
+# The engine's run of a stand-in renderer in a process of its own, at the film root given.
+STARTED = """
+import pathlib, sys
+import filmkit.picture.renderer as renderer
+renderer.repository.ROOT = pathlib.Path(sys.argv[1])
+renderer.run_renderer([sys.executable, "-B", "-c", "pass"], 30)
+"""
 
 
 @pytest.fixture
@@ -41,6 +48,18 @@ def run(processes, tmp_path, monkeypatch):
         return returned, processes.noted("worker")["pid"]
 
     return started
+
+
+def test_a_renderer_starts_where_no_film_declaration_loads(processes, tmp_path):
+    # The run starts its renderer in the environment of every engine Node program, which reads
+    # nothing of the film's declaration: one that names the film's slug alone, from which no
+    # film loads, is never read.
+    declaration = tmp_path / picture_renderer.repository.DECLARATION
+    declaration.parent.mkdir(parents=True)
+    declaration.write_text('slug = "sample-reel"\n')
+    started = processes.python(processes.script("started", STARTED), str(tmp_path))
+    status, said = processes.ended(started)
+    assert (status, said) == (0, []), "\n".join(said)
 
 
 @pytest.mark.parametrize("status", [0, 3])

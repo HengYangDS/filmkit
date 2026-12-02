@@ -63,6 +63,11 @@ A command's exit status says how it ended (design decision 19 of build-a-film-by
 line, and `UNFINISHED` where it could not finish, by an exception, or by a cause outside the
 film's sources that one line names (`UnfinishedError`): a tool the host lacks, or no film where
 the command runs; a request to end exits with the status that names it, as above.
+
+An engine Node program, a tool or the renderer, starts in the environment `node_environment`
+states: after the module `unfinished.mjs` (`NODE_ENDING`), which ends it with `UNFINISHED`
+where it cannot finish. This module imports the standard library and the opens recorder alone,
+so a renderer starts without the film's declaration.
 """
 
 from __future__ import annotations
@@ -78,11 +83,14 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Mapping
+from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, NoReturn
+
+from filmkit.graph import opens
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
 # Seconds a child has to end after it is asked to, before it is killed.
 STOP_SECONDS = 30
@@ -98,6 +106,9 @@ REQUESTS = {
 }
 # A command's exit statuses: it finished, it refused, or it could not finish.
 FINISHED, REFUSED, UNFINISHED = 0, 1, 2
+# What every engine Node program is started after: the module that ends one that cannot finish
+# with `UNFINISHED`, from the engine's own package, which no test's stand-in package replaces.
+NODE_ENDING = Path(__file__).resolve().parent / "unfinished.mjs"
 
 
 class UnfinishedError(RuntimeError):
@@ -152,6 +163,16 @@ def unfinished(error: BaseException) -> UnfinishedError | None:
         return error
     named = error.filename if isinstance(error, FileNotFoundError) else None
     return absent(named) if named in HOST_TOOLS else None
+
+
+def node_environment(variables: Mapping[str, str]) -> dict[str, str]:
+    """The environment an engine Node program starts in: the variables given, the recorder's
+    options (`opens.node_options`) and, after them, `--import` of `unfinished.mjs`, joined in
+    `NODE_OPTIONS`, which a Node process's children inherit."""
+    environment = {**variables, **opens.node_options()}
+    ending = f"--import={NODE_ENDING.as_uri()}"
+    environment["NODE_OPTIONS"] = " ".join(filter(None, [environment.get("NODE_OPTIONS"), ending]))
+    return environment
 
 
 class Terminated(BaseException):

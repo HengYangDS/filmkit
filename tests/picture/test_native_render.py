@@ -217,8 +217,10 @@ def test_a_render_asked_to_end_leaves_no_span_and_no_encoder(stage, film_root, p
         return [int(line) for line in found.stdout.split()]
 
     # The command, the renderer, its two spans and their encoders all name the stage in their
-    # commands.
-    assert wait_for(lambda: len(running()) >= 6, 60)
+    # commands; a command that ends before they are all seen fails the test at once, with what it
+    # wrote to its standard error.
+    assert wait_for(lambda: asked.poll() is not None or len(running()) >= 6, 60)
+    assert asked.returncode is None, "\n".join(processes.ended(asked)[1])
     asked.send_signal(signal.SIGTERM)
     assert asked.wait(timeout=60) != 0
     assert wait_for(lambda: running() == [], 20)
