@@ -63,5 +63,5 @@ Each source that task 1.2 copies stands in `build/evidence/carry-each-take-a-pro
 
 - **[S1]** The engine at `23a07000`, read on 2 December 2026, with its main specs.
 - **[S2]** The draft of `carry-each-reading-to-the-voice` and its measurements, `measure/consumers.out`: the ETHOS December edition's respelled characters in no declared word.
-- **[S3]** The independent reading of that draft, 2 December 2026, its answer to the draft's question whether the carry opens first, and the engine's maintainer's decisions on it: `sources/reading-carry/findings.md`.
+- **[S3]** The independent reading of that draft, 2 December 2026, its answer to the draft's question whether the carry opens first, and the engine's maintainer's decisions on it: `sources/reading-carry/findings.md`, with the answers, `sources/reading-carry/answers.md`.
 - **[S4]** `CHANGELOG.md:496` and `:617` at `23a07000`, on regenerating a take at its seed.
