@@ -12,8 +12,9 @@ each key that a record of the node's run for another edition names, standing or 
 no standing record of this engine is left as it stands. Every file that an open round names
 stays, wherever it stands (`named_by_rounds`), and a key folder that holds one stays whole with
 its replaced record (`listed`), so that an undo adopts the key and no run writes over the file:
-a round is open from its preparation until it holds each edition's review. A round of this
-release names
+a round is open from its preparation until it holds each edition's review. The run records of a
+node the table does not hold, as an earlier release's records of a node it retired, go at the
+same time (`retired`). A round of this release names
 its outputs in the list beside its prompts; a round prepared on an earlier engine names them in
 its players' binding and as `ROOT/` paths in its prompts, a group of codes such as `{zh,en}`
 read as each code and a cited folder as the files that stand directly in it.
@@ -108,10 +109,13 @@ def whole(table: nodes.Table) -> bool:
 def clean(table: nodes.Table, closure: Iterable[str]) -> None:
     """Once the film is whole (`whole`), remove, for each node of a built closure, what its
     standing record does not name below its places, but each file an open round names with its
-    key folder and that key's replaced record, and each key of another edition's run."""
+    key folder and that key's replaced record, and each key of another edition's run; and the
+    records of each node the table does not hold (`retired`)."""
     if not whole(table):
         return
     kept = named_by_rounds()
+    for path in retired(table):
+        removed(path, kept)
     for key in closure:
         node, edition = table.node(key)
         code = edition.code if edition else None
@@ -143,6 +147,20 @@ def listed(todays: list[Path], node: str, kept: set[Path]) -> set[str]:
         for keyed in (folder.iterdir() if folder.is_dir() else ())
         if KEY.fullmatch(keyed.name) and any(item.is_relative_to(keyed) for item in kept)
     }
+
+
+def retired(table: nodes.Table) -> list[Path]:
+    """The run records, standing, partial and replaced, of each node the table does not hold, in
+    the film's folder of records and each edition's."""
+    folders = [records.FILM_FOLDER, *(records.FOLDER / code for code in table.codes)]
+    found = []
+    for folder in (repository.ROOT / each for each in folders):
+        for path in sorted(folder.iterdir()) if folder.is_dir() else ():
+            name = path.name.removesuffix(".json").removesuffix(".partial")
+            held = path.is_dir() or path.suffix == ".json"
+            if held and name not in table.nodes:
+                found.append(path)
+    return found
 
 
 def others(node: nodes.Node, codes: tuple[str, ...], code: str | None) -> set[str]:

@@ -129,7 +129,7 @@ A recorded input that another node wrote SHALL be fresh where that node's standi
 
 ### Requirement: A successful build keeps what its records name
 
-Once a `filmkit build` leaves every node that `filmkit build all` visits fresh, it SHALL remove, for each node of its closure, every key folder below the node's places that neither its standing record nor a record of its run for another edition names, its replaced records and its outputs at their places of today, but what an open round names, and SHALL remove nothing else.
+Once a `filmkit build` leaves every node that `filmkit build all` visits fresh, it SHALL remove, for each node of its closure, every key folder below the node's places that neither its standing record nor a record of its run for another edition names, its replaced records and its outputs at their places of today, but what an open round names, and SHALL remove no other output or record of a node of the table.
 
 #### Scenario: The first build on this release
 
@@ -164,6 +164,15 @@ A build's removal SHALL leave each file that an open round names, with the key f
 
 - **WHEN** a round lists the Chinese timeline, the script is edited and the film built, and the edit is undone and the film built again
 - **THEN** the second build adopts the assembly's key, and every listed file holds the SHA-256 the list states
+
+### Requirement: A build removes the records of retired nodes
+
+When it removes what no record names, `filmkit build` SHALL also remove the run records, standing, partial and replaced, of each node that the table does not hold.
+
+#### Scenario: The records of retired nodes
+
+- **WHEN** a film built by an earlier engine holds the standing records of `refresh-captions` and `package-metadata`, and its first `filmkit build all` on this release leaves every node fresh
+- **THEN** neither record stands, and each node of the table keeps its standing record
 
 ### Requirement: A kept key is adopted
 
