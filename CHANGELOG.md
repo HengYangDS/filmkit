@@ -4,6 +4,10 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **An edit of the pronunciation keeps each take whose request it leaves but for the pronunciation's digest** (OpenSpec Change `carry-each-take-a-pronunciation-edit-leaves`). Each take's request binds the SHA-256 of its edition's whole pronunciation, so a declared word, a recorded reason or a rule that respells one segment's words had the narration narrate every segment of the edition again, though the edit changed the spoken text of none or of one. For a segment that has no take under its request, the narration now plans the request again under each digest that a take of the segment states in its receipt, after the renames a release makes and in the digests' order, and carries the first take that stands, as it carries a take across those renames: its audio unchanged, its files named by the new fingerprints, its receipts stating them with its former ones under `carried_from`. A segment whose spoken text the edit changes is narrated anew, and a former take whose files do not stand is passed over, its segment narrated anew as before. The narration's dry run names each segment `carry` or `generate`. The carry moves no verdict: `filmkit narrate` judges a carried take again with the edited pronunciation's declared words and terms, as it judges every take at each run, and a line refuses it as any take. No refusal is added, and a film adopts with no change to its sources: its next narration after an edit of its pronunciation keeps every take whose spoken request the edit leaves, with its files renamed and its receipts rewritten. The takes' audio is unchanged, so a film's streams are expected equal.
+
 ## [0.42.0] - 2026-12-03
 
 ### Changed

@@ -12,7 +12,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 3. The words
 
-- [ ] 3.1 State in `narration/carry.py`'s docstring that an edit of the pronunciation keeps each take whose request differs only by the digest and that a carried take is judged again; in `docs/verbs.md`, what `filmkit narrate` keeps after such an edit; and under `Unreleased` in `CHANGELOG.md`, under `Changed`, the same (design decisions 1 and 2). Done when the Markdown format check and ETHOS's pre-commit hook pass on the files.
+- [x] 3.1 State in `narration/carry.py`'s docstring that an edit of the pronunciation keeps each take whose request differs only by the digest and that a carried take is judged again; in `docs/verbs.md`, what `filmkit narrate` keeps after such an edit; and under `Unreleased` in `CHANGELOG.md`, under `Changed`, the same (design decisions 1 and 2). Done when the Markdown format check and ETHOS's pre-commit hook pass on the files. Held: `narration/carry.py`'s module docstring states both, and `narration/synthesis.py`'s names the carry of a take whose request differs from its own only by the part's digest; `docs/verbs.md` states what `filmkit narrate` keeps after an edit of the pronunciation and what the narration's dry run names; `CHANGELOG.md` holds the entry under `Unreleased`, `Changed`. The Markdown check, ETHOS's prose and markdown-lint gates, `openspec validate --strict` and the lane step's Ruff format and lint checks pass on the clone with the slice; ETHOS's pre-commit hook runs on each commit at landing.
 
 ## 4. Acceptance
 

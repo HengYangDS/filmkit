@@ -4,7 +4,8 @@ Each segment is narrated as its authored thoughts, each saying the spoken text t
 pronunciation derives from it (`pronunciation.pronunciation_text`), which no script states, under
 the cast's narrator, seed, temperature and retakes. Its recording and receipt are named by the
 fingerprint of its request, so a segment whose recording and receipt still match the request is
-reused, and one whose take was made under a former spelling of its part is carried to the request
+reused, and one whose take's request differs from it only by its part's digest, as after a rename of
+the part's keys or an edit of the part that leaves its spoken text, is carried to the request
 (`filmkit.narration.carry`). A recording that an interrupted run left unresolved is refused, except
 an attempt that started and wrote nothing, which is generated again. Every segment is checked before
 the model loads. When more than one segment is to be generated, they are narrated in several

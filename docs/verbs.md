@@ -29,6 +29,8 @@ Run in a film's folder. A refusal is one line on standard error, and the command
 
 `filmkit narrate` also releases a run-on retake whose recorded cut no longer ends its take, as after a move of the voice library: synthesis records the thought's request refused, and the command releases the retake before its first narration or after the narration that found it, names it under `retakes_released` as it names the retakes it releases first, and narrates the thought again at its segment's seed.
 
+After an edit of an edition's pronunciation, `filmkit narrate` keeps each take whose request the edit leaves but for the pronunciation's digest, as a declared word, a recorded reason or a rule that respells other segments leaves it: the narration carries the take to its new request, its audio unchanged, its files named by the new fingerprints and its receipts stating them with its former ones under `carried_from`, and narrates anew only the segments whose spoken text the edit changes. The narration's dry run (`python -m filmkit.narration.narrate --language CODE --dry-run`) names each segment `carry` or `generate` before anything is narrated. A carried take is judged again with the edited pronunciation's declared words and terms, as every take is at each run, and a line refuses it as any take.
+
 ## The edits file and the table of sheets
 
 An edits file, JSON, maps each kind of edit to the editions' lists of edits. A thought is `<segment>.<index>`, counted from 1 as before the edits; the kinds of thoughts apply first, then the re-breaks of caption lines and the texts outside the narration, then the binding of the reference recording; and nothing is written unless every edit of every edition applies.

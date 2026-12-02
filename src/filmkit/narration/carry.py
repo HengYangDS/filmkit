@@ -1,20 +1,28 @@
-"""Carry a retained take across the renames of its edition's pronunciation part.
+"""Carry a retained take to a request that differs from its own only by its part's digest.
 
-A release that renames a key of a part, or a value of its normalization rules' `kind`, adds its
-renamed rows to the table of withdrawn keys as one group (`filmkit.withdrawn.GROUPS`), and
-`filmkit edit --successors` writes the new spellings in a film's parts
-(`filmkit.declared_sources.successors`). A take binds the SHA-256 of its whole part, so a take
-made under a former spelling stands under a former fingerprint. For a job that has no take, the
-narration plans its former jobs: the job's request over the part with the newest group's
-successors spelled as their former names, then with the group before it undone as well, and so
-on, each differing from the job by the part's digest and what derives from it alone. Where a
-former job's take stands, it is carried to the job: the recording, its folder and each thought's
-recording are named by the new fingerprints, their bytes kept, and the take's receipt, its
-attempt record and each thought's receipt and request state the new digest and fingerprints,
-with each thought's `receipt_sha256` stated again; the take's receipt keeps its former
-fingerprints, oldest first, in `carried_from`. The job must then reuse the carried take, or the
-narration is refused, naming the segment, with the former files left. A carried take reaches no
-narration process and loads no voice model (`filmkit.narration.synthesis.narrate`).
+A take binds the SHA-256 of its edition's whole pronunciation part, so any change of the part's
+bytes leaves every take under a former fingerprint. A release that renames a key of a part, or a
+value of its normalization rules' `kind`, adds its renamed rows to the table of withdrawn keys as
+one group (`filmkit.withdrawn.GROUPS`), and `filmkit edit --successors` writes the new spellings in
+a film's parts (`filmkit.declared_sources.successors`); any other edit of a part, as a declared
+word, a recorded reason or a rule that respells one segment's words, changes its digest too. For a
+job that has no take, the narration plans its former jobs: the job's request over the part with the
+newest group's successors spelled as their former names, then with the group before it undone as
+well, and so on (`renamed_requests`); then the job's request under each other digest that a take of
+its segment states in its receipt, in the digests' order (`stated_digests`). Each differs from the
+job by the part's digest and what derives from it alone, so its take says the job's text with the
+job's thoughts, seeds and settings; a segment whose spoken text an edit changes plans no former job
+whose take stands, and is narrated anew. Where a former job's take stands, it is carried to the job:
+the recording, its folder and each thought's recording are named by the new fingerprints, their
+bytes kept, and the take's receipt, its attempt record and each thought's receipt and request state
+the new digest and fingerprints, with each thought's `receipt_sha256` stated again; the take's
+receipt keeps its former fingerprints, oldest first, in `carried_from`. The job must then reuse the
+carried take, or the narration is refused, naming the segment, with the former files left. A carried
+take reaches no narration process and loads no voice model (`filmkit.narration.synthesis.narrate`).
+
+The carry moves a take's audio and receipts and no verdict: `filmkit narrate` judges every take
+again at each run, by the part as it stands (`filmkit.narration.judgment`), so a take carried across
+an edit meets the edited part's declared words and terms and is refused by a line as any take is.
 """
 
 from __future__ import annotations
