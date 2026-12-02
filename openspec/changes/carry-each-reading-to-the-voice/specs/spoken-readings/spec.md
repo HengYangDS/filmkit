@@ -2,7 +2,7 @@
 
 ### Requirement: Each watched occurrence is read through the voice's own tokenizer
 
-Before any speech model loads, the readings check SHALL divide what the voice is given for each thought with the voice's own tokenizer, and SHALL refuse a watched occurrence whose token reads it otherwise, unless a respelling, a reason or a hearing admits it. A token reads an occurrence where pypinyin's segmenter finds, in the token's Han characters, a phrase-dictionary word of two or more characters that holds it; a neutral tone, and 一 and 不, SHALL compare by the bare syllable.
+Before any speech model loads, the readings check SHALL divide what the voice is given for each thought with the voice's own tokenizer, and SHALL refuse a watched occurrence whose token reads it otherwise, unless a reason or a hearing admits it. A token reads an occurrence where pypinyin's segmenter finds, in the token's Han characters, a phrase-dictionary word of two or more characters that holds it; a neutral tone, and 一 and 不, SHALL compare by the bare syllable.
 
 #### Scenario: A word the token reads otherwise
 
@@ -29,9 +29,9 @@ Before any speech model loads, the readings check SHALL divide what the voice is
 - **WHEN** a thought says 全部对得上。 and the voice's tokens are 全部 | 对 | 得 | 上 | 。
 - **THEN** the check refuses nothing for 得, and its plan names the occurrence unseen, in a token of one character
 
-### Requirement: A disagreeing occurrence is admitted by a respelling, a reason or a hearing
+### Requirement: A disagreeing occurrence is admitted by a reason or a hearing
 
-An occurrence whose token reads it otherwise SHALL pass where a `homophone` rule respells it, where its declared word of two or more characters records `token_disagreement`, or where a record of hearing of its thought names `readings`. The check SHALL refuse a `token_disagreement` that no occurrence needs or that a declared single character records, and a record naming `readings` for a thought that holds no occurrence the readings to hear would list.
+An occurrence whose token reads it otherwise SHALL pass where its declared word of two or more characters records `token_disagreement`, or where a record of hearing of its thought names `readings`; a respelling admits nothing of itself. The check SHALL refuse a `token_disagreement` that no occurrence needs or that a declared single character records, and a record naming `readings` for a thought that holds no occurrence the readings to hear would list.
 
 #### Scenario: A reason the token's reading needs
 
@@ -55,7 +55,7 @@ An occurrence whose token reads it otherwise SHALL pass where a `homophone` rule
 
 ### Requirement: A respelling carries its word's declared reading
 
-Each Han character that a `homophone` rule changes SHALL lie, at each place the rule applies, in a declared word, and the dictionary SHALL read the spoken character in its spoken thought as that word's declared reading, compared as a token's reading is. A rule SHALL change the voice's input alone: each thought's text, its captions and the script stay as written.
+Each Han character that a `homophone` rule changes SHALL lie, at each place the rule applies, in a declared word, and the dictionary SHALL read the spoken character in its spoken thought as that word's declared reading, compared as a token's reading is; the voice's token SHALL then read that character as it reads every other occurrence. A rule SHALL change the voice's input alone: each thought's text, its captions and the script stay as written.
 
 #### Scenario: A respelling no declared word covers
 
@@ -72,6 +72,11 @@ Each Han character that a `homophone` rule changes SHALL lie, at each place the 
 - **WHEN** the edition declares 长期 as chángqī, and a rule respells 长期 as 张期
 - **THEN** the check refuses and names the rule, the spoken 张, its reading zhāng and the declared cháng
 
+#### Scenario: A respelling the token reads otherwise
+
+- **WHEN** the edition declares 条目地 with 地 as de, a rule respells 目地 as 目的, and the voice is given 列出条目的名称。, whose token 目的 holds the 的 given for 地
+- **THEN** the check refuses and names the occurrence of 地, the 的 the voice is given, the token 目的 and its reading dì
+
 #### Scenario: A respelling changes the voice's input alone
 
 - **WHEN** a rule respells 成长期 as 成常期
@@ -79,7 +84,7 @@ Each Han character that a `homophone` rule changes SHALL lie, at each place the 
 
 ### Requirement: The check needs the voice's tokenizer
 
-The readings check SHALL read the voice's tokenizer from its three files, each pinned by SHA-256 beside the voice's weights. Where an edition's language declares `pinyin-readings` and a file is missing or differs from its pin, the check SHALL name the edition under `readings` in one line that names the file and `filmkit supply tokenizer`, beside every other finding of its readings that needs no token.
+The readings check SHALL read the voice's tokenizer from its three files, each pinned by SHA-256 beside the voice's weights. Where an edition's language declares `pinyin-readings`, its narration holds a watched occurrence, and a file is missing or differs from its pin, the check SHALL name the edition under `readings` in one line that names the file and `filmkit supply tokenizer`, beside every other finding of its readings that needs no token.
 
 #### Scenario: A tokenizer that is not supplied
 
@@ -91,9 +96,18 @@ The readings check SHALL read the voice's tokenizer from its three files, each p
 - **WHEN** the voice's `merges.txt` holds bytes other than its pin
 - **THEN** its question `readings` names `zh`, the file and `filmkit supply tokenizer`
 
+### Requirement: The listening plan and the delivery read the voice's tokenizer
+
+The listening plan and `filmkit deliver` SHALL read the voice's tokenizer as the check does, for an assembled edition whose narration holds a watched occurrence, and SHALL refuse where a file is missing or differs from its pin, in one line that names the file and `filmkit supply tokenizer`.
+
+#### Scenario: A delivery without the tokenizer
+
+- **WHEN** `filmkit deliver --dry-run` runs for an assembled Chinese edition whose voice's folder holds no `vocab.json`
+- **THEN** it exits 1 in one line that names the file and `filmkit supply tokenizer`, and nothing is delivered
+
 ### Requirement: The readings the voice's token disputes or cannot read are listed for the owner's ear
 
-For each assembled edition, the listening plan SHALL list under `readings_to_hear` as `disputed` each occurrence the voice's token reads otherwise that a reason or a hearing admits, and as `unread` each the token cannot read whose declared reading differs from its character's first dictionary reading and that no rule respells: each with its token, take, window in seconds on the soundtrack, and that take's hearing naming `readings` or that it is to be heard; and SHALL count those to be heard.
+For each assembled edition, the listening plan SHALL list under `readings_to_hear` as `disputed` each occurrence the voice's token reads otherwise that a reason or a hearing admits, and as `unread` each the token cannot read whose declared reading differs from the first dictionary reading of the character the voice is given: each with its token, take, window in seconds on the soundtrack, and that take's hearing naming `readings` or that it is to be heard; and SHALL count those to be heard.
 
 #### Scenario: A disputed reading to hear
 
@@ -118,11 +132,16 @@ For each assembled edition, the listening plan SHALL list under `readings_to_hea
 #### Scenario: A respelled reading
 
 - **WHEN** a rule respells that 为准 as 维准
-- **THEN** the plan lists nothing for it
+- **THEN** the plan lists nothing for it, since the first dictionary reading of the 维 the voice is given is the declared wéi
+
+#### Scenario: A window of no length
+
+- **WHEN** the aligner gives the 的 of 条目的名称 no length, at 1.4 s, between 条目 from 1.0 s and 名称 to 1.9 s
+- **THEN** the window of that 的 runs from 1.0 to 1.9 s
 
 ### Requirement: The delivery waits for the hearing of each disputed reading
 
-`filmkit deliver` SHALL refuse an edition, before it changes anything and in a dry run too, while an occurrence of its `disputed` readings is to be heard on the take its soundtrack holds, naming each with its thought, characters, take and window. The `unread` readings SHALL hold no delivery.
+`filmkit deliver` SHALL refuse an edition, before it changes anything and in a dry run too, while an occurrence of its `disputed` readings is to be heard on the take its soundtrack holds, naming each with its thought, characters, take and window, and any stale record of its hearing: one of another take, or one that heard other declared readings. The `unread` readings SHALL hold no delivery.
 
 #### Scenario: A reason and no hearing
 
@@ -138,6 +157,11 @@ For each assembled edition, the listening plan SHALL list under `readings_to_hea
 
 - **WHEN** a retake gives 02.5 a take whose audio has another SHA-256, and the soundtrack is assembled again from it
 - **THEN** `filmkit deliver` refuses again, naming the record stale and 02.5 to be heard on the new take
+
+#### Scenario: A declared reading changed after its hearing
+
+- **WHEN** a record of hearing names `readings` for 01.1's take with the digest of its readings while 条目的 declared its 的 de, and the edition then declares that 的 dí and keeps the take
+- **THEN** `filmkit deliver` refuses, naming 01.1's 的 to be heard on that take and the record stale, as one that heard other declared readings
 
 #### Scenario: An unread reading to be heard
 

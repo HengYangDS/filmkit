@@ -6,7 +6,7 @@ A record of hearing MAY name `readings` in its lines: the owner's hearing that i
 
 #### Scenario: A hearing of the readings
 
-- **WHEN** the film records the owner's hearing of 02.5's take, naming `readings`
+- **WHEN** the film records the owner's hearing of 02.5's take, naming `readings` with the digest that the listening plan gives of 02.5's listed readings
 - **THEN** no line of that take passes or refuses by the record
 
 #### Scenario: A stale hearing of the readings
@@ -18,6 +18,15 @@ A record of hearing MAY name `readings` in its lines: the owner's hearing that i
 
 - **WHEN** a record of 02.5's former take names `units` and `readings`
 - **THEN** the selection exits 1, naming the record, and writes nothing
+
+### Requirement: A hearing of the readings binds the readings it heard
+
+A record of hearing that names `readings` SHALL state `readings_sha256`, the digest that the listening plan gives of its thought's listed readings, and the loader SHALL refuse one that names `readings` without it or states it without naming `readings`. Where those readings no longer give it, the listening plan and the delivery SHALL name the record stale and the occurrences to be heard again on its take. A record's other lines SHALL NOT lapse when a declared reading changes.
+
+#### Scenario: A hearing of the readings that states no digest
+
+- **WHEN** a record names `readings` and states no `readings_sha256`, or states one and names only `units`
+- **THEN** the loader refuses the declaration, naming the record and `readings_sha256`
 
 ## MODIFIED Requirements
 

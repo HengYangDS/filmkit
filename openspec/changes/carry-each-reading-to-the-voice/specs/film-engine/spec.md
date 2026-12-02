@@ -2,7 +2,7 @@
 
 ### Requirement: What the check needs and what it writes
 
-`filmkit check` SHALL need the pinned source supplied and, for an edition whose language declares `pinyin-readings`, the voice's pinned tokenizer, and no model's weights, browser, dictionary, FFmpeg or build, and SHALL write only its record, verdict and occurrence plans below `build/`, none with `--read-only`.
+`filmkit check` SHALL need the pinned source supplied and, for an edition whose language declares `pinyin-readings` and whose narration holds a watched occurrence, the voice's pinned tokenizer, and no model's weights, browser, dictionary, FFmpeg or build, and SHALL write only its record, verdict and occurrence plans below `build/`, none with `--read-only`.
 
 #### Scenario: What a check writes
 
@@ -32,3 +32,27 @@
 
 - **WHEN** `filmkit supply source dictionaries` runs
 - **THEN** the verb exits 1 in one line that names the six parts, and nothing is supplied
+
+### Requirement: One command checks a film's sources at once
+
+`filmkit check` SHALL report at once every problem of the declaration as the loader reads it, every finding of the pinned source as supplied, every written source in another form, and, for every edition, every finding of the concept contract, the register, the readings, the caption terms, the references, the anchors and what the picture reads over its derived timeline. It SHALL refuse while one stands, reach its verdict where a script cannot be read, and name in a pass what it did not judge.
+
+#### Scenario: Every finding at once
+
+- **WHEN** the declaration names a missing cover and a thought holds 你们
+- **THEN** one run names both and exits 1
+
+#### Scenario: A picture that does not load
+
+- **WHEN** an edition's composition throws as it loads and no question finds anything
+- **THEN** the check reports that edition's picture reads as not judged and refuses nothing for them, exits 0, and its passing line names that edition's picture reads with the error
+
+#### Scenario: Where no model is supplied
+
+- **WHEN** `filmkit check --read-only` runs after `filmkit supply source tokenizer`, where no speech model's weights, browser or dictionary is supplied and no FFmpeg is installed
+- **THEN** it runs to its verdict and writes no file
+
+#### Scenario: A pass that judged everything
+
+- **WHEN** every question judges and none finds anything
+- **THEN** the passing line says that no question of the film's sources found anything
