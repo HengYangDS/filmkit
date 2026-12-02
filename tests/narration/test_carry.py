@@ -1,6 +1,7 @@
 """The narration carries a take made under a former spelling of its edition's part to the part
 as `filmkit edit --successors` renamed it, its audio kept, and narrates nothing for a rename
-alone (`filmkit.narration.carry`)."""
+alone; likewise a take whose request an edit of the part leaves but for the part's digest
+(`filmkit.narration.carry`)."""
 
 import dataclasses
 import json
@@ -228,3 +229,91 @@ def test_a_carried_take_its_job_does_not_reuse_is_refused_with_its_former_files_
     with pytest.raises(RetainedUtteranceError, match=refusal):
         synthesis.main(arguments("zh"))
     assert files(tmp_path / "audio-zh") == kept
+
+
+# A rule that respells words of the Chinese segment 02 alone.
+RESPELLED = {"display": "证据", "spoken": "正据", "kind": "homophone"}
+
+
+def word(term: str, reading: str) -> dict:
+    """A declared Chinese word, which changes no spoken text."""
+    return {"kind": "contextual-mandarin-word", "term": term, "target_reading": reading}
+
+
+def edited(root: Path, **part: list) -> None:
+    """Write the Chinese edition's part as an edit leaves it, of no rule unless `part` says."""
+    repository.write(root / Edition("zh").places.pronunciation, {"normalization": [], **part})
+
+
+def narrated(root: Path) -> tuple[dict[str, dict], dict[str, bytes]]:
+    """Narrate the Chinese edition under a part of no rule: its records and its recordings."""
+    sources(root, "zh", {"normalization": []})
+    synthesis.main(arguments("zh"))
+    return records("zh"), audio(root)
+
+
+def test_a_declared_word_carries_every_take_and_narrates_none(tmp_path, voice, monkeypatch, capsys):
+    before, recorded = narrated(tmp_path)
+    calls, loaded = len(voice.calls), list(voice.snapshots)
+    edited(tmp_path, targets=[word("核验", "hé yàn")])
+    request = synthesis.load_request(arguments("zh"))
+    (former,) = carry.former_requests(request)
+    assert former.contract_sha256 == before["01"]["pronunciation_contract_sha256"]
+    capsys.readouterr()
+    monkeypatch.setattr(processes, "count", lambda: 2)
+    monkeypatch.setattr(processes, "narrate", handed)
+    synthesis.main(arguments("zh"))
+    assert states(capsys.readouterr().out) == {"01": "carried", "02": "carried"}
+    assert (len(voice.calls), voice.snapshots) == (calls, loaded)
+    for segment, record in records("zh").items():
+        take = before[segment]
+        assert record["carried_from"] == [take["fingerprint"]]
+        assert record["pronunciation_contract_sha256"] == request.contract_sha256
+        assert (tmp_path / record["path"]).read_bytes() == recorded[take["path"]]
+        pairs = zip(
+            record["utterance_groups"]["records"], take["utterance_groups"]["records"], strict=True
+        )
+        for child, former_child in pairs:
+            assert (tmp_path / child["path"]).read_bytes() == recorded[former_child["path"]]
+        assert not (tmp_path / take["path"]).exists()
+
+
+def test_a_respelling_of_one_segment_carries_the_others_and_makes_its_take_anew(tmp_path, voice):
+    before, recorded = narrated(tmp_path)
+    calls = len(voice.calls)
+    edited(tmp_path, normalization=[RESPELLED])
+    synthesis.main(arguments("zh"))
+    after = records("zh")
+    assert after["01"]["carried_from"] == [before["01"]["fingerprint"]]
+    assert (tmp_path / after["01"]["path"]).read_bytes() == recorded[before["01"]["path"]]
+    assert "carried_from" not in after["02"] and "正据先行" in after["02"]["spoken_text"]
+    assert len(voice.calls) == calls + 2
+
+
+def test_a_dry_run_after_an_edit_of_the_pronunciation_names_what_it_carries(
+    tmp_path, voice, capsys
+):
+    narrated(tmp_path)
+    edited(tmp_path, normalization=[RESPELLED])
+    kept, calls = files(tmp_path / "audio-zh"), len(voice.calls)
+    capsys.readouterr()
+    synthesis.main(arguments("zh", "--dry-run"))
+    assert states(capsys.readouterr().out) == {"01": "carry", "02": "generate"}
+    assert (files(tmp_path / "audio-zh"), len(voice.calls)) == (kept, calls)
+
+
+def test_an_edit_narrates_anew_a_segment_whose_former_take_does_not_stand(tmp_path, voice, capsys):
+    # The recording of 02's take is gone and its receipt stands: no take stands under the former
+    # digest, so the edit narrates 02 anew, as where no take is carried, and leaves the receipt.
+    before, _ = narrated(tmp_path)
+    left = tmp_path / before["02"]["path"]
+    left.unlink()
+    edited(tmp_path, targets=[word("核验", "hé yàn")])
+    capsys.readouterr()
+    synthesis.main(arguments("zh", "--dry-run"))
+    assert states(capsys.readouterr().out) == {"01": "carry", "02": "generate"}
+    synthesis.main(arguments("zh"))
+    after = records("zh")
+    assert after["01"]["carried_from"] == [before["01"]["fingerprint"]]
+    assert "carried_from" not in after["02"]
+    assert left.with_suffix(".json").exists()

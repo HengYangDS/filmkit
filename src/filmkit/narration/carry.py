@@ -20,6 +20,7 @@ narration process and loads no voice model (`filmkit.narration.synthesis.narrate
 from __future__ import annotations
 
 import dataclasses
+import re
 import shutil
 from typing import TYPE_CHECKING
 
@@ -42,8 +43,12 @@ if TYPE_CHECKING:
 
     from filmkit.narration.synthesis import Job, Request
 
+# A take's receipt in its edition's recordings folder: its segment, then the first twelve
+# characters of its request's fingerprint (`synthesis.Job`).
+RECEIPT = re.compile(r"(?P<segment>.+)-[0-9a-f]{12}\.json")
 
-def former_requests(request: Request) -> Iterator[Request]:
+
+def renamed_requests(request: Request) -> Iterator[Request]:
     """The request over its part with the newest group of renamed rows undone, then with the
     group before it undone as well, and so on to the oldest; an undoing that changes no byte of
     the part is passed over, its jobs being the request's own."""
@@ -55,14 +60,50 @@ def former_requests(request: Request) -> Iterator[Request]:
         text = former
 
 
+def stated_digests(request: Request) -> set[str]:
+    """The digests of the part that the takes of the request's segments were made under, as each
+    take's receipt in the recordings folder states it (`synthesis.record_segment`)."""
+    if not request.folder.is_dir():
+        return set()
+    segments = {segment["id"] for segment in request.segments}
+    receipts = [
+        path
+        for path in request.folder.iterdir()
+        if (named := RECEIPT.fullmatch(path.name)) and named["segment"] in segments
+    ]
+    stated = (repository.read(path).get("pronunciation_contract_sha256") for path in receipts)
+    return {digest for digest in stated if digest}
+
+
+def former_requests(request: Request, renamed: list[Request] | None = None) -> list[Request]:
+    """Each former request of a request, in the order `found` tries them: the renamed ones
+    (`renamed_requests`, or `renamed` where the caller holds them), then the request under each
+    other digest of its part that a take of its segments states (`stated_digests`), in the
+    digests' order, so that every run tries them alike. An edit of the part that leaves a
+    segment's request but for the part's digest leaves its take standing under the former one."""
+    renamed = list(renamed_requests(request)) if renamed is None else renamed
+    planned = {request.contract_sha256, *(former.contract_sha256 for former in renamed)}
+    edited = sorted(stated_digests(request) - planned)
+    return [*renamed, *(dataclasses.replace(request, contract_sha256=sha) for sha in edited)]
+
+
 def found(request: Request, job: Job) -> tuple[Job, dict] | None:
     """The former job of a job, and its retained record: the job of the first former request
-    whose take stands (`synthesis.reuse_or_refuse`), or None where none does."""
+    whose take stands (`synthesis.reuse_or_refuse`), or None where none does. A renamed former
+    job whose files `reuse_or_refuse` refuses refuses the narration; an edited one's are passed
+    over, so the job is narrated anew, as where no take of an edit was carried."""
     from filmkit.narration import synthesis
 
-    for former in former_requests(dataclasses.replace(request, segments=[job.segment])):
+    alone = dataclasses.replace(request, segments=[job.segment])
+    renamed = list(renamed_requests(alone))
+    for former in former_requests(alone, renamed):
         (planned,) = synthesis.speech_plan(former)
-        record = synthesis.reuse_or_refuse(planned)
+        try:
+            record = synthesis.reuse_or_refuse(planned)
+        except RetainedUtteranceError:
+            if former in renamed:
+                raise
+            continue
         if record is not None:
             return planned, record
     return None
