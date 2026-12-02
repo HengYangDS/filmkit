@@ -38,6 +38,7 @@ SPEECH_RUNTIME_MODULES = [
     "narration/test_alignment.py",
     "narration/test_audition.py",
     "narration/test_converge.py",
+    "narration/test_converge_carried.py",
     "narration/test_converge_edges.py",
     "narration/test_converge_fit.py",
     "narration/test_converge_fit_refusals.py",
