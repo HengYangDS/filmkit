@@ -126,20 +126,18 @@ def dictionary_readings(char: str) -> list[str]:
     return pinyin(char, style=Style.TONE, heteronym=True)[0]
 
 
+def toneless(reading: str) -> str:
+    """A reading without its tone marks, as in the neutral tone."""
+    marks = unicodedata.normalize("NFD", reading)
+    return unicodedata.normalize("NFC", "".join(mark for mark in marks if mark not in TONE_MARKS))
+
+
 def spoken_readings(char: str, *, neutral: bool) -> set[str]:
     """Each dictionary reading of a character, and with neutral, each in the neutral tone too."""
     readings = set(dictionary_readings(char))
     if not neutral:
         return readings
-    return readings | {
-        unicodedata.normalize(
-            "NFC",
-            "".join(
-                mark for mark in unicodedata.normalize("NFD", reading) if mark not in TONE_MARKS
-            ),
-        )
-        for reading in readings
-    }
+    return readings | {toneless(reading) for reading in readings}
 
 
 def syllables(term: str, reading: str) -> tuple[str, ...] | None:

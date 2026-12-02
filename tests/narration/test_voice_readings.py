@@ -1,0 +1,115 @@
+"""How the voice's own token reads a watched occurrence, and the list an occurrence stands on
+(`filmkit.narration.voice_readings`; design decision 2 of carry-each-reading-to-the-voice). The
+tokens are given directly, as the voice's tokenizer divides each thought (the draft's measure,
+`measure/rules2.rerun.out` of the Change's evidence), so no case reads the tokenizer."""
+
+import pytest
+
+import filmkit.narration.voice_readings as voice_readings
+from filmkit.narration.voice_readings import DISPUTED, NO_WORD, SINGLE, SPLIT, UNREAD, Read
+
+
+def spans(tokens: list[str]) -> list[tuple[int, int]]:
+    """The spans of tokens that follow one another, as the voice's tokenizer gives them."""
+    found, start = [], 0
+    for token in tokens:
+        found.append((start, start + len(token)))
+        start += len(token)
+    return found
+
+
+def judged(tokens: list[str], char: str, declared: str, nth: int = 0) -> tuple[Read, str | None]:
+    """How the token reads the `nth` occurrence of `char` in the thought the tokens divide, and the
+    list it stands on with its declared reading."""
+    given = "".join(tokens)
+    place = [at for at, held in enumerate(given) if held == char][nth]
+    read = voice_readings.token_read(given, spans(tokens), place)
+    return read, voice_readings.listed(char, declared, read)
+
+
+def test_a_word_the_token_reads_otherwise():
+    tokens = ["逐步", "形", "成长", "期", "习惯", "。"]
+    assert judged(tokens, "长", "cháng") == (Read("成长", "zhǎng", None), DISPUTED)
+
+
+def test_a_word_the_token_holds_whole():
+    tokens = ["这是", "长期", "计划", "。"]
+    assert judged(tokens, "长", "cháng") == (Read("长期", "cháng", None), None)
+
+
+def test_a_particle_the_token_joins_to_a_word():
+    tokens = ["列出", "条", "目的", "名称", "。"]
+    assert judged(tokens, "的", "de") == (Read("目的", "dì", None), DISPUTED)
+
+
+def test_a_neutral_tone_the_token_does_not_show():
+    # 值得 is declared zhídé; the phrase dictionary reads the token 值得 zhí de.
+    tokens = ["这", "很", "值得", "。"]
+    assert judged(tokens, "得", "dé") == (Read("值得", "de", None), None)
+
+
+def test_a_character_the_voice_is_given_alone():
+    # 得 is declared de by 得上; its first dictionary reading dé differs by the neutral tone alone.
+    tokens = ["全部", "对", "得", "上", "。"]
+    assert judged(tokens, "得", "de") == (Read("得", None, SINGLE), None)
+
+
+def test_a_character_two_tokens_share_is_unseen():
+    given = "开会。"
+    read = voice_readings.token_read(given, [(0, 1), (1, 2), (1, 2), (2, 3)], 1)
+    assert read == Read(None, None, SPLIT)
+    assert voice_readings.listed("会", "huì", read) is None
+
+
+@pytest.mark.parametrize(
+    ("tokens", "char", "declared", "read", "listed"),
+    [
+        # 1. The fused film's 02.5, 形成长期: refused, the token 成长 reading zhǎng.
+        (
+            ["逐步", "形", "成长", "期", "习惯", "。"],
+            "长",
+            "cháng",
+            Read("成长", "zhǎng", None),
+            DISPUTED,
+        ),
+        # 2. 13.8, 条目的清单: refused, the token 目的 reading dì.
+        (["列出", "条", "目的", "清单", "。"], "的", "de", Read("目的", "dì", None), DISPUTED),
+        # 3. 07.1, 有三种分量: listed, 分 alone, declared fèn against its first reading fēn.
+        (["有", "三种", "分", "量", "。"], "分", "fèn", Read("分", None, SINGLE), UNREAD),
+        # 4. 个人偏好, in three films: refused, the token 偏好 reading hǎo.
+        (["保留", "个人", "偏好", "。"], "好", "hào", Read("偏好", "hǎo", None), DISPUTED),
+        # 5. 重放 and 重跑: listed, 重 alone, declared chóng against zhòng.
+        (["重", "放", "这段", "录音", "。"], "重", "chóng", Read("重", None, SINGLE), UNREAD),
+        # 6. 难处: neither, 处 alone, declared chù, its first reading.
+        (["说出", "难", "处", "。"], "处", "chù", Read("处", None, SINGLE), None),
+        # 7. 处在: listed, the token 处在 no phrase-dictionary word, declared chǔ against chù.
+        (["正", "处在", "变化", "中", "。"], "处", "chǔ", Read("处在", None, NO_WORD), UNREAD),
+        # 8. 为准: listed, the token 为准 no phrase-dictionary word, declared wéi against wèi.
+        (["以", "指南", "原文", "为准", "。"], "为", "wéi", Read("为准", None, NO_WORD), UNREAD),
+        # 9. 该尽的义务: listed, 尽 alone, declared jìn against jǐn.
+        (["该", "尽", "的", "义务", "。"], "尽", "jìn", Read("尽", None, SINGLE), UNREAD),
+        # 10. 开了一场会: refused, the token 了一场 holding 一场, which reads cháng.
+        (["开", "了一场", "会", "。"], "场", "chǎng", Read("了一场", "cháng", None), DISPUTED),
+    ],
+)
+def test_the_ten_likeliest_misreadings_of_the_diagnosis(tokens, char, declared, read, listed):
+    assert judged(tokens, char, declared) == (read, listed)
+
+
+@pytest.mark.parametrize(
+    ("declared", "read", "char", "differs"),
+    [
+        ("cháng", "zhǎng", "长", True),
+        ("chǎng", "cháng", "场", True),
+        ("dé", "de", "得", False),
+        ("de", "dé", "得", False),
+        ("de", "dì", "的", True),
+        ("yì", "yī", "一", False),
+        ("bú", "bù", "不", False),
+        ("hào", "hǎo", "好", True),
+    ],
+)
+def test_a_reading_differs_by_its_tone_unless_one_side_is_neutral_or_a_sandhi(
+    declared, read, char, differs
+):
+    assert voice_readings.differs(declared, read, char) is differs
