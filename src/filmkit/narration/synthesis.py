@@ -149,8 +149,9 @@ def narrate(request: Request) -> None:
     # What an earlier run for this receipt left of its processes goes before anything else.
     processes.clear_work(request.receipt)
     retained = [reuse_or_refuse(job) for job in jobs]
-    # A take made under a former spelling of the part is carried before the jobs still to make
-    # are gathered, so none reaches the narration's processes (`filmkit.narration.carry`).
+    # A take whose request differs from its job's only by the part's digest, as after a rename of
+    # the part's keys or an edit that leaves the spoken text, is carried before the jobs still to
+    # make are gathered, so none reaches the narration's processes (`filmkit.narration.carry`).
     retained, carried_from = carry.carried(request, jobs, retained)
     made = {
         segment: {"state": "carried", "carried_from": fingerprint}
