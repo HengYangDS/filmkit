@@ -13,7 +13,10 @@ This module loads the same tokenizer from the snapshot's three tokenizer files a
 checked against its pin (`filmkit.narration.snapshots.Snapshot.tokenizer`), with no network, and
 gives each token's span in what the voice is given. It imports transformers, which the lock pins
 through mlx-audio, when a tokenizer is first asked for, so a check reads the version the voice
-runs and a reader that asks for none pays no import. A file that is missing or holds other bytes
+runs and a reader that asks for none pays no import. transformers' advisories while it imports and
+loads, that PyTorch is not found and, where the folder holds the whole snapshot, that its
+configuration names another model, say nothing of the tokenizer, so they are held back while it
+loads and transformers' logging is put back after. A file that is missing or holds other bytes
 than its pin is refused in one line that names it and `filmkit supply tokenizer`
 (`TokenizerError`), which places the files.
 """
@@ -21,6 +24,7 @@ than its pin is refused in one line that names it and `filmkit supply tokenizer`
 from __future__ import annotations
 
 import functools
+import os
 
 import filmkit.repository as repository
 from filmkit.narration.snapshots import VOICE
@@ -32,6 +36,8 @@ SUFFIX = "<|im_end|>\n<|im_start|>assistant\n"
 BEFORE, AFTER = 3, 5
 # The command that places the tokenizer, which a refusal names.
 SUPPLY = "filmkit supply tokenizer"
+# The variable that holds back transformers' advisories, as its warning on import.
+ADVISORIES = "TRANSFORMERS_NO_ADVISORY_WARNINGS"
 
 
 class TokenizerError(ValueError):
@@ -56,10 +62,24 @@ def tokenizer():
 @functools.cache
 def _loaded(folder: str):
     """The tokenizer that transformers loads from a folder as mlx-audio loads the voice's, read
-    from the folder alone."""
-    from transformers import AutoTokenizer
+    from the folder alone, its advisories and warnings held back while it imports and loads."""
+    held = os.environ.get(ADVISORIES)
+    os.environ[ADVISORIES] = "1"
+    try:
+        from transformers import AutoTokenizer
+        from transformers.utils import logging
 
-    return AutoTokenizer.from_pretrained(folder, local_files_only=True)
+        level = logging.get_verbosity()
+        logging.set_verbosity_error()
+        try:
+            return AutoTokenizer.from_pretrained(folder, local_files_only=True)
+        finally:
+            logging.set_verbosity(level)
+    finally:
+        if held is None:
+            del os.environ[ADVISORIES]
+        else:
+            os.environ[ADVISORIES] = held
 
 
 def spans(text: str, run_on: str = "", divider=None) -> list[tuple[int, int]]:

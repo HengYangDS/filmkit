@@ -2,9 +2,14 @@
 read from the voice's three tokenizer files that the bootstrap places below the sample's root
 (design decision 1 of carry-each-reading-to-the-voice)."""
 
+import json
+import os
 import shutil
+import subprocess
+import sys
 
 import pytest
+import sourced
 
 import filmkit.narration.voice_tokens as voice_tokens
 import filmkit.repository as repository
@@ -46,6 +51,23 @@ def test_a_thought_with_its_run_on_is_divided_as_the_voice_is_given_both():
     # token may join the last character of one to the first of the other: here 成 and 长.
     assert divided("逐步形成", "长期习惯。") == ["逐步", "形", "成长", "期", "习惯", "。"]
     assert (3, 5) in voice_tokens.spans("逐步形成", "长期习惯。")
+
+
+def test_the_tokenizer_loads_without_a_word_on_standard_error(tmp_path):
+    # A process of its own imports transformers, as a check does; the folder holds the whole
+    # snapshot's configuration too, of the voice's model type, as a film's supplied models do.
+    root = sourced.copy_film(tmp_path / "film")
+    (root / VOICE.folder / "config.json").write_text(json.dumps({"model_type": "qwen3_tts"}))
+    load = "from filmkit.narration import voice_tokens; print(len(voice_tokens.spans('长期。')))"
+    ran = subprocess.run(
+        [sys.executable, "-I", "-B", "-c", load],
+        env={**os.environ, repository.ROOT_VARIABLE: str(root)},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert (ran.returncode, ran.stdout, ran.stderr) == (0, "2\n", "")
 
 
 def test_a_tokenizer_that_is_not_supplied_is_refused_naming_its_file(tmp_path, monkeypatch):
