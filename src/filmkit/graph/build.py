@@ -38,8 +38,9 @@ and runs nothing. So `filmkit build all`, which runs outside any ticket, names t
 ticket is taken, as `filmkit plan` does.
 
 A build that every node of the closure passed then removes what their standing records no longer
-name below their places, but what an open round names (`filmkit.graph.keep`; design decision 9
-of key-outputs-by-their-inputs).
+name below their places, but what an open round names, once every node that a build of all
+visits is fresh (`filmkit.graph.keep`; design decision 9 of key-outputs-by-their-inputs): a
+light invocation that leaves the heavy work stale removes nothing that an undo would adopt.
 
 The build ends with one line for each node that refused or failed. It returns 2 where a node
 failed, an exception of its owner that is no refusal, whose traceback it prints, or a tool the

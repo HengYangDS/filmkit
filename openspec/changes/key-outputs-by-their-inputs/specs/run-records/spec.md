@@ -113,29 +113,28 @@ A recorded input that another node wrote SHALL be fresh where that node's standi
 - **WHEN** `assemble:zh` wrote the timeline with the bytes of its last run in a new key folder, the stage stayed fresh, and `render-picture:zh` then runs for another FFmpeg
 - **THEN** the render takes the stage as current
 
-### Requirement: A successful build keeps what its records and open rounds name
+### Requirement: A build removes nothing until every node is fresh
 
-After a `filmkit build` that no refusal, failure or signal ended, it SHALL remove, for each node of its closure, every key folder below the node's places that neither its standing record nor a record of its run for another edition names, its replaced records and its outputs at their places of today, except a file that an open round names, and SHALL remove nothing else. A round SHALL be open from its preparation until it holds each edition's review.
-
-#### Scenario: The first build on this release
-
-- **WHEN** a film built by an earlier engine runs `filmkit build` and every node of its closure passes
-- **THEN** each of those nodes' outputs stands in its key folder, and none stands at its place of today
-
-#### Scenario: A round prepared on an earlier engine
-
-- **WHEN** a round prepared on an earlier engine names the films at their places of today in its players' binding and its prompts' paths, one of them grouped as `ROOT/build/artifacts/film/{zh,en}/timeline.json`, and the film's first build on this release passes
-- **THEN** each file they name, the grouped path read as each code, stands where the round names it until the round holds each edition's review
-
-#### Scenario: A round prepared on this release
-
-- **WHEN** a round prepared on this release lists beside its prompts the places its `{outputs}` named, and a build of other inputs passes
-- **THEN** every listed file stands until the round holds each edition's review
+`filmkit build` SHALL remove no key folder and no record after an invocation that a refusal, failure or signal ended, or after which a node that `filmkit build all` visits is not fresh: a later invocation may yet adopt what a replaced record names.
 
 #### Scenario: A build that a refusal ended
 
 - **WHEN** `check-sound:zh` refuses during `filmkit build all`
 - **THEN** no key folder and no record is removed
+
+#### Scenario: The light part of a split build
+
+- **WHEN** an edit's build runs its light work in one invocation, which passes, and its render is still to run
+- **THEN** no key folder and no record is removed
+
+### Requirement: A successful build keeps what its records name
+
+Once a `filmkit build` leaves every node that `filmkit build all` visits fresh, it SHALL remove, for each node of its closure, every key folder below the node's places that neither its standing record nor a record of its run for another edition names, its replaced records and its outputs at their places of today, but what an open round names, and SHALL remove nothing else.
+
+#### Scenario: The first build on this release
+
+- **WHEN** a film built by an earlier engine runs `filmkit build all` in the invocations it names, and every node passes
+- **THEN** each node's outputs stand in its key folder, and none stands at its place of today
 
 #### Scenario: A node outside the closure
 
@@ -147,14 +146,28 @@ After a `filmkit build` that no refusal, failure or signal ended, it SHALL remov
 - **WHEN** both editions' stages stand in their key folders below `build/runtime/work/stage-picture/` and `filmkit build all` passes
 - **THEN** each edition's stage stands in its key folder there, and a second `filmkit build all` runs nothing
 
+### Requirement: A successful build keeps what an open round names
+
+A build's removal SHALL leave each file that an open round names. A round SHALL be open from its preparation until it holds each edition's review.
+
+#### Scenario: A round prepared on an earlier engine
+
+- **WHEN** a round prepared on an earlier engine names the films at their places of today in its players' binding and its prompts' paths, one of them grouped as `ROOT/build/artifacts/film/{zh,en}/timeline.json`, and the film's first build on this release passes
+- **THEN** each file they name, the grouped path read as each code, stands where the round names it until the round holds each edition's review
+
+#### Scenario: A round prepared on this release
+
+- **WHEN** a round prepared on this release lists beside its prompts the places its `{outputs}` named, and a build of other inputs passes
+- **THEN** every listed file stands until the round holds each edition's review
+
 ### Requirement: A kept key is adopted
 
 Where a node's inputs as they stand name a key whose replaced record passed and whose outputs hash as that record states, `filmkit build` SHALL make that record the standing one, its inputs restated, and run nothing for the node; where an output differs, it SHALL remove the folder and run the node. The plan SHALL state such a node, and one stale only by inputs that kept nodes restore, `kept` and ready, no work that will run, and `filmkit verify` SHALL refuse it.
 
 #### Scenario: An interrupted render undone
 
-- **WHEN** the title of a chapter of the Chinese script is edited after a whole build, a build is ended by a signal while it renders the Chinese picture, and the edit is undone
-- **THEN** the plan states every node that ran after the edit, and the render, `kept`, and `filmkit build all` adopts them, runs no node and prints no heavy invocation
+- **WHEN** the title of a chapter of the Chinese script is edited after a whole build, the edit's build runs its light work in one invocation and is ended by a signal in the next while it renders the Chinese picture, and the edit is undone
+- **THEN** the plan states every node that either invocation ran, and the render, `kept`, and `filmkit build all` adopts them, runs no node and prints no heavy invocation
 
 #### Scenario: A kept output that differs
 

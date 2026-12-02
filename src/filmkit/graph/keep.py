@@ -1,8 +1,11 @@
 """What a successful `filmkit build` keeps (design decision 9 of key-outputs-by-their-inputs).
 
-After a build that no refusal, failure or signal ended, each node of its closure keeps below
-its places only the key folder that its standing record names: its other key folders, its
-replaced records and its outputs at their places of today go (`clean`). Where every edition's
+After a build that no refusal, failure or signal ended, and once every node that a build of all
+visits is fresh (`whole`), each node of its closure keeps below its places only the key folder
+that its standing record names: its other key folders, its replaced records and its outputs at
+their places of today go (`clean`). Until then an undo may yet adopt what a part of the build
+replaced: the engine splits a build into a light invocation and a heavy one, and the light one
+ends with the heavy work stale. Where every edition's
 run of a node writes below one folder, as the stages do, that folder holds every edition's key
 folders, and an edition's cleanup leaves each key that a record of the node's run for another
 edition names, standing or replaced (`others`). A store keeps its place, a node outside the
@@ -91,9 +94,21 @@ def standing_files(path: Path) -> set[Path]:
     return {item for item in path.iterdir() if item.is_file()} if path.is_dir() else {path}
 
 
+def whole(table: nodes.Table) -> bool:
+    """Whether every node that `filmkit build all` visits is fresh, judged as the plan judges."""
+    from filmkit.graph import plan
+
+    with records.once():
+        judged = plan.judge_all(table, plan.wanted(table, [plan.ALL]), False)
+    return all(entry.state == plan.FRESH for entry in judged)
+
+
 def clean(table: nodes.Table, closure: Iterable[str]) -> None:
-    """Remove, for each node of a built closure, what its standing record does not name below
-    its places, but each file an open round names and each key of another edition's run."""
+    """Once the film is whole (`whole`), remove, for each node of a built closure, what its
+    standing record does not name below its places, but each file an open round names and each
+    key of another edition's run."""
+    if not whole(table):
+        return
     kept = named_by_rounds()
     for key in closure:
         node, edition = table.node(key)
