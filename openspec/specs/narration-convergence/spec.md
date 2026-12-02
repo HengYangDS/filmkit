@@ -674,7 +674,7 @@ Before it first narrates, a convergence SHALL release each retake that `filmkit 
 
 #### Scenario: A run-on that still follows
 
-- **WHEN** every retake of the edition records its thought's current spoken text, where it records one, and every run-on retake reads on into the spoken text that follows its thought
+- **WHEN** every retake of the edition records its thought's current spoken text, where it records one, every run-on retake reads on into the spoken text that follows its thought, and no run-on retake's current request stands refused
 - **THEN** the convergence releases nothing, and its record names no released retake
 
 #### Scenario: A run that repeats nothing after a release
@@ -956,3 +956,27 @@ The judgment SHALL judge a take's phrase ends on the take decoded as the assembl
 
 - **WHEN** a take is judged
 - **THEN** its ending, opening, pauses, terms and length are measured on the take at its own rate, its units on the recognizer's reading of the take and its clarity on the clarity measure's decode of it
+
+### Requirement: A convergence releases a run-on retake whose cut no longer holds
+
+Before it first narrates, and after a narration that fails, a convergence SHALL release each run-on retake of the cast whose thought's current request stands refused, write the cast, name each released retake once under `retakes_released` and in a `release` line of its report, and narrate again, the thought at its segment's seed. A narration that fails with no such request SHALL end the run with its failure, and the convergence SHALL release nothing for it.
+
+#### Scenario: A cut refused in the run
+
+- **WHEN** the convergence's narration makes segment 24 anew and synthesis refuses 24.10's run-on take
+- **THEN** the convergence releases 24.10's retake, names it once in its record and its report, narrates again and judges the take of 24.10 made at its segment's seed
+
+#### Scenario: A refusal that an earlier narration left
+
+- **WHEN** a narration outside the convergence left 24.10's current request refused
+- **THEN** `filmkit narrate` releases 24.10's retake before it first narrates and names it once
+
+#### Scenario: A narration that fails for another cause
+
+- **WHEN** a narration fails and no current request of a run-on retake of the cast stands refused
+- **THEN** the convergence releases nothing and ends with the narration's failure
+
+#### Scenario: A released thought that stays refused
+
+- **WHEN** the take made at 24.10's segment's seed fails a line and a round remains
+- **THEN** 24.10 gets candidates in that round, as any refused thought does
