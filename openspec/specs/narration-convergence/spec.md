@@ -75,7 +75,7 @@ An audition SHALL propose only a take that no line of the judgment refuses, a ta
 
 ### Requirement: A take is judged by every line the film holds for a take
 
-The engine SHALL judge a take of a thought by its length, its ending, its phrase ends, its opening, its unmarked pauses, the declared terms it says, its units and the reading rate of its captions, and SHALL name every failing line at once. Each limit but the units' SHALL be the film's declaration or the constant of the engine's gate for that line, read from the function that gate asks.
+The engine SHALL judge a take of a thought by its length, its ending, its phrase ends, the sound after its last word, its opening, its unmarked pauses, the declared terms it says, its units and the reading rate of its captions, and SHALL name every failing line at once. Each limit but those of the units and of the sound after the last word SHALL be the film's declaration or the constant of the engine's gate for that line, read from the function that gate asks.
 
 #### Scenario: A take that fails two lines
 
@@ -980,3 +980,37 @@ Before it first narrates, and after a narration that fails, a convergence SHALL 
 
 - **WHEN** the take made at 24.10's segment's seed fails a line and a round remains
 - **THEN** 24.10 gets candidates in that round, as any refused thought does
+
+### Requirement: A take that holds a sound after its last word is refused
+
+From the end of a take's last aligned item to the take's end, read on the take at its own rate, once the voice has held 0.2 seconds of heard quiet, a take that holds any frame heard above the heard line, voiced or not, SHALL fail the `tail` line, and the convergence SHALL retake its thought. The heard line SHALL be the one the assembly designs a join's quiet by. A take with no aligned item SHALL have the line recorded as not judged. No hearing SHALL settle the line.
+
+#### Scenario: A breath after the last word
+
+- **WHEN** 0.7 seconds after a take's last word and before its end, an unvoiced sound is heard for 0.6 seconds at about -50 dBFS
+- **THEN** the `tail` line fails, the take is refused and its thought gets candidates
+
+#### Scenario: A click after the last word
+
+- **WHEN** a burst of 5 ms is heard above the heard line 0.4 seconds after the take's last word has decayed into quiet
+- **THEN** the `tail` line fails
+
+#### Scenario: A late consonant
+
+- **WHEN** a stop's release is heard after a closure of 0.12 seconds that follows the take's last aligned item
+- **THEN** the `tail` line passes
+
+#### Scenario: A soft last syllable
+
+- **WHEN** the last syllable reads -45 dBFS and the aligner ends the last item 0.2 seconds before the syllable ends
+- **THEN** the `tail` line passes
+
+#### Scenario: A voice that only decays
+
+- **WHEN** nothing is heard after the take's last word until its end
+- **THEN** the `tail` line passes
+
+#### Scenario: A take with no aligned item
+
+- **WHEN** the aligner places no item of a take
+- **THEN** the `tail` line is recorded as not judged, with its reason
