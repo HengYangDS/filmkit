@@ -228,6 +228,20 @@ def test_a_spoken_text_is_derived_from_the_text_alone_and_compared_with_no_copy(
     assert derived == "保存在Open Spec中。"
 
 
+def test_each_written_character_s_place_in_the_spoken_text():
+    # Each rule in turn, as the spoken text is derived: a name respelled as a whole, each of its
+    # letters at its spoken form's first, and a homophone one for one.
+    contract = {
+        "normalization": [OPEN_SPEC, {"display": "行情", "spoken": "航情", "kind": "homophone"}]
+    }
+    text = "先看OpenSpec，再按行情处理。"
+    spoken, places = narration_pronunciation.spoken_places({"text": text}, contract)
+    assert spoken == "先看Open Spec，再按航情处理。"
+    assert spoken == narration_pronunciation.pronunciation_text({"text": text}, contract)
+    assert places == [0, 1, *[2] * 8, 11, 12, 13, 14, 15, 16, 17, 18]
+    assert (text[13], spoken[places[13]]) == ("行", "航")
+
+
 def test_each_edition_reads_its_own_pronunciation(tmp_path, monkeypatch):
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     repository.write(PART, {"normalization": [OPEN_SPEC]})

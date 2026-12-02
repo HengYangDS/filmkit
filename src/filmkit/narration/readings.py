@@ -12,7 +12,8 @@ source neither it nor that table lists, is refused under its edition. The watch 
 declares for `pinyin-readings` names the characters whose readings a narrator confuses, in two
 classes: an occurrence of a word character must lie in a declared word of two or more characters,
 and one of the other class may also lie in a declared single character. Each watched occurrence in
-such an edition's narration takes its reading from the longest declared word that covers it.
+such an edition's narration as written takes its reading from the longest declared word that
+covers it.
 
 pypinyin checks the declarations. A declared word's reading must divide into one dictionary
 reading per character, or after a word's first character that reading in the neutral tone,
@@ -21,6 +22,12 @@ Where the dictionary's contextual reading of an occurrence differs from the decl
 declaring word, which must then have two or more characters, records the reason in
 `dictionary_disagreement`. A declared word the narration never says, and a reason no occurrence
 needs, are refused as stale.
+
+The voice's own tokenizer then reads each watched occurrence at its place in the spoken text the
+voice is given (`filmkit.narration.voice_readings`): an occurrence whose token reads it otherwise
+than declared is refused, with the token and its reading. Where a file of the voice's tokenizer
+is missing or differs from its pin, the check names it and `filmkit supply tokenizer`, beside the
+edition's findings that need no token.
 
 Every word of a script that an edition's language reads as another's, as Latin script in Chinese,
 must be one of the names its pronunciation lists in `embedded_names`, and every word of
@@ -33,12 +40,14 @@ edition says and that its normalization respells in other letters must be such a
 the schema version: its takes are compared and said as the term's.
 
 The check writes each edition's occurrence plan, a view derived on every check, below
-build/evidence/readings/; the film-wide node `check` runs it (`filmkit check`, `filmkit.check`), and
-nothing else writes the plan. The check names, whatever the schema version, each heteronym
-occurrence whose part of speech the edition's readings do not record, or record as one the heteronym
-does not read, each recorded key that names no heteronym occurrence, and a readings file of another
-form, as the listening plan derives them (`filmkit.review.listening_plan.derivation`); a readings
-file that is not JSON is the loader's to name. A segment whose thoughts or spoken text do not read
+build/evidence/readings/, each occurrence with the character the voice is given, its token, the
+token's reading or why it shows none, and the list it stands on; the film-wide node `check` runs
+it (`filmkit check`, `filmkit.check`), and nothing else writes the plan. The check names,
+whatever the schema version, each heteronym occurrence whose part of speech the edition's readings
+do not record, or record as one the heteronym does not read, each recorded key that names no
+heteronym occurrence, and a readings file of another form, as the listening plan derives them
+(`filmkit.review.listening_plan.derivation`); a readings file that is not JSON is the loader's to
+name. A segment whose thoughts or spoken text do not read
 (`filmkit.narration.thought_groups.ThoughtsError`) is named under its edition, every such segment at
 once and nothing more of the edition, which then writes no plan; one whose plain thoughts or text
 its anchored thoughts do not fill is the question `anchors`'s to name
@@ -46,10 +55,10 @@ its anchored thoughts do not fill is the question `anchors`'s to name
 from 1 within their segment.
 
 With --propose, the command writes proposed declarations for the narration of each edition
-whose language declares `pinyin-readings`, as `<code>-proposals.json`: for each
-watched occurrence that no declaration resolves, the dictionary's word around it, widened to two
-characters for a word character, with the dictionary's contextual reading. A proposal declares
-nothing; the author reads it and declares what the narration means.
+whose language declares `pinyin-readings`, as `<code>-proposals.json`: for each watched
+occurrence of the narration as written that no declaration resolves, the dictionary's word
+around it, widened to two characters for a word character, with the dictionary's contextual
+reading. A proposal declares nothing; the author reads it and declares what the narration means.
 
 Usage: python -m filmkit.narration.readings --propose
 Without --propose it refuses in one line, naming `filmkit check`, and writes nothing.
@@ -82,6 +91,7 @@ from filmkit.narration.pronunciation import (
     pronunciation,
 )
 from filmkit.narration.thought_groups import ThoughtsError
+from filmkit.narration.voice_tokens import TokenizerError
 from filmkit.production import CODES, Edition
 
 # The schema version of the pronunciations the check applies to.
@@ -105,7 +115,8 @@ class Word(NamedTuple):
 
 
 class Thought(NamedTuple):
-    """One thought's spoken text, and where it stands: segment id and number from 1."""
+    """One thought's text, spoken or as written, and where it stands: segment id and number from
+    1."""
 
     where: str
     text: str
@@ -234,6 +245,11 @@ def context(text: str, position: int) -> str:
     return text[max(0, position - CONTEXT) : position + CONTEXT + 1]
 
 
+def said_at(code: str, where: str, position: int, char: str, around: str) -> str:
+    """Where a watched occurrence is said, as a refusal names it."""
+    return f"{code} {where} at {position}: {char} in “{around}”"
+
+
 def resolve(thoughts: list[Thought], words: list[Word], code: str) -> tuple[list[dict], list[str]]:
     """Resolve each occurrence in an edition's narration of a character on its language's watch
     list to its declared reading.
@@ -250,10 +266,7 @@ def resolve(thoughts: list[Thought], words: list[Word], code: str) -> tuple[list
             kind = watched.get(char)
             if kind is None:
                 continue
-            place = (
-                f"{code} {thought.where} at {position}: {char} in "
-                f"“{context(thought.text, position)}”"
-            )
+            place = said_at(code, thought.where, position, char, context(thought.text, position))
             word, start, offset = covered.get(position, (None, 0, 0))
             if word is None or (kind == "word" and len(word.term) < 2):
                 failures.append(
@@ -319,18 +332,43 @@ def undeclared_names(
     ]
 
 
-def segment_thoughts(segment: dict, contract: dict) -> list[Thought]:
-    """A segment's thoughts' spoken texts, in narration order."""
+def segment_thoughts(segment: dict, contract: dict, field: str = "spoken_text") -> list[Thought]:
+    """A segment's thoughts in narration order: their spoken texts, or with `field` "text", their
+    texts as written."""
     return [
-        Thought(f"{segment['id']}.{number}", plan["spoken_text"])
+        Thought(f"{segment['id']}.{number}", plan[field])
         for number, plan in enumerate(native_utterance_plan(segment, contract), 1)
     ]
 
 
-def edition_thoughts(script: dict, contract: dict) -> list[Thought]:
-    """Each thought's spoken text, in narration order."""
+def edition_thoughts(script: dict, contract: dict, field: str = "spoken_text") -> list[Thought]:
+    """Each thought's spoken text, or with `field` "text", its text as written, in narration
+    order."""
     return [
-        thought for segment in script["segments"] for thought in segment_thoughts(segment, contract)
+        thought
+        for segment in script["segments"]
+        for thought in segment_thoughts(segment, contract, field)
+    ]
+
+
+def voiced(rows: list[dict], written: list[Thought], contract: dict, code: str) -> list[str]:
+    """Write into each row of an edition's occurrence plan how the voice's own token reads its
+    occurrence (`filmkit.narration.voice_readings.voiced`), and refuse each occurrence the token
+    reads otherwise; a tokenizer not supplied as pinned is named in one line."""
+    # The voice's reading reads this module's dictionary, so it is imported where it is asked.
+    from filmkit.narration import voice_readings
+
+    try:
+        voice_readings.voiced(rows, written, contract)
+    except TokenizerError as error:
+        return [str(error)]
+    return [
+        f"{said_at(code, row['thought'], row['position'], row['character'], row['context'])} is "
+        f"declared {row['reading']} by {row['word']}, and the voice's token {row['token']} reads "
+        f"it {row['token_reading']}; respell the word, record why in token_disagreement or "
+        "record a hearing of the thought that names readings"
+        for row in rows
+        if row["listed"] == voice_readings.DISPUTED
     ]
 
 
@@ -416,7 +454,7 @@ def propose() -> list[dict]:
         script = repository.read(edition.script)
         contract, digest = pronunciation(code)
         words, _failures = declared_words(contract)
-        rows = proposals(edition_thoughts(script, contract), words, code)
+        rows = proposals(edition_thoughts(script, contract, "text"), words, code)
         report = {
             "edition": code,
             "contract": edition.places.pronunciation,
@@ -471,12 +509,14 @@ def check(code: str, *, write: bool = True) -> dict:
         return {"edition": code, "contract": path}
     except PronunciationError as error:
         raise ReadingError(str(error)) from None
-    thoughts, unread = [], []
+    thoughts, written, unread = [], [], []
     for segment in script["segments"]:
         try:
             thoughts += segment_thoughts(segment, contract)
         except ThoughtsError as error:
             unread.append((segment, error))
+        else:
+            written += segment_thoughts(segment, contract, "text")
     if unread:
         named = [str(error) for segment, error in unread if anchors.filled(segment)]
         if named:
@@ -499,8 +539,8 @@ def check(code: str, *, write: bool = True) -> dict:
     rows, failures = [], []
     if languages.checks(code, languages.PINYIN_READINGS):
         words, failures = declared_words(contract)
-        rows, gaps = resolve(thoughts, words, code)
-        failures += gaps
+        rows, gaps = resolve(written, words, code)
+        failures += gaps + voiced(rows, written, contract, code)
     failures += undeclared_names(
         thoughts,
         code,

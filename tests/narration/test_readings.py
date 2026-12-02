@@ -5,6 +5,7 @@ import shutil
 
 import derived_languages
 import pytest
+import sourced
 from pypinyin import Style, pinyin
 
 import filmkit.film as film_declaration
@@ -25,6 +26,7 @@ def film(tmp_path, monkeypatch):
     `edit(change)` hands `change` each edition's pronunciation by its language's English name, as
     `languages`, beside the declaration's schema version, and writes back each to its place."""
     shutil.copytree(repository.ROOT / "content", tmp_path / "content")
+    sourced.link_tokenizer(tmp_path)
     monkeypatch.setattr(repository, "ROOT", tmp_path)
 
     def edit(change) -> None:
@@ -261,6 +263,24 @@ def test_the_cli_proposes_without_changing_the_pronunciation(film, capsys):
     assert path.read_bytes() == before
 
 
+def test_proposals_for_a_respelled_word_name_it_as_written(film, capsys):
+    # A rule respells 参考, which no declared word covers, as 餐考, which the voice is given.
+    root, edit = film
+
+    def respell(pronunciation):
+        chinese = pronunciation["languages"]["Chinese"]
+        chinese["targets"] = [target for target in chinese["targets"] if target["term"] != "参考"]
+        chinese["normalization"] = [homophone("参考", "餐考")]
+
+    edit(respell)
+    readings.main(["--propose"])
+    capsys.readouterr()
+    written = json.loads((root / readings.proposals_path("zh")).read_text(encoding="utf-8"))
+    assert written["rows"] == [
+        {"term": "参考", "target_reading": "cān kǎo", "occurrences": 1, "said_in": ["01.2"]}
+    ]
+
+
 def test_names_need_one_declared_spoken_form():
     # Chinese reads Latin script as English: every Latin word is one of its embedded names.
     zh = [Thought("01.1", "一个 Agent 交回来。"), Thought("05.1", "GitLab 和 GitHub 上。")]
@@ -304,6 +324,15 @@ def test_the_sample_film_resolves_every_reading_and_writes_its_plans(film):
     assert plan["occurrences"] == len(plan["rows"]) == 38
     match = next(row for row in plan["rows"] if row["word"] == "得上")
     assert (match["reading"], match["dictionary"]) == ("de", "dé")
+    # The voice is given 全部 | 对 | 得 | 上: its token of 得 alone reads nothing of it.
+    voiced = {key: match[key] for key in ("given", "token", "token_reading", "unseen", "listed")}
+    assert voiced == {
+        "given": "得",
+        "token": "得",
+        "token_reading": None,
+        "unseen": "single",
+        "listed": None,
+    }
     assert readings.check("en")["occurrences"] == 0
     assert (root / readings.plan_path("en")).is_file()
 

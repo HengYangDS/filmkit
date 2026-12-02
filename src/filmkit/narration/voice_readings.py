@@ -28,7 +28,8 @@ from typing import NamedTuple
 from pypinyin.constants import PHRASES_DICT
 
 import filmkit.narration.readings as readings
-from filmkit.narration.pronunciation import HAN
+import filmkit.narration.voice_tokens as voice_tokens
+from filmkit.narration.pronunciation import HAN, spoken_places
 
 # The lists an occurrence stands on.
 DISPUTED = "disputed"
@@ -91,3 +92,36 @@ def listed(char: str, declared: str, read: Read) -> str | None:
         return DISPUTED if differs(declared, read.reading, char) else None
     first = readings.dictionary_readings(char)[0]
     return UNREAD if differs(declared, first, char) else None
+
+
+def voiced(rows: list[dict], thoughts: Sequence[readings.Thought], contract: dict) -> None:
+    """Write into each row of an edition's occurrence plan how the voice reads its occurrence:
+    the character the voice is given at the occurrence's place in its thought's spoken text
+    (`spoken_places`), the token that holds it (`voice_tokens.spans`), the token's reading or why
+    it shows none (`token_read`), and the list the occurrence stands on (`listed`). The thoughts
+    are those the rows' places count in, as written; each is given alone, since whether a retake
+    reads on into the next is the cast's. The tokenizer loads where a row stands.
+
+    Raises:
+        voice_tokens.TokenizerError: a file of the voice's tokenizer is missing or differs from
+            its pin.
+    """
+    held: dict[str, list[dict]] = {}
+    for row in rows:
+        held.setdefault(row["thought"], []).append(row)
+    if not held:
+        return
+    divider = voice_tokens.tokenizer()
+    for thought in (thought for thought in thoughts if thought.where in held):
+        spoken, places = spoken_places({"text": thought.text}, contract)
+        spans = voice_tokens.spans(spoken, divider=divider)
+        for row in held[thought.where]:
+            place = places[row["position"]]
+            read = token_read(spoken, spans, place)
+            row |= {
+                "given": spoken[place],
+                "token": read.token,
+                "token_reading": read.reading,
+                "unseen": read.unseen,
+                "listed": listed(row["character"], row["reading"], read),
+            }

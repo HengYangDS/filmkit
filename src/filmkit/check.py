@@ -14,11 +14,12 @@ It asks, in one run and whatever an earlier question found:
 - `concepts`: the concept contract, each quotation read in the supplied source
   (`filmkit.concepts`).
 - `register`: the formal register, with the Vale the engine pins (`filmkit.register`).
-- `readings`: each edition's readings and names, its occurrence plan, and the part of speech its
-  readings record for each heteronym occurrence, as the listening plan derives the occurrences
-  (`filmkit.narration.readings`); and each segment whose thoughts or spoken text do not read, once,
-  but one that `anchors` names. The other questions judge such a segment's words as one place,
-  named by the segment (`filmkit.concepts.thoughts`).
+- `readings`: each edition's readings and names, each watched occurrence as the voice's own token
+  reads it, its occurrence plan, and the part of speech its readings record for each heteronym
+  occurrence, as the listening plan derives the occurrences (`filmkit.narration.readings`); and
+  each segment whose thoughts or spoken text do not read, once, but one that `anchors` names. The
+  other questions judge such a segment's words as one place, named by the segment
+  (`filmkit.concepts.thoughts`).
 - `captions`: each edition's caption term that no caption sentence of its narration says, its
   words read as the edition's phrasing reads a caption's, and each caption term of an edition
   whose phrasing keeps none on one line, once each (`filmkit.captions.phrasing`).
@@ -57,8 +58,9 @@ not compared (`passed`), so that a pass with gaps never reads as a clean pass (e
 of 0.34.0). Each edition's occurrence plan is the readings check's. With `write` false nothing is
 written below the film's root, the tools that draw the pictures copied outside it
 (`filmkit.tools.outside_the_film`): the findings go to the caller alone. It needs the source
-supplied (`filmkit supply`), and no model, no browser, no dictionary, no whole font, no FFmpeg and
-no build.
+supplied and, for an edition whose language reads Han characters by their pinyin, the voice's
+tokenizer (`filmkit supply source tokenizer`), and no model, no browser, no dictionary, no whole
+font, no FFmpeg and no build.
 """
 
 from __future__ import annotations

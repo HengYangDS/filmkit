@@ -25,6 +25,7 @@ import filmkit.sources as sources
 from filmkit.captions import CaptionError, phrasing
 from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records
 from filmkit.narration import anchors, readings, references
+from filmkit.narration.snapshots import VOICE
 from filmkit.picture import anchor_reads, subsets
 from filmkit.production import CODES, Edition
 
@@ -436,6 +437,52 @@ def test_a_key_at_an_occurrence_that_a_lexical_target_reads_is_named_with_both_r
         "that its heteronym reading applies"
     )
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
+
+
+def said(thought: str) -> str:
+    """Add a thought to the end of the Chinese script's third segment: where it is said."""
+    script = repository.read(Edition("zh").script)
+    segment = script["segments"][2]
+    segment["utterance_groups"].append(thought)
+    segment["text"] = "".join(segment["utterance_groups"])
+    repository.write(Edition("zh").script, script)
+    return f"zh {segment['id']}.{len(segment['utterance_groups'])}"
+
+
+# 长期 as the fused film declares it: the dictionary reads its 长 zhǎng in 形成长期.
+LONG_TERM = {
+    "term": "长期",
+    "kind": "contextual-mandarin-word",
+    "target_reading": "cháng qī",
+    "source": "pypinyin",
+    "dictionary_disagreement": "长期 is a long term; the dictionary reads 成长 in 形成长期.",
+}
+
+
+def test_a_disagreeing_occurrence_at_the_check_is_named_with_its_token(copied):
+    # The voice is given 逐步 | 形 | 成长 | 期 | 习惯 | 。, whose token 成长 reads 长 zhǎng.
+    where = said("逐步形成长期习惯。")
+    pronounced("zh", lambda part: part["targets"].append(LONG_TERM))
+    verdict = check.asked(repository.ROOT, write=False)
+    said_so = (
+        f"zh: {where} at 4: 长 in “逐步形成长期习惯。” is declared cháng by 长期, and the voice's "
+        "token 成长 reads it zhǎng; respell the word, record why in token_disagreement or record "
+        "a hearing of the thought that names readings"
+    )
+    assert verdict["findings"]["readings"] == [said_so]
+
+
+def test_a_tokenizer_that_is_not_supplied_is_named_beside_the_edition_s_other_readings(copied):
+    (copied / VOICE.folder / "vocab.json").unlink()
+    where = said("还有一步。")
+    verdict = check.asked(repository.ROOT, write=False)
+    assert verdict["findings"]["readings"] == [
+        f"zh: {where} at 0: 还 in “还有一步。” has no declared reading; the dictionary reads it "
+        "hái here",
+        f"zh: the voice's tokenizer: {VOICE.folder}/vocab.json is missing; run filmkit supply "
+        "tokenizer",
+    ]
+    assert verdict["outcome"] == "refuse"
 
 
 def test_a_drawn_character_the_subsets_do_not_map_is_a_finding_of_each(copied):

@@ -319,24 +319,43 @@ def read_spoken(path: str | Path) -> dict:
 
 def pronunciation_text(section: dict, contract: dict) -> str:
     """The spoken text that an edition's pronunciation, `contract`, derives from a section's text:
-    each of its normalization rules applied in turn. Every reader of a segment's spoken text
-    derives it here, and no script states one (`filmkit.withdrawn`)."""
-    derived = section["text"]
+    each of its normalization rules applied in turn (`spoken_places`). Every reader of a segment's
+    spoken text derives it here, and no script states one (`filmkit.withdrawn`)."""
+    return spoken_places(section, contract)[0]
+
+
+def spoken_places(section: dict, contract: dict) -> tuple[str, list[int]]:
+    """The spoken text that an edition's pronunciation, `contract`, derives from a section's text,
+    and each written character's place in it, from the one pass: each normalization rule in turn
+    moves every place by what it changes before it, a homophone's characters one for one and each
+    letter of a name to its spoken form's first."""
+    derived, places = section["text"], list(range(len(section["text"])))
     for rule in contract["normalization"]:
-        derived = _normalized(derived, rule)
-    return derived
+        derived, moved = _normalized(derived, rule)
+        places = [moved[place] for place in places]
+    return derived, places
 
 
-def _normalized(text: str, rule: dict) -> str:
+def _normalized(text: str, rule: dict) -> tuple[str, list[int]]:
     """Apply one normalization rule of the pronunciation's form (`Rule`): a homophone, one for one,
     or a name respelled as a whole word in any letter case, a digit beside it, as a version, no
-    part of it."""
+    part of it; the text it gives, and each of the text's places in it."""
     display, spoken = rule["display"], rule["spoken"]
     if rule["kind"] == "homophone":
-        return text.replace(display, spoken)
-    scripts = languages.scripts_in(display)
-    whole = languages.whole(display, *scripts, flags=re.IGNORECASE, digits=False)
-    return whole.sub(lambda _match: spoken, text)
+        found = re.compile(re.escape(display))
+    else:
+        scripts = languages.scripts_in(display)
+        found = languages.whole(display, *scripts, flags=re.IGNORECASE, digits=False)
+    derived, places, at = "", [], 0
+    for match in found.finditer(text):
+        kept = text[at : match.start()]
+        places += range(len(derived), len(derived) + len(kept))
+        derived += kept
+        each = rule["kind"] == "homophone"
+        places += [len(derived) + (offset if each else 0) for offset in range(len(match.group()))]
+        derived, at = derived + spoken, match.end()
+    places += range(len(derived), len(derived) + len(text) - at)
+    return derived + text[at:], places
 
 
 # The fields of a segment that the language check reads, each as its refusal names it: the text,
