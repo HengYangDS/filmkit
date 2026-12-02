@@ -40,11 +40,11 @@ from filmkit.graph import key as node_key
 from filmkit.graph import opens, records
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterable, Iterator
     from pathlib import Path
 
 # The variable that names the open run's key to the run and its children, beside `opens.NODE`.
-KEY = "FILMKIT_KEY"
+KEY = opens.KEY
 # How many hexadecimal digits of the digest a key keeps.
 DIGITS = 16
 # Resolution off: the places of today, as the table reads them.
@@ -82,11 +82,17 @@ def keyed(today: Path, node: str, run_key: str) -> Path:
     return today.parent / node / run_key / today.name
 
 
-def unkeyed(path: str) -> str:
+def unkeyed(path: str, names: Iterable[str] | None = None) -> str:
     """A place as of today: a path below the root with every node's `<node>/<key>/` taken out,
-    those that follow one another among them."""
-    names = "|".join(re.escape(name) for name in sorted(_table(), key=len, reverse=True))
-    return re.sub(rf"(?<![^/])(?:{names})/[0-9a-f]{{{DIGITS}}}/", "", path) if names else path
+    those that follow one another among them; the nodes of the run table, or those named."""
+    held = _table() if names is None else names
+    named = "|".join(re.escape(name) for name in sorted(held, key=len, reverse=True))
+    return re.sub(rf"(?<![^/])(?:{named})/[0-9a-f]{{{DIGITS}}}/", "", path) if named else path
+
+
+def keys_in(path: str, node: str) -> list[str]:
+    """The keys of the node's key folders that a path below the root lies in."""
+    return re.findall(rf"(?<![^/]){re.escape(node)}/([0-9a-f]{{{DIGITS}}})/", path)
 
 
 @contextlib.contextmanager

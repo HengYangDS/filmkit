@@ -5,8 +5,9 @@ When `FILMKIT_OPENS` names a file, `filmkit/__init__.py` installs the recorder i
 Python process (`install`), and the engine starts Node with its recorder (`node_options`). It is
 off by default, and a run is the same either way: Python's audit hook only appends, and Node's
 permission audit refuses nothing. Each entry is one JSON line: the node whose run was open
-(`FILMKIT_NODE`, which a node's run sets and every child inherits), the process, the kind and the
-path. Python records, below the film's root, each `open` with whether it writes, an open for
+(`FILMKIT_NODE`, which a node's run sets and every child inherits), its run's key (`FILMKIT_KEY`,
+set beside it for a whole run, none for a partial one), the process, the kind and the path.
+Python records, below the film's root, each `open` with whether it writes, an open for
 reading of a path that does not stand as a `probe`, each `os.rename` (which `os.replace` raises)
 with its source marked, each hard link, each removal (a tree that `shutil.rmtree` removes as
 one, since it names the members through a folder's descriptor), and each `subprocess.Popen` with
@@ -22,7 +23,11 @@ with the hook quiet (`quiet`). Node records each file access outside its allowan
 `build/runtime/`, so every other access below the root is in the log. Network use and paths
 outside the root are judged by nothing.
 
-`check` compares a log with the table: it fails a read outside the inputs and outputs of the way
+`check` compares a log with the table, each access judged by the run that made it (design decision
+1 of key-outputs-by-their-inputs): a path in a key folder as the place of today it stands for, so
+that a run's accesses in its own key folder stay its own once a later run's record replaces its
+own, and a write in its node's key folder of another key than its run's as no run's own. It fails
+a read outside the inputs and outputs of the way
 a node's run took (a read of a source a part of which the node declares is a read of that part),
 a read of a table of the declaration that the node does not declare (or the whole declaration),
 a probe of a path that the node would not declare were it to stand, and a write outside its
@@ -52,8 +57,9 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-# The variable that names the log, and the one that names the open run, `<node>:<code>`.
-VARIABLE, NODE = "FILMKIT_OPENS", "FILMKIT_NODE"
+# The variable that names the log, the one that names the open run, `<node>:<code>`, and the one
+# that names a whole run's key beside it (`filmkit.graph.places`).
+VARIABLE, NODE, KEY = "FILMKIT_OPENS", "FILMKIT_NODE", "FILMKIT_KEY"
 # The recorder Node loads, beside this module, and the engine's package, which Node may read.
 RECORDER = Path(__file__).with_name("opens.cjs")
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -91,6 +97,19 @@ DECLARED = "filmkit.film"
 def label() -> str:
     """The node whose run is open, `<node>:<code>`, or nothing."""
     return os.environ.get(NODE, "")
+
+
+def entry(kind: str, path: str) -> bytes:
+    """One line of the log: the open run's node and key, this process, the kind and the path."""
+    line = {
+        "node": label(),
+        "key": os.environ.get(KEY),
+        "process": Path(sys.argv[0] or "python").name,
+        "pid": os.getpid(),
+        "kind": kind,
+        "path": path,
+    }
+    return (json.dumps(line) + "\n").encode()
 
 
 def absolute(path: object, cwd: str | None = None) -> str:
@@ -202,16 +221,8 @@ def install() -> None:
             tops = _root()
 
             def write(kind: str, path: str) -> None:
-                if not _below(path, tops):
-                    return
-                line = {
-                    "node": label(),
-                    "process": Path(sys.argv[0] or "python").name,
-                    "pid": os.getpid(),
-                    "kind": kind,
-                    "path": path,
-                }
-                os.write(descriptor, (json.dumps(line) + "\n").encode())
+                if _below(path, tops):
+                    os.write(descriptor, entry(kind, path))
 
             if tops:
                 _note(event, args, write)
@@ -255,14 +266,7 @@ def _tables_read(tables: Iterable[str]) -> None:
             return
         declaration = os.path.join(tops[0], repository.DECLARATION)
         for table in tables:
-            line = {
-                "node": label(),
-                "process": Path(sys.argv[0] or "python").name,
-                "pid": os.getpid(),
-                "kind": "table",
-                "path": f"{declaration}#{table}",
-            }
-            os.write(_log[0], (json.dumps(line) + "\n").encode())
+            os.write(_log[0], entry("table", f"{declaration}#{table}"))
     except (OSError, ValueError, TypeError):
         return
     finally:
@@ -346,13 +350,15 @@ def _both(paths: Iterable[Path]) -> list[str]:
 
 @dataclass(frozen=True)
 class Access:
-    """One entry of the log: the node whose run was open, the process, the kind and the path."""
+    """One entry of the log: the node whose run was open, the process, the kind, the path and the
+    run's key, none for a partial run or a log of an earlier engine."""
 
     node: str
     process: str
     pid: int
     kind: str
     path: Path
+    key: str | None = None
 
 
 @dataclass
@@ -384,7 +390,8 @@ def accesses(log: Path) -> list[Access]:
             value = json.loads(line)
             named = Path(value["path"])
             path = named if named.is_absolute() else Path(value["cwd"]) / named
-            found.append(Access(value["node"], value["process"], value["pid"], value["kind"], path))
+            said = (value["node"], value["process"], value["pid"], value["kind"], path)
+            found.append(Access(*said, value.get("key")))
         except (ValueError, TypeError, KeyError) as error:
             raise ValueError(
                 f"line {number} of {log} is no entry of the recorder: {error}"
@@ -407,40 +414,41 @@ def covered(path: Path, places: Iterable[tuple[Path, str | None]]) -> bool:
 
 
 class _Judged:
-    """One node of the table as the check compares a log with it: what it may read and write,
-    what it may look for and not find, what it reads aside, and every place any node of its
-    edition declares, every node's for a film-wide node."""
+    """One node of the table as the check compares a log with it, each place as of today: what it
+    may read and write, what it may look for and not find, what it reads aside, and every place
+    any node of its edition declares, every node's for a film-wide node."""
 
     def __init__(self, table, named: str) -> None:
-        from filmkit.graph import chain, nodes, records
+        from filmkit.graph import chain, nodes, places, records
 
         self.node, self.edition = table.node(named)
         code = self.edition.code if self.edition else None
         way = None
         with contextlib.suppress(records.Unreadable, FileNotFoundError):
             way = records.read(records.place(self.node.name, code)).settings.get("way")
-        inputs = list(self.node.inputs(self.edition, way).values())
-        outputs = list(self.node.outputs(self.edition).values())
-        self.reads, self.writes = real([*inputs, *outputs]), real(outputs)
-        # The declaration's tables and parts of tables it declares, and the tables its run read.
-        self.tables = {
-            item.name
-            for item in inputs
-            if isinstance(item, records.Part) and records.is_table(item)
-        }
         self.read: set[str] = set()
-        with nodes.as_if_standing():
-            self.probes = real(self.node.inputs(self.edition, way).values())
-        self.aside = real(chain.aside(self.node.name, self.edition).values())
-        everything = [
-            item
-            for each in table.nodes.values()
-            for _, edition in each.instances(table.codes)
-            if code is None or edition is None or edition.code == code
-            for way in each.ways.values()
-            for item in [*way(edition).values(), *each.outputs(edition).values()]
-        ]
-        self.declared = real(everything)
+        with places.today():
+            inputs = list(self.node.inputs(self.edition, way).values())
+            outputs = list(self.node.outputs(self.edition).values())
+            self.reads, self.writes = real([*inputs, *outputs]), real(outputs)
+            # The declaration's tables and parts of tables it declares.
+            self.tables = {
+                item.name
+                for item in inputs
+                if isinstance(item, records.Part) and records.is_table(item)
+            }
+            with nodes.as_if_standing():
+                self.probes = real(self.node.inputs(self.edition, way).values())
+            self.aside = real(chain.aside(self.node.name, self.edition).values())
+            everything = [
+                item
+                for each in table.nodes.values()
+                for _, edition in each.instances(table.codes)
+                if code is None or edition is None or edition.code == code
+                for way in each.ways.values()
+                for item in [*way(edition).values(), *each.outputs(edition).values()]
+            ]
+            self.declared = real(everything)
 
 
 def real(places: Iterable[object]) -> list[tuple[Path, str | None]]:
@@ -498,15 +506,40 @@ def exemption(path: Path, kind: str, judged: _Judged, log: Path) -> str:
     return ""
 
 
+def stood_for(path: Path, root: Path, names: tuple[str, ...]) -> Path:
+    """The place of today that a real path below the root stands for: the path with each key
+    folder of the named nodes taken out (`places.unkeyed`)."""
+    from filmkit.graph import places
+
+    if not path.is_relative_to(root):
+        return path
+    return root / places.unkeyed(path.relative_to(root).as_posix(), names)
+
+
+def other_run(access: Access, node: str, path: Path, root: Path) -> str | None:
+    """For a write of a whole run, the key of the node's key folder of another run that the real
+    path lies in; None for any other access."""
+    from filmkit.graph import places
+
+    writes = access.kind in (*WRITES, "source")
+    if access.key is None or not writes or not path.is_relative_to(root):
+        return None
+    found = places.keys_in(path.relative_to(root).as_posix(), node)
+    return next((key for key in found if key != access.key), None)
+
+
 def check(log: Path, table=None) -> Report:
-    """A log compared with the table, the engine's by default: each read outside a node's inputs
-    of the way its record states, or of its default way, and outputs, and each write outside its
-    outputs; a `.partial` sibling renamed over its target is no write, the target is, and a
-    rename's source that the same process did not write is a removal from its place."""
+    """A log compared with the table, the engine's by default, each access by the place of today
+    it stands for (`stood_for`): each read outside a node's inputs of the way its record states,
+    or of its default way, and outputs, each write outside its outputs and each write of a run in
+    its node's key folder of another run (`other_run`); a `.partial` sibling renamed over its
+    target is no write, the target is, and a rename's source that the same process did not write
+    is a removal from its place."""
     import filmkit.repository as repository
     from filmkit.graph import bindings, chain, records
 
     table = table or chain.table()
+    root, names = Path(os.path.realpath(repository.ROOT)), tuple(table.nodes)
     # The files the engine reads at start-up, read once a check, at its first start-up read.
     report, judged, loaded = Report(), {}, None
     found = accesses(log)
@@ -529,7 +562,14 @@ def check(log: Path, table=None) -> Report:
         kind = "remove" if kind == "source" else kind
         if kind == "table":
             judging.read.add(str(access.path).partition("#")[2])
-        path, writes = Path(os.path.realpath(access.path)), kind in WRITES
+        writes, real_path = kind in WRITES, Path(os.path.realpath(access.path))
+        if other_run(access, judging.node.name, real_path, root):
+            report.findings.append(
+                f"{access.node}: {access.process} (pid {access.pid}) {DID[kind]} "
+                f"{repository.relative(access.path)}, in the key folder of another run of its node"
+            )
+            continue
+        path = stood_for(real_path, root, names)
         if covered(path, judging.writes if writes else judging.reads):
             continue
         if kind == "table":

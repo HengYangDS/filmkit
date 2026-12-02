@@ -33,6 +33,20 @@ A run SHALL write each output at its place of today with `<node>/<key>/` before 
 - **WHEN** `select:en` runs again with every input unchanged, as the convergence of a narration that reuses every take runs it
 - **THEN** it writes the folder of its standing record's key with the bytes that record states, and no node after it is stale
 
+### Requirement: The check of what a run opens judges each access by its run's key
+
+When `FILMKIT_OPENS` names a file, each entry SHALL name the key of the run that made it, beside its node, and none for a partial run. The check SHALL judge each access by the place of today it stands for, each node's `<node>/<key>/` taken out, against the node's places of today, and SHALL fail a write of a run in its node's key folder of another key.
+
+#### Scenario: A node that ran under two keys
+
+- **WHEN** one log holds a node's runs under two keys, each reading and writing in its own key folder, a later run removing a declared output from its folder that its passing record does not state, and a reader reading its input in the key folder of the earlier run
+- **THEN** the check reports none of these accesses
+
+#### Scenario: A write in another run's folder
+
+- **WHEN** a run writes in its node's key folder of another key
+- **THEN** the check fails, naming the node, the process and the file
+
 ### Requirement: A run of the standing key leaves its bytes and makes again a removed output
 
 Where the standing record passed and every output stood as it states when a run of its key opened, the run SHALL fail where it leaves other bytes in that key's folder, naming each place. Where an output was removed or changed since, the run SHALL make it again in that folder.

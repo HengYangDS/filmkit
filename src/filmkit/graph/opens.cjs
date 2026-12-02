@@ -1,8 +1,8 @@
 // The Node half of the recorder of what a run opens (`filmkit.graph.opens`). Loaded by `--require`
 // into a Node process started with `--permission-audit`, it appends each file access that the
 // permission model publishes, which is every one outside the process's allowances, to the file that
-// FILMKIT_OPENS names, and refuses none. The log itself is among the allowances, so its own appends
-// publish nothing.
+// FILMKIT_OPENS names, and refuses none, each with the open run's node and key, as the Python half
+// writes its entries. The log itself is among the allowances, so its own appends publish nothing.
 "use strict";
 
 const { appendFileSync } = require("node:fs");
@@ -20,6 +20,7 @@ if (log) {
     if (!kind) return;
     const access = {
       node: process.env.FILMKIT_NODE ?? "",
+      key: process.env.FILMKIT_KEY ?? null,
       process: "node",
       pid: process.pid,
       kind,

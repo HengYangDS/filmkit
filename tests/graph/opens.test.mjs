@@ -71,6 +71,7 @@ test("a read and a write outside the allowances are one entry each, and the chil
   const { folder, run, entries, inside, outside, written, log } = child((named) => ({
     FILMKIT_OPENS: named,
     FILMKIT_NODE: "stand:zh",
+    FILMKIT_KEY: "0123456789abcdef",
   }));
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stdout, "ran to its end\n");
@@ -81,7 +82,15 @@ test("a read and a write outside the allowances are one entry each, and the chil
   assert.notEqual(read.pid, process.pid, "the entry is the child's");
   assert.deepEqual(
     { ...read, pid: 0 },
-    { node: "stand:zh", process: "node", pid: 0, kind: "read", path: outside, cwd: folder },
+    {
+      node: "stand:zh",
+      key: "0123456789abcdef",
+      process: "node",
+      pid: 0,
+      kind: "read",
+      path: outside,
+      cwd: folder,
+    },
   );
   assert.deepEqual(
     at(written).map((entry) => entry.kind),
@@ -104,6 +113,7 @@ test("in this process, each read and write the channel publishes is one entry, a
   const log = path.join(folder, "opens.jsonl");
   process.env.FILMKIT_OPENS = log;
   process.env.FILMKIT_NODE = "stand:en";
+  delete process.env.FILMKIT_KEY;
   createRequire(import.meta.url)(RECORDER);
   const channel = diagnostics.channel("node:permission-model:fs");
   channel.publish({ permission: "FileSystemRead", resource: path.join(folder, "a.txt") });
@@ -113,7 +123,14 @@ test("in this process, each read and write the channel publishes is one entry, a
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line));
-  const where = { node: "stand:en", process: "node", pid: process.pid, cwd: process.cwd() };
+  // A partial run names no key.
+  const where = {
+    node: "stand:en",
+    key: null,
+    process: "node",
+    pid: process.pid,
+    cwd: process.cwd(),
+  };
   assert.deepEqual(entries, [
     { ...where, kind: "read", path: path.join(folder, "a.txt") },
     { ...where, kind: "write", path: path.join(folder, "b.txt") },
