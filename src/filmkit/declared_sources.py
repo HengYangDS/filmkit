@@ -220,16 +220,17 @@ def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place]:
 
 
 def _rules(where: str, part: object) -> Iterator[Place]:
-    """Each normalization rule of a part whose kind is a string, as the place of its kind: the
-    one-entry table of that kind, which a withdrawn value's row asks as a key's row asks a table.
-    A normalization, a rule or a kind of another form is the pronunciation's form's to name
-    wherever the part is read (`filmkit.narration.pronunciation.EditionPronunciation`)."""
+    """Each normalization rule of a part, as the place of its keys, and, where its kind is a
+    string, as the place of its kind: the one-entry table of that kind, which a withdrawn value's
+    row asks as a key's row asks a table. A normalization, a rule or a kind of another form is the
+    pronunciation's form's to name wherever the part is read
+    (`filmkit.narration.pronunciation.EditionPronunciation`)."""
     rules = part.get("normalization") if isinstance(part, dict) else None
     for index, rule in enumerate(rules if isinstance(rules, list) else ()):
+        path, place = ("normalization", index), f"{where} normalization.{index}"
+        yield Place(where, place, "rule", rule, path)
         if isinstance(rule, dict) and isinstance(rule.get("kind"), str):
-            table, path = {rule["kind"]: rule}, ("normalization", index)
-            place = f"{where} normalization.{index}"
-            yield Place(where, place, "normalization-kind", table, path, "kind")
+            yield Place(where, place, "normalization-kind", {rule["kind"]: rule}, path, "kind")
 
 
 def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> list[str]:

@@ -10,7 +10,8 @@ import filmkit.film as film
 import filmkit.withdrawn as withdrawn
 
 # The keys of each kind of place that the table holds outside its groups, in its order: those it
-# held at 0.38.0, and a segment's spoken_text since derive-each-segments-spoken-text.
+# held at 0.38.0, a segment's spoken_text since derive-each-segments-spoken-text, and a rule's
+# reading since carry-each-reading-to-the-voice.
 FORMER = {
     "declaration": ["documents_folder"],
     "picture": ["gate_row_gaps", "gate_row_gaps"],
@@ -40,6 +41,7 @@ FORMER = {
         "scope",
     ],
     "part": ["language", "occurrence_plan"],
+    "rule": ["reading"],
     "review": ["readings"],
     "edition": ["sources", "cover"],
 }
@@ -121,6 +123,20 @@ def test_a_script_that_states_a_spoken_text_is_refused_beside_the_declaration_s_
         f"{ENGLISH} segment 02 declares spoken_text; remove it: the engine derives a segment's "
         "spoken text from its text and its edition's pronunciation; filmkit edit --successors "
         "removes it",
+    ]
+
+
+def test_a_rule_that_states_its_reading_is_refused_naming_its_place(declared):
+    # A rule carries its word's declared reading to the voice, and the loader refuses a reading
+    # the rule states itself, before any speech model loads.
+    path = declared / "content/zh/pronunciation.json"
+    part = json.loads(path.read_text(encoding="utf-8"))
+    rule = {"display": "去重", "spoken": "去虫", "kind": "homophone", "reading": "qù chóng"}
+    part["normalization"] = [{"display": "参考", "spoken": "餐考", "kind": "homophone"}, rule]
+    path.write_text(json.dumps(part, ensure_ascii=False), encoding="utf-8")
+    assert film.problems(declared) == [
+        "content/zh/pronunciation.json normalization.1 declares reading; declare the word it "
+        "respells with that reading among the part's targets, then remove the key"
     ]
 
 

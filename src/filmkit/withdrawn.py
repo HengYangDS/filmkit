@@ -36,7 +36,8 @@ class Withdrawn(NamedTuple):
     """A key a film may no longer declare: the kind of place that held it (`declaration`, an
     `edition`'s table there, its `review`, `picture` or `wrapping` table, its `script`, a script's
     `performance` table `voice_performance`, a `segment` of it, its `cast` or its pronunciation
-    `part`, or the values a `normalization-kind` rule of a part may take), the key, and what to do
+    `part`, a normalization `rule` of a part, or the values a `normalization-kind` rule of a part
+    may take), the key, and what to do
     instead; the name the loader reads its value under where it was `renamed`, the `shape` of a
     value withdrawn in one form alone, the one value `when` a row refuses, for a flag whose two
     values each say another thing, and whether it is `removable`: the key goes with nothing to
@@ -214,6 +215,14 @@ UNGROUPED = (
         "part",
         "occurrence_plan",
         "remove it: the readings check derives the occurrence plan under build/",
+    ),
+    # A rule carries the reading of the declared word it respells to the voice; until the word is
+    # declared, a film's key may be its only statement of the reading, so no verb removes it.
+    Withdrawn(
+        "rule",
+        "reading",
+        "declare the word it respells with that reading among the part's targets, then remove "
+        "the key",
     ),
     Withdrawn(
         "review",
