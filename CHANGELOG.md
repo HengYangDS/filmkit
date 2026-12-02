@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-03
+
 ### Changed
 
 - **The convergence record names why a thought took each round** (OpenSpec Change `record-why-a-thought-took-each-round`). A refused thought's entry in `convergence.json` named the lines that refused it only at the take it had when first refused and at the take it has now, so a choice that passed every line alone and that a gate of the selection (`gate-pause`, `gate-terms`, `gate-rate`) then refused on the narration that followed showed only as a further choice. The entry now names under `later_refusals` each take the thought held when a later round began, a later run's round 1 among them, with that round and the lines that refused it, and each take the run's last narration refused after the thought's last round, with no round. Each take and its lines are named once, by `first` or by one item, so that a second run writes the same record. Where `filmkit narrate` names a thought as unsettled, it names each such refusal after the thought's candidates, as `round 2 was taken for take 99708, which fails gate-rate`. No take, cue, cast, judgment record or output byte changes, and a film adopts with no change to its sources: its next convergence names each later refusal it meets, and an entry that meets none is written as before.
@@ -954,7 +956,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.41.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.42.0...HEAD
+[0.42.0]: https://github.com/HengYangDS/filmkit/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/HengYangDS/filmkit/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/HengYangDS/filmkit/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/HengYangDS/filmkit/compare/v0.38.0...v0.39.0
