@@ -3,6 +3,7 @@ it fetches, the browser build and model snapshots it installs and checks, and th
 the declared subsets it places."""
 
 import contextlib
+import dataclasses
 import http.server
 import json
 import os
@@ -53,14 +54,17 @@ def stand_in(tmp_path) -> sourced.Source:
 
 @pytest.fixture
 def root(tmp_path, monkeypatch, stand_in):
-    """A repository root whose source is a stand-in, and whose browser installer and model
-    downloads are stand-ins."""
+    """A repository root whose source is a stand-in, and whose browser installer, voice's
+    tokenizer and model downloads are stand-ins."""
     del stand_in
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     (tmp_path / "node_modules").mkdir()
     monkeypatch.delenv("FILM_CHROMIUM_PATH", raising=False)
     calls = []
     browser = b"browser build"
+    tokenizer = {
+        name: name.encode() for name in ("vocab.json", "merges.txt", "tokenizer_config.json")
+    }
 
     def install(command, **_options):
         calls.append(("install", command))
@@ -70,6 +74,11 @@ def root(tmp_path, monkeypatch, stand_in):
 
     def download(repo, *, revision, allow_patterns, local_dir):
         calls.append(("download", repo, revision, allow_patterns, local_dir))
+        if allow_patterns == list(tokenizer):
+            local_dir.mkdir(parents=True, exist_ok=True)
+            for name in allow_patterns:
+                (local_dir / name).write_bytes(tokenizer[name])
+            return
         (local_dir / DOWNLOAD_RECORDS).mkdir(parents=True, exist_ok=True)
         (local_dir / "model.safetensors").write_bytes(repo.encode())
         digest = repository.content_sha(repo.encode())
@@ -92,6 +101,8 @@ def root(tmp_path, monkeypatch, stand_in):
         for name in ("voice", "recognizer")
     )
     monkeypatch.setattr(supply, "SNAPSHOTS", snapshots)
+    pins = {name: repository.content_sha(data) for name, data in tokenizer.items()}
+    monkeypatch.setattr(supply, "VOICE", dataclasses.replace(snapshots[0], tokenizer=pins))
     served = {"bytes": pronounced.RAW}
 
     def fetch(url, place, *, deadline):
@@ -175,15 +186,18 @@ def test_the_supply_installs_and_checks_the_browser_and_every_model(root, stand_
         "--path",
         str(folder / "build/runtime/tool-cache/browsers"),
     ]
-    # The dictionary is placed before the models.
+    # The dictionary is placed before the voice's tokenizer, and that before the models.
     assert calls[1] == ("dictionary", cmudict.URL, supply.DEADLINE)
+    tokenizer = ["vocab.json", "merges.txt", "tokenizer_config.json"]
     assert [call[1:4] for call in calls[2:]] == [
+        ("org/voice", "c" * 40, tokenizer),
         ("org/voice", "c" * 40, ["*.safetensors"]),
         ("org/recognizer", "c" * 40, ["*.safetensors"]),
     ]
     report = json.loads(capsys.readouterr().out)
     # With no part named, every part, each under its key in the supply's order.
-    assert list(report) == ["source", "browser", "dictionary", "fonts", "models"]
+    assert list(report) == ["source", "browser", "dictionary", "tokenizer", "fonts", "models"]
+    assert report["tokenizer"]["kept"] is False
     assert report["browser"]["build"] == f"{product}@{version}"
     assert report["dictionary"] == {
         "url": cmudict.URL,

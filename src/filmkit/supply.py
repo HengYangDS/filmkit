@@ -1,5 +1,5 @@
-"""Fetch the film's pinned source, and install the browser build, the dictionary and the speech
-models the engine pins, below the tool cache.
+"""Fetch the film's pinned source, and install the browser build, the dictionary, the voice's
+tokenizer and the speech models the engine pins, below the tool cache.
 
 The supply is the only build step that reaches the network. It fetches first, with Git, each
 document the source manifest pins at the pinned commit and no other document: the commit's trees,
@@ -14,11 +14,12 @@ picture's and the players' checks run; the pinned CMUdict, which a judgment of a
 reads (`filmkit.narration.cmudict`), and the whole font of each subset the film declares, which
 `filmkit subset` cuts it from (`filmkit.picture.subsets`), are each downloaded by their pin with
 no credential, checked for their size and SHA-256 beside their place and only then moved there
-(`supply_pinned`); and huggingface_hub downloads each pinned model snapshot, from the mirror that
-HF_ENDPOINT names when it is set. Each is checked against its pinned digests, so the build that
-follows reads only checked inputs and runs offline. Installing again keeps what is already in
-place: a pinned file whose bytes hold the pin is not downloaded again, wherever it came from. A
-download that fails is refused in one line, which names the address and the place.
+(`supply_pinned`); and huggingface_hub downloads the voice's three tokenizer files alone, which
+the readings check reads (`filmkit.narration.voice_tokens`), and each pinned model snapshot, from
+the mirror that HF_ENDPOINT names when it is set. Each is checked against its pinned digests, so
+the build that follows reads only checked inputs and runs offline. Installing again keeps what is
+already in place: a pinned file whose bytes hold the pin is not downloaded again, wherever it came
+from. A download that fails is refused in one line, which names the address and the place.
 
 Run by `filmkit supply` (`supply`), which supplies the parts that a run names after the verb, in
 the order of the table of parts (`PARTS`), or every part where it names none.
@@ -36,7 +37,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
 
-from huggingface_hub import snapshot_download
+from huggingface_hub import constants, snapshot_download
 
 import filmkit.film as film
 import filmkit.narration.cmudict as cmudict
@@ -202,6 +203,39 @@ def supply_dictionary() -> dict:
     return supply_pinned("The CMUdict", pin, cmudict.PLACE)
 
 
+def supply_tokenizer() -> dict:
+    """Place the voice's tokenizer files in its folder (`snapshots.Snapshot.tokenizer`), downloaded
+    alone at the voice's revision unless each file in place holds its pin, and each then checked
+    against its pin. A download that fails, or a file of other bytes, is refused in one line that
+    names the address and the folder."""
+    names = list(VOICE.tokenizer)
+    said = {"repo": VOICE.repo, "revision": VOICE.revision, "folder": VOICE.folder, "files": names}
+    if VOICE.tokenizer_differs() is None:
+        return {**said, "kept": True}
+    address = f"{constants.ENDPOINT}/{VOICE.repo} at {VOICE.revision}"
+    try:
+        snapshot_download(
+            VOICE.repo,
+            revision=VOICE.revision,
+            allow_patterns=names,
+            local_dir=repository.ROOT / VOICE.folder,
+        )
+    except OSError as error:
+        why = " ".join(str(error).split())
+        msg = (
+            f"The voice's tokenizer could not be downloaded from {address} to {VOICE.folder}: {why}"
+        )
+        raise SupplyError(msg) from None
+    differs = VOICE.tokenizer_differs()
+    if differs is not None:
+        msg = (
+            f"The voice's tokenizer downloaded from {address} to {VOICE.folder} differs from its "
+            f"pins: {differs}"
+        )
+        raise SupplyError(msg)
+    return {**said, "kept": False}
+
+
 def supply_fonts() -> list[dict]:
     """Place the whole font of each subset the film declares below the tool cache, in the
     declared order (`supply_pinned`, `filmkit.picture.subsets.supplied`)."""
@@ -234,12 +268,14 @@ def supply_models() -> list[dict]:
 
 
 # The supply's parts in the order it supplies them, each under the key of its entry in the report:
-# the pinned source, then the browser build, the dictionary, the declared whole fonts and the
-# models. The one list of their names, which `filmkit supply` reads when it runs.
+# the pinned source, then the browser build, the dictionary, the voice's tokenizer, the declared
+# whole fonts and the models. The one list of their names, which `filmkit supply` reads when it
+# runs.
 PARTS = {
     "source": supply_source,
     "browser": supply_browser,
     "dictionary": supply_dictionary,
+    "tokenizer": supply_tokenizer,
     "fonts": supply_fonts,
     "models": supply_models,
 }

@@ -1,14 +1,18 @@
-"""The pinned speech models: each snapshot's hub repository, revision, files and weights.
+"""The pinned speech models: each snapshot's hub repository, revision, files and weights, and the
+voice's tokenizer files.
 
 The supply task places each snapshot in its folder below the repository root through
 huggingface_hub, which records every downloaded file's hub revision and hash beside it. A
 snapshot whose weights or recorded revision differ from its pins is refused before a model
-loads from it.
+loads from it. The voice also pins the SHA-256 of the three files its tokenizer loads from, which
+the readings check reads before any model loads (`filmkit.narration.voice_tokens`) and the
+supply's part `tokenizer` places alone (`filmkit.supply`); the pins are the one fact of their
+bytes, and the hub's record of their revision is not read.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import filmkit.repository as repository
@@ -26,7 +30,8 @@ class SnapshotError(ValueError):
 
 @dataclass(frozen=True)
 class Snapshot:
-    """A model at one hub revision: the files to fetch, its folder and each weights' SHA-256."""
+    """A model at one hub revision: the files to fetch, its folder, each weights' SHA-256 and, for
+    the voice, each tokenizer file's."""
 
     name: str
     repo: str
@@ -34,6 +39,20 @@ class Snapshot:
     files: tuple[str, ...]
     folder: str
     weights: dict[str, str]
+    tokenizer: dict[str, str] = field(default_factory=dict)
+
+    def tokenizer_differs(self, folder: Path | None = None) -> str | None:
+        """The first tokenizer file, in the pins' order, that the folder lacks or that holds other
+        bytes than its pin, said with its place below the film's root; None where each holds its
+        pin. The folder is the snapshot's own unless another is named."""
+        place = folder or self.folder
+        for name, digest in self.tokenizer.items():
+            path = repository.ROOT / place / name
+            if not path.is_file():
+                return f"{place}/{name} is missing"
+            if repository.sha(path) != digest:
+                return f"{place}/{name} differs from its pinned SHA-256"
+        return None
 
     def verify(self, folder: Path | None = None) -> None:
         """Refuse a folder whose weights or recorded revision differ from the pins.
@@ -66,6 +85,11 @@ VOICE = Snapshot(
         "speech_tokenizer/model.safetensors": (
             "836b7b357f5ea43e889936a3709af68dfe3751881acefe4ecf0dbd30ba571258"
         ),
+    },
+    tokenizer={
+        "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+        "merges.txt": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+        "tokenizer_config.json": "dc3c31c3bdaedd5016382bb3cbe07323026775ad51f5a4fb564505992ae4a670",
     },
 )
 RECOGNIZER = Snapshot(

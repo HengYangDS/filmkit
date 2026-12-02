@@ -1,7 +1,7 @@
 """The sample film's tasks, read from the repository's task configuration: the sample builds by
 the engine's verbs and by no module command (design decision 17 of build-a-film-by-its-verbs), and
 the bootstrap supplies what the check and the proof read (design decision 3 of
-run-the-cmudict-test-in-every-proof)."""
+run-the-cmudict-test-in-every-proof, and 1 of carry-each-reading-to-the-voice)."""
 
 import re
 import tomllib
@@ -11,7 +11,7 @@ TASKS = Path(__file__).resolve().parents[1] / ".config/mise/config.toml"
 # Each task of the sample's build and the verb it runs.
 VERBS = {
     "sample:supply": "filmkit supply",
-    "sample:supply-for-checks": "filmkit supply source dictionary",
+    "sample:supply-for-checks": "filmkit supply source dictionary tokenizer",
     "sample:check": "filmkit check",
     "sample:narrate": "filmkit narrate --edition all",
     "sample:build": "filmkit build all",
