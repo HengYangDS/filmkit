@@ -377,8 +377,9 @@ def test_an_english_retake_asks_no_chinese_render_and_no_chinese_package(monkeyp
 
 def test_the_sample_the_graph_tests_share_cannot_be_written(unbuilt):
     # Engine finding 12: every test of the graph reads the sample from one copy of its tracked
-    # sources (`reads_what_it_builds`), which no test may change for the tests after it.
+    # sources (`reads_what_it_builds`), which no test may change for the tests after it. The copy's
+    # `build/` holds the voice's folder alone, where the voice's tokenizer files are linked.
     with pytest.raises(PermissionError):
         (unbuilt / "content/film.toml").open("a").close()
     with pytest.raises(PermissionError):
-        (unbuilt / "build").mkdir()
+        (unbuilt / "build/evidence").mkdir()

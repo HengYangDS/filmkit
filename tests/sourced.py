@@ -8,8 +8,10 @@ nothing.
 
 The one copy of the sample that a test takes (design decision 6 of bind-a-reference-recording):
 `copy_film` copies its tracked sources below a root, with the engine's npm packages linked beside
-them, and `supplied` pins a copy's source to a stand-in and supplies it; the fixture `copied` of
-`tests/conftest.py` calls both."""
+them and the voice's tokenizer files that the bootstrap supplied to the sample linked into the
+voice's folder, which the readings check reads (design decision 1 of
+carry-each-reading-to-the-voice), and `supplied` pins a copy's source to a stand-in and supplies
+it; the fixture `copied` of `tests/conftest.py` calls both."""
 
 import contextlib
 import http.server
@@ -26,6 +28,7 @@ import filmkit.git as engine_git
 import filmkit.repository as repository
 import filmkit.sources as sources
 import filmkit.supply as supply
+from filmkit.narration.snapshots import VOICE
 
 # Seconds one of a stand-in's Git commands may take.
 DEADLINE = 60
@@ -109,7 +112,9 @@ def pin(root: Path, source: Source, paths: list[str], *, address: str | None = N
 
 def copy_film(root: Path) -> Path:
     """Copy the sample's tracked sources below `root`, which becomes a film's root, with the
-    repository's npm packages, which the sample's build uses, linked beside them."""
+    repository's npm packages, which the sample's build uses, linked beside them, and the voice's
+    tokenizer files that the sample holds linked into the voice's folder, missing ones too, so that
+    the readings check names a file the bootstrap did not place."""
     root.mkdir(parents=True, exist_ok=True)
     for name in SOURCES:
         source = SAMPLE / name
@@ -118,6 +123,9 @@ def copy_film(root: Path) -> Path:
         else:
             shutil.copy2(source, root / name)
     (root / "node_modules").symlink_to(SAMPLE.parents[1] / "node_modules")
+    (root / VOICE.folder).mkdir(parents=True)
+    for name in VOICE.tokenizer:
+        (root / VOICE.folder / name).symlink_to(SAMPLE / VOICE.folder / name)
     return root
 
 

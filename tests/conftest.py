@@ -107,17 +107,22 @@ class HostCondition(NamedTuple):
 # What a marked test needs, which every host that runs the suite holds: the host tools that
 # Homebrew installs and the locked toolchain does not supply, FFmpeg with libx264, ExifTool for the
 # films' QuickTime keys and rsync 3 for delivery, since macOS's own rsync is openrsync; and the
-# pinned CMUdict, which the bootstrap places below the sample film's root. A marked test runs
-# wherever the suite runs, as a film's build does, and fails where what it needs is absent:
-# through the engine's refusal that names the tool and its Homebrew install
-# (`child_processes.absent`), or the dictionary's place and `filmkit supply`
-# (`filmkit.narration.cmudict.supplied`), or through the test's own call (design decision 4 of
-# one-proof-per-head and of run-the-cmudict-test-in-every-proof).
+# pinned CMUdict and the voice's pinned tokenizer, which the bootstrap places below the sample
+# film's root. A marked test runs wherever the suite runs, as a film's build does, and fails where
+# what it needs is absent: through the engine's refusal that names the tool and its Homebrew
+# install (`child_processes.absent`), or the dictionary's place and `filmkit supply`
+# (`filmkit.narration.cmudict.supplied`), or the tokenizer's file and `filmkit supply tokenizer`
+# (`filmkit.narration.voice_tokens.tokenizer`), or through the test's own call (design decision 4
+# of one-proof-per-head and of run-the-cmudict-test-in-every-proof, and 1 of
+# carry-each-reading-to-the-voice).
 NEED_MARKERS = {
     "ffmpeg": "the host FFmpeg and FFprobe",
     "exiftool": "the host ExifTool",
     "rsync": "the host rsync 3",
     "cmudict": "a read of the pinned CMUdict that the bootstrap places below the sample's root",
+    "voice_tokenizer": (
+        "a read of the voice's pinned tokenizer that the bootstrap places below the sample's root"
+    ),
 }
 # One host condition skips the tests marked with it: a test that evaluates on the host's Metal
 # device where the device evaluates nothing. The header and the summary of every run name the
