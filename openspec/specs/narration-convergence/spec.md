@@ -8,7 +8,7 @@ Let an edition's narration settle by itself: judge every take by the lines the f
 
 ### Requirement: Han characters are compared by reading
 
-Where a transcript is compared with a take's text, two Han characters with the same reading, tone kept, SHALL count as the same unit. A character's reading SHALL be that of the declared word it stands in, or of the spoken form where a `homophone` rule respells its word, and otherwise the dictionary's in its context. 的, 地 and 得 SHALL count as one only where the text says a particle. A take's record SHALL state its differing units by reading beside those by unit.
+Where a transcript is compared with a take's text, two Han characters with the same reading, tone kept, SHALL count as the same unit. A character's reading SHALL be that of the declared word it stands in, a character that a `homophone` rule respells taking that of the declared word written at its place, and otherwise the dictionary's in its context. 的, 地 and 得 SHALL count as one only where the text says a particle. A take's record SHALL state its differing units by reading beside those by unit.
 
 #### Scenario: A homophone in the transcript
 
@@ -27,12 +27,12 @@ Where a transcript is compared with a take's text, two Han characters with the s
 
 #### Scenario: A respelled word written in its own characters
 
-- **WHEN** the contract respells 去重 as 去虫, the take's spoken text holds 去虫 and its transcript holds 去重
+- **WHEN** the film declares 去重 as qùchóng, the contract respells 去重 as 去虫, the take's spoken text holds 去虫 and its transcript holds 去重
 - **THEN** the take differs by no unit by reading
 
 #### Scenario: A respelled word where the text holds the reading respelled against
 
-- **WHEN** the contract respells 去重 as 去虫, the take's text holds 去众 and its transcript holds 去重
+- **WHEN** the film declares 去重 as qùchóng, the contract respells 去重 as 去虫, the take's text holds 去众 and its transcript holds 去重
 - **THEN** the take differs by one unit by reading
 
 ### Requirement: Latin units are compared by their letters and digits
@@ -585,7 +585,7 @@ A film MAY record in its declaration, outside each edition's pronunciation and c
 
 ### Requirement: A malformed or stale record of hearing is refused
 
-The loader SHALL refuse a record of an edition the film does not declare, a take that is no SHA-256, lines that are empty or name anything but `units`, `clarity` or `reference`, a listener other than the film's declared author, and a second record of one take. The selection SHALL refuse, before it writes anything, each record that settles a line and whose take is not its thought's selected take, naming it. No convergence SHALL write a record.
+The loader SHALL refuse a record of an edition the film does not declare, a take that is no SHA-256, lines that are empty or name anything but `units`, `clarity`, `reference` or `readings`, a listener other than the film's declared author, and a second record of one take. The selection SHALL refuse, before it writes anything, each record that settles a line and whose take is not its thought's selected take, naming it. No convergence SHALL write a record.
 
 #### Scenario: A listener who is not the owner
 
@@ -1028,3 +1028,31 @@ A whole narration, `python -m filmkit.narration.narrate` with no `--ids` and no 
 
 - **WHEN** the plan calls `narrate:zh` ready and stale and `python -m filmkit.narration.narrate --language zh --ids 06,07` runs
 - **THEN** it narrates segments 06 and 07 into a partial record and writes no whole record of `narrate:zh`
+
+### Requirement: A hearing of the readings settles no line and refuses nothing once stale
+
+A record of hearing MAY name `readings` in its lines: the owner's hearing that its take says as declared each occurrence of its thought that the readings to hear list, which settles no line. A record whose lines are `reference`, `readings` or both, and whose take is not its thought's selected take, SHALL refuse nothing: the selection, an audition's binding and a new voice SHALL name it stale, and its occurrences to be heard on the take that replaces it.
+
+#### Scenario: A hearing of the readings
+
+- **WHEN** the film records the owner's hearing of 02.5's take, naming `readings` with the digest that the listening plan gives of 02.5's listed readings
+- **THEN** no line of that take passes or refuses by the record
+
+#### Scenario: A stale hearing of the readings
+
+- **WHEN** a record names `readings` alone for 02.5's former take, and a retake gives 02.5 a take whose audio has another SHA-256
+- **THEN** the selection writes its selection and exits 0, and its summary names the record stale and its occurrences to be heard on the new take
+
+#### Scenario: A stale hearing that also settles a line
+
+- **WHEN** a record of 02.5's former take names `units` and `readings`
+- **THEN** the selection exits 1, naming the record, and writes nothing
+
+### Requirement: A hearing of the readings binds the readings it heard
+
+A record of hearing that names `readings` SHALL state `readings_sha256`, the digest that the listening plan gives of its thought's listed readings, and the loader SHALL refuse one that names `readings` without it or states it without naming `readings`. Where those readings no longer give it, the listening plan and the delivery SHALL name the record stale and the occurrences to be heard again on its take. A record's other lines SHALL NOT lapse when a declared reading changes.
+
+#### Scenario: A hearing of the readings that states no digest
+
+- **WHEN** a record names `readings` and states no `readings_sha256`, or states one and names only `units`
+- **THEN** the loader refuses the declaration, naming the record and `readings_sha256`
