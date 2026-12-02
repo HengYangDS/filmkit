@@ -75,12 +75,40 @@ def test_a_second_record_of_one_take_is_refused(declared):
     assert f"narration.heard records the take {TAKE} twice" in str(refusal.value)
 
 
+# The digest of the declared readings that a hearing of the readings heard.
+DIGEST = f'readings_sha256 = "{"b" * 64}"'
+READINGS = HEARD.replace('["units"]', f'["readings"]\n{DIGEST}')
+
+
 def test_a_hearing_of_the_readings_settles_no_line(declared):
     # The owner heard the take say each listed reading of its thought as declared.
-    with_records(declared, HEARD.replace('["units"]', '["readings"]'))
+    with_records(declared, READINGS)
     (heard,) = film.load(declared).narration.heard
     assert heard.lines == ("readings",) and hearings.alone(heard)
+    assert heard.readings_sha256 == "b" * 64
     assert {"units", "clarity"}.isdisjoint(hearings.settling((heard,), heard.thought, heard.take))
+
+
+@pytest.mark.parametrize(
+    ("record", "said"),
+    [
+        (
+            READINGS.replace(f"{DIGEST}\n", ""),
+            "names readings without readings_sha256; record the digest that the listening plan "
+            "gives its thought's readings to hear",
+        ),
+        (
+            HEARD.replace('["units"]', f'["units"]\n{DIGEST}'),
+            "states readings_sha256 but names no readings; remove it",
+        ),
+    ],
+    ids=["no-digest", "no-readings"],
+)
+def test_a_hearing_of_the_readings_states_the_digest_of_what_it_heard(declared, record, said):
+    with_records(declared, record)
+    with pytest.raises(FilmError) as refusal:
+        film.load(declared)
+    assert f"narration.heard en 13.2 {TAKE} {said}" in str(refusal.value)
 
 
 def test_a_record_may_settle_both_lines(declared):

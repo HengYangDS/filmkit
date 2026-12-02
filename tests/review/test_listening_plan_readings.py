@@ -9,7 +9,7 @@ import wave
 import numpy as np
 import pytest
 import readings_to_hear
-from readings_to_hear import HEARD, REASON
+from readings_to_hear import HEARD, REASON, listed_sha256
 
 import filmkit.repository as repository
 import filmkit.review.listening_plan as review_listening_plan
@@ -32,6 +32,11 @@ def planned(root, monkeypatch, **options) -> dict:
         audio.setframerate(48000)
         audio.writeframes(np.repeat(mono, 2).astype("<i2").tobytes())
     return review_listening_plan.heard_moments(edition)["readings_to_hear"]
+
+
+def long() -> dict:
+    """长 of 01.1 as the plan lists it, with the digest of the readings 01.1 lists."""
+    return LONG | {"readings_sha256": listed_sha256("01.1")}
 
 
 # 长 of 01.1 as the plan lists it: its token reads it otherwise, and its word's reason admits it.
@@ -57,21 +62,21 @@ def test_a_disputed_reading_to_hear(root, monkeypatch):
     assert found["disputed"] == {
         "count": 1,
         "to_be_heard": 1,
-        "entries": [{**LONG, "heard": "to be heard"}],
+        "entries": [{**long(), "heard": "to be heard"}],
     }
 
 
 def test_a_reading_heard_on_its_take(root, monkeypatch):
     found = planned(root, monkeypatch, heard=("1" * 64, "9" * 64))
     stale = f"narration.heard zh 01.1 {'9' * 64}"
-    assert found["disputed"]["entries"] == [{**LONG, "heard": HEARD, "stale": [stale]}]
+    assert found["disputed"]["entries"] == [{**long(), "heard": HEARD, "stale": [stale]}]
     assert found["disputed"]["to_be_heard"] == 0
 
 
 def test_a_heard_take_the_soundtrack_does_not_hold(root, monkeypatch):
     # The soundtrack was assembled from another selection of segment 01.
     found = planned(root, monkeypatch, source="o", heard=("1" * 64,))
-    assert found["disputed"]["entries"] == [{**LONG, "heard": "to be heard"}]
+    assert found["disputed"]["entries"] == [{**long(), "heard": "to be heard"}]
     assert found["disputed"]["to_be_heard"] == 1
 
 
@@ -96,6 +101,7 @@ def test_a_reading_the_token_cannot_read(root, monkeypatch):
                 "admitted": None,
                 "path": "build/02.wav",
                 "wav_sha256": "2" * 64,
+                "readings_sha256": listed_sha256("01.2"),
                 "window": [2.8, 3.0],
                 "heard": "to be heard",
             }

@@ -473,9 +473,10 @@ def read_players(root: Path, members: list[tuple[Path, str]], folder: Path) -> d
 def unheard_readings(edition: Edition) -> list[str]:
     """Each disputed reading of an edition that its listening plan lists to be heard on the take
     its soundtrack holds (`review.listening_plan.readings_to_hear`), named with its thought,
-    characters, window and take, and any record of hearing of another take; none for an edition
-    with no timeline, which the delivery refuses by its runtime's reading (design decision 7 of
-    carry-each-reading-to-the-voice).
+    characters, window and take, any stale record of hearing, of another take or of other declared
+    readings, and the digest of its thought's readings that a record of the hearing states; none
+    for an edition with no timeline, which the delivery refuses by its runtime's reading (design
+    decision 7 of carry-each-reading-to-the-voice).
 
     Raises:
         DeliveryRefusedError: the edition's pronunciation does not read, or the voice's tokenizer
@@ -492,7 +493,8 @@ def unheard_readings(edition: Edition) -> list[str]:
         f"{entry['reading']}, at {entry['window'][0]}–{entry['window'][1]} s of the soundtrack, "
         f"is to be heard on its take {entry['path']} ({entry['wav_sha256']})"
         + "".join(f"; {record} is stale" for record in entry.get("stale", []))
-        + "; record the owner's hearing of that take, naming readings"
+        + "; record the owner's hearing of that take, naming readings, with readings_sha256 "
+        + entry["readings_sha256"]
         for entry in found["disputed"]["entries"]
         if entry["heard"] == hearings.TO_BE_HEARD
     ]

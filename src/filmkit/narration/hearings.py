@@ -18,12 +18,18 @@ thought that the readings to hear list (`filmkit.narration.voice_readings`). It 
 either; the readings check admits by it each occurrence of its thought that the voice's token
 reads otherwise, whatever its take, since the check reads no take. The listening plan names each
 of those occurrences heard where a record names `readings` for the take that holds it, and to be
-heard until then (`hearing`); the delivery waits for the hearing of each.
+heard until then (`hearing`); the delivery waits for the hearing of each. Such a record states
+`readings_sha256`, the SHA-256 of the declared readings of its thought's listed occurrences, as the
+listening plan gives it, so that it binds what the owner heard: where they change, as an edit of
+the pronunciation that keeps the take may change them, the record is stale for them as a record of
+a replaced take is, and they are to be heard again. A record that names only `units`, `clarity` or
+`reference` does not lapse on a changed reading.
 
 A record is refused when the declaration loads where it names an edition the film does not
 declare, a take that is no SHA-256, no line or another, a line twice, a listener other than the
-film's author, a take that another record names, or `reference` on a thought that holds no term
-reference of its edition. A record whose take is not its thought's selected take is stale: the
+film's author, a take that another record names, `reference` on a thought that holds no term
+reference of its edition, or `readings` without `readings_sha256` or that digest without
+`readings`. A record whose take is not its thought's selected take is stale: the
 selection refuses, before it writes anything, one that settles a line or names a thought the
 script does not hold (`stale`), and binding an audition names, before any narration, each record
 whose thought it gives another take (`replaced`), as a new voice names each record of its edition
@@ -52,9 +58,10 @@ UNSETTLING = {REFERENCE: "term reference", READINGS: "readings"}
 
 def refusals(narration: Narration, author: str) -> list[str]:
     """What the declaration's records of hearing are refused with when it loads: a line named
-    twice, a listener who is not the film's author, a second record of one take, and `reference`
+    twice, a listener who is not the film's author, a second record of one take, `reference`
     named on a thought that holds no term reference of the record's edition, which the record is
-    to drop."""
+    to drop, and `readings` named without the digest of the readings heard, or that digest
+    without `readings`."""
     heard = narration.heard
     takes = [record.take for record in heard]
     found = [
@@ -79,6 +86,17 @@ def refusals(narration: Narration, author: str) -> list[str]:
         f"{record.thought}; remove {REFERENCE} from its lines"
         for record in heard
         if REFERENCE in record.lines and (record.edition, record.thought) not in places
+    ]
+    found += [
+        f"{named(record)} names {READINGS} without readings_sha256; record the digest that the "
+        "listening plan gives its thought's readings to hear"
+        for record in heard
+        if READINGS in record.lines and record.readings_sha256 is None
+    ]
+    found += [
+        f"{named(record)} states readings_sha256 but names no {READINGS}; remove it"
+        for record in heard
+        if READINGS not in record.lines and record.readings_sha256 is not None
     ]
     return found
 
@@ -255,12 +273,19 @@ def hearing(
     line: str,
     takes: dict[str, dict],
     held: set[str] | None = None,
+    digest: str | None = None,
 ) -> dict:
     """A thought's take among `takes` (by thought, each with its `path` and `wav_sha256`), and the
     owner's hearing of that take that names `line`, with the listener and the date, or
     `TO_BE_HEARD`. A record that names `line` for another take of the thought is named under
     `stale`. Where `held` is given, the thoughts whose take the soundtrack holds, a hearing of a
-    take it does not hold leaves the thought to be heard."""
+    take it does not hold leaves the thought to be heard. Where `digest` is given, the SHA-256 of
+    the declared readings the thought now lists, it is stated as `readings_sha256`, and a record
+    that heard other readings is stale too, though it names the take."""
+
+    def current(record: Heard) -> bool:
+        return record.take == sha and digest in (None, record.readings_sha256)
+
     take = takes.get(thought, {})
     sha = take.get("wav_sha256")
     of_thought = [
@@ -268,15 +293,20 @@ def hearing(
         for record in heard
         if (record.edition, record.thought) == (code, thought) and line in record.lines
     ]
-    record = next((record for record in of_thought if record.take == sha), None)
+    record = next((record for record in of_thought if current(record)), None)
     if held is not None and thought not in held:
         record = None
-    former = [named(record) for record in of_thought if record.take != sha]
-    return {
-        "path": take.get("path"),
-        "wav_sha256": sha,
-        "heard": {"listener": record.listener, "date": record.date} if record else TO_BE_HEARD,
-    } | ({"stale": former} if former else {})
+    former = [
+        named(record) + (" (it heard other declared readings)" if record.take == sha else "")
+        for record in of_thought
+        if not current(record)
+    ]
+    return (
+        {"path": take.get("path"), "wav_sha256": sha}
+        | ({"readings_sha256": digest} if digest is not None else {})
+        | {"heard": {"listener": record.listener, "date": record.date} if record else TO_BE_HEARD}
+        | ({"stale": former} if former else {})
+    )
 
 
 def to_be_heard(entries: Sequence[dict]) -> int:

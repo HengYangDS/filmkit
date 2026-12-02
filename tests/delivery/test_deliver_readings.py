@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 import readings_to_hear
-from readings_to_hear import AS_STATED
+from readings_to_hear import AS_STATED, listed_sha256
 
 import filmkit.delivery.folder as delivery_folder
 from filmkit.graph import cli
@@ -20,7 +20,13 @@ LONG = (
     "zh 01.1: 长 of 长期, declared cháng, at 1.0–1.2 s of the soundtrack, is to be heard on its "
     f"take build/01.wav ({'1' * 64})"
 )
-RECORD = "; record the owner's hearing of that take, naming readings"
+
+
+def record() -> str:
+    """What the delivery says to record for 01.1, with the digest of the readings it lists now."""
+    return "; record the owner's hearing of that take, naming readings, with readings_sha256 " + (
+        listed_sha256("01.1")
+    )
 
 
 @pytest.fixture
@@ -47,7 +53,7 @@ def test_a_reason_and_no_hearing(film, monkeypatch, rsync, dry_run):
     readings_to_hear.assembled(film.root, monkeypatch)
     with pytest.raises(SystemExit) as refused:
         deliver(film, *dry_run)
-    assert str(refused.value) == LONG + RECORD
+    assert str(refused.value) == LONG + record()
     assert (rsync, film.destination.exists()) == ([], False)
 
 
@@ -62,8 +68,44 @@ def test_a_retake_after_the_hearing(film, monkeypatch, rsync):
     readings_to_hear.assembled(film.root, monkeypatch, heard=("9" * 64,))
     with pytest.raises(SystemExit) as refused:
         deliver(film, "--dry-run")
-    assert str(refused.value) == f"{LONG}; narration.heard zh 01.1 {'9' * 64} is stale{RECORD}"
+    assert str(refused.value) == f"{LONG}; narration.heard zh 01.1 {'9' * 64} is stale{record()}"
     assert rsync == []
+
+
+# 的 of 条目的, which the voice's token 目的 reads dì, declared first de and then dí.
+ITEMS = "列出条目的名称。"
+
+
+# Why 条目的 stands against the dictionary and against the voice's token.
+WHY = {
+    "dictionary_disagreement": "条目的 is 条目 and the particle 的.",
+    "token_disagreement": "条目的 is 条目 and the particle 的; the voice is given 条 | 目的.",
+}
+
+
+def items(reading: str) -> tuple[dict, ...]:
+    """The declaration of 条目的 with 的 read `reading`."""
+    word = {"term": "条目的", "kind": "contextual-mandarin-word"}
+    return (word | {"target_reading": f"tiáo mù {reading}"} | WHY,)
+
+
+def test_a_declared_reading_changed_after_its_hearing(film, monkeypatch, rsync):
+    # The owner heard 01.1's take say 的 as de; the edition then declares dí and keeps the take,
+    # as an edit of the pronunciation keeps each take it leaves but for its digest.
+    thoughts = (ITEMS, AS_STATED)
+    readings_to_hear.assembled(film.root, monkeypatch, thoughts, words=items("de"))
+    heard_as = listed_sha256("01.1")
+    readings_to_hear.assembled(
+        film.root, monkeypatch, thoughts, words=items("dí"), heard=("1" * 64,), heard_as=heard_as
+    )
+    with pytest.raises(SystemExit) as refused:
+        deliver(film, "--dry-run")
+    assert str(refused.value) == (
+        "zh 01.1: 的 of 条目的, declared dí, at 1.0–1.2 s of the soundtrack, is to be heard on its "
+        f"take build/01.wav ({'1' * 64}); narration.heard zh 01.1 {'1' * 64} (it heard other "
+        f"declared readings) is stale{record()}"
+    )
+    assert heard_as != listed_sha256("01.1") and rsync == []
 
 
 def test_an_unread_reading_to_be_heard(film, monkeypatch, rsync):

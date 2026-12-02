@@ -9,8 +9,10 @@ import sourced
 
 import filmkit.film as film
 import filmkit.narration.readings as readings
+import filmkit.narration.voice_readings as voice_readings
 import filmkit.repository as repository
 import filmkit.review.listening_plan as review_listening_plan
+from filmkit.narration.snapshots import VOICE
 from filmkit.production import Edition
 
 # The voice is given 逐步 | 形 | 成长 | 期 | 习惯 | 。, whose token 成长 reads 长 of 长期 zhǎng,
@@ -35,25 +37,29 @@ def assembled(
     source: str = "s",
     heard: tuple[str, ...] = (),
     rules: tuple[dict, ...] = (),
+    words: tuple[dict, ...] = tuple(WORDS),
+    heard_as: str | None = None,
 ) -> Edition:
     """Write below `root`, the engine's root, an assembled Chinese edition whose segment 01 says
-    `thoughts`, each character a word of 0.2 s from 0.2 s, its pronunciation declaring `WORDS`
-    with the normalization `rules`, and the voice's tokenizer linked. The selected take of thought
-    01.N has the path build/0N.wav and the audio SHA-256 `N` * 64, the assembly's source of the
-    segment is `source` * 64, and the film records the owner's hearing that names `readings` of
-    each take of 01.1 that `heard` names. Returns the edition."""
-    sourced.link_tokenizer(root)
+    `thoughts`, each character a word of 0.2 s from 0.2 s, its pronunciation declaring `words`
+    with the normalization `rules`, and the voice's tokenizer linked where it is not yet. The
+    selected take of thought 01.N has the path build/0N.wav and the audio SHA-256 `N` * 64, the
+    assembly's source of the segment is `source` * 64, and the film records the owner's hearing
+    that names `readings` of each take of 01.1 that `heard` names, with the digest `heard_as` of
+    the readings it heard, or else that of the readings 01.1 lists now. Returns the edition."""
+    if not (root / VOICE.folder).is_dir():
+        sourced.link_tokenizer(root)
     edition = Edition("zh")
     segment = {"id": "01", "text": "".join(thoughts), "utterance_groups": list(thoughts)}
     repository.write(edition.script, {"segments": [segment]})
-    repository.write(edition.places.pronunciation, {"normalization": list(rules), "targets": WORDS})
+    repository.write(edition.places.pronunciation, {"normalization": list(rules), "targets": words})
     said = [char for char in segment["text"] if char != "。"]
-    words = [
+    aligned = [
         {"text": char, "start": 0.2 + 0.2 * index, "end": 0.4 + 0.2 * index}
         for index, char in enumerate(said)
     ]
     timeline = repository.read(edition.timeline) if edition.timeline.is_file() else {}
-    repository.write(edition.timeline, timeline | {"segments": [segment | {"words": words}]})
+    repository.write(edition.timeline, timeline | {"segments": [segment | {"words": aligned}]})
     children = [
         {"index": n, "path": f"build/0{n}.wav", "wav_sha256": f"{n}" * 64}
         for n in range(1, len(thoughts) + 1)
@@ -69,6 +75,7 @@ def assembled(
             thought="01.1",
             take=take,
             lines=("readings",),
+            readings_sha256=heard_as or listed_sha256("01.1"),
             note="Heard each listed reading as declared.",
             **HEARD,
         )
@@ -79,3 +86,9 @@ def assembled(
     monkeypatch.setattr(review_listening_plan, "FILM", declared)
     monkeypatch.setattr(readings, "FILM", declared)
     return edition
+
+
+def listed_sha256(thought: str) -> str:
+    """The digest of the readings a thought of the edition lists now, which the listening plan
+    gives and a record of hearing that names `readings` states."""
+    return voice_readings.heard_sha256(readings.plan_rows("zh"), thought)

@@ -25,11 +25,14 @@ token's reading is. A respelled occurrence is admitted by its respelling and sta
 
 An assembled edition's listening plan names the occurrences on each list as its readings to hear
 (`to_hear`), each with its thought's take, its window on the soundtrack and the owner's hearing of
-that take.
+that take. A record of that hearing binds the declared readings of its thought's listed
+occurrences by their SHA-256 (`heard_sha256`), and is stale where they change.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
@@ -237,6 +240,20 @@ def voiced(
                 row["admitted"] = admission(row, words, heard)
 
 
+def heard_sha256(rows: Sequence[dict], thought: str) -> str:
+    """What a record of hearing that names `readings` binds of its thought: the SHA-256 of the
+    place, character and declared reading of each occurrence of the thought that stands on a
+    list, in the thought's order, as compact JSON. It changes where a declared reading of a listed
+    occurrence changes, or an occurrence joins or leaves the lists."""
+    listed = [
+        [row["position"], row["character"], row["reading"]]
+        for row in rows
+        if row["thought"] == thought and row["listed"] is not None
+    ]
+    text = json.dumps(listed, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 def windows(segments: Sequence[dict]) -> dict[tuple[str, int], list[float]]:
     """Each written character's window on an assembled soundtrack, by its thought and its place
     in the thought: the start and end, in seconds to the hundredth as the plan states times, of
@@ -271,17 +288,21 @@ def to_hear(
     `unread` each it cannot read whose declared reading differs from its character's first
     dictionary reading; each with its row's reading, token and admission, its window on the
     soundtrack among the timeline's `segments` (`windows`), and its thought's take among `takes`
-    with the hearing of it that names `readings` (`hearings.hearing`), heard only where `held`
-    names the thought, whose take the soundtrack holds. Each list counts its entries and those to
-    be heard, and the other occurrences the token cannot read are counted."""
+    with the hearing of it that names `readings` and the digest of the readings it lists
+    (`heard_sha256`, `hearings.hearing`), heard only where `held` names the thought, whose take
+    the soundtrack holds. Each list counts its entries and those to be heard, and the other
+    occurrences the token cannot read are counted."""
     on = [row for row in rows if row["listed"] is not None]
     times = windows(segments) if on else {}
+    digests = {row["thought"]: heard_sha256(rows, row["thought"]) for row in on}
     found = {}
     for name in (DISPUTED, UNREAD):
         entries = [
             {key: row[key] for key in ENTRY}
             | {"window": times.get((row["thought"], row["position"]))}
-            | hearings.hearing(heard, code, row["thought"], hearings.READINGS, takes, held)
+            | hearings.hearing(
+                heard, code, row["thought"], hearings.READINGS, takes, held, digests[row["thought"]]
+            )
             for row in on
             if row["listed"] == name
         ]
