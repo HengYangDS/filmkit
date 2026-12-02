@@ -13,7 +13,7 @@ Every command named here is light work: the measures are read from existing reco
 
 ## 3. ETHOS's part
 
-- [ ] 3.1 Send ETHOS's maintainers the two findings of design decision 7 with `measures.md`. Done when `measures.md` names where ETHOS records them.
+- [x] 3.1 Send ETHOS's maintainers the two findings of design decision 7 with `measures.md`. Done when `measures.md` names where ETHOS records them. Held: both findings were sent with `measures.md`. ETHOS's maintainers record them, open on ETHOS's side, as two rows of `hardening/lane/due/peer-requests-for-1203-cut.md` in the ETHOS repository for its scope review of 2026-12-12; no Change or page of ETHOS carries either yet. Their own full proof of ETHOS confirmed both readings: every gate that declares no deadline ran under the default of 600 s, and a hosted job uploads the proof's bounded summary and its reports, so a passing gate's own record stays on the runner (`measures.md` M6). The decision whether an adopter page must name a gate's own deadline, and whether a passing gate's record must outlive the runner, is ETHOS's; nothing in this Change waits on it.
 
 ## 4. Acceptance
 
