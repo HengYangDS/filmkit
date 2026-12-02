@@ -5,9 +5,15 @@ declare-the-sources-the-engine-writes)."""
 
 import json
 
+import pytest
+
 import filmkit.check as check
 import filmkit.repository as repository
 from filmkit.production import Edition
+
+# Each test takes the supplied copy of the sample, whose voice's tokenizer the readings check
+# reads where it reaches the Chinese edition's readings.
+pytestmark = pytest.mark.voice_tokenizer
 
 
 def english_01(copied, change) -> None:

@@ -29,6 +29,10 @@ from filmkit.narration.snapshots import VOICE
 from filmkit.picture import anchor_reads, subsets
 from filmkit.production import CODES, Edition
 
+# Each test takes the supplied copy of the sample, whose voice's tokenizer the readings check
+# reads where it reaches the Chinese edition's readings.
+pytestmark = pytest.mark.voice_tokenizer
+
 # The sample's two subsets, the first of its fonts.
 SUBSETS = film.FILM.picture.fonts[:2]
 # The English readings, which record the part of speech of `recording` at 01:105, the one

@@ -182,6 +182,7 @@ DEDUPLICATE = word("去重", "qù chóng", "去重 removes duplicates; the dicti
 LONG_TERM = word("长期", "cháng qī", "长期 is a long term; the dictionary reads 成长 in 形成长期.")
 
 
+@pytest.mark.voice_tokenizer
 def test_a_respelling_no_declared_word_covers(sample):
     where = sourced.said("先去重，再核对。")
     declared([], [homophone("去重", "去虫")])
@@ -191,6 +192,7 @@ def test_a_respelling_no_declared_word_covers(sample):
     ]
 
 
+@pytest.mark.voice_tokenizer
 def test_a_respelling_that_reads_its_declared_word(sample):
     where = sourced.said("先去重，再核对。")
     declared([DEDUPLICATE], [homophone("去重", "去虫")])
@@ -206,6 +208,7 @@ def test_a_respelling_that_reads_its_declared_word(sample):
     )
 
 
+@pytest.mark.voice_tokenizer
 def test_a_respelling_that_reads_otherwise(sample):
     where = sourced.said("逐步形成长期习惯。")
     declared([LONG_TERM], [homophone("长期", "张期")])
@@ -216,6 +219,7 @@ def test_a_respelling_that_reads_otherwise(sample):
     ]
 
 
+@pytest.mark.voice_tokenizer
 def test_a_respelling_changes_the_voice_s_input_alone(sample):
     where = sourced.said("逐步形成长期习惯。")
     script = sample / Edition("zh").script
@@ -235,6 +239,7 @@ def test_a_respelling_changes_the_voice_s_input_alone(sample):
     assert (row["given"], row["admitted"], row["listed"]) == ("常", None, None)
 
 
+@pytest.mark.voice_tokenizer
 def test_a_respelling_the_token_reads_otherwise(sample):
     # The rule gives the voice 的 for the written particle 地 of 条目地, declared de, which the
     # dictionary reads de in the spoken 条目的; the voice's token 目的 holds that 的, read dì.
@@ -270,6 +275,7 @@ def heard(monkeypatch, thought: str) -> str:
 TOKEN_REASON = "长期 is a long term; the voice is given 形 | 成长 | 期."
 
 
+@pytest.mark.voice_tokenizer
 def test_a_reason_the_token_s_reading_needs(sample):
     where = sourced.said("逐步形成长期习惯。")
     declared([LONG_TERM | {"token_disagreement": TOKEN_REASON}], [])
@@ -279,6 +285,7 @@ def test_a_reason_the_token_s_reading_needs(sample):
     assert row["admitted"] == f"token_disagreement: {TOKEN_REASON}"
 
 
+@pytest.mark.voice_tokenizer
 def test_a_reason_no_occurrence_needs(sample):
     # The voice is given 这是 | 长期 | 计划 | 。, whose token 长期 reads 长 cháng.
     sourced.said("这是长期计划。")
@@ -287,6 +294,7 @@ def test_a_reason_no_occurrence_needs(sample):
     assert refused() == ["长期 records a token disagreement that no occurrence has"]
 
 
+@pytest.mark.voice_tokenizer
 def test_a_hearing_of_the_readings_admits_a_disputed_reading(sample, monkeypatch):
     where = sourced.said("逐步形成长期习惯。")
     declared([LONG_TERM], [])
@@ -296,6 +304,7 @@ def test_a_hearing_of_the_readings_admits_a_disputed_reading(sample, monkeypatch
     assert (row["listed"], row["admitted"]) == (DISPUTED, record)
 
 
+@pytest.mark.voice_tokenizer
 def test_a_hearing_of_the_readings_where_nothing_is_listed(sample, monkeypatch):
     # The thought holds no watched character, so nothing of it is listed to be heard.
     where = sourced.said("逐步养成习惯。")

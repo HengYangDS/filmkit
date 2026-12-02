@@ -2,11 +2,17 @@
 its edition's narration does not say, or whose edition's phrasing keeps no term on one line, named
 once, by its place and with its one remedy (`filmkit.captions.phrasing.require_said_terms`)."""
 
+import pytest
+
 import filmkit.captions.phrasing as captions_phrasing
 import filmkit.check as check
 import filmkit.concepts as concepts
 import filmkit.film as film
 import filmkit.repository as repository
+
+# Each test takes the supplied copy of the sample, whose voice's tokenizer the readings check
+# reads where it reaches the Chinese edition's readings.
+pytestmark = pytest.mark.voice_tokenizer
 
 
 def declare_terms(monkeypatch, code: str, *terms: str) -> None:

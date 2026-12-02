@@ -298,6 +298,7 @@ def test_a_language_says_every_word_of_a_script_it_reads_as_another_as_a_name(mo
     ]
 
 
+@pytest.mark.voice_tokenizer
 def test_the_sample_film_resolves_every_reading_and_writes_its_plans(film):
     root, _edit = film
     zh = readings.check("zh")
@@ -320,6 +321,7 @@ def test_the_sample_film_resolves_every_reading_and_writes_its_plans(film):
     assert (root / readings.plan_path("en")).is_file()
 
 
+@pytest.mark.voice_tokenizer
 def test_the_chinese_contract_lists_its_names_as_terms(film):
     root, edit = film
     path = root / "content/zh/film-script.json"
@@ -338,6 +340,7 @@ def test_the_chinese_contract_lists_its_names_as_terms(film):
     assert readings.check("zh")["occurrences"] == 38
 
 
+@pytest.mark.voice_tokenizer
 def test_a_part_that_holds_its_names_under_the_former_key_is_read_under_its_successor(film):
     # The loader refuses the former key and the check's declaration question names it; the
     # readings read the names it holds, so that it adds no finding of theirs (task 7.3 of
@@ -389,6 +392,7 @@ def test_dictionary_readings_match_pypinyin():
     assert readings.dictionary_readings("重") == pinyin("重", style=Style.TONE, heteronym=True)[0]
 
 
+@pytest.mark.voice_tokenizer
 def test_a_declared_term_is_spelled_alike_and_its_reference_is_in_the_text(film, monkeypatch):
     root, edit = film
     path = root / "content/zh/film-script.json"
@@ -450,6 +454,7 @@ def test_a_declared_term_is_spelled_alike_and_its_reference_is_in_the_text(film,
         readings.check("en")
 
 
+@pytest.mark.voice_tokenizer
 def test_a_respelled_latin_name_is_declared_as_a_term_before_narration(film, monkeypatch):
     root, edit = film
     scripts = {"zh": "content/zh/film-script.json", "en": "content/en/film-script.json"}

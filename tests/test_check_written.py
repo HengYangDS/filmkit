@@ -22,6 +22,10 @@ from filmkit.graph import bindings, chain, opens
 from filmkit.places import WRITTEN
 from filmkit.production import CODES, Edition
 
+# Each test takes the supplied copy of the sample, whose voice's tokenizer the readings check
+# reads where it reaches the Chinese edition's readings.
+pytestmark = pytest.mark.voice_tokenizer
+
 # The sample's English readings as ETHOS's Prettier writes them: their `weak` list on one line,
 # where the engine writes one item a line (design [S5], `readings-reformatted.diff`).
 READINGS = Edition("en").places.readings
