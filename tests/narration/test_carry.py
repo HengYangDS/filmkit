@@ -231,6 +231,23 @@ def test_a_carried_take_its_job_does_not_reuse_is_refused_with_its_former_files_
     assert files(tmp_path / "audio-zh") == kept
 
 
+def test_a_renamed_former_take_left_without_its_recording_refuses_the_narration(
+    tmp_path, voice, monkeypatch, capsys
+):
+    # A renamed former job's files are checked before any replay: 01's take lost its recording
+    # and kept its receipt, so the narration is refused, nothing is narrated and every file stays.
+    before = made(tmp_path, monkeypatch)["zh"]
+    renamed(tmp_path, "zh", FORMER["zh"][1], SUCCESSOR["zh"])
+    (tmp_path / before["01"]["path"]).unlink()
+    kept, calls = files(tmp_path / "audio-zh"), len(voice.calls)
+    capsys.readouterr()
+    synthesis.main(arguments("zh", "--dry-run"))
+    assert states(capsys.readouterr().out) == {"01": "refuse", "02": "carry"}
+    with pytest.raises(RetainedUtteranceError, match="^An unresolved recording exists"):
+        synthesis.main(arguments("zh"))
+    assert (files(tmp_path / "audio-zh"), len(voice.calls)) == (kept, calls)
+
+
 # A rule that respells words of the Chinese segment 02 alone.
 RESPELLED = {"display": "证据", "spoken": "正据", "kind": "homophone"}
 
