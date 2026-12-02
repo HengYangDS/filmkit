@@ -111,14 +111,20 @@ def test_a_declared_word_gives_its_characters_the_reading_the_film_declares():
     assert narration_recognition.reading_distance("你得去。", "你的去。", [must]) == 1
 
 
-def test_a_respelled_word_is_refused_where_the_text_holds_the_reading_it_respells_against():
-    # The film respells 去重 as 去虫 because the narrator reads 重 there as zhòng; a transcript
-    # that writes 去重 where the text holds 去众, said zhòng, holds another word.
+def test_a_respelled_word_written_in_its_own_characters_is_heard_by_its_declared_word():
+    # The film declares 去重 as qù chóng and respells it as 去虫 for the voice: a transcript that
+    # writes 去重 where the text holds 去虫 holds what was said, and where the text holds 去众,
+    # said zhòng, another word.
+    target = {"term": "去重", "kind": "contextual-mandarin-word", "target_reading": "qù chóng"}
     rule = {"display": "去重", "spoken": "去虫", "kind": "homophone"}
-    words = narration_readings.compared_words({"normalization": [rule]})
-    text, heard = "他要去众人那里。", "他要去重人那里。"
-    assert narration_recognition.reading_distance(text, heard) == 0
-    assert narration_recognition.reading_distance(text, heard, words) == 1
+    words = narration_readings.compared_words({"normalization": [rule], "targets": [target]})
+    assert words == (narration_readings.Word("去重", ("qù", "chóng"), None),)
+    distance = narration_recognition.reading_distance
+    assert distance("先去虫，再核对。", "先去重，再核对。") == 1
+    assert distance("先去虫，再核对。", "先去重，再核对。", words) == 0
+    assert distance("先去虫，再核对。", "先去冲，再核对。", words) == 1
+    assert distance("他要去众人那里。", "他要去重人那里。") == 0
+    assert distance("他要去众人那里。", "他要去重人那里。", words) == 1
 
 
 def by_reading(text: str, heard: str, names=None) -> int:

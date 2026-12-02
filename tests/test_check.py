@@ -439,16 +439,6 @@ def test_a_key_at_an_occurrence_that_a_lexical_target_reads_is_named_with_both_r
     assert verdict["findings"] == dict.fromkeys(check.QUESTIONS, []) | {"readings": [said]}
 
 
-def said(thought: str) -> str:
-    """Add a thought to the end of the Chinese script's third segment: where it is said."""
-    script = repository.read(Edition("zh").script)
-    segment = script["segments"][2]
-    segment["utterance_groups"].append(thought)
-    segment["text"] = "".join(segment["utterance_groups"])
-    repository.write(Edition("zh").script, script)
-    return f"zh {segment['id']}.{len(segment['utterance_groups'])}"
-
-
 # 长期 as the fused film declares it: the dictionary reads its 长 zhǎng in 形成长期.
 LONG_TERM = {
     "term": "长期",
@@ -461,7 +451,7 @@ LONG_TERM = {
 
 def test_a_disagreeing_occurrence_at_the_check_is_named_with_its_token(copied):
     # The voice is given 逐步 | 形 | 成长 | 期 | 习惯 | 。, whose token 成长 reads 长 zhǎng.
-    where = said("逐步形成长期习惯。")
+    where = sourced.said("逐步形成长期习惯。")
     pronounced("zh", lambda part: part["targets"].append(LONG_TERM))
     verdict = check.asked(repository.ROOT, write=False)
     said_so = (
@@ -474,7 +464,7 @@ def test_a_disagreeing_occurrence_at_the_check_is_named_with_its_token(copied):
 
 def test_a_tokenizer_that_is_not_supplied_is_named_beside_the_edition_s_other_readings(copied):
     (copied / VOICE.folder / "vocab.json").unlink()
-    where = said("还有一步。")
+    where = sourced.said("还有一步。")
     verdict = check.asked(repository.ROOT, write=False)
     assert verdict["findings"]["readings"] == [
         f"zh: {where} at 0: 还 in “还有一步。” has no declared reading; the dictionary reads it "

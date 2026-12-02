@@ -300,12 +300,13 @@ def ending_of(child: dict) -> dict:
 
 def test_a_chinese_take_is_compared_by_the_readings_the_film_declares(monkeypatch, tmp_path):
     # The bench of a Chinese edition holds the words whose readings its pronunciation declares,
-    # and each word a homophone rule respells, read as its spoken form reads.
+    # each word a homophone rule respells among them, and no word of the rule's own.
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     part = {
         "normalization": [{"display": "去重", "spoken": "去虫", "kind": "homophone"}],
         "targets": [
-            {"kind": "contextual-mandarin-word", "term": "重来", "target_reading": "chóng lái"}
+            {"kind": "contextual-mandarin-word", "term": "重来", "target_reading": "chóng lái"},
+            {"kind": "contextual-mandarin-word", "term": "去重", "target_reading": "qù chóng"},
         ],
     }
     repository.write(Edition("zh").places.pronunciation, part)

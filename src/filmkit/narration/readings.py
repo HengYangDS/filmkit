@@ -25,9 +25,11 @@ needs, are refused as stale.
 
 The voice's own tokenizer then reads each watched occurrence at its place in the spoken text the
 voice is given (`filmkit.narration.voice_readings`): an occurrence whose token reads it otherwise
-than declared is refused, with the token and its reading. Where a file of the voice's tokenizer
-is missing or differs from its pin, the check names it and `filmkit supply tokenizer`, beside the
-edition's findings that need no token.
+than declared is refused, with the token and its reading. A character that a `homophone` rule
+respells must lie in a declared word, and the dictionary must read the character the voice is
+given in its spoken thought as that word's declared reading; the respelling then admits it. Where
+a file of the voice's tokenizer is missing or differs from its pin, the check names it and
+`filmkit supply tokenizer`, beside the edition's findings that need no token.
 
 Every word of a script that an edition's language reads as another's, as Latin script in Chinese,
 must be one of the names its pronunciation lists in `embedded_names`, and every word of
@@ -71,6 +73,7 @@ import contextlib
 import json
 import re
 import unicodedata
+from collections.abc import Set
 from typing import NamedTuple
 
 from pypinyin import Style, pinyin
@@ -211,21 +214,11 @@ def declared_words(contract: dict) -> tuple[list[Word], list[str]]:
 
 
 def compared_words(contract: dict) -> tuple[Word, ...]:
-    """The words a Chinese transcript is compared by: the contract's declared words, and each
-    word a `homophone` rule respells, read as the dictionary reads the rule's spoken form.
-
-    A rule's word is no declaration: the narration says its spoken form, so `resolve` would
-    refuse it as never said. It is what the narrator is told the word sounds like, so a
-    transcript that writes the word in its own characters holds what was said.
-    """
-    respelled = [
-        Word(rule["display"], tuple(contextual(rule["spoken"]).values()), None)
-        for rule in contract.get("normalization", [])
-        if rule.get("kind") == "homophone"
-        and re.fullmatch(f"{HAN}+", rule["display"])
-        and re.fullmatch(f"{HAN}+", rule["spoken"])
-    ]
-    return (*declared_words(contract)[0], *respelled)
+    """The words a Chinese transcript is compared by: the contract's declared words alone. Each
+    character a `homophone` rule respells lies in one (`filmkit.narration.voice_readings`), so a
+    transcript that writes a respelled word in its own characters is read by its declared
+    reading."""
+    return tuple(declared_words(contract)[0])
 
 
 def coverage(text: str, words: list[Word]) -> dict[int, tuple[Word, int, int]]:
@@ -250,9 +243,15 @@ def said_at(code: str, where: str, position: int, char: str, around: str) -> str
     return f"{code} {where} at {position}: {char} in “{around}”"
 
 
-def resolve(thoughts: list[Thought], words: list[Word], code: str) -> tuple[list[dict], list[str]]:
+def resolve(
+    thoughts: list[Thought],
+    words: list[Word],
+    code: str,
+    respelled: Set[tuple[str, int]] = frozenset(),
+) -> tuple[list[dict], list[str]]:
     """Resolve each occurrence in an edition's narration of a character on its language's watch
-    list to its declared reading.
+    list to its declared reading; one that a rule respells and no declared word covers, by its
+    thought and position in `respelled`, is the respelling's to name.
 
     Returns:
         The occurrence plan's rows and the failures, including stale declarations.
@@ -268,6 +267,8 @@ def resolve(thoughts: list[Thought], words: list[Word], code: str) -> tuple[list
                 continue
             place = said_at(code, thought.where, position, char, context(thought.text, position))
             word, start, offset = covered.get(position, (None, 0, 0))
+            if word is None and (thought.where, position) in respelled:
+                continue
             if word is None or (kind == "word" and len(word.term) < 2):
                 failures.append(
                     f"{place} has no declared reading; the dictionary reads it "
@@ -351,18 +352,48 @@ def edition_thoughts(script: dict, contract: dict, field: str = "spoken_text") -
     ]
 
 
-def voiced(rows: list[dict], written: list[Thought], contract: dict, code: str) -> list[str]:
-    """Write into each row of an edition's occurrence plan how the voice's own token reads its
-    occurrence (`filmkit.narration.voice_readings.voiced`), and refuse each occurrence the token
-    reads otherwise; a tokenizer not supplied as pinned is named in one line."""
+def voiced(
+    written: list[Thought], words: list[Word], contract: dict, code: str
+) -> tuple[list[dict], list[str]]:
+    """Resolve each watched occurrence of an edition's thoughts as written (`resolve`), and read
+    each through the voice (`filmkit.narration.voice_readings`): refuse each character a rule
+    respells that no declared word covers or whose spoken form the dictionary reads otherwise,
+    and each occurrence the voice's token reads otherwise; a tokenizer not supplied as pinned is
+    named in one line, after the findings that need no token.
+
+    Returns:
+        The occurrence plan's rows and the failures.
+    """
     # The voice's reading reads this module's dictionary, so it is imported where it is asked.
     from filmkit.narration import voice_readings
 
+    respelled = voice_readings.respellings(written, words, contract)
+    rows, failures = resolve(
+        written, words, code, {(item.where, item.position) for item in respelled}
+    )
+    texts = {thought.where: thought.text for thought in written}
+    for item in respelled:
+        place = said_at(
+            code, item.where, item.position, item.char, context(texts[item.where], item.position)
+        )
+        rule = f"the rule that respells {item.rule[0]} as {item.rule[1]}" if item.rule else "a rule"
+        if item.word is None:
+            failures.append(
+                f"{place} is respelled {item.given} by {rule}, and no declared word covers it; "
+                "declare the word that holds it with its reading"
+            )
+        elif item.reads_otherwise:
+            failures.append(
+                f"{place} is respelled {item.given} by {rule}, which the dictionary reads "
+                f"{item.heard} there, and {item.word.term} declares "
+                f"{item.word.syllables[item.offset]}; respell it as a character the dictionary "
+                "reads so"
+            )
     try:
         voice_readings.voiced(rows, written, contract)
     except TokenizerError as error:
-        return [str(error)]
-    return [
+        return rows, [*failures, str(error)]
+    return rows, failures + [
         f"{said_at(code, row['thought'], row['position'], row['character'], row['context'])} is "
         f"declared {row['reading']} by {row['word']}, and the voice's token {row['token']} reads "
         f"it {row['token_reading']}; respell the word, record why in token_disagreement or "
@@ -539,8 +570,8 @@ def check(code: str, *, write: bool = True) -> dict:
     rows, failures = [], []
     if languages.checks(code, languages.PINYIN_READINGS):
         words, failures = declared_words(contract)
-        rows, gaps = resolve(written, words, code)
-        failures += gaps + voiced(rows, written, contract, code)
+        rows, gaps = voiced(written, words, contract, code)
+        failures += gaps
     failures += undeclared_names(
         thoughts,
         code,

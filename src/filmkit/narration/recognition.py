@@ -10,11 +10,10 @@ units are also compared by reading (`reading_distance`), as a listener hears the
 
 - two Han characters are alike when they are the same character, or have the same reading in
   their own context, tone kept. A character's reading is the one the film's pronunciation
-  contract declares for the word it stands in, or the reading of a word's spoken form where a
-  `homophone` rule respells the word (`readings.compared_words`), and otherwise the
-  dictionary's reading in context (`filmkit.narration.readings`). Chinese holds many
-  characters to a sound: a transcript that reads 再 where the text has 在 holds what a listener
-  heard;
+  contract declares for the word it stands in (`readings.compared_words`), each word a
+  `homophone` rule respells among them, and otherwise the dictionary's reading in context
+  (`filmkit.narration.readings`). Chinese holds many characters to a sound: a transcript that
+  reads 再 where the text has 在 holds what a listener heard;
 - 的, 地 and 得 are alike where the text says one of them as a particle: its reading there is
   the neutral `de`, or it stands as a word of its own in the dictionary's division of the text
   and under no declared word. 地 in 土地 and 得 under a declared reading are no particles;

@@ -1,7 +1,6 @@
 """The declared reading of every watched Chinese character, and every name's spoken form."""
 
 import json
-import shutil
 
 import derived_languages
 import pytest
@@ -11,7 +10,6 @@ from pypinyin import Style, pinyin
 import filmkit.film as film_declaration
 import filmkit.languages as languages
 import filmkit.narration.readings as readings
-import filmkit.narration.recognition as recognition
 import filmkit.repository as repository
 import filmkit.withdrawn as withdrawn
 from filmkit.narration.readings import Thought, Word
@@ -25,9 +23,7 @@ def film(tmp_path, monkeypatch):
     """A copy of the sample film's sources below a new root, and an edit of its pronunciations:
     `edit(change)` hands `change` each edition's pronunciation by its language's English name, as
     `languages`, beside the declaration's schema version, and writes back each to its place."""
-    shutil.copytree(repository.ROOT / "content", tmp_path / "content")
-    sourced.link_tokenizer(tmp_path)
-    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    monkeypatch.setattr(repository, "ROOT", sourced.copy_content(tmp_path))
 
     def edit(change) -> None:
         shared = readings.FILM.pronunciation
@@ -211,32 +207,19 @@ def homophone(display: str, spoken: str) -> dict:
     return {"display": display, "spoken": spoken, "kind": "homophone"}
 
 
-def test_a_homophone_rule_gives_its_display_word_the_reading_of_its_spoken_form():
+def test_a_transcript_is_compared_by_the_declared_words_alone():
+    # A rule changes the voice's input alone: each character it respells lies in a declared word,
+    # whose reading compares a transcript that writes the word in its own characters.
     target = {"term": "核对", "kind": "contextual-mandarin-word", "target_reading": "hé duì"}
     contract = {
         "normalization": [
             homophone("去重", "去虫"),
-            homophone("就当", "就荡"),
             homophone("行情", "航情"),
             {"display": "NAME", "spoken": "Naim", "kind": "name"},
         ],
         "targets": [target],
     }
-    declared = readings.declared_words(contract)[0]
-    words = readings.compared_words(contract)
-    assert words == (
-        *declared,
-        Word("去重", ("qù", "chóng"), None),
-        Word("就当", ("jiù", "dàng"), None),
-        Word("行情", ("háng", "qíng"), None),
-    )
-    # The text holds the spoken form; a transcript may write either spelling.
-    distance = recognition.reading_distance
-    text, display = "先去虫，再核对。", "先去重，再核对。"
-    assert (distance(text, display, declared), distance(text, display, words)) == (1, 0)
-    assert distance(text, "先去虫，再核对。", words) == 0
-    assert distance(text, "先去冲，再核对。", words) == 1
-    assert distance(text, "先，再核对。", words) == 2
+    assert readings.compared_words(contract) == (Word("核对", ("hé", "duì"), None),)
 
 
 def test_the_cli_proposes_without_changing_the_pronunciation(film, capsys):

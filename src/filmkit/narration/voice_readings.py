@@ -17,6 +17,11 @@ weakens a syllable or applies the sandhi. Such an occurrence is `disputed`. An u
 whose declared reading differs, compared so, from its character's first dictionary reading is
 `unread`: it is listed for the owner's ear and refuses nothing (design decisions 2 and 6 of
 carry-each-reading-to-the-voice).
+
+A `homophone` rule carries a declared reading to the voice (design decision 4): each Han character
+it respells lies, at each place it applies, in a declared word, and the dictionary reads the
+character the voice is given in its spoken thought as that word's declared reading, compared as a
+token's reading is. A respelled occurrence is admitted by its respelling and stands on no list.
 """
 
 from __future__ import annotations
@@ -40,6 +45,29 @@ NO_WORD = "no-word"
 SPLIT = "split"
 # The characters whose tone the sandhi changes, compared by the bare syllable.
 SANDHI = "一不"
+
+
+class Respelled(NamedTuple):
+    """A Han character that a `homophone` rule respells in a thought as written: where it stands,
+    the character the voice is given and the dictionary's reading of it in the spoken thought, the
+    display and spoken forms of the rule whose display holds it, and the declared word that covers
+    it with the character's offset in it, or none."""
+
+    where: str
+    position: int
+    char: str
+    given: str
+    heard: str
+    rule: tuple[str, str] | None
+    word: readings.Word | None
+    offset: int
+
+    @property
+    def reads_otherwise(self) -> bool:
+        """Whether the dictionary reads the character the voice is given otherwise than the
+        declared word reads the character it respells."""
+        word = self.word
+        return word is not None and differs(word.syllables[self.offset], self.heard, self.char)
 
 
 class Read(NamedTuple):
@@ -94,13 +122,59 @@ def listed(char: str, declared: str, read: Read) -> str | None:
     return UNREAD if differs(declared, first, char) else None
 
 
+def respelled(char: str, given: str) -> bool:
+    """Whether a written Han character is given to the voice as another Han character."""
+    return char != given and all(re.fullmatch(HAN, held) for held in (char, given))
+
+
+def respellings(
+    thoughts: Sequence[readings.Thought], words: list[readings.Word], contract: dict
+) -> list[Respelled]:
+    """Each Han character that the pronunciation's `homophone` rules respell in the thoughts as
+    written, with what the voice is given, what the dictionary reads of it there, and the declared
+    word that covers it (`readings.coverage`)."""
+    rules = [rule for rule in contract["normalization"] if rule["kind"] == "homophone"]
+    found = []
+    for thought in thoughts:
+        spoken, places = spoken_places({"text": thought.text}, contract)
+        heard, covered = readings.contextual(spoken), readings.coverage(thought.text, words)
+        for position, char in enumerate(thought.text):
+            if not respelled(char, spoken[places[position]]):
+                continue
+            rule = next(
+                (
+                    (rule["display"], rule["spoken"])
+                    for rule in rules
+                    for match in re.finditer(re.escape(rule["display"]), thought.text)
+                    if match.start() <= position < match.end()
+                ),
+                None,
+            )
+            word, _start, offset = covered.get(position, (None, 0, 0))
+            given = spoken[places[position]]
+            found.append(
+                Respelled(
+                    thought.where,
+                    position,
+                    char,
+                    given,
+                    heard[places[position]],
+                    rule,
+                    word,
+                    offset,
+                )
+            )
+    return found
+
+
 def voiced(rows: list[dict], thoughts: Sequence[readings.Thought], contract: dict) -> None:
     """Write into each row of an edition's occurrence plan how the voice reads its occurrence:
     the character the voice is given at the occurrence's place in its thought's spoken text
     (`spoken_places`), the token that holds it (`voice_tokens.spans`), the token's reading or why
-    it shows none (`token_read`), and the list the occurrence stands on (`listed`). The thoughts
-    are those the rows' places count in, as written; each is given alone, since whether a retake
-    reads on into the next is the cast's. The tokenizer loads where a row stands.
+    it shows none (`token_read`), the list the occurrence stands on (`listed`), none for a
+    respelled one, and what admits it, its respelling or none. The thoughts are those the rows'
+    places count in, as written; each is given alone, since whether a retake reads on into the
+    next is the cast's. The tokenizer loads where a row stands.
 
     Raises:
         voice_tokens.TokenizerError: a file of the voice's tokenizer is missing or differs from
@@ -118,10 +192,12 @@ def voiced(rows: list[dict], thoughts: Sequence[readings.Thought], contract: dic
         for row in held[thought.where]:
             place = places[row["position"]]
             read = token_read(spoken, spans, place)
+            carried = respelled(row["character"], spoken[place])
             row |= {
                 "given": spoken[place],
                 "token": read.token,
                 "token_reading": read.reading,
                 "unseen": read.unseen,
-                "listed": listed(row["character"], row["reading"], read),
+                "listed": None if carried else listed(row["character"], row["reading"], read),
+                "admitted": "respelling" if carried else None,
             }

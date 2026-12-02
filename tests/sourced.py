@@ -29,6 +29,7 @@ import filmkit.repository as repository
 import filmkit.sources as sources
 import filmkit.supply as supply
 from filmkit.narration.snapshots import VOICE
+from filmkit.production import Edition
 
 # Seconds one of a stand-in's Git commands may take.
 DEADLINE = 60
@@ -124,6 +125,25 @@ def copy_film(root: Path) -> Path:
     (root / "node_modules").symlink_to(SAMPLE.parents[1] / "node_modules")
     link_tokenizer(root)
     return root
+
+
+def copy_content(root: Path) -> Path:
+    """Copy the sample's content below `root`, which becomes a film's root, with the voice's
+    tokenizer linked (`link_tokenizer`): the sources the readings check reads."""
+    shutil.copytree(SAMPLE / "content", root / "content")
+    link_tokenizer(root)
+    return root
+
+
+def said(thought: str) -> str:
+    """Add a thought to the end of the third segment of the Chinese script below the engine's
+    root: where it is said, as the readings check names it."""
+    script = repository.read(Edition("zh").script)
+    segment = script["segments"][2]
+    segment["utterance_groups"].append(thought)
+    segment["text"] = "".join(segment["utterance_groups"])
+    repository.write(Edition("zh").script, script)
+    return f"zh {segment['id']}.{len(segment['utterance_groups'])}"
 
 
 def link_tokenizer(root: Path) -> None:

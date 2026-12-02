@@ -1,12 +1,22 @@
 """How the voice's own token reads a watched occurrence, and the list an occurrence stands on
 (`filmkit.narration.voice_readings`; design decision 2 of carry-each-reading-to-the-voice). The
-tokens are given directly, as the voice's tokenizer divides each thought (the draft's measure,
-`measure/rules2.rerun.out` of the Change's evidence), so no case reads the tokenizer."""
+rule's tokens are given directly, as the voice's tokenizer divides each thought (the draft's
+measure, `measure/rules2.rerun.out` of the Change's evidence), so no case of the rule reads the
+tokenizer. A respelling's cases (design decision 4) run the readings check on a copy of the
+sample's content, whose tokenizer the bootstrap supplied."""
+
+import json
 
 import pytest
+import sourced
 
+import filmkit.narration.readings as readings
 import filmkit.narration.voice_readings as voice_readings
+import filmkit.repository as repository
+from filmkit.captions.phrasing import caption_sentences
+from filmkit.narration.pronunciation import native_utterance_plan, pronunciation_text
 from filmkit.narration.voice_readings import DISPUTED, NO_WORD, SINGLE, SPLIT, UNREAD, Read
+from filmkit.production import Edition
 
 
 def spans(tokens: list[str]) -> list[tuple[int, int]]:
@@ -113,3 +123,96 @@ def test_a_reading_differs_by_its_tone_unless_one_side_is_neutral_or_a_sandhi(
     declared, read, char, differs
 ):
     assert voice_readings.differs(declared, read, char) is differs
+
+
+@pytest.fixture
+def sample(tmp_path, monkeypatch):
+    """A copy of the sample's content as the film's root, its tokenizer linked."""
+    monkeypatch.setattr(repository, "ROOT", sourced.copy_content(tmp_path))
+    return tmp_path
+
+
+def declared(targets: list[dict], rules: list[dict]) -> None:
+    """Add declared words and normalization rules to the Chinese pronunciation of the copy."""
+    path = Edition("zh").places.pronunciation
+    part = repository.read(path)
+    part["targets"] += targets
+    part["normalization"] += rules
+    repository.write(path, part)
+
+
+def word(term: str, reading: str, reason: str | None = None) -> dict:
+    """A declared Chinese word, with why it overrules the dictionary where it does."""
+    target = {"term": term, "kind": "contextual-mandarin-word", "target_reading": reading}
+    return target | ({"dictionary_disagreement": reason} if reason else {})
+
+
+def homophone(display: str, spoken: str) -> dict:
+    return {"display": display, "spoken": spoken, "kind": "homophone"}
+
+
+def refused() -> list[str]:
+    """The lines of the readings check's refusal of the Chinese edition."""
+    with pytest.raises(readings.ReadingError) as refusal:
+        readings.check("zh")
+    return str(refusal.value).splitlines()
+
+
+def planned(root, where: str, position: int) -> dict:
+    """The Chinese occurrence plan's row of one occurrence."""
+    plan = json.loads((root / readings.plan_path("zh")).read_text(encoding="utf-8"))
+    return next(
+        row for row in plan["rows"] if (row["thought"], row["position"]) == (where, position)
+    )
+
+
+# The dictionary reads the written 重 zhòng in 去重, and 长 zhǎng in 形成长期.
+DEDUPLICATE = word("去重", "qù chóng", "去重 removes duplicates; the dictionary reads 重 zhòng.")
+LONG_TERM = word("长期", "cháng qī", "长期 is a long term; the dictionary reads 成长 in 形成长期.")
+
+
+def test_a_respelling_no_declared_word_covers(sample):
+    where = sourced.said("先去重，再核对。")
+    declared([], [homophone("去重", "去虫")])
+    assert refused() == [
+        f"{where} at 2: 重 in “先去重，再核对。” is respelled 虫 by the rule that respells 去重 as "
+        "去虫, and no declared word covers it; declare the word that holds it with its reading"
+    ]
+
+
+def test_a_respelling_that_reads_its_declared_word(sample):
+    where = sourced.said("先去重，再核对。")
+    declared([DEDUPLICATE], [homophone("去重", "去虫")])
+    readings.check("zh")
+    row = planned(sample, where.removeprefix("zh "), 2)
+    assert (row["character"], row["given"], row["reading"]) == ("重", "虫", "chóng")
+    assert (row["admitted"], row["listed"]) == ("respelling", None)
+
+
+def test_a_respelling_that_reads_otherwise(sample):
+    where = sourced.said("逐步形成长期习惯。")
+    declared([LONG_TERM], [homophone("长期", "张期")])
+    assert refused() == [
+        f"{where} at 4: 长 in “逐步形成长期习惯。” is respelled 张 by the rule that respells "
+        "长期 as 张期, which the dictionary reads zhāng there, and 长期 declares cháng; respell "
+        "it as a character the dictionary reads so"
+    ]
+
+
+def test_a_respelling_changes_the_voice_s_input_alone(sample):
+    where = sourced.said("逐步形成长期习惯。")
+    script = sample / Edition("zh").script
+    before = script.read_bytes()
+    declared([LONG_TERM], [homophone("成长期", "成常期")])
+    readings.check("zh")
+    assert script.read_bytes() == before
+    segment = repository.read(Edition("zh").script)["segments"][2]
+    contract = repository.read(Edition("zh").places.pronunciation)
+    *_, last = native_utterance_plan(segment, contract)
+    assert last == {"text": "逐步形成长期习惯。", "spoken_text": "逐步形成常期习惯。"}
+    assert "形成常期" in pronunciation_text(segment, contract)
+    captions = "".join(caption_sentences(segment["text"], "zh"))
+    assert "逐步形成长期习惯。" in captions
+    assert "常" not in captions
+    row = planned(sample, where.removeprefix("zh "), 4)
+    assert (row["given"], row["admitted"], row["listed"]) == ("常", "respelling", None)
