@@ -18,12 +18,12 @@ Draw a film's pictures on a native canvas from the composition the film already 
 #### Scenario: A face that does not register
 
 - **WHEN** a staged font that the stage's record names cannot be registered
-- **THEN** the render fails, naming the family, and its receipt records the exit
+- **THEN** the renderer refuses the stage with status 1, naming the family, the render is refused, and its receipt records the exit
 
 #### Scenario: A stage that names no faces, or holds a font none registers
 
 - **WHEN** a stage's record names no faces, as a stage of an earlier engine, or the stage holds a font file that no face of its record registers
-- **THEN** the render fails before it draws, asking for the picture to be staged again or naming the font
+- **THEN** the renderer refuses the stage with status 1 before it draws, asking for the picture to be staged again or naming the font
 
 #### Scenario: Another canvas version
 
@@ -105,12 +105,17 @@ A picture SHALL be drawn in 4 contiguous spans of whole groups of frames, one pr
 #### Scenario: A draw that fails midway
 
 - **WHEN** the composition fails at a frame after the encoders have started, in one process or in one span of several
-- **THEN** the renderer exits with a failure at once, no encoder is left waiting for frames, the other spans end, and the receipt records the exit
+- **THEN** the renderer refuses at once with status 1, naming the time at which the composition failed, no encoder is left waiting for frames, the other spans end, and the receipt records the exit
+
+#### Scenario: A span that a signal ends
+
+- **WHEN** a signal ends one span's process while the spans draw
+- **THEN** the other spans end and the renderer exits 2, a failure to finish, with no encoder left waiting for frames
 
 #### Scenario: An encoder that takes fewer frames than its span
 
 - **WHEN** an encoder ends with status 0 before it was given every frame of its span
-- **THEN** the render fails, naming the frames it took and the frames of the span
+- **THEN** the renderer exits 2, a failure to finish, naming the frames it took and the frames of the span
 
 #### Scenario: A spans' folder that holds anything else
 

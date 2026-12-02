@@ -553,8 +553,18 @@ Every verb SHALL exit 0 where it did what it was asked; 1 where the film or a ga
 
 #### Scenario: A tool that crashes
 
-- **WHEN** an engine tool of `tools.TOOLS` that a node runs, as the geometry check's, ends with an error that nothing catches, or a signal ends it
-- **THEN** the tool exits 2 or by the signal, the node's run is a failure with the outcome `error`, never its refusal, and `filmkit build` exits 2; the renderer and the players' check are not yet held to this
+- **WHEN** an engine tool of `tools.TOOLS` that a node runs, as the geometry check's, or the renderer that a render runs, ends with an error that nothing catches, or a signal ends it
+- **THEN** it exits 2 or by the signal, the node's run is a failure with the outcome `error`, never its refusal, and `filmkit build` exits 2
+
+#### Scenario: A render that does not finish
+
+- **WHEN** the renderer that `render-picture` runs passes its deadline, a signal ends it, or it ends with a status other than 0 or 1
+- **THEN** the render's receipt is written and states the exit, the node's run is a failure with the outcome `error`, and `filmkit build` exits 2, as `filmkit preview` does on such a render
+
+#### Scenario: A players' check that cannot read
+
+- **WHEN** the browser of the delivery's players' check does not launch, its read meets its deadline, or the browser ends while it reads
+- **THEN** the check writes its receipt, which states why it did not finish, and exits 2; `filmkit deliver` delivers nothing and exits 2, and a page that fails its read stays the check's finding, with status 1
 
 #### Scenario: A node that fails
 
