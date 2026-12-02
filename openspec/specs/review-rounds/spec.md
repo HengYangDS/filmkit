@@ -26,34 +26,6 @@ A round's preparation SHALL write each edition's prompt without a previous round
 - **THEN** the command refuses, naming both fields and `{previous_review}`, and writes no prompt
 - **AND** with `--previous` the same template is filled as before
 
-### Requirement: An unreviewed build is set aside by its consumer's copies
-
-`set-aside --unreviewed --consumer <dir>` SHALL move each edition's films, package record and rendered pictures into `build/artifacts/film/superseded/<label>/<code>/` with the manifest, move and readback of a reviewed round, labelled `round-<n>` or by `--label`. Before anything moves it SHALL refuse unless `<dir>/<code>/` holds each of the edition's films byte-identical, and it SHALL record that folder as their consumer.
-
-#### Scenario: A preview the owner watched
-
-- **WHEN** an unreviewed build whose films the preview folder holds byte-identical is set aside with that folder as its consumer
-- **THEN** each edition's members move below the label's folder and are read back by their hashes, and each manifest names the edition's preview folder as the consumer
-
-#### Scenario: A copy that differs
-
-- **WHEN** one edition's copy in the consumer folder differs from its film
-- **THEN** the set-aside refuses, naming the copy and the film, and moves nothing
-
-### Requirement: A set-aside moves the editions and pictures it names
-
-A set-aside, reviewed or not, SHALL move only the edition that `--language` names when it names one, and SHALL leave the rendered picture in place for each edition that `--without-picture` names, or for every edition when it names none.
-
-#### Scenario: One edition rebuilt
-
-- **WHEN** an unreviewed build is set aside with `--language en --without-picture en`
-- **THEN** only the English films and package record move, and the English picture and the whole Chinese edition stay in place
-
-#### Scenario: Every picture kept
-
-- **WHEN** a reviewed round is set aside with `--without-picture` and no edition
-- **THEN** each edition's films and package record move and both pictures stay
-
 ### Requirement: A round's prompts require a disposition of every previous finding
 
 A round prepared with a previous round SHALL require `--dispositions <file>`. The file gives each finding of the previous round's reviews one disposition: fixed, with the evidence that its reverification holds; declared, with the design section that keeps it; or deferred, with its owner and reason. The command SHALL refuse a finding without a disposition, a disposition for a finding the previous round does not hold, and a disposition without its evidence or reason.
@@ -71,20 +43,6 @@ The prompts SHALL state the dispositions in three groups, fixed, declared and de
 
 - **WHEN** each finding has a disposition with its evidence or reason
 - **THEN** the prompts state the dispositions in their three groups
-
-### Requirement: A bound build is set aside before it is rebuilt
-
-Assembling a soundtrack, and refreshing an edition's captions, SHALL refuse while a review round's prompts bind the edition's current films and that round has not been set aside. The refusal SHALL name the round and the set-aside command.
-
-#### Scenario: Assembling over a reviewed build
-
-- **WHEN** round 7's prompts bind the edition's current films and round 7 has not been set aside
-- **THEN** assembly refuses before it writes anything and names round 7 and `filmkit review set-aside --round 7`
-
-#### Scenario: A set-aside round
-
-- **WHEN** the round that bound the edition's films has been set aside
-- **THEN** assembly proceeds
 
 ### Requirement: A film declares its review levels
 
@@ -156,15 +114,6 @@ For a film that declares levels, each review SHALL give every sentence id of its
 - **WHEN** a review gives verdicts for all but sentence 05.2.1
 - **THEN** `filmkit review record` refuses and names 05.2.1
 
-### Requirement: A set-aside moves the films its build made
-
-A set-aside, reviewed or not, SHALL move each edition's films with captions, its films without captions and its uncaptioned picture when they are in place, its package record and, unless kept, its pictures, so a build packaged before the films without captions existed is set aside by its two films and its captioned picture, bound by the review or the consumer copies of those films.
-
-#### Scenario: A round reviewed before 0.13.0
-
-- **WHEN** a round whose reviews bind each edition's two films with captions is set aside
-- **THEN** each edition's two films, package record and captioned picture move, and the set-aside names no missing film
-
 ### Requirement: A round is prepared by one command
 
 `filmkit review prepare` SHALL write a round's directory: the register report, the binding of the members a delivery would hold, the readback of their players with its screenshots, the listening plan, the measurements, each edition's sentences and prompt, and the changes note and dispositions it was given. It SHALL check what it reads before it derives anything, write the note and the dispositions first, the register report next and the prompts last, and refuse a round's number below zero.
@@ -222,7 +171,7 @@ A set-aside, reviewed or not, SHALL move each edition's films with captions, its
 
 ### Requirement: A round is prepared again only as a preparation
 
-A second preparation of a round SHALL replace every file of the first when the round holds nothing else, SHALL read what it was given before it removes anything, and SHALL write it back before it derives anything. `prepare` SHALL refuse, by name and without changing a file, a round that holds any entry it does not write, and a round whose label holds set-aside films, naming the next round's number.
+A second preparation of a round SHALL replace every file of the first when the round holds nothing else, SHALL read what it was given before it removes anything, and SHALL write it back before it derives anything. `prepare` SHALL refuse, by name and without changing a file, a round that holds any entry it does not write, and a round whose prompts name films other than the current ones by name and SHA-256, naming the next round's number.
 
 #### Scenario: A corrected changes note
 
@@ -271,7 +220,7 @@ A second preparation of a round SHALL replace every file of the first when the r
 
 #### Scenario: A round whose films were set aside
 
-- **WHEN** the films of round 19 were set aside under its label, the films were rebuilt, and round 19 is prepared
+- **WHEN** the films of round 19 were rebuilt, set aside or not, and round 19 is prepared again
 - **THEN** the command refuses and names round 20
 
 ### Requirement: A round holds the readback of its own members
@@ -399,20 +348,6 @@ A film MAY declare `[review] accepted_severities`, a list that does not hold `ma
 - **WHEN** the English edition's film record lists a still run with 3.5 s of speech or more
 - **THEN** the command refuses, naming the run's time and speech, derives nothing and writes neither edition's prompt
 
-### Requirement: A set-aside moves a film's still scan record with the film
-
-A set-aside, reviewed or not, SHALL move an edition's film record with the edition's films when that record is in place, name it in the manifest with its hash and read it back as it does each member, whatever the record says: it is the films' scan record, and a set-aside asks no reader of it. An edition whose build holds no film record SHALL be set aside without one.
-
-#### Scenario: A reviewed build with its record
-
-- **WHEN** a round's films are set aside and the Chinese edition holds a film record
-- **THEN** `film-stills.json` moves into the edition's set-aside folder with its films and package record, and the edition holds no film record until its next scan
-
-#### Scenario: A build of an engine before the scan
-
-- **WHEN** an edition holds no film record
-- **THEN** its films, package record and pictures are set aside as before, and the set-aside names no missing record
-
 ### Requirement: A round carries the register report
 
 A round's preparation SHALL write the register check's report of every edition into the round and SHALL fill the template's `{register}` field with the report's path and the rules R1 to R6 as the `formal-register` capability states them. A template that does not cite `{register}` SHALL be refused before anything is written, naming the field.
@@ -457,7 +392,7 @@ reviewer reads whole.
 
 ### Requirement: Each prompt names its edition's files and every other edition by fields
 
-A round's preparation SHALL fill `{editions}` with every edition's script, timeline and folder of delivered files, the prompt's own edition first and the others in the declared order; `{others}` with the other editions by name and code, or with the statement that there is none; and each policy and clarity field with every edition's value in the declared order. It SHALL fill `{other}` and `{other_language}` no longer.
+A round's preparation SHALL fill `{editions}` with every edition's script, timeline and laid-out folder of delivered files, the prompt's own edition first and the others in the declared order; `{others}` with the other editions by name and code, or with the statement that there is none; and each policy and clarity field with every edition's value in the declared order. It SHALL fill `{other}` and `{other_language}` no longer.
 
 #### Scenario: The Chinese prompt of a film of two editions
 
@@ -485,10 +420,48 @@ A round's preparation SHALL run `filmkit verify` before it writes anything, and 
 
 #### Scenario: A package changed by no declared writer
 
-- **WHEN** an edition's 1080p captioned film is changed after its `package-film` record by a command that is no declared writer of it, and a round is prepared
+- **WHEN** an edition's 1080p captioned film is changed after its `package-film` record by a command that is no node, and a round is prepared
 - **THEN** the preparation refuses, naming that film and the node, and writes no prompt
 
 #### Scenario: A round after a repair
 
 - **WHEN** a round is prepared after `repair-pictures` rendered a picture again and `package-film` ran on it
-- **THEN** the preparation proceeds as it does today
+- **THEN** the preparation writes the prompts
+
+### Requirement: A round lays out the members it reads
+
+A round's preparation SHALL lay the delivered set out by clone in the round's folder of films, `build/artifacts/review/round-<n>/`, read the players back there, name each film there with its SHA-256 in `{media}`, and write beside its prompts the list of each place `{outputs}` names with its SHA-256. Recording a review SHALL compare the reviewed films with the current ones by name and SHA-256. Each preparation SHALL remove the laid-out folder of every round that holds each edition's review.
+
+#### Scenario: A round's films after a rebuild
+
+- **WHEN** round 19 is prepared, a chapter title is then edited, and the film is built again
+- **THEN** the films that round 19's prompts name stand in its folder with the digests the prompts state
+
+#### Scenario: A reviewed round's folder
+
+- **WHEN** round 20 is prepared after round 19 holds each edition's review
+- **THEN** round 19's laid-out folder is removed, and round 20's holds its members
+
+#### Scenario: A review of films rebuilt since
+
+- **WHEN** a round's reviews name films whose SHA-256 the current films no longer hold, and the reviews are recorded
+- **THEN** recording refuses, naming the edition
+
+#### Scenario: The places a round names
+
+- **WHEN** a round is prepared on the sample built whole
+- **THEN** beside its prompts stands the list of each place `{outputs}` named with its SHA-256, and each listed file holds those bytes
+
+### Requirement: A prompt names the outputs it cites by a field
+
+A round's preparation SHALL fill `{outputs}` with each output that the standing records of every edition's nodes state below `build/evidence`, the stores aside, and each output of every edition's `assemble` below `build/artifacts`, by its name and place, the prompt's own edition first.
+
+#### Scenario: The assembly's outputs
+
+- **WHEN** a round is prepared on the sample built whole
+- **THEN** each prompt's `{outputs}` names each edition's `timeline.json` and `audio-assembly.json` in the key folders of its `assemble`, and every place it names stands
+
+#### Scenario: No film and no picture
+
+- **WHEN** a round is prepared on the sample built whole
+- **THEN** no place that `{outputs}` names is a film or a picture, and `{media}` names each film in the round's folder

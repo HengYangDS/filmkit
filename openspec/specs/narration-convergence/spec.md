@@ -627,7 +627,7 @@ A thought for the ear SHALL get no candidate and SHALL wait for the owner's hear
 
 ### Requirement: A narration asks the plan before any model loads
 
-`filmkit narrate`, and the narration `python -m filmkit.narration.narrate` run to narrate or to check, SHALL refuse before any model loads while the plan calls the edition's narration not ready, naming each node before it that is not fresh with the verb that builds it. The narrations that the convergence of `filmkit narrate` runs SHALL not ask again.
+`filmkit narrate`, and the narration `python -m filmkit.narration.narrate` run to narrate, SHALL refuse before any model loads while the plan calls the edition's narration not ready, naming each node before it that is not fresh with the verb that builds it. The narrations that the convergence of `filmkit narrate` runs SHALL not ask again.
 
 #### Scenario: A retake before the source check
 

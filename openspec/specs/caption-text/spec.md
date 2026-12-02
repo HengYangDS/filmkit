@@ -189,7 +189,7 @@ Each caption cue the engine writes into a timeline SHALL hold as its text its ph
 #### Scenario: A timeline built before
 
 - **WHEN** an English timeline's cue reads the film's data beside the display copy the film’s data
-- **THEN** verification refuses it until `refresh-captions` rewrites the cue as the film’s data
+- **THEN** verification refuses it until `assemble` runs again and rewrites the cue as the film’s data
 
 ### Requirement: The chapter metadata keeps every character of its values
 
@@ -228,10 +228,8 @@ the chapter metadata would hold it.
 
 #### Scenario: A title that ends in a backslash
 
-- **WHEN** an edition whose title ends in a backslash is assembled, or its captions are refreshed
-- **THEN** the command refuses in one line that names the file it read the title from, the script for the assembly
-  and the timeline for the refresh, the field and the value, and the edition's timeline, receipt and documents stay as
-  they were
+- **WHEN** an edition whose title ends in a backslash is assembled
+- **THEN** the assembly refuses in one line that names the script it read the title from, the field and the value, and the edition's timeline, receipt and documents stay as they were
 
 #### Scenario: A chapter that returns
 
@@ -241,9 +239,8 @@ the chapter metadata would hold it.
 
 #### Scenario: A script corrected after the assembly
 
-- **WHEN** an edition was assembled on a title that ends in a backslash, its script is corrected, and its captions
-  are refreshed
-- **THEN** the refresh refuses the edition as not bound to its current script, and says nothing of the title
+- **WHEN** an edition's assembly refused a title that ends in a backslash, and its script is then corrected
+- **THEN** `filmkit build` runs `assemble` again, and it passes
 
 ### Requirement: Each language declares its quotation marks and leading elisions
 
@@ -371,7 +368,7 @@ A segment's authored caption lines SHALL be its cues' lines whatever its languag
 
 ### Requirement: The caption record names the lines the times or a list decided
 
-An edition's caption record SHALL list each caption sentence whose timed lines differ from the lines its phrasing chooses from the text alone, with both; every cue that ends at an enumeration mark inside a list, authored lines included; and each pair of cues left touching because two frames would put the earlier above its rate or under 4/5 s, with that bound. The assembly and the refreshing of captions SHALL write the same lists, and none SHALL refuse a build.
+An edition's caption record SHALL list each caption sentence whose timed lines differ from the lines its phrasing chooses from the text alone, with both; every cue that ends at an enumeration mark inside a list, authored lines included; and each pair of cues left touching because two frames would put the earlier above its rate or under 4/5 s, with that bound. The assembly SHALL write them, and none SHALL refuse a build.
 
 #### Scenario: A sentence the rate broke again
 
@@ -385,7 +382,7 @@ An edition's caption record SHALL list each caption sentence whose timed lines d
 
 #### Scenario: The same record from both commands
 
-- **WHEN** an edition is assembled, and its captions are then refreshed with no change
+- **WHEN** an edition is assembled, and assembled again with nothing changed
 - **THEN** the caption record holds the same three lists after each
 
 ### Requirement: A Chinese caption line ends inside no list that other lines avoid

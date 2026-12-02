@@ -439,7 +439,7 @@ The loader SHALL refuse each recording that a cast's derivation cites outside `a
 
 ### Requirement: The loader refuses a prompt's former fields and an entry page that breaks its rule
 
-The loader SHALL refuse each line of the review prompt that names an edition's file by path, `{other}` or `{other_language}`, or groups the declared codes in braces, and an entry page that the entry page's rule refuses.
+The loader SHALL refuse each line of the review prompt that names an edition's file, or a place below `build/artifacts` or `build/evidence`, by path, `{other}` or `{other_language}`, or groups the declared codes in braces, and an entry page that the entry page's rule refuses.
 
 #### Scenario: A prompt of the former fields
 
@@ -450,6 +450,11 @@ The loader SHALL refuse each line of the review prompt that names an edition's f
 
 - **WHEN** the entry page opens with `<html lang="zh-CN">`
 - **THEN** the refusal names the page's root language with `mul`
+
+#### Scenario: A prompt that names an output's place
+
+- **WHEN** the review prompt names `ROOT/build/evidence/editions/{code}/audio-assembly.json`
+- **THEN** the refusal names the line with its number and `{outputs}`
 
 ### Requirement: A segment names its chapter by its id alone
 
@@ -549,7 +554,7 @@ Every verb SHALL exit 0 where it did what it was asked; 1 where the film or a ga
 #### Scenario: A tool that crashes
 
 - **WHEN** an engine tool of `tools.TOOLS` that a node runs, as the geometry check's, ends with an error that nothing catches, or a signal ends it
-- **THEN** the tool exits 2 or by the signal, the node's run is a failure with the outcome `error`, never its refusal, and `filmkit build` exits 2; the renderer and the players' check are not yet held to this (task 8.1 of `key-outputs-by-their-inputs`)
+- **THEN** the tool exits 2 or by the signal, the node's run is a failure with the outcome `error`, never its refusal, and `filmkit build` exits 2; the renderer and the players' check are not yet held to this
 
 #### Scenario: A node that fails
 

@@ -63,8 +63,8 @@ Each edition SHALL deliver four films: `uhd` and `1080p-captioned`, which show i
 
 #### Scenario: A record that names another file
 
-- **WHEN** a film's record names another picture file than the one its encode reads as the pictures stand
-- **THEN** the verifier refuses the film package
+- **WHEN** a repair renders an edition's picture again after its package was made, so that the package's record names a picture file other than the one that stands
+- **THEN** `filmkit verify` refuses that edition's `package-film` as stale, naming its picture input
 
 ### Requirement: A viewer turns the captions on and off
 
@@ -650,13 +650,18 @@ Recording a release SHALL run `filmkit verify` before it stages an asset or writ
 
 #### Scenario: A soundtrack changed by no declared writer
 
-- **WHEN** an edition's soundtrack is changed after the record of `assemble` by a command that is no declared writer of it, and the release is recorded
+- **WHEN** an edition's soundtrack is changed after the record of `assemble` by a command that is no node, and the release is recorded
 - **THEN** recording refuses, naming the soundtrack and the node, and no asset or manifest is written
 
 #### Scenario: Both editions wrote the entry page
 
-- **WHEN** the release is recorded after both editions' `package-metadata` replaced the entry page
-- **THEN** recording proceeds as it does today
+- **WHEN** the release is recorded on a build whose entry page both editions' `package-metadata` wrote under an earlier engine
+- **THEN** recording refuses, naming `entry` among the nodes without a record, and no asset or manifest is written
+
+#### Scenario: The entry page written once
+
+- **WHEN** the release is recorded after `entry` wrote the entry page and each edition's `package-film` ran
+- **THEN** recording writes the manifest and stages the assets
 
 ### Requirement: Encoded streams are compared within one encoder version, and before encoding across versions
 
@@ -826,3 +831,17 @@ With `--report FILE`, `filmkit verify --release` SHALL write to FILE, as JSON, e
 
 - **WHEN** `filmkit verify --report FILE` runs without `--release`
 - **THEN** the command refuses in one line that names `--release`, and no report is written
+
+### Requirement: A delivery lays out its members from their places
+
+`filmkit deliver` SHALL lay the delivered set out by clone in its work folder, `build/runtime/work/delivery/members/`, each member from its resolved place as the destination holds it, read the players back there, copy the destination from it, and remove it when it ends.
+
+#### Scenario: A delivery from key folders
+
+- **WHEN** the sample built whole is delivered
+- **THEN** the destination holds each member with the SHA-256 of its resolved place, and no laid-out member stands when the delivery ends
+
+#### Scenario: A player that fails
+
+- **WHEN** the players' check refuses a page of the laid-out set
+- **THEN** the delivery changes no file of the destination, and no laid-out member stands when it ends
