@@ -30,7 +30,8 @@ than declared is refused, with the token and its reading, unless its declared wo
 that no such occurrence needs, and a record of `readings` for a thought where nothing is listed,
 are refused. An occurrence the token cannot read refuses nothing. A character that a `homophone`
 rule respells must lie in a declared word, and the dictionary must read the character the voice
-is given in its spoken thought as that word's declared reading; the respelling then admits it.
+is given in its spoken thought as that word's declared reading; the token that holds that
+character then reads it as it reads every other.
 Where a file of the voice's tokenizer is missing or differs from its pin, the check names it and
 `filmkit supply tokenizer`, beside the edition's findings that need no token. An assembled
 edition's listening plan lists the occurrences the token reads otherwise or cannot read as its
@@ -387,9 +388,11 @@ def voiced(
     disputed = [row for row in rows if row["listed"] == voice_readings.DISPUTED]
     failures += [
         f"{said_at(code, row['thought'], row['position'], row['character'], row['context'])} is "
-        f"declared {row['reading']} by {row['word']}, and the voice's token {row['token']} reads "
-        f"it {row['token_reading']}; respell the word, record why in token_disagreement or "
-        "record a hearing of the thought that names readings"
+        f"declared {row['reading']} by {row['word']}"
+        + (f", given to the voice as {row['given']}," if row["given"] != row["character"] else ",")
+        + f" and the voice's token {row['token']} reads it {row['token_reading']}; respell the "
+        "word, record why in token_disagreement or record a hearing of the thought that names "
+        "readings"
         for row in disputed
         if row["admitted"] is None
     ]

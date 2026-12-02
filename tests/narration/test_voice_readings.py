@@ -187,7 +187,13 @@ def test_a_respelling_that_reads_its_declared_word(sample):
     readings.check("zh")
     row = planned(sample, where.removeprefix("zh "), 2)
     assert (row["character"], row["given"], row["reading"]) == ("重", "虫", "chóng")
-    assert (row["admitted"], row["listed"]) == ("respelling", None)
+    # The token that holds 虫 reads it as every other is read: alone, by its one reading.
+    assert (row["token"], row["unseen"], row["listed"], row["admitted"]) == (
+        "虫",
+        SINGLE,
+        None,
+        None,
+    )
 
 
 def test_a_respelling_that_reads_otherwise(sample):
@@ -216,7 +222,21 @@ def test_a_respelling_changes_the_voice_s_input_alone(sample):
     assert "逐步形成长期习惯。" in captions
     assert "常" not in captions
     row = planned(sample, where.removeprefix("zh "), 4)
-    assert (row["given"], row["admitted"], row["listed"]) == ("常", "respelling", None)
+    assert (row["given"], row["admitted"], row["listed"]) == ("常", None, None)
+
+
+def test_a_respelling_the_token_reads_otherwise(sample):
+    # The rule gives the voice 的 for the written particle 地 of 条目地, declared de, which the
+    # dictionary reads de in the spoken 条目的; the voice's token 目的 holds that 的, read dì.
+    where = sourced.said("列出条目地名称。")
+    reason = "条目地 ends on the particle 地; the dictionary reads 地名."
+    targets = [word("条目地", "tiáo mù de", reason), word("名称", "míng chēng")]
+    declared(targets, [homophone("目地", "目的")])
+    assert refused() == [
+        f"{where} at 4: 地 in “列出条目地名称。” is declared de by 条目地, given to the voice as "
+        "的, and the voice's token 目的 reads it dì; respell the word, record why in "
+        "token_disagreement or record a hearing of the thought that names readings"
+    ]
 
 
 def heard(monkeypatch, thought: str) -> str:

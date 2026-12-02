@@ -21,7 +21,9 @@ carry-each-reading-to-the-voice).
 A `homophone` rule carries a declared reading to the voice (design decision 4): each Han character
 it respells lies, at each place it applies, in a declared word, and the dictionary reads the
 character the voice is given in its spoken thought as that word's declared reading, compared as a
-token's reading is. A respelled occurrence is admitted by its respelling and stands on no list.
+token's reading is. A respelled occurrence is then read as every other is, by the token that holds
+the character the voice is given: the respelling changes what the token reads and admits nothing
+of itself.
 
 An assembled edition's listening plan names the occurrences on each list as its readings to hear
 (`to_hear`), each with its thought's take, its window on the soundtrack and the owner's hearing of
@@ -202,13 +204,13 @@ def voiced(
 ) -> None:
     """Write into each row of an edition's occurrence plan how the voice reads its occurrence:
     the character the voice is given at the occurrence's place in its thought's spoken text
-    (`spoken_places`), the token that holds it (`voice_tokens.spans`), the token's reading or why
-    it shows none (`token_read`), the list the occurrence stands on (`listed`), none for a
-    respelled one, and what admits it: its respelling, or for one the token reads otherwise, the
-    `admission` that the declared `words` and the edition's records of hearing that name
-    `readings`, `heard`, give. The thoughts are those the rows' places count in, as written; each
-    is given alone, since whether a retake reads on into the next is the cast's. The tokenizer
-    loads where a row stands.
+    (`spoken_places`), the token that holds it (`voice_tokens.spans`), the token's reading of
+    that character or why it shows none (`token_read`), the list the occurrence stands on by that
+    reading (`listed`), and, for one the token reads otherwise, what admits it: the `admission`
+    that the declared `words` and the edition's records of hearing that name `readings`, `heard`,
+    give. A respelled occurrence is read so too. The thoughts are those the rows' places count in,
+    as written; each is given alone, since whether a retake reads on into the next is the cast's.
+    The tokenizer loads where a row stands.
 
     Raises:
         voice_tokens.TokenizerError: a file of the voice's tokenizer is missing or differs from
@@ -226,18 +228,15 @@ def voiced(
         for row in held[thought.where]:
             place = places[row["position"]]
             read = token_read(spoken, spans, place)
-            carried = respelled(row["character"], spoken[place])
-            on = None if carried else listed(row["character"], row["reading"], read)
+            on = listed(spoken[place], row["reading"], read)
             row |= {
                 "given": spoken[place],
                 "token": read.token,
                 "token_reading": read.reading,
                 "unseen": read.unseen,
                 "listed": on,
-                "admitted": "respelling" if carried else None,
+                "admitted": admission(row, words, heard) if on == DISPUTED else None,
             }
-            if on == DISPUTED:
-                row["admitted"] = admission(row, words, heard)
 
 
 def heard_sha256(rows: Sequence[dict], thought: str) -> str:
