@@ -80,6 +80,35 @@ def test_rewrites_replacements_repairs_and_retakes_pass(stand_in_table, capsys):
     ]
 
 
+def test_a_package_that_names_another_picture_is_refused_as_stale(
+    stand_in_table, monkeypatch, capsys
+):
+    # The film package's scenario "A record that names another file", as finding m2 of the review
+    # of key-outputs-by-their-inputs restates it (task 10.4): a repair renders the Chinese picture
+    # again after its package was made, so the package's record names a picture that no longer
+    # stands as the picture; `filmkit verify` refuses the package as stale by that input.
+    packaging = stand_ins.stand_in(
+        "package-film",
+        {"gate": "{code}/gate.json", "picture": "{code}/picture"},
+        {"package": "{code}/package.txt"},
+    )
+    held = [packaging if node.name == "package-film" else node for node in stand_ins.TABLE]
+    monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in held})
+    table = nodes.load(held, CODES)
+    chain(*CODES)
+    for code in CODES:
+        for name in ("stage", "render", "compare", "package-film", "narrate"):
+            ran(name, code)
+    ran("entry", None)
+    assert verified(table, capsys)[0] == 0
+    with runs.run("zh", "repair"), runs.node("zh", "render", attempt=1):
+        repository.write_text(places.resolve(repository.ROOT / "zh/picture"), "repaired")
+    status, lines = verified(table, capsys)
+    assert status == 1
+    refused = "refused: package-film:zh: stale: input picture changed: "
+    assert any(line.startswith(refused) for line in lines), lines
+
+
 def test_an_edited_script_is_refused(stand_in_table, capsys):
     whole()
     (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
