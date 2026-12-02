@@ -37,7 +37,7 @@ Each task's commit runs ETHOS's pre-commit hook, which holds each staged authore
 
 ## 8. Acceptance
 
-- [ ] 8.1 **Light.** Run `filmkit check --read-only` with the lane's engine on the sample. Done when `acceptance.md` states that its `readings` question names nothing and that its occurrence plan's rows state each token's reading or class.
+- [x] 8.1 **Light.** Run `filmkit check --read-only` with the lane's engine on the sample. Done when `acceptance.md` states that its `readings` question names nothing and that its occurrence plan's rows state each token's reading or class. Held: run with the build's engine at the step that states the documents, the sample's check passes with nothing under `readings`; its 38 occurrences each state the token's reading (11) or class (13 `single`, 14 `no-word`), and none stands on a list.
 - [ ] 8.2 **Light.** On copies of the fused DDWG film's two preview copies, the ETHOS film's December lane and the released DDWG and essentials films, each after `filmkit edit --successors`, run `filmkit check --read-only` and, where an edition is assembled, derive its listening plan with the Change's engine. Done when `acceptance.md` states each `readings` refusal and each list's count against design decision 9 and the counts of the draft's runs (design [S4]), and names any film whose forms the engine refuses to read with that refusal.
 - [ ] 8.3 One independent review of the whole Change by a reader that has not seen it; its findings answered in the code or the design. Done when the review's verdict and each finding's answer stand in `acceptance.md`.
 
