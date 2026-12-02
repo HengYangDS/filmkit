@@ -148,7 +148,7 @@ Once a `filmkit build` leaves every node that `filmkit build all` visits fresh, 
 
 ### Requirement: A successful build keeps what an open round names
 
-A build's removal SHALL leave each file that an open round names. A round SHALL be open from its preparation until it holds each edition's review.
+A build's removal SHALL leave each file that an open round names, with the key folder that holds it and that key's replaced record. A round SHALL be open from its preparation until it holds each edition's review.
 
 #### Scenario: A round prepared on an earlier engine
 
@@ -159,6 +159,11 @@ A build's removal SHALL leave each file that an open round names. A round SHALL 
 
 - **WHEN** a round prepared on this release lists beside its prompts the places its `{outputs}` named, and a build of other inputs passes
 - **THEN** every listed file stands until the round holds each edition's review
+
+#### Scenario: An undo while a round is open
+
+- **WHEN** a round lists the Chinese timeline, the script is edited and the film built, and the edit is undone and the film built again
+- **THEN** the second build adopts the assembly's key, and every listed file holds the SHA-256 the list states
 
 ### Requirement: A kept key is adopted
 

@@ -5,13 +5,15 @@ visits is fresh (`whole`), each node of its closure keeps below its places only 
 that its standing record names: its other key folders, its replaced records and its outputs at
 their places of today go (`clean`). Until then an undo may yet adopt what a part of the build
 replaced: the engine splits a build into a light invocation and a heavy one, and the light one
-ends with the heavy work stale. Where every edition's
-run of a node writes below one folder, as the stages do, that folder holds every edition's key
-folders, and an edition's cleanup leaves each key that a record of the node's run for another
-edition names, standing or replaced (`others`). A store keeps its place, a node outside the
-closure is not visited, and a node with no standing record of this engine is left as it stands.
-Every file that an open round names stays, wherever it stands (`named_by_rounds`): a round is
-open from its preparation until it holds each edition's review. A round of this release names
+ends with the heavy work stale. Where every edition's run of a node writes below one folder, as
+the stages do, that folder holds every edition's key folders, and an edition's cleanup leaves
+each key that a record of the node's run for another edition names, standing or replaced
+(`others`). A store keeps its place, a node outside the closure is not visited, and a node with
+no standing record of this engine is left as it stands. Every file that an open round names
+stays, wherever it stands (`named_by_rounds`), and a key folder that holds one stays whole with
+its replaced record (`listed`), so that an undo adopts the key and no run writes over the file:
+a round is open from its preparation until it holds each edition's review. A round of this
+release names
 its outputs in the list beside its prompts; a round prepared on an earlier engine names them in
 its players' binding and as `ROOT/` paths in its prompts, a group of codes such as `{zh,en}`
 read as each code and a cited folder as the files that stand directly in it.
@@ -105,8 +107,8 @@ def whole(table: nodes.Table) -> bool:
 
 def clean(table: nodes.Table, closure: Iterable[str]) -> None:
     """Once the film is whole (`whole`), remove, for each node of a built closure, what its
-    standing record does not name below its places, but each file an open round names and each
-    key of another edition's run."""
+    standing record does not name below its places, but each file an open round names with its
+    key folder and that key's replaced record, and each key of another edition's run."""
     if not whole(table):
         return
     kept = named_by_rounds()
@@ -116,20 +118,31 @@ def clean(table: nodes.Table, closure: Iterable[str]) -> None:
         record = places.standing(node.name, code)
         if record is None:
             continue
-        named = {record.key, *others(node, table.codes, code)}
         with places.today():
             outputs = node.outputs(edition)
-        for name, place in outputs.items():
-            if name in node.stores:
-                continue
-            today = records.file_of(place)
+        todays = [records.file_of(place) for n, place in outputs.items() if n not in node.stores]
+        held = listed(todays, node.name, kept)
+        named = {record.key, *others(node, table.codes, code), *held}
+        for today in todays:
             removed(today, kept)
             folder = today.parent / node.name
             for keyed in sorted(folder.iterdir()) if folder.is_dir() else []:
                 if KEY.fullmatch(keyed.name) and keyed.name not in named:
                     removed(keyed, kept)
         for replaced in sorted(records.replaced(node.name, code, record.key).parent.glob("*.json")):
-            removed(replaced, kept)
+            if replaced.stem not in held:
+                removed(replaced, kept)
+
+
+def listed(todays: list[Path], node: str, kept: set[Path]) -> set[str]:
+    """The keys of a node's key folders below its places of today that hold a file of `kept`."""
+    folders = (today.parent / node for today in todays)
+    return {
+        keyed.name
+        for folder in folders
+        for keyed in (folder.iterdir() if folder.is_dir() else ())
+        if KEY.fullmatch(keyed.name) and any(item.is_relative_to(keyed) for item in kept)
+    }
 
 
 def others(node: nodes.Node, codes: tuple[str, ...], code: str | None) -> set[str]:
