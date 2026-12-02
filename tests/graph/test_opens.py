@@ -116,8 +116,9 @@ def test_each_access_is_judged_by_the_key_of_the_run_that_made_it(film):
     # Finding B1 of the review of key-outputs-by-their-inputs (task 10.4): one node runs under two
     # keys, each run reading its input and writing in its own key folder; the second removes a
     # declared output that stood in its folder, as a passing `package-film` removes its failure
-    # receipt, which its record then does not state; another node reads an output in a key folder.
-    # Each access is its run's own, and the check reports none.
+    # receipt, which its record then does not state; another node reads the output in the earlier
+    # run's key folder, as it did before the later run. Each access is its run's own, and the check
+    # reports none.
     root, log, _ = film
     stand = stand_in("stand", ["in.txt"], ["out.json", "failure.json"])
     table = nodes.load([stand, stand_in("other", ["out.json"])], ("zh",))
@@ -129,7 +130,7 @@ def test_each_access_is_judged_by_the_key_of_the_run_that_made_it(film):
     (root / "stand" / second / "failure.json").write_text("the receipt of a failed run")
     removal = f"(repository.ROOT / 'stand' / {second!r} / 'failure.json').unlink()\n"
     python_child(root, log, read + written_in(second, "out.json") + removal, key=second)
-    code = f"(repository.ROOT / 'stand' / {second!r} / 'out.json').read_text()\n"
+    code = f"(repository.ROOT / 'stand' / {first!r} / 'out.json').read_text()\n"
     python_child(root, log, code, node="other:zh", key="00000000000000aa")
     report = opens.check(log, table)
     assert (report.findings, report.seen) == ([], {"stand:zh", "other:zh"})
