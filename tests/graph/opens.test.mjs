@@ -2,7 +2,8 @@
  * engine loads it (`filmkit.graph.opens.node_options`), in a child Node with `--permission-audit`,
  * its allowances and the recorder by `--require`, with FILMKIT_OPENS naming the log; and loaded in
  * this process, where the channel's messages are published by hand. The second is the one Node's
- * coverage sees: a child under the permission model writes no coverage of its own. */
+ * coverage sees: a child under the permission model writes no coverage of its own. Each test
+ * removes the folder it makes below the temporary folder when it ends. */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import diagnostics from "node:diagnostics_channel";
@@ -12,6 +13,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -22,11 +24,18 @@ import { fileURLToPath } from "node:url";
 
 const RECORDER = fileURLToPath(new URL("../../src/filmkit/graph/opens.cjs", import.meta.url));
 
-/** A child Node, in a fresh folder, that reads one allowed file and one outside its allowances and
- * writes one outside them; its run and the log's entries. The folder is named by its real path,
- * since macOS lists the temporary folder under /private. */
-function child(variables) {
+/** A fresh folder below the temporary folder, named by its real path, since macOS lists the
+ * temporary folder under /private; removed with all it holds when the test `t` ends. */
+function fresh(t) {
   const folder = realpathSync(mkdtempSync(path.join(tmpdir(), "filmkit-opens-")));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+/** A child Node, in a fresh folder, that reads one allowed file and one outside its allowances and
+ * writes one outside them; its run and the log's entries. */
+function child(t, variables) {
+  const folder = fresh(t);
   const files = {
     log: path.join(folder, "opens.jsonl"),
     inside: path.join(folder, "allowed", "in.txt"),
@@ -67,8 +76,8 @@ function child(variables) {
   return { folder, run, entries, ...files };
 }
 
-test("a read and a write outside the allowances are one entry each, and the child runs on", () => {
-  const { folder, run, entries, inside, outside, written, log } = child((named) => ({
+test("a read and a write outside the allowances are one entry each, and the child runs on", (t) => {
+  const { folder, run, entries, inside, outside, written, log } = child(t, (named) => ({
     FILMKIT_OPENS: named,
     FILMKIT_NODE: "stand:zh",
     FILMKIT_KEY: "0123456789abcdef",
@@ -100,16 +109,16 @@ test("a read and a write outside the allowances are one entry each, and the chil
   assert.deepEqual(at(log), [], "the log's own appends publish nothing");
 });
 
-test("without FILMKIT_OPENS the recorder writes no log, and the child runs the same", () => {
-  const { run, entries, log } = child(() => ({ FILMKIT_OPENS: "" }));
+test("without FILMKIT_OPENS the recorder writes no log, and the child runs the same", (t) => {
+  const { run, entries, log } = child(t, () => ({ FILMKIT_OPENS: "" }));
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stdout, "ran to its end\n");
   assert.deepEqual(entries, []);
   assert.equal(existsSync(log), false);
 });
 
-test("in this process, each read and write the channel publishes is one entry, and other permissions none", () => {
-  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), "filmkit-opens-")));
+test("in this process, each read and write the channel publishes is one entry, and other permissions none", (t) => {
+  const folder = fresh(t);
   const log = path.join(folder, "opens.jsonl");
   process.env.FILMKIT_OPENS = log;
   process.env.FILMKIT_NODE = "stand:en";
