@@ -172,7 +172,7 @@ A `reference` edit, one per edition, SHALL bind an edition's reference from a re
 
 ### Requirement: A binding that changes the voice releases the cast's retakes
 
-Where a `reference` edit changes the cast's digest, transcript or treatment, it SHALL release every retake that the edition's other edits and its run-on release leave, naming each under `released_retakes` with its seed, null where it states none, and name the edition's hearings and term references; where all three stand, it SHALL write the derivation alone and keep those retakes. A retake the run-on release released SHALL be named in its segment's `retakes_released` alone.
+Where a `reference` edit changes the cast's digest, transcript or treatment, it SHALL release every retake that the edition's other edits and its release of retakes leave, naming each under `released_retakes` with its seed, null where it states none, and name the edition's hearings and term references; where all three stand, it SHALL write the derivation alone and keep those retakes. A retake that the release of retakes released SHALL be named in its segment's `retakes_released` alone.
 
 #### Scenario: The same voice with its chain
 
@@ -218,9 +218,9 @@ A `reference` edit SHALL refuse, in one line that names the record and the path,
 - **WHEN** the record's chain starts at `assets/audio/narrator-identity.wav` and the film holds none: no file stands there and no cast's derivation cites it
 - **THEN** the edit refuses in one line that names the record and that place, and writes no file
 
-### Requirement: An edit releases a run-on retake whose words no longer follow its thought
+### Requirement: An edit releases a retake that no longer binds its thought's speech
 
-After an edition's edits, `filmkit edit` SHALL release every run-on retake of a segment the edited script holds whose run-on is no run-on in form or not the spoken text that follows its thought there through the current pronunciation, none following included, and name each under its segment's `retakes_released`, a segment no edit changed among them. It SHALL NOT read a retake of a segment the script lacks. Every other retake SHALL be kept; a dry run SHALL report the same and write nothing.
+After an edition's edits, `filmkit edit` SHALL release every retake of a segment the edited script holds that no longer binds its thought's speech there through the current pronunciation, by the one rule that names such a retake, and name each under its segment's `retakes_released`, a segment no edit changed among them. It SHALL NOT read a retake of a segment the script lacks. Every other retake SHALL be kept; a dry run SHALL report the same and write nothing.
 
 #### Scenario: A neighbour in the same segment
 
@@ -261,3 +261,8 @@ After an edition's edits, `filmkit edit` SHALL release every run-on retake of a 
 
 - **WHEN** an edit given with `--edits` and `--dry-run` replaces a phrase of 03.2, into which a retake of 03.1 reads on
 - **THEN** it reports segment 03's entry naming 03.1's retake under `retakes_released` and writes nothing, and the same edit without `--dry-run` reports the same
+
+#### Scenario: A pronunciation that respelled a retaken thought
+
+- **WHEN** the English pronunciation gains a rule that respells a word of 02.3, whose retake records the spoken text 02.3 had before, and an edit changes 01.1 alone
+- **THEN** the cast is written without 02.3's retake, and the report holds an entry of segment 02, whose thoughts did not change, naming it under `retakes_released`; the same edit with `--dry-run` reports the same and writes nothing
