@@ -148,7 +148,7 @@ Once a `filmkit build` leaves every node that `filmkit build all` visits fresh, 
 
 ### Requirement: A successful build keeps what an open round names
 
-A build's removal SHALL leave each file that an open round names, with the key folder that holds it and that key's replaced record. A round SHALL be open from its preparation until it holds each edition's review.
+A build's removal SHALL leave each file that an open round names and, for each key whose folder holds such a file, every folder of that key below its node's places, with that key's replaced record. A round SHALL be open from its preparation until it holds each edition's review.
 
 #### Scenario: A round prepared on an earlier engine
 
