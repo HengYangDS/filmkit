@@ -126,6 +126,7 @@ The engine at `23a07000`, the head of the lane `20261201-release-a-retake-whose-
 - [The guests cannot reach the hub] → task 1.3 asks before any pipeline, and decision 1's fallback serves the part from an address they reach.
 - [A rule's display matches a place its author did not mean] → each place must lie in a declared word whose reading the spoken character reads, or the check refuses it.
 - [A check of a film with a Chinese edition takes under a second more] → measured [S4]; the tokenizer loads once a run.
+- [An edit of a pronunciation that changes no spoken text runs every picture node of its edition again, since the assembly record names each take by a file named for its request and stage-picture reads that record; the acceptance of `carry-each-take-a-pronunciation-edit-leaves` found it] → until the engine's queue row 6al lands, placed in 0.43.0 beside this Change, each reading a film settles costs one render of its edition.
 
 ## Migration Plan
 
@@ -134,6 +135,7 @@ Built in 0.43.0's lane after `carry-each-take-a-pronunciation-edit-leaves`, and 
 ## Open Questions
 
 - Whether the ETHOS film's December edition adopts 0.43.0 before its delivery or ships on `v0.41.0` (decision 9) is the films' coordinator's choice.
+- Whether a record of hearing that settles a take's `units` or `clarity` lapses when a declared reading in its thought changes, which the engine's maintainer decides: `carry-each-take-a-pronunciation-edit-leaves` keeps the take, and with it the audio SHA-256 the record names. The builder recommends that it not lapse: those lines attest that the take says its words and is clear, which neither its audio nor its spoken text changes, and a reading is the `readings` line's to attest. A record that names `readings` heard each listed occurrence as it was declared then, so it is the record that a changed declared reading of a listed occurrence in its thought should lapse; this Change builds neither.
 
 ## Sources
 
