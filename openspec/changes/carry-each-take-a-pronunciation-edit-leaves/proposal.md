@@ -36,4 +36,4 @@ Owner: the engine's maintainer.
 
 ## Sources
 
-Numbered as in the design.
+Numbered as in the design; each line the proposal cites is the engine's at `23a07000` [S1].
