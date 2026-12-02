@@ -10,8 +10,9 @@ mise_version = "2026.11.14"
 # which the behaviour gates' marked tests run, before the bootstrap. GitLab's job runs on a
 # long-lived guest that holds the three from its own provisioning, and checks before the bootstrap
 # that they are there; `brew list --versions` exits 1 when one is absent (design decision 1 of
-# one-proof-per-head). The bootstrap ends by supplying the sample's pinned source and the pinned
-# CMUdict, which the proof reads (design decision 3 of run-the-cmudict-test-in-every-proof).
+# one-proof-per-head). The bootstrap ends by supplying the sample's pinned source, the pinned
+# CMUdict and the voice's pinned tokenizer, which the proof reads (design decision 3 of
+# run-the-cmudict-test-in-every-proof, 1 of carry-each-reading-to-the-voice).
 [supply.checks]
 github = ["brew install ffmpeg exiftool rsync", "mise run bootstrap"]
 gitlab = ["brew list --versions ffmpeg exiftool rsync", "mise run bootstrap"]
