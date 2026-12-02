@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -87,6 +88,19 @@ class Request:
     # The edition's code, the script, the cast and the recordings' folder as the command named
     # them.
     sources: tuple[str, str, str, str] = ("", "", "", "")
+
+
+# A take's files are named by its segment and the first twelve characters of its request's
+# fingerprint: its recording `<stem>.wav`, its receipt `<stem>.json`, its attempt record
+# `<stem>.request.json` and its thoughts' folder `<stem>/` (`Job`); the carry finds the takes of
+# a segment by the name of their receipts (`filmkit.narration.carry.stated_digests`).
+STEM_DIGITS = 12
+TAKE_RECEIPT = re.compile(rf"(?P<segment>.+)-[0-9a-f]{{{STEM_DIGITS}}}\.json")
+
+
+def take_stem(segment_id: str, fingerprint: str) -> str:
+    """The name of a segment's take's files before their suffixes."""
+    return f"{segment_id}-{fingerprint[:STEM_DIGITS]}"
 
 
 @dataclass(frozen=True)
@@ -306,7 +320,7 @@ def speech_plan(request: Request) -> list[Job]:
         fingerprint = request_fingerprint(
             parent_request(segment["text"], segment["spoken_text"], speech, plan)
         )
-        path = request.folder / f"{segment['id']}-{fingerprint[:12]}.wav"
+        path = request.folder / f"{take_stem(segment['id'], fingerprint)}.wav"
         jobs.append(Job(segment, plan, speech, request.contract_path, fingerprint, path))
     return jobs
 

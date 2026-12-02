@@ -29,7 +29,6 @@ an edit meets the edited part's declared words and terms and is refused by a lin
 from __future__ import annotations
 
 import dataclasses
-import re
 import shutil
 from typing import TYPE_CHECKING
 
@@ -52,10 +51,6 @@ if TYPE_CHECKING:
 
     from filmkit.narration.synthesis import Job, Request
 
-# A take's receipt in its edition's recordings folder: its segment, then the first twelve
-# characters of its request's fingerprint (`synthesis.Job`).
-RECEIPT = re.compile(r"(?P<segment>.+)-[0-9a-f]{12}\.json")
-
 
 def renamed_requests(request: Request) -> Iterator[Request]:
     """The request over its part with the newest group of renamed rows undone, then with the
@@ -74,13 +69,15 @@ def stated_digests(request: Request) -> set[str]:
     take's receipt in the recordings folder states it (`synthesis.record_segment`). A file named
     as a receipt that cannot be read, or that states no digest, states none
     (`repository.read_entry`), so a damaged or foreign file there adds no refusal."""
+    from filmkit.narration import synthesis
+
     if not request.folder.is_dir():
         return set()
     segments = {segment["id"] for segment in request.segments}
     receipts = [
         path
         for path in request.folder.iterdir()
-        if (named := RECEIPT.fullmatch(path.name)) and named["segment"] in segments
+        if (named := synthesis.TAKE_RECEIPT.fullmatch(path.name)) and named["segment"] in segments
     ]
     key = "pronunciation_contract_sha256"
     entries = (repository.read_entry(path, (key,)) for path in receipts)
