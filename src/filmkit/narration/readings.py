@@ -81,6 +81,7 @@ from pypinyin.constants import PHRASES_DICT
 from pypinyin.seg.mmseg import seg
 
 import filmkit.languages as languages
+import filmkit.narration.hearings as hearings
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
 from filmkit.film import FILM
@@ -110,11 +111,13 @@ class ReadingError(ValueError):
 
 
 class Word(NamedTuple):
-    """A declared word, its reading by character, and why it overrules the dictionary if it does."""
+    """A declared word, its reading by character, why it overrules the dictionary if it does,
+    and why it stands where the voice's token reads it otherwise (`token_disagreement`)."""
 
     term: str
     syllables: tuple[str, ...]
     reason: str | None
+    token_reason: str | None = None
 
 
 class Thought(NamedTuple):
@@ -195,10 +198,11 @@ def declared_words(contract: dict) -> tuple[list[Word], list[str]]:
     for target in contract.get("targets", []):
         if target.get("kind") != "contextual-mandarin-word":
             continue
-        term, reading, reason = (
+        term, reading, reason, token = (
             target["term"],
             target["target_reading"],
             target.get("dictionary_disagreement"),
+            target.get("token_disagreement"),
         )
         divided = syllables(term, reading)
         if term in seen:
@@ -207,8 +211,10 @@ def declared_words(contract: dict) -> tuple[list[Word], list[str]]:
             failures.append(f"{term} {reading}: not one dictionary reading per character")
         elif reason is not None and len(term) < 2:
             failures.append(f"{term}: a single character cannot record a dictionary disagreement")
+        elif token is not None and len(term) < 2:
+            failures.append(f"{term}: a single character cannot record a token disagreement")
         else:
-            words.append(Word(term, divided, reason))
+            words.append(Word(term, divided, reason, token))
         seen.add(term)
     return words, failures
 
@@ -389,17 +395,35 @@ def voiced(
                 f"{item.word.syllables[item.offset]}; respell it as a character the dictionary "
                 "reads so"
             )
+    heard = [
+        record
+        for record in FILM.narration.heard
+        if record.edition == code and hearings.READINGS in record.lines
+    ]
     try:
-        voice_readings.voiced(rows, written, contract)
+        voice_readings.voiced(rows, written, contract, words, heard)
     except TokenizerError as error:
         return rows, [*failures, str(error)]
-    return rows, failures + [
+    disputed = [row for row in rows if row["listed"] == voice_readings.DISPUTED]
+    failures += [
         f"{said_at(code, row['thought'], row['position'], row['character'], row['context'])} is "
         f"declared {row['reading']} by {row['word']}, and the voice's token {row['token']} reads "
         f"it {row['token_reading']}; respell the word, record why in token_disagreement or "
         "record a hearing of the thought that names readings"
-        for row in rows
-        if row["listed"] == voice_readings.DISPUTED
+        for row in disputed
+        if row["admitted"] is None
+    ]
+    failures += [
+        f"{word.term} records a token disagreement that no occurrence has"
+        for word in words
+        if word.token_reason is not None and all(row["word"] != word.term for row in disputed)
+    ]
+    listed = {row["thought"] for row in rows if row["listed"] is not None}
+    return rows, failures + [
+        f"{hearings.named(record)} names readings, but no occurrence of {record.thought} is "
+        "listed to be heard; remove readings from its lines"
+        for record in heard
+        if record.thought not in listed
     ]
 
 

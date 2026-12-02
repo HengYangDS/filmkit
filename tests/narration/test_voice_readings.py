@@ -10,6 +10,7 @@ import json
 import pytest
 import sourced
 
+import filmkit.film as film
 import filmkit.narration.readings as readings
 import filmkit.narration.voice_readings as voice_readings
 import filmkit.repository as repository
@@ -216,3 +217,60 @@ def test_a_respelling_changes_the_voice_s_input_alone(sample):
     assert "常" not in captions
     row = planned(sample, where.removeprefix("zh "), 4)
     assert (row["given"], row["admitted"], row["listed"]) == ("常", "respelling", None)
+
+
+def heard(monkeypatch, thought: str) -> str:
+    """The owner's hearing of a take of a Chinese thought that names `readings`, recorded in the
+    declaration the check reads: the record as the check names it."""
+    record = film.Heard(
+        edition="zh",
+        thought=thought,
+        take="a" * 64,
+        lines=("readings",),
+        listener=film.FILM.author,
+        date="2026-12-03",
+        note="Heard each listed reading as declared.",
+    )
+    narration = film.FILM.narration.model_copy(update={"heard": (record,)})
+    monkeypatch.setattr(readings, "FILM", film.FILM.model_copy(update={"narration": narration}))
+    return f"narration.heard zh {thought} {record.take}"
+
+
+# Why 长期 stands though the voice's token 成长 reads its 长 zhǎng in 形成长期.
+TOKEN_REASON = "长期 is a long term; the voice is given 形 | 成长 | 期."
+
+
+def test_a_reason_the_token_s_reading_needs(sample):
+    where = sourced.said("逐步形成长期习惯。")
+    declared([LONG_TERM | {"token_disagreement": TOKEN_REASON}], [])
+    readings.check("zh")
+    row = planned(sample, where.removeprefix("zh "), 4)
+    assert (row["token"], row["token_reading"], row["listed"]) == ("成长", "zhǎng", DISPUTED)
+    assert row["admitted"] == f"token_disagreement: {TOKEN_REASON}"
+
+
+def test_a_reason_no_occurrence_needs(sample):
+    # The voice is given 这是 | 长期 | 计划 | 。, whose token 长期 reads 长 cháng.
+    sourced.said("这是长期计划。")
+    reasoned = word("长期", "cháng qī") | {"token_disagreement": TOKEN_REASON}
+    declared([reasoned, word("计划", "jì huà")], [])
+    assert refused() == ["长期 records a token disagreement that no occurrence has"]
+
+
+def test_a_hearing_of_the_readings_admits_a_disputed_reading(sample, monkeypatch):
+    where = sourced.said("逐步形成长期习惯。")
+    declared([LONG_TERM], [])
+    record = heard(monkeypatch, where.removeprefix("zh "))
+    readings.check("zh")
+    row = planned(sample, where.removeprefix("zh "), 4)
+    assert (row["listed"], row["admitted"]) == (DISPUTED, record)
+
+
+def test_a_hearing_of_the_readings_where_nothing_is_listed(sample, monkeypatch):
+    # The thought holds no watched character, so nothing of it is listed to be heard.
+    where = sourced.said("逐步养成习惯。")
+    record = heard(monkeypatch, where.removeprefix("zh "))
+    assert refused() == [
+        f"{record} names readings, but no occurrence of {where.removeprefix('zh ')} is listed to "
+        "be heard; remove readings from its lines"
+    ]

@@ -28,13 +28,17 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from pypinyin.constants import PHRASES_DICT
 
+import filmkit.narration.hearings as hearings
 import filmkit.narration.readings as readings
 import filmkit.narration.voice_tokens as voice_tokens
 from filmkit.narration.pronunciation import HAN, spoken_places
+
+if TYPE_CHECKING:
+    from filmkit.film import Heard
 
 # The lists an occurrence stands on.
 DISPUTED = "disputed"
@@ -167,14 +171,33 @@ def respellings(
     return found
 
 
-def voiced(rows: list[dict], thoughts: Sequence[readings.Thought], contract: dict) -> None:
+def admission(row: dict, words: Sequence[readings.Word], heard: Sequence[Heard]) -> str | None:
+    """What admits an occurrence its token reads otherwise (design decision 5): the reason its
+    declared word records in `token_disagreement`, or else a record of hearing of its thought that
+    names `readings`, whatever its take, since the check reads no take; or none."""
+    reason = next((word.token_reason for word in words if word.term == row["word"]), None)
+    if reason is not None:
+        return f"token_disagreement: {reason}"
+    record = next((record for record in heard if record.thought == row["thought"]), None)
+    return None if record is None else hearings.named(record)
+
+
+def voiced(
+    rows: list[dict],
+    thoughts: Sequence[readings.Thought],
+    contract: dict,
+    words: Sequence[readings.Word] = (),
+    heard: Sequence[Heard] = (),
+) -> None:
     """Write into each row of an edition's occurrence plan how the voice reads its occurrence:
     the character the voice is given at the occurrence's place in its thought's spoken text
     (`spoken_places`), the token that holds it (`voice_tokens.spans`), the token's reading or why
     it shows none (`token_read`), the list the occurrence stands on (`listed`), none for a
-    respelled one, and what admits it, its respelling or none. The thoughts are those the rows'
-    places count in, as written; each is given alone, since whether a retake reads on into the
-    next is the cast's. The tokenizer loads where a row stands.
+    respelled one, and what admits it: its respelling, or for one the token reads otherwise, the
+    `admission` that the declared `words` and the edition's records of hearing that name
+    `readings`, `heard`, give. The thoughts are those the rows' places count in, as written; each
+    is given alone, since whether a retake reads on into the next is the cast's. The tokenizer
+    loads where a row stands.
 
     Raises:
         voice_tokens.TokenizerError: a file of the voice's tokenizer is missing or differs from
@@ -193,11 +216,14 @@ def voiced(rows: list[dict], thoughts: Sequence[readings.Thought], contract: dic
             place = places[row["position"]]
             read = token_read(spoken, spans, place)
             carried = respelled(row["character"], spoken[place])
+            on = None if carried else listed(row["character"], row["reading"], read)
             row |= {
                 "given": spoken[place],
                 "token": read.token,
                 "token_reading": read.reading,
                 "unseen": read.unseen,
-                "listed": None if carried else listed(row["character"], row["reading"], read),
+                "listed": on,
                 "admitted": "respelling" if carried else None,
             }
+            if on == DISPUTED:
+                row["admitted"] = admission(row, words, heard)

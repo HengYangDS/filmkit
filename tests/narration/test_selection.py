@@ -443,6 +443,18 @@ def test_a_stale_hearing_of_a_reference_alone_refuses_nothing_and_is_named(
     ]
 
 
+def test_a_stale_hearing_of_the_readings_refuses_nothing_and_is_named(edition, monkeypatch, capsys):
+    former = heard_of("26.2", "d" * 64, ("readings",))
+    hearing(monkeypatch, former)
+    narration_selection.select(Edition("en"))
+    selected = receipt_record(edition)["utterance_groups"]["records"][1]["wav_sha256"]
+    assert json.loads(capsys.readouterr().out)["stale_hearings"] == [
+        f"narration.heard en 26.2 {former.take}: the take it names is not the thought's selected "
+        "take; it names readings alone and refuses nothing, and its readings are to be heard on "
+        f"the selected take {selected}"
+    ]
+
+
 def test_a_stale_hearing_that_also_settles_a_line_is_refused(edition, monkeypatch):
     former = heard_reference(edition, monkeypatch, ("units", "reference"))
     with pytest.raises(narration_selection.SelectionError) as refusal:

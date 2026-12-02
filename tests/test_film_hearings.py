@@ -4,6 +4,7 @@ heard by the film's author, settling the lines it names and refused where it say
 import pytest
 
 import filmkit.film as film
+import filmkit.narration.hearings as hearings
 from filmkit.film import FilmError
 
 TAKE = "a" * 64
@@ -72,6 +73,14 @@ def test_a_second_record_of_one_take_is_refused(declared):
     with pytest.raises(FilmError) as refusal:
         film.load(declared)
     assert f"narration.heard records the take {TAKE} twice" in str(refusal.value)
+
+
+def test_a_hearing_of_the_readings_settles_no_line(declared):
+    # The owner heard the take say each listed reading of its thought as declared.
+    with_records(declared, HEARD.replace('["units"]', '["readings"]'))
+    (heard,) = film.load(declared).narration.heard
+    assert heard.lines == ("readings",) and hearings.alone(heard)
+    assert {"units", "clarity"}.isdisjoint(hearings.settling((heard,), heard.thought, heard.take))
 
 
 def test_a_record_may_settle_both_lines(declared):

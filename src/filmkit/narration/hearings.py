@@ -13,6 +13,10 @@ reference occurrence (`filmkit.narration.terms`), the occurrence every other is 
 It settles no line, and every terms line keeps the verdict its measures give. Each term reference
 is heard where a record names `reference` for the take that holds it, and to be heard until then
 (`references`), as `judge`, the convergence and the listening plan name it; no step waits for it.
+A record may name `readings`: the owner heard the take say as declared each occurrence of its
+thought that the readings to hear list (`filmkit.narration.voice_readings`). It settles no line
+either; the readings check admits by it each occurrence of its thought that the voice's token
+reads otherwise, whatever its take, since the check reads no take.
 
 A record is refused when the declaration loads where it names an edition the film does not
 declare, a take that is no SHA-256, no line or another, a line twice, a listener other than the
@@ -21,10 +25,10 @@ reference of its edition. A record whose take is not its thought's selected take
 selection refuses, before it writes anything, one that settles a line or names a thought the
 script does not hold (`stale`), and binding an audition names, before any narration, each record
 whose thought it gives another take (`replaced`), as a new voice names each record of its edition
-(`revoiced`). A stale record that names `reference` alone refuses nothing: each of them names it,
-with its reference to be heard on the take that replaces it. The sound gate counts a thought's
-selected take as heard only where the soundtrack was assembled from that selection
-(`filmkit.soundtrack.gates.thought_findings`).
+(`revoiced`). A stale record whose lines are `reference`, `readings` or both refuses nothing:
+each of them names it, with what it heard to be heard on the take that replaces it. The sound gate
+counts a thought's selected take as heard only where the soundtrack was assembled from that
+selection (`filmkit.soundtrack.gates.thought_findings`).
 """
 
 from __future__ import annotations
@@ -36,8 +40,12 @@ if TYPE_CHECKING:
 
     from filmkit.film import Heard, Narration, NarrationTerm
 
-# The line a record of hearing names for the term reference its take holds, which settles none.
+# The line a record of hearing names for the term reference its take holds, and the one for its
+# thought's readings to hear; neither settles a line.
 REFERENCE = "reference"
+READINGS = "readings"
+# What each line that settles none heard of its take, as a stale record's report names it.
+UNSETTLING = {REFERENCE: "term reference", READINGS: "readings"}
 
 
 def refusals(narration: Narration, author: str) -> list[str]:
@@ -85,16 +93,19 @@ def named(record: Heard) -> str:
 
 
 def alone(record: Heard) -> bool:
-    """Whether a record names `reference` alone, and so settles no line."""
-    return record.lines == (REFERENCE,)
+    """Whether a record's lines are within `reference` and `readings`, and so settle no line."""
+    return set(record.lines) <= set(UNSETTLING)
 
 
-def unheard(where: str) -> str:
-    """What a report says of a stale record that names `reference` alone: it refuses nothing, and
-    its thought's term reference is to be heard on the take `where` names."""
+def unheard(record: Heard, where: str) -> str:
+    """What a report says of a stale record that settles no line (`alone`): it refuses nothing,
+    and what it heard of its thought is to be heard on the take `where` names."""
+    lines = [line for line in UNSETTLING if line in record.lines]
+    heard = " and ".join(UNSETTLING[line] for line in lines)
+    verb = "is" if lines == [REFERENCE] else "are"
     return (
-        f"it names {REFERENCE} alone and refuses nothing, and its term reference is to be heard "
-        f"on {where}"
+        f"it names {' and '.join(lines)} alone and refuses nothing, and its {heard} {verb} to be "
+        f"heard on {where}"
     )
 
 
@@ -139,7 +150,7 @@ def stale(heard: Sequence[Heard], records: Sequence[dict]) -> tuple[list[str], l
     """Each record of an edition whose take is not its thought's selected take, among the
     selected segments' `records`, in one line each: refused, a record of another take that
     settles a line, and one of a thought the script does not hold; named, a record of another
-    take that names `reference` alone, which settles no line and refuses nothing."""
+    take that settles no line (`alone`), which refuses nothing."""
     selected = selected_takes(records)
     refused, kept = [], []
     for record in heard:
@@ -154,7 +165,7 @@ def stale(heard: Sequence[Heard], records: Sequence[dict]) -> tuple[list[str], l
             continue
         said = f"{named(record)}: the take it names is not the thought's selected take"
         if alone(record):
-            kept.append(f"{said}; {unheard(f'the selected take {take}')}")
+            kept.append(f"{said}; {unheard(record, f'the selected take {take}')}")
         else:
             refused.append(f"{said}; remove the record or record the hearing of the selected take")
     return refused, kept
@@ -180,7 +191,7 @@ def replaced(heard: Sequence[Heard], rows: Sequence[dict]) -> list[str]:
         f"{named(record)}: the binding gives the thought the take of seed "
         f"{bound[record.thought][0]}; "
         + (
-            unheard("that take")
+            unheard(record, "that take")
             if alone(record)
             else "remove the record or record the hearing of that take"
         )
@@ -193,15 +204,15 @@ def revoiced(heard: Sequence[Heard], terms: Sequence[NarrationTerm], code: str) 
     """What a new voice of an edition makes anew (design decision 4 of
     record-the-hearing-of-a-term-reference), in one line each: under `hearings`, each record of
     the owner's hearings of the edition, whose take the edition's narration makes anew with the
-    new voice, which the film removes or records again on the new take, or which, naming
-    `reference` alone, refuses nothing; and under `term_references`, each term's reference
+    new voice, which the film removes or records again on the new take, or which, settling no
+    line, refuses nothing; and under `term_references`, each term's reference
     occurrence in it, whose take is made anew and to be heard, with nothing to remove."""
     anew = "the edition's voice changes, so its narration makes this take anew"
     return {
         "hearings": [
             f"{named(record)}: {anew}; "
             + (
-                unheard("the new take")
+                unheard(record, "the new take")
                 if alone(record)
                 else "remove the record or record the hearing of the new take"
             )

@@ -295,13 +295,14 @@ class NarrationTerm(Declared):
 
 class Heard(Declared):
     """The owner's hearing of one take of a thought (`filmkit.narration.hearings`): the take by its
-    audio's SHA-256, the lines it settles for that take alone, `units` and `clarity`, or `reference`
-    for its term reference, settling none; the listener, the film's author, the date and a note."""
+    audio's SHA-256, the lines it settles for that take alone, `units` and `clarity`, or
+    `reference` for its term reference and `readings` for its readings to hear, settling none; the
+    listener, the film's author, the date and a note."""
 
     edition: Code
     thought: ThoughtName
     take: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
-    lines: tuple[Literal["units", "clarity", "reference"], ...] = Field(min_length=1)
+    lines: tuple[Literal["units", "clarity", "reference", "readings"], ...] = Field(min_length=1)
     listener: Stated
     date: Stated
     note: Stated
