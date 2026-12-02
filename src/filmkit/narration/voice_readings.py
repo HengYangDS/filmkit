@@ -22,6 +22,10 @@ A `homophone` rule carries a declared reading to the voice (design decision 4): 
 it respells lies, at each place it applies, in a declared word, and the dictionary reads the
 character the voice is given in its spoken thought as that word's declared reading, compared as a
 token's reading is. A respelled occurrence is admitted by its respelling and stands on no list.
+
+An assembled edition's listening plan names the occurrences on each list as its readings to hear
+(`to_hear`), each with its thought's take, its window on the soundtrack and the owner's hearing of
+that take.
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ import filmkit.narration.hearings as hearings
 import filmkit.narration.readings as readings
 import filmkit.narration.voice_tokens as voice_tokens
 from filmkit.narration.pronunciation import HAN, spoken_places
+from filmkit.narration.spoken_units import aligned_lookup, units
 
 if TYPE_CHECKING:
     from filmkit.film import Heard
@@ -49,6 +54,9 @@ NO_WORD = "no-word"
 SPLIT = "split"
 # The characters whose tone the sandhi changes, compared by the bare syllable.
 SANDHI = "一不"
+# What an entry of the readings to hear gives of its occurrence's row.
+ENTRY = ("thought", "position", "character", "given", "reading", "word", "token", "token_reading")
+ENTRY += ("unseen", "admitted")
 
 
 class Respelled(NamedTuple):
@@ -227,3 +235,60 @@ def voiced(
             }
             if on == DISPUTED:
                 row["admitted"] = admission(row, words, heard)
+
+
+def windows(segments: Sequence[dict]) -> dict[tuple[str, int], list[float]]:
+    """Each written character's window on an assembled soundtrack, by its thought and its place
+    in the thought: the start and end, in seconds to the hundredth as the plan states times, of
+    the timeline segment's aligned word that holds its spoken unit (`aligned_lookup`)."""
+    found = {}
+    for segment in segments:
+        items = [
+            {"text": word["text"], "start_time": word["start"], "end_time": word["end"]}
+            for word in segment["words"]
+        ]
+        _, times = aligned_lookup(segment["text"], items)
+        unit = 0
+        for number, thought in enumerate(segment.get("utterance_groups") or [segment["text"]], 1):
+            for place, char in enumerate(thought):
+                if units(char):
+                    start, end = times[unit]
+                    found[f"{segment['id']}.{number}", place] = [round(start, 2), round(end, 2)]
+                    unit += len(units(char))
+    return found
+
+
+def to_hear(
+    rows: Sequence[dict],
+    segments: Sequence[dict],
+    takes: dict[str, dict],
+    heard: Sequence[Heard],
+    code: str,
+    held: set[str],
+) -> dict:
+    """An assembled edition's readings to hear (design decision 6): under `disputed` each
+    occurrence of its occurrence plan's `rows` that the voice's token reads otherwise, and under
+    `unread` each it cannot read whose declared reading differs from its character's first
+    dictionary reading; each with its row's reading, token and admission, its window on the
+    soundtrack among the timeline's `segments` (`windows`), and its thought's take among `takes`
+    with the hearing of it that names `readings` (`hearings.hearing`), heard only where `held`
+    names the thought, whose take the soundtrack holds. Each list counts its entries and those to
+    be heard, and the other occurrences the token cannot read are counted."""
+    on = [row for row in rows if row["listed"] is not None]
+    times = windows(segments) if on else {}
+    found = {}
+    for name in (DISPUTED, UNREAD):
+        entries = [
+            {key: row[key] for key in ENTRY}
+            | {"window": times.get((row["thought"], row["position"]))}
+            | hearings.hearing(heard, code, row["thought"], hearings.READINGS, takes, held)
+            for row in on
+            if row["listed"] == name
+        ]
+        found[name] = {
+            "count": len(entries),
+            "to_be_heard": hearings.to_be_heard(entries),
+            "entries": entries,
+        }
+    found["other_unseen"] = sum(row["unseen"] is not None and row["listed"] is None for row in rows)
+    return found

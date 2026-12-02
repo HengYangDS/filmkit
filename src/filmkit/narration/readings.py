@@ -84,7 +84,7 @@ import filmkit.languages as languages
 import filmkit.narration.hearings as hearings
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
-from filmkit.film import FILM
+from filmkit.film import FILM, Heard
 from filmkit.graph import places as place_rule
 from filmkit.narration import anchors
 from filmkit.narration.pronunciation import (
@@ -361,10 +361,9 @@ def edition_thoughts(script: dict, contract: dict, field: str = "spoken_text") -
 def voiced(
     written: list[Thought], words: list[Word], contract: dict, code: str
 ) -> tuple[list[dict], list[str]]:
-    """Resolve each watched occurrence of an edition's thoughts as written (`resolve`), and read
-    each through the voice (`filmkit.narration.voice_readings`): refuse each character a rule
-    respells that no declared word covers or whose spoken form the dictionary reads otherwise,
-    and each occurrence the voice's token reads otherwise; a tokenizer not supplied as pinned is
+    """Resolve each watched occurrence of an edition's thoughts as written (`respelled_rows`), and
+    read each through the voice (`filmkit.narration.voice_readings`): refuse each occurrence the
+    voice's token reads otherwise that nothing admits; a tokenizer not supplied as pinned is
     named in one line, after the findings that need no token.
 
     Returns:
@@ -373,33 +372,8 @@ def voiced(
     # The voice's reading reads this module's dictionary, so it is imported where it is asked.
     from filmkit.narration import voice_readings
 
-    respelled = voice_readings.respellings(written, words, contract)
-    rows, failures = resolve(
-        written, words, code, {(item.where, item.position) for item in respelled}
-    )
-    texts = {thought.where: thought.text for thought in written}
-    for item in respelled:
-        place = said_at(
-            code, item.where, item.position, item.char, context(texts[item.where], item.position)
-        )
-        rule = f"the rule that respells {item.rule[0]} as {item.rule[1]}" if item.rule else "a rule"
-        if item.word is None:
-            failures.append(
-                f"{place} is respelled {item.given} by {rule}, and no declared word covers it; "
-                "declare the word that holds it with its reading"
-            )
-        elif item.reads_otherwise:
-            failures.append(
-                f"{place} is respelled {item.given} by {rule}, which the dictionary reads "
-                f"{item.heard} there, and {item.word.term} declares "
-                f"{item.word.syllables[item.offset]}; respell it as a character the dictionary "
-                "reads so"
-            )
-    heard = [
-        record
-        for record in FILM.narration.heard
-        if record.edition == code and hearings.READINGS in record.lines
-    ]
+    rows, failures = respelled_rows(written, words, contract, code)
+    heard = heard_readings(code)
     try:
         voice_readings.voiced(rows, written, contract, words, heard)
     except TokenizerError as error:
@@ -425,6 +399,75 @@ def voiced(
         for record in heard
         if record.thought not in listed
     ]
+
+
+def respelled_rows(
+    written: list[Thought], words: list[Word], contract: dict, code: str
+) -> tuple[list[dict], list[str]]:
+    """Resolve each watched occurrence of an edition's thoughts as written (`resolve`), leaving
+    each character a rule respells to its respelling, and refuse each that no declared word
+    covers or whose spoken form the dictionary reads otherwise.
+
+    Returns:
+        The occurrence plan's rows, not yet read through the voice, and the failures.
+    """
+    from filmkit.narration import voice_readings
+
+    respelled = voice_readings.respellings(written, words, contract)
+    rows, failures = resolve(
+        written, words, code, {(item.where, item.position) for item in respelled}
+    )
+    texts = {thought.where: thought.text for thought in written}
+    for item in respelled:
+        place = said_at(
+            code, item.where, item.position, item.char, context(texts[item.where], item.position)
+        )
+        rule = f"the rule that respells {item.rule[0]} as {item.rule[1]}" if item.rule else "a rule"
+        if item.word is None:
+            failures.append(
+                f"{place} is respelled {item.given} by {rule}, and no declared word covers it; "
+                "declare the word that holds it with its reading"
+            )
+        elif item.reads_otherwise:
+            failures.append(
+                f"{place} is respelled {item.given} by {rule}, which the dictionary reads "
+                f"{item.heard} there, and {item.word.term} declares "
+                f"{item.word.syllables[item.offset]}; respell it as a character the dictionary "
+                "reads so"
+            )
+    return rows, failures
+
+
+def heard_readings(code: str) -> list[Heard]:
+    """The film's records of hearing of an edition's thoughts that name `readings`."""
+    return [
+        record
+        for record in FILM.narration.heard
+        if record.edition == code and hearings.READINGS in record.lines
+    ]
+
+
+def plan_rows(code: str) -> list[dict]:
+    """An edition's occurrence plan's rows as the check derives them (`voiced`), each read through
+    the voice, for its readings to hear; none where its language does not read its Han characters
+    by their pinyin or its pronunciation is of another schema version, as the check reads none.
+
+    Raises:
+        PronunciationError: the edition's pronunciation does not read (`pronunciation`).
+        TokenizerError: a file of the voice's tokenizer is missing or differs from its pin.
+    """
+    from filmkit.narration import voice_readings
+
+    if FILM.pronunciation.schema_version != SCHEMA or not languages.checks(
+        code, languages.PINYIN_READINGS
+    ):
+        return []
+    contract, _ = pronunciation(code)
+    words, _ = declared_words(contract)
+    written = edition_thoughts(repository.read(Edition(code).script), contract, "text")
+    rows, _ = respelled_rows(written, words, contract, code)
+    voice_readings.voiced(rows, written, contract, words, heard_readings(code))
+    return rows
 
 
 def plan_path(code: str) -> str:

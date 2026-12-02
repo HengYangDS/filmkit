@@ -298,6 +298,7 @@ def test_the_plan_names_the_pauses_and_steps_of_each_assembled_soundtrack(root, 
     words += [("再", 1.3, 1.5), ("决", 1.5, 1.7), ("定", 1.7, 1.9)]
     edition = Edition("zh")
     put(root / edition.script, {"segments": []})
+    put(root / edition.places.pronunciation, {"normalization": []})
     segment = {"id": "01", "text": "先看数据再决定。", "utterance_groups": ["先看数据再决定。"]}
     segment["words"] = [{"text": text, "start": start, "end": end} for text, start, end in words]
     put(edition.timeline, {"segments": [segment]})

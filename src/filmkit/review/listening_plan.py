@@ -16,7 +16,9 @@ and those the film keeps by an exception, the largest rate, pitch and level step
 adjacent thoughts (`filmkit.narration.flow`), each declared Latin-script term's occurrences
 with their first vowels and its reference held to the median of the others
 (`filmkit.narration.terms`), and beside them each term reference heard or to be heard on the take
-the selection bound, heard only where the soundtrack holds that take (`term_references`).
+the selection bound, heard only where the soundtrack holds that take (`term_references`); and the
+readings to hear, each occurrence of its readings that the voice's token reads otherwise or cannot
+read, with its window, heard or to be heard so (`readings_to_hear`).
 
 Usage: python -m filmkit.review.listening_plan --out <file>
 """
@@ -36,13 +38,16 @@ import filmkit.declared_sources as declared_sources
 import filmkit.languages as languages
 import filmkit.narration.flow as narration_flow
 import filmkit.narration.hearings as hearings
+import filmkit.narration.readings as readings
 import filmkit.narration.terms as narration_terms
+import filmkit.narration.voice_readings as voice_readings
 import filmkit.repository as repository
 import filmkit.soundtrack.gates as sound_gates
 import filmkit.sources as sources
 from filmkit.declared import named_fields
 from filmkit.film import FILM, Declared
 from filmkit.narration.pronunciation import PronunciationError, pronunciation
+from filmkit.narration.voice_tokens import TokenizerError
 from filmkit.production import CODES, Edition
 from filmkit.review import ReviewError
 
@@ -442,15 +447,40 @@ def carried_grammar(
     }
 
 
-def term_references(edition: Edition) -> list[dict]:
-    """Each term reference of an assembled edition, heard or to be heard on the take the selection
-    bound (`hearings.references`): heard only where the soundtrack holds that take, as the sound
-    gate counts a heard thought (`soundtrack.gates.selected_takes`)."""
+def selected(edition: Edition) -> tuple[dict[str, dict], set[str]]:
+    """Each thought's take of an edition, with its `path` and `wav_sha256`, as the selection bound
+    it, and the thoughts whose take the soundtrack holds, as the sound gate counts a heard thought
+    (`soundtrack.gates.selected_takes`)."""
     _, assembled = sound_gates.selected_takes(edition)
     path = repository.ROOT / edition.narration_selected
     takes = hearings.thought_takes(repository.read(path)["records"] if path.is_file() else [])
+    return takes, assembled
+
+
+def term_references(edition: Edition) -> list[dict]:
+    """Each term reference of an assembled edition, heard or to be heard on the take the selection
+    bound (`hearings.references`): heard only where the soundtrack holds that take (`selected`)."""
     film = FILM.narration
-    return hearings.references(film.heard, film.terms, edition.code, takes, assembled)
+    return hearings.references(film.heard, film.terms, edition.code, *selected(edition))
+
+
+def readings_to_hear(edition: Edition, timeline: dict) -> dict:
+    """The readings to hear of an assembled edition whose timeline is `timeline`
+    (`voice_readings.to_hear`): the occurrences of its occurrence plan
+    (`narration.readings.plan_rows`), each heard only where the soundtrack holds the take a
+    record of hearing names (`selected`).
+
+    Raises:
+        ReviewError: the edition's pronunciation does not read, or the voice's tokenizer is not
+            supplied as pinned, named as the check names it.
+    """
+    try:
+        rows = readings.plan_rows(edition.code)
+    except (PronunciationError, TokenizerError) as error:
+        raise ReviewError(str(error)) from None
+    takes, held = selected(edition)
+    heard = FILM.narration.heard
+    return voice_readings.to_hear(rows, timeline["segments"], takes, heard, edition.code, held)
 
 
 def heard_moments(edition: Edition) -> dict:
@@ -468,6 +498,7 @@ def heard_moments(edition: Edition) -> dict:
         **narration_flow.listening(edition.code, narrated, FILM.narration.flow),
         "narration_terms": narration_terms.records(edition.code, FILM.narration.terms, narrated),
         "term_references": term_references(edition),
+        "readings_to_hear": readings_to_hear(edition, timeline),
     }
 
 

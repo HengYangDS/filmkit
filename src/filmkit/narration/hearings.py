@@ -16,7 +16,9 @@ is heard where a record names `reference` for the take that holds it, and to be 
 A record may name `readings`: the owner heard the take say as declared each occurrence of its
 thought that the readings to hear list (`filmkit.narration.voice_readings`). It settles no line
 either; the readings check admits by it each occurrence of its thought that the voice's token
-reads otherwise, whatever its take, since the check reads no take.
+reads otherwise, whatever its take, since the check reads no take. The listening plan names each
+of those occurrences heard where a record names `readings` for the take that holds it, and to be
+heard until then (`hearing`).
 
 A record is refused when the declaration loads where it names an edition the film does not
 declare, a take that is no SHA-256, no line or another, a line twice, a listener other than the
@@ -237,40 +239,46 @@ def references(
     held: set[str] | None = None,
 ) -> list[dict]:
     """Each term reference that edition `code` declares, heard or to be heard: its term and
-    place, its thought's take among `takes` (by thought, each with its `path` and `wav_sha256`),
-    and the owner's hearing of that take that names `reference`, with the listener and the date,
-    or `TO_BE_HEARD`. A record that names `reference` for another take of the thought is named
-    under `stale`. Where `held` is given, the thoughts whose take the soundtrack holds, a hearing
-    of a take it does not hold leaves the reference to be heard."""
-    found = []
-    for term in terms:
-        reference = term.reference.get(code)
-        if reference is None:
-            continue
-        take = takes.get(reference.thought, {})
-        sha = take.get("wav_sha256")
-        of_thought = [
-            record
-            for record in heard
-            if (record.edition, record.thought) == (code, reference.thought)
-            and REFERENCE in record.lines
-        ]
-        record = next((record for record in of_thought if record.take == sha), None)
-        if held is not None and reference.thought not in held:
-            record = None
-        entry = {
-            "term": term.term,
-            "thought": reference.thought,
-            "index": reference.index,
-            "path": take.get("path"),
-            "wav_sha256": sha,
-            "heard": {"listener": record.listener, "date": record.date} if record else TO_BE_HEARD,
-        }
-        former = [named(record) for record in of_thought if record.take != sha]
-        found.append(entry | ({"stale": former} if former else {}))
-    return found
+    place, and its thought's `hearing` that names `reference`."""
+    return [
+        {"term": term.term, "thought": reference.thought, "index": reference.index}
+        | hearing(heard, code, reference.thought, REFERENCE, takes, held)
+        for term in terms
+        if (reference := term.reference.get(code)) is not None
+    ]
+
+
+def hearing(
+    heard: Sequence[Heard],
+    code: str,
+    thought: str,
+    line: str,
+    takes: dict[str, dict],
+    held: set[str] | None = None,
+) -> dict:
+    """A thought's take among `takes` (by thought, each with its `path` and `wav_sha256`), and the
+    owner's hearing of that take that names `line`, with the listener and the date, or
+    `TO_BE_HEARD`. A record that names `line` for another take of the thought is named under
+    `stale`. Where `held` is given, the thoughts whose take the soundtrack holds, a hearing of a
+    take it does not hold leaves the thought to be heard."""
+    take = takes.get(thought, {})
+    sha = take.get("wav_sha256")
+    of_thought = [
+        record
+        for record in heard
+        if (record.edition, record.thought) == (code, thought) and line in record.lines
+    ]
+    record = next((record for record in of_thought if record.take == sha), None)
+    if held is not None and thought not in held:
+        record = None
+    former = [named(record) for record in of_thought if record.take != sha]
+    return {
+        "path": take.get("path"),
+        "wav_sha256": sha,
+        "heard": {"listener": record.listener, "date": record.date} if record else TO_BE_HEARD,
+    } | ({"stale": former} if former else {})
 
 
 def to_be_heard(entries: Sequence[dict]) -> int:
-    """How many term references of `references`' entries are to be heard."""
+    """How many entries, each with its `hearing`, are to be heard."""
     return sum(entry["heard"] == TO_BE_HEARD for entry in entries)
