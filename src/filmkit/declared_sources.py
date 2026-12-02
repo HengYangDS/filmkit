@@ -160,7 +160,9 @@ def _json(path: Path) -> object:
 def _held(where: str, value: object, kind: str) -> list[str]:
     """Each withdrawn key of a kind (`filmkit.withdrawn`) that a value holds in its withdrawn
     form, named where."""
-    return [f"{where} declares {row.refusal}" for row in withdrawn.rows(kind) if row.held(value)]
+    return [
+        f"{where} declares {row.refused(value)}" for row in withdrawn.rows(kind) if row.held(value)
+    ]
 
 
 class Place(NamedTuple):

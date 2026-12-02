@@ -40,8 +40,10 @@ class Withdrawn(NamedTuple):
     may take), the key, and what to do
     instead; the name the loader reads its value under where it was `renamed`, the `shape` of a
     value withdrawn in one form alone, the one value `when` a row refuses, for a flag whose two
-    values each say another thing, and whether it is `removable`: the key goes with nothing to
-    move, and `filmkit edit --successors` removes it from a source the engine writes whole."""
+    values each say another thing, whether it is `removable`: the key goes with nothing to
+    move, and `filmkit edit --successors` removes it from a source the engine writes whole, and
+    the field of the table that holds the key whose value the refusal names in place of `{}` in
+    what to do instead (`naming`), as the word a rule respells."""
 
     kind: str
     key: str
@@ -50,6 +52,7 @@ class Withdrawn(NamedTuple):
     shape: type | None = None
     when: bool | None = None
     removable: bool = False
+    naming: str | None = None
 
     def held(self, value: object) -> bool:
         """Whether a value is a table that holds the key in its withdrawn form, or at the row's one
@@ -78,6 +81,13 @@ class Withdrawn(NamedTuple):
         if self.renamed is not None:
             return f"{line}; {SUCCESSORS}"
         return f"{line}; {REMOVES}" if self.removable else line
+
+    def refused(self, table: object) -> str:
+        """The refusal of the key in a table that holds it (`held`): `refusal`, the value of the
+        table's field that `naming` names in place of its `{}`."""
+        if self.naming is None or not isinstance(table, dict):
+            return self.refusal
+        return self.refusal.replace("{}", str(table.get(self.naming)), 1)
 
 
 # Every edition's places, as the place rule gives them, by the code and file prefix they take.
@@ -221,8 +231,8 @@ UNGROUPED = (
     Withdrawn(
         "rule",
         "reading",
-        "declare the word it respells with that reading among the part's targets, then remove "
-        "the key",
+        "declare {} with that reading among the part's targets, then remove the key",
+        naming="display",
     ),
     Withdrawn(
         "review",
