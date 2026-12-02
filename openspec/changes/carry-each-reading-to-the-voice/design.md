@@ -137,7 +137,7 @@ Built in 0.43.0's lane after `carry-each-take-a-pronunciation-edit-leaves`, and 
 
 ## Sources
 
-Each source that task 1.2 copies stands in `build/evidence/carry-each-reading-to-the-voice/`, whole, listed with its SHA-256 in that folder's `SHA256SUMS`; a path below names its copy there.
+Each source that task 1.2 copies stands in `build/evidence/carry-each-reading-to-the-voice/`, whole, listed with its SHA-256 in that folder's `SHA256SUMS`, 43 files at the copy; a path below names its copy there.
 
 - **[S1]** The owner-words record, `filmkit/build/evidence/owner-words.md`, item C-19: the owner's words, the films' coordinator's reading of them, marked there as probable and not confirmed, the diagnosis and the decision for design A.
 - **[S2]** The read-only diagnosis at the 0.42.0 lane's head `f00d90d5`: `sources/polyphone-0202/`, its scripts, their outputs and its hand-back, `handback-verbatim.md`, with the ten likeliest misreadings.
@@ -145,5 +145,5 @@ Each source that task 1.2 copies stands in `build/evidence/carry-each-reading-to
 - **[S4]** This draft's light runs, in `measure/`, reading the sample from the lane at `23a07000`: `rules.py` and `rules2.py` with their outputs (the rules compared, the 49 rows, the homophone rules, the test phrases' tokens); `unseen.py` (the occurrences the token cannot read, declared otherwise than their character's first reading, and where the ten likeliest fall); `phrases.py` (the phrase dictionary's keys); `tokenizer_files.py` (the three files against the whole snapshot, with timings, in two runs); `consumers.py` (respelled characters and rules that state a reading); `count.py` (the lines of each file).
 - **[S5]** mlx-audio 0.6.8 as the lane's environment holds it, `mlx_audio/tts/models/qwen3_tts/qwen3_tts.py:382-384`, `:694-699` and `:2872-2874`; transformers 5.24.1 and tokenizers 0.23.3 in `uv.lock`.
 - **[S6]** The films' sources, read on 2 December 2026: the fused DDWG film's preview copies of chapters 1 to 5 and 6 to 11; the ETHOS film's December lane at `c78b3e5`, with its `.config/ci/verification.toml`; the DDWG film at `cff8d6e`; the essentials film at `fb84226`.
-- **[S7]** The independent reading of this draft, 2 December 2026, with its counts of the phrase dictionary, of the thoughts' last characters and of the films' CI, and the engine's maintainer's decisions on it: `sources/reading-carry/findings.md`, with the answers, `sources/reading-carry/answers.md`.
+- **[S7]** The independent reading of this draft, 2 December 2026, with its counts of the phrase dictionary, of the thoughts' last characters and of the films' CI, and the engine's maintainer's decisions on it: `sources/reading-carry/findings.md`, with the brief it was given, `sources/reading-carry/brief.md`, and the answers, `sources/reading-carry/answers.md`.
 - **[S8]** The Change `carry-each-take-a-pronunciation-edit-leaves`, which opens before this one in 0.43.0.
