@@ -36,8 +36,8 @@ None.
 
 ## Impact
 
-- **Engine:** `tools.py`, `picture/renderer.py`, `picture/rendering.py`, `picture/native-canvas.mjs`, `picture/mass-audit.mjs`, `picture/repair.py`, `delivery/player-check.mjs` (slice 1); `graph/runs.py`, `graph/chain.py` (slice 2). Sizes by slice in the design's decision 9.
-- **Tests:** `tests/test_tools.py`, `tests/picture/test_renderer.py`, `tests/picture/test_rendering.py`, `tests/picture/test_draft.py`, `tests/picture/native-canvas.test.mjs`, `tests/picture/mass-audit.test.mjs`, `tests/picture/test_native_render.py`, `tests/picture/test_repair.py`, `tests/delivery/player-receipt.test.mjs`, `tests/delivery/test_folder.py` (slice 1); `tests/graph/test_run_records.py` (slice 2).
+- **Engine:** `child_processes.py`, `tools.py`, `picture/renderer.py`, `picture/rendering.py`, `picture/native-canvas.mjs`, `picture/mass-audit.mjs`, `picture/repair.py`, `delivery/player-check.mjs` (slice 1); `graph/runs.py`, `graph/chain.py` (slice 2). Sizes by slice in the design's decision 9.
+- **Tests:** `tests/test_tools.py`, `tests/picture/test_renderer.py`, `tests/picture/test_rendering.py`, `tests/picture/test_draft.py`, `tests/picture/native-canvas.test.mjs`, `tests/picture/mass-audit.test.mjs`, `tests/picture/test_native_render.py`, `tests/picture/test_renderer_end.py`, `tests/picture/test_repair.py`, `tests/delivery/player-receipt.test.mjs`, `tests/delivery/test_folder.py` (slice 1); `tests/graph/test_run_records.py` (slice 2).
 - **Films:** no output byte; one more pin in the run records of `check-picture`, `geometry-check` and `player-check-cover`, which every engine release runs again in any case; the outcomes the **Breaking:** statement names.
 - **Documentation:** `CHANGELOG.md`, its entry marked **Breaking:**.
 - **Release:** filmkit 0.42.0, beside `key-outputs-by-their-inputs`; where the two meet, the design's decision 8.
