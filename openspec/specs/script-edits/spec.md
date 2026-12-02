@@ -115,7 +115,7 @@ When an edit changes the text of a segment that authors its caption lines, each 
 #### Scenario: A re-break of an unchanged segment
 
 - **WHEN** an edits file holds the `captions` edit `["03", [line], [first, second]]`, where `first` and `second` join to `line` and its segment's text does not change
-- **THEN** the segment authors `first` and `second` in place of `line`, and its text and spoken text stay as they were
+- **THEN** the segment authors `first` and `second` in place of `line`, and its text stays as it was
 
 #### Scenario: A re-break that changes the words
 

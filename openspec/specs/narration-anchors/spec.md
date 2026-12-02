@@ -106,7 +106,7 @@ When an edition's script marks any anchor, `assemble` SHALL give every segment o
 
 ### Requirement: Script edits work on the anchored thoughts
 
-`filmkit edit` SHALL apply each edit to a segment's `anchored_groups` when it holds them and fill its `utterance_groups`, text and spoken text from them. Retakes SHALL follow the plain thoughts, and an edit that changes only marks SHALL be written. Nothing SHALL be written unless every edit of every edition applies: no script, cast, readings file or declaration. The report SHALL name, each kind apart, every anchor removed, whose words changed, moved, moved by rank, or moved to another thought.
+`filmkit edit` SHALL apply each edit to a segment's `anchored_groups` when it holds them and fill its `utterance_groups` and text from them. Retakes SHALL follow the plain thoughts, and an edit that changes only marks SHALL be written. Nothing SHALL be written unless every edit of every edition applies: no script, cast, readings file or declaration. The report SHALL name, each kind apart, every anchor removed, whose words changed, moved, moved by rank, or moved to another thought.
 
 #### Scenario: A refused edit among several
 
@@ -198,7 +198,7 @@ An `anchor` edit SHALL name a thought, a span of units of the thought's text, th
 #### Scenario: The first anchor of a segment
 
 - **WHEN** an `anchor` edit marks 有先后 in a segment that holds no `anchored_groups`
-- **THEN** the segment gains `anchored_groups` equal to its utterance groups with that one anchor marked, and its `utterance_groups`, text and spoken text keep their bytes
+- **THEN** the segment gains `anchored_groups` equal to its utterance groups with that one anchor marked, and its `utterance_groups` and text keep their bytes
 
 ### Requirement: The anchors of both editions are reported
 
