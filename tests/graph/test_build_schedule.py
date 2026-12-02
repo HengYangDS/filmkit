@@ -255,6 +255,59 @@ def test_an_interrupted_render_undone_adopts_every_kept_key_and_asks_no_ticket(
     assert records.at(picture).read_text() == "picture of stage of the zh script"
 
 
+def lit(table: nodes.Table) -> set[str]:
+    """Run the light work that a build of all names first, as its refusal's line asks: the nodes
+    it named."""
+    (line,) = build.build(table, ["all"]).refused
+    named = line.removeprefix(
+        "light work can run now and runs first, outside any ticket: filmkit build "
+    ).split()
+    assert build.build(table, named).status == 0
+    return set(named)
+
+
+def test_a_split_build_ended_in_its_render_and_undone_adopts_every_node_either_part_ran(
+    table, monkeypatch
+):
+    # Finding B2 of the review of key-outputs-by-their-inputs (task 10.4): the render measures
+    # heavy from the film's first build, so the edit's build splits as a film's does, its light
+    # work in one invocation and the render in the next, which a request ends. Once the edit is
+    # undone, every node either invocation ran is kept, and the build adopts them and runs none.
+    measured = host.host_class
+
+    def heavy_render(measures, **named):
+        render = os.environ.get(opens.NODE, "").startswith("render:")
+        return "heavy" if render else measured(measures, **named)
+
+    def ended(edition):
+        if edition.code == "zh":
+            raise child_processes.Terminated(signal.SIGTERM)
+        stand_ins.wrote("render", edition.code)
+
+    monkeypatch.setattr(host, "host_class", heavy_render)
+    lit(table)
+    assert build.build(table, ["all"]).status == 0
+    assert records.read(records.place("render", "zh")).host_class == "heavy"
+    held = {**table.nodes, "render": replace(table.nodes["render"], run=ended)}
+    monkeypatch.setattr(runs, "table", lambda: held)
+    script = repository.ROOT / "zh/script.txt"
+    script.write_text("the zh script, edited")
+    light = lit(nodes.load(held.values(), CODES))
+    with pytest.raises(child_processes.Terminated):
+        build.build(nodes.load(held.values(), CODES), ["all"])
+    ran = {
+        key
+        for key in table.order
+        if list(records.replaced(*nodes.split(key), "").parent.glob("*.json"))
+    }
+    assert ran == light | {"render:zh"}
+    script.write_text("the zh script")
+    built = build.build(table, ["all"])
+    assert (built.ran, built.refused, built.status) == ([], [], 0)
+    assert set(built.adopted) >= ran
+    assert {e.state for e in plan.plan(table, ["all"]).entries} == {"fresh"}
+
+
 def judging(monkeypatch, stale: set[str]) -> nodes.Table:
     """The engine's table over the sample, each node judged by a stand-in record: stale where
     `stale` names it, fresh otherwise; every input standing."""

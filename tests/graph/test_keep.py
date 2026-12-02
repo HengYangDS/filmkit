@@ -1,11 +1,12 @@
 """What a successful `filmkit build` keeps, on stand-in nodes and files (design decision 9 of
-key-outputs-by-their-inputs): each node of its closure keeps the key folder its standing record
-names, and its other key folders, its replaced records and its outputs at their places of today
-go; a node outside the closure, the stores, what a refused build left, every file an open round
-names and, in a folder where each edition's runs of a node write, the key folders that the node's
-records of another edition name stay. And what a later build adopts of what a refused build left
-(design decision 8): a kept key, made the standing one where its outputs hash as its record
-states."""
+key-outputs-by-their-inputs): once every node that a build of all visits is fresh, each node of
+its closure keeps the key folder its standing record names, and its other key folders, its
+replaced records and its outputs at their places of today go, and so do the records of nodes the
+table does not name; a node outside the closure, the stores, what a refused build left, every
+file an open round names with its key folder and record and, in a folder where each edition's
+runs of a node write, the key folders that the node's records of another edition name stay. And
+what a later build adopts of what a refused build left (design decision 8): a kept key, made the
+standing one where its outputs hash as its record states."""
 
 import os
 from dataclasses import replace
@@ -92,14 +93,19 @@ def test_a_successful_build_keeps_only_what_each_standing_record_names(table):
 
 def test_a_node_outside_the_closure_and_the_stores_are_kept(table):
     assert build.build(table, ["all"]).status == 0
+    first = key_of("assemble")
     left = f"zh/render/{LEFT}/picture"
     put(left, "a picture another build left")
     put("zh/takes.txt", "the narration's takes")
-    edit()
     assert build.build(table, ["check-sound:zh"]).status == 0
-    assert keys_of("assemble", "zh/timeline.json") == [key_of("assemble")]
     assert (repository.ROOT / left).is_file()
+    edit()
+    # The nodes after the edit outside the closure stand stale when the build ends, so it removes
+    # nothing that an undo would adopt (finding B2 of the review, task 10.4).
+    assert build.build(table, ["check-sound:zh"]).status == 0
+    assert keys_of("assemble", "zh/timeline.json") == sorted([first, key_of("assemble")])
     assert build.build(table, ["all"]).status == 0
+    assert keys_of("assemble", "zh/timeline.json") == [key_of("assemble")]
     assert not (repository.ROOT / left).exists()
     assert (repository.ROOT / "zh/takes.txt").read_text() == "the narration's takes"
 
@@ -161,6 +167,56 @@ def test_an_open_round_keeps_each_place_its_list_names_until_it_holds_each_revie
     put("zh/script.txt", "the zh script, edited again")
     assert build.build(table, ["all"]).status == 0
     assert not timeline.exists()
+
+
+def test_an_undo_adopts_each_key_folder_an_open_round_names_and_writes_none_of_its_files(
+    table, monkeypatch
+):
+    # Finding M2 of the review (task 10.4): each run of the assembly writes other bytes, as a
+    # package states when it was made. A round lists the timeline and the sound gate; the film is
+    # edited and built, the edit undone and the film built again: their key folders stood whole
+    # with their records, so the build adopts them and each listed file holds its digest.
+    made = []
+    assembled = stand_ins.WRITES["assemble"]
+
+    def counted(root, code):
+        made.append(code)
+        return {"timeline": f"{assembled(root, code)['timeline']}, run {len(made)}"}
+
+    monkeypatch.setitem(stand_ins.WRITES, "assemble", counted)
+    assert build.build(table, ["all"]).status == 0
+    listed = [places.resolve(repository.ROOT / p) for p in ("zh/timeline.json", "zh/gate.json")]
+    named = [{"path": repository.relative(p), "sha256": repository.sha(p)} for p in listed]
+    round_dir = repository.ROOT / review_files.REVIEWS / "round-4"
+    repository.write(round_dir / review_prompts.OUTPUTS, {"outputs": named})
+    edit()
+    assert build.build(table, ["all"]).status == 0
+    put("zh/script.txt", "the zh script")
+    built = build.build(table, ["all"])
+    assert built.status == 0
+    assert {"assemble:zh", "check-sound:zh"} <= set(built.adopted) - set(built.ran)
+    assert [repository.sha(repository.ROOT / item["path"]) for item in named] == [
+        item["sha256"] for item in named
+    ]
+
+
+def test_a_record_of_a_node_the_table_does_not_name_goes_once_every_node_is_fresh(table):
+    # Finding m3 of the review (task 10.4): the standing records of the nodes this release
+    # retires, as an earlier engine left them, name no node of the table; the first build after
+    # which every node is fresh removes them, and each record of a node of the table stands.
+    retired = [
+        records.place(name, code)
+        for name in ("refresh-captions", "package-metadata")
+        for code in CODES
+    ]
+    for path in retired:
+        repository.write(path, {"node": path.stem})
+    assert build.build(table, ["check-sound:zh"]).status == 0
+    assert all(path.is_file() for path in retired)
+    assert build.build(table, ["all"]).status == 0
+    assert not any(path.exists() for path in retired)
+    built = [key for key in table.order if not key.startswith("narrate:")]
+    assert all(records.place(*nodes.split(key)).is_file() for key in built)
 
 
 def test_a_round_of_an_earlier_engine_keeps_what_its_binding_and_prompts_name(table):

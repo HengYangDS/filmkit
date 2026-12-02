@@ -14,7 +14,7 @@ import filmkit.repository as repository
 import filmkit.tools as tools
 from filmkit.declared_sources import named_files
 from filmkit.film import FILM, Film
-from filmkit.graph import bindings, chain, nodes, opens, records
+from filmkit.graph import bindings, chain, nodes, opens, places, records
 from filmkit.narration import pronunciation
 
 # A Node child that reads a declared and an undeclared file, writes in the temporary folder,
@@ -58,9 +58,13 @@ def film(tmp_path, monkeypatch):
     return root, tmp_path / "opens.jsonl", table
 
 
-def python_child(root, log, code, node="stand:zh"):
-    """Run Python code in a child that imports the engine, as a node's run with the log set."""
+def python_child(root, log, code, node="stand:zh", key=None):
+    """Run Python code in a child that imports the engine, as a node's run with the log set, a
+    whole run's under the key given."""
     environment = {**os.environ, repository.ROOT_VARIABLE: str(root), opens.NODE: node}
+    environment.pop(places.KEY, None)
+    if key is not None:
+        environment[places.KEY] = key
     if log is not None:
         environment[opens.VARIABLE] = str(log)
     prelude = "import filmkit, filmkit.repository as repository\n"
@@ -93,6 +97,59 @@ def test_a_record_written_through_repository_write_counts_as_its_target(film):
     python_child(root, log, "repository.write(repository.ROOT / 'else.json', {})\n")
     (finding,) = opens.check(log, table).findings
     assert "wrote else.json, which its outputs do not name" in finding
+
+
+# Two keys of one node's runs, as two builds of other inputs give them.
+KEYS = ("0123456789abcdef", "fedcba9876543210")
+
+
+def written_in(key, name, text="x"):
+    """Code that writes a file into the stand-in node's key folder of a key."""
+    return (
+        f"folder = repository.ROOT / 'stand' / {key!r}\n"
+        "folder.mkdir(parents=True, exist_ok=True)\n"
+        f"(folder / {name!r}).write_text({text!r})\n"
+    )
+
+
+def test_each_access_is_judged_by_the_key_of_the_run_that_made_it(film):
+    # Finding B1 of the review of key-outputs-by-their-inputs (task 10.4): one node runs under two
+    # keys, each run reading its input and writing in its own key folder; the second removes a
+    # declared output that stood in its folder, as a passing `package-film` removes its failure
+    # receipt, which its record then does not state; another node reads an output in a key folder.
+    # Each access is its run's own, and the check reports none.
+    root, log, _ = film
+    stand = stand_in("stand", ["in.txt"], ["out.json", "failure.json"])
+    table = nodes.load([stand, stand_in("other", ["out.json"])], ("zh",))
+    first, second = KEYS
+    read = "open(repository.ROOT / 'in.txt').read()\n"
+    code = read + written_in(first, "out.json") + written_in(first, "failure.json")
+    python_child(root, log, code, key=first)
+    (root / "stand" / second).mkdir()
+    (root / "stand" / second / "failure.json").write_text("the receipt of a failed run")
+    removal = f"(repository.ROOT / 'stand' / {second!r} / 'failure.json').unlink()\n"
+    python_child(root, log, read + written_in(second, "out.json") + removal, key=second)
+    code = f"(repository.ROOT / 'stand' / {second!r} / 'out.json').read_text()\n"
+    python_child(root, log, code, node="other:zh", key="00000000000000aa")
+    report = opens.check(log, table)
+    assert (report.findings, report.seen) == ([], {"stand:zh", "other:zh"})
+    # A write into the key folder of another run of its node is no run's own, and a read that no
+    # declaration names is reported as before.
+    code = written_in(first, "out.json", "overwritten")
+    python_child(root, log, code + "open(repository.ROOT / 'secret.txt').read()\n", key=second)
+    found = opens.check(log, table).findings
+    assert len(found) == 2, found
+    assert f"wrote stand/{first}/out.json, in the key folder of another run of its node" in found[0]
+    assert "read secret.txt, which its declaration does not name" in found[1]
+
+
+def test_each_entry_names_the_key_of_its_run_and_a_run_without_one_none(film):
+    root, log, _ = film
+    code = "open(repository.ROOT / 'in.txt').read()\n"
+    python_child(root, log, code, key=KEYS[0])
+    python_child(root, log, code)
+    entries = [json.loads(line) for line in log.read_text().splitlines()]
+    assert {entry["key"] for entry in entries if entry["kind"] == "read"} == {KEYS[0], None}
 
 
 def test_work_below_runtime_is_exempted_and_reported_with_its_node(film):
