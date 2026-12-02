@@ -9,7 +9,8 @@ word, a recorded reason or a rule that respells one segment's words, changes its
 job that has no take, the narration plans its former jobs: the job's request over the part with the
 newest group's successors spelled as their former names, then with the group before it undone as
 well, and so on (`renamed_requests`); then the job's request under each other digest that a take of
-its segment states in its receipt, in the digests' order (`stated_digests`). Each differs from the
+its segment states in its receipt (`stated_digests`), the digest that the edition's receipt states
+for the segment first (`kept_digests`), then the others in the digests' order. Each differs from the
 job by the part's digest and what derives from it alone, so its take says the job's text with the
 job's thoughts, seeds and settings; a segment whose spoken text an edit changes plans no former job
 whose take stands, and is narrated anew. Where a former job's take stands, it is carried to the job:
@@ -86,15 +87,29 @@ def stated_digests(request: Request) -> set[str]:
     return {entry[key] for entry in entries if entry and isinstance(entry[key], str) and entry[key]}
 
 
+def kept_digests(request: Request) -> set[str | None]:
+    """The digests of the part that the edition's receipt states for the request's segments: those
+    of the takes the edition was last narrated with."""
+    receipt = repository.read_entry(request.receipt, ("records",)) or {"records": []}
+    segments = {segment["id"] for segment in request.segments}
+    return {
+        record.get("pronunciation_contract_sha256")
+        for record in receipt["records"]
+        if record.get("id") in segments
+    }
+
+
 def former_requests(request: Request, renamed: list[Request] | None = None) -> list[Request]:
     """Each former request of a request, in the order `found` tries them: the renamed ones
     (`renamed_requests`, or `renamed` where the caller holds them), then the request under each
-    other digest of its part that a take of its segments states (`stated_digests`), in the
-    digests' order, so that every run tries them alike. An edit of the part that leaves a
-    segment's request but for the part's digest leaves its take standing under the former one."""
+    other digest of its part that a take of its segments states (`stated_digests`), the one the
+    edition's receipt states first (`kept_digests`), then the others in the digests' order, so
+    that every run tries them alike. An edit of the part that leaves a segment's request but for
+    the part's digest leaves its take standing under the former one."""
     renamed = list(renamed_requests(request)) if renamed is None else renamed
     planned = {request.contract_sha256, *(former.contract_sha256 for former in renamed)}
-    edited = sorted(stated_digests(request) - planned)
+    kept = kept_digests(request)
+    edited = sorted(stated_digests(request) - planned, key=lambda sha: (sha not in kept, sha))
     return [*renamed, *(dataclasses.replace(request, contract_sha256=sha) for sha in edited)]
 
 

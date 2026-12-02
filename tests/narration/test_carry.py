@@ -333,6 +333,34 @@ def test_a_file_named_as_a_receipt_that_cannot_be_read_states_no_digest(tmp_path
     assert (len(voice.calls), damaged.read_text()) == (calls, '{"truncated": ')
 
 
+def test_of_two_former_takes_of_a_segment_the_one_its_receipt_names_is_carried(
+    tmp_path, voice, monkeypatch
+):
+    # Each segment keeps two takes under two former digests, as an engine that narrated every
+    # edit anew left them, and the edition's receipt names the later one: it is carried, though
+    # its digest sorts after the other's.
+    sources(tmp_path, "zh", {"normalization": []})
+
+    def digest(part: dict) -> str:
+        edited(tmp_path, **part)
+        return synthesis.load_request(arguments("zh")).contract_sha256
+
+    parts = [{"targets": [word("核验", "hé yàn")]}, {"targets": [word("证据", "zhèng jù")]}]
+    earlier, later = sorted(parts, key=digest)
+    edited(tmp_path, **earlier)
+    synthesis.main(arguments("zh"))
+    with monkeypatch.context() as anew:
+        anew.setattr(carry, "found", lambda _request, _job: None)
+        edited(tmp_path, **later)
+        synthesis.main(arguments("zh"))
+    named, calls = records("zh"), len(voice.calls)
+    edited(tmp_path, targets=[word("限度", "xiàn dù")])
+    synthesis.main(arguments("zh"))
+    assert len(voice.calls) == calls
+    for segment, record in records("zh").items():
+        assert record["carried_from"] == [named[segment]["fingerprint"]]
+
+
 def test_an_edit_narrates_anew_a_segment_whose_former_take_does_not_stand(tmp_path, voice, capsys):
     # The recording of 02's take is gone and its receipt stands: no take stands under the former
     # digest, so the edit narrates 02 anew, as where no take is carried, and leaves the receipt.
