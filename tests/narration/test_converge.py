@@ -8,6 +8,7 @@ import pytest
 from converging import (
     SEED,
     THOUGHTS,
+    clarity_by_take,
     converge,
     counts,
     measured_of,
@@ -436,28 +437,6 @@ def test_a_narration_ended_inside_a_thought_is_named_by_its_file_and_not_replaye
     final = record_of()
     assert (final["state"], final["unsettled"]) == ("ended", {})
     assert thought_of(2)["seed"] == bound
-
-
-def clarity_by_take(monkeypatch, values: dict) -> None:
-    """Declare an 18.0 dB floor and thought line, and read each take's clarity by its seed or
-    its thought's place, `values` mapping either to dB, 18.4 for any other."""
-    import filmkit.film as film
-    import filmkit.narration.judgment as narration_judgment
-
-    review = film.FILM.review.model_copy(
-        update={"clarity_minimum_db": {"zh": 18.0, "en": 18.0}, "clarity_thought_margin_db": 0}
-    )
-    monkeypatch.setattr(
-        narration_judgment, "FILM", narration_judgment.FILM.model_copy(update={"review": review})
-    )
-
-    def take_clarity(path, _lines):
-        fields = path.stem.split("-")
-        key = int(fields[-1]) if fields[0] == "26" else int(fields[0])
-        value = values.get(key, 18.4)
-        return {"cpp_db": value, "below_floor": value < 18.0}
-
-    monkeypatch.setattr(narration_judgment, "take_clarity", take_clarity)
 
 
 def test_a_thought_under_its_line_heard_by_no_one_gets_no_candidate_and_waits(

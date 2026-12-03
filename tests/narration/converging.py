@@ -1,5 +1,6 @@
 """What the tests of a narration's convergence share: its thoughts, seeds, records and checks,
-and for the count of a settled edition the command, its report and its one line of refusal.
+a stand-in for each take's clarity, and for the count of a settled edition the command, its
+report and its one line of refusal.
 
 The module loads the convergence and with it the speech runtime, so only the test modules
 that are collected where that runtime loads import it; the fixtures that use it import it
@@ -10,7 +11,9 @@ import json
 
 import pytest
 
+import filmkit.film as film
 import filmkit.narration.converge as narration_converge
+import filmkit.narration.judgment as narration_judgment
 import filmkit.repository as repository
 from filmkit.graph import cli
 from filmkit.production import Edition
@@ -91,3 +94,22 @@ def refused(*options: str) -> str:
         converge(*options)
     assert isinstance(error.value.code, str) and "\n" not in error.value.code
     return error.value.code
+
+
+def clarity_by_take(monkeypatch, values: dict) -> None:
+    """Declare an 18.0 dB floor and thought line, and read each take's clarity by its seed or
+    its thought's place, `values` mapping either to dB, 18.4 for any other."""
+    review = film.FILM.review.model_copy(
+        update={"clarity_minimum_db": {"zh": 18.0, "en": 18.0}, "clarity_thought_margin_db": 0}
+    )
+    monkeypatch.setattr(
+        narration_judgment, "FILM", narration_judgment.FILM.model_copy(update={"review": review})
+    )
+
+    def take_clarity(path, _lines):
+        fields = path.stem.split("-")
+        key = int(fields[-1]) if fields[0] == "26" else int(fields[0])
+        value = values.get(key, 18.4)
+        return {"cpp_db": value, "below_floor": value < 18.0}
+
+    monkeypatch.setattr(narration_judgment, "take_clarity", take_clarity)

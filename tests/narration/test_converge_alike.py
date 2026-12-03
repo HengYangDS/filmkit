@@ -5,8 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from converging import THOUGHTS, counts, record_of, seed_of, thought_of, unmeasured
-from test_converge import clarity_by_take
+from converging import THOUGHTS, clarity_by_take, counts, record_of, seed_of, thought_of, unmeasured
 
 import filmkit.film as film
 import filmkit.narration.fitting as fitting
