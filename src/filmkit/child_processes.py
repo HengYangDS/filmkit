@@ -394,7 +394,8 @@ def leave(asked: Terminated, said: str, *, interrupted: bool = False) -> NoRetur
 
     Where the request was a signal's, one taken in a block of `terminable` or an interrupt
     that reached the command elsewhere (`interrupted`), every further request is handled by
-    `_drop`, which drops it. Then one line on
+    `_drop`, which drops it, each change made with the requests held back as in a block.
+    Then one line on
     standard error, what the code that ended the children said or else `said`; that it cannot
     be written changes nothing. Then the exit a shell expects: after SIGTERM or a hang-up the
     status 128 and the signal's number; after an interrupt the process dies by the interrupt
@@ -410,11 +411,12 @@ def leave(asked: Terminated, said: str, *, interrupted: bool = False) -> NoRetur
     signalled = main and (interrupted or _REQUESTS.acted is not None)
     ignored = set()
     if signalled:
-        for number in REQUESTS:
-            if signal.getsignal(number) is signal.SIG_IGN:
-                ignored.add(number)
-            else:
-                signal.signal(number, _drop)
+        with held_back():
+            for number in REQUESTS:
+                if signal.getsignal(number) is signal.SIG_IGN:
+                    ignored.add(number)
+                else:
+                    signal.signal(number, _drop)
     _say(asked.said or said)
     if signalled and asked.number == signal.SIGINT and signal.SIGINT not in ignored:
         signal.signal(signal.SIGINT, signal.SIG_DFL)

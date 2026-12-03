@@ -8,7 +8,8 @@ and each request is sent to the main thread, so that a thread beside it changes 
 beside them: a block cut short at its entry by a handler that raises, a progress bar made after
 a model load, the setting that the runtime makes for the tokenizers, and requests sent again
 and again to a command that is ending. Two more read the sources of the narration for
-a model load that bypasses the runtime, and one reads the mask that a block leaves."""
+a model load that bypasses the runtime, and one reads the mask that a block leaves, and
+one sends a request to a command that an interrupt ends, as it changes its handlers."""
 
 import ast
 import json
@@ -417,3 +418,32 @@ def test_a_block_puts_back_the_mask_that_stood_before_it(processes):
     assert noted["mask"]["inside"] == sorted({other, *REQUESTS})
     assert noted["mask"]["after"] == [other]
     assert noted["mask"]["nested"] == sorted(REQUESTS)
+
+
+# An interrupt that reaches a command outside any block ends it by `leave`, which changes the
+# three handlers one after the other. A request that arrives after the first change, for a
+# signal not yet changed, meets that signal's default action and ends the command with no
+# line; with the changes made while the requests are held back, it meets the dropping handler.
+OUTSIDE = """
+import signal, threading
+import filmkit.child_processes as child_processes
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
+real, swaps = signal.signal, []
+def swapping(number, handler):
+    earlier = real(number, handler)
+    swaps.append(int(number))
+    if len(swaps) == 1:
+        later = [n for n in (signal.SIGHUP, signal.SIGTERM) if int(n) not in swaps]
+        signal.pthread_kill(threading.main_thread().ident, later[0])
+    return earlier
+signal.signal = swapping
+with child_processes.ending('stopped by {request}'):
+    raise KeyboardInterrupt
+"""
+
+
+def test_a_request_while_an_ending_command_changes_its_handlers_meets_them_all(processes):
+    status, said, _ = ended(processes, "outside", OUTSIDE)
+    assert (status, said) == (-signal.SIGINT, ["stopped by an interrupt"])
