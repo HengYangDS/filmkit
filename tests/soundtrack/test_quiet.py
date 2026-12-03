@@ -360,6 +360,18 @@ def test_heard_quiet_frame_runs_are_every_run_of_frames_at_or_under_the_line():
     assert soundtrack_quiet.heard_quiet_frame_runs(levels[:0]) == []
 
 
+def test_a_window_past_the_samples_end_is_answered_on_the_samples_that_stand():
+    rate = 1000
+    audio = np.concatenate([np.full((20, 2), 5000), np.zeros((30, 2))]).astype(np.int16)
+    # A window of [10, 80) over 50 samples is read on the 40 that stand from its first sample:
+    # one loud frame, then three of digital zero heard as quiet.
+    assert soundtrack_quiet.heard_quiet_run(audio, 10, 80, rate) == (20, 50)
+    assert np.array_equal(
+        soundtrack_quiet.frame_levels(audio, rate, 10, 80),
+        soundtrack_quiet.frame_levels(audio, rate, 10),
+    )
+
+
 def callers(name: str) -> set[str]:
     """The functions of the soundtrack's quiet that call a name of it, by its syntax tree."""
     tree = ast.parse(Path(soundtrack_quiet.__file__).read_text(encoding="utf-8"))
