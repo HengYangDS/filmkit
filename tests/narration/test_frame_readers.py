@@ -12,6 +12,11 @@ import filmkit.soundtrack.quiet as soundtrack_quiet
 
 SEED = 20261203
 # The SHA-256 of each reader's answers on the takes of SEED, recorded from the engine at 34817587.
+# Each digest is of the answers' exact bytes (their `repr`, and the frame levels' float64 bytes),
+# since the Change's claim is that no answer moves, not even in its last bit. A NumPy or Python
+# release can move a last bit of `log10` with no reader changed, and then fails this case: record
+# the digests again in the commit that moves the supply and changes no reader, from `digests()`
+# run there under the new supply, after the readers' own cases pass.
 RECORDED = {
     "phrase_ends": "74e7bae1d4d7091eab4ec695b05c6c4b9cadebc354f4b6baa149cad913600431",
     "sound_after": "4561459cd6438a9e29c2eb5263f67b91ee04f73b9c51edc3a1ab45bcd16c48cc",
@@ -112,6 +117,13 @@ def test_a_take_sounded_only_within_its_first_10_ms_is_read_by_those_millisecond
     # The last 10 ms before the last sounded sample are its 6 ms, read whole at -30.3 dBFS.
     judged = take_edges.decay(pcm, rate)
     assert (judged["final_dbfs"], judged["decays"]) == (-30.3, False)
+
+
+def test_an_empty_take_opens_quiet_at_minus_120_dbfs():
+    # A take that holds no sample reads -120 dBFS, as the soundtrack reads a window of none
+    # (`soundtrack.quiet.level_dbfs`), and so opens quiet; every take a film records holds speech.
+    judged = take_edges.opening(np.zeros(0, np.int16), 24000)
+    assert (judged["first_dbfs"], judged["opens_quiet"]) == (-120.0, True)
 
 
 def test_the_run_on_cut_and_a_phrase_end_each_keep_their_own_least_run():
