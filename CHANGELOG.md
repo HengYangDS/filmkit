@@ -4,6 +4,19 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **The assembly record names each recording by its segment and its audio, so a pronunciation edit
+  that keeps every take keeps every picture** (OpenSpec Change
+  `keep-each-picture-a-pronunciation-edit-leaves`). After a pronunciation edit that changed no
+  spoken text, the narration carried every take to its new request, its audio and bytes unchanged,
+  but every picture of the edition rendered again: the assembly record named each recording by its
+  file, whose name carried the request's fingerprint, which holds the pronunciation's digest, so
+  the record's bytes changed and every node that bound it ran again. The record now names each
+  recording by its segment and the SHA-256 of its audio alone, so the record's bytes are equal
+  wherever the takes are equal, and every picture node stays fresh. A film's assembly record loses
+  `path` from each entry at its first assembly on this release; no published output changes.
+
 ## [0.44.0] - 2026-12-03
 
 ### Added
