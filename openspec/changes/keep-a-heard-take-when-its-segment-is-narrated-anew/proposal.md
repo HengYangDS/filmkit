@@ -22,7 +22,7 @@ None.
 
 ## Impact
 
-- **Engine:** `narration/carry.py` (`keeps` and `kept`, and the one comparison of a thought's own request); `narration/synthesis.py` (`narrate`, which calls it beside `carry.carried`) and row 6y's `narration/jobs.py` (`state`, which names the kept thoughts for the dry run); `narration/hearings.py` (`ahead`) and `narration/admission.py` (`foreseen`), both of row 6y; the plan's help in row 6y's `graph/cli.py`.
+- **Engine:** `narration/carry.py` (`keeps` and `kept`, and the one comparison of a thought's own request); `narration/thought_groups.py` (`holds_request`, the reuse's check of a thought's receipt answering yes or no, which that comparison asks, and `thought_stem`, the rule that names a thought's files); `narration/synthesis.py` (`narrate`, which calls it beside `carry.carried`) and row 6y's `narration/jobs.py` (`state`, which names the kept thoughts for the dry run); `narration/hearings.py` (`ahead`) and `narration/admission.py` (`foreseen`), both of row 6y; the plan's help in row 6y's `graph/cli.py`.
 - **Tests:** `tests/narration/test_heard_kept.py`, new; `tests/narration/test_selection.py` and `tests/graph/test_foreseen.py`, for `ahead` and the plan; `tests/narration/test_synthesis.py`, which compares `jobs.state` with the dry run.
 - **Documentation:** `CHANGELOG.md` under `Unreleased`, `Changed`; the plan's and the dry run's paragraphs in `docs/verbs.md`.
 - **Films** (design decision 4): every record of the films' current copies names its selected take, so no record, recording or verdict changes on adoption. At the next narration that makes a heard thought's segment anew with its request unchanged, the thought keeps the bytes the owner heard, where today it is made anew.
