@@ -77,6 +77,16 @@ def test_a_take_whose_alignment_misses_its_text_names_the_word_with_no_window(na
     assert second["failed"] == []
 
 
+def test_judge_names_each_word_a_refused_take_is_heard_to_say_otherwise(narrated, voiced):
+    said(narrated, voiced, "Half tiers.", "Half tears.")
+    with pytest.raises(SystemExit) as refused:
+        narration_judge.main(["--language", "en"])
+    assert str(refused.value).splitlines() == [
+        "en: 1 of 2 thoughts are refused",
+        '  26.1: units: it is heard to say other words than its text: "tiers" at 0.55 to 0.95 s',
+    ]
+
+
 def test_the_record_names_the_dictionary_and_binds_the_pronunciation(narrated, voiced):
     said(narrated, voiced, "It is labelled.", "It is labeled.")
     narration_judge.main(["--language", "en"])
