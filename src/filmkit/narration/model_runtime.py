@@ -48,11 +48,11 @@ def loaded(load: Callable, *args: Any, **kwargs: Any) -> Any:
             import mlx.core as mx
 
             mx.eval(mx.zeros((1024,)) + 1)
-            with tempfile.NamedTemporaryFile(delete=True) as tmp:
-                tmp.write(bytes(range(256)))
-                tmp.flush()
-                with open(tmp.name, "rb") as handle:
-                    data = mx.array(list(handle.read()))
-                mx.eval(data + 1)
+            with mx.stream(mx.cpu):
+                mx.eval(mx.ones((4, 4)) * 2)
+            with tempfile.TemporaryDirectory() as folder:
+                path = os.path.join(folder, "warm-up.safetensors")
+                mx.save_safetensors(path, {"w": mx.ones((8, 8))})
+                mx.eval(mx.load(path)["w"] + 1)
         _warmed_up = True
     return load(*args, **kwargs)

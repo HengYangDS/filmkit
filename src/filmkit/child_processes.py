@@ -293,28 +293,27 @@ def restore() -> None:
 
 @contextlib.contextmanager
 def held() -> Iterator[None]:
-    """Defer a first request to end that arrives in the block to the block's end. Inside
-    `terminable` it then raises `Terminated`; outside, it is raised again by the handler that
-    stood before. Outside the main thread the block runs as it is."""
+    """Defer a first request to end that arrives in the block, or while the block takes the
+    requests, to the block's end. Inside `terminable` it then raises `Terminated`; outside, it
+    is raised again by the handler that stood before. Outside the main thread the block runs
+    as it is."""
     if threading.current_thread() is not threading.main_thread():
         yield
         return
     outermost, deferred = _REQUESTS.depth == 0, None
+    _REQUESTS.deferring += 1
     try:
         with terminable():
-            _REQUESTS.deferring += 1
-            try:
-                yield
-            finally:
-                _REQUESTS.deferring -= 1
-                if not _REQUESTS.deferring:
-                    deferred, _REQUESTS.deferred = _REQUESTS.deferred, None
-                    if deferred is not None and not outermost:
-                        _REQUESTS.acted = deferred
-                        raise Terminated(deferred)
+            yield
     finally:
-        if outermost and deferred is not None:
-            signal.raise_signal(deferred)
+        _REQUESTS.deferring -= 1
+        if not _REQUESTS.deferring:
+            deferred, _REQUESTS.deferred = _REQUESTS.deferred, None
+            if deferred is not None and not outermost:
+                _REQUESTS.acted = deferred
+                raise Terminated(deferred)
+            if deferred is not None:
+                signal.raise_signal(deferred)
 
 
 def _takes_a_write(stream: object) -> bool:
