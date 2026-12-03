@@ -15,6 +15,7 @@ import fit_bench
 import numpy as np
 import pronounced
 import pytest
+import speech_models
 
 import filmkit.film as film
 import filmkit.media as media
@@ -182,11 +183,13 @@ def narrated(retained_records, declared, stand_ins, tmp_path, monkeypatch):
 
     The film declares no clarity floor, the recognizer and the aligner are stand-ins,
     `narrated.recognizer` and `narrated.aligner`, and the fixture lines of CMUdict
-    (`pronounced`) stand where the supply step places the pinned file.
+    (`pronounced`) and the pinned models (`speech_models`) stand where the supply step places
+    them.
     """
     from filmkit.narration.narrate import evidence_paths
 
     monkeypatch.setattr(repository, "ROOT", tmp_path)
+    speech_models.place(tmp_path)
     pronounced.supplied(monkeypatch)
     declared(clarity_minimum_db=None)
     edition = Edition("en")
@@ -290,7 +293,7 @@ def engine(stand_ins, declared, voiced, monkeypatch, tmp_path):
     the two checks' outputs are written as of that receipt. `engine.sound(seed, text)` gives
     the PCM the voice says, and `engine.stop_at`, a seed and a text, has the voice take a
     request to end when it is asked for that take. The fixture lines of CMUdict stand in for the
-    supplied dictionary (`pronounced`).
+    supplied dictionary (`pronounced`), and the pinned models are placed (`speech_models`).
     """
     import converging
 
@@ -300,6 +303,7 @@ def engine(stand_ins, declared, voiced, monkeypatch, tmp_path):
     import filmkit.narration.synthesis as narration_synthesis
 
     monkeypatch.setattr(repository, "ROOT", tmp_path)
+    speech_models.place(tmp_path)
     pronounced.supplied(monkeypatch)
     declared(clarity_minimum_db=None)
     state = SimpleNamespace(seed=None, said=[], narrations=0, stop_at=None)
