@@ -30,12 +30,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   reported a race to standard error when `leave` set a handler to "ignore" beside a request
   arriving there, before the command's own line. Each of a block's two changes is now made
   with the three requests held back (`signal.pthread_sigmask`), so a request that arrives in
-  the middle of a change is handed over to the handler that then stands. A command that is
+  the middle of a change is handed over to the handler that then stands, and a handler that raises as the requests are taken or let go leaves them as they stood. A command that is
   ending drops every further request it does not ignore, with a Python handler, and ends without
   the interpreter's shutdown (`os._exit`), which put the default action back for every handler
   set in Python. The host sampler, the two decode deadlines and MLX's threads are started while
   the requests are held back, so they start holding the requests back; and `TOKENIZERS_PARALLELISM=false`
-  is set before any tokenizer loads, so no tokenizer starts a pool of threads.
+  is set before any tokenizer loads, so no tokenizer starts a pool of threads; and tqdm's monitor thread and its multiprocessing lock are turned off before a model loads, so that no thread of tqdm takes a request and no warning of the resource tracker follows a command's one line.
 
 ## [0.44.0] - 2026-12-03
 

@@ -19,9 +19,14 @@ Each change a block makes to the handlers of requests to end, as it takes them a
 - **WHEN** a command that acted on one request is sent another again and again, 1 µs after each send, while it ends, with a thread beside its main one that takes requests or none
 - **THEN** its standard error holds its one line alone, and it ends with the status of the request it acted on
 
+#### Scenario: A handler that raises while a block takes or lets go the requests
+
+- **WHEN** a handler raises as the interpreter looks for requests that arrived, on either change of the mask that a block's hold makes
+- **THEN** the mask stands as it stood before the block
+
 ### Requirement: The engine's threads whose children end by themselves, and MLX's, hold the requests back, and the tokenizers start no pool
 
-A thread the engine starts SHALL hold the interrupt, SIGTERM and the hang-up back for its whole life where every child it starts ends by itself; a pool's thread that runs a tool takes them, so that its tool takes a terminal's interrupt. MLX's first work in a process SHALL be made with the three held back, so that every thread MLX starts there holds them back, and no tokenizer that the engine's processes load SHALL start a pool of threads.
+A thread the engine starts SHALL hold the interrupt, SIGTERM and the hang-up back for its whole life where every child it starts ends by itself; a pool's thread that runs a tool takes them, so that its tool takes a terminal's interrupt. MLX's first work in a process SHALL be made with the three held back, so that every thread MLX starts there holds them back, and no tokenizer that the engine's processes load SHALL start a pool of threads, nor a progress bar of tqdm a thread or a lock.
 
 #### Scenario: The engine's own threads
 
@@ -32,3 +37,8 @@ A thread the engine starts SHALL hold the interrupt, SIGTERM and the hang-up bac
 
 - **WHEN** a command has loaded a model with MLX, used it and encoded a text with a fast tokenizer, its main thread holds the three back, and SIGTERM is sent to the process
 - **THEN** no thread takes the request until the main thread lets it go
+
+#### Scenario: A progress bar after a model load
+
+- **WHEN** a command has loaded a model through the engine's runtime and made a progress bar of tqdm, and it is sent SIGTERM while a block takes the requests
+- **THEN** no thread stands beside its main one, and its standard error holds its one line alone
