@@ -9,6 +9,8 @@ and each request is sent to the main thread, so that a thread beside it changes 
 import json
 import signal
 
+import pytest
+
 # The swaps command: it wraps signal.signal, notes each change of a request handler with the
 # mask of the thread that makes it, and sends the requests of each case as one that arrives in
 # the middle of a change would. The case decides what it sends:
@@ -98,3 +100,66 @@ def test_a_request_while_a_block_takes_the_requests_ends_the_command_in_its_one_
 def test_two_requests_while_a_block_puts_the_handlers_back_end_by_the_default_action(processes):
     status, said, _ = run(processes, "put back")
     assert (status, said) == (-signal.SIGTERM, [])
+
+
+# MLX's case, marked metal as the cases that evaluate on the host's Metal device are: in an
+# interpreter of its own, the voice's load with mlx-audio's loader stood in by the load and use
+# of a small file on both of MLX's streams, then a fast tokenizer's batch encoding, then the
+# main thread holds the three back and SIGTERM goes to the process. A handler that runs is
+# noted with when it ran, beside the note of the let-go: at the base a thread of the pool the
+# tokenizer starts has taken the request, so the handler runs before the let-go; with every
+# thread holding the three back, it runs only after.
+METAL = """
+import os, pathlib, signal, sys, time
+import filmkit.narration.group_generation as group_generation
+import filmkit.narration.voice_tokens as voice_tokens
+import mlx.core as mx
+from mlx_audio.utils import load_audio
+
+small = pathlib.Path(os.environ["NOTES"]) / "small.bin"
+small.write_bytes(bytes(range(256)))
+
+def stood_in(folder):
+    mx.eval(mx.zeros((1024,)) + 1)
+    loaded = mx.array(list(small.read_bytes()))
+    mx.eval(loaded + 1)
+    return object()
+
+class PlacedSnapshot:
+    # The voice's check, stood in: this host holds the snapshot's tokenizer files alone.
+    folder = str(  # noqa: E501
+        pathlib.Path(os.environ["FILMKIT_ROOT"]) / "build/runtime/tool-cache/narration-voice"
+    )
+
+    def verify(self):
+        pass
+
+group_generation.load_model = stood_in
+group_generation.VOICE = PlacedSnapshot()
+model = group_generation.load_voice_model()
+divider = voice_tokens.tokenizer()
+divider(["first", "second", "third"], padding=True)
+
+def ran(number, frame=None):
+    note("handler", when=time.time())
+
+signal.signal(signal.SIGTERM, ran)
+before = signal.pthread_sigmask(signal.SIG_BLOCK, {1, 2, 15})
+os.kill(os.getpid(), signal.SIGTERM)
+time.sleep(0.5)
+note("let-go", when=time.time())
+signal.pthread_sigmask(signal.SIG_SETMASK, before)
+time.sleep(0.5)
+"""
+
+
+@pytest.mark.metal
+def test_mlx_threads_and_the_tokenizer_hold_the_requests_back(processes):
+    script = processes.script("metal", METAL)
+    process = processes.python(script)
+    process.communicate(timeout=60)
+    handler = processes.noted("handler")
+    let_go = processes.noted("let-go")
+    assert handler["when"] >= let_go["when"], (
+        f"the handler ran at {handler['when']} before the let-go at {let_go['when']}"
+    )

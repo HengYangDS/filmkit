@@ -27,6 +27,7 @@ import functools
 import os
 
 import filmkit.repository as repository
+from filmkit.narration import model_runtime
 from filmkit.narration.snapshots import VOICE
 
 # How mlx-audio wraps the text it gives the voice, before and after it.
@@ -66,6 +67,7 @@ def _loaded(folder: str):
     held = os.environ.get(ADVISORIES)
     os.environ[ADVISORIES] = "1"
     try:
+        model_runtime.serial_tokenizers()
         from transformers import AutoTokenizer
         from transformers.utils import logging
 

@@ -26,6 +26,7 @@ from mlx_audio.tts.utils import load_model
 from mlx_audio.utils import load_audio
 
 import filmkit.repository as repository
+from filmkit.narration import model_runtime
 from filmkit.narration.jobs import REFUSED, PlannedChild, stands_refused
 from filmkit.narration.run_on import cut_run_on
 from filmkit.narration.snapshots import VOICE
@@ -48,10 +49,11 @@ class RefusedCutError(RuntimeError):
 
 
 def load_voice_model():
-    """Load the pinned reference-voice snapshot, once checked, under its buffer bound."""
+    """Load the pinned reference-voice snapshot, once checked, under its buffer bound, through
+    the runtime that starts MLX's threads while the requests to end are held back."""
     VOICE.verify()
     mx.set_cache_limit(MLX_CACHE_LIMIT_BYTES)
-    return load_model(str(repository.ROOT / VOICE.folder))
+    return model_runtime.loaded(load_model, str(repository.ROOT / VOICE.folder))
 
 
 def synthesize(

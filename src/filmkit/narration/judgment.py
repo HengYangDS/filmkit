@@ -91,6 +91,7 @@ import filmkit.narration.terms as terms
 import filmkit.repository as repository
 import filmkit.review.clarity as clarity
 from filmkit.film import FILM
+from filmkit.narration import model_runtime
 from filmkit.narration.alignment import verify_aligner
 from filmkit.narration.group_generation import too_short
 from filmkit.narration.narrate import ALIGNER
@@ -209,13 +210,17 @@ class Held:
 
 
 def load_aligner() -> dict:
-    """Load the pinned forced aligner, which locates each take's phrase ends and run-on cut.
+    """Load the pinned forced aligner through the runtime that starts MLX threads holding
+    the requests back, which locates each take's phrase ends and run-on cut.
 
     Returns:
         The aligner's model and its verified identity.
     """
     folder = repository.ROOT / ALIGNER
-    return {"identity": verify_aligner(folder), "model": load_model(str(folder))}
+    return {
+        "identity": verify_aligner(folder),
+        "model": model_runtime.loaded(load_model, str(folder)),
+    }
 
 
 def bench(code: str, references: list, *, asr, aligner: dict, film=None, pronounced=None) -> Bench:

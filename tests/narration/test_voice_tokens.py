@@ -92,3 +92,35 @@ def test_a_tokenizer_file_that_differs_from_its_pin_is_refused_naming_it(tmp_pat
         f"the voice's tokenizer: {VOICE.folder}/merges.txt differs from its pinned SHA-256; run "
         "filmkit supply tokenizer"
     )
+
+
+def test_the_voice_tokenizer_holds_the_requests_back(processes):
+    """In a process of its own, voice_tokens.spans once; then the main thread holds the
+    three back and SIGTERM goes to the process. At the base a thread of the tokenizer pool
+    takes the request before the main thread lets them go."""
+    import filmkit.repository as repository
+
+    PROBE = """
+import os, pathlib, signal, sys, time
+import filmkit.narration.voice_tokens as voice_tokens
+voice_tokens.spans("长期。")
+
+def ran(number, frame=None):
+    note("handler", when=time.time())
+
+signal.signal(signal.SIGTERM, ran)
+before = signal.pthread_sigmask(signal.SIG_BLOCK, {1, 2, 15})
+os.kill(os.getpid(), signal.SIGTERM)
+time.sleep(0.5)
+note("let-go", when=time.time())
+signal.pthread_sigmask(signal.SIG_SETMASK, before)
+time.sleep(0.5)
+"""
+    script = processes.script("vtprobe", PROBE)
+    process = processes.python(script, **{repository.ROOT_VARIABLE: str(repository.ROOT)})
+    process.communicate(timeout=60)
+    handler = processes.noted("handler")
+    let_go = processes.noted("let-go")
+    assert handler["when"] >= let_go["when"], (
+        f"the handler ran at {handler['when']} before the let-go at {let_go['when']}"
+    )

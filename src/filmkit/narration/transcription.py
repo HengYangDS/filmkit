@@ -28,6 +28,7 @@ from mlx_audio.stt.utils import load_model
 
 import filmkit.languages as languages
 import filmkit.repository as repository
+from filmkit.narration import model_runtime
 from filmkit.narration.receipts import bound_records
 from filmkit.narration.recognition import recognition_units, unit_distance
 from filmkit.narration.snapshots import RECOGNIZER
@@ -80,8 +81,9 @@ def cached_transcript(record: dict, language: str, identity: dict) -> str | None
 
 
 def load_recognizer():
-    """Load the supplied ASR snapshot, which the caller has checked, downloading nothing."""
-    return load_model(str(repository.ROOT / RECOGNIZER.folder))
+    """Load the supplied ASR snapshot, which the caller has checked, downloading nothing,
+    through the runtime that starts MLX threads holding the requests back."""
+    return model_runtime.loaded(load_model, str(repository.ROOT / RECOGNIZER.folder))
 
 
 def load_asr():

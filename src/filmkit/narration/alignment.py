@@ -26,6 +26,7 @@ from mlx_audio.stt.utils import load_model
 
 import filmkit.languages as languages
 import filmkit.repository as repository
+from filmkit.narration import model_runtime
 from filmkit.narration.alignment_records import alignment_record
 from filmkit.narration.receipts import bound_records
 from filmkit.narration.snapshots import ALIGNER
@@ -63,7 +64,7 @@ def main(argv: list[str] | None = None) -> None:
     def model():
         """The aligner, loaded when the first recording misses its cache."""
         if not loaded:
-            loaded.append(load_model(str(folder)))
+            loaded.append(model_runtime.loaded(load_model, str(folder)))
         return loaded[0]
 
     results = []
