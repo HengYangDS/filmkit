@@ -11,19 +11,62 @@ import json
 
 import converging
 import pytest
+import test_synthesis_processes
 
 import filmkit.film as film
 import filmkit.narration.carry as carry
 import filmkit.narration.hearings as hearings
+import filmkit.narration.processes as processes
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.synthesis as synthesis
 import filmkit.repository as repository
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.retakes import retake_entry
-from filmkit.narration.thought_groups import PLACED_KEYS, child_request, group_settings
+from filmkit.narration.thought_groups import (
+    PLACED_KEYS,
+    child_receipt,
+    child_request,
+    group_settings,
+)
 from filmkit.production import Edition
 
 THOUGHTS = ("First thought.", " Second thought.", " Third thought.")
+# The request of segment 26's second thought as a plan states it, and in each case of the
+# comparison the request its receipt was made from, with whether its own request stands: the
+# same; with a run-on the plan lacks, as after a run-on retake is released; with another seed;
+# and with another segment's fingerprint and another part's digest, the two fields set aside.
+SPEECH = {
+    "reference_audio": "assets/audio/en/narration-reference.wav",
+    "reference_sha256": "b" * 64,
+    "reference_text": "A reference.",
+    "reference_treatment": None,
+    "seed": 4681,
+    "temperature": 0.7,
+    "max_tokens": 1900,
+    "language": "English",
+    "model": "model",
+    "revision": "revision",
+    "decoder": "decoder",
+    "stream": False,
+    "pronunciation_contract_sha256": "c" * 64,
+}
+PLANNED = child_request(
+    group_settings("a" * 64, SPEECH),
+    {"text": THOUGHTS[1], "spoken_text": THOUGHTS[1], "seed": 4681},
+    2,
+)
+MADE = {
+    "the same request": (PLANNED, True),
+    "a run-on added": (
+        {**PLANNED, "run_on": {"spoken_text": THOUGHTS[2], "cut_sample": 48000}},
+        False,
+    ),
+    "another seed": ({**PLANNED, "seed": 4682}, False),
+    "the two fields set aside changed": (
+        {**PLANNED, "parent_fingerprint": "e" * 64, "pronunciation_contract_sha256": "f" * 64},
+        True,
+    ),
+}
 
 
 def arguments(*more: str) -> list[str]:
@@ -108,6 +151,18 @@ def select(record: dict) -> None:
     """The two checks' outputs of the narration, then its selection."""
     converging.write_checks("en", [record], converging.placed)
     narration_selection.select(Edition("en"))
+
+
+def receipt_of(made: dict) -> dict:
+    """A thought's receipt as the synthesis writes it for the request `made` (`child_receipt`)."""
+    return child_receipt(
+        made,
+        path="build/audio/26-0/02-0.wav",
+        wav_sha256="d" * 64,
+        frames=48001,
+        sample_rate=24000,
+        native_chunks=1,
+    )
 
 
 def test_a_heard_take_is_kept_when_another_thought_of_its_segment_is_retaken(
@@ -236,3 +291,64 @@ def test_the_dry_run_names_each_thought_it_keeps(engine, voiced, monkeypatch, ca
     assert (line["state"], line.get("kept")) == ("generate", takes)
     assert sorted(path for path in folder.rglob("*") if path.is_file()) == standing
     assert said(engine) == []
+
+
+def test_a_heard_take_is_kept_through_two_processes(engine, voiced, monkeypatch):
+    # Two segments to generate, narrated in two processes: the narration places the kept take of
+    # 26.2 before it starts them, and the process that narrates segment 26 finds it placed at its
+    # planned name and leaves it (`carry.kept`).
+    moved(engine, voiced, 0)
+    edition = Edition("en")
+    sections = [
+        {"id": sid, "text": "".join(THOUGHTS), "utterance_groups": list(THOUGHTS)}
+        for sid in ("26", "27")
+    ]
+    repository.write(edition.script, {"segments": sections})
+    cast = repository.read(edition.cast)
+    entry = retake_entry(7, THOUGHTS[0], spoken_text=THOUGHTS[0])
+    retakes = {sid: {"groups": {"1": entry}} for sid in ("26", "27")}
+    repository.write(edition.cast, {**cast, "retakes": retakes})
+    monkeypatch.setenv(processes.VARIABLE, "1")
+    synthesis.main(arguments())
+    take = thought(repository.read(evidence_paths("en")["receipt"])["records"][0], 2)
+    hear(monkeypatch, heard("26.2", take["wav_sha256"]))
+    released(engine, voiced)
+    monkeypatch.setenv(processes.VARIABLE, "2")
+    started = test_synthesis_processes.children(monkeypatch)
+    synthesis.main(arguments())
+    assert sorted(child["ids"] for child in started) == ["26", "27"]
+    after = repository.read(evidence_paths("en")["receipt"])["records"]
+    assert thought(after[0], 2)["wav_sha256"] == take["wav_sha256"]
+    assert sorted(said(engine)) == sorted([*THOUGHTS, THOUGHTS[0], THOUGHTS[2]])
+
+
+def test_a_planned_thought_that_stands_with_another_take_is_left_to_the_narration(
+    engine, voiced, monkeypatch, capsys
+):
+    # A narration after the release wrote the segment's thoughts and stopped before its
+    # recording: the second thought stands at its planned name with a take no record names, and
+    # the take a record names stands in the former take's folder. The keep leaves the standing
+    # thought to the narration, which reuses it (`carry.keeps`).
+    heard_take = thought(begin(engine, voiced), 2)["wav_sha256"]
+    released(engine, voiced)
+    standing = thought(narrated(), 2)
+    held = audio(standing)
+    (job,) = synthesis.speech_plan(synthesis.load_request(arguments()))
+    for path in (job.path, job.receipt, job.attempt):
+        path.unlink()
+    hear(monkeypatch, heard("26.2", heard_take))
+    capsys.readouterr()
+    synthesis.main(arguments("--dry-run"))
+    (line,) = map(json.loads, capsys.readouterr().out.splitlines())
+    assert (line["state"], line.get("kept")) == ("generate", None)
+    engine.said.clear()
+    after = narrated()
+    assert said(engine) == []
+    assert thought(after, 2)["wav_sha256"] == standing["wav_sha256"] != heard_take
+    assert audio(thought(after, 2)) == held
+
+
+@pytest.mark.parametrize(("made", "stands"), MADE.values(), ids=MADE)
+def test_a_thought_s_own_request_stands_but_for_the_two_fields_set_aside(made, stands):
+    # Only the fingerprint tells a receipt made with a run-on from the plan that lacks it.
+    assert carry.own_request_stands(receipt_of(made), PLANNED) is stands
