@@ -105,12 +105,13 @@ def narration_due(code: str, cast: dict | None = None) -> bool:
     )
 
 
-def narrates_first(code: str, cast: dict, stale: bool) -> bool:
+def narrates_first(code: str, cast: dict | None, stale: bool) -> bool:
     """Whether the convergence's first narration narrates, for the cast it narrates first
     (`first_cast`): where `stale`, the plan's word that the node `narrate` is stale, holds, since
     a narration makes the node fresh whether or not a take is due, or where the receipt lacks what
-    that cast asks (`narration_due`). The convergence and `foreseen` both ask it."""
-    return stale or narration_due(code, cast)
+    that cast asks (`narration_due`). `cast` is None where the cast or a segment's job under it is
+    refused, and `stale` alone decides. The convergence and `foreseen` both ask it."""
+    return stale or (cast is not None and narration_due(code, cast))
 
 
 def leftovers(code: str) -> list[str]:
@@ -245,10 +246,12 @@ def foreseen(code: str, stale: bool) -> Foreseen:
     (`first_cast`, `jobs.state`); each model not placed at its pinned revision
     (`Snapshot.placed`): the recognizer and the aligner, which every run loads, and the voice
     where a segment's take is to be generated; and the count of the narration's processes where
-    the cast passes, no job stands refused and the first narration narrates (`narrates_first`),
-    `stale` being the plan's word that the node is stale. Any other exception is no refusal: it ends
-    the caller as a failure to finish. Apart from them, each record of hearing ahead of the
-    selection, of the segments whose take the first narration generates (`heard_ahead`)."""
+    the first narration narrates (`narrates_first`): where `stale`, the plan's word that the node
+    is stale, holds, whatever else refuses, so that every refusal is named at once, and else where
+    the cast passes, no job stands refused and the receipt lacks what the first cast asks. Any
+    other exception is no refusal: it ends the caller as a failure to finish. Apart from them, each
+    record of hearing ahead of the selection, of the segments whose take the first narration
+    generates (`heard_ahead`)."""
     refusals = checked(code)
     edition = Edition(code)
     held = repository.read(edition.cast)
@@ -268,7 +271,7 @@ def foreseen(code: str, stale: bool) -> Foreseen:
     kinds = {kind for _, kind, _ in states}
     models = [RECOGNIZER, ALIGNER, *([VOICE] if "generate" in kinds else [])]
     refusals += [f"{code}: {line}; {SUPPLY}" for model in models for line in model.placed()]
-    if cast is not None and "refuse" not in kinds and narrates_first(code, cast, stale):
+    if narrates_first(code, None if "refuse" in kinds else cast, stale):
         try:
             processes.count()
         except processes.ProcessesError as refused:

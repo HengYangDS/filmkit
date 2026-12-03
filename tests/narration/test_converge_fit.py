@@ -204,6 +204,24 @@ def test_a_run_that_reuses_every_take_meets_no_refusal_of_the_count(engine, monk
     assert (record_of()["state"], engine.narrations) == ("ended", 0)
 
 
+def cast_refused(_monkeypatch) -> str:
+    cast = repository.read(Edition("en").cast)
+    repository.write(Edition("en").cast, {**cast, "reference_text": ""})
+    return "en: A cast conditions the narrator in ICL mode on its reference transcript"
+
+
+@pytest.mark.parametrize("stage", [cast_refused, recording_left_unresolved])
+def test_a_stale_narration_is_asked_the_count_whatever_else_refuses(count, monkeypatch, stage):
+    # Design decision 2: where the plan calls the node stale, the first narration narrates, so the
+    # count is read even where the cast or a segment's job is refused, and the plan and the run
+    # name every refusal at once, as at the base.
+    converge()
+    line = stage(monkeypatch)
+    monkeypatch.setenv(processes.VARIABLE, "many")
+    counted = f"{processes.VARIABLE} names 'many', which is no positive whole number of processes"
+    assert admission.foreseen("en", True).refusals == [line, f"en: {counted}"]
+
+
 def test_every_edition_asked_is_refused_before_any_edition_converges(count, monkeypatch):
     # With `--edition all`, the English request left started refuses the run before the Chinese
     # edition converges. The studio holds the English edition alone: the Chinese edition's checks
