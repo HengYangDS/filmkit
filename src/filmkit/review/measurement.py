@@ -45,6 +45,7 @@ import filmkit.review.clarity as review_clarity
 import filmkit.review.endings as review_endings
 import filmkit.review.motion as review_motion
 import filmkit.soundtrack.level as soundtrack_level
+import filmkit.soundtrack.quiet as soundtrack_quiet
 from filmkit.film import FILM
 from filmkit.narration.narrate import evidence_paths
 from filmkit.picture.sync_audit import SUMMARY_KEYS
@@ -95,13 +96,6 @@ def spread(values: list[float]) -> dict:
     }
 
 
-def dbfs(part: np.ndarray) -> float:
-    """RMS level in dBFS of samples scaled to [-1, 1); -120 for no samples."""
-    if not len(part):
-        return -120.0
-    return float(20 * np.log10(np.sqrt(np.mean(part**2)) + 1e-12))
-
-
 def soundtrack_loudness(path: Path) -> dict:
     """Integrated loudness, loudness range and true peak of a soundtrack, as reviewers read them."""
     level = media.loudness(path, timeout=600)
@@ -110,14 +104,6 @@ def soundtrack_loudness(path: Path) -> dict:
         "loudness_range_lu": level["loudness_range_lu"],
         "true_peak_dbfs": level["true_peak_dbtp"],
     }
-
-
-def frame_levels(mono: np.ndarray, rate: int) -> np.ndarray:
-    """10 ms RMS levels in dBFS."""
-    step = round(0.01 * rate)
-    count = len(mono) // step
-    rms = np.sqrt(np.mean(mono[: count * step].reshape(count, step) ** 2, axis=1))
-    return 20 * np.log10(rms + 1e-12)
 
 
 def pitch_track(mono: np.ndarray, rate: int, starts: list[int]) -> np.ndarray:
@@ -291,19 +277,20 @@ def heard_hierarchy(quiet: np.ndarray, segments: list[dict]) -> dict:
     }
 
 
-def quiet_edges(pcm: np.ndarray, mono: np.ndarray, rate: int) -> dict:
+def quiet_edges(pcm: np.ndarray, rate: int) -> dict:
     """How the narration enters and leaves each run of digital zero of 20 ms or more.
 
     The 5 ms beside each run also count a fast onset that rises from zero; a step is judged
-    on the 1 ms beside the zero itself.
+    on the 1 ms beside the zero itself. Each is read as the soundtrack reads a window's level
+    (`soundtrack.quiet.level_dbfs`).
     """
     zero = np.all(pcm == 0, axis=1)
     edges = np.diff(np.r_[False, zero, False].astype(np.int8))
     starts, stops = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
     keep = stops - starts >= round(0.02 * rate)
     window, step = round(0.005 * rate), round(0.001 * rate)
-    before = [dbfs(mono[max(0, a - window) : a]) for a in starts[keep]]
-    after = [dbfs(mono[b : b + window]) for b in stops[keep]]
+    before = [soundtrack_quiet.level_dbfs(pcm[max(0, a - window) : a]) for a in starts[keep]]
+    after = [soundtrack_quiet.level_dbfs(pcm[b : b + window]) for b in stops[keep]]
     return {
         "digital_zero_runs_of_20_ms_or_more": int(keep.sum()),
         "edge_window_ms": 5,
@@ -311,10 +298,10 @@ def quiet_edges(pcm: np.ndarray, mono: np.ndarray, rate: int) -> dict:
         "left_above_minus_45_dbfs": sum(v > -45 for v in after),
         "step_window_ms": 1,
         "entered_with_a_step_above_minus_45_dbfs": sum(
-            dbfs(mono[max(0, a - step) : a]) > -45 for a in starts[keep]
+            soundtrack_quiet.level_dbfs(pcm[max(0, a - step) : a]) > -45 for a in starts[keep]
         ),
         "left_with_a_step_above_minus_45_dbfs": sum(
-            dbfs(mono[b : b + step]) > -45 for b in stops[keep]
+            soundtrack_quiet.level_dbfs(pcm[b : b + step]) > -45 for b in stops[keep]
         ),
     }
 
@@ -398,14 +385,14 @@ def audio_structure(code: str, soundtrack: Path, timeline: dict, assembly: dict)
     """
     pcm, rate = wav_frames(soundtrack)
     mono = pcm.astype(np.float64).mean(axis=1) / 32768
-    levels = frame_levels(mono, rate)
+    levels = soundtrack_quiet.frame_levels(pcm, rate)
     quiet = levels < QUIET_DBFS
     return {
         "method": STRUCTURE_METHOD,
         "designed_pause_hierarchy": designed_hierarchy(assembly),
         "heard_pause_hierarchy": heard_hierarchy(quiet, timeline["segments"]),
         "boundary_to_inner_quiet_ratio": boundary_ratios(quiet, timeline["segments"], assembly),
-        "quiet_edges": quiet_edges(pcm, mono, rate),
+        "quiet_edges": quiet_edges(pcm, rate),
         "level_continuity": level_continuity(pcm, rate, timeline["segments"]),
         "chapter_profile": chapter_profile(code, mono, rate, levels, timeline),
     }

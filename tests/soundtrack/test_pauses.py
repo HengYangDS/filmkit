@@ -329,7 +329,7 @@ def hush(seconds: float) -> np.ndarray:
 
 def edges(pcm: np.ndarray) -> dict:
     """How the review hears the signal enter and leave its digital silence."""
-    return review_measurement.quiet_edges(pcm, pcm.astype(np.float64).mean(axis=1) / 32768, RATE)
+    return review_measurement.quiet_edges(pcm, RATE)
 
 
 def onset_join(onset: np.ndarray, before: np.ndarray, *, spoken_end: float = 0.3) -> tuple:

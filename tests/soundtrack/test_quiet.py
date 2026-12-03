@@ -1,9 +1,16 @@
-"""Heard quiet inside thoughts and its shaping."""
+"""Heard quiet inside thoughts and its shaping, and the one reading of a level that every reader
+of a frame's level or of heard quiet reads."""
+
+import ast
+import importlib.util
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 import filmkit.soundtrack.quiet as soundtrack_quiet
+
+QUIET = "filmkit.soundtrack.quiet"
 
 
 def test_inner_quiet_is_the_heard_quiet_inside_every_thought():
@@ -306,3 +313,94 @@ def test_a_clip_ends_in_the_heard_quiet_after_its_voice():
     assert soundtrack_quiet.clip_end(voice, 0.1, 0.3, rate) == 400
     long = np.full((2000, 2), 5000, np.int16)
     assert soundtrack_quiet.clip_end(long, 0.2, 0.3, rate) == 1000
+
+
+def test_frame_levels_are_the_whole_10_ms_frames_of_the_channel_mean_from_a_first_sample():
+    rate = 1000
+    loud, hushed = (20 * np.log10(pcm / 32768) for pcm in (5000, 120))
+    # A frame half of whose samples are zero reads 3 dB below its other half.
+    half = 10 * np.log10(0.5)
+    mono = np.concatenate([np.full(10, 5000), np.zeros(10), np.full(10, 120), np.full(4, 5000)])
+    audio = np.stack([mono, mono], axis=1).astype(np.int16)
+    # Whole frames alone: the 4 ms after the third frame are read by none of them.
+    levels = soundtrack_quiet.frame_levels(audio, rate)
+    assert levels == pytest.approx([loud, -240.0, hushed])
+    assert np.array_equal(levels, soundtrack_quiet.frame_levels(audio[:30], rate))
+    # Frames run from `first` to `last`, and a window without a whole frame gives none.
+    assert soundtrack_quiet.frame_levels(audio, rate, 10, 34) == pytest.approx([-240.0, hushed])
+    assert soundtrack_quiet.frame_levels(audio, rate, 5, 25) == pytest.approx(
+        [loud + half, hushed + half]
+    )
+    assert len(soundtrack_quiet.frame_levels(audio, rate, 25, 34)) == 0
+    # A take is read by the mean of its channels, so opposed channels cancel; one channel
+    # alone reads as itself.
+    opposed = np.stack([mono, -mono], axis=1).astype(np.int16)
+    assert soundtrack_quiet.frame_levels(opposed, rate) == pytest.approx([-240.0] * 3)
+    assert np.array_equal(soundtrack_quiet.frame_levels(mono.astype(np.int16), rate), levels)
+
+
+def test_a_window_is_read_whole_and_no_samples_read_minus_120_dbfs():
+    # 6 ms at 1 kHz, shorter than a frame, are read as they stand.
+    window = np.full((6, 2), 5000, np.int16)
+    assert soundtrack_quiet.level_dbfs(window) == pytest.approx(20 * np.log10(5000 / 32768))
+    assert soundtrack_quiet.level_dbfs(window[:, 0]) == soundtrack_quiet.level_dbfs(window)
+    assert soundtrack_quiet.level_dbfs(window[:0]) == -120.0
+
+
+def test_heard_quiet_runs_are_every_run_of_frames_at_or_under_the_line():
+    line = soundtrack_quiet.HEARD_QUIET_DBFS
+    levels = np.array([-20.0, line, line - 1, -30.0, line - 9, -40.0, line, line - 0.5])
+    # A run of one frame and a run that ends with the levels are runs too.
+    assert soundtrack_quiet.heard_quiet_runs(levels) == [range(1, 3), range(4, 5), range(6, 8)]
+    assert soundtrack_quiet.heard_quiet_runs(levels[[0, 3, 5]]) == []
+    assert soundtrack_quiet.heard_quiet_runs(levels[:0]) == []
+
+
+def private_reads(path: Path, source: Path) -> list[str]:
+    """The names beginning with `_` that a module of `source` imports from the soundtrack's quiet,
+    or reads off a name bound to that module, by its syntax tree."""
+    package = ".".join((source.name, *path.relative_to(source).parent.parts))
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    names, bound = [], {QUIET}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            bound |= {alias.asname or alias.name for alias in node.names if alias.name == QUIET}
+        elif isinstance(node, ast.ImportFrom):
+            module = importlib.util.resolve_name("." * node.level + (node.module or ""), package)
+            for alias in node.names:
+                if module == QUIET and alias.name.startswith("_"):
+                    names.append(alias.name)
+                elif f"{module}.{alias.name}" == QUIET:
+                    bound.add(alias.asname or alias.name)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
+            if ast.unparse(node.value) in bound:
+                names.append(node.attr)
+    return names
+
+
+def test_a_private_name_is_found_however_the_soundtrack_s_quiet_is_bound(tmp_path):
+    source = tmp_path / "filmkit"
+    (source / "narration").mkdir(parents=True)
+    path = source / "narration" / "reader.py"
+    path.write_text(
+        "import filmkit.soundtrack.quiet\n"
+        "import filmkit.soundtrack.quiet as heard\n"
+        "from filmkit.soundtrack import quiet\n"
+        "from ..soundtrack.quiet import _mono, frame_levels\n"
+        "filmkit.soundtrack.quiet._a, heard._b, quiet._c, heard.level_dbfs\n",
+        encoding="utf-8",
+    )
+    assert sorted(private_reads(path, source)) == ["_a", "_b", "_c", "_mono"]
+
+
+def test_no_module_but_the_soundtrack_s_quiet_reads_a_private_name_of_it():
+    module = Path(soundtrack_quiet.__file__)
+    source = module.parents[1]
+    found = [
+        f"{path.relative_to(source.parent).as_posix()}: {name}"
+        for path in sorted(source.rglob("*.py"))
+        if path != module
+        for name in private_reads(path, source)
+    ]
+    assert found == []

@@ -27,7 +27,7 @@ from filmkit.languages import characters, compiled
 from filmkit.narration.pronunciation import pronunciation_text
 from filmkit.narration.spoken_units import aligned_lookup, units
 from filmkit.narration.take_edges import ending
-from filmkit.soundtrack.quiet import FRAME_SECONDS, HEARD_QUIET_DBFS
+from filmkit.soundtrack.quiet import FRAME_SECONDS, frame_levels, heard_quiet_runs
 
 # The quiet that ends a run-on take's thought: this many 10 ms frames heard as quiet.
 CUT_QUIET_FRAMES = 3
@@ -103,13 +103,9 @@ def run_on_cut(pcm: np.ndarray, rate: int, thought_end: float, next_start: float
     frame = round(FRAME_SECONDS * rate)
     first = round(thought_end * rate)
     last = min(len(pcm), round((next_start + ALIGNER_STEP_SECONDS) * rate))
-    samples, run = pcm.astype(np.float64) / 32768, 0
-    for start in range(first, last - frame + 1, frame):
-        level = 20 * np.log10(np.sqrt(np.mean(samples[start : start + frame] ** 2)) + 1e-12)
-        run = run + 1 if level <= HEARD_QUIET_DBFS else 0
-        if run == CUT_QUIET_FRAMES:
-            return start + frame
-    return None
+    runs = heard_quiet_runs(frame_levels(pcm, rate, first, last))
+    run = next((run for run in runs if len(run) >= CUT_QUIET_FRAMES), None)
+    return None if run is None else first + (run.start + CUT_QUIET_FRAMES) * frame
 
 
 def cut_run_on(audio: np.ndarray, cut: int, rate: int) -> np.ndarray | None:

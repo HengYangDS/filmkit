@@ -12,7 +12,14 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from filmkit.soundtrack.pauses import opening_onset
-from filmkit.soundtrack.quiet import FRAME_SECONDS, HEARD_QUIET_DBFS, _frame_dbfs, clip_start
+from filmkit.soundtrack.quiet import (
+    FRAME_SECONDS,
+    HEARD_QUIET_DBFS,
+    clip_start,
+    frame_levels,
+    heard_quiet_runs,
+    level_dbfs,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -119,21 +126,11 @@ def final_fall(pcm: np.ndarray, rate: int, gains: tuple[float, ...] = FALL_GAINS
     }
 
 
-def _heard_quiet(pcm: np.ndarray, rate: int, least: float) -> tuple[np.ndarray, list[range]]:
-    """A mono 16-bit take's 10 ms frame levels, and its runs of at least `least` s of heard quiet.
-
-    Frames of FRAME_SECONDS run from the take's first sample, their levels read as the soundtrack
-    reads them (`soundtrack.quiet._frame_dbfs`); a run is one of frames at or below
-    HEARD_QUIET_DBFS that lasts at least `least` seconds, given by its frames, in order.
-    """
-    frame = round(FRAME_SECONDS * rate)
-    x = pcm.astype(np.float64) / 32768
-    levels = _frame_dbfs(x[: len(x) // frame * frame].reshape(-1, frame))
-    edges = np.diff(np.concatenate([[0], (levels <= HEARD_QUIET_DBFS).astype(int), [0]]))
-    starts, stops = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
-    span = round(least * rate)
-    runs = [range(a, b) for a, b in zip(starts, stops, strict=True) if (b - a) * frame >= span]
-    return levels, runs
+def _lasting(levels: np.ndarray, rate: int, least: float) -> list[range]:
+    """The runs of heard quiet among a take's frame levels that last at least `least` seconds,
+    counted in samples, in order."""
+    frame, span = round(FRAME_SECONDS * rate), round(least * rate)
+    return [run for run in heard_quiet_runs(levels) if len(run) * frame >= span]
 
 
 def phrase_ends(
@@ -148,7 +145,7 @@ def phrase_ends(
     voiced and falls in under FALL_MS.
     """
     frame = round(FRAME_SECONDS * rate)
-    _, quiet = _heard_quiet(pcm, rate, PHRASE_QUIET_SECONDS)
+    quiet = _lasting(frame_levels(pcm, rate), rate, PHRASE_QUIET_SECONDS)
     runs = [(run.start * frame, run.stop * frame) for run in quiet]
     heard = []
     for end in ends:
@@ -179,14 +176,12 @@ def decay(pcm: np.ndarray, rate: int) -> dict:
     x = pcm.astype(np.float64) / 32768
     sounded = np.flatnonzero(pcm)
     end = int(sounded[-1]) + 1 if len(sounded) else len(pcm)
-    frame = round(0.01 * rate)
-    frames = 20 * np.log10(
-        np.sqrt(np.mean(x[: len(x) // frame * frame].reshape(-1, frame) ** 2, axis=1)) + 1e-12
-    )
+    frame = round(FRAME_SECONDS * rate)
+    frames = frame_levels(pcm, rate)
     speech = float(np.median(frames[frames > -40])) if np.any(frames > -40) else -40.0
-    window = x[max(0, end - round(0.03 * rate)) : max(0, end - round(0.01 * rate))]
-    drop = 20 * np.log10(np.sqrt(np.mean(window**2)) + 1e-12) - speech if len(window) else -99.0
-    part = x[max(0, end - round(0.05 * rate)) : max(0, end - round(0.01 * rate))]
+    window = pcm[max(0, end - round(0.03 * rate)) : max(0, end - frame)]
+    drop = level_dbfs(window) - speech if len(window) else -99.0
+    part = x[max(0, end - round(0.05 * rate)) : max(0, end - frame)]
     part = part - part.mean() if len(part) else part
     voiced = 0.0
     if len(part) and np.sqrt(np.mean(part**2)) >= 10 ** (-45 / 20):
@@ -194,13 +189,12 @@ def decay(pcm: np.ndarray, rate: int) -> dict:
         corr = corr / (corr[0] + 1e-12)
         low, high = rate // 400, rate // 90
         voiced = float(corr[low:high].max()) if high < len(corr) else 0.0
-    last = x[max(0, end - round(0.01 * rate)) : end]
-    final = float(20 * np.log10(np.sqrt(np.mean(last**2)) + 1e-12)) if len(last) else -120.0
+    final = level_dbfs(pcm[max(0, end - frame) : end])
     return {
         "tail_drop_db": round(float(drop), 1),
         "tail_voicing": round(voiced, 2),
         "final_dbfs": round(final, 1),
-        "decays": bool((voiced < 0.6 or drop <= -15) and final <= -55),
+        "decays": bool((voiced < 0.6 or drop <= -15) and final <= HEARD_QUIET_DBFS),
     }
 
 
@@ -213,7 +207,7 @@ def ending(pcm: np.ndarray, rate: int, gains: tuple[float, ...] = FALL_GAINS) ->
     final syllable decays, and that syllable, if voiced, does not stop within FALL_MS at any
     of `gains`.
     """
-    window = round(0.01 * rate)
+    window = round(FRAME_SECONDS * rate)
     tail = pcm[-round(0.3 * rate) :].astype(np.float64) / 32768
     levels = np.sqrt(np.mean(tail[: len(tail) // window * window].reshape(-1, window) ** 2, axis=1))
     last = float(np.sqrt(np.mean((pcm[-round(0.03 * rate) :].astype(np.float64) / 32768) ** 2)))
@@ -245,7 +239,8 @@ def sound_after(pcm: np.ndarray, rate: int, last_end: float) -> dict | None:
     """
     frame = round(FRAME_SECONDS * rate)
     start = min(len(pcm), max(0, round(last_end * rate)))
-    levels, runs = _heard_quiet(pcm[start:], rate, DECAYED_SECONDS)
+    levels = frame_levels(pcm, rate, start)
+    runs = _lasting(levels, rate, DECAYED_SECONDS)
     if not runs:
         return None
     decayed = runs[0].stop
@@ -269,8 +264,7 @@ def opening(pcm: np.ndarray, rate: int, first_word: float | None = None) -> dict
     such an onset would step out of digital silence. Without a first word, only a take whose
     first 10 ms are heard as quiet opens its clip in quiet.
     """
-    head = pcm[: round(0.01 * rate)].astype(np.float64) / 32768
-    level = float(20 * np.log10(np.sqrt(np.mean(head**2)) + 1e-12))
+    level = level_dbfs(pcm[: round(FRAME_SECONDS * rate)])
     quiet = level <= HEARD_QUIET_DBFS
     if first_word is None:
         releasable, clip_quiet = False, quiet

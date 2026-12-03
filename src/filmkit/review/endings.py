@@ -20,17 +20,21 @@ from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.run_on import ALIGNER_STEP_SECONDS
 from filmkit.narration.take_edges import decay, ending, phrase_ends
 from filmkit.review.support import aligned_thoughts, wav_frames
+from filmkit.soundtrack.quiet import FRAME_SECONDS, HEARD_QUIET_DBFS
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     import filmkit.production as production
 
+# The frame and the line of heard quiet, as the method texts write them.
+_FRAME = f"{FRAME_SECONDS * 1000:g} ms"
+_LINE = f"{HEARD_QUIET_DBFS:g} dBFS"
 ENDING = (
-    "final 30 ms RMS <= 0.01, or <= 0.02 with final 10 ms <= 0.12 of the last-300 ms "
-    "peak; and the 20 ms ending 10 ms before the take's last nonzero sample is "
+    f"final 30 ms RMS <= 0.01, or <= 0.02 with final {_FRAME} <= 0.12 of the last-300 ms "
+    f"peak; and the 20 ms ending {_FRAME} before the take's last nonzero sample is "
     "unvoiced (autocorrelation < 0.6, 90-400 Hz) or at least 15 dB below the take's "
-    "speech median, and the 10 ms ending at that sample is at most -55 dBFS; and a "
+    f"speech median, and the {_FRAME} ending at that sample is at most {_LINE}; and a "
     "voiced final (autocorrelation >= 0.8 over the 15 ms before it) does not fall "
     "from -40 to -65 dBFS in under 6 ms, taken as the median over every sample phase "
     "of the 1 ms frame grid, on the take's scale and with both bounds lowered by each "
@@ -41,7 +45,7 @@ ENDING = (
 PHRASE_ENDING = (
     "every phrase-final unit inside a thought (one followed by a clause, phrase or "
     "sentence mark) whose aligned end lies in, or within 0.1 s before, a run of at least "
-    "80 ms of 10 ms frames at or below -55 dBFS on the takes' scale is heard; its voiced "
+    f"80 ms of {_FRAME} frames at or below {_LINE} on the takes' scale is heard; its voiced "
     "last syllable must not fall from -40 to -65 dBFS in under 6 ms, judged as a "
     "delivered thought's final fall is"
 )

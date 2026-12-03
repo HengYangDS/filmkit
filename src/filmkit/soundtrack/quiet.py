@@ -1,10 +1,13 @@
 """Find and shape the quiet a listener hears inside and between spoken units.
 
 A recording is native quiet where its peak stays at most QUIET_PCM, and heard as quiet where
-its 10 ms frames stay at most HEARD_QUIET_DBFS. The quiet between two aligned items is measured
-in their join window. The pauses inside each thought are capped and lengthened here, as the
-assembly and the narration's caption line shape a recording (`shape_inner_quiet`), and digital
-quiet is spliced into or out of a recording at points, with the aligned times moved to match.
+its 10 ms frames stay at most HEARD_QUIET_DBFS. The RMS level of the channel mean, of a window
+or of each whole frame, and the runs of frames heard as quiet are read here (`level_dbfs`,
+`frame_levels`, `heard_quiet_runs`) for the soundtrack, the narration's takes and the review.
+The quiet between two aligned items is measured in their join window. The pauses inside each
+thought are capped and lengthened here, as the assembly and the narration's caption line shape
+a recording (`shape_inner_quiet`), and digital quiet is spliced into or out of a recording at
+points, with the aligned times moved to match.
 """
 
 from __future__ import annotations
@@ -56,10 +59,38 @@ def _frame_dbfs(mono: np.ndarray) -> np.ndarray:
     return 20 * np.log10(np.sqrt(np.mean(mono**2, axis=-1)) + 1e-12)
 
 
+def level_dbfs(audio: np.ndarray) -> float:
+    """The RMS level in dBFS of the channel mean of a window of 16-bit samples of any length, or
+    -120 dBFS for none."""
+    return float(_frame_dbfs(_mono(audio))) if len(audio) else -120.0
+
+
+def frame_levels(
+    audio: np.ndarray, rate: int, first: int = 0, last: int | None = None
+) -> np.ndarray:
+    """The levels in dBFS of the whole 10 ms frames of 16-bit samples from `first` to `last`.
+
+    Frames of FRAME_SECONDS run from `first`, each read as the RMS of its channel mean, up to
+    `last` or the samples' end; the part of a frame before that end is read by none of them, and
+    a window that holds no whole frame gives none.
+    """
+    frame = round(FRAME_SECONDS * rate)
+    last = len(audio) if last is None else min(last, len(audio))
+    count = max(0, (last - first) // frame)
+    return _frame_dbfs(_mono(audio[first : first + count * frame]).reshape(count, frame))
+
+
+def heard_quiet_runs(levels: np.ndarray) -> list[range]:
+    """Each run of frame levels at or under HEARD_QUIET_DBFS, as a range of frame indices, in
+    order; each reader keeps the runs that last as long as its own least."""
+    edges = np.diff(np.concatenate([[0], (levels <= HEARD_QUIET_DBFS).astype(int), [0]]))
+    starts, stops = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+    return [range(start, stop) for start, stop in zip(starts, stops, strict=True)]
+
+
 def heard_before(audio: np.ndarray, stop: int, rate: int) -> bool:
-    """Whether the 10 ms before stop are heard: their RMS is above HEARD_QUIET_DBFS."""
-    part = audio[max(0, stop - round(FRAME_SECONDS * rate)) : stop]
-    return bool(len(part)) and bool(_frame_dbfs(_mono(part)) > HEARD_QUIET_DBFS)
+    """Whether the 10 ms before stop are heard: their level is above HEARD_QUIET_DBFS."""
+    return level_dbfs(audio[max(0, stop - round(FRAME_SECONDS * rate)) : stop]) > HEARD_QUIET_DBFS
 
 
 def release_tail(audio: np.ndarray, stop: int, rate: int, seconds: float = RELEASE_SECONDS) -> int:
@@ -104,14 +135,10 @@ def heard_quiet_run(audio: np.ndarray, first: int, last: int, rate: int) -> tupl
     """The longest run of 10 ms frames heard as quiet within [first, last), in samples.
 
     A frame is heard as quiet when the RMS of its channel mean is at most
-    HEARD_QUIET_DBFS; frames start at first.
+    HEARD_QUIET_DBFS; frames start at first (`frame_levels`).
     """
     frame = round(FRAME_SECONDS * rate)
-    count = (last - first) // frame
-    if count <= 0:
-        return None
-    mono = _mono(audio[first : first + count * frame])
-    run = longest_run(_frame_dbfs(mono.reshape(count, frame)) <= HEARD_QUIET_DBFS)
+    run = longest_run(frame_levels(audio, rate, first, last) <= HEARD_QUIET_DBFS)
     return None if run is None else (first + run[0] * frame, first + run[1] * frame)
 
 

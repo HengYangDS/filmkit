@@ -53,7 +53,6 @@ def answers(rng: np.random.Generator) -> dict[str, object]:
     """One drawn take's answer from each reader, to drawn questions."""
     pcm, rate = drawn_take(rng)
     stereo = np.stack([pcm, np.roll(pcm, 1)], axis=1)
-    mono = stereo.astype(np.float64).mean(axis=1) / 32768
     seconds = len(pcm) / rate
     ends = sorted(int(end) for end in rng.integers(0, len(pcm), 4))
     last_end, thought_end, first_word = (float(t) for t in rng.uniform(0, seconds, 3))
@@ -70,9 +69,11 @@ def answers(rng: np.random.Generator) -> dict[str, object]:
         "run_on_cut": run_on.run_on_cut(pcm, rate, thought_end, next_start),
         "heard_quiet_run": soundtrack_quiet.heard_quiet_run(stereo, first, last, rate),
         "heard_before": soundtrack_quiet.heard_before(stereo, stop, rate),
-        "review_frame_levels": review_measurement.frame_levels(mono, rate).tobytes(),
-        "review_window_levels": [review_measurement.dbfs(mono[a:b]) for a, b in windows],
-        "review_quiet_edges": review_measurement.quiet_edges(stereo, mono, rate),
+        # The review's audio structure and quiet edges read the soundtrack's frame and window
+        # levels, which give the bytes its own readings gave before the reading was shared.
+        "review_frame_levels": soundtrack_quiet.frame_levels(stereo, rate).tobytes(),
+        "review_window_levels": [soundtrack_quiet.level_dbfs(stereo[a:b]) for a, b in windows],
+        "review_quiet_edges": review_measurement.quiet_edges(stereo, rate),
     }
 
 
