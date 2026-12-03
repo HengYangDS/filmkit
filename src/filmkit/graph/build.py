@@ -1,18 +1,18 @@
 """`filmkit build`: the targets made fresh from the run records, one node at a time (design
 decision 3 of build-a-film-by-its-verbs).
 
-A build takes the targets' closure, the nodes they name and every node upstream of them by a
-path or by a wait (`plan.wanted`), and visits it in the order the table derives over both. At
-each node's turn it judges the node again against the files as they stand (`plan.plan`), so
+A build takes the targets' closure, the nodes they name, `all` where it names none, and every node
+upstream of them by a path or by a wait (`scope`), and visits it in the order the table derives over
+both. At each node's turn it judges the node again against the files as they stand (`plan.plan`), so
 that a node behind only because a node upstream was stale is fresh again once that node has run
-without changing its outputs, and a node held by a gate that ran again and passed is fresh by
-its own inputs: neither is run. It runs a node, its owner's call (`Node.run`) in this process
-inside the seam (`runs.run`), which writes the node's run record, only where the node is stale,
-and not where its refusal stands (`plan.Entry.standing`): a gate whose verdict depends only on what
-its record states, stale only by a refusal with nothing it reads changed since, would refuse the
-same, so that refusal is the node's, in its own line. A node behind a refused or failed node, or
-waiting on a gate that did not pass, is not run; nodes not downstream of it go on. A node with
-no run, the narration, is never run here.
+without changing its outputs, and a node held by a gate that ran again and passed is fresh by its
+own inputs: neither is run. It runs a node, its owner's call (`Node.run`) in this process inside the
+seam (`runs.run`), which writes the node's run record, only where the node is stale, and not where
+its refusal stands (`plan.Entry.standing`): a gate whose verdict depends only on what its record
+states, stale only by a refusal with nothing it reads changed since, would refuse the same, so that
+refusal is the node's, in its own line. A node behind a refused or failed node, or waiting on a gate
+that did not pass, is not run; nodes not downstream of it go on. A node with no run, the narration,
+is never run here.
 
 A node the plan states kept at its turn is adopted, not run (`adopt`; design decision 8 of
 key-outputs-by-their-inputs): where every output its kept record states hashes as it states, that
@@ -262,13 +262,21 @@ def lacking(named: Iterable[str]) -> list[str]:
     return [str(child_processes.absent(p)) for p in programs if shutil.which(p) is None]
 
 
+def scope(table: nodes.Table, targets: Iterable[str]) -> tuple[list[str], set[str]]:
+    """The targets a build makes, `all` where none is named, and the nodes it judges: those the
+    targets name and every node upstream of them (`plan.wanted`). The build, its verb and the plan
+    of its refusals ask it."""
+    asked = list(targets) or [plan.ALL]
+    return asked, plan.wanted(table, asked)
+
+
 def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
-    """Make the targets fresh: each stale node of their closure run and each kept node adopted in
-    the derived order, a node downstream of one that refused or failed, or held by a gate that did
-    not pass, left as it stands (`Built.held`); nothing runs where the closure must be scheduled
-    otherwise (`refusals`) or the host lacks a program its heavy work's tools name
-    (`missing_tools`)."""
-    closure = plan.wanted(table, list(targets))
+    """Make the targets fresh, `all` where none is named (`scope`): each stale node of their
+    closure run and each kept node adopted in the derived order, a node downstream of one that
+    refused or failed, or held by a gate that did not pass, left as it stands (`Built.held`);
+    nothing runs where the closure must be scheduled otherwise (`refusals`) or the host lacks a
+    program its heavy work's tools name (`missing_tools`)."""
+    _, closure = scope(table, targets)
     with records.once():
         judged = plan.judge_all(table, closure, False)
         refused = refusals(table, judged)

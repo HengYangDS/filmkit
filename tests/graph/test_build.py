@@ -38,6 +38,15 @@ def test_a_chain_is_built_from_nothing_in_the_derived_order_and_a_second_build_r
     assert (again.ran, again.refused, again.status) == ([], [], 0)
 
 
+def test_a_build_that_names_no_target_builds_all(table):
+    # One function of the build gives the target `all` where none is named, and the nodes the
+    # build of the targets judges (`build.scope`): with no target, the build judges what it judges
+    # for `all`, and the narrations, which `all` does not list, are not its to refuse.
+    built = build.build(table)
+    assert set(built.ran) == keys(*EVERY) | {"entry"}
+    assert (built.refused, built.status) == ([], 0)
+
+
 def test_an_edited_input_reruns_only_the_nodes_whose_inputs_then_change(table):
     build.build(table, ["all"])
     (repository.ROOT / "en/script.txt").write_text("the en script, edited")

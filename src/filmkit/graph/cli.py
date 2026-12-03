@@ -478,19 +478,18 @@ def narrations(table: Table, judged: plan.Planned) -> tuple[list[dict], list[dic
 def planned(targets: list[str], as_json: bool) -> int:
     """`filmkit plan`: each node of the targets' closure; then, under the command that builds
     the targets, `all` where none is named, each line that build refuses with, over the closure
-    it judges (`build.refusals`), and under `filmkit narrate` of each edition whose narration it
-    lists, each line that the verb refuses with; each record of hearing that the next selection
-    refuses or whose take the next narration makes anew (`narrations`); and each host program
-    that its heavy work's tools name and the host lacks (`build.missing_tools`), printed last; it
-    writes nothing."""
+    it judges (`build.scope`, `build.refusals`), and under `filmkit narrate` of each edition whose
+    narration it lists, each line that the verb refuses with; each record of hearing that the next
+    selection refuses or whose take the next narration makes anew (`narrations`); and each host
+    program that its heavy work's tools name and the host lacks (`build.missing_tools`), printed
+    last; it writes nothing."""
     from filmkit.graph import build, build_command, chain, plan
     from filmkit.narration import admission
 
-    asked = targets or [plan.ALL]
     try:
         table = chain.table()
         judged = plan.plan(table, targets)
-        keys = plan.wanted(table, asked)
+        asked, keys = build.scope(table, targets)
     except ValueError as error:
         sys.exit(f"filmkit plan: {error}")
     building = [entry for entry in judged.closure if entry.key in keys]
@@ -521,7 +520,7 @@ def built(targets: list[str]) -> int:
     stopped = "The build was stopped by {request}; the node it was running was ended with it"
     with child_processes.ending(stopped):
         try:
-            done = build.build(chain.table(), targets or ["all"])
+            done = build.build(chain.table(), targets)
         except ValueError as error:
             sys.exit(f"filmkit build: {error}")
     for key in done.ran:
