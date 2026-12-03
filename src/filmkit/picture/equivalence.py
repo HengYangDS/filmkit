@@ -241,9 +241,9 @@ def compare_decoded(
         # whatever cuts the wait for the decodes short.
         deadline = threading.Timer(DECODE_DEADLINE, lambda: [p.kill() for p in processes])
         deadline.daemon = True
-        with child_processes.held_back():
-            deadline.start()
         try:
+            with child_processes.held_back():
+                deadline.start()
             for frame in frames:
                 pair = [process.stdout.read(length) for process in processes]
                 if any(len(data) != length for data in pair):

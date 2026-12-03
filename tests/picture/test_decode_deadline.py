@@ -113,3 +113,47 @@ def test_a_decode_deadline_starts_holding_the_requests_back(decoding, monkeypatc
     assert not requests.intersection(main_mask), (
         f"main thread holds back {main_mask} after deadline started"
     )
+
+
+class RequestAtTheEnd:
+    """A hold whose end hands over a request that arrived meanwhile, as `held_back` does."""
+
+    def __enter__(self):
+        return None
+
+    def __exit__(self, *_):
+        raise Terminated(signal.SIGTERM)
+
+
+class WaitedDecode(Decode):
+    """A decode that ends by itself and records that it was waited for."""
+
+    waited: list["WaitedDecode"] = []
+
+    def wait(self):
+        WaitedDecode.waited.append(self)
+        return 0
+
+
+def test_a_request_at_a_deadline_start_waits_for_the_decode_and_cancels_it(decoding, monkeypatch):
+    monkeypatch.setattr(faults.child_processes, "held_back", RequestAtTheEnd)
+    monkeypatch.setattr(faults.subprocess, "Popen", WaitedDecode)
+    WaitedDecode.waited = []
+    with pytest.raises(Terminated):
+        faults.decode(["a-decoder"], 6, decoding / "decode.log", 3, lambda frame, plane: None)
+    (timer,) = Timer.made
+    assert (timer.started, timer.cancelled) == ("daemon", True)
+    assert len(WaitedDecode.waited) == 1
+
+
+def test_a_request_at_the_deadline_start_of_two_decodes_waits_for_both(decoding, monkeypatch):
+    monkeypatch.setattr(equivalence.child_processes, "held_back", RequestAtTheEnd)
+    monkeypatch.setattr(equivalence.subprocess, "Popen", WaitedDecode)
+    monkeypatch.setattr(equivalence, "decode_command", lambda path, frames: ["a-decoder"])
+    WaitedDecode.waited = []
+    pictures = {"captioned": decoding / "a.mp4", "uncaptioned": decoding / "b.mp4"}
+    with pytest.raises(Terminated):
+        equivalence.compare_decoded(pictures, (2, 2), [0, 1], (0, 2), decoding)
+    (timer,) = Timer.made
+    assert (timer.started, timer.cancelled) == ("daemon", True)
+    assert len(WaitedDecode.waited) == 2

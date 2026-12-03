@@ -261,9 +261,9 @@ def decode(
         # whatever cuts the wait for the decode short.
         timer = threading.Timer(deadline, process.kill)
         timer.daemon = True
-        with child_processes.held_back():
-            timer.start()
         try:
+            with child_processes.held_back():
+                timer.start()
             for frame in range(count):
                 data = process.stdout.read(length)
                 if len(data) != length:
