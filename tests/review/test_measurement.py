@@ -3,6 +3,7 @@ structure, the speech flow, the endings and the boundaries, and what the review 
 
 import subprocess
 import sys
+import tracemalloc
 import wave
 
 import numpy as np
@@ -242,6 +243,33 @@ def test_the_review_counts_the_soundtrack_s_frames_by_the_soundtrack_s_frame(
     }
     monkeypatch.undo()
     assert review_measurement.FRAMES_PER_SECOND == round(1 / soundtrack_quiet.FRAME_SECONDS)
+
+
+def test_the_audio_structure_holds_one_double_copy_of_the_soundtrack_at_a_time(
+    narration, monkeypatch
+):
+    # Reading the samples, their frame levels and their channel mean peaks at 7 times the
+    # samples' bytes when one copy in double precision stands at a time, and at 9 times when the
+    # channel mean is kept while the frame levels make their own; the measures after them are
+    # stood in by nothing here.
+    path, timeline, assembly = narration
+    for name in (
+        "designed_hierarchy",
+        "heard_hierarchy",
+        "boundary_ratios",
+        "quiet_edges",
+        "level_continuity",
+        "chapter_profile",
+    ):
+        monkeypatch.setattr(review_measurement, name, lambda *args: None)
+    samples = review_support.wav_frames(path)[0].nbytes
+    tracemalloc.start()
+    try:
+        review_measurement.audio_structure("en", path, timeline, assembly)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 8 * samples
 
 
 def test_the_speech_flow_records_pauses_by_their_marks_and_steps_between_thoughts(narration):

@@ -389,8 +389,10 @@ def audio_structure(code: str, soundtrack: Path, timeline: dict, assembly: dict)
     continuity and the chapter profile of rate, pitch and level.
     """
     pcm, rate = wav_frames(soundtrack)
-    mono = pcm.astype(np.float64).mean(axis=1) / 32768
+    # The frame levels are read before the channel mean is kept for the pitch and the syllables,
+    # so one copy of the soundtrack in double precision stands at a time.
     levels = soundtrack_quiet.frame_levels(pcm, rate)
+    mono = pcm.astype(np.float64).mean(axis=1) / 32768
     quiet = levels < QUIET_DBFS
     return {
         "method": STRUCTURE_METHOD,
