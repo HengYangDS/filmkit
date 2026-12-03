@@ -2,7 +2,7 @@
 
 ### Requirement: A frame's level and heard quiet are read in one place
 
-The engine SHALL read the dBFS level of a window of 16-bit samples read alone, and of their whole 10 ms frames from a first sample, each as 20·log10 of the RMS of their channel mean plus 1e-12, and the runs of frames at or under `HEARD_QUIET_DBFS`, through one public reading of `soundtrack/quiet.py`, with the frame's length and the line from its constants. Each reader SHALL keep its own window, least run and line. No other module SHALL import a name of `soundtrack/quiet.py` that begins with `_`.
+The engine SHALL read the dBFS level of a window of 16-bit samples read alone (not a grid of windows read at every sample phase), and of their whole 10 ms frames from a first sample, each as 20·log10 of the RMS of their channel mean plus 1e-12, and the runs of frames at or under `HEARD_QUIET_DBFS`, through one public reading of `soundtrack/quiet.py`, with the frame's length and the line from its constants. Each reader SHALL keep its own window, least run and line.
 
 #### Scenario: The answers on a seeded set
 
@@ -33,6 +33,10 @@ The engine SHALL read the dBFS level of a window of 16-bit samples read alone, a
 
 - **WHEN** a take holds a run of three frames at or under the line where a phrase end asks for eight
 - **THEN** the run-on cut finds that run and the phrase end does not, each by its own least
+
+### Requirement: The soundtrack's quiet module keeps its private names
+
+No module of the engine outside `soundtrack/quiet.py` SHALL import a name of `soundtrack/quiet.py` that begins with `_`.
 
 #### Scenario: A private name
 
