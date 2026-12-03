@@ -389,10 +389,14 @@ def _timed_segment(clip: Clip, gap: int, kind: str, begin: float, end: float) ->
 
 
 def _assembly_record(clip: Clip, start_sample: int) -> dict:
-    """The receipt record of a laid-out clip."""
+    """The receipt record of a laid-out clip, named by its segment and its audio.
+
+    No field names a file: a take kept by a pronunciation edit is renamed by its new request
+    (`filmkit.narration.carry`), and the record must not move with it, so that every node
+    that binds the record by its digest stays fresh.
+    """
     return {
         "id": clip.segment["id"],
-        "path": clip.record["path"],
         "source_sha256": clip.record["wav_sha256"],
         "trim_start": clip.trim_start,
         "trim_end": clip.trim_end,
@@ -494,8 +498,9 @@ def _receipt(
     peak: int,
     program_level: dict,
 ) -> dict:
-    """The assembly receipt: the policy, the gaps, each record, the runtime and the credits as
-    laid out, the program level and the caption fields, the times in seconds."""
+    """The assembly receipt: the policy, the gaps, each recording named by its segment and its
+    audio's SHA-256, the runtime and the credits as laid out, the program level and the caption
+    fields, the times in seconds."""
     return {
         "script_sha256": sha(edition.script),
         "assembly_mode": "native-speech-designed-pauses",
