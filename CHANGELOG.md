@@ -4,6 +4,10 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **A frame's level and heard quiet are read in one place** (OpenSpec Change `read-a-takes-frames-and-quiet-in-one-place`). The engine read the level of a 10 ms frame, or of a window, in eight places outside the soundtrack's quiet module, each framing or reading it by hand and one through a private name of that module, and the review restated the frame by hand. `soundtrack.quiet` now reads the level of a window (`level_dbfs`), the levels of the whole 10 ms frames of a take or a soundtrack from a first sample (`frame_levels`) and their runs of heard quiet (`heard_quiet_frame_runs`), each level as 20·log10 of the RMS of the channel mean plus 1e-12, computed in double precision. The phrase ends, the sound after the last word, the decay, the opening, the run-on cut, the soundtrack's clip starts, its longest heard quiet and its 10 ms before a stop, and the review's audio structure and quiet edges read them, each keeping its own least run, and the review counts its frames and the decay's lead by the soundtrack's frame. The review's own `frame_levels` and `dbfs` are removed, its `quiet_edges` takes the samples and the rate alone, and its audio structure holds one copy of the soundtrack in double precision at a time. Each reader's answer is unchanged on every take that holds a sample, within its samples, as a seeded set of synthetic and real takes shows; the review's method texts read byte for byte as before, and no film's output changes.
+
 ## [0.43.0] - 2026-12-03
 
 ### Changed

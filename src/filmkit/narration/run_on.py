@@ -96,9 +96,9 @@ def thought_bounds(items: list[dict], spoken: str, run_on: str) -> tuple[float, 
 def run_on_cut(pcm: np.ndarray, rate: int, thought_end: float, next_start: float) -> int | None:
     """The sample that ends a run-on take's thought, or None without quiet before its next words.
 
-    From the thought's aligned end, 10 ms frames are read up to one aligner step past the next
-    unit's aligned start; the cut is the end of the first CUT_QUIET_FRAMES frames in a row
-    heard as quiet.
+    From the thought's aligned end, the take's whole 10 ms frames are read up to one aligner
+    step past the next unit's aligned start, as `soundtrack.quiet.frame_levels` reads them; the
+    cut is the end of the first CUT_QUIET_FRAMES frames in a row heard as quiet.
     """
     frame = round(FRAME_SECONDS * rate)
     first = round(thought_end * rate)

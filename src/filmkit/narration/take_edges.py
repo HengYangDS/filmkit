@@ -138,11 +138,12 @@ def phrase_ends(
 ) -> list[dict]:
     """How the heard phrase ends of a mono 16-bit take fall silent.
 
-    `ends` are the samples where aligned phrase-final units end. A phrase end is heard where it
-    lies in a run of at least PHRASE_QUIET_SECONDS of 10 ms frames at or below HEARD_QUIET_DBFS,
-    or where such a run begins within PHRASE_REACH_SECONDS after it, and its last syllable is
-    judged by `final_fall` at `gains` over the take up to that run's end: it stops when it is
-    voiced and falls in under FALL_MS.
+    `ends` are the samples where aligned phrase-final units end. The take is read in its whole
+    10 ms frames from its first sample, as `soundtrack.quiet.frame_levels` reads them. A phrase
+    end is heard where it lies in a run of at least PHRASE_QUIET_SECONDS of frames at or below
+    HEARD_QUIET_DBFS, or where such a run begins within PHRASE_REACH_SECONDS after it, and its
+    last syllable is judged by `final_fall` at `gains` over the take up to that run's end: it
+    stops when it is voiced and falls in under FALL_MS.
     """
     frame = round(FRAME_SECONDS * rate)
     quiet = _lasting(frame_levels(pcm, rate), rate, PHRASE_QUIET_SECONDS)
@@ -168,10 +169,13 @@ def decay(pcm: np.ndarray, rate: int) -> dict:
 
     The take ends at its last nonzero sample. The 20 ms ending 10 ms before it must be
     unvoiced (normalized autocorrelation below 0.6 at 90-400 Hz over the 40 ms before
-    it) or at least 15 dB below the take's speech median (10 ms RMS frames above
-    -40 dBFS), so the quiet that follows never begins on voicing. The last 10 ms must
-    also lie at or below -55 dBFS, the production's heard quiet before the program
-    gain, so an unvoiced final such as a fricative has died away rather than been cut.
+    it) or at least 15 dB below the take's speech median (the median of its whole 10 ms
+    frames from its first sample above -40 dBFS, as `soundtrack.quiet.frame_levels` reads
+    them), so the quiet that follows never begins on voicing. The last 10 ms must also lie
+    at or below HEARD_QUIET_DBFS, the production's heard quiet before the program gain, so
+    an unvoiced final such as a fricative has died away rather than been cut. The levels of
+    the 20 ms and of the last 10 ms are each read whole, as `soundtrack.quiet.level_dbfs`
+    reads a window.
     """
     x = pcm.astype(np.float64) / 32768
     sounded = np.flatnonzero(pcm)
@@ -232,7 +236,8 @@ def sound_after(pcm: np.ndarray, rate: int, last_end: float) -> dict | None:
     """The sound a mono 16-bit take holds after its last word, or None where it holds none.
 
     The take is read from `last_end`, the end of its last aligned item in seconds, to its end, in
-    frames of FRAME_SECONDS. Its voice has decayed at the first run of at least DECAYED_SECONDS of
+    the whole frames of FRAME_SECONDS from that sample that `soundtrack.quiet.frame_levels`
+    reads. Its voice has decayed at the first run of at least DECAYED_SECONDS of
     frames at or below HEARD_QUIET_DBFS, and every frame above that line after the run is a sound
     after the last word: the first one's time after the word, the heard frames' seconds and the
     loudest one's level in dBFS.
@@ -262,7 +267,9 @@ def opening(pcm: np.ndarray, rate: int, first_word: float | None = None) -> dict
     aligned item, which starts at `first_word` seconds, or else in its codec onset released to
     digital silence when the onset is releasable. A take heard from its first sample without
     such an onset would step out of digital silence. Without a first word, only a take whose
-    first 10 ms are heard as quiet opens its clip in quiet.
+    first 10 ms are heard as quiet opens its clip in quiet. Those 10 ms are read whole, as
+    `soundtrack.quiet.level_dbfs` reads a window, so a take shorter than a frame is read by all
+    its samples.
     """
     level = level_dbfs(pcm[: round(FRAME_SECONDS * rate)])
     quiet = level <= HEARD_QUIET_DBFS
