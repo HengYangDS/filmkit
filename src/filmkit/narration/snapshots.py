@@ -4,10 +4,13 @@ voice's tokenizer files.
 The supply task places each snapshot in its folder below the repository root through
 huggingface_hub, which records every downloaded file's hub revision and hash beside it. A
 snapshot whose weights or recorded revision differ from its pins is refused before a model
-loads from it. The voice also pins the SHA-256 of the three files its tokenizer loads from, which
-the readings check reads before any model loads (`filmkit.narration.voice_tokens`) and the
-supply's part `tokenizer` places alone (`filmkit.supply`); the pins are the one fact of their
-bytes, and the hub's record of their revision is not read.
+loads from it. Whether each weights file and its record stand at the pins is found without
+hashing the weights (`placed`), so that a narration's checks before its first effect read it;
+the weights are hashed where the model loads (`verify`). The voice also pins the SHA-256 of
+the three files its tokenizer loads from, which the readings check reads before any model loads
+(`filmkit.narration.voice_tokens`) and the supply's part `tokenizer` places alone
+(`filmkit.supply`); the pins are the one fact of their bytes, and the hub's record of their
+revision is not read.
 """
 
 from __future__ import annotations
@@ -54,23 +57,36 @@ class Snapshot:
                 return f"{place}/{name} differs from its pinned SHA-256"
         return None
 
+    def placed(self, folder: Path | None = None) -> list[str]:
+        """A line for each weights file that the folder lacks and for each hub record beside one
+        that is missing or names another revision or SHA-256 than the pins, read without hashing
+        the weights; none where the snapshot stands placed at its revision. The folder is the
+        snapshot's own unless another is named."""
+        place = repository.ROOT / (folder or self.folder)
+        found = []
+        for name, digest in self.weights.items():
+            record = place / DOWNLOAD_RECORDS / f"{name}.metadata"
+            if not (place / name).is_file():
+                found.append(f"The {self.name} weights are not placed: {name}")
+            elif not record.is_file():
+                found.append(f"The {self.name} snapshot does not record its hub revision")
+            elif record.read_text().splitlines()[:2] != [self.revision, digest]:
+                found.append(f"The {self.name} snapshot is not hub revision {self.revision}")
+        return found
+
     def verify(self, folder: Path | None = None) -> None:
-        """Refuse a folder whose weights or recorded revision differ from the pins.
+        """Refuse a folder whose snapshot is not placed at its revision, with the first line of
+        `placed`, or whose weights differ from the pinned SHA-256.
 
         The folder is the snapshot's own unless another is named.
         """
-        folder = repository.ROOT / (folder or self.folder)
+        missing = self.placed(folder)
+        if missing:
+            raise SnapshotError(missing[0])
+        place = repository.ROOT / (folder or self.folder)
         for name, digest in self.weights.items():
-            weights = folder / name
-            if not weights.is_file() or repository.sha(weights) != digest:
+            if repository.sha(place / name) != digest:
                 msg = f"The {self.name} weights differ from the pinned SHA-256: {name}"
-                raise SnapshotError(msg)
-            record = folder / DOWNLOAD_RECORDS / f"{name}.metadata"
-            if not record.is_file():
-                msg = f"The {self.name} snapshot does not record its hub revision"
-                raise SnapshotError(msg)
-            if record.read_text().splitlines()[:2] != [self.revision, digest]:
-                msg = f"The {self.name} snapshot is not hub revision {self.revision}"
                 raise SnapshotError(msg)
 
 

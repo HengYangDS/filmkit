@@ -109,11 +109,11 @@ from filmkit.narration.admission import (
     RECORD,
     admitted,
     entries,
+    first_cast,
     leftovers,
     narration_due,
     speech_jobs,
     without_refused_run_ons,
-    without_stale_retakes,
 )
 from filmkit.narration.candidates import FIRST, STRIDE, bind
 from filmkit.narration.narrate import evidence_paths
@@ -391,7 +391,7 @@ def write_record(
 
 def begin(code: str, asked: dict, former: dict, released: list[str]) -> None:
     """Say that a run is under way before its first effect: no thought is unsettled by it yet,
-    and it releases the retakes it names (`without_stale_retakes`, `without_refused_run_ons`).
+    and it releases the retakes it names (`first_cast`).
     `former` is the record that a former run left (`left`)."""
     # A former run's fit and measurement are not this run's: nothing of the count is kept
     # between runs.
@@ -408,9 +408,7 @@ def converge(
     with. `former` is what the checks gave the caller (`admitted`); `stale`, that the plan calls
     the node `narrate` stale, which a narration makes fresh whether or not a take is due."""
     asked = {"rounds": rounds, "takes": takes}
-    cast, released = without_stale_retakes(code)
-    cast, freed = without_refused_run_ons(code, cast)
-    released += freed
+    cast, released = first_cast(code)
     begin(code, asked, former, released)
     if released:
         # Released before the first narration, which makes those thoughts' takes anew.
@@ -525,7 +523,7 @@ def converged(code: str, *, rounds: int = 2, takes: int = 3, stale: bool = False
     unsettled or refused is a run that did not complete, and a run that a request or a fault
     ends states no measurement.
     """
-    former = admitted(code)
+    former = admitted(code, stale)
     with seam.run(code, COMMAND) as run:
         record = converge(code, former, rounds=rounds, takes=takes, stale=stale)
         unsettled = record["unsettled"]

@@ -1,5 +1,6 @@
 """What a narration plans before its voice model loads: the request, each segment's job, the
-rule that names a take's files, and whether a job's take stands to be reused.
+rule that names a take's files, whether a job's take stands to be reused, and each job's state as
+the dry run prints it (`state`).
 
 The synthesis's planning half (`filmkit.narration.synthesis`), which imports these names and calls
 them as its own. The convergence's checks before its first effect (`filmkit.narration.admission`)
@@ -121,7 +122,7 @@ def load_request(argv: list[str] | None = None) -> Request:
     from filmkit.places import places
 
     reference = places(options.language, FILM.slug).reference
-    _check_cast(cast, reference)
+    check_cast(cast, reference)
     chosen = _chosen(script["segments"], options.ids)
     contract, contract_sha256 = pronunciation(options.language)
     # Each segment's spoken text is derived from its text through the edition's pronunciation, so
@@ -178,7 +179,7 @@ def below_root(option: str, named: str, *, file: bool = False) -> Path:
     return place
 
 
-def _check_cast(cast: dict, reference: str) -> None:
+def check_cast(cast: dict, reference: str) -> None:
     """Refuse a cast that does not condition the narrator on its exact reference: the recording
     at `reference`, compared with the cast's digest by the one comparison of a reference with its
     owner's digest (`references.recording_against_digest`), and the cast's transcript."""
@@ -267,6 +268,24 @@ def _started(job: Job) -> bool:
     """Whether the job's attempt started this exact request and wrote nothing else."""
     attempt = repository.read(job.attempt)
     return attempt.get("fingerprint") == job.fingerprint and attempt.get("state") == "started"
+
+
+def state(job: Job, request: Request) -> tuple[str, str | None]:
+    """A job's state as the synthesis's dry run prints it and the convergence asks it before its
+    first effect, `reuse`, `carry`, `generate` or `refuse`, with the refusal of one refused: a
+    retained recording, receipt or attempt that differs from its request (`reuse_or_refuse`), or a
+    renamed former take whose files differ so (`carry.found`)."""
+    # Imported here: the carry reads this module as it loads.
+    from filmkit.narration import carry
+
+    try:
+        retained = reuse_or_refuse(job)
+        carried = retained is None and carry.found(request, job) is not None
+    except RetainedUtteranceError as error:
+        return "refuse", str(error)
+    if retained is not None:
+        return "reuse", None
+    return ("carry" if carried else "generate"), None
 
 
 @dataclass(frozen=True)

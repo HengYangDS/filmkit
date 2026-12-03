@@ -95,6 +95,8 @@ import filmkit.child_processes as child_processes
 
 if TYPE_CHECKING:
     from filmkit.graph import plan
+    from filmkit.graph.nodes import Table
+    from filmkit.narration.admission import Foreseen
 
 
 # The review's commands, whose options `filmkit.review.round` states.
@@ -403,9 +405,22 @@ def editions(asked: str) -> tuple[str, ...]:
     return (asked,)
 
 
+def foreseeing(code: str, readiness: str | None, stale: bool) -> Foreseen:
+    """What an edition's narration meets before its first effect, as the verb and the plan state
+    it: the plan's readiness line alone where the plan calls the narration not ready
+    (`narrate.refusal`), since a missing input of its way is that line's; else what the
+    narration's inputs refuse (`admission.foreseen`), `stale` being the plan's word that its node
+    is stale."""
+    from filmkit.narration import admission
+
+    return admission.Foreseen([readiness], []) if readiness else admission.foreseen(code, stale)
+
+
 def narrated(asked: str, rounds: int, takes: int) -> int:
-    """`filmkit narrate`: refused, before any model loads, while the plan calls an edition's
-    narration not ready; else each edition asked converged in turn, as one run each, narrated
+    """`filmkit narrate`: refused, before any model loads and before any edition converges, with
+    every line of every edition asked (`foreseeing`): the plan's readiness line where it calls an
+    edition's narration not ready, else each refusal its inputs hold where every run or its first
+    narration reads them; else each edition asked converged in turn, as one run each, narrated
     once where the plan calls its node stale, and every edition's refusal, in lines, once all
     have run."""
     if rounds < 0 or takes < 1:
@@ -414,7 +429,7 @@ def narrated(asked: str, rounds: int, takes: int) -> int:
 
     codes = editions(asked)
     judged = {code: narrate.judged(code) for code in codes}
-    refusals = [line for line, _ in judged.values() if line]
+    refusals = [line for code in codes for line in foreseeing(code, *judged[code]).refusals]
     if refusals:
         sys.exit("\n".join(refusals))
     from filmkit.narration import converge
@@ -429,11 +444,30 @@ def narrated(asked: str, rounds: int, takes: int) -> int:
     return 0
 
 
+def narrations(table: Table, judged: plan.Planned) -> list[dict]:
+    """Each line that `filmkit narrate` refuses with, under its command, for each edition whose
+    narration a plan lists, in the table's order (`foreseeing`), its readiness asked of the
+    closure that the plan judged (`narrate.refusal`)."""
+    from filmkit.graph import narrate_command, nodes, plan
+    from filmkit.narration import narrate
+
+    found = []
+    for entry in judged.entries:
+        name, code = nodes.split(entry.key)
+        if name == "narrate":
+            readiness = narrate.refusal(code, table, judged.closure)
+            stated = foreseeing(code, readiness, entry.state == plan.STALE)
+            found += [{"command": narrate_command(code), "line": line} for line in stated.refusals]
+    return found
+
+
 def planned(targets: list[str], as_json: bool) -> int:
     """`filmkit plan`: each node of the targets' closure; then, under the command that builds
     the targets, `all` where none is named, each line that build refuses with, over the closure
-    it judges (`build.refusals`), and each host program that its heavy work's tools name and
-    the host lacks (`build.missing_tools`), printed last; it writes nothing."""
+    it judges (`build.refusals`), and under `filmkit narrate` of each edition whose narration it
+    lists, each line that the verb refuses with (`narrations`); and each host program that its
+    heavy work's tools name and the host lacks (`build.missing_tools`), printed last; it writes
+    nothing."""
     from filmkit.graph import build, build_command, chain, plan
 
     asked = targets or [plan.ALL]
@@ -446,6 +480,7 @@ def planned(targets: list[str], as_json: bool) -> int:
     building = [entry for entry in judged.closure if entry.key in keys]
     command = build_command(asked)
     refusals = [{"command": command, "line": said} for said in build.refusals(table, building)]
+    refusals += narrations(table, judged)
     missing = build.missing_tools(table, building)
     if as_json:
         stated = [entry.stated() for entry in judged.entries]

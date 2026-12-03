@@ -2,7 +2,8 @@
 state-each-refusal-in-the-plan): the plan's command imports no MLX module, so it runs on every
 host, as every test of the graph does; its command of every node runs in a child interpreter
 whose import system refuses `mlx`, `mlx_audio` and every module below them, on a copy of the
-sample with the pinned models placed."""
+sample with the pinned models placed and each narration's readiness stood in, so that the plan
+asks what each narration refuses (`admission.foreseen`) of both editions."""
 
 import json
 import os
@@ -14,8 +15,9 @@ import speech_models
 
 import filmkit.repository as repository
 
-# The child: the MLX runtime refused by the import system, then the plan's command; it prints the
-# plan's exit status, its JSON and each MLX module that stands loaded.
+# The child: the MLX runtime refused by the import system and the narration's readiness stood in,
+# then the plan's command; it prints the plan's exit status, its JSON and each MLX module that
+# stands loaded.
 CHILD = """
 import contextlib, importlib.abc, io, json, sys
 
@@ -25,7 +27,10 @@ class Refused(importlib.abc.MetaPathFinder):
             raise ImportError(f"refused: {name}")
 
 sys.meta_path.insert(0, Refused())
+import filmkit.narration.narrate as narrate
 from filmkit.graph import cli
+
+narrate.refusal = lambda *_: None
 
 said = io.StringIO()
 with contextlib.redirect_stdout(said):

@@ -103,6 +103,7 @@ def stand_in_table(tmp_path, monkeypatch):
     monkeypatch.setattr(repository, "ROOT", root)
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in stand_ins.TABLE})
     monkeypatch.delenv(opens.NODE, raising=False)
+    stand_ins.foreseeing_nothing(monkeypatch)
     return stand_ins.scratch(root)
 
 

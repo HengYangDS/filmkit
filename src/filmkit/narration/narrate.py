@@ -29,12 +29,15 @@ record of a run that narrates states how many processes the synthesis may use
 count is refused before any step.
 """
 
+from __future__ import annotations
+
 import argparse
 import enum
 import json
 import subprocess
 import sys
 import time
+from typing import TYPE_CHECKING
 
 import filmkit.child_processes as child_processes
 import filmkit.graph.runs as seam
@@ -44,6 +47,10 @@ from filmkit.graph import places as place_rule
 from filmkit.narration import processes
 from filmkit.narration.snapshots import ALIGNER as ALIGNER_SNAPSHOT
 from filmkit.production import CODES, Edition
+
+if TYPE_CHECKING:
+    from filmkit.graph.nodes import Table
+    from filmkit.graph.plan import Entry
 
 ALIGNER = ALIGNER_SNAPSHOT.folder
 
@@ -131,26 +138,36 @@ def steps(code: str, ids: str = "", scope: Scope = Scope.ALL) -> list[tuple[str,
     return [("narration", narration), *checks]
 
 
-def judged(code: str) -> tuple[str | None, bool]:
-    """How the plan judges an edition's narration (design decision 9 of
-    build-a-film-by-its-verbs): the line that refuses it while the plan calls it not ready,
-    naming each node before it that is not fresh with the verb that runs it, else None; and
-    whether its node is stale, which a narration that reuses every take makes fresh."""
-    from filmkit.graph import chain, plan, verify
+def refusal(code: str, table: Table, entries: list[Entry]) -> str | None:
+    """The line that refuses an edition's narration while a plan calls it not ready (design
+    decision 9 of build-a-film-by-its-verbs), from the entries of a plan that judged it: each
+    node before it, by a path or a wait, that is not fresh, named with the verb that runs it;
+    None where the plan calls it ready."""
+    from filmkit.graph import plan, verify
 
-    node, table = key("narrate", code), chain.table()
-    entries = plan.plan(table, [node]).entries
-    own = next(entry for entry in entries if entry.key == node)
-    stale = own.state == plan.STALE
-    if own.ready:
-        return None, stale
+    node = key("narrate", code)
+    if next(entry for entry in entries if entry.key == node).ready:
+        return None
+    upstream = table.closure(node)
     before = [
         verify.to_build(entry, table)
         for entry in entries
-        if entry.key != node and entry.state != plan.FRESH
+        if entry.key in upstream and entry.state != plan.FRESH
     ]
     why = "; ".join(before) or "an input it reads is missing"
-    return f"{node} is not ready, so it is not narrated: {why}", stale
+    return f"{node} is not ready, so it is not narrated: {why}"
+
+
+def judged(code: str) -> tuple[str | None, bool]:
+    """How the plan judges an edition's narration: the line that refuses it while the plan calls
+    it not ready (`refusal`), else None; and whether its node is stale, which a narration that
+    reuses every take makes fresh."""
+    from filmkit.graph import chain, plan
+
+    node, table = key("narrate", code), chain.table()
+    entries = plan.plan(table, [node]).entries
+    stale = next(entry for entry in entries if entry.key == node).state == plan.STALE
+    return refusal(code, table, entries), stale
 
 
 def main(argv: list[str] | None = None) -> None:

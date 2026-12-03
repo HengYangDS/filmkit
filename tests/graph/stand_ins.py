@@ -6,6 +6,7 @@ import os
 import time
 
 import filmkit.graph.chain as engine_chain
+import filmkit.narration.admission as admission
 import filmkit.repository as repository
 from filmkit.graph import nodes, opens, places, plan, runs
 from filmkit.production import Edition
@@ -139,14 +140,23 @@ def chain(*codes):
 
 def judging(monkeypatch, reasons):
     """The engine's table over the sample, each node judged by the stand-in reasons
-    `reasons(key)` gives it, fresh where it gives none, with every input standing."""
+    `reasons(key)` gives it, fresh where it gives none, with every input standing and the
+    narration's checks before its first effect finding nothing (`foreseeing_nothing`)."""
     monkeypatch.setattr(
         plan,
         "judged",
         lambda s, running, full: reasons(nodes.key(s.node.name, s.edition and s.edition.code)),
     )
     monkeypatch.setattr(plan, "exists", lambda path: True)
+    foreseeing_nothing(monkeypatch)
     return engine_chain.table()
+
+
+def foreseeing_nothing(monkeypatch):
+    """The narration's checks before its first effect stood in by ones that find nothing
+    (`admission.foreseen`), for a table whose narration has no script, cast or receipt standing
+    to read."""
+    monkeypatch.setattr(admission, "foreseen", lambda *_: admission.Foreseen([], []))
 
 
 def selecting(monkeypatch):

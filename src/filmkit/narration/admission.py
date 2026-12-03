@@ -1,29 +1,38 @@
 """What a convergence asks of an edition before its first effect, and the cast it narrates first.
 
-`filmkit narrate` asks `admitted` of each edition before it opens the edition's run: the
-script's pause policy can be read (`fitting.declared`), the pronunciations the edition's Latin
-units are heard by are in place (`recognition.pronunciations`), no narration left a thought's
-request started (`leftovers`), and the record that a former run left can be read (`left`); each
-refuses in its own words, before anything is written. Before its first narration the convergence
-releases each retake that no longer binds its thought's speech (`without_stale_retakes`) and each
-run-on retake whose thought's current request stands refused (`without_refused_run_ons`), and
-narrates first where the receipt lacks a recording or a check's output (`narration_due`). These
-read the synthesis's planning (`filmkit.narration.jobs`) and load no model; the convergence
-imports them and calls them as its own (`filmkit.narration.converge`).
+Before it opens an edition's run, `filmkit narrate` asks what the edition's narration refuses
+(`foreseen`), for every edition asked before any converges, and the run asks it again
+(`admitted`): the script's pause policy can be read (`fitting.declared`), the pronunciations the
+edition's Latin units are heard by are in place (`recognition.pronunciations`), no narration left
+a thought's request started (`leftovers`), the record that a former run left can be read
+(`left`), the cast conditions the narrator on its exact reference (`jobs.check_cast`), no
+segment's job stands refused under the cast the first narration narrates (`jobs.state`), each
+model the run loads is placed at its pinned revision (`Snapshot.placed`), and the count of the
+narration's processes is a count where the first narration narrates (`processes.count`). Each
+refuses in its own words before anything is written, and `filmkit plan` states the same lines.
+Before its first narration the convergence releases each retake that no longer binds its
+thought's speech (`without_stale_retakes`) and each run-on retake whose thought's current request
+stands refused (`without_refused_run_ons`), which gives the cast it narrates first
+(`first_cast`), and narrates first where the receipt lacks a recording or a check's output
+(`narration_due`). These read the synthesis's planning (`filmkit.narration.jobs`) and load no
+model; the convergence imports them and calls them as its own (`filmkit.narration.converge`).
 """
 
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import NamedTuple
 
 import filmkit.narration.fitting as fitting
 import filmkit.narration.jobs as jobs
 import filmkit.narration.recognition as recognition
 import filmkit.repository as repository
+from filmkit.narration import processes
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import pronunciation
 from filmkit.narration.retakes import stale_retakes
 from filmkit.narration.run_on import script_thoughts
+from filmkit.narration.snapshots import ALIGNER, RECOGNIZER, VOICE
 from filmkit.narration.thought_groups import group_settings
 from filmkit.production import Edition
 
@@ -34,21 +43,39 @@ UNRESOLVED = (
     "engine refuses to replay (Unresolved native utterance; inspect before replay). Inspect "
     "and remove what it left, then run the command again:\n{files}"
 )
+# The step that places a pinned model (`filmkit.supply`), named by the line of one not placed.
+SUPPLY = "run filmkit supply models"
 
 
-def speech_jobs(code: str, cast: dict | None = None) -> list[jobs.Job]:
-    """The synthesis's jobs for the edition's script and cast as they stand, or for `cast` in the
-    place of the edition's, one a segment, each with its request's fingerprint."""
+class Foreseen(NamedTuple):
+    """What an edition's narration meets before its first effect (`foreseen`): each refusal, in
+    one line that names the edition, and the records of hearing ahead of the selection, which
+    refuse no narration."""
+
+    refusals: list[str]
+    hearings: list[dict]
+
+
+def speech_request(code: str, cast: dict | None = None) -> jobs.Request:
+    """The synthesis's request for the edition's script and cast as they stand, or for `cast` in
+    the place of the edition's."""
     edition, paths = Edition(code), evidence_paths(code)
     sources = ["--language", code, "--script", edition.script, "--cast", edition.cast]
     sources += ["--folder", paths["folder"]]
     request = jobs.load_request([*sources, "--receipt", paths["receipt"]])
-    return jobs.speech_plan(request if cast is None else replace(request, cast=cast))
+    return request if cast is None else replace(request, cast=cast)
 
 
-def narration_due(code: str) -> bool:
-    """Whether the receipt lacks a recording of the cast as it stands, or a check's output."""
-    paths, planned = evidence_paths(code), speech_jobs(code)
+def speech_jobs(code: str, cast: dict | None = None) -> list[jobs.Job]:
+    """The synthesis's jobs for the edition's request (`speech_request`), one a segment, each
+    with its request's fingerprint."""
+    return jobs.speech_plan(speech_request(code, cast))
+
+
+def narration_due(code: str, cast: dict | None = None) -> bool:
+    """Whether the receipt lacks a recording of the cast as it stands, or of `cast` in its place,
+    or a check's output."""
+    paths, planned = evidence_paths(code), speech_jobs(code, cast)
     if any(jobs.reuse_or_refuse(job) is None for job in planned):
         return True
     if not all(
@@ -82,6 +109,15 @@ def leftovers(code: str) -> list[str]:
         for request in folder.glob("*/*.request.json")
         if repository.read(request).get("state") == "started"
     )
+
+
+def unresolved(code: str) -> None:
+    """Refuse a run while a narration left a thought's request started (`leftovers`), naming
+    each file it left."""
+    started = leftovers(code)
+    if started:
+        files = "\n".join(f"  {file}" for file in started)
+        raise SystemExit(UNRESOLVED.format(code=code, files=files))
 
 
 def entries(former: dict, rows: list[dict]) -> dict[str, dict]:
@@ -158,20 +194,79 @@ def without_refused_run_ons(code: str, cast: dict | None = None) -> tuple[dict, 
     return cast, freed
 
 
-def admitted(code: str) -> dict:
-    """What refuses a run before its first effect, each in its own words; then what a run takes
-    from these checks: the record that a former run left. The script's pause policy can be
-    read (`fitting.declared`), the pronunciations the edition's Latin units are heard by are in
-    place (`recognition.pronunciations`), no narration left a request started, and the former
-    record can be read (`left`).
+def first_cast(code: str) -> tuple[dict, list[str]]:
+    """The cast that the convergence first narrates: the edition's after each release it makes
+    before its first narration, of the retakes that no longer bind their thoughts' speech
+    (`without_stale_retakes`) and then of the run-on retakes whose requests stand refused
+    (`without_refused_run_ons`), with the thoughts they release in that order; nothing is
+    written here."""
+    cast, released = without_stale_retakes(code)
+    cast, freed = without_refused_run_ons(code, cast)
+    return cast, [*released, *freed]
+
+
+def checked(code: str) -> list[str]:
+    """The refusals of the checks that read no request, in order, each in its own words: the
+    script's pause policy (`fitting.declared`), the pronunciations
+    (`recognition.pronunciations`), a request a narration left started (`unresolved`) and the
+    record that a former run left (`left`)."""
+    found = []
+    for check in (fitting.declared, recognition.pronunciations, unresolved, left):
+        try:
+            check(code)
+        except SystemExit as refused:
+            found.append(str(refused.code))
+    return found
+
+
+def foreseen(code: str, stale: bool) -> Foreseen:
+    """Each refusal that the edition's narration meets before it generates, from the function
+    that makes it, asked only where every run or its first narration reads it, in this order
+    (design decision 2 of state-each-refusal-in-the-plan): the checks that read no request
+    (`checked`); the refusal of the cast or its reference recording (`jobs.check_cast`), asked
+    before the request is loaded, since no release changes what it reads; where the cast passes,
+    each segment whose job stands refused under the cast the first narration narrates
+    (`first_cast`, `jobs.state`); each model not placed at its pinned revision
+    (`Snapshot.placed`): the recognizer and the aligner, which every run loads, and the voice
+    where a segment's take is to be generated; and the count of the narration's processes where
+    the first narration narrates, as where `stale`, the plan's word that the node is stale,
+    holds, or no job stands refused and the receipt lacks what that cast asks (`narration_due`).
+    Any other exception is no refusal: it ends the caller as a failure to finish."""
+    refusals = checked(code)
+    edition = Edition(code)
+    held = repository.read(edition.cast)
+    cast: dict | None = None
+    states: list[tuple[str, str, str | None]] = []
+    try:
+        jobs.check_cast(held, edition.places.reference)
+    except (ValueError, RuntimeError) as refused:
+        refusals.append(f"{code}: {refused}")
+    else:
+        cast, _ = first_cast(code)
+        request = speech_request(code, cast)
+        planned = jobs.speech_plan(request)
+        states = [(job.segment["id"], *jobs.state(job, request)) for job in planned]
+    refusals += [f"{code} {sid}: {said}" for sid, kind, said in states if kind == "refuse"]
+    kinds = {kind for _, kind, _ in states}
+    models = [RECOGNIZER, ALIGNER, *([VOICE] if "generate" in kinds else [])]
+    refusals += [f"{code}: {line}; {SUPPLY}" for model in models for line in model.placed()]
+    if stale or (cast is not None and "refuse" not in kinds and narration_due(code, cast)):
+        try:
+            processes.count()
+        except processes.ProcessesError as refused:
+            refusals.append(f"{code}: {refused}")
+    return Foreseen(refusals, [])
+
+
+def admitted(code: str, stale: bool = False) -> dict:
+    """What refuses a run before its first effect, every line of it (`foreseen`); then what a
+    run takes from these checks: the record that a former run left (`left`). `stale` is the
+    plan's word that the node `narrate` is stale.
 
     The command asks this before it opens its run (`converged`), so that such a refusal writes
     nothing and leaves the record of the convergence that narrated the standing build.
     """
-    fitting.declared(code)
-    recognition.pronunciations(code)
-    started = leftovers(code)
-    if started:
-        files = "\n".join(f"  {file}" for file in started)
-        raise SystemExit(UNRESOLVED.format(code=code, files=files))
+    refusals = foreseen(code, stale).refusals
+    if refusals:
+        raise SystemExit("\n".join(refusals))
     return left(code)

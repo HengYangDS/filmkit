@@ -50,6 +50,7 @@ from filmkit.narration.jobs import (
     load_request,
     reuse_or_refuse,
     speech_plan,
+    state,
 )
 from filmkit.narration.thought_groups import (
     RetainedUtteranceError,
@@ -231,17 +232,13 @@ def _narrated(model, job: Job, retained: dict | None, made: dict | None = None) 
 
 
 def _planned(job: Job, request: Request) -> dict:
-    """A dry run's line for one job: its request, its recording and what a run would do."""
-    try:
-        state, refusal = "reuse" if reuse_or_refuse(job) else "generate", None
-        if state == "generate" and carry.found(request, job) is not None:
-            state = "carry"
-    except RetainedUtteranceError as error:
-        state, refusal = "refuse", str(error)
+    """A dry run's line for one job: its request, its recording and what a run would do
+    (`jobs.state`)."""
+    stated, refusal = state(job, request)
     speech = job.speech
     return {
         "id": job.segment["id"],
-        "state": state,
+        "state": stated,
         "fingerprint": job.fingerprint,
         "path": str(job.path.relative_to(repository.ROOT)),
         "text": job.segment["text"],
