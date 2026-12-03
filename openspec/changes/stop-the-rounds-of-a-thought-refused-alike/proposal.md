@@ -25,7 +25,7 @@ None.
 ## Impact
 
 - **Engine:** `narration/recognition.py` (`Compared.places`, named by `compared`); `narration/spoken_units.py` (the places' windows); `narration/judgment.py` (`measured` records `heard_otherwise`; `ear`, `waiting` and `refusal` name each entry's line and, for `units`, its places); `narration/converge.py` (the stop, the end, the binding of a heard take, `round_of` and `converge`, `write_record`'s `for_the_ear` and `unsettled`, the docstring's steps 3 and 4 and its paragraph on the ear); `narration/judge.py` (its docstring names each entry's line).
-- **Tests:** `tests/narration/test_recognition.py`; `tests/narration/test_converge_alike.py`, new; `tests/narration/test_converge.py` and `tests/narration/test_units_line.py`, whose cases read an entry for the ear whole.
+- **Tests:** `tests/narration/test_recognition.py`; `tests/narration/test_spoken_units.py` (the places' windows); `tests/narration/test_converge_alike.py`, new; `tests/narration/test_converge.py` and `tests/narration/test_units_line.py`, whose cases read an entry for the ear whole.
 - **Documentation:** `CHANGELOG.md` under `Unreleased`, `Changed`.
 - **Films** (design decision 7): recordings, requests, selections and settled editions stay byte for byte as they are. The judgment and convergence records gain `heard_otherwise`, and each entry for the ear its line, at the first narration after adoption. A narration with a thought refused alike makes fewer takes, 27 fewer over the films' last records, and a thought that only `units` keeps refused is named for the ear where today it is named not narratable as written; it exits 1 in both.
 - **Release:** in 0.44.0, after `read-a-takes-frames-and-quiet-in-one-place` and row 6y (design decision 8); not breaking.
