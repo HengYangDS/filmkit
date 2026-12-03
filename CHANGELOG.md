@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-03
+
 ### Added
 
 - **`filmkit plan` states each refusal before any ticket, and each record of hearing ahead of the selection** (OpenSpec Change `state-each-refusal-in-the-plan`). Under `refusals`, a list of `{"command", "line"}`, the plan states, under `filmkit build <targets>`, each line that `filmkit build` of its targets refuses with, over the closure that the build judges, the narrations of `all` among them, and the line of each node whose refusal stands, which the build gives without running the node; and for each narration it lists each line that `filmkit narrate` of that edition refuses with, under `filmkit narrate --edition <code>`. Under `hearings`, a list of `{"edition", "state", "line"}`, it names each record of hearing that the next selection refuses, or whose take the next narration makes anew, for each narration it judges and calls ready. In its text each reads `<command> refuses: <line>`, `<code>: the next selection refuses: <line>` or `<code>: the next narration makes anew: <line>`, before the seconds. A readiness check reads the two keys in place of a copy of the build's rule. The plan imports no MLX module.
@@ -976,7 +978,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.43.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.44.0...HEAD
+[0.44.0]: https://github.com/HengYangDS/filmkit/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/HengYangDS/filmkit/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/HengYangDS/filmkit/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/HengYangDS/filmkit/compare/v0.40.0...v0.41.0
