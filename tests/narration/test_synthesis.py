@@ -412,7 +412,7 @@ def test_a_jobs_state_is_the_one_its_dry_run_prints(tmp_path, voice, capsys):
     planned = narration_jobs.speech_plan(request)
     planned[1].path.parent.mkdir(parents=True, exist_ok=True)
     planned[1].path.write_bytes(b"RIFF")
-    found = [narration_jobs.state(job, request) for job in planned]
+    found = [narration_jobs.state(job, request)[:2] for job in planned]
     printed = [(plan["state"], plan.get("refusal")) for plan in dry_run(capsys)]
     unresolved = "An unresolved recording exists; inspect its exact effect before replay"
     states = [("carry", None), ("refuse", unresolved), ("reuse", None), ("generate", None)]

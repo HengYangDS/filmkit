@@ -29,10 +29,13 @@ an edit meets the edited part's declared words and terms and is refused by a lin
 from __future__ import annotations
 
 import dataclasses
+import re
 import shutil
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import TYPE_CHECKING, NamedTuple
 
 import filmkit.declared_sources as declared_sources
+import filmkit.narration.hearings as hearings
 import filmkit.repository as repository
 import filmkit.withdrawn as withdrawn
 from filmkit.narration import jobs
@@ -41,16 +44,22 @@ from filmkit.narration.thought_groups import (
     THOUGHT_KEYS,
     RetainedUtteranceError,
     child_request,
+    group_path,
     group_settings,
+    planned_thought,
     thought_wave,
 )
 from filmkit.narration.voice_model import request_fingerprint
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from pathlib import Path
 
     from filmkit.narration.jobs import Job, Request
+
+# What a thought's own request sets aside of its request (`thought_groups.child_request`): its
+# segment's fingerprint and the pronunciation part's digest. The thought's own fingerprint, which
+# derives from them, is set aside with them.
+SET_ASIDE = ("parent_fingerprint", "pronunciation_contract_sha256")
 
 
 def renamed_requests(request: Request) -> Iterator[Request]:
@@ -156,18 +165,7 @@ def carry(job: Job, former: Job, record: dict) -> dict:
     settings, children = group_settings(job.fingerprint, job.speech), []
     written = [job.path, job.receipt, job.attempt, job.path.with_suffix("")]
     for index, child in enumerate(record["utterance_groups"]["records"], 1):
-        thought = {key: child[key] for key in THOUGHT_KEYS if key in child}
-        request = child_request(settings, thought, index)
-        fingerprint = request_fingerprint(request)
-        wave = thought_wave(job.path, index, fingerprint)
-        wave.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(repository.ROOT / child["path"], wave)
-        own = {key: value for key, value in child.items() if key not in PLACED_KEYS}
-        receipt = {**own, **request, "fingerprint": fingerprint, "path": _below_root(wave)}
-        repository.write(wave.with_suffix(".json"), receipt)
-        repository.write(
-            wave.with_suffix(".request.json"), {"state": "received", "fingerprint": fingerprint}
-        )
+        receipt, wave = restated(settings, child, index, job.path)
         placed = {
             "receipt": _below_root(wave.with_suffix(".json")),
             "receipt_sha256": repository.sha(wave.with_suffix(".json")),
@@ -203,6 +201,131 @@ def carry(job: Job, former: Job, record: dict) -> dict:
         raise RetainedUtteranceError(msg) from None
     _remove([former.path, former.receipt, former.attempt, former.path.with_suffix("")])
     return reused
+
+
+def restated(
+    settings: dict, child: dict, index: int, parent: Path, carried_from: str | None = None
+) -> tuple[dict, Path]:
+    """Restate a thought's take for the request it has as the thought at `index` of the recording
+    at `parent`, from the settings that recording's thoughts share: its recording copied to the
+    thought's name, its bytes kept, and its receipt and request written for that request; where
+    `carried_from` names the take's former fingerprint, the receipt adds it to the take's former
+    fingerprints, oldest first. Returns the receipt and where the recording stands."""
+    thought = {key: child[key] for key in THOUGHT_KEYS if key in child}
+    request = child_request(settings, thought, index)
+    fingerprint = request_fingerprint(request)
+    wave = thought_wave(parent, index, fingerprint)
+    wave.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(repository.ROOT / child["path"], wave)
+    own = {key: value for key, value in child.items() if key not in PLACED_KEYS}
+    receipt = {**own, **request, "fingerprint": fingerprint, "path": _below_root(wave)}
+    if carried_from is not None:
+        receipt["carried_from"] = [*own.get("carried_from", []), carried_from]
+    repository.write(wave.with_suffix(".json"), receipt)
+    repository.write(
+        wave.with_suffix(".request.json"), {"state": "received", "fingerprint": fingerprint}
+    )
+    return receipt, wave
+
+
+def own_request_stands(receipt: dict, request: dict) -> bool:
+    """Whether a thought's receipt was made from `request`, a thought's planned request, but for
+    its segment's fingerprint and the part's digest (`SET_ASIDE`): the receipt holds every other
+    field of `request` with its value and type, and its fingerprint is that of `request` with
+    those two fields as the receipt states them, so that a field of the receipt's request that
+    `request` lacks differs too. The one comparison of a thought's own request."""
+    former = {**request, **{key: receipt.get(key) for key in SET_ASIDE}}
+    return receipt.get("fingerprint") == request_fingerprint(former) and all(
+        key in receipt and type(receipt[key]) is type(value) and receipt[key] == value
+        for key, value in former.items()
+    )
+
+
+class Kept(NamedTuple):
+    """A heard take that a narration keeps for a thought of a segment it generates (`keeps`): the
+    take's receipt, and its audio's SHA-256, which a record of hearing names."""
+
+    receipt: Path
+    take: str
+
+
+def keeps(request: Request, job: Job) -> dict[int, Kept]:
+    """The heard take that the narration keeps for each thought of a job to generate, by the
+    thought's place: of the takes that the records of hearing of the job's edition name for the
+    thought, the one the edition's receipt names first, then in the declaration's order, the first
+    that a thought receipt of the segment in the recordings folder holds, with the thought's own
+    request standing (`own_request_stands`) and the recording at its path hashing to the take's
+    SHA-256. A thought whose planned recording, receipt or request stands keeps the recording
+    where its receipt names a heard take, and is left to the narration otherwise, which reuses or
+    refuses what stands. It writes nothing, and no record enters a take's request."""
+    # Read when a request is, as the request reads the film (`jobs.load_request`).
+    from filmkit.film import FILM
+
+    segment = job.segment["id"]
+    heard = [
+        record
+        for record in FILM.narration.heard
+        if record.edition == request.sources[0] and record.thought.rpartition(".")[0] == segment
+    ]
+    if not heard:
+        return {}
+    receipt = repository.read_entry(request.receipt, ("records",)) or {"records": []}
+    named = hearings.selected_takes([r for r in receipt["records"] if r.get("id") == segment])
+    stem = re.compile(rf"{re.escape(segment)}-[0-9a-f]{{{jobs.STEM_DIGITS}}}")
+    folders = sorted(
+        folder
+        for folder in (request.folder.iterdir() if request.folder.is_dir() else ())
+        if folder.is_dir() and stem.fullmatch(folder.name)
+    )
+    settings, found = group_settings(job.fingerprint, job.speech), {}
+    for index, thought in enumerate(job.plan, 1):
+        name = f"{segment}.{index}"
+        takes = [record.take for record in heard if record.thought == name]
+        takes.sort(key=lambda take: take != named.get(name))
+        planned, _, wave = planned_thought(settings, thought, index, job.path)
+        receipt = wave.with_suffix(".json")
+        if any(path.exists() for path in (wave, receipt, wave.with_suffix(".request.json"))):
+            standing = repository.read_entry(receipt, ("wav_sha256",))
+            if standing and standing["wav_sha256"] in takes:
+                found[index] = Kept(receipt, standing["wav_sha256"])
+            continue
+        held = next(filter(None, (_heard(folders, index, take, planned) for take in takes)), None)
+        if held is not None:
+            found[index] = held
+    return found
+
+
+def _heard(folders: list[Path], index: int, take: str, planned: dict) -> Kept | None:
+    """The first thought receipt at `index` among the takes' folders, in their names' order, that
+    holds `take` with the thought's own request standing against `planned`, and whose recording
+    at its path hashes to `take`; None where none does. A file that cannot be read, or whose path
+    is no retained one, holds nothing (`repository.read_entry`, `thought_groups.group_path`)."""
+    name = re.compile(rf"{index:02d}-[0-9a-f]{{{jobs.STEM_DIGITS}}}\.json")
+    root = repository.ROOT.resolve()
+    for folder in folders:
+        for path in sorted(p for p in folder.iterdir() if name.fullmatch(p.name)):
+            entry = repository.read_entry(path, ("wav_sha256", "fingerprint", "path"))
+            if not entry or entry["wav_sha256"] != take or not own_request_stands(entry, planned):
+                continue
+            try:
+                recording = group_path(entry["path"], root)
+            except (RetainedUtteranceError, TypeError):
+                continue
+            if repository.sha(recording) == take:
+                return Kept(path, take)
+    return None
+
+
+def kept(request: Request, job: Job) -> None:
+    """Place each heard take that the narration keeps for a job to generate (`keeps`) at its
+    thought's planned name, by the restatement of a thought (`restated`) with the take's former
+    fingerprint, so that the narration reuses it and makes the segment's other thoughts. A take
+    that stands at its planned name already is left as it stands."""
+    settings, folder = group_settings(job.fingerprint, job.speech), job.path.with_suffix("")
+    for index, found in keeps(request, job).items():
+        if found.receipt.parent != folder:
+            child = repository.read(found.receipt)
+            restated(settings, child, index, job.path, carried_from=child["fingerprint"])
 
 
 def _below_root(path: Path) -> str:

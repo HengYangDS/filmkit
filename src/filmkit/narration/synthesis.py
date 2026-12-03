@@ -11,7 +11,10 @@ an attempt that started and wrote nothing, which is generated again. Every segme
 the model loads. When more than one segment is to be generated, they are narrated in several
 processes at once, as many as the host's memory gives, up to three, unless
 `FILMKIT_NARRATION_PROCESSES` names another count (`filmkit.narration.processes`), and the receipt
-is then written from the retained recordings as after any other run. What the narration plans
+is then written from the retained recordings as after any other run. Before a segment is
+generated, each of its thoughts whose take a record of the owner's hearing names keeps that take,
+its bytes unchanged, where the thought's own request stands but for the segment's fingerprint and
+the part's digest (`carry.kept`). What the narration plans
 before its voice model loads, the request, each segment's job and the rule that names a take's
 files, is `filmkit.narration.jobs`, which this module imports and calls as its own.
 
@@ -22,7 +25,8 @@ CODE names the edition, whose language the text, its spoken text and the referen
 reference recording stands at the place the code derives (`filmkit.places.places`). With --ids only
 those segments are narrated, and their records replace theirs in an existing receipt. --dry-run
 prints each segment's plan: its fingerprint, its recording path and whether it would be reused,
-carried, generated or refused. Paths are relative to the repository root, and a recordings folder or
+carried, generated or refused, and of one generated, under `kept`, each heard take it keeps by its
+thought's name. Paths are relative to the repository root, and a recordings folder or
 a receipt outside it is refused before anything is read or written.
 """
 
@@ -108,6 +112,11 @@ def narrate(request: Request) -> None:
     # the part's keys or an edit that leaves the spoken text, is carried before the jobs still to
     # make are gathered, so none reaches the narration's processes (`filmkit.narration.carry`).
     retained, carried_from = carry.carried(request, jobs, retained)
+    # Each heard take of a segment to generate is placed at its thought's planned name before the
+    # processes are given the segments, so that each process reuses it as this run does.
+    for job, record in zip(jobs, retained, strict=True):
+        if record is None:
+            carry.kept(request, job)
     made = {
         segment: {"state": "carried", "carried_from": fingerprint}
         for segment, fingerprint in carried_from.items()
@@ -234,11 +243,11 @@ def _narrated(model, job: Job, retained: dict | None, made: dict | None = None) 
 def _planned(job: Job, request: Request) -> dict:
     """A dry run's line for one job: its request, its recording and what a run would do
     (`jobs.state`)."""
-    stated, refusal = state(job, request)
+    stated = state(job, request)
     speech = job.speech
     return {
         "id": job.segment["id"],
-        "state": stated,
+        "state": stated.kind,
         "fingerprint": job.fingerprint,
         "path": str(job.path.relative_to(repository.ROOT)),
         "text": job.segment["text"],
@@ -256,7 +265,8 @@ def _planned(job: Job, request: Request) -> dict:
         "folder": str(request.folder),
         "receipt": str(request.receipt),
         "utterance_plan": job.plan,
-        **({} if refusal is None else {"refusal": refusal}),
+        **({} if stated.refusal is None else {"refusal": stated.refusal}),
+        **({"kept": stated.kept} if stated.kept else {}),
     }
 
 

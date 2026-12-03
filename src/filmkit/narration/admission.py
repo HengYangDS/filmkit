@@ -256,7 +256,7 @@ def foreseen(code: str, stale: bool) -> Foreseen:
     edition = Edition(code)
     held = repository.read(edition.cast)
     cast: dict | None = None
-    states: list[tuple[str, str, str | None]] = []
+    states: list[tuple[str, jobs.State]] = []
     try:
         jobs.check_cast(held, edition.places.reference)
     except (ValueError, RuntimeError) as refused:
@@ -265,9 +265,9 @@ def foreseen(code: str, stale: bool) -> Foreseen:
         cast, _ = first_cast(code)
         request = speech_request(code, cast)
         planned = jobs.speech_plan(request)
-        states = [(job.segment["id"], *jobs.state(job, request)) for job in planned]
-    refusals += [f"{code} {sid}: {said}" for sid, kind, said in states if kind == "refuse"]
-    kinds = {kind for _, kind, _ in states}
+        states = [(job.segment["id"], jobs.state(job, request)) for job in planned]
+    refusals += [f"{code} {sid}: {s.refusal}" for sid, s in states if s.kind == "refuse"]
+    kinds = {stated.kind for _, stated in states}
     models = [RECOGNIZER, ALIGNER, *([VOICE] if "generate" in kinds else [])]
     refusals += [f"{code}: {line}; {SUPPLY}" for model in models for line in model.placed()]
     if narrates_first(code, None if "refuse" in kinds else cast, stale):
@@ -275,7 +275,7 @@ def foreseen(code: str, stale: bool) -> Foreseen:
             processes.count()
         except processes.ProcessesError as refused:
             refusals.append(f"{code}: {refused}")
-    anew = {sid for sid, kind, _ in states if kind == "generate"}
+    anew = {sid for sid, stated in states if stated.kind == "generate"}
     return Foreseen(refusals, heard_ahead(code, anew))
 
 

@@ -1,6 +1,6 @@
 """What a narration plans before its voice model loads: the request, each segment's job, the
 rule that names a take's files, whether a job's take stands to be reused, and each job's state as
-the dry run prints it (`state`).
+the dry run prints it, with the heard takes that a job to generate keeps (`state`).
 
 The synthesis's planning half (`filmkit.narration.synthesis`), which imports these names and calls
 them as its own. The convergence's checks before its first effect (`filmkit.narration.admission`)
@@ -18,7 +18,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import filmkit.repository as repository
 from filmkit.narration.pronunciation import (
@@ -270,11 +270,21 @@ def _started(job: Job) -> bool:
     return attempt.get("fingerprint") == job.fingerprint and attempt.get("state") == "started"
 
 
-def state(job: Job, request: Request) -> tuple[str, str | None]:
+class State(NamedTuple):
+    """A job's state (`state`): its kind, `reuse`, `carry`, `generate` or `refuse`; the refusal
+    of one refused; and of one to generate, the heard take it keeps of each thought, by the
+    thought's name, `segment.index` (`carry.keeps`)."""
+
+    kind: str
+    refusal: str | None
+    kept: dict[str, str]
+
+
+def state(job: Job, request: Request) -> State:
     """A job's state as the synthesis's dry run prints it and the convergence asks it before its
-    first effect, `reuse`, `carry`, `generate` or `refuse`, with the refusal of one refused: a
-    retained recording, receipt or attempt that differs from its request (`reuse_or_refuse`), or a
-    renamed former take whose files differ so (`carry.found`)."""
+    first effect, with the refusal of one refused: a retained recording, receipt or attempt that
+    differs from its request (`reuse_or_refuse`), or a renamed former take whose files differ so
+    (`carry.found`); and of one to generate, the heard takes that the narration keeps."""
     # Imported here: the carry reads this module as it loads.
     from filmkit.narration import carry
 
@@ -282,10 +292,14 @@ def state(job: Job, request: Request) -> tuple[str, str | None]:
         retained = reuse_or_refuse(job)
         carried = retained is None and carry.found(request, job) is not None
     except RetainedUtteranceError as error:
-        return "refuse", str(error)
+        return State("refuse", str(error), {})
     if retained is not None:
-        return "reuse", None
-    return ("carry" if carried else "generate"), None
+        return State("reuse", None, {})
+    if carried:
+        return State("carry", None, {})
+    kept = carry.keeps(request, job)
+    sid = job.segment["id"]
+    return State("generate", None, {f"{sid}.{index}": held.take for index, held in kept.items()})
 
 
 @dataclass(frozen=True)
