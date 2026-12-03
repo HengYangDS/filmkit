@@ -96,11 +96,18 @@ def select(edition: Edition) -> None:
     if not (repository.ROOT / performance["receipt"]).is_file():
         msg = f"{performance['receipt']}: the edition has no narration receipt; narrate it first"
         raise SelectionError(msg)
-    candidates = {record["id"]: record for record in read(performance["receipt"])["records"]}
+    held = hearings.script_records(script, read(performance["receipt"])["records"])
+    recorded = {record["id"] for record in held}
+    if missing := [s["id"] for s in script["segments"] if s["id"] not in recorded]:
+        msg = (
+            f"{performance['receipt']}: the receipt holds no recording of segment "
+            f"{', '.join(missing)}; narrate it first"
+        )
+        raise SelectionError(msg)
     contract, _ = pronunciation(edition.code)
     records = []
-    for segment in script["segments"]:
-        record = dict(candidates[segment["id"]])
+    for segment, stood in zip(script["segments"], held, strict=True):
+        record = dict(stood)
         _check_recording(record, segment, contract)
         record["path"] = _root_relative(record["path"])
         validate_voice_record(record, cast, edition.places.reference)

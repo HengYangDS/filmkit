@@ -141,6 +141,11 @@ def test_a_take_recorded_under_the_whole_former_contract_is_selected_after_the_s
             ValueError,
             "Selected alignment waveform differs: 26",
         ),
+        (
+            lambda values: values["receipt"]["records"].clear(),
+            ValueError,
+            "the receipt holds no recording of segment 26; narrate it first",
+        ),
     ],
 )
 def test_selection_refuses_a_recording_that_differs(edition, tamper, error, message):

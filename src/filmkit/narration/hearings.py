@@ -169,6 +169,15 @@ def selected_takes(records: Sequence[dict]) -> dict[str, str]:
     return {name: take["wav_sha256"] for name, take in thought_takes(records).items()}
 
 
+def script_records(script: dict, records: Sequence[dict]) -> list[dict]:
+    """A receipt's `records` of the script's segments, in the script's order: those the records
+    of hearing are compared with, which the selection binds (`selection.select`) and the plan
+    reads ahead of it (`admission.heard_ahead`). A segment the receipt holds no record of has
+    none here."""
+    held = {record["id"]: record for record in records}
+    return [held[segment["id"]] for segment in script["segments"] if segment["id"] in held]
+
+
 def unheld(record: Heard) -> str:
     """The line of a record of a thought the script does not hold, which the selection refuses
     whatever the record's lines (`stale`) and the plan names before a narration (`ahead`)."""

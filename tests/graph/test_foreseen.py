@@ -156,6 +156,18 @@ def released() -> dict:
     return first
 
 
+def trim(*dropped: str) -> None:
+    """The copy's English script without the segments `dropped` and with segment 02 ending at its
+    second thought, as after an edit that removes its third."""
+    script = repository.read(Edition("en").script)
+    kept = [segment for segment in script["segments"] if segment["id"] not in dropped]
+    (second,) = [segment for segment in kept if segment["id"] == "02"]
+    for key in ("utterance_groups", "anchored_groups"):
+        second[key] = [second[key][0], second[key][1].rstrip()]
+    second["text"] = "".join(second["utterance_groups"])
+    repository.write(Edition("en").script, {**script, "segments": kept})
+
+
 def stated(found: dict) -> list[tuple[str, str, str]]:
     """Each record of hearing the plan names: its edition, its state and the record."""
     return [
@@ -199,13 +211,7 @@ def test_a_record_of_a_thought_the_script_no_longer_holds_is_refused(tmp_path, m
     # makes.
     root = narrated(tmp_path, monkeypatch)
     takes = declare("03.1", "02.3")
-    script = repository.read(Edition("en").script)
-    kept = [segment for segment in script["segments"] if segment["id"] != "03"]
-    (second,) = [segment for segment in kept if segment["id"] == "02"]
-    for key in ("utterance_groups", "anchored_groups"):
-        second[key] = [second[key][0], second[key][1].rstrip()]
-    second["text"] = "".join(second["utterance_groups"])
-    repository.write(Edition("en").script, {**script, "segments": kept})
+    trim("03")
     said = "remove the record or record the hearing of the selected take"
     named = planned(root)["plan"]["hearings"]
     assert [(row["edition"], row["state"], row["line"]) for row in named] == [
@@ -216,6 +222,27 @@ def test_a_record_of_a_thought_the_script_no_longer_holds_is_refused(tmp_path, m
         )
         for t in ("03.1", "02.3")
     ]
+
+
+def test_with_the_cast_refused_a_thought_trimmed_from_a_segment_that_stays_is_refused(
+    tmp_path, monkeypatch
+):
+    # The thoughts the script holds are the script's own, whether or not the cast passes: with the
+    # cast refused, the record of the thought that segment 02 no longer holds is refused with its
+    # line.
+    root = narrated(tmp_path, monkeypatch)
+    takes = declare("02.3")
+    trim()
+    cast = repository.read(Edition("en").cast)
+    repository.write(Edition("en").cast, {**cast, "reference_text": ""})
+    found = planned(root)["plan"]
+    cast_line = "en: A cast conditions the narrator in ICL mode on its reference transcript"
+    stated_lines = [(row["command"], row["line"]) for row in found["refusals"]]
+    assert ("filmkit narrate --edition en", cast_line) in stated_lines
+    said = "remove the record or record the hearing of the selected take"
+    line = f"narration.heard en 02.3 {takes['02.3']}: the script holds no thought 02.3; {said}"
+    named = [(row["edition"], row["state"], row["line"]) for row in found["hearings"]]
+    assert named == [("en", "refused", line)]
 
 
 def test_a_narration_whose_records_name_its_takes_names_none(tmp_path, monkeypatch):
