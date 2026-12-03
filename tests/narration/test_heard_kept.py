@@ -19,6 +19,7 @@ import filmkit.narration.hearings as hearings
 import filmkit.narration.processes as processes
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.synthesis as synthesis
+import filmkit.narration.thought_groups as thought_groups
 import filmkit.repository as repository
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.retakes import retake_entry
@@ -352,3 +353,19 @@ def test_a_planned_thought_that_stands_with_another_take_is_left_to_the_narratio
 def test_a_thought_s_own_request_stands_but_for_the_two_fields_set_aside(made, stands):
     # Only the fingerprint tells a receipt made with a run-on from the plan that lacks it.
     assert carry.own_request_stands(receipt_of(made), PLANNED) is stands
+
+
+@pytest.mark.parametrize(("made", "stands"), MADE.values(), ids=MADE)
+def test_the_keep_asks_the_reuse_s_own_check_of_a_thought_s_receipt(tmp_path, made, stands):
+    # One check decides whether a thought's receipt holds a request
+    # (`thought_groups.holds_request`): the reuse asks it of the planned request, and the keep of
+    # the planned request with the two fields set aside taken from the receipt. A receipt that
+    # holds the request passes the reuse's check and is refused only at its recording, which
+    # stands nowhere here.
+    receipt = receipt_of(made)
+    former = {**PLANNED, **{key: receipt[key] for key in carry.SET_ASIDE}}
+    assert thought_groups.holds_request(receipt, former) is stands
+    assert carry.own_request_stands(receipt, PLANNED) is stands
+    with pytest.raises(thought_groups.RetainedUtteranceError) as refused:
+        thought_groups.retained_group(receipt, former, tmp_path / "02.wav", tmp_path)
+    assert (str(refused.value) == "Retained utterance path differs") is stands
