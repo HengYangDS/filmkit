@@ -183,6 +183,32 @@ def test_a_record_of_a_take_narrated_anew_in_other_audio_is_refused(tmp_path, mo
     ]
 
 
+def test_a_record_of_a_thought_the_script_no_longer_holds_is_refused(tmp_path, monkeypatch):
+    # The selection compares the records with the receipt's records of the script's segments: a
+    # record of a thought in a segment the script no longer holds, and one of a thought that a
+    # segment narrated anew no longer holds, are refused with its line, whatever the narration
+    # makes.
+    root = narrated(tmp_path, monkeypatch)
+    takes = declare("03.1", "02.3")
+    script = repository.read(Edition("en").script)
+    kept = [segment for segment in script["segments"] if segment["id"] != "03"]
+    (second,) = [segment for segment in kept if segment["id"] == "02"]
+    for key in ("utterance_groups", "anchored_groups"):
+        second[key] = [second[key][0], second[key][1].rstrip()]
+    second["text"] = "".join(second["utterance_groups"])
+    repository.write(Edition("en").script, {**script, "segments": kept})
+    said = "remove the record or record the hearing of the selected take"
+    named = planned(root)["plan"]["hearings"]
+    assert [(row["edition"], row["state"], row["line"]) for row in named] == [
+        (
+            "en",
+            "refused",
+            f"narration.heard en {t} {takes[t]}: the script holds no thought {t}; {said}",
+        )
+        for t in ("03.1", "02.3")
+    ]
+
+
 def test_a_narration_whose_records_name_its_takes_names_none(tmp_path, monkeypatch):
     root = narrated(tmp_path, monkeypatch)
     declare("02.2", "01.1")

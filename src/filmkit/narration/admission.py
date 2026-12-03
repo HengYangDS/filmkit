@@ -34,7 +34,7 @@ import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.narration import processes
 from filmkit.narration.narrate import evidence_paths
-from filmkit.narration.pronunciation import pronunciation
+from filmkit.narration.pronunciation import pronunciation, read_spoken
 from filmkit.narration.retakes import stale_retakes
 from filmkit.narration.run_on import script_thoughts
 from filmkit.narration.snapshots import ALIGNER, RECOGNIZER, VOICE
@@ -253,6 +253,7 @@ def foreseen(code: str, stale: bool) -> Foreseen:
     edition = Edition(code)
     held = repository.read(edition.cast)
     cast: dict | None = None
+    planned: list[jobs.Job] | None = None
     states: list[tuple[str, str, str | None]] = []
     try:
         jobs.check_cast(held, edition.places.reference)
@@ -272,19 +273,29 @@ def foreseen(code: str, stale: bool) -> Foreseen:
             processes.count()
         except processes.ProcessesError as refused:
             refusals.append(f"{code}: {refused}")
-    return Foreseen(
-        refusals, heard_ahead(code, {sid for sid, kind, _ in states if kind == "generate"})
-    )
+    anew = {sid for sid, kind, _ in states if kind == "generate"}
+    return Foreseen(refusals, heard_ahead(code, planned, anew))
 
 
-def heard_ahead(code: str, anew: set[str]) -> list[dict]:
+def heard_ahead(code: str, planned: list[jobs.Job] | None, anew: set[str]) -> list[dict]:
     """The edition's records of hearing that the next selection refuses, or whose take the next
     narration makes anew in the segments that `anew` names (`hearings.ahead`), each with its
-    edition and its state, from the film's declaration and the edition's receipt."""
+    edition and its state, from the film's declaration and the receipt's records of the segments
+    the script holds, as the selection takes them (`selection.select`). The thoughts the script
+    holds are those the request plans (`planned`), or where the cast refuses the request, those of
+    the receipt's records of its segments."""
     heard = [record for record in FILM.narration.heard if record.edition == code]
     receipt = repository.ROOT / evidence_paths(code)["receipt"]
-    records = repository.read(receipt)["records"] if receipt.is_file() else []
-    found = zip(AHEAD, hearings.ahead(heard, records, anew), strict=True)
+    stood = repository.read(receipt)["records"] if receipt.is_file() else []
+    candidates = {record["id"]: record for record in stood}
+    script = read_spoken(Edition(code).script)
+    records = [candidates[s["id"]] for s in script["segments"] if s["id"] in candidates]
+    thoughts = set(hearings.selected_takes(records))
+    if planned is not None:
+        thoughts = {
+            f"{job.segment['id']}.{i}" for job in planned for i in range(1, len(job.plan) + 1)
+        }
+    found = zip(AHEAD, hearings.ahead(heard, records, thoughts, anew), strict=True)
     return [
         {"edition": code, "state": state, "line": line} for state, said in found for line in said
     ]
