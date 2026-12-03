@@ -59,6 +59,12 @@ def _frame_dbfs(mono: np.ndarray) -> np.ndarray:
     return 20 * np.log10(np.sqrt(np.mean(mono**2, axis=-1)) + 1e-12)
 
 
+def _runs(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The starts and stops of the runs of true values in a mask, in order."""
+    edges = np.diff(np.r_[False, mask, False].astype(np.int8))
+    return np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+
+
 def level_dbfs(audio: np.ndarray) -> float:
     """The RMS level in dBFS of the channel mean of a window of 16-bit samples of any length, or
     -120 dBFS for none."""
@@ -83,8 +89,7 @@ def frame_levels(
 def heard_quiet_runs(levels: np.ndarray) -> list[range]:
     """Each run of frame levels at or under HEARD_QUIET_DBFS, as a range of frame indices, in
     order; each reader keeps the runs that last as long as its own least."""
-    edges = np.diff(np.concatenate([[0], (levels <= HEARD_QUIET_DBFS).astype(int), [0]]))
-    starts, stops = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+    starts, stops = _runs(levels <= HEARD_QUIET_DBFS)
     return [range(start, stop) for start, stop in zip(starts, stops, strict=True)]
 
 
@@ -104,8 +109,7 @@ def release_tail(audio: np.ndarray, stop: int, rate: int, seconds: float = RELEA
 
 def longest_run(mask: np.ndarray) -> tuple[int, int] | None:
     """The first longest run of true values in a mask, as its start and stop; None without one."""
-    edges = np.diff(np.r_[False, mask, False].astype(np.int8))
-    starts, stops = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+    starts, stops = _runs(mask)
     if not len(starts):
         return None
     run = int(np.argmax(stops - starts))
@@ -153,8 +157,8 @@ def clip_start(audio: np.ndarray, first_word: float, rate: int) -> int | None:
     frame = round(FRAME_SECONDS * rate)
     sample = max(0, round((first_word - CLIP_LEAD_SECONDS) * rate))
     while True:
-        mono = _mono(audio[sample : sample + frame])
-        if len(mono) == frame and _frame_dbfs(mono) <= HEARD_QUIET_DBFS:
+        part = audio[sample : sample + frame]
+        if len(part) == frame and level_dbfs(part) <= HEARD_QUIET_DBFS:
             return sample
         if sample == 0:
             return None

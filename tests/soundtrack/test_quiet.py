@@ -356,6 +356,27 @@ def test_heard_quiet_runs_are_every_run_of_frames_at_or_under_the_line():
     assert soundtrack_quiet.heard_quiet_runs(levels[:0]) == []
 
 
+def callers(name: str) -> set[str]:
+    """The functions of the soundtrack's quiet that call a name of it, by its syntax tree."""
+    tree = ast.parse(Path(soundtrack_quiet.__file__).read_text(encoding="utf-8"))
+    return {
+        function.name
+        for function in tree.body
+        if isinstance(function, ast.FunctionDef)
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
+    }
+
+
+def test_a_level_is_read_and_runs_are_found_in_one_place_each():
+    # The channel mean and its level are read by the two public readings alone, which every
+    # reader of a level reads, and the runs of a mask by one finder beneath the longest run and
+    # the runs of heard quiet.
+    readings = {"level_dbfs", "frame_levels"}
+    assert (callers("_mono"), callers("_frame_dbfs")) == (readings, readings)
+    assert callers("_runs") == {"longest_run", "heard_quiet_runs"}
+
+
 def private_reads(path: Path, source: Path) -> list[str]:
     """The names beginning with `_` that a module of `source` imports from the soundtrack's quiet,
     or reads off a name bound to that module, by its syntax tree."""
