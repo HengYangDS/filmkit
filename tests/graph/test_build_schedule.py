@@ -355,6 +355,67 @@ def test_a_stale_narration_names_the_ffmpeg_its_takes_are_judged_on_where_the_ho
     )
 
 
+def test_the_plan_of_a_target_states_each_line_its_build_refuses_with(monkeypatch, capsys):
+    # Design decision 1 of state-each-refusal-in-the-plan: the plan states under `refusals`, with
+    # the command that builds its targets, each line that the build of the same targets refuses
+    # with, here the stale narration's; its text prints each before the seconds.
+    table = judging(monkeypatch, {"narrate:zh"})
+    built = build.build(table, ["sound:all"])
+    assert built.refused == [build.narration_line("narrate:zh")]
+    command = "filmkit build sound:all"
+    cli.main(["plan", "sound:all", "--json"])
+    found = json.loads(capsys.readouterr().out)
+    assert found["refusals"] == [{"command": command, "line": line} for line in built.refused]
+    assert found["missing_tools"] == built.failed
+    cli.main(["plan", "sound:all"])
+    out = capsys.readouterr().out.splitlines()
+    said = [out.index(f"{command} refuses: {line}") for line in built.refused]
+    assert max(said) < next(at for at, line in enumerate(out) if line.endswith(" files hashed"))
+
+
+def only_the_narration_names_tools(monkeypatch, stale: set[str]) -> nodes.Table:
+    """The judged table (`judging`) with no node's tools but the narration's, as the plan's
+    command loads it."""
+    judged = judging(monkeypatch, stale)
+    held = [n if n.name == "narrate" else replace(n, tools=()) for n in judged.nodes.values()]
+    table = nodes.load(held, judged.codes, judged.groups)
+    monkeypatch.setattr(engine_chain, "table", lambda: table)
+    return table
+
+
+def test_the_plan_of_all_states_the_narration_its_build_judges_and_the_programs_it_names(
+    monkeypatch, tmp_path, capsys
+):
+    # The plan of all lists no narration, and the build of all judges each one upstream of what
+    # it builds (`plan.unlisted`): the plan states the stale narration's line and the light work
+    # that the build names first, and under `missing_tools` the programs that the narration's
+    # tools name, here the table's only tools, where the host lacks them.
+    table = only_the_narration_names_tools(monkeypatch, {"narrate:zh", "select:en"})
+    monkeypatch.setattr(runs, "encoder", lambda tool: "stand-in 1.0")
+    monkeypatch.setenv("PATH", str(tmp_path / "no-tools"))
+    built = build.build(table, ["all"])
+    narration, light = built.refused
+    assert narration == build.narration_line("narrate:zh")
+    assert light.startswith("light work can run now and runs first, outside any ticket: ")
+    assert built.failed == [
+        "No ffmpeg on the path; install it as Homebrew does: brew install ffmpeg",
+        "No ffprobe on the path; install it as Homebrew does: brew install ffmpeg",
+    ]
+    cli.main(["plan", "all", "--json"])
+    found = json.loads(capsys.readouterr().out)
+    said = [{"command": "filmkit build all", "line": line} for line in built.refused]
+    assert (found["refusals"], found["missing_tools"]) == (said, built.failed)
+
+
+def test_a_plan_whose_build_runs_states_no_refusal(monkeypatch, capsys):
+    # The English selection is stale and the edition's sound is light work, which its build runs.
+    table = judging(monkeypatch, {"select:en"})
+    judged = plan.judge_all(table, plan.wanted(table, ["sound:en"]), False)
+    assert build.refusals(table, judged) == []
+    cli.main(["plan", "sound:en", "--json"])
+    assert json.loads(capsys.readouterr().out)["refusals"] == []
+
+
 def test_an_english_retake_asks_no_chinese_render_and_no_chinese_package(monkeypatch):
     # After the English narration ran again, its sound is stale; once the light work it names
     # has run, the heavy work that will run is the English edition's alone, since no Chinese
