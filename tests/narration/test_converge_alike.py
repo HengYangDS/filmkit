@@ -8,6 +8,7 @@ import pytest
 from converging import THOUGHTS, clarity_by_take, counts, record_of, seed_of, thought_of, unmeasured
 
 import filmkit.film as film
+import filmkit.narration.converge as narration_converge
 import filmkit.narration.fitting as fitting
 import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
@@ -104,6 +105,23 @@ def waiting_last(studio, voiced, monkeypatch) -> tuple[list[str], dict]:
     return said, entry
 
 
+def hear(monkeypatch, take: str, *lines: str) -> None:
+    """Declare the owner's record of hearing of a take of 26.2, by its audio SHA-256, saying its
+    words for `lines`."""
+    heard = film.Heard(
+        edition="en",
+        thought="26.2",
+        take=take,
+        lines=lines,
+        listener=film.FILM.author,
+        date="2026-12-03",
+        note="Heard on the clip.",
+    )
+    narration = narration_judgment.FILM.narration.model_copy(update={"heard": (heard,)})
+    declared = narration_judgment.FILM.model_copy(update={"narration": narration})
+    monkeypatch.setattr(narration_judgment, "FILM", declared)
+
+
 def test_the_last_thought_heard_otherwise_alike_waits_with_the_take_that_would_be_chosen(
     studio, voiced, monkeypatch
 ):
@@ -134,18 +152,7 @@ def test_the_candidate_the_owner_hears_say_its_words_is_bound_and_settles_its_th
 ):
     _, entry = waiting_last(studio, voiced, monkeypatch)
     take = record_of()["for_the_ear"]["26.2"]["wav_sha256"]
-    heard = film.Heard(
-        edition="en",
-        thought="26.2",
-        take=take,
-        lines=("units",),
-        listener=film.FILM.author,
-        date="2026-12-03",
-        note="Heard on the clip.",
-    )
-    narration = narration_judgment.FILM.narration.model_copy(update={"heard": (heard,)})
-    declared = narration_judgment.FILM.model_copy(update={"narration": narration})
-    monkeypatch.setattr(narration_judgment, "FILM", declared)
+    hear(monkeypatch, take, "units")
     capsys.readouterr()
     cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "2"])
     # The heard candidate is bound and narrated, and nothing is generated.
@@ -159,6 +166,67 @@ def test_the_candidate_the_owner_hears_say_its_words_is_bound_and_settles_its_th
     row = repository.read(Edition("en").ear_first / narration_judge.RECORD)["thoughts"][1]
     assert row["wav_sha256"] == take
     assert row["lines"]["units"]["heard"] == {"listener": film.FILM.author, "date": "2026-12-03"}
+
+
+def test_the_ear_names_a_take_this_run_judged_and_a_hearing_of_it_binds_it(
+    studio, voiced, monkeypatch, capsys
+):
+    studio.begin([voiced(), voiced()])
+    studio.sound = lambda seed, _text: voiced(seconds=1.5 + seed / 1e6)
+    studio.recognizer.thoughts[1] = " Second taught."
+    seeds = {seed_of(11): 18.1, seed_of(12): 18.3, seed_of(13): 18.9}
+    clarity_by_take(monkeypatch, {2: 18.1, **seeds})
+    # A record that an engine before the stop leaves: round 2's candidates, one reading clearest.
+    alike = narration_converge.refused_alike
+    monkeypatch.setattr(narration_converge, "refused_alike", lambda _row, _takes: False)
+    converge(2, 2)
+    (entry,) = record_of()["thoughts"]
+    assert [take["round"] for take in entry["candidates"]] == [1, 1, 2, 2]
+    monkeypatch.setattr(narration_converge, "refused_alike", alike)
+    converge(2, 2)
+    found = counts(capsys)
+    assert (found["takes_generated"], found["takes_found"]) == (0, 2)
+    # The ear names the clearest take this run judged, and not a candidate of round 2 left in the
+    # record, which no run judges again.
+    take = record_of()["for_the_ear"]["26.2"]["wav_sha256"]
+    assert take == entry["candidates"][1]["wav_sha256"]
+    hear(monkeypatch, take, "units")
+    cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "2"])
+    bound = repository.read(Edition("en").cast)["retakes"]["26"]["groups"]["2"]
+    assert (bound["seed"], record_of()["for_the_ear"]) == (seed_of(12), {})
+
+
+def test_a_thought_with_one_candidate_in_its_first_round_keeps_its_second_round(studio, voiced):
+    studio.begin([voiced(), voiced()])
+    studio.sound = lambda _seed, _text: voiced()
+    studio.recognizer.thoughts[1] = " Second taught."
+    converge(2, 1)
+    # One candidate is not two: the thought is not refused alike and gets round 2's candidate.
+    assert studio.said == [(seed_of(k), THOUGHTS[1]) for k in (11, 12)]
+    assert list(record_of()["for_the_ear"]) == ["26.2"]
+
+
+def test_a_thought_first_refused_by_units_in_the_last_narration_is_untried_not_for_the_ear(
+    studio, voiced, monkeypatch
+):
+    studio.begin([voiced(natural=False), voiced()])
+    reading_on(studio, voiced)
+    narrate = narration_converge.narrate
+
+    def narrate_and_hear_the_next_thought_otherwise(code: str) -> None:
+        studio.recognizer.thoughts[1] = " Second taught."
+        narrate(code)
+
+    monkeypatch.setattr(narration_converge, "narrate", narrate_and_hear_the_next_thought_otherwise)
+    said = converge(0, 1)
+    # 26.1's run-on candidate is bound; the narration after it is heard otherwise at 26.2, for
+    # which no candidate was tried.
+    assert said == [
+        "en: 1 thoughts are unsettled",
+        f"  26.2: {narration_converge.UNTRIED}; its take fails units",
+    ]
+    record = record_of()
+    assert (record["for_the_ear"], record["thoughts"][1]["candidates"]) == ({}, [])
 
 
 @pytest.mark.parametrize(
@@ -231,6 +299,31 @@ def test_thoughts_for_the_ear_by_clarity_and_by_units_are_named_with_their_lines
     assert lines == {"26.1": "clarity", "26.2": "units"}
     assert said[0] == "en: 2 of 2 thoughts wait for the owner's ear"
     assert counts(capsys)["fit"] == fitting.FOR_THE_EAR
+
+
+def test_a_take_for_the_ear_by_units_under_its_clarity_line_names_both_and_is_heard_once(
+    studio, voiced, monkeypatch
+):
+    studio.begin([voiced(), voiced()])
+    studio.sound = lambda seed, _text: voiced(seconds=1.5 + seed / 1e6)
+    studio.recognizer.thoughts[1] = " Second taught."
+    # Every take of 26.2 reads under its line of 18.0 dB, the second candidate clearest.
+    clarity_by_take(monkeypatch, {2: 17.4, seed_of(11): 17.5, seed_of(12): 17.9})
+    said = converge(2, 2)
+    clearest = record_of()["thoughts"][0]["candidates"][1]
+    ear = record_of()["for_the_ear"]["26.2"]
+    assert (ear["lines"], ear["wav_sha256"]) == (["units", "clarity"], clearest["wav_sha256"])
+    assert (ear["cpp_db"], ear["line_db"]) == (17.9, 18.0)
+    assert said[1] == (
+        f"  26.2: {clearest['path']} ({clearest['wav_sha256']}) is heard to say "
+        '"Second taught.": "thought" at 0.55 to 0.95 s, and reads 17.9 dB, under its line of '
+        "18.0 dB"
+    )
+    # One hearing for both lines binds the take and settles the thought.
+    hear(monkeypatch, ear["wav_sha256"], "units", "clarity")
+    cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "2"])
+    bound = repository.read(Edition("en").cast)["retakes"]["26"]["groups"]["2"]
+    assert (bound["seed"], record_of()["for_the_ear"]) == (seed_of(12), {})
 
 
 def test_a_thought_for_the_ear_beside_an_unsettled_one_leaves_the_count_unsettled(
