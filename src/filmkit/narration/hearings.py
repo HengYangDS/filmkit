@@ -35,11 +35,11 @@ script does not hold (`stale`), and binding an audition names, before any narrat
 whose thought it gives another take (`replaced`), as a new voice names each record of its edition
 (`revoiced`). Before a narration, the plan names each record that the next selection refuses, of a
 thought the script no longer holds or settling a line of a take that does not stand, and each that
-settles a line of a thought whose segment the narration makes anew (`ahead`). A stale record whose
-lines are `reference`, `readings` or both refuses nothing: each of them names it, with what it heard
-to be heard on the take that replaces it. The sound gate counts a thought's selected take as heard
-only where the soundtrack was assembled from that selection
-(`filmkit.soundtrack.gates.thought_findings`).
+settles a line of a thought whose segment the narration makes anew, and of those, each whose take
+the narration keeps (`ahead`). A stale record whose lines are `reference`, `readings` or both
+refuses nothing: each of them names it, with what it heard to be heard on the take that replaces
+it. The sound gate counts a thought's selected take as heard only where the soundtrack was
+assembled from that selection (`filmkit.soundtrack.gates.thought_findings`).
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from filmkit.film import Heard, Narration, NarrationTerm
 
@@ -216,30 +216,45 @@ ANEW = (
 )
 
 
+# What a record of a take that the next narration keeps, in a segment it makes anew, is named with.
+KEPT = (
+    "its segment is narrated anew and the narration keeps the take it names, so the record still "
+    "settles it"
+)
+
+
 def ahead(
-    heard: Sequence[Heard], records: Sequence[dict], thoughts: set[str], anew: set[str]
-) -> tuple[list[str], list[str]]:
-    """Before a narration, each record of an edition that the next selection refuses, or whose
-    take the narration makes anew, in one line each, in the order of `heard`: refused, each of a
-    thought the script no longer holds, among the `thoughts` it holds, whatever its lines and its
-    segment (`unheld`), and of the others each that settles a line and that `stale` refuses on the
-    takes that stand, the receipt's `records` of the script's segments; made anew, each that
-    settles a line of a thought in a segment that `anew` names, which the narration generates,
-    whatever take it names, since a take made anew is not yet the take a record names; both by the
-    rule that a record settles only the take whose audio it names (`settling`). Any other record
-    whose lines settle none (`alone`) refuses nothing and is left out, as `stale` names it
-    apart."""
-    refused, made = [], []
+    heard: Sequence[Heard],
+    records: Sequence[dict],
+    thoughts: set[str],
+    anew: Mapping[str, Mapping[str, str]],
+) -> tuple[list[str], list[str], list[str]]:
+    """Before a narration, each record of an edition that the next selection refuses, whose take
+    the narration makes anew, or whose take it keeps, in one line each, in the order of `heard`:
+    refused, each of a thought the script no longer holds, among the `thoughts` it holds, whatever
+    its lines and its segment (`unheld`), and of the others each that settles a line and that
+    `stale` refuses on the takes that stand, the receipt's `records` of the script's segments;
+    kept, each that settles a line of a thought in a segment that `anew` names, which the
+    narration generates, whose take is the one `anew` gives that segment's narration keeping for
+    the thought, by its name (`carry.keeps`); made anew, each other that settles a line of a
+    thought in such a segment, whatever take it names, since a take made anew is not yet the take
+    a record names; all by the rule that a record settles only the take whose audio it names
+    (`settling`). Any other record whose lines settle none (`alone`) refuses nothing and is left
+    out, as `stale` names it apart."""
+    refused, made, kept = [], [], []
     for record in heard:
+        segment = record.thought.rpartition(".")[0]
         if record.thought not in thoughts:
             refused.append(unheld(record))
         elif alone(record):
             continue
-        elif record.thought.rpartition(".")[0] in anew:
-            made.append(f"{named(record)}: {ANEW}")
-        else:
+        elif segment not in anew:
             refused += stale([record], records)[0]
-    return refused, made
+        elif anew[segment].get(record.thought) == record.take:
+            kept.append(f"{named(record)}: {KEPT}")
+        else:
+            made.append(f"{named(record)}: {ANEW}")
+    return refused, made, kept
 
 
 def replaced(heard: Sequence[Heard], rows: Sequence[dict]) -> list[str]:

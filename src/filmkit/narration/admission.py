@@ -11,7 +11,7 @@ model the run loads is placed at its pinned revision (`Snapshot.placed`), and th
 narration's processes is a count where the first narration narrates (`processes.count`). Each
 refuses in its own words before anything is written, and `filmkit plan` states the same lines,
 with each record of hearing that the next selection refuses or whose take the first narration
-makes anew (`heard_ahead`), which refuses no narration.
+makes anew or keeps (`heard_ahead`), which refuses no narration.
 Before its first narration the convergence releases each retake that no longer binds its thought's
 speech (`without_stale_retakes`) and each run-on retake whose thought's current request stands
 refused (`without_refused_run_ons`), which gives the cast it narrates first (`first_cast`), and
@@ -52,7 +52,11 @@ UNRESOLVED = (
 SUPPLY = "run filmkit supply models"
 # The states of a record of hearing ahead of the selection, in the order `hearings.ahead` gives
 # them, each with what the plan's text says of it.
-AHEAD = {"refused": "the next selection refuses", "made anew": "the next narration makes anew"}
+AHEAD = {
+    "refused": "the next selection refuses",
+    "made anew": "the next narration makes anew",
+    "kept": "the next narration keeps",
+}
 
 
 class Foreseen(NamedTuple):
@@ -251,7 +255,7 @@ def foreseen(code: str, stale: bool) -> Foreseen:
     the cast passes, no job stands refused and the receipt lacks what the first cast asks. Any
     other exception is no refusal: it ends the caller as a failure to finish. Apart from them, each
     record of hearing ahead of the selection, of the segments whose take the first narration
-    generates (`heard_ahead`)."""
+    generates, with the heard takes it keeps (`heard_ahead`, `jobs.State.kept`)."""
     refusals = checked(code)
     edition = Edition(code)
     held = repository.read(edition.cast)
@@ -275,16 +279,17 @@ def foreseen(code: str, stale: bool) -> Foreseen:
             processes.count()
         except processes.ProcessesError as refused:
             refusals.append(f"{code}: {refused}")
-    anew = {sid for sid, stated in states if stated.kind == "generate"}
+    anew = {sid: stated.kept for sid, stated in states if stated.kind == "generate"}
     return Foreseen(refusals, heard_ahead(code, anew))
 
 
-def heard_ahead(code: str, anew: set[str]) -> list[dict]:
+def heard_ahead(code: str, anew: dict[str, dict[str, str]]) -> list[dict]:
     """The edition's records of hearing that the next selection refuses, or whose take the next
-    narration makes anew in the segments that `anew` names (`hearings.ahead`), each with its
-    edition and its state, from the film's declaration, the receipt's records of the script's
-    segments, which the selection compares them with (`hearings.script_records`), and the
-    thoughts the script holds (`script_thoughts`), whether or not the cast passes."""
+    narration makes anew or keeps in the segments that `anew` names, each with the take it keeps
+    of each thought by its name (`hearings.ahead`), each record with its edition and its state,
+    from the film's declaration, the receipt's records of the script's segments, which the
+    selection compares them with (`hearings.script_records`), and the thoughts the script holds
+    (`script_thoughts`), whether or not the cast passes."""
     heard = [record for record in FILM.narration.heard if record.edition == code]
     receipt = repository.ROOT / evidence_paths(code)["receipt"]
     stood = repository.read(receipt)["records"] if receipt.is_file() else []
