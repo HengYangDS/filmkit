@@ -4,7 +4,10 @@ need no timing, at a block taking the requests and at its putting the handlers b
 runs a small command of child_processes in an interpreter of its own, whose signal.signal is
 wrapped so that a request arrives in the middle of a change, as one that arrives then would,
 and each request is sent to the main thread, so that a thread beside it changes no outcome
-(design decision 7 of hold-each-request-while-the-handlers-change)."""
+(design decision 7 of hold-each-request-while-the-handlers-change). Four more cases stand
+beside them: a block cut short at its entry by a handler that raises, a progress bar made after
+a model load, the setting that the runtime makes for the tokenizers, and requests sent again
+and again to a command that is ending."""
 
 import json
 import os
@@ -87,15 +90,19 @@ REQUESTS = {1, 2, 15}
 LINE = "stopped by a request to end (SIGTERM)"
 
 
-def run(processes, case):
-    """The swaps command in an interpreter of its own: its exit status, its standard error
-    and its notes of the changes, each read before the run's notes are set aside."""
-    script = processes.script("swaps", SWAPS)
-    process = processes.python(script, case)
+def ended(processes, name, text, *arguments):
+    """A command in an interpreter of its own: its exit status, its standard error and its
+    notes, each read before the run's notes are set aside."""
+    process = processes.python(processes.script(name, text), *arguments)
     _, said = process.communicate(timeout=30)
     noted = {path.stem: json.loads(path.read_text()) for path in processes.notes.glob("*.json")}
     processes.forget()
     return process.returncode, said.splitlines(), noted
+
+
+def run(processes, case):
+    """The swaps command, as `ended` runs it, for one case."""
+    return ended(processes, "swaps", SWAPS, case)
 
 
 def test_each_change_of_a_request_handler_is_made_with_the_three_held_back(processes):
@@ -121,10 +128,9 @@ def test_a_request_while_a_block_takes_the_requests_ends_the_command_in_its_one_
 
 def test_two_requests_while_a_block_puts_the_handlers_back_end_by_the_default_action(processes):
     status, said, _ = run(processes, "put back")
-    # Which of the two requests the process acts on first is the host's: either ends it by its
-    # default action.
+    # SIGTERM's default action ends the process as the hold lets go, with nothing written.
     assert said == []
-    assert status in (-signal.SIGINT, -signal.SIGTERM)
+    assert status == -signal.SIGTERM
 
 
 def test_a_request_while_held_takes_the_handlers_ends_it_by_the_default_action(processes):
@@ -144,6 +150,122 @@ def test_a_request_while_stop_takes_the_handlers_waits_for_every_child(processes
         os.kill(pid, signal.SIGKILL)
     assert not running, "stop returned before its child had ended"
     assert (status, said) == (-signal.SIGTERM, [])
+
+
+# A block of child_processes that a handler cuts short as it takes the requests: the wrapped
+# pthread_sigmask sends the process SIGUSR1 once, as the three are being held back, and the
+# handler of SIGUSR1 raises where the interpreter looks for what arrived, after the mask is
+# changed, as the interpreter does for any handler that raises.
+ENTRY = """
+import os, signal
+import filmkit.child_processes as child_processes
+REQUESTS = set(child_processes.REQUESTS)
+real = signal.pthread_sigmask
+class Cut(BaseException):
+    pass
+def cut(number, frame=None):
+    raise Cut()
+signal.signal(signal.SIGUSR1, cut)
+sent = []
+def sigmask(how, mask):
+    if not sent and how == signal.SIG_BLOCK and REQUESTS <= set(mask):
+        sent.append(1)
+        earlier = real(signal.SIG_BLOCK, {signal.SIGUSR1})
+        os.kill(os.getpid(), signal.SIGUSR1)
+        return real(signal.SIG_SETMASK, (set(earlier) | REQUESTS) - {signal.SIGUSR1})
+    return real(how, mask)
+signal.pthread_sigmask = sigmask
+cut_short = False
+try:
+    with child_processes.held_back():
+        pass
+except Cut:
+    cut_short = True
+signal.pthread_sigmask = real
+held = sorted(int(number) for number in real(signal.SIG_BLOCK, []))
+note("entry", cut_short=cut_short, held=held)
+"""
+
+# A progress bar made after a model load, and then a request in a block of terminable. The
+# load's first work for MLX is not made: the case needs no GPU.
+BAR = """
+import os, signal, threading, time
+import filmkit.child_processes as child_processes
+import filmkit.narration.model_runtime as model_runtime
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
+model_runtime._warmed_up = True
+model_runtime.loaded(lambda: None)
+from tqdm import tqdm
+tqdm(total=1, disable=True)
+note("threads", names=sorted(thread.name for thread in threading.enumerate()))
+with child_processes.ending("stopped by {request}"):
+    with child_processes.terminable():
+        os.kill(os.getpid(), signal.SIGTERM)
+        time.sleep(0.5)
+"""
+
+# What a load through the runtime sees of the variable that stops a tokenizer's pool.
+LOADED = """
+import os
+import filmkit.narration.model_runtime as model_runtime
+model_runtime._warmed_up = True
+os.environ.pop("TOKENIZERS_PARALLELISM", None)
+seen = model_runtime.loaded(lambda: os.environ.get("TOKENIZERS_PARALLELISM"))
+note("seen", value=seen)
+"""
+
+# Requests sent again and again to a command that is ending: after the one that a block takes,
+# a thread beside the main one sends the three at the main thread for 0.2 s.
+STREAM = """
+import os, signal, threading, time
+import filmkit.child_processes as child_processes
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
+main = threading.main_thread().ident
+def send():
+    while child_processes._REQUESTS.acted is None:
+        time.sleep(0.0001)
+    end = time.monotonic() + 0.2
+    while time.monotonic() < end:
+        for number in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+            signal.pthread_kill(main, number)
+        time.sleep(0.000001)
+with child_processes.ending("stopped by {request}"):
+    with child_processes.terminable():
+        threading.Thread(target=send, daemon=True).start()
+        os.kill(os.getpid(), signal.SIGTERM)
+        time.sleep(1)
+"""
+
+
+def test_a_block_cut_short_at_its_entry_leaves_no_request_held_back(processes):
+    status, said, noted = ended(processes, "entry", ENTRY)
+    assert (status, said) == (0, [])
+    assert noted["entry"]["cut_short"] is True
+    assert noted["entry"]["held"] == []
+
+
+def test_a_progress_bar_after_a_model_load_starts_no_thread_and_leaves_no_warning(processes):
+    status, said, noted = ended(processes, "bar", BAR)
+    assert noted["threads"]["names"] == ["MainThread"]
+    assert (status, said) == (143, [LINE])
+
+
+def test_a_load_through_the_runtime_sees_the_tokenizer_variable_set(processes):
+    status, said, noted = ended(processes, "loaded", LOADED)
+    assert (status, said) == (0, [])
+    assert noted["seen"]["value"] == "false"
+
+
+def test_requests_sent_again_and_again_to_an_ending_command_leave_its_one_line_alone(processes):
+    # The race this guards shows in a few trials of a hundred, so the case repeats; it is no
+    # proof that the race is absent.
+    for _attempt in range(8):
+        status, said, _ = ended(processes, "stream", STREAM)
+        assert (status, said) == (143, [LINE])
 
 
 # MLX's case, marked metal as the cases that evaluate on the host's Metal device are: in an

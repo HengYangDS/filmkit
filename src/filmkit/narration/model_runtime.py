@@ -1,10 +1,11 @@
-"""One-process setup for the narration models: the tokenizer pool suppressed and MLX threads
-started while the requests to end are held back.
+"""One-process setup for the narration models: the tokenizer pool suppressed, no progress-bar
+thread or lock, and MLX's threads started while the requests to end are held back.
 
-Each process that loads a narration model calls mlx-audio's loader through `loaded`, which makes
-MLX's first work in that process inside `held_back` once and sets `TOKENIZERS_PARALLELISM=false`
-through `serial_tokenizers` before it, so that MLX's threads start holding the requests back and
-no tokenizer starts a pool of threads (design decision 4 of
+Each process that loads a narration model calls mlx-audio's loader through `loaded`. Before the
+loader it sets `TOKENIZERS_PARALLELISM=false` through `serial_tokenizers`, so that no tokenizer
+starts a pool of threads, and keeps tqdm from starting a thread or creating a multiprocessing
+lock through `without_progress_threads`. It makes MLX's first work in that process inside
+`held_back` once, so that MLX's threads start holding the requests back (design decision 4 of
 hold-each-request-while-the-handlers-change).
 """
 
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 from typing import TYPE_CHECKING
 
 import filmkit.child_processes as child_processes
@@ -30,26 +32,40 @@ def serial_tokenizers() -> None:
     os.environ[_PARALLELISM] = "false"
 
 
+def without_progress_threads() -> None:
+    """Keep tqdm from starting a thread and from creating a multiprocessing lock.
+
+    mlx-audio's generators construct a tqdm even for a bar they disable. The construction starts
+    the monitor thread, which takes requests that the main thread holds back, and creates a lock
+    on a multiprocessing semaphore, which a command that ends by `os._exit` leaves for the
+    resource tracker to report on standard error after the command's one line.
+    """
+    from tqdm import tqdm
+
+    tqdm.monitor_interval = 0
+    tqdm.set_lock(threading.RLock())
+
+
 _warmed_up = False
 
 
 def loaded(load: Callable, *args: Any, **kwargs: Any) -> Any:
-    """Call mlx-audio's loader, making MLX's first work inside `held_back` once a process
-    and setting `TOKENIZERS_PARALLELISM=false` before transformers loads a tokenizer.
+    """Call mlx-audio's loader, after the settings that keep threads that take requests from
+    starting, and with MLX's first work made inside `held_back` once a process.
 
-    MLX's threads start holding the requests back when they are started inside the hold, as
-    a child of a holding thread does; the tokenizer starts no pool of threads.
-    Importing this module alone imports no module of MLX.
+    MLX's threads start holding the requests back when they are started inside the hold, as a
+    child of a holding thread does. The save and load of a small file is the work that starts
+    the thread that takes a request; the evaluations after it, on the GPU and on the CPU
+    stream, start none (measured with mlx 0.32.5). The tokenizer starts no pool of threads and
+    tqdm no monitor thread. Importing this module alone imports no module of MLX.
     """
     global _warmed_up
     serial_tokenizers()
+    without_progress_threads()
     if not _warmed_up:
         with child_processes.held_back():
             import mlx.core as mx
 
-            mx.eval(mx.zeros((1024,)) + 1)
-            with mx.stream(mx.cpu):
-                mx.eval(mx.ones((4, 4)) * 2)
             with tempfile.TemporaryDirectory() as folder:
                 path = os.path.join(folder, "warm-up.safetensors")
                 mx.save_safetensors(path, {"w": mx.ones((8, 8))})

@@ -223,9 +223,13 @@ def held_back() -> Iterator[None]:
     """Hold the requests to end back from the thread that runs the block: one that arrives
     meanwhile is handed over when the block ends, to the handler that then stands. Each
     change of a request's handler is made inside it, so that a request that arrives in the
-    middle of a change meets the handlers before it or those after it, each set whole."""
-    before = signal.pthread_sigmask(signal.SIG_BLOCK, REQUESTS)
+    middle of a change meets the handlers before it or those after it, each set whole. The mask
+    is read before the requests are taken, and they are taken inside the `try`: a handler that
+    raises as the interpreter looks for requests that arrived, on either change of the mask,
+    leaves the mask as it stood."""
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, [])
     try:
+        signal.pthread_sigmask(signal.SIG_BLOCK, REQUESTS)
         yield
     finally:
         signal.pthread_sigmask(signal.SIG_SETMASK, before)
