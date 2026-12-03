@@ -44,7 +44,9 @@ does:
   input it alone judges, or is stale by an input the narration reads anew
   (`filmkit.graph.plan.holds`), and before its first effect by each refusal that its inputs
   hold where every run or its first narration reads them (`filmkit.narration.admission`), every
-  edition asked before any converges; the convergence's record states its seconds and phases.
+  edition asked before any converges, but of a thought's own files left inside a segment that the
+  first narration generates only a request left started; the convergence's record states its
+  seconds and phases.
 - `plan` prints, for the nodes a target names (`<node>:<code>`, `<node>:all`, a group, or `all`;
   every node where none is named) and every node upstream of them, each node's state and
   reasons, its host class as measured and as expected, its last seconds and whether it is ready
@@ -426,8 +428,8 @@ def foreseeing(code: str, readiness: str | None, stale: bool) -> Foreseen:
 def narrated(asked: str, rounds: int, takes: int) -> int:
     """`filmkit narrate`: refused, before any model loads and before any edition converges, with
     every line of every edition asked (`foreseeing`): the plan's readiness line where it calls an
-    edition's narration not ready, else each refusal its inputs hold where every run or its first
-    narration reads them; else each edition asked converged in turn, as one run each, narrated
+    edition's narration not ready, else each refusal of its inputs that the admission foresees
+    (`admission.foreseen`); else each edition asked converged in turn, as one run each, narrated
     once where the plan calls its node stale, and every edition's refusal, in lines, once all
     have run."""
     if rounds < 0 or takes < 1:
