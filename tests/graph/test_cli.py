@@ -13,15 +13,18 @@ import sys
 import pytest
 import sample_sound
 import sourced
+import speech_models
 
 import filmkit.child_processes as child_processes
 import filmkit.delivery.folder as delivery_folder
 import filmkit.delivery.release as release
 import filmkit.delivery.verification as delivery_verification
+import filmkit.narration.narrate as narration_narrate
 import filmkit.repository as repository
 import filmkit.supply as supply
 from filmkit.delivery.reproduction import ReproductionError
 from filmkit.graph import cli, verify
+from filmkit.narration.snapshots import RECOGNIZER
 
 VERBS = (
     "supply",
@@ -351,6 +354,25 @@ def test_plan_prints_each_node_of_the_sound_chain_as_json(sound_chain, capsys):
     assert (found["narrate:zh"]["class"], found["narrate:zh"]["expected"]) == ("gpu", "gpu")
     assert found["check-sound:zh"]["class"] == "light"
     assert planned["hashed"] == 0
+
+
+def test_the_plan_states_each_line_the_narration_refuses_with(tmp_path, monkeypatch, capsys):
+    # Design decisions 2 and 5 of state-each-refusal-in-the-plan: on a copy of the sample whose
+    # narration the plan calls ready, the recognizer not placed, the plan states under `refusals`,
+    # with `filmkit narrate --edition zh`, each line that the verb refuses with.
+    root = sourced.copy_film((tmp_path / "film").resolve())
+    speech_models.place(root)
+    (root / RECOGNIZER.folder / "model.safetensors").unlink()
+    monkeypatch.setattr(repository, "ROOT", root)
+    monkeypatch.setattr(narration_narrate, "refusal", lambda *_: None, raising=False)
+    cli.main(["plan", "narrate:zh", "--json"])
+    command = "filmkit narrate --edition zh"
+    stated = json.loads(capsys.readouterr().out)["refusals"]
+    lines = [refusal["line"] for refusal in stated if refusal["command"] == command]
+    assert any("zh: The recognizer weights are not placed" in line for line in lines)
+    with pytest.raises(SystemExit) as refusing:
+        cli.main(["narrate", "--edition", "zh"])
+    assert refusing.value.code == "\n".join(lines)
 
 
 @pytest.mark.ffmpeg

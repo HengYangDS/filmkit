@@ -13,6 +13,7 @@ import pytest
 
 import filmkit.film as film
 import filmkit.narration.group_generation as narration_group_generation
+import filmkit.narration.jobs as narration_jobs
 import filmkit.narration.synthesis as narration_synthesis
 import filmkit.narration.thought_groups as narration_thought_groups
 import filmkit.repository as repository
@@ -394,6 +395,28 @@ def test_an_attempt_that_started_and_wrote_nothing_is_generated_again(tmp_path, 
     assert [call["text"] for call in voice.calls] == GROUPS
     assert repository.read(attempt)["state"] == "received"
     assert dry_run(capsys)[0]["state"] == "reuse"
+
+
+def test_a_jobs_state_is_the_one_its_dry_run_prints(tmp_path, voice, capsys):
+    # Design decision 2 of state-each-refusal-in-the-plan: one function gives a job's state and its
+    # refusal (`jobs.state`), which the dry run prints and the convergence asks before its first
+    # effect. 01's take is carried across a declared word, 02's recording stands without its
+    # receipt, 03 was narrated under the word and 04 never was.
+    write_sources(tmp_path, {segment: GROUPS for segment in ("01", "02", "03", "04")})
+    narration_synthesis.main([*ARGUMENTS, "--ids", "01"])
+    word = {"kind": "contextual-mandarin-word", "term": "核验", "target_reading": "hé yàn"}
+    part = {"normalization": [], "targets": [word]}
+    repository.write(tmp_path / Edition("zh").places.pronunciation, part)
+    narration_synthesis.main([*ARGUMENTS, "--ids", "03"])
+    request = narration_jobs.load_request(ARGUMENTS)
+    planned = narration_jobs.speech_plan(request)
+    planned[1].path.parent.mkdir(parents=True, exist_ok=True)
+    planned[1].path.write_bytes(b"RIFF")
+    found = [narration_jobs.state(job, request) for job in planned]
+    printed = [(plan["state"], plan.get("refusal")) for plan in dry_run(capsys)]
+    unresolved = "An unresolved recording exists; inspect its exact effect before replay"
+    states = [("carry", None), ("refuse", unresolved), ("reuse", None), ("generate", None)]
+    assert found == printed == states
 
 
 @pytest.mark.parametrize(

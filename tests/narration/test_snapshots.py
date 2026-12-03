@@ -55,6 +55,42 @@ def test_a_snapshot_that_is_not_its_pin_is_refused(tmp_path, change, message):
         snapshot.verify()
 
 
+def test_a_snapshot_is_found_placed_without_hashing_its_weights(tmp_path):
+    # Design decision 3 of state-each-refusal-in-the-plan: `placed` reads what `verify` reads but
+    # the weights' bytes, which `verify` hashes where the model loads.
+    snapshot = placed(tmp_path)
+    assert snapshot.placed() == []
+    (tmp_path / "model.safetensors").write_bytes(b"other")
+    assert snapshot.placed() == []
+    with pytest.raises(SnapshotError, match="weights differ from the pinned SHA-256"):
+        snapshot.verify()
+
+
+@pytest.mark.parametrize(
+    ("change", "line"),
+    [
+        (
+            lambda folder: (folder / "model.safetensors").unlink(),
+            "The voice weights are not placed: model.safetensors",
+        ),
+        (
+            lambda folder: (folder / DOWNLOAD_RECORDS / "model.safetensors.metadata").unlink(),
+            "The voice snapshot does not record its hub revision",
+        ),
+        (
+            lambda folder: placed(folder, revision="b" * 40),
+            f"The voice snapshot is not hub revision {'a' * 40}",
+        ),
+    ],
+)
+def test_a_snapshot_not_placed_at_its_revision_is_named_and_refused(tmp_path, change, line):
+    snapshot = placed(tmp_path)
+    change(tmp_path)
+    assert snapshot.placed() == [line]
+    with pytest.raises(SnapshotError, match=f"^{line}$"):
+        snapshot.verify()
+
+
 def test_each_model_is_pinned_below_the_tool_cache():
     for snapshot in (VOICE, RECOGNIZER, ALIGNER):
         assert snapshot.folder.startswith("build/runtime/tool-cache/narration-")

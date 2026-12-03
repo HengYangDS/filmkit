@@ -22,10 +22,13 @@ from converging import (
 )
 
 import filmkit.child_processes as child_processes
+import filmkit.narration.admission as admission
 import filmkit.narration.converge as narration_converge
 import filmkit.narration.fitting as fitting
+import filmkit.narration.processes as processes
 import filmkit.repository as repository
-from filmkit.graph import records
+from filmkit.graph import cli, records
+from filmkit.narration.snapshots import RECOGNIZER, VOICE
 from filmkit.production import Edition
 
 
@@ -143,6 +146,70 @@ def test_the_former_record_is_read_among_the_checks_and_by_nothing_in_the_run(co
     # The run goes on from the record that the checks read, and reads the file no second time.
     ended = narration_converge.converge("en", checked)
     assert (ended["state"], ended["fit"]["verdict"]) == ("ended", "fits")
+
+
+def recognizer_not_placed(_monkeypatch) -> str:
+    (repository.ROOT / RECOGNIZER.folder / "model.safetensors").unlink()
+    return "en: The recognizer weights are not placed: model.safetensors; run filmkit supply models"
+
+
+def recording_left_unresolved(_monkeypatch) -> str:
+    (job,) = narration_converge.speech_jobs("en")
+    job.path.parent.mkdir(parents=True, exist_ok=True)
+    job.path.write_bytes(b"RIFF")
+    return "en 26: An unresolved recording exists; inspect its exact effect before replay"
+
+
+def no_count(monkeypatch) -> str:
+    monkeypatch.setenv(processes.VARIABLE, "many")
+    return f"en: {processes.VARIABLE} names 'many', which is no positive whole number of processes"
+
+
+@pytest.mark.parametrize("stage", [recognizer_not_placed, recording_left_unresolved, no_count])
+def test_what_the_first_narration_reads_refuses_the_run_before_its_first_effect(
+    count, monkeypatch, stage
+):
+    # Design decision 2 of state-each-refusal-in-the-plan: each refuses the run in one line, exit
+    # 1, before it writes its record or its cast. The studio's segment is to be narrated, since
+    # its narration writes its takes where no job names them, so the first narration reads the
+    # count of processes and loads the voice.
+    converge()
+    line = stage(monkeypatch)
+    standing = everything()
+    assert refused() == line
+    assert everything() == standing
+
+
+def test_a_run_that_reuses_every_take_meets_no_refusal_of_the_voice(engine):
+    # Every segment's recording stands for the cast, so the first narration loads no voice.
+    converge("--rounds", "1", "--takes", "1")
+    (repository.ROOT / VOICE.folder / "model.safetensors").unlink()
+    engine.narrations = 0
+    converge("--rounds", "1", "--takes", "1")
+    assert (record_of()["state"], engine.narrations) == ("ended", 0)
+
+
+def test_every_edition_asked_is_refused_before_any_edition_converges(count, monkeypatch):
+    # With `--edition all`, the English request left started refuses the run before the Chinese
+    # edition converges. The studio holds the English edition alone: the Chinese edition's checks
+    # find nothing, and its convergence is a stand-in that says it was asked.
+    converge()
+    begins = staged("a leftover request")
+    asked, converged = [], narration_converge.converged
+    foreseen = getattr(admission, "foreseen", None)
+
+    def converging(code: str, **options) -> str:
+        asked.append(code)
+        return "" if code == "zh" else converged(code, **options)
+
+    def foreseeing(code: str, stale: bool):
+        return admission.Foreseen([], []) if code == "zh" else foreseen(code, stale)
+
+    monkeypatch.setattr(narration_converge, "converged", converging)
+    monkeypatch.setattr(admission, "foreseen", foreseeing, raising=False)
+    with pytest.raises(SystemExit) as refusing:
+        cli.main(["narrate", "--edition", "all"])
+    assert (begins in str(refusing.value.code), asked) == (True, [])
 
 
 def test_a_settled_edition_is_counted_for_its_runtime(count, studio, capsys):

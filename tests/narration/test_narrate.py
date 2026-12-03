@@ -166,6 +166,26 @@ def test_a_narration_by_hand_is_refused_before_any_step_while_the_plan_holds_it(
     assert (asked, len(commands)) == (["zh"], 4)
 
 
+def test_the_readiness_line_names_only_the_nodes_upstream_of_the_narration():
+    # Design decision 2 of state-each-refusal-in-the-plan: the plan states the readiness line from
+    # the closure it judged, which holds nodes beside and after the narration's own.
+    from filmkit.graph import chain, plan, verify
+
+    table = chain.table()
+
+    def entry(key: str, state: str, ready: bool = True) -> plan.Entry:
+        return plan.Entry(key, state, [], plan.UNMEASURED, "light", None, ready)
+
+    check = entry("check", plan.STALE)
+    wider = [check, entry("narrate:zh", plan.WAITING, False), entry("select:zh", plan.STALE)]
+    wider.append(entry("narrate:en", plan.WAITING, False))
+    line = narration_narrate.refusal("zh", table, wider)
+    assert (
+        line == f"narrate:zh is not ready, so it is not narrated: {verify.to_build(check, table)}"
+    )
+    assert narration_narrate.refusal("zh", table, [entry("narrate:zh", plan.STALE)]) is None
+
+
 def test_a_whole_narration_by_hand_is_refused_while_the_plan_calls_it_stale(commands, monkeypatch):
     # A narration by hand judges no take, and its whole record would make the node fresh on what no
     # judgment saw, as after an upgrade of the host's FFmpeg; `filmkit narrate` judges every take.
