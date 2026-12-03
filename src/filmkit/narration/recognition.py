@@ -133,12 +133,28 @@ class Names(NamedTuple):
 NO_NAMES = Names()
 
 
+class Place(NamedTuple):
+    """A place of a text heard otherwise: the text's unit at `index` heard as another or not
+    heard, or, where `added`, a transcript's unit heard before the text's unit `index` with none
+    of the text's there. `start` and `end` are the characters of the lowercased text it spans:
+    its unit's, or for an added unit the point where the text's unit `index` begins, or the
+    text's end after its last unit."""
+
+    index: int
+    unit: str
+    start: int
+    end: int
+    added: bool
+
+
 class Compared(NamedTuple):
     """A text and a transcript compared by reading: the fewest unit edits, and on one cheapest
-    alignment each declared term and the transcript's unit of other letters that stood for it."""
+    alignment each declared term and the transcript's unit of other letters that stood for it,
+    and each place of the text heard otherwise, one for each edit, in the text's order."""
 
     distance: int
     stood_for: tuple[tuple[str, str], ...] = ()
+    places: tuple[Place, ...] = ()
 
 
 def recognition_units(text: str) -> list[str]:
@@ -367,9 +383,17 @@ def _ways(want, got, i: int, j: int, cost: list[list[int]], names: Names) -> lis
 def compared(
     expected: str, observed: str, words: Sequence[readings.Word] = (), names: Names = NO_NAMES
 ) -> Compared:
-    """A text and a transcript compared unit by unit, by reading (`reading_distance`)."""
+    """A text and a transcript compared unit by unit, by reading (`reading_distance`).
+
+    The walk back over the cost table takes, at each cell, the first way `_ways` lists among
+    those of the cell's cost, and each way that costs an edit names a place (`_place`). The
+    units the walk leaves at an edge of the table are places too, so there is one for each
+    edit.
+    """
     want = read_units(expected, words, names.terms, names.pronounced)
     got = read_units(observed, words, names.terms, names.pronounced)
+    lowered = expected.lower()
+    spans = [match.span() for match in UNIT.finditer(lowered)] + [(len(lowered), len(lowered))]
     cost = [[0] * (len(got) + 1) for _ in range(len(want) + 1)]
     for i in range(len(want) + 1):
         for j in range(len(got) + 1):
@@ -377,15 +401,28 @@ def compared(
                 cost[i][j] = i + j
                 continue
             cost[i][j] = min(way[0] for way in _ways(want, got, i, j, cost, names))
-    stood, i, j = [], len(want), len(got)
+    stood, places, i, j = [], [], len(want), len(got)
     while i and j:
         _, before_i, before_j, standing = next(
             way for way in _ways(want, got, i, j, cost, names) if way[0] == cost[i][j]
         )
         if standing:
             stood.append((want[i - 1].term, got[j - 1].unit))
+        if cost[i][j] > cost[before_i][before_j]:
+            places.append(_place(want, got, spans, i, j, added=before_i == i))
         i, j = before_i, before_j
-    return Compared(cost[-1][-1], tuple(reversed(stood)))
+    edge = [_place(want, got, spans, at + 1, 0, added=False) for at in range(i)]
+    edge += [_place(want, got, spans, 0, at + 1, added=True) for at in range(j)]
+    return Compared(cost[-1][-1], tuple(reversed(stood)), (*edge, *reversed(places)))
+
+
+def _place(want, got, spans: list[tuple[int, int]], i: int, j: int, added: bool) -> Place:
+    """The place of a way into cell (i, j) that costs an edit: the transcript's unit `j - 1`
+    added before the text's unit `i`, or the text's unit `i - 1` heard otherwise or not heard.
+    `spans` holds each text unit's characters and, last, the text's end."""
+    if added:
+        return Place(i, got[j - 1].unit, spans[i][0], spans[i][0], added=True)
+    return Place(i - 1, want[i - 1].unit, *spans[i - 1], added=False)
 
 
 def reading_distance(

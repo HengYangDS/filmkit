@@ -107,7 +107,7 @@ from filmkit.narration.recognition import (
 from filmkit.narration.retakes import thought_text
 from filmkit.narration.run_on import run_on_cut, thought_bounds
 from filmkit.narration.selection import validate_voice_record
-from filmkit.narration.spoken_units import AlignmentError, phrase_joins
+from filmkit.narration.spoken_units import AlignmentError, phrase_joins, windows
 from filmkit.narration.take_edges import (
     ending,
     kept_ending,
@@ -392,7 +392,8 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
     The take's alignment places its first item for the opening, its phrase ends and its last
     item, after which the sound is read (a take with no aligned item records no such key), and
     gives its flow and the terms it says; its transcript is compared with its text by unit and
-    by reading; and its alignment with its display text times its caption cues (`caption_rate`).
+    by reading, each place heard otherwise named with its window in the take; and its alignment
+    with its display text times its caption cues (`caption_rate`).
     Its phrase ends and its cues are measured on its one decode, as the module's docstring says.
     """
     with wave.open(str(path)) as source:
@@ -417,12 +418,31 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
         "differing_units": unit_distance(recognition_units(spoken_text), recognition_units(heard)),
         "differing_units_by_reading": by_reading.distance,
         **({"terms_in_other_letters": stood} if stood else {}),
+        **_heard_otherwise(by_reading.places, spoken_text, items, len(pcm) / rate),
         **flow.take_flow(bench.code, thought, spoken_text, words, recording, bench.flow),
         **terms.take_terms(bench.standards, words, recording, thought),
         "short": too_short(len(pcm), rate),
         "caption_rate": caption_rate.measured(
             bench.captions, thought, decoded, _shown(path, thought, spoken_text, items, bench)
         ),
+    }
+
+
+def _heard_otherwise(places: tuple, spoken_text: str, items: list[dict], length: float) -> dict:
+    """Each place of a take's text heard otherwise (`recognition.compared`), with its window in
+    the take, or none where the alignment does not cover the text; no key where none is."""
+    if not places:
+        return {}
+    spans = [(place.start, place.end) for place in places]
+    try:
+        timed = windows(spoken_text.lower(), items, spans, length)
+    except AlignmentError:
+        timed = [None] * len(places)
+    return {
+        "heard_otherwise": [
+            {"index": place.index, "unit": place.unit, "added": place.added, "window": window}
+            for place, window in zip(places, timed, strict=True)
+        ]
     }
 
 

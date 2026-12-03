@@ -100,6 +100,32 @@ def aligned_lookup(text: str, items: list[dict]) -> tuple[str, list[tuple[float,
     return stream, times
 
 
+def windows(
+    text: str, items: list[dict], spans: list[tuple[int, int]], length: float
+) -> list[tuple[float, float]]:
+    """Each span of the text's characters timed in its take of `length` seconds by the aligned
+    items, which must hold the text's units (`aligned_lookup`).
+
+    A span that holds units runs from the start of the item that holds its first unit to the end
+    of the one that holds its last. A span that holds none, the point where a unit is heard with
+    none of the text's, runs from the end of the item that holds the unit before it to the start
+    of the one that holds the unit after it, or over the one item that holds both, the take's
+    start and end standing in where there is no unit.
+    """
+    _, times = aligned_lookup(text, items)
+    at = [match.start() for match in UNIT.finditer(text)]
+    found = []
+    for start, end in spans:
+        first, last = bisect_left(at, start), bisect_left(at, end)
+        if first < last:
+            found.append((times[first][0], times[last - 1][1]))
+            continue
+        before = times[first - 1][1] if first else 0.0
+        after = times[first][0] if first < len(times) else length
+        found.append((min(before, after), max(before, after)))
+    return found
+
+
 def unit_gaps(text: str) -> list[str]:
     """The text written between each unit and the next one, in order."""
     gaps, current, seen = [], "", False
