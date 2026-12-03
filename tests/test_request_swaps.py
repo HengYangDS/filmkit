@@ -8,7 +8,7 @@ and each request is sent to the main thread, so that a thread beside it changes 
 beside them: a block cut short at its entry by a handler that raises, a progress bar made after
 a model load, the setting that the runtime makes for the tokenizers, and requests sent again
 and again to a command that is ending. Two more read the sources of the narration for
-a model load that bypasses the runtime."""
+a model load that bypasses the runtime, and one reads the mask that a block leaves."""
 
 import ast
 import json
@@ -384,3 +384,36 @@ def test_the_reading_of_the_loads_tells_a_direct_call_from_one_through_the_runti
         "def load():\n    return model_runtime.loaded(load_model, 'x')\n"
     )
     assert loads_outside_the_runtime(tmp_path) == ({"through.py": 1}, ["direct.py:5"])
+
+
+# A block that takes the requests and lets them go, read for the mask it leaves: with one more
+# signal held before it, and with the three held before it. The block puts back the mask that
+# stood, not an empty one and not one that lets go of the three alone.
+MASK = """
+import signal
+import filmkit.child_processes as child_processes
+other = {signal.SIGUSR2}
+def mask():
+    return sorted(int(number) for number in signal.pthread_sigmask(signal.SIG_BLOCK, []))
+signal.pthread_sigmask(signal.SIG_BLOCK, other)
+outside = mask()
+with child_processes.held_back():
+    inside = mask()
+after = mask()
+signal.pthread_sigmask(signal.SIG_UNBLOCK, other)
+signal.pthread_sigmask(signal.SIG_BLOCK, child_processes.REQUESTS)
+with child_processes.held_back():
+    pass
+nested = mask()
+note("mask", outside=outside, inside=inside, after=after, nested=nested)
+"""
+
+
+def test_a_block_puts_back_the_mask_that_stood_before_it(processes):
+    status, said, noted = ended(processes, "mask", MASK)
+    assert (status, said) == (0, [])
+    other = int(signal.SIGUSR2)
+    assert noted["mask"]["outside"] == [other]
+    assert noted["mask"]["inside"] == sorted({other, *REQUESTS})
+    assert noted["mask"]["after"] == [other]
+    assert noted["mask"]["nested"] == sorted(REQUESTS)
