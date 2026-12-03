@@ -456,7 +456,7 @@ def test_a_thought_under_its_line_heard_by_no_one_gets_no_candidate_and_waits(
     assert record["unsettled"] == {}
     assert record["for_the_ear"] == {
         "26.2": {
-            "line": "clarity",
+            "lines": ["clarity"],
             "path": second["path"],
             "wav_sha256": second["wav_sha256"],
             "cpp_db": 17.4,

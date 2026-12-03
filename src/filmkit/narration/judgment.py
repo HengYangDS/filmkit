@@ -586,11 +586,11 @@ def for_the_ear(row: dict) -> bool:
 
 
 def ear(rows: list[dict]) -> dict[str, dict]:
-    """Each thought for the ear by its clarity, by name, with that line, its take's path, audio
-    SHA-256, clarity and line."""
+    """Each thought for the ear by its clarity, by name, with that line as the lines that hold
+    it, its take's path, audio SHA-256, clarity and line."""
     return {
         row["thought"]: {
-            "line": CLARITY,
+            "lines": [CLARITY],
             "path": row["path"],
             "wav_sha256": row["wav_sha256"],
             "cpp_db": row["clarity"]["cpp_db"],
@@ -615,11 +615,15 @@ def waiting(code: str, ear: dict[str, dict], thoughts: int) -> list[str]:
 
 
 def held_by(take: dict) -> str:
-    """What holds a take for the ear: its clarity under its line, or its transcript and each
-    place heard otherwise (`places_said`)."""
-    if take["line"] == UNITS:
-        return f'is heard to say "{take["heard"].strip()}": {places_said(take["heard_otherwise"])}'
-    return f"reads {take['cpp_db']} dB, under its line of {take['line_db']} dB"
+    """What holds a take for the ear, line by line: for `units` its transcript and each place
+    heard otherwise (`places_said`), for `clarity` its clarity under its line."""
+    said = []
+    if UNITS in take["lines"]:
+        heard = take["heard"].strip()
+        said.append(f'is heard to say "{heard}": {places_said(take["heard_otherwise"])}')
+    if CLARITY in take["lines"]:
+        said.append(f"reads {take['cpp_db']} dB, under its line of {take['line_db']} dB")
+    return ", and ".join(said)
 
 
 def places_said(places: list[dict]) -> str:

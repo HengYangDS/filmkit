@@ -49,13 +49,15 @@ A thought whose take reads under its clarity line, with no hearing of that take 
 is for the owner's ear (`judgment.for_the_ear`): it is refused by no line, so it gets no candidate,
 and it is not settled; the convergence names it with its take's path, audio SHA-256, clarity and
 line, records it apart (`for_the_ear`) and exits 1 while it waits. So does a thought that only
-`units` keeps refused after its last round, its take and every candidate failing `units` and one
-or more of them `units` alone (`by_units`): only the owner's hearing settles that line. It is
-named with the take the convergence would choose among those that `units` alone refuses, were
-`units` to pass, with that take's path, audio SHA-256, transcript and each place heard otherwise
-with its window, and the cast is left as it is. A record of hearing of that take settles `units`
-for it, so the next run binds it as a choice of its kind is bound, generating no take. Each entry
-under `for_the_ear` names the line that holds it, `clarity` or `units`.
+`units` keeps refused after its last round, its take and every candidate the run judged failing
+`units` and one or more of them `units` alone (`by_units`): only the owner's hearing settles that
+line. It is named with the take the convergence would choose among those that `units` alone
+refuses, were `units` to pass, with that take's path, audio SHA-256, transcript and each place
+heard otherwise with its window, and the cast is left as it is. A record of hearing of that take
+settles `units` for it, so the next run binds it as a choice of its kind is bound, generating no
+candidate. Each entry under `for_the_ear` names the lines that hold it: `clarity`, `units`, or
+both where the take named by `units` also reads under its clarity line, with its clarity and
+line, so that one hearing settles both.
 
 The record, convergence.json beside the receipt, binds the receipt, the script and the cast it
 was made from, states the rounds and takes asked for and names each retake the run released, in
@@ -70,15 +72,15 @@ and its lines are named once, by the take it had or by one item, so that a run t
 refusal its entry names adds nothing (`refused_again`). A thought that is still refused after
 its candidates, and waits for no ear, is named there as not narratable as written: no line is
 lowered for it, and the text or the film's declarations are its owner's to change. A thought
-first refused by the last
-narration, when no round is left, is named as refused with no candidate tried. The command then
-exits 1 and names each such thought with what each candidate failed and each later refusal its
-entry names. The record of an ended run holds its `fit`: the runtime the count gives and the
-seconds of the rounding's fraction that the gaps and the credits take, or why the count was not
-asked. The command also exits 1, with one line, for a settled edition that the selection or the
-assembly refuses, with that reason. A fault of the count that is no refusal keeps its traceback,
-after the record is ended with it. A cast that declares `runtime_fit`, which nothing reads, is
-refused with the film as the engine loads (`filmkit.withdrawn`), before the command runs.
+first refused by the last narration, when no round is left, is named as refused with no
+candidate tried. The command then exits 1 and names each such thought with what each candidate
+failed and each later refusal its entry names. The record of an ended run holds its `fit`: the
+runtime the count gives and the seconds of the rounding's fraction that the gaps and the credits
+take, or why the count was not asked. The command also exits 1, with one line, for a settled
+edition that the selection or the assembly refuses, with that reason. A fault of the count that
+is no refusal keeps its traceback, after the record is ended with it. A cast that declares
+`runtime_fit`, which nothing reads, is refused with the film as the engine loads
+(`filmkit.withdrawn`), before the command runs.
 
 A run that changes nothing is a no-op: with nothing missing and nothing refused it narrates
 nothing and leaves the cast as it is, and a candidate whose recording a former run left in
@@ -313,10 +315,13 @@ def refused_alike(row: dict, takes: list[dict]) -> bool:
     return bool(set.intersection(*heard))
 
 
-def round_of(session, state, found, number, ks, *, run_on: bool, alike: set[str]) -> list[dict]:
+def round_of(
+    session, state, found, number, ks, *, run_on: bool, alike: set[str], judged: set[tuple]
+) -> list[dict]:
     """Candidates for every refused thought in one round, and the proposals of its choices. Round
     1 adds each thought refused alike (`refused_alike`) to `alike`, and such a thought gets no
-    candidate in a later plain round."""
+    candidate in a later plain round. Each candidate judged is added to `judged` by its thought,
+    seed and kind."""
     records, rows, bench, held = state
     refused = {(row["segment"], row["index"]): row for row in rows if row["failed"]}
     edition = Edition(session.code)
@@ -344,6 +349,7 @@ def round_of(session, state, found, number, ks, *, run_on: bool, alike: set[str]
             for k in ks
             if candidates.seed_at(record, k) != child["seed"]
         ]
+        judged.update((row["thought"], take["seed"], take["kind"]) for take in takes)
         if number == 1 and refused_alike(row, takes):
             alike.add(row["thought"])
         fresh = {(take["seed"], take["kind"]) for take in takes}
@@ -370,20 +376,29 @@ def round_of(session, state, found, number, ks, *, run_on: bool, alike: set[str]
     return proposals
 
 
-def by_units(found: dict, rows: list[dict]) -> dict[str, dict]:
+def by_units(found: dict, rows: list[dict], judged: set[tuple]) -> dict[str, dict]:
     """Each refused thought that waits for the owner's ear by `units` after its last round, by
-    name: its take and every candidate fail `units`, one or more of them `units` alone. Its entry
-    names the take that `judgment.choose` would bind among those that `units` alone refuses, were
-    `units` to pass, the thought's own take first, with its transcript and each place heard
-    otherwise."""
+    name: its take and every candidate the run judged (`judged`) fail `units`, one or more of them
+    `units` alone. Its entry names the take that `judgment.choose` would bind among those that
+    `units` alone refuses, were `units` to pass, the thought's own take first, with its transcript
+    and each place heard otherwise, and the line `clarity` beside `units`, with its clarity and
+    line, where that take also reads under its clarity line (`judgment.ear`)."""
     waiting = {}
     for row in rows:
-        takes = [row, *found.get(row["thought"], {}).get("candidates", [])] if row["failed"] else []
+        name = row["thought"]
+        tried = [
+            take
+            for take in found.get(name, {}).get("candidates", [])
+            if (name, take["seed"], take["kind"]) in judged
+        ]
+        takes = [row, *tried] if row["failed"] else []
         alone = [take for take in takes if take["failed"] == [judgment.UNITS]]
         if len(takes) > 1 and alone and all(judgment.UNITS in take["failed"] for take in takes):
             take = judgment.choose([{**take, "failed": []} for take in alone])
-            waiting[row["thought"]] = {
-                "line": judgment.UNITS,
+            clear = judgment.ear([{**take, "thought": name}]).get(name, {"lines": []})
+            waiting[name] = {
+                **clear,
+                "lines": [judgment.UNITS, *clear["lines"]],
                 **{key: take[key] for key in ("path", "wav_sha256", "heard")},
                 "heard_otherwise": take.get("heard_otherwise", []),
             }
@@ -399,15 +414,16 @@ def write_record(
     *,
     ended: bool,
     fit: dict | None = None,
+    waiting: dict | None = None,
 ) -> dict:
     """Write the convergence record as the thoughts of the last judgment, `state`, stand, with the
     retakes the run released (`converge`) and each term reference heard or to be
     heard (`judge.heard_references`); only an ended run names the unsettled and the thoughts for
-    the ear by `units` (`by_units`), and holds `fit`, what the count said of the settled
-    edition."""
+    the ear by `units`, `waiting` (`by_units`), and holds `fit`, what the count said of the
+    settled edition."""
     _, rows, bench, held = state
     final = {row["thought"]: row for row in rows}
-    ear = {**judgment.ear(rows), **(by_units(found, rows) if ended else {})}
+    ear = {**judgment.ear(rows), **(waiting or {})}
     unsettled = {}
     for name, row in final.items():
         if not row["failed"] and name not in found:
@@ -472,6 +488,7 @@ def converge(
     found = entries(former, state[1])
     counted = {"first take": sum(1 for row in state[1] if settled(row))}
     alike: set[str] = set()
+    judged: set[tuple] = set()
     for number in [*range(1, rounds + 1), RUN_ON]:
         if not any(row["failed"] for row in state[1]):
             break
@@ -479,7 +496,14 @@ def converge(
         ks = range(FIRST + count * takes, FIRST + (count + 1) * takes)
         with seam.phase("candidates"):
             proposals = round_of(
-                session, state, found, number, ks, run_on=number == RUN_ON, alike=alike
+                session,
+                state,
+                found,
+                number,
+                ks,
+                run_on=number == RUN_ON,
+                alike=alike,
+                judged=judged,
             )
         # The candidates are recorded before a narration that a request to end may cut short.
         write_record(code, found, state, asked, released, ended=False)
@@ -491,7 +515,7 @@ def converge(
             state = session.judge()
         name = RUN_ON if number == RUN_ON else f"round {number}"
         counted[name] = sum(1 for row in state[1] if settled(row))
-    waiting = by_units(found, state[1])
+    waiting = by_units(found, state[1], judged)
     if any(row["failed"] and row["thought"] not in waiting for row in state[1]):
         fit = fitting.not_asked(fitting.UNSETTLED)
     elif waiting or judgment.ear(state[1]):
@@ -505,7 +529,7 @@ def converge(
             # thoughts, which are settled, is ended first.
             write_record(code, found, state, asked, released, ended=True, fit=fitting.failed(fault))
             raise
-    record = write_record(code, found, state, asked, released, ended=True, fit=fit)
+    record = write_record(code, found, state, asked, released, ended=True, fit=fit, waiting=waiting)
     counts = {
         "thoughts": len(state[1]),
         "settled_after": counted,
