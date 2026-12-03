@@ -1,9 +1,11 @@
 """What the plan states of a narration before its first effect (design decisions 4, 10 and 11 of
-state-each-refusal-in-the-plan): the plan's command imports no MLX module, so it runs on every
-host, as every test of the graph does; its command of every node runs in a child interpreter
+state-each-refusal-in-the-plan): the plan's command of every node runs in a child interpreter
 whose import system refuses `mlx`, `mlx_audio` and every module below them, on a copy of the
-sample with the pinned models placed and each narration's readiness stood in, so that the plan
-asks what each narration refuses (`admission.foreseen`) of both editions. On a copy narrated by
+sample with the pinned models placed, each narration's readiness stood in and a count of
+processes that is no count, so that the plan asks what each narration refuses
+(`admission.foreseen`) of both editions and states each count's line. The case holds the modules
+the plan imports as it loads and the branches it runs there, on every host, as every test of the
+graph runs on every host. On a copy narrated by
 the graph's stand-in narration (`sample_sound`), it names each record of hearing that the next
 selection refuses or whose take the next narration makes anew. No plan changes a file of the
 copy's sources or below its `build/`."""
@@ -19,6 +21,7 @@ import speech_models
 
 import filmkit.narration.admission as admission
 import filmkit.narration.hearings as hearings
+import filmkit.narration.processes as processes
 import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.narration.narrate import evidence_paths
@@ -78,11 +81,11 @@ def standing(root) -> dict[str, str]:
     }
 
 
-def planned(root, *argv: str) -> dict:
-    """The plan's command run in the child on a film's root: its status, JSON and MLX modules;
-    the copy's files stand as they stood."""
+def planned(root, *argv: str, **variables: str) -> dict:
+    """The plan's command run in the child on a film's root, with the environment's `variables`
+    beside the test's: its status, JSON and MLX modules; the copy's files stand as they stood."""
     before = standing(root)
-    environment = {**os.environ, repository.ROOT_VARIABLE: str(root)}
+    environment = {**os.environ, repository.ROOT_VARIABLE: str(root), **variables}
     ran = subprocess.run(
         [sys.executable, "-I", "-B", "-c", CHILD, "plan", "--json", *argv],
         env=environment,
@@ -101,9 +104,15 @@ def planned(root, *argv: str) -> dict:
 def test_the_plan_of_every_node_imports_no_mlx_module(tmp_path):
     root = sourced.copy_film((tmp_path / "film").resolve())
     speech_models.place(root)
-    found = planned(root)
+    # A count of processes that is no count, which the plan reads in its own process: each
+    # narration's line names it, so the plan asked `foreseen` of both editions.
+    found = planned(root, **{processes.VARIABLE: "many"})
     assert found["loaded"] == []
     assert {"narrate:zh", "narrate:en"} <= {entry["node"] for entry in found["plan"]["nodes"]}
+    counted = f"{processes.VARIABLE} names 'many', which is no positive whole number of processes"
+    stated = [(row["command"], row["line"]) for row in found["plan"]["refusals"]]
+    for code in ("zh", "en"):
+        assert (f"filmkit narrate --edition {code}", f"{code}: {counted}") in stated
 
 
 def narrated(tmp_path, monkeypatch):
