@@ -1,0 +1,35 @@
+## Why
+
+A take's sound is judged against heard quiet in 10 ms frames, and the engine reads a frame's level in seven places outside the soundtrack's own module, at `34817587`: `take_edges._heard_quiet`, through the private `_frame_dbfs` of `soundtrack/quiet.py` (`narration/take_edges.py:15`, `:122-136`); `take_edges.decay`'s frames and last 10 ms, framed by hand with a literal -55 (`:182-203`); `take_edges.opening`'s first 10 ms (`:272-274`); `take_edges.ending`'s frames (`:216-218`); `run_on.run_on_cut`, in its own loop (`narration/run_on.py:96-112`); and the review's own `frame_levels` (`review/measurement.py:115-120`). The review's method text writes the line and the frame by hand (`review/endings.py:29-47`). One fact has seven readers, each framing or reading it by hand and one through a private name, so a change of the line or the frame must be made seven times to hold. The engine's queue holds the case as row 6ai [S1], from the answers to the review of `refuse-a-take-with-a-sound-after-its-last-word` [S2].
+
+## What Changes
+
+The end state: one public reading of a window's level, of 10 ms frame levels and of their runs of heard quiet, in `soundtrack/quiet.py`, which every reader of a frame's level or of heard quiet reads, with each reader's answer on a seeded set of synthetic and real takes unchanged, and no film's output changed.
+
+- **`frame_levels`, `level_dbfs` and `heard_quiet_runs`.** `soundtrack/quiet.py` reads the levels of the whole 10 ms frames of a take or a soundtrack from a first sample to a last, the level of any window, and each run of frames at or under `HEARD_QUIET_DBFS`; each reader keeps its own least run.
+- **The readers read them.** `phrase_ends` and `sound_after` in place of `_heard_quiet`, which is removed; `decay` for its speech median, its drop window and its last 10 ms; `opening` for its first 10 ms; `run_on_cut` for its frames; `heard_quiet_run` and `heard_before`; and the review's audio structure, whose own `frame_levels` is removed. `ending` and the review's method text read the frame's length, and the text the line, from the soundtrack's constants.
+- **The answers held.** On 2,000 synthetic takes and 400 real ones, seeded, each of eight readers gives through the new reading exactly the answer it gives at the base [S3]; a test keeps that, and another that no module outside `soundtrack/quiet.py` imports a private name of it.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `narration-endings`: a frame's level and heard quiet are read through one public reading of the soundtrack's, with each reader's answer unchanged.
+
+## Impact
+
+- **Engine:** `soundtrack/quiet.py` (`frame_levels`, `level_dbfs`, `heard_quiet_runs`; `heard_quiet_run` and `heard_before` read them); `narration/take_edges.py` (`_heard_quiet` removed; `phrase_ends`, `sound_after`, `decay`, `opening` and `ending` read the new reading or the frame's length); `narration/run_on.py` (`run_on_cut`); `review/measurement.py` (its `frame_levels` removed; `audio_structure` reads the soundtrack's); `review/endings.py` (the method text from the constants).
+- **Tests:** `tests/soundtrack/test_quiet.py` (the new reading, and no private import of the module); `tests/narration/test_frame_readers.py`, new (the eight answers on a seeded set); `tests/narration/test_take_edges.py`, `tests/narration/test_run_on.py` and `tests/review/test_measurement.py`, run unchanged.
+- **Documentation:** `CHANGELOG.md` under `Unreleased`, `Changed`.
+- **Films** (design decision 2): no output byte, record or verdict of any film changes.
+- **Release:** in 0.44.0, first of the drafts placed there (design decision 3); not breaking.
+
+Owner: the engine's maintainer.
+
+## Sources
+
+Numbered as in the design.
