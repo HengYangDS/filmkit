@@ -23,6 +23,28 @@ def test_alignment_requires_exact_source():
         spoken_units.aligned_lookup("记录", [{"text": "结果", "start_time": 0, "end_time": 1}])
 
 
+def test_a_span_of_the_text_is_timed_by_the_items_that_hold_its_units():
+    text = "Check the source."
+    aligned = [
+        {"text": "Check", "start_time": 0.2, "end_time": 0.6},
+        {"text": "the", "start_time": 0.8, "end_time": 1.0},
+        {"text": "source.", "start_time": 1.0, "end_time": 1.5},
+    ]
+    # A word and two words; a point between two items, one inside an item, and both edges of a
+    # take of 2.0 s, where the take's start and end stand in for an item.
+    spans = [(6, 9), (0, 9), (6, 6), (12, 12), (0, 0), (17, 17)]
+    assert spoken_units.windows(text, aligned, spans, 2.0) == [
+        (0.8, 1.0),
+        (0.2, 1.0),
+        (0.6, 0.8),
+        (1.0, 1.5),
+        (0.0, 0.2),
+        (1.5, 2.0),
+    ]
+    with pytest.raises(spoken_units.AlignmentError):
+        spoken_units.windows(text, aligned[:2], spans, 2.0)
+
+
 def test_joins_name_their_thought_and_the_marks_written_between_items():
     joins = spoken_units.item_joins(
         "先，看。再说", items("先", "看", "再", "说"), ["先，看。", "再说"]

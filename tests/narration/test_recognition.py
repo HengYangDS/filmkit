@@ -324,3 +324,36 @@ def test_how_a_language_hears_a_transcripts_latin_words_is_its_declaration():
     assert narration_recognition.pronunciations_of("xa", supplied, {}) is None and asked == [True]
     chinese = narration_recognition.Names(pronounced=None)
     assert narration_recognition.reading_distance("Labelled.", "Labeled.", (), chinese) == 1
+
+
+def places(text: str, heard: str, names=narration_recognition.NO_NAMES) -> tuple:
+    """Each place of `text` that `heard` holds otherwise, by its index, unit and whether a unit is
+    added there, once the comparison is seen to count one edit for each place."""
+    found = narration_recognition.compared(text, heard, (), names)
+    assert found.distance == len(found.places)
+    return tuple((place.index, place.unit, place.added) for place in found.places)
+
+
+def test_the_comparison_names_each_place_of_its_text_heard_otherwise():
+    # A Han character heard as another by its reading, and a unit not heard.
+    assert places("买了一本书。", "卖了一本书。") == ((0, "买", False),)
+    assert places("把调度窗口提前。", "把调度窗口提。") == ((6, "前", False),)
+    # A unit heard where the text has none stands before the text's unit that follows it, apart
+    # from a substitution of that unit; so do units heard before the first unit or after the last.
+    assert places("Changes and evidence.", "Changes and new evidence.") == ((2, "new", True),)
+    assert places("Changes and evidence.", "Changes and new.") == ((2, "evidence", False),)
+    assert places("Use it.", "So now use it.") == ((0, "so", True), (0, "now", True))
+    assert places("It is done.", "It is done now.") == ((3, "now", True),)
+    assert places("把调度。", "") == ((0, "把", False), (1, "调", False), (2, "度", False))
+    # A homophone is no place, and nor is a term said in other letters in Chinese speech.
+    assert places("先在这里核对，再做决定。", "先再这里合对，再作决定。") == ()
+    names = narration_recognition.Names((NAME,), embedded=True, others=OTHERS)
+    assert places("Naim 走的是另一条路。", "Nime走的是另一条路。", names) == ()
+
+
+def test_a_place_spans_the_characters_of_its_unit_or_the_point_where_a_unit_is_added():
+    compared = narration_recognition.compared
+    (replaced,) = compared("Changes and evidence.", "Changes and new.").places
+    (added,) = compared("Changes and evidence.", "Changes and new evidence.").places
+    (after,) = compared("It is done.", "It is done now.").places
+    assert [(p.start, p.end) for p in (replaced, added, after)] == [(12, 20), (12, 12), (11, 11)]

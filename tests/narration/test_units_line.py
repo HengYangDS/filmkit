@@ -51,6 +51,32 @@ def test_a_word_declared_by_letter_names_is_not_heard_as_the_word_eye(narrated, 
     assert record["refused"] == {"26.1": ["units"]}
 
 
+def test_a_take_records_each_word_heard_otherwise_with_its_window_in_the_take(narrated, voiced):
+    said(narrated, voiced, "Half tiers.", "Half tears.")
+    with pytest.raises(SystemExit):
+        narration_judge.main(["--language", "en"])
+    record = repository.read(Edition("en").ear_first / narration_judge.RECORD)
+    first, second = record["thoughts"]
+    (place,) = first["heard_otherwise"]
+    assert (place["index"], place["unit"], place["added"]) == (1, "tiers", False)
+    # The stand-in aligner places "tiers" from 0.55 s to 0.95 s of a take of 2.1 s.
+    assert place["window"] == pytest.approx([0.55, 0.95])
+    assert "heard_otherwise" not in second
+
+
+def test_a_take_whose_alignment_misses_its_text_names_the_word_with_no_window(narrated, voiced):
+    said(narrated, voiced, "Half tiers.", "Half tears.")
+    narrated.aligner.placed["Half tiers."] = [("Half", 0.15, 0.55)]
+    with pytest.raises(SystemExit):
+        narration_judge.main(["--language", "en"])
+    record = repository.read(Edition("en").ear_first / narration_judge.RECORD)
+    first, second = record["thoughts"]
+    assert first["heard_otherwise"] == [
+        {"index": 1, "unit": "tiers", "added": False, "window": None}
+    ]
+    assert second["failed"] == []
+
+
 def test_the_record_names_the_dictionary_and_binds_the_pronunciation(narrated, voiced):
     said(narrated, voiced, "It is labelled.", "It is labeled.")
     narration_judge.main(["--language", "en"])
