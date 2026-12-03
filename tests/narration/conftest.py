@@ -227,6 +227,7 @@ def studio(narrated, voiced, monkeypatch, tmp_path):
     """
     import converging
 
+    import filmkit.narration.admission as narration_admission
     import filmkit.narration.converge as narration_converge
     import filmkit.narration.group_generation as narration_group_generation
 
@@ -279,7 +280,8 @@ def studio(narrated, voiced, monkeypatch, tmp_path):
     monkeypatch.setattr(
         narration_group_generation.mx.random, "seed", lambda seed: setattr(state, "seed", seed)
     )
-    monkeypatch.setattr(narration_converge, "narration_due", lambda _code: False)
+    # No take is due: the first narration narrates where the plan calls the node stale.
+    monkeypatch.setattr(narration_admission, "narrates_first", lambda _code, _cast, stale: stale)
     monkeypatch.setattr(narration_converge, "narrate", narrate)
     return state
 

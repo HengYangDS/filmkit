@@ -12,12 +12,13 @@ narration's processes is a count where the first narration narrates (`processes.
 refuses in its own words before anything is written, and `filmkit plan` states the same lines,
 with each record of hearing that the next selection refuses or whose take the first narration
 makes anew (`heard_ahead`), which refuses no narration.
-Before its first narration the convergence releases each retake that no longer binds its
-thought's speech (`without_stale_retakes`) and each run-on retake whose thought's current request
-stands refused (`without_refused_run_ons`), which gives the cast it narrates first
-(`first_cast`), and narrates first where the receipt lacks a recording or a check's output
-(`narration_due`). These read the synthesis's planning (`filmkit.narration.jobs`) and load no
-model; the convergence imports them and calls them as its own (`filmkit.narration.converge`).
+Before its first narration the convergence releases each retake that no longer binds its thought's
+speech (`without_stale_retakes`) and each run-on retake whose thought's current request stands
+refused (`without_refused_run_ons`), which gives the cast it narrates first (`first_cast`), and
+narrates first where the plan calls its node stale or the receipt lacks a recording or a check's
+output (`narrates_first`), as `foreseen` asks it. These read the synthesis's planning
+(`filmkit.narration.jobs`) and load no model; the convergence imports them and calls them as its own
+(`filmkit.narration.converge`).
 """
 
 from __future__ import annotations
@@ -102,6 +103,14 @@ def narration_due(code: str, cast: dict | None = None) -> bool:
         != recorded
         for name in ("alignment", "asr")
     )
+
+
+def narrates_first(code: str, cast: dict, stale: bool) -> bool:
+    """Whether the convergence's first narration narrates, for the cast it narrates first
+    (`first_cast`): where `stale`, the plan's word that the node `narrate` is stale, holds, since
+    a narration makes the node fresh whether or not a take is due, or where the receipt lacks what
+    that cast asks (`narration_due`). The convergence and `foreseen` both ask it."""
+    return stale or narration_due(code, cast)
 
 
 def leftovers(code: str) -> list[str]:
@@ -236,11 +245,10 @@ def foreseen(code: str, stale: bool) -> Foreseen:
     (`first_cast`, `jobs.state`); each model not placed at its pinned revision
     (`Snapshot.placed`): the recognizer and the aligner, which every run loads, and the voice
     where a segment's take is to be generated; and the count of the narration's processes where
-    the first narration narrates, as where `stale`, the plan's word that the node is stale,
-    holds, or no job stands refused and the receipt lacks what that cast asks (`narration_due`).
-    Any other exception is no refusal: it ends the caller as a failure to finish. Apart from
-    them, each record of hearing ahead of the selection, of the segments whose take the first
-    narration generates (`heard_ahead`)."""
+    the cast passes, no job stands refused and the first narration narrates (`narrates_first`),
+    `stale` being the plan's word that the node is stale. Any other exception is no refusal: it ends
+    the caller as a failure to finish. Apart from them, each record of hearing ahead of the
+    selection, of the segments whose take the first narration generates (`heard_ahead`)."""
     refusals = checked(code)
     edition = Edition(code)
     held = repository.read(edition.cast)
@@ -259,7 +267,7 @@ def foreseen(code: str, stale: bool) -> Foreseen:
     kinds = {kind for _, kind, _ in states}
     models = [RECOGNIZER, ALIGNER, *([VOICE] if "generate" in kinds else [])]
     refusals += [f"{code}: {line}; {SUPPLY}" for model in models for line in model.placed()]
-    if stale or (cast is not None and "refuse" not in kinds and narration_due(code, cast)):
+    if cast is not None and "refuse" not in kinds and narrates_first(code, cast, stale):
         try:
             processes.count()
         except processes.ProcessesError as refused:

@@ -99,6 +99,7 @@ import time
 
 import filmkit.child_processes as child_processes
 import filmkit.graph.runs as seam
+import filmkit.narration.admission as admission
 import filmkit.narration.candidates as candidates
 import filmkit.narration.fitting as fitting
 import filmkit.narration.group_generation as group_generation
@@ -111,7 +112,6 @@ from filmkit.narration.admission import (
     entries,
     first_cast,
     leftovers,
-    narration_due,
     speech_jobs,
     without_refused_run_ons,
 )
@@ -414,7 +414,7 @@ def converge(
         # Released before the first narration, which makes those thoughts' takes anew.
         repository.write(Edition(code).cast, cast)
         report(code, step="release", released=released)
-    if stale or narration_due(code):
+    if admission.narrates_first(code, cast, stale):
         released += narrate_releasing(code, released)
     session = Session(code)
     state = session.judge()

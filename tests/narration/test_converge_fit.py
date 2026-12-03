@@ -161,6 +161,10 @@ def recording_left_unresolved(_monkeypatch) -> str:
 
 
 def no_count(monkeypatch) -> str:
+    # The studio stands in a first narration that narrates nothing; its segment is to be narrated,
+    # since its narration writes its takes where no job names them, so the first narration
+    # narrates and reads the count.
+    monkeypatch.setattr(admission, "narrates_first", lambda *_: True)
     monkeypatch.setenv(processes.VARIABLE, "many")
     return f"en: {processes.VARIABLE} names 'many', which is no positive whole number of processes"
 
@@ -171,8 +175,8 @@ def test_what_the_first_narration_reads_refuses_the_run_before_its_first_effect(
 ):
     # Design decision 2 of state-each-refusal-in-the-plan: each refuses the run in one line, exit
     # 1, before it writes its record or its cast. The studio's segment is to be narrated, since
-    # its narration writes its takes where no job names them, so the first narration reads the
-    # count of processes and loads the voice.
+    # its narration writes its takes where no job names them, so the first narration loads the
+    # voice, and reads the count of processes where it narrates (`no_count`).
     converge()
     line = stage(monkeypatch)
     standing = everything()
@@ -184,6 +188,17 @@ def test_a_run_that_reuses_every_take_meets_no_refusal_of_the_voice(engine):
     # Every segment's recording stands for the cast, so the first narration loads no voice.
     converge("--rounds", "1", "--takes", "1")
     (repository.ROOT / VOICE.folder / "model.safetensors").unlink()
+    engine.narrations = 0
+    converge("--rounds", "1", "--takes", "1")
+    assert (record_of()["state"], engine.narrations) == ("ended", 0)
+
+
+def test_a_run_that_reuses_every_take_meets_no_refusal_of_the_count(engine, monkeypatch):
+    # Every segment's recording and both checks' outputs stand for the cast, and the plan calls
+    # the node fresh: the first narration narrates nothing (`admission.narrates_first`), so a count
+    # of processes that is no count refuses nothing, and the run converges as at the base.
+    converge("--rounds", "1", "--takes", "1")
+    monkeypatch.setenv(processes.VARIABLE, "many")
     engine.narrations = 0
     converge("--rounds", "1", "--takes", "1")
     assert (record_of()["state"], engine.narrations) == ("ended", 0)

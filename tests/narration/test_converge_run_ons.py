@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 from converging import RATE, THOUGHTS, record_of, seed_of, unmeasured
 
+import filmkit.narration.admission as admission
 import filmkit.narration.converge as narration_converge
 import filmkit.narration.group_generation as narration_group_generation
 import filmkit.repository as repository
@@ -43,7 +44,7 @@ def converged_once(studio, voiced, monkeypatch, retakes: dict) -> list[dict]:
     cast = Edition("en").cast
     repository.write(cast, {**repository.read(cast), "retakes": retakes})
     narrated = []
-    monkeypatch.setattr(narration_converge, "narration_due", lambda _code: not narrated)
+    monkeypatch.setattr(admission, "narrates_first", lambda *_: not narrated)
     monkeypatch.setattr(
         narration_converge, "narrate", lambda _code: narrated.append(repository.read(cast))
     )
@@ -186,7 +187,7 @@ def narrating(monkeypatch, voiced, draw) -> list[str]:
         if taken[-1] == "failed":
             raise subprocess.CalledProcessError(1, ["narrate"])
 
-    monkeypatch.setattr(narration_converge, "narration_due", lambda _code: True)
+    monkeypatch.setattr(admission, "narrates_first", lambda *_: True)
     monkeypatch.setattr(narration_converge, "narrate", narrate)
     return taken
 
@@ -287,7 +288,7 @@ def test_a_narration_that_raises_no_failed_process_releases_nothing(
         if len(asked) == 1:
             synthesized(voiced)
 
-    monkeypatch.setattr(narration_converge, "narration_due", lambda _code: True)
+    monkeypatch.setattr(admission, "narrates_first", lambda *_: True)
     monkeypatch.setattr(narration_converge, "narrate", narrate)
     with pytest.raises(SystemExit) as ended:
         cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])

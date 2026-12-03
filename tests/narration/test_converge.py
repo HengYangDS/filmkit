@@ -18,6 +18,7 @@ from converging import (
 )
 
 import filmkit.child_processes as child_processes
+import filmkit.narration.admission as admission
 import filmkit.narration.converge as narration_converge
 import filmkit.narration.group_generation as narration_group_generation
 import filmkit.narration.jobs as narration_jobs
@@ -40,7 +41,7 @@ def test_a_convergence_of_two_narrations_records_its_seconds_with_its_phases(
     # A narration is due at first. Each narration runs where the convergence runs its child
     # and takes 20 s by the clock that the seam reads; the first has nothing to write
     # here, since the bench's receipt holds the first takes, and the second is the bench's.
-    clock, due, ran, narrated = [100.0], iter([True]), [], narration_converge.narrate
+    clock, ran, narrated = [100.0], [], narration_converge.narrate
 
     def child(command: list[str], **_how: object) -> None:
         clock[0] += 20.0
@@ -49,7 +50,7 @@ def test_a_convergence_of_two_narrations_records_its_seconds_with_its_phases(
             narrated("en")
 
     monkeypatch.setattr(runs, "time", SimpleNamespace(monotonic=lambda: clock[0]))
-    monkeypatch.setattr(narration_converge, "narration_due", lambda _code: next(due, False))
+    monkeypatch.setattr(admission, "narrates_first", lambda *_: not ran)
     monkeypatch.setattr(narration_converge, "narrate", NARRATE)
     monkeypatch.setattr(child_processes, "run", child)
     cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
@@ -256,18 +257,18 @@ def test_a_narration_is_due_only_while_the_receipt_lacks_what_the_cast_asks_for(
     try:
         # A segment without a retained recording; a receipt without its checks; a receipt of
         # another request; a check's output of the recordings before; and then nothing to do.
-        assert narration_converge.narration_due("en") is True
-        assert narration_converge.narration_due("en") is True
+        assert admission.narration_due("en") is True
+        assert admission.narration_due("en") is True
         checks()
         receipt("0" * 64)
-        assert narration_converge.narration_due("en") is True
+        assert admission.narration_due("en") is True
         receipt("f" * 64)
         checks(alignment="b" * 64)
-        assert narration_converge.narration_due("en") is True
+        assert admission.narration_due("en") is True
         checks(asr="b" * 64)
-        assert narration_converge.narration_due("en") is True
+        assert admission.narration_due("en") is True
         checks()
-        assert narration_converge.narration_due("en") is False
+        assert admission.narration_due("en") is False
     finally:
         patch.undo()
 
@@ -348,7 +349,7 @@ def test_rounds_count_their_seeds_on_and_settle_each_thought_where_a_take_is_acc
 
 def test_the_engines_own_narration_says_the_candidate_it_was_bound_to(engine, voiced, capsys):
     # Nothing is narrated yet: the convergence finds a narration due and starts it.
-    assert narration_converge.narration_due("en") is True
+    assert admission.narration_due("en") is True
     refused = voiced(natural=False)
     accepted = voiced(seconds=2.5)
     engine.sound = lambda seed, text: (
@@ -380,7 +381,7 @@ def test_the_engines_own_narration_says_the_candidate_it_was_bound_to(engine, vo
     assert (entry["final"], entry["settled"]) == ({"seed": engine.wanted, "failed": []}, True)
     # The receipt now holds what the cast asks for, with both checks of it: nothing is due,
     # and a second run narrates and generates nothing.
-    assert narration_converge.narration_due("en") is False
+    assert admission.narration_due("en") is False
     cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "2"])
     assert (engine.narrations, len(engine.said)) == (1, 4)
     assert counts(capsys)["settled_after"] == {"first take": 2}

@@ -9,6 +9,7 @@ import pytest
 from converging import RATE, SEED, counts, placed, record_of, seed_of, unmeasured, write_checks
 
 import filmkit.child_processes as child_processes
+import filmkit.narration.admission as admission
 import filmkit.narration.candidates as narration_candidates
 import filmkit.narration.converge as narration_converge
 import filmkit.narration.judgment as narration_judgment
@@ -63,7 +64,7 @@ def test_a_run_asked_to_end_in_its_first_narration_says_so_and_names_no_thought(
     def asked(_code: str) -> None:
         raise child_processes.Terminated(signal.SIGTERM)
 
-    monkeypatch.setattr(narration_converge, "narration_due", lambda _code: True)
+    monkeypatch.setattr(admission, "narrates_first", lambda *_: True)
     monkeypatch.setattr(narration_converge, "narrate", asked)
     with pytest.raises(SystemExit) as left:
         cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
