@@ -52,6 +52,7 @@ def loaded(load: Callable, *args: Any, **kwargs: Any) -> Any:
             with tempfile.NamedTemporaryFile(delete=True) as tmp:
                 tmp.write(bytes(range(256)))
                 tmp.flush()
-                data = mx.array(list(open(tmp.name, "rb").read()))
+                with open(tmp.name, "rb") as handle:
+                    data = mx.array(list(handle.read()))
                 mx.eval(data + 1)
     return load(*args, **kwargs)
