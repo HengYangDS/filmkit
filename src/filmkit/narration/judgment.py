@@ -586,11 +586,11 @@ def for_the_ear(row: dict) -> bool:
 
 
 def ear(rows: list[dict]) -> dict[str, dict]:
-    """Each thought for the ear by its clarity, by name, with that line as the lines that hold
-    it, its take's path, audio SHA-256, clarity and line."""
+    """Each thought for the ear by its clarity, by name, with that line under `held_by`, its take's
+    path, audio SHA-256, clarity and line; `lines` stays a judged row's verdicts by line."""
     return {
         row["thought"]: {
-            "lines": [CLARITY],
+            "held_by": [CLARITY],
             "path": row["path"],
             "wav_sha256": row["wav_sha256"],
             "cpp_db": row["clarity"]["cpp_db"],
@@ -618,10 +618,10 @@ def held_by(take: dict) -> str:
     """What holds a take for the ear, line by line: for `units` its transcript and each place
     heard otherwise (`places_said`), for `clarity` its clarity under its line."""
     said = []
-    if UNITS in take["lines"]:
+    if UNITS in take["held_by"]:
         heard = take["heard"].strip()
         said.append(f'is heard to say "{heard}": {places_said(take["heard_otherwise"])}')
-    if CLARITY in take["lines"]:
+    if CLARITY in take["held_by"]:
         said.append(f"reads {take['cpp_db']} dB, under its line of {take['line_db']} dB")
     return ", and ".join(said)
 

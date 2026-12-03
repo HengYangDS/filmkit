@@ -327,7 +327,7 @@ def test_judge_names_a_thought_for_the_ear_apart_and_exits_1(narrated, voiced, m
     assert record["refused"] == {}
     assert record["for_the_ear"] == {
         "26.2": {
-            "lines": ["clarity"],
+            "held_by": ["clarity"],
             "path": second["path"],
             "wav_sha256": second["wav_sha256"],
             "cpp_db": 17.4,

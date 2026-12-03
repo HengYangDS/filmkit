@@ -55,9 +55,9 @@ line. It is named with the take the convergence would choose among those that `u
 refuses, were `units` to pass, with that take's path, audio SHA-256, transcript and each place
 heard otherwise with its window, and the cast is left as it is. A record of hearing of that take
 settles `units` for it, so the next run binds it as a choice of its kind is bound, generating no
-candidate. Each entry under `for_the_ear` names the lines that hold it: `clarity`, `units`, or
-both where the take named by `units` also reads under its clarity line, with its clarity and
-line, so that one hearing settles both.
+candidate. Each entry under `for_the_ear` names the lines that hold it under `held_by`: `clarity`,
+`units`, or both where the take named by `units` also reads under its clarity line with no hearing
+that settles its clarity, with its clarity and line, so that one hearing settles both.
 
 The record, convergence.json beside the receipt, binds the receipt, the script and the cast it
 was made from, states the rounds and takes asked for and names each retake the run released, in
@@ -381,8 +381,9 @@ def by_units(found: dict, rows: list[dict], judged: set[tuple]) -> dict[str, dic
     name: its take and every candidate the run judged (`judged`) fail `units`, one or more of them
     `units` alone. Its entry names the take that `judgment.choose` would bind among those that
     `units` alone refuses, were `units` to pass, the thought's own take first, with its transcript
-    and each place heard otherwise, and the line `clarity` beside `units`, with its clarity and
-    line, where that take also reads under its clarity line (`judgment.ear`)."""
+    and each place heard otherwise, and under `held_by` the line `clarity` beside `units`, with its
+    clarity and line, where that take also reads under its clarity line with no hearing that
+    settles its clarity (`judgment.ear`)."""
     waiting = {}
     for row in rows:
         name = row["thought"]
@@ -395,10 +396,10 @@ def by_units(found: dict, rows: list[dict], judged: set[tuple]) -> dict[str, dic
         alone = [take for take in takes if take["failed"] == [judgment.UNITS]]
         if len(takes) > 1 and alone and all(judgment.UNITS in take["failed"] for take in takes):
             take = judgment.choose([{**take, "failed": []} for take in alone])
-            clear = judgment.ear([{**take, "thought": name}]).get(name, {"lines": []})
+            clear = judgment.ear([{**take, "thought": name}]).get(name, {"held_by": []})
             waiting[name] = {
                 **clear,
-                "lines": [judgment.UNITS, *clear["lines"]],
+                "held_by": [judgment.UNITS, *clear["held_by"]],
                 **{key: take[key] for key in ("path", "wav_sha256", "heard")},
                 "heard_otherwise": take.get("heard_otherwise", []),
             }

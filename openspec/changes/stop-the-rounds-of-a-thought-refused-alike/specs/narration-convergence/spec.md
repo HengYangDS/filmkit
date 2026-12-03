@@ -74,11 +74,11 @@ After its last round, a thought still refused whose take and every candidate the
 
 ### Requirement: A take for the ear by `units` names its clarity line too
 
-Where the take named for the owner's ear by `units` also reads under its clarity line, its entry under `for_the_ear` and the command's line for it SHALL name both lines, with its clarity and line beside its transcript and places, so that one record of hearing settles both.
+Where the take named for the owner's ear by `units` also reads under its clarity line with no hearing that settles its clarity, its entry under `for_the_ear` and the command's line for it SHALL name both lines, with its clarity and line beside its transcript and places, so that one record of hearing settles both.
 
 #### Scenario: A take for the ear under its clarity line too
 
-- **WHEN** the take named for the ear by `units` also reads under its clarity line
+- **WHEN** the take named for the ear by `units` also reads under its clarity line with no hearing that settles its clarity
 - **THEN** its entry and the command's line for it name `units` and `clarity`, with its transcript, places, clarity and line, and one record of hearing of both lines settles the thought
 
 ## MODIFIED Requirements

@@ -10,7 +10,7 @@ The end state: once a thought's first round shows the recognizer hearing one pla
 - **Refused alike.** After round 1, a thought is refused alike when its take and each plain candidate of round 1 fail `units` and one place of its text is heard otherwise in each.
 - **No further plain round; the run-on round stays.** A thought refused alike gets no candidate in rounds 2 and later, and keeps its run-on round; a run-on candidate that passes is chosen as today.
 - **The ear at the end.** After its last round, a thought whose take and every candidate the run judged `units` refuses, one of them by `units` alone, waits for the owner's ear with the take `judgment.choose` would bind among those, the cast unchanged; once a record of hearing names that take, the next run binds it, generating nothing.
-- **The entries for the ear name their lines.** Each entry under `for_the_ear` states `clarity`, `units`, or both where the take named by `units` also reads under its clarity line; a `units` entry names the transcript and each place with its unit and window, and the command's lines say them. `judge` names each place of a take that `units` refuses.
+- **The entries for the ear name their lines.** Each entry under `for_the_ear` states the lines that hold it under `held_by`: `clarity`, `units`, or both where the take named by `units` also reads under its clarity line with no hearing that settles its clarity; a `units` entry names the transcript and each place with its unit and window, and the command's lines say them. `judge` names each place of a take that `units` refuses.
 
 ## Capabilities
 

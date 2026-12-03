@@ -76,7 +76,7 @@ def test_a_thought_heard_otherwise_alike_gets_its_run_on_round_and_waits_for_the
     assert (ear["path"], ear["wav_sha256"]) in {
         (take["path"], take["wav_sha256"]) for take in takes
     }
-    assert (ear["lines"], ear["heard"], places(ear)) == (["units"], "First taught.", TAUGHT)
+    assert (ear["held_by"], ear["heard"], places(ear)) == (["units"], "First taught.", TAUGHT)
     assert said == [
         "en: 1 of 2 thoughts wait for the owner's ear",
         f'  26.1: {ear["path"]} ({ear["wav_sha256"]}) is heard to say "First taught.": '
@@ -132,7 +132,7 @@ def test_the_last_thought_heard_otherwise_alike_waits_with_the_take_that_would_b
     ear = record_of()["for_the_ear"]
     assert ear == {
         "26.2": {
-            "lines": ["units"],
+            "held_by": ["units"],
             "path": clearest["path"],
             "wav_sha256": clearest["wav_sha256"],
             "heard": " Second taught.",
@@ -248,7 +248,7 @@ def test_takes_heard_otherwise_at_different_places_keep_every_round_and_then_wai
     assert studio.said == [(seed_of(k), THOUGHTS[1]) for k in (11, 12, 13, 14)]
     record = record_of()
     assert record["unsettled"] == {}
-    assert record["for_the_ear"]["26.2"]["lines"] == ["units"]
+    assert record["for_the_ear"]["26.2"]["held_by"] == ["units"]
 
 
 def test_a_run_on_candidate_that_passes_settles_a_thought_refused_alike(studio, voiced):
@@ -295,7 +295,7 @@ def test_thoughts_for_the_ear_by_clarity_and_by_units_are_named_with_their_lines
     said = converge(1, 2)
     record = record_of()
     assert record["unsettled"] == {}
-    lines = {name: take["lines"] for name, take in record["for_the_ear"].items()}
+    lines = {name: take["held_by"] for name, take in record["for_the_ear"].items()}
     assert lines == {"26.1": ["clarity"], "26.2": ["units"]}
     assert said[0] == "en: 2 of 2 thoughts wait for the owner's ear"
     assert counts(capsys)["fit"] == fitting.FOR_THE_EAR
@@ -312,7 +312,7 @@ def test_a_take_for_the_ear_by_units_under_its_clarity_line_names_both_and_is_he
     said = converge(2, 2)
     clearest = record_of()["thoughts"][0]["candidates"][1]
     ear = record_of()["for_the_ear"]["26.2"]
-    assert (ear["lines"], ear["wav_sha256"]) == (["units", "clarity"], clearest["wav_sha256"])
+    assert (ear["held_by"], ear["wav_sha256"]) == (["units", "clarity"], clearest["wav_sha256"])
     assert (ear["cpp_db"], ear["line_db"]) == (17.9, 18.0)
     assert said[1] == (
         f"  26.2: {clearest['path']} ({clearest['wav_sha256']}) is heard to say "
