@@ -11,6 +11,7 @@ import pytest
 import filmkit.review.endings as review_endings
 import filmkit.review.measurement as review_measurement
 import filmkit.review.support as review_support
+import filmkit.soundtrack.quiet as soundtrack_quiet
 from filmkit.review import ReviewError
 
 RATE = 48000
@@ -209,6 +210,38 @@ def test_the_audio_structure_reports_what_reviewers_read(narration):
         "one": 1.833,
         "two": 2.5,
     }
+
+
+def test_the_review_counts_the_soundtrack_s_frames_by_the_soundtrack_s_frame(
+    narration, monkeypatch
+):
+    # The review reads the soundtrack's frames (`soundtrack.quiet.frame_levels`) and counts them
+    # by the soundtrack's frame. With frames of 20 ms, the digital zero between each segment's
+    # thoughts, 0.4 s and 0.5 s, still reads as 0.4 s and 0.5 s of quiet ...
+    path, timeline, assembly = narration
+    monkeypatch.setattr(soundtrack_quiet, "FRAME_SECONDS", 0.02)
+    monkeypatch.setattr(review_measurement, "FRAMES_PER_SECOND", 50, raising=False)
+    structure = review_measurement.audio_structure("en", path, timeline, assembly)
+    assert structure["heard_pause_hierarchy"]["boundary_quiet_seconds"] == {
+        "count": 2,
+        "min": 0.4,
+        "median": 0.45,
+        "max": 0.5,
+    }
+    # ... and each chapter's voiced level is read from its own voice: 20 ms frames at -20 dBFS
+    # in the first segment's voice, -25 dBFS in the second's and -30 dBFS elsewhere.
+    pcm, rate = review_support.wav_frames(path)
+    mono = pcm.astype(np.float64).mean(axis=1) / 32768
+    levels = np.full(len(pcm) // round(0.02 * rate), -30.0)
+    for segment, level in zip(timeline["segments"], (-20.0, -25.0), strict=True):
+        levels[round(segment["voice_start"] * 50) : round(segment["voice_end"] * 50)] = level
+    profile = review_measurement.chapter_profile("en", mono, rate, levels, timeline)
+    assert {name: chapter["median_level_dbfs"] for name, chapter in profile.items()} == {
+        "one": -20.0,
+        "two": -25.0,
+    }
+    monkeypatch.undo()
+    assert review_measurement.FRAMES_PER_SECOND == round(1 / soundtrack_quiet.FRAME_SECONDS)
 
 
 def test_the_speech_flow_records_pauses_by_their_marks_and_steps_between_thoughts(narration):

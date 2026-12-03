@@ -56,8 +56,12 @@ SCOPE = (
     "Automated measurements of the delivered media for the review; taste remains the "
     "reviewer's judgment."
 )
+# The review reads the soundtrack's frames (`soundtrack.quiet.frame_levels`) and counts them by
+# the soundtrack's frame: this many to a second.
+FRAMES_PER_SECOND = round(1 / soundtrack_quiet.FRAME_SECONDS)
 STRUCTURE_METHOD = (
-    "10 ms RMS of the mean of both channels; quiet below -50 dBFS; thoughts from "
+    f"{soundtrack_quiet.FRAME_SECONDS * 1000:g} ms RMS of the mean of both channels; "
+    "quiet below -50 dBFS; thoughts from "
     "aligned words; F0 by normalized autocorrelation (120-400 Hz) over 40 ms windows "
     "every 20 ms of articulation; acoustic syllables are intensity-peak nuclei (de "
     "Jong and Wempe 2009: 40 ms Hann windows every 10 ms, peaks above the "
@@ -71,7 +75,7 @@ RATIO_METHOD = (
     "compares the assembly's designed quiet at the same boundary"
 )
 LEVEL_METHOD = "ITU-R BS.1770-4 gated integrated loudness of each thought's aligned speech"
-# A 10 ms frame below this level is heard as quiet.
+# A frame of the soundtrack below this level is heard as quiet.
 QUIET_DBFS = -50
 
 
@@ -165,10 +169,10 @@ def syllable_nuclei(mono: np.ndarray, rate: int, timeline: dict) -> np.ndarray:
 
 
 def quiet_runs(quiet: np.ndarray, start: float, end: float) -> np.ndarray:
-    """Seconds of each run of quiet 10 ms frames between two times."""
-    part = quiet[int(start * 100) : int(end * 100)]
+    """Seconds of each run of the soundtrack's quiet frames between two times."""
+    part = quiet[int(start * FRAMES_PER_SECOND) : int(end * FRAMES_PER_SECOND)]
     edges = np.diff(np.r_[False, part, False].astype(np.int8))
-    return (np.flatnonzero(edges == -1) - np.flatnonzero(edges == 1)) / 100
+    return (np.flatnonzero(edges == -1) - np.flatnonzero(edges == 1)) / FRAMES_PER_SECOND
 
 
 def longest(runs: np.ndarray) -> float:
@@ -372,7 +376,8 @@ def chapter_profile(
                 round(word["end"] * rate) - round(0.04 * rate),
                 round(0.02 * rate),
             )
-        voice = levels[int(segment["voice_start"] * 100) : int(segment["voice_end"] * 100)]
+        start, end = segment["voice_start"], segment["voice_end"]
+        voice = levels[int(start * FRAMES_PER_SECOND) : int(end * FRAMES_PER_SECOND)]
         chapter["levels"] += [v for v in voice if v > QUIET_DBFS]
     return {name: chapter_measures(code, mono, rate, chapter) for name, chapter in chapters.items()}
 

@@ -55,10 +55,11 @@ PHRASE_ENDING = (
 DELIVERED_STOP_SECONDS = 0.01
 # A released thought still voiced (normalized autocorrelation at least 0.6) and within 6 dB of
 # its speech median in the 20 ms before its release began was cut at full voice, whatever the
-# release leaves at its end. `decay` judges the 20 ms that end 10 ms before what it is given.
+# release leaves at its end. `decay` judges the 20 ms that end one frame of the soundtrack's
+# heard quiet before what it is given.
 CUT_VOICING = 0.6
 CUT_DROP_DB = -6.0
-DECAY_LEAD_SECONDS = 0.01
+DECAY_LEAD_SECONDS = FRAME_SECONDS
 
 
 def thought_endings(edition: production.Edition) -> dict:
