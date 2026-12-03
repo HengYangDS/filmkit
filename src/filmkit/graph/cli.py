@@ -444,31 +444,41 @@ def narrated(asked: str, rounds: int, takes: int) -> int:
     return 0
 
 
-def narrations(table: Table, judged: plan.Planned) -> list[dict]:
-    """Each line that `filmkit narrate` refuses with, under its command, for each edition whose
-    narration a plan lists, in the table's order (`foreseeing`), its readiness asked of the
-    closure that the plan judged (`narrate.refusal`)."""
+def narrations(table: Table, judged: plan.Planned) -> tuple[list[dict], list[dict]]:
+    """For each edition whose narration a plan judges, in the table's order, what its narration
+    meets (`foreseeing`), its readiness asked of the closure that the plan judged
+    (`narrate.refusal`): each line that `filmkit narrate` refuses with, under its command, where
+    the plan lists the narration; and each record of hearing ahead of the selection, where the
+    plan calls the narration ready, since `all` judges the narrations it does not list."""
     from filmkit.graph import narrate_command, nodes, plan
     from filmkit.narration import narrate
 
-    found = []
-    for entry in judged.entries:
+    listed = {entry.key for entry in judged.entries}
+    refusals, heard = [], []
+    for entry in judged.closure:
         name, code = nodes.split(entry.key)
-        if name == "narrate":
-            readiness = narrate.refusal(code, table, judged.closure)
-            stated = foreseeing(code, readiness, entry.state == plan.STALE)
-            found += [{"command": narrate_command(code), "line": line} for line in stated.refusals]
-    return found
+        if name != "narrate":
+            continue
+        readiness = narrate.refusal(code, table, judged.closure)
+        stated = foreseeing(code, readiness, entry.state == plan.STALE)
+        if entry.key in listed:
+            refusals += [
+                {"command": narrate_command(code), "line": line} for line in stated.refusals
+            ]
+        heard += stated.hearings
+    return refusals, heard
 
 
 def planned(targets: list[str], as_json: bool) -> int:
     """`filmkit plan`: each node of the targets' closure; then, under the command that builds
     the targets, `all` where none is named, each line that build refuses with, over the closure
     it judges (`build.refusals`), and under `filmkit narrate` of each edition whose narration it
-    lists, each line that the verb refuses with (`narrations`); and each host program that its
-    heavy work's tools name and the host lacks (`build.missing_tools`), printed last; it writes
-    nothing."""
+    lists, each line that the verb refuses with; each record of hearing that the next selection
+    refuses or whose take the next narration makes anew (`narrations`); and each host program
+    that its heavy work's tools name and the host lacks (`build.missing_tools`), printed last; it
+    writes nothing."""
     from filmkit.graph import build, build_command, chain, plan
+    from filmkit.narration import admission
 
     asked = targets or [plan.ALL]
     try:
@@ -480,16 +490,18 @@ def planned(targets: list[str], as_json: bool) -> int:
     building = [entry for entry in judged.closure if entry.key in keys]
     command = build_command(asked)
     refusals = [{"command": command, "line": said} for said in build.refusals(table, building)]
-    refusals += narrations(table, judged)
+    said_by_narrations, heard = narrations(table, judged)
+    refusals += said_by_narrations
     missing = build.missing_tools(table, building)
     if as_json:
         stated = [entry.stated() for entry in judged.entries]
         found = {"nodes": stated, "hashed": judged.hashed, "refusals": refusals}
-        print(json.dumps({**found, "missing_tools": missing}, indent=2))
+        print(json.dumps({**found, "hearings": heard, "missing_tools": missing}, indent=2))
         return child_processes.FINISHED
     for entry in judged.entries:
         print(line(entry))
     said = [f"{refusal['command']} refuses: {refusal['line']}" for refusal in refusals]
+    said += [f"{row['edition']}: {admission.AHEAD[row['state']]}: {row['line']}" for row in heard]
     hashed = f"{judged.hashed} files hashed"
     print("\n".join(filter(None, [*said, timed(judged.entries), hashed, *missing])))
     return child_processes.FINISHED

@@ -9,7 +9,9 @@ a thought's request started (`leftovers`), the record that a former run left can
 segment's job stands refused under the cast the first narration narrates (`jobs.state`), each
 model the run loads is placed at its pinned revision (`Snapshot.placed`), and the count of the
 narration's processes is a count where the first narration narrates (`processes.count`). Each
-refuses in its own words before anything is written, and `filmkit plan` states the same lines.
+refuses in its own words before anything is written, and `filmkit plan` states the same lines,
+with each record of hearing that the next selection refuses or whose take the first narration
+makes anew (`heard_ahead`), which refuses no narration.
 Before its first narration the convergence releases each retake that no longer binds its
 thought's speech (`without_stale_retakes`) and each run-on retake whose thought's current request
 stands refused (`without_refused_run_ons`), which gives the cast it narrates first
@@ -24,9 +26,11 @@ from dataclasses import replace
 from typing import NamedTuple
 
 import filmkit.narration.fitting as fitting
+import filmkit.narration.hearings as hearings
 import filmkit.narration.jobs as jobs
 import filmkit.narration.recognition as recognition
 import filmkit.repository as repository
+from filmkit.film import FILM
 from filmkit.narration import processes
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import pronunciation
@@ -45,6 +49,9 @@ UNRESOLVED = (
 )
 # The step that places a pinned model (`filmkit.supply`), named by the line of one not placed.
 SUPPLY = "run filmkit supply models"
+# The states of a record of hearing ahead of the selection, in the order `hearings.ahead` gives
+# them, each with what the plan's text says of it.
+AHEAD = {"refused": "the next selection refuses", "made anew": "the next narration makes anew"}
 
 
 class Foreseen(NamedTuple):
@@ -231,7 +238,9 @@ def foreseen(code: str, stale: bool) -> Foreseen:
     where a segment's take is to be generated; and the count of the narration's processes where
     the first narration narrates, as where `stale`, the plan's word that the node is stale,
     holds, or no job stands refused and the receipt lacks what that cast asks (`narration_due`).
-    Any other exception is no refusal: it ends the caller as a failure to finish."""
+    Any other exception is no refusal: it ends the caller as a failure to finish. Apart from
+    them, each record of hearing ahead of the selection, of the segments whose take the first
+    narration generates (`heard_ahead`)."""
     refusals = checked(code)
     edition = Edition(code)
     held = repository.read(edition.cast)
@@ -255,7 +264,22 @@ def foreseen(code: str, stale: bool) -> Foreseen:
             processes.count()
         except processes.ProcessesError as refused:
             refusals.append(f"{code}: {refused}")
-    return Foreseen(refusals, [])
+    return Foreseen(
+        refusals, heard_ahead(code, {sid for sid, kind, _ in states if kind == "generate"})
+    )
+
+
+def heard_ahead(code: str, anew: set[str]) -> list[dict]:
+    """The edition's records of hearing that the next selection refuses, or whose take the next
+    narration makes anew in the segments that `anew` names (`hearings.ahead`), each with its
+    edition and its state, from the film's declaration and the edition's receipt."""
+    heard = [record for record in FILM.narration.heard if record.edition == code]
+    receipt = repository.ROOT / evidence_paths(code)["receipt"]
+    records = repository.read(receipt)["records"] if receipt.is_file() else []
+    found = zip(AHEAD, hearings.ahead(heard, records, anew), strict=True)
+    return [
+        {"edition": code, "state": state, "line": line} for state, said in found for line in said
+    ]
 
 
 def admitted(code: str, stale: bool = False) -> dict:
