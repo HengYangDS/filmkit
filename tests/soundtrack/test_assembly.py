@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+import filmkit.graph.bindings as bindings
 import filmkit.media as media
 import filmkit.narration.anchors as anchors
 import filmkit.narration.caption_rate as caption_rate
@@ -317,6 +318,28 @@ def test_an_assembly_run_again_on_the_same_inputs_writes_the_same_soundtrack(two
     first = repository.sha(two_chapters.soundtrack)
     soundtrack_assembly.assemble(two_chapters)
     assert repository.sha(two_chapters.soundtrack) == first
+
+
+@pytest.mark.ffmpeg
+def test_recordings_named_anew_with_their_bytes_kept_leave_every_assembled_file_as_it_was(
+    two_chapters,
+):
+    # A pronunciation edit that keeps every take names each take by its new request, its bytes
+    # kept (`filmkit.narration.carry`). The assembly names each recording by its segment and its
+    # audio, so every file it writes keeps its bytes and every node that binds them stays fresh.
+    soundtrack_assembly.assemble(two_chapters)
+    places = bindings.documents(two_chapters)
+    written = {name: place.read_bytes() for name, place in places.items()}
+    selected = json.loads(two_chapters.narration_selected.read_text())
+    for record in selected["records"]:
+        copy = repository.ROOT / f"carried-{record['id']}.wav"
+        copy.write_bytes((repository.ROOT / record["path"]).read_bytes())
+        record["path"] = copy.name
+    two_chapters.narration_selected.write_text(json.dumps(selected, ensure_ascii=False))
+    soundtrack_assembly.assemble(two_chapters)
+    again = {name: place.read_bytes() for name, place in places.items()}
+    changed = [name for name in written if again[name] != written[name]]
+    assert changed == []
 
 
 @pytest.mark.ffmpeg
