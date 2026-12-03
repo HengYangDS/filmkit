@@ -290,8 +290,21 @@ def refused_again(entry: dict, row: dict, number: int | str | None) -> None:
         entry.setdefault(LATER, []).append(take if number is None else {"round": number, **take})
 
 
-def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
-    """Candidates for every refused thought in one round, and the proposals of its choices."""
+def refused_alike(row: dict, takes: list[dict]) -> bool:
+    """Whether a thought is refused alike after its first round: its take and each plain
+    candidate of the round, two or more, fail `units`, and one place of its text is heard
+    otherwise in each, by its index and whether a unit is added there."""
+    every = [row, *takes]
+    if len(takes) < 2 or any(judgment.UNITS not in take["failed"] for take in every):
+        return False
+    heard = [{(p["index"], p["added"]) for p in take.get("heard_otherwise", [])} for take in every]
+    return bool(set.intersection(*heard))
+
+
+def round_of(session, state, found, number, ks, *, run_on: bool, alike: set[str]) -> list[dict]:
+    """Candidates for every refused thought in one round, and the proposals of its choices. Round
+    1 adds each thought refused alike (`refused_alike`) to `alike`, and such a thought gets no
+    candidate in a later plain round."""
     records, rows, bench, held = state
     refused = {(row["segment"], row["index"]): row for row in rows if row["failed"]}
     edition = Edition(session.code)
@@ -299,6 +312,8 @@ def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
     proposals = []
     checked = judgment.checked(script, cast, records, refused, edition.places.reference)
     for record, child, row in checked:
+        if not run_on and row["thought"] in alike:
+            continue
         begun = row["thought"] in found
         entry = entry_of(found, row)
         if begun:
@@ -317,6 +332,8 @@ def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
             for k in ks
             if candidates.seed_at(record, k) != child["seed"]
         ]
+        if number == 1 and refused_alike(row, takes):
+            alike.add(row["thought"])
         fresh = {(take["seed"], take["kind"]) for take in takes}
         entry["candidates"] = [
             take for take in entry["candidates"] if (take["seed"], take["kind"]) not in fresh
@@ -341,6 +358,26 @@ def round_of(session, state, found, number, ks, *, run_on: bool) -> list[dict]:
     return proposals
 
 
+def by_units(found: dict, rows: list[dict]) -> dict[str, dict]:
+    """Each refused thought that waits for the owner's ear by `units` after its last round, by
+    name: its take and every candidate fail `units`, one or more of them `units` alone. Its entry
+    names the take that `judgment.choose` would bind among those that `units` alone refuses, were
+    `units` to pass, the thought's own take first, with its transcript and each place heard
+    otherwise."""
+    waiting = {}
+    for row in rows:
+        takes = [row, *found.get(row["thought"], {}).get("candidates", [])] if row["failed"] else []
+        alone = [take for take in takes if take["failed"] == [judgment.UNITS]]
+        if len(takes) > 1 and alone and all(judgment.UNITS in take["failed"] for take in takes):
+            take = judgment.choose([{**take, "failed": []} for take in alone])
+            waiting[row["thought"]] = {
+                "line": judgment.UNITS,
+                **{key: take[key] for key in ("path", "wav_sha256", "heard")},
+                "heard_otherwise": take.get("heard_otherwise", []),
+            }
+    return waiting
+
+
 def write_record(
     code: str,
     found: dict,
@@ -353,10 +390,12 @@ def write_record(
 ) -> dict:
     """Write the convergence record as the thoughts of the last judgment, `state`, stand, with the
     retakes the run released (`converge`) and each term reference heard or to be
-    heard (`judge.heard_references`); only an ended run names the unsettled and holds `fit`, what
-    the count said of the settled edition."""
+    heard (`judge.heard_references`); only an ended run names the unsettled and the thoughts for
+    the ear by `units` (`by_units`), and holds `fit`, what the count said of the settled
+    edition."""
     _, rows, bench, held = state
     final = {row["thought"]: row for row in rows}
+    ear = {**judgment.ear(rows), **(by_units(found, rows) if ended else {})}
     unsettled = {}
     for name, row in final.items():
         if not row["failed"] and name not in found:
@@ -367,7 +406,7 @@ def write_record(
         entry = entry_of(found, row)
         entry["final"] = {"seed": row["seed"], "failed": row["failed"]}
         entry["settled"] = settled(row)
-        if row["failed"] and ended:
+        if row["failed"] and ended and name not in ear:
             tried = entry["candidates"] or "no_run_on" in entry
             unsettled[name] = {
                 "failed": row["failed"],
@@ -381,7 +420,7 @@ def write_record(
         "bound": judge.bound(code),
         "thoughts": [found[name] for name in final if name in found],
         "unsettled": unsettled,
-        "for_the_ear": judgment.ear(rows),
+        "for_the_ear": {name: ear[name] for name in final if name in ear},
         **judge.heard_references(code, rows, bench, held),
         **({"fit": fit} if fit else {}),
     }
@@ -420,13 +459,16 @@ def converge(
     state = session.judge()
     found = entries(former, state[1])
     counted = {"first take": sum(1 for row in state[1] if settled(row))}
+    alike: set[str] = set()
     for number in [*range(1, rounds + 1), RUN_ON]:
         if not any(row["failed"] for row in state[1]):
             break
         count = rounds if number == RUN_ON else number - 1
         ks = range(FIRST + count * takes, FIRST + (count + 1) * takes)
         with seam.phase("candidates"):
-            proposals = round_of(session, state, found, number, ks, run_on=number == RUN_ON)
+            proposals = round_of(
+                session, state, found, number, ks, run_on=number == RUN_ON, alike=alike
+            )
         # The candidates are recorded before a narration that a request to end may cut short.
         write_record(code, found, state, asked, released, ended=False)
         if proposals:
@@ -437,9 +479,10 @@ def converge(
             state = session.judge()
         name = RUN_ON if number == RUN_ON else f"round {number}"
         counted[name] = sum(1 for row in state[1] if settled(row))
-    if any(row["failed"] for row in state[1]):
+    waiting = by_units(found, state[1])
+    if any(row["failed"] and row["thought"] not in waiting for row in state[1]):
         fit = fitting.not_asked(fitting.UNSETTLED)
-    elif judgment.ear(state[1]):
+    elif waiting or judgment.ear(state[1]):
         fit = fitting.not_asked(fitting.FOR_THE_EAR)
     else:
         try:

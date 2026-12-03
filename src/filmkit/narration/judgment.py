@@ -157,6 +157,10 @@ SAID = {
 # What the clarity line says of a take under its line that no hearing settles: it is neither
 # passed nor refused, and waits for the owner's ear.
 FOR_THE_EAR = "for the owner's ear: under its line, and no hearing of this take settles it"
+# The lines that hold a thought for the owner's ear: its clarity under its line, with no hearing
+# that settles it (`for_the_ear`), or `units` alone after a convergence's last round
+# (`filmkit.narration.converge`).
+CLARITY, UNITS = "clarity", "units"
 # What a record says of the selection's gates when the narration's alignment is not at hand.
 GATE_NOT_ASKED = "not asked: no alignment of the receipt's recordings stands beside it"
 NOT_OPENING = "not judged: the thought does not open its recording"
@@ -582,9 +586,11 @@ def for_the_ear(row: dict) -> bool:
 
 
 def ear(rows: list[dict]) -> dict[str, dict]:
-    """Each thought for the ear, by name, with its take's path, audio SHA-256, clarity and line."""
+    """Each thought for the ear by its clarity, by name, with that line, its take's path, audio
+    SHA-256, clarity and line."""
     return {
         row["thought"]: {
+            "line": CLARITY,
             "path": row["path"],
             "wav_sha256": row["wav_sha256"],
             "cpp_db": row["clarity"]["cpp_db"],
@@ -598,15 +604,37 @@ def ear(rows: list[dict]) -> dict[str, dict]:
 def waiting(code: str, ear: dict[str, dict], thoughts: int) -> list[str]:
     """What an edition waits for, as `judge` and `converge` say it: a heading of the thoughts for
     the owner's ear among the edition's `thoughts`, and one line for each, naming its take's path
-    and audio SHA-256; nothing where none waits."""
+    and audio SHA-256 and what holds it (`held_by`); nothing where none waits."""
     if not ear:
         return []
     lines = [f"{code}: {len(ear)} of {thoughts} thoughts wait for the owner's ear"]
     return lines + [
-        f"  {name}: {take['path']} ({take['wav_sha256']}) reads {take['cpp_db']} dB, under its "
-        f"line of {take['line_db']} dB"
+        f"  {name}: {take['path']} ({take['wav_sha256']}) {held_by(take)}"
         for name, take in ear.items()
     ]
+
+
+def held_by(take: dict) -> str:
+    """What holds a take for the ear: its clarity under its line, or its transcript and each
+    place heard otherwise (`places_said`)."""
+    if take["line"] == UNITS:
+        return f'is heard to say "{take["heard"].strip()}": {places_said(take["heard_otherwise"])}'
+    return f"reads {take['cpp_db']} dB, under its line of {take['line_db']} dB"
+
+
+def places_said(places: list[dict]) -> str:
+    """Each place of a take heard otherwise as a listener finds it: its unit, whether it was
+    added, and its window in the take, or that its alignment gives none."""
+    return ", ".join(
+        f'"{place["unit"]}"'
+        + (" added" if place["added"] else "")
+        + (
+            " with no window"
+            if place["window"] is None
+            else f" at {place['window'][0]:.2f} to {place['window'][1]:.2f} s"
+        )
+        for place in places
+    )
 
 
 def with_medians(bench: Bench, takes: list[dict]) -> Bench:
@@ -670,12 +698,20 @@ def choose(takes: list[dict]) -> dict | None:
 
 
 def refusal(rows: list[dict]) -> list[str]:
-    """One line for each refused thought, naming every line it fails."""
+    """One line for each refused thought, naming every line it fails, and beside `units` each
+    place heard otherwise (`places_said`)."""
     return [
-        f"  {row['thought']}: " + "; ".join(f"{line}: it {SAID[line]}" for line in row["failed"])
+        f"  {row['thought']}: " + "; ".join(_failing(row, line) for line in row["failed"])
         for row in rows
         if row["failed"]
     ]
+
+
+def _failing(row: dict, line: str) -> str:
+    """What a refusal says of one line that a thought fails."""
+    said = f"{line}: it {SAID[line]}"
+    places = row.get("heard_otherwise") if line == UNITS else None
+    return f"{said}: {places_said(places)}" if places else said
 
 
 def gate_refused(code: str, script: dict, records: list[dict], aligned: dict, film=None) -> dict:

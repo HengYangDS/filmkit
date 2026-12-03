@@ -94,9 +94,10 @@ def test_a_thought_heard_otherwise_alike_gets_its_run_on_round_and_waits_for_the
 
 def waiting_last(studio, voiced, monkeypatch) -> tuple[list[str], dict]:
     """Converge an edition whose last thought, 26.2, every take is heard to say another word, the
-    second candidate reading clearest: the lines it exits with and its candidates."""
+    second candidate reading clearest: the lines it exits with and its candidates. Each
+    candidate's audio is its own, so that a record of hearing names one take."""
     studio.begin([voiced(), voiced()])
-    studio.sound = lambda _seed, _text: voiced()
+    studio.sound = lambda seed, _text: voiced(seconds=1.5 + seed / 1e6)
     studio.recognizer.thoughts[1] = " Second taught."
     clarity_by_take(monkeypatch, {2: 18.1, seed_of(11): 18.1, seed_of(12): 18.9})
     said = converge(2, 2)
