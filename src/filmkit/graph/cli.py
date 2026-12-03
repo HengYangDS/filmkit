@@ -42,12 +42,18 @@ does:
   model loads, while the plan calls an edition's narration not ready, as while the source check
   is refused, has no record or is stale by a reason other than a changed input, is stale by an
   input it alone judges, or is stale by an input the narration reads anew
-  (`filmkit.graph.plan.holds`); the convergence's record states its seconds and phases.
+  (`filmkit.graph.plan.holds`), and before its first effect by each refusal that its inputs
+  hold where every run or its first narration reads them (`filmkit.narration.admission`), every
+  edition asked before any converges; the convergence's record states its seconds and phases.
 - `plan` prints, for the nodes a target names (`<node>:<code>`, `<node>:all`, a group, or `all`;
   every node where none is named) and every node upstream of them, each node's state and
   reasons, its host class as measured and as expected, its last seconds and whether it is ready
-  (`filmkit.graph.plan`), and each host program that the tools of the heavy work that will run
-  name and the host lacks (`filmkit.graph.build.missing_tools`); it writes nothing.
+  (`filmkit.graph.plan`); under `refusals`, each line that the build of its targets refuses with
+  (`filmkit.graph.build.refusals`) and that `narrate` refuses each edition it lists with; under
+  `hearings`, each record of hearing that the next selection refuses or whose take the next
+  narration makes anew (`filmkit.narration.hearings.ahead`); and each host program that the tools
+  of the heavy work that will run name and the host lacks (`filmkit.graph.build.missing_tools`);
+  it writes nothing.
 - `build` makes the targets fresh, `all` where none is named (`filmkit.graph.build`): it prints
   each node it ran, each kept node it adopted without a run and those it held, and each refusal
   on standard error.
