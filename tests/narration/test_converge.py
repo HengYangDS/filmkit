@@ -20,8 +20,8 @@ from converging import (
 import filmkit.child_processes as child_processes
 import filmkit.narration.converge as narration_converge
 import filmkit.narration.group_generation as narration_group_generation
+import filmkit.narration.jobs as narration_jobs
 import filmkit.narration.narrate as narration_narrate
-import filmkit.narration.synthesis as narration_synthesis
 import filmkit.repository as repository
 from filmkit.graph import cli, runs
 from filmkit.production import Edition
@@ -240,9 +240,9 @@ def test_a_narration_is_due_only_while_the_receipt_lacks_what_the_cast_asks_for(
     retained = iter([None, {}, {}, {}, {}, {}])
     patch = pytest.MonkeyPatch()
     patch.setattr(repository, "ROOT", studio.root)
-    patch.setattr(narration_synthesis, "load_request", lambda _argv: None)
-    patch.setattr(narration_synthesis, "speech_plan", lambda _request: [job])
-    patch.setattr(narration_synthesis, "reuse_or_refuse", lambda _job: next(retained))
+    patch.setattr(narration_jobs, "load_request", lambda _argv: None)
+    patch.setattr(narration_jobs, "speech_plan", lambda _request: [job])
+    patch.setattr(narration_jobs, "reuse_or_refuse", lambda _job: next(retained))
 
     def receipt(fingerprint: str) -> None:
         record = {"id": "26", "fingerprint": fingerprint, "wav_sha256": "a" * 64}

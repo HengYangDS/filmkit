@@ -9,12 +9,14 @@ thought whose recorded cut does not hold on the take synthesized at its seed
 (`run_on.cut_run_on`) has no recording: its request says `refused`, with the cut and the native
 take's length, and the narration fails naming the thought (`RefusedCutError`). A narration that
 plans the thought again synthesizes it again; the convergence releases its retake first, where it
-finds the request refused (`refused`, `filmkit.narration.converge`).
+finds the request refused (`jobs.refused`, `filmkit.narration.admission`). The request's states
+and the planned thought are the planning's (`filmkit.narration.jobs`), which imports no speech
+runtime.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import mlx.core as mx
@@ -24,6 +26,7 @@ from mlx_audio.tts.utils import load_model
 from mlx_audio.utils import load_audio
 
 import filmkit.repository as repository
+from filmkit.narration.jobs import REFUSED, PlannedChild, stands_refused
 from filmkit.narration.run_on import cut_run_on
 from filmkit.narration.snapshots import VOICE
 from filmkit.narration.thought_groups import (
@@ -39,30 +42,9 @@ from filmkit.narration.voice_model import MLX_CACHE_LIMIT_BYTES, NATIVE_STREAM
 if TYPE_CHECKING:
     from pathlib import Path
 
-# The state of a thought's request whose run-on cut did not hold on the take synthesis made.
-REFUSED = "refused"
-
 
 class RefusedCutError(RuntimeError):
     """A run-on thought whose recorded cut did not hold on the take synthesized at its seed."""
-
-
-@dataclass(frozen=True)
-class PlannedChild:
-    """One thought's request and recording, with its receipt and PCM when already retained."""
-
-    request: dict
-    fingerprint: str
-    wave: Path
-    retained: tuple[dict, np.ndarray] | None
-
-    @property
-    def receipt(self) -> Path:
-        return self.wave.with_suffix(".json")
-
-    @property
-    def request_file(self) -> Path:
-        return self.wave.with_suffix(".request.json")
 
 
 def load_voice_model():
@@ -167,18 +149,6 @@ def too_short(frames: int, rate: int) -> bool:
     return frames <= rate
 
 
-def refused(settings: dict, thought: dict, index: int, path: Path) -> bool:
-    """Whether a thought's current request stands refused: the request that synthesis plans for
-    it (`thought_groups.planned_thought`) from the speech settings, the plan and the place that
-    `generate_native_groups` takes, for the recording at `path`."""
-    planned = PlannedChild(*planned_thought(settings, thought, index, path), None)
-    return _stands_refused(planned.request_file)
-
-
-def _stands_refused(request: Path) -> bool:
-    return request.is_file() and repository.read(request).get("state") == REFUSED
-
-
 def _planned_child(model, settings: dict, thought: dict, index: int, path: Path) -> PlannedChild:
     """Plan one thought: reuse its received recording, or refuse an unresolved one. A request
     that stands refused is no request: the thought is synthesized again."""
@@ -191,7 +161,7 @@ def _planned_child(model, settings: dict, thought: dict, index: int, path: Path)
             raise RetainedUtteranceError(msg)
         return replace(planned, retained=(child, pcm))
     left = [planned.wave, planned.receipt]
-    if not _stands_refused(planned.request_file):
+    if not stands_refused(planned.request_file):
         left.append(planned.request_file)
     if any(file.exists() or file.is_symlink() for file in left):
         msg = "Unresolved native utterance; inspect before replay"

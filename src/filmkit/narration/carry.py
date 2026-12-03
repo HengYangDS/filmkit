@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING
 import filmkit.declared_sources as declared_sources
 import filmkit.repository as repository
 import filmkit.withdrawn as withdrawn
+from filmkit.narration import jobs
 from filmkit.narration.thought_groups import (
     PLACED_KEYS,
     THOUGHT_KEYS,
@@ -49,7 +50,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-    from filmkit.narration.synthesis import Job, Request
+    from filmkit.narration.jobs import Job, Request
 
 
 def renamed_requests(request: Request) -> Iterator[Request]:
@@ -69,15 +70,13 @@ def stated_digests(request: Request) -> set[str]:
     take's receipt in the recordings folder states it (`synthesis.record_segment`). A file named
     as a receipt that cannot be read, or that states no digest, states none
     (`repository.read_entry`), so a damaged or foreign file there adds no refusal."""
-    from filmkit.narration import synthesis
-
     if not request.folder.is_dir():
         return set()
     segments = {segment["id"] for segment in request.segments}
     receipts = [
         path
         for path in request.folder.iterdir()
-        if (named := synthesis.TAKE_RECEIPT.fullmatch(path.name)) and named["segment"] in segments
+        if (named := jobs.TAKE_RECEIPT.fullmatch(path.name)) and named["segment"] in segments
     ]
     key = "pronunciation_contract_sha256"
     entries = (repository.read_entry(path, (key,)) for path in receipts)
@@ -112,17 +111,15 @@ def former_requests(request: Request, renamed: list[Request] | None = None) -> l
 
 def found(request: Request, job: Job) -> tuple[Job, dict] | None:
     """The former job of a job, and its retained record: the job of the first former request
-    whose take stands (`synthesis.reuse_or_refuse`), or None where none does. A renamed former
+    whose take stands (`jobs.reuse_or_refuse`), or None where none does. A renamed former
     job whose files `reuse_or_refuse` refuses refuses the narration; an edited one's are passed
     over, so the job is narrated anew, as where no take of an edit was carried."""
-    from filmkit.narration import synthesis
-
     alone = dataclasses.replace(request, segments=[job.segment])
     renamed = list(renamed_requests(alone))
     for former in former_requests(alone, renamed):
-        (planned,) = synthesis.speech_plan(former)
+        (planned,) = jobs.speech_plan(former)
         try:
-            record = synthesis.reuse_or_refuse(planned)
+            record = jobs.reuse_or_refuse(planned)
         except RetainedUtteranceError:
             if former in renamed:
                 raise
@@ -133,12 +130,12 @@ def found(request: Request, job: Job) -> tuple[Job, dict] | None:
 
 
 def carried(
-    request: Request, jobs: list[Job], retained: list[dict | None]
+    request: Request, planned: list[Job], retained: list[dict | None]
 ) -> tuple[list[dict | None], dict[str, str]]:
     """Each job's retained record, a job without one given the take of its former job where one
     stands (`carry`); and the former fingerprint of each segment whose take was carried."""
     records, carried_from = [], {}
-    for job, record in zip(jobs, retained, strict=True):
+    for job, record in zip(planned, retained, strict=True):
         former = None if record is not None else found(request, job)
         if former is not None:
             record = carry(job, *former)
@@ -156,8 +153,6 @@ def carry(job: Job, former: Job, record: dict) -> dict:
         RetainedUtteranceError: the job does not reuse the carried take; its files are removed
             again, and the former files stand.
     """
-    from filmkit.narration import synthesis
-
     settings, children = group_settings(job.fingerprint, job.speech), []
     written = [job.path, job.receipt, job.attempt, job.path.with_suffix("")]
     for index, child in enumerate(record["utterance_groups"]["records"], 1):
@@ -196,7 +191,7 @@ def carry(job: Job, former: Job, record: dict) -> dict:
         },
     )
     try:
-        reused = synthesis.reuse_or_refuse(job)
+        reused = jobs.reuse_or_refuse(job)
         if reused is None:
             raise RetainedUtteranceError("the carried take stands incomplete")
     except RetainedUtteranceError as error:

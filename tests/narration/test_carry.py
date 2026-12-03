@@ -11,6 +11,7 @@ import pytest
 from test_synthesis import sha256, voice
 
 import filmkit.narration.carry as carry
+import filmkit.narration.jobs as jobs
 import filmkit.narration.processes as processes
 import filmkit.narration.pronunciation as pronunciation
 import filmkit.narration.synthesis as synthesis
@@ -222,7 +223,7 @@ def test_a_carried_take_its_job_does_not_reuse_is_refused_with_its_former_files_
             raise RetainedUtteranceError("Retained utterance receipt differs")
         return record
 
-    monkeypatch.setattr(synthesis, "reuse_or_refuse", refusing)
+    monkeypatch.setattr(jobs, "reuse_or_refuse", refusing)
     kept = files(tmp_path / "audio-zh")
     former = before["01"]["fingerprint"][:12]
     refusal = f"^01: the take carried from {former} is not reused by its job: Retained utterance"

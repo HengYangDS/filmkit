@@ -83,7 +83,6 @@ from mlx_audio.stt.utils import load_model
 import filmkit.languages as languages
 import filmkit.media as media
 import filmkit.narration.caption_rate as caption_rate
-import filmkit.narration.cmudict as cmudict
 import filmkit.narration.flow as flow
 import filmkit.narration.hearings as hearings
 import filmkit.narration.readings as readings
@@ -95,14 +94,13 @@ from filmkit.film import FILM
 from filmkit.narration.alignment import verify_aligner
 from filmkit.narration.group_generation import too_short
 from filmkit.narration.narrate import ALIGNER
-from filmkit.narration.pronunciation import declared_readings, pronunciation, read_spoken
+from filmkit.narration.pronunciation import pronunciation, read_spoken
 from filmkit.narration.recognition import (
     NO_NAMES,
     Names,
-    Pronunciations,
     compared,
     edition_names,
-    pronunciations_of,
+    pronunciations,
     recognition_units,
     unit_distance,
 )
@@ -169,16 +167,6 @@ NO_THOUGHT_LINE = clarity.NO_THOUGHT_LINE
 
 
 @dataclasses.dataclass(frozen=True)
-class Pronounced:
-    """What an edition hears its Latin units by (`recognition.Pronunciations`), and what its
-    judgment's record names of it: the dictionary's URL and SHA-256 and the pronunciation's
-    SHA-256."""
-
-    pronunciations: Pronunciations
-    record: dict
-
-
-@dataclasses.dataclass(frozen=True)
 class Bench:
     """What every take of an edition is measured with.
 
@@ -224,22 +212,6 @@ def load_aligner() -> dict:
     """
     folder = repository.ROOT / ALIGNER
     return {"identity": verify_aligner(folder), "model": load_model(str(folder))}
-
-
-def pronunciations(code: str) -> Pronounced | None:
-    """The pronunciations an edition hears its Latin units by, where its language declares them
-    (`recognition.hearing`): the pinned CMUdict the supply step placed and the readings its
-    pronunciation declares. A dictionary missing or of other bytes stops the command in one line
-    that names the supply step; a caller asks this before any model loads."""
-    contract, digest = pronunciation(code)
-    try:
-        found = pronunciations_of(code, cmudict.supplied, declared_readings(contract))
-    except cmudict.DictionaryError as error:
-        raise SystemExit(f"{code}: {error}") from None
-    if found is None:
-        return None
-    named = {"dictionary": cmudict.URL, "dictionary_sha256": cmudict.SHA256}
-    return Pronounced(found, {**named, "pronunciation_sha256": digest})
 
 
 def bench(code: str, references: list, *, asr, aligner: dict, film=None, pronounced=None) -> Bench:

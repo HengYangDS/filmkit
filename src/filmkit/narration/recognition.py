@@ -47,12 +47,15 @@ contract holds how a number is said.
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from typing import TYPE_CHECKING, NamedTuple
 
 import filmkit.languages as languages
+import filmkit.narration.cmudict as cmudict
 import filmkit.narration.readings as readings
 import filmkit.narration.terms as terms
+from filmkit.narration.pronunciation import declared_readings, pronunciation
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -279,6 +282,32 @@ def pronunciations_of(
     if languages.language(code).latin_heard != "cmudict-pronunciations":
         return None
     return Pronunciations(supplied(), declared)
+
+
+@dataclasses.dataclass(frozen=True)
+class Pronounced:
+    """What an edition hears its Latin units by (`Pronunciations`), and what its
+    judgment's record names of it: the dictionary's URL and SHA-256 and the pronunciation's
+    SHA-256."""
+
+    pronunciations: Pronunciations
+    record: dict
+
+
+def pronunciations(code: str) -> Pronounced | None:
+    """The pronunciations an edition hears its Latin units by, where its language declares them
+    (`pronunciations_of`): the pinned CMUdict the supply step placed and the readings its
+    pronunciation declares. A dictionary missing or of other bytes stops the command in one line
+    that names the supply step; a caller asks this before any model loads."""
+    contract, digest = pronunciation(code)
+    try:
+        found = pronunciations_of(code, cmudict.supplied, declared_readings(contract))
+    except cmudict.DictionaryError as error:
+        raise SystemExit(f"{code}: {error}") from None
+    if found is None:
+        return None
+    named = {"dictionary": cmudict.URL, "dictionary_sha256": cmudict.SHA256}
+    return Pronounced(found, {**named, "pronunciation_sha256": digest})
 
 
 def edition_names(
