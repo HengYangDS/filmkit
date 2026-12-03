@@ -1,0 +1,92 @@
+"""A request to end that arrives while a command changes the handlers of the requests: each
+change made whole, an ending command that drops every further request, and the two cases that
+need no timing, at a block taking the requests and at its putting the handlers back. Each case
+runs a small command of child_processes in an interpreter of its own, whose signal.signal is
+wrapped so that a request arrives in the middle of a change, as one that arrives then would,
+and each request is sent to the main thread, so that a thread beside it changes no outcome
+(design decision 7 of hold-each-request-while-the-handlers-change)."""
+
+import signal
+
+# The swaps command: it wraps signal.signal, notes each change of a request handler with the
+# mask of the thread that makes it, and sends the requests of each case as one that arrives in
+# the middle of a change would. The case decides what it sends:
+# - "quiet": no request; the notes hold the masks of a block taking the requests and putting
+#   the handlers back, six changes.
+# - "asked": SIGTERM inside the block once the block has taken the three; the command leaves,
+#   and the notes hold the masks of the taking and the handlers that leave sets.
+# - "setup": SIGTERM once the block has taken the interrupt, before it has taken SIGTERM.
+# - "put back": an interrupt and SIGTERM together once the block has put back the interrupt.
+SWAPS = """
+import signal, sys, threading, time
+import filmkit.child_processes as child_processes
+# The handlers a command starts with, whatever the runner ignores (real_processes.DEFAULTS).
+signal.signal(signal.SIGINT, signal.default_int_handler)
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
+case, real, swaps = sys.argv[1], signal.signal, []
+def held():
+    return sorted(int(number) for number in signal.pthread_sigmask(signal.SIG_BLOCK, []))
+def swapping(number, handler):
+    earlier = real(number, handler)
+    swaps.append(int(number))
+    note("swap-" + str(len(swaps)), number=int(number), mask=held(),
+         handler="ignore" if handler is signal.SIG_IGN else
+                 "default" if handler is signal.SIG_DFL else "set")
+    if case == "setup" and len(swaps) == 1:
+        # SIGTERM arrives once the block has taken the interrupt, before it takes SIGTERM.
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGTERM)
+    if case == "put back" and len(swaps) == 4:
+        # Both arrive before the process looks at either, as two requests sent together do:
+        # held back while they are sent, let go as the mask stood before.
+        before = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGINT)
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGTERM)
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+    return earlier
+signal.signal = swapping
+if case == "asked":
+    def ask():
+        # SIGTERM once the block has taken the three, inside it.
+        while len(swaps) < 3:
+            time.sleep(0.001)
+        signal.pthread_kill(threading.main_thread().ident, signal.SIGTERM)
+    threading.Thread(target=ask, daemon=True).start()
+with child_processes.ending("stopped by {request}"):
+    with child_processes.terminable():
+        time.sleep(0.5)
+print("went on", file=sys.stderr)
+"""
+REQUESTS = {1, 2, 15}
+LINE = "stopped by a request to end (SIGTERM)"
+
+
+def run(processes, case):
+    """The swaps command in an interpreter of its own: its exit status and standard error."""
+    script = processes.script("swaps", SWAPS)
+    return processes.ended(processes.python(script, case))
+
+
+def test_each_change_of_a_request_handler_is_made_with_the_three_held_back(processes):
+    status, said = run(processes, "quiet")
+    assert (status, said) == (0, ["went on"])
+    for number in range(1, 7):
+        assert set(processes.noted(f"swap-{number}")["mask"]) == REQUESTS
+    status, said = run(processes, "asked")
+    assert status == 143
+    assert said == [LINE]
+    for number in range(1, 4):
+        assert set(processes.noted(f"swap-{number}")["mask"]) == REQUESTS
+    for number in range(4, 7):
+        assert processes.noted(f"swap-{number}")["handler"] != "ignore"
+
+
+def test_a_request_while_a_block_takes_the_requests_ends_the_command_in_its_one_line(processes):
+    status, said = run(processes, "setup")
+    assert status == 143
+    assert said == [LINE]
+
+
+def test_two_requests_while_a_block_puts_the_handlers_back_end_by_the_default_action(processes):
+    status, said = run(processes, "put back")
+    assert (status, said) == (-signal.SIGTERM, [])
