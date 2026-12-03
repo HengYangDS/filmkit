@@ -210,6 +210,19 @@ class _Requests:
 _REQUESTS = _Requests()
 
 
+@contextlib.contextmanager
+def held_back() -> Iterator[None]:
+    """Hold the requests to end back from the thread that runs the block: one that arrives
+    meanwhile is handed over when the block ends, to the handler that then stands. Each
+    change of a request's handler is made inside it, so that a request that arrives in the
+    middle of a change meets the handlers before it or those after it, each set whole."""
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, REQUESTS)
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+
+
 def receive(number: int, _frame: object = None) -> None:
     """Take a request to end, as the interpreter hands one over inside `terminable`: the first
     raises `Terminated`, or is deferred inside `held`; every later one is dropped."""
@@ -238,9 +251,10 @@ def terminable() -> Iterator[None]:
         return
     if _REQUESTS.depth == 0 and _REQUESTS.acted is None:
         _REQUESTS.deferred, _REQUESTS.dropped = None, []
-        for number in REQUESTS:
-            if signal.getsignal(number) not in (signal.SIG_IGN, receive):
-                _REQUESTS.earlier[number] = signal.signal(number, receive)
+        with held_back():
+            for number in REQUESTS:
+                if signal.getsignal(number) not in (signal.SIG_IGN, receive):
+                    _REQUESTS.earlier[number] = signal.signal(number, receive)
     _REQUESTS.depth += 1
     try:
         yield
@@ -251,10 +265,13 @@ def terminable() -> Iterator[None]:
 
 
 def _put_back() -> None:
-    """Put back the handlers that stood before the outermost block took the requests."""
-    for number, handler in _REQUESTS.earlier.items():
-        signal.signal(number, signal.SIG_DFL if handler is None else handler)
-    _REQUESTS.earlier.clear()
+    """Put back the handlers that stood before the outermost block took the requests, the
+    requests held back while it does: a request that arrives in the middle of a change
+    meets the set as it stood before the block."""
+    with held_back():
+        for number, handler in _REQUESTS.earlier.items():
+            signal.signal(number, signal.SIG_DFL if handler is None else handler)
+        _REQUESTS.earlier.clear()
 
 
 def restore() -> None:
@@ -316,11 +333,11 @@ def _waiting_pipe(stream: object) -> int | None:
 
 def _say(line: str) -> None:
     """Write a command's last line to standard error and flush what standard output holds,
-    without waiting for a reader: the command is ending and ignores every request by now. A
+    without waiting for a reader: the command is ending. A
     stream the command was started without is passed over. A stream that takes no write within
     `SAY_SECONDS`, as a full pipe that nobody reads, or that cannot be written, as one on a
     terminal that has hung up, is pointed at the null device, so that what it still holds
-    drains there and the interpreter's own flush at its exit neither waits nor fails and
+    drains there and its own flush at its exit neither waits nor fails and
     changes the exit status; the line to such a stream is dropped. A pipe or a socket is written
     without waiting, and set to wait again at once, since the setting is shared with whoever
     else holds it: one with less room than the stream holds takes what fits, and the rest is
@@ -355,12 +372,18 @@ def _say(line: str) -> None:
                 stream.flush()
 
 
+def _drop(number: int, _frame: object = None) -> None:
+    """Take a request to end that arrives while the command leaves, and drop it: the
+    command is ending, and no further request changes its end."""
+    _REQUESTS.dropped.append(number)
+
+
 def leave(asked: Terminated, said: str, *, interrupted: bool = False) -> NoReturn:
     """End a command that was asked to end, once it has ended what it started.
 
     Where the request was a signal's, one taken in a block of `terminable` or an interrupt
-    that reached the command elsewhere (`interrupted`), every further request is ignored
-    first, from here to the exit, the interpreter's own shutdown included. Then one line on
+    that reached the command elsewhere (`interrupted`), every further request is handled by
+    `_drop`, which records and drops it. Then one line on
     standard error, what the code that ended the children said or else `said`; that it cannot
     be written changes nothing. Then the exit a shell expects: after SIGTERM or a hang-up the
     status 128 and the signal's number; after an interrupt the process dies by the interrupt
@@ -374,12 +397,16 @@ def leave(asked: Terminated, said: str, *, interrupted: bool = False) -> NoRetur
     ignored = set()
     if signalled:
         for number in REQUESTS:
-            if signal.signal(number, signal.SIG_IGN) is signal.SIG_IGN:
+            if signal.getsignal(number) is signal.SIG_IGN:
                 ignored.add(number)
+            else:
+                signal.signal(number, _drop)
     _say(asked.said or said)
     if signalled and asked.number == signal.SIGINT and signal.SIGINT not in ignored:
         signal.signal(signal.SIGINT, signal.SIG_DFL)
         signal.raise_signal(signal.SIGINT)
+    if signalled:
+        os._exit(asked.status)
     raise SystemExit(asked.status)
 
 

@@ -6,6 +6,7 @@ wrapped so that a request arrives in the middle of a change, as one that arrives
 and each request is sent to the main thread, so that a thread beside it changes no outcome
 (design decision 7 of hold-each-request-while-the-handlers-change)."""
 
+import json
 import signal
 
 # The swaps command: it wraps signal.signal, notes each change of a request handler with the
@@ -62,31 +63,38 @@ LINE = "stopped by a request to end (SIGTERM)"
 
 
 def run(processes, case):
-    """The swaps command in an interpreter of its own: its exit status and standard error."""
+    """The swaps command in an interpreter of its own: its exit status, its standard error
+    and its notes of the changes, each read before the run's notes are set aside."""
     script = processes.script("swaps", SWAPS)
-    return processes.ended(processes.python(script, case))
+    process = processes.python(script, case)
+    _, said = process.communicate(timeout=30)
+    noted = {
+        path.stem: json.loads(path.read_text()) for path in processes.notes.glob("swap-*.json")
+    }
+    processes.forget()
+    return process.returncode, said.splitlines(), noted
 
 
 def test_each_change_of_a_request_handler_is_made_with_the_three_held_back(processes):
-    status, said = run(processes, "quiet")
+    status, said, noted = run(processes, "quiet")
     assert (status, said) == (0, ["went on"])
     for number in range(1, 7):
-        assert set(processes.noted(f"swap-{number}")["mask"]) == REQUESTS
-    status, said = run(processes, "asked")
+        assert set(noted[f"swap-{number}"]["mask"]) == REQUESTS
+    status, said, noted = run(processes, "asked")
     assert status == 143
     assert said == [LINE]
     for number in range(1, 4):
-        assert set(processes.noted(f"swap-{number}")["mask"]) == REQUESTS
+        assert set(noted[f"swap-{number}"]["mask"]) == REQUESTS
     for number in range(4, 7):
-        assert processes.noted(f"swap-{number}")["handler"] != "ignore"
+        assert noted[f"swap-{number}"]["handler"] != "ignore"
 
 
 def test_a_request_while_a_block_takes_the_requests_ends_the_command_in_its_one_line(processes):
-    status, said = run(processes, "setup")
+    status, said, _ = run(processes, "setup")
     assert status == 143
     assert said == [LINE]
 
 
 def test_two_requests_while_a_block_puts_the_handlers_back_end_by_the_default_action(processes):
-    status, said = run(processes, "put back")
+    status, said, _ = run(processes, "put back")
     assert (status, said) == (-signal.SIGTERM, [])
