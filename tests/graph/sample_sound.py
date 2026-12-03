@@ -28,7 +28,7 @@ import filmkit.languages as languages
 import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.graph import key, opens
-from filmkit.narration import thought_groups
+from filmkit.narration import jobs, thought_groups
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import (
     native_utterance_plan,
@@ -105,11 +105,14 @@ def write_pcm(path: Path, pcm: np.ndarray) -> None:
 
 
 def take(segment: dict, speech: dict, plan: list[dict], folder: Path, contract: str) -> tuple:
-    """One segment's retained recording, with its thoughts, and its aligned words."""
+    """One segment's retained recording, with its thoughts, its receipt and its attempt record
+    beside it, as the synthesis writes both (`synthesis.record_segment`), named by the rule of a
+    take's files (`jobs.take_stem`), so that the segment's job reads its take as reused; and its
+    aligned words."""
     fingerprint = request_fingerprint(
         thought_groups.parent_request(segment["text"], segment["spoken_text"], speech, plan)
     )
-    path = folder / f"{segment['id']}-{fingerprint[:12]}.wav"
+    path = folder / f"{jobs.take_stem(segment['id'], fingerprint)}.wav"
     settings = thought_groups.group_settings(fingerprint, speech)
     pieces, records, joins, words, cursor = [], [], [], [], 0
     takes = [said(thought["text"]) for thought in plan]
@@ -203,6 +206,11 @@ def take(segment: dict, speech: dict, plan: list[dict], folder: Path, contract: 
         },
     }
     thought_groups.validate_group_inputs(record, root=repository.ROOT, section=segment)
+    repository.write(path.with_suffix(".json"), record)
+    attempt = {"id": segment["id"], "state": "received", "fingerprint": fingerprint}
+    repository.write(
+        path.with_suffix(".request.json"), {**attempt, "wav_sha256": record["wav_sha256"]}
+    )
     return record, words
 
 

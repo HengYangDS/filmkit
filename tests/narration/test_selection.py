@@ -487,3 +487,25 @@ def test_a_binding_names_a_hearing_of_a_reference_alone_stale_and_refuses_nothin
         f"narration.heard en 26.2 {settles.take}: {bound}; remove the record or record the "
         "hearing of that take",
     ]
+
+
+def test_the_records_ahead_of_the_selection_are_named_before_a_narration():
+    # Design decision 4 of state-each-refusal-in-the-plan: before a narration, a record that
+    # settles a line of a thought in a segment it makes anew is named made anew, whatever take it
+    # names; of the others, those the selection refuses on the takes that stand are named with its
+    # line (`stale`); a record whose lines settle none is left out.
+    def segment(sid: str, *takes: str) -> dict:
+        children = [{"index": index, "wav_sha256": take} for index, take in enumerate(takes, 1)]
+        return {"id": sid, "utterance_groups": {"records": children}}
+
+    records = [segment("26", "a" * 64, "b" * 64), segment("27", "c" * 64)]
+    made, standing = heard_of("26.2", "b" * 64), heard_of("27.1", "c" * 64, ("clarity",))
+    other, missing = heard_of("27.1", "d" * 64), heard_of("14.9", "e" * 64)
+    alone = [heard_of("26.1", "f" * 64, ("reference",)), heard_of("27.1", "9" * 64, ("reference",))]
+    refused, anew = hearings.ahead([made, standing, other, missing, *alone], records, {"26"})
+    assert refused == hearings.stale([other, missing], records)[0]
+    assert anew == [
+        f"narration.heard en 26.2 {made.take}: its segment is narrated anew, so the selection "
+        "refuses the record unless the new take holds the audio it names; remove the record or "
+        "record the hearing of the new take"
+    ]
