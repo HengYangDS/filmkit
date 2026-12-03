@@ -24,6 +24,19 @@ take reaches no narration process and loads no voice model (`filmkit.narration.s
 The carry moves a take's audio and receipts and no verdict: `filmkit narrate` judges every take
 again at each run, by the part as it stands (`filmkit.narration.judgment`), so a take carried across
 an edit meets the edited part's declared words and terms and is refused by a line as any take is.
+
+A segment narrated anew keeps each thought's take that a record of hearing names
+(`filmkit.narration.hearings`), so that the record still settles the thought. Of the takes that
+the records name for a thought, the one the edition's receipt names is tried first, then the others
+in the declaration's order; a take is kept where a thought receipt among the segment's takes in the
+recordings folder holds it, the recording at the receipt's path hashes to it, and the thought's own
+request stands: the receipt was made from the thought's planned request but for its segment's
+fingerprint and the part's digest (`own_request_stands`, `keeps`). Before the narration makes the
+segment's other thoughts, it places each kept take at its thought's planned name as the carry
+restates a thought (`restated`, `kept`): the recording copied, its bytes kept, and its receipt and
+request written for the planned request, with the take's former fingerprint added under
+`carried_from`. A thought whose own request changed, as its text, its seed or its voice's
+reference recording, keeps no take and is made anew.
 """
 
 from __future__ import annotations

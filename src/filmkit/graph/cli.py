@@ -53,10 +53,10 @@ does:
   (`filmkit.graph.plan`); under `refusals`, each line that the build of its targets refuses with
   (`filmkit.graph.build.refusals`), or gives a node whose refusal stands without running it
   (`filmkit.graph.build.standing_line`), and that `narrate` refuses each edition it lists with;
-  under `hearings`, each record of hearing that the next selection refuses or whose take the next
-  narration makes anew (`filmkit.narration.hearings.ahead`); and each host program that the tools of
-  the heavy work that will run name and the host lacks (`filmkit.graph.build.missing_tools`); it
-  writes nothing.
+  under `hearings`, each record of hearing that the next selection refuses, whose take the next
+  narration makes anew, or whose take it keeps as it narrates the record's segment anew
+  (`filmkit.narration.hearings.ahead`); and each host program that the tools of the heavy work
+  that will run name and the host lacks (`filmkit.graph.build.missing_tools`); it writes nothing.
 - `build` makes the targets fresh, `all` where none is named (`filmkit.graph.build`): it prints
   each node it ran, each kept node it adopted without a run and those it held, and each refusal
   on standard error.
@@ -485,9 +485,9 @@ def planned(targets: list[str], as_json: bool) -> int:
     program its heavy work names, each refusal that stands among those nodes, in the line the
     build gives it at that node's turn without running it (`build.standing_line`); under `filmkit
     narrate` of each edition whose narration it lists, each line that the verb refuses with; each
-    record of hearing that the next selection refuses or whose take the next narration makes anew
-    (`narrations`); and each host program that its heavy work's tools name and the host lacks
-    (`build.missing_tools`), printed last; it writes nothing."""
+    record of hearing that the next selection refuses, whose take the next narration makes anew,
+    or whose take it keeps (`narrations`); and each host program that its heavy work's tools name
+    and the host lacks (`build.missing_tools`), printed last; it writes nothing."""
     from filmkit.graph import build, build_command, chain, plan
     from filmkit.narration import admission
 
