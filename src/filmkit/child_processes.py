@@ -205,15 +205,14 @@ class Terminated(BaseException):
 
 class _Requests:
     """What the process knows of the requests to end it: how deep it stands in `terminable` and
-    `held` blocks, the handlers that stood before, the request it acted on, one deferred in a
-    `held` block, and those dropped since."""
+    `held` blocks, the handlers that stood before, the request it acted on and one deferred in a
+    `held` block."""
 
     def __init__(self) -> None:
         self.depth, self.deferring = 0, 0
         self.earlier: dict[int, object] = {}
         self.acted: int | None = None
         self.deferred: int | None = None
-        self.dropped: list[int] = []
 
 
 _REQUESTS = _Requests()
@@ -236,12 +235,12 @@ def receive(number: int, _frame: object = None) -> None:
     """Take a request to end, as the interpreter hands one over inside `terminable`: the first
     raises `Terminated`, or is deferred inside `held`; every later one is dropped."""
     if _REQUESTS.acted is not None or _REQUESTS.deferred is not None:
-        _REQUESTS.dropped.append(number)
-    elif _REQUESTS.deferring:
+        return
+    if _REQUESTS.deferring:
         _REQUESTS.deferred = number
-    else:
-        _REQUESTS.acted = number
-        raise Terminated(number)
+        return
+    _REQUESTS.acted = number
+    raise Terminated(number)
 
 
 @contextlib.contextmanager
@@ -259,7 +258,7 @@ def terminable() -> Iterator[None]:
         yield
         return
     if _REQUESTS.depth == 0 and _REQUESTS.acted is None:
-        _REQUESTS.deferred, _REQUESTS.dropped = None, []
+        _REQUESTS.deferred = None
         with held_back():
             for number in REQUESTS:
                 if signal.getsignal(number) not in (signal.SIG_IGN, receive):
@@ -289,7 +288,7 @@ def restore() -> None:
     command that was asked to end leaves instead (`leave`)."""
     if threading.current_thread() is threading.main_thread() and _REQUESTS.depth == 0:
         _put_back()
-        _REQUESTS.acted, _REQUESTS.deferred, _REQUESTS.dropped = None, None, []
+        _REQUESTS.acted = _REQUESTS.deferred = None
 
 
 @contextlib.contextmanager
