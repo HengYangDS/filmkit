@@ -139,10 +139,12 @@ class Standing:
 
 @dataclass(frozen=True)
 class Planned:
-    """A plan: its entries in the derived order, and how many files it hashed."""
+    """A plan: its entries in the derived order, how many files it hashed, and every entry it
+    judged, in the same order, those it does not list (`unlisted`) among them."""
 
     entries: list[Entry]
     hashed: int
+    closure: list[Entry]
 
 
 def found(path: Path) -> records.RunRecord | records.PartialRecord | records.Unreadable | None:
@@ -444,13 +446,14 @@ def reads_held(reads: nodes.Places, table: nodes.Table | None = None) -> list[En
 def plan(
     table: nodes.Table | None = None, targets: Iterable[str] = (), *, full: bool = False
 ) -> Planned:
-    """The entries of the nodes asked for and every node upstream, in the derived order; each
-    file that several records state is hashed once (`records.once`)."""
+    """The entries of the nodes asked for and every node upstream, in the derived order, and
+    every entry judged, the unlisted among them; each file that several records state is hashed
+    once (`records.once`)."""
     table, targets = table or chain.table(), list(targets)
     keys, hidden = wanted(table, targets), unlisted(table, targets)
     with records.once() as taken:
-        entries = [entry for entry in judge_all(table, keys, full) if entry.key not in hidden]
-    return Planned(entries, len(taken))
+        judged = judge_all(table, keys, full)
+    return Planned([entry for entry in judged if entry.key not in hidden], len(taken), judged)
 
 
 def judge_all(

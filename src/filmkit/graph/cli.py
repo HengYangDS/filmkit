@@ -429,6 +429,37 @@ def narrated(asked: str, rounds: int, takes: int) -> int:
     return 0
 
 
+def planned(targets: list[str], as_json: bool) -> int:
+    """`filmkit plan`: each node of the targets' closure; then, under the command that builds
+    the targets, `all` where none is named, each line that build refuses with, over the closure
+    it judges (`build.refusals`), and each host program that its heavy work's tools name and
+    the host lacks (`build.missing_tools`), printed last; it writes nothing."""
+    from filmkit.graph import build, build_command, chain, plan
+
+    asked = targets or [plan.ALL]
+    try:
+        table = chain.table()
+        judged = plan.plan(table, targets)
+        keys = plan.wanted(table, asked)
+    except ValueError as error:
+        sys.exit(f"filmkit plan: {error}")
+    building = [entry for entry in judged.closure if entry.key in keys]
+    command = build_command(asked)
+    refusals = [{"command": command, "line": said} for said in build.refusals(table, building)]
+    missing = build.missing_tools(table, building)
+    if as_json:
+        stated = [entry.stated() for entry in judged.entries]
+        found = {"nodes": stated, "hashed": judged.hashed, "refusals": refusals}
+        print(json.dumps({**found, "missing_tools": missing}, indent=2))
+        return child_processes.FINISHED
+    for entry in judged.entries:
+        print(line(entry))
+    said = [f"{refusal['command']} refuses: {refusal['line']}" for refusal in refusals]
+    hashed = f"{judged.hashed} files hashed"
+    print("\n".join(filter(None, [*said, timed(judged.entries), hashed, *missing])))
+    return child_processes.FINISHED
+
+
 def built(targets: list[str]) -> int:
     """`filmkit build`: each node it ran, adopted and held, each refusal and failure on standard
     error, and the build's status (`build.Built.status`)."""
@@ -572,24 +603,7 @@ def ran(options: argparse.Namespace) -> int:
     }.get(verb)
     if done is not None:
         return done()
-    from filmkit.graph import build, chain, plan
-
-    try:
-        table = chain.table()
-        planned = plan.plan(table, options.targets)
-    except ValueError as error:
-        sys.exit(f"filmkit plan: {error}")
-    missing = build.missing_tools(table, planned.entries)
-    if options.json:
-        stated = [entry.stated() for entry in planned.entries]
-        found = {"nodes": stated, "hashed": planned.hashed, "missing_tools": missing}
-        print(json.dumps(found, indent=2))
-        return child_processes.FINISHED
-    for entry in planned.entries:
-        print(line(entry))
-    hashed = f"{planned.hashed} files hashed"
-    print("\n".join(filter(None, [timed(planned.entries), hashed, *missing])))
-    return child_processes.FINISHED
+    return planned(options.targets, options.json)
 
 
 if __name__ == "__main__":
