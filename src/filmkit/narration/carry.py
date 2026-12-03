@@ -54,12 +54,15 @@ import filmkit.withdrawn as withdrawn
 from filmkit.narration import jobs
 from filmkit.narration.thought_groups import (
     PLACED_KEYS,
+    THOUGHT_DIGITS,
     THOUGHT_KEYS,
     RetainedUtteranceError,
     child_request,
     group_path,
     group_settings,
+    holds_request,
     planned_thought,
+    thought_stem,
     thought_wave,
 )
 from filmkit.narration.voice_model import request_fingerprint
@@ -243,15 +246,11 @@ def restated(
 
 def own_request_stands(receipt: dict, request: dict) -> bool:
     """Whether a thought's receipt was made from `request`, a thought's planned request, but for
-    its segment's fingerprint and the part's digest (`SET_ASIDE`): the receipt holds every other
-    field of `request` with its value and type, and its fingerprint is that of `request` with
-    those two fields as the receipt states them, so that a field of the receipt's request that
-    `request` lacks differs too. The one comparison of a thought's own request."""
-    former = {**request, **{key: receipt.get(key) for key in SET_ASIDE}}
-    return receipt.get("fingerprint") == request_fingerprint(former) and all(
-        key in receipt and type(receipt[key]) is type(value) and receipt[key] == value
-        for key, value in former.items()
-    )
+    its segment's fingerprint and the part's digest (`SET_ASIDE`): the receipt holds `request`
+    with those two fields as the receipt states them, by the check that the reuse of a thought
+    asks of its receipt (`thought_groups.holds_request`). The one comparison of a thought's own
+    request."""
+    return holds_request(receipt, {**request, **{key: receipt.get(key) for key in SET_ASIDE}})
 
 
 class Kept(NamedTuple):
@@ -284,7 +283,7 @@ def keeps(request: Request, job: Job) -> dict[int, Kept]:
         return {}
     receipt = repository.read_entry(request.receipt, ("records",)) or {"records": []}
     named = hearings.selected_takes([r for r in receipt["records"] if r.get("id") == segment])
-    stem = re.compile(rf"{re.escape(segment)}-[0-9a-f]{{{jobs.STEM_DIGITS}}}")
+    stem = re.compile(rf"{re.escape(jobs.take_stem(segment, ''))}[0-9a-f]{{{jobs.STEM_DIGITS}}}")
     folders = sorted(
         folder
         for folder in (request.folder.iterdir() if request.folder.is_dir() else ())
@@ -312,8 +311,9 @@ def _heard(folders: list[Path], index: int, take: str, planned: dict) -> Kept | 
     """The first thought receipt at `index` among the takes' folders, in their names' order, that
     holds `take` with the thought's own request standing against `planned`, and whose recording
     at its path hashes to `take`; None where none does. A file that cannot be read, or whose path
-    is no retained one, holds nothing (`repository.read_entry`, `thought_groups.group_path`)."""
-    name = re.compile(rf"{index:02d}-[0-9a-f]{{{jobs.STEM_DIGITS}}}\.json")
+    is no retained one, holds nothing (`repository.read_entry`, `thought_groups.group_path`).
+    A thought's receipt is named as `thought_stem` names a thought's files, of any request."""
+    name = re.compile(rf"{re.escape(thought_stem(index, ''))}[0-9a-f]{{{THOUGHT_DIGITS}}}\.json")
     root = repository.ROOT.resolve()
     for folder in folders:
         for path in sorted(p for p in folder.iterdir() if name.fullmatch(p.name)):

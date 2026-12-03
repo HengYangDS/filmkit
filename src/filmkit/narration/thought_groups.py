@@ -78,6 +78,9 @@ THOUGHT_KEYS = ("text", "spoken_text", "seed", "run_on")
 # What a recording's receipt adds to each thought's receipt: the receipt's path and SHA-256, and
 # where the thought starts in the recording.
 PLACED_KEYS = ("receipt", "receipt_sha256", "start_sample")
+# A thought's files are named by its place and this many first characters of its request's
+# fingerprint (`thought_stem`).
+THOUGHT_DIGITS = 12
 JOIN_FRAMES = (
     "after_group",
     "source_sample",
@@ -236,10 +239,17 @@ def child_request(settings: dict, thought: dict, index: int) -> dict:
     return {**settings, **thought, "index": index}
 
 
+def thought_stem(index: int, fingerprint: str) -> str:
+    """The name of a thought's files before their suffixes, its recording `.wav`, its receipt
+    `.json` and its request file `.request.json`: its place among its recording's thoughts and
+    the first `THOUGHT_DIGITS` characters of its request's fingerprint."""
+    return f"{index:02d}-{fingerprint[:THOUGHT_DIGITS]}"
+
+
 def thought_wave(parent: Path, index: int, fingerprint: str) -> Path:
     """Where a recording's thought stands: in the folder named as the recording, by its place
-    among the thoughts and its request's fingerprint."""
-    return parent.with_suffix("") / f"{index:02d}-{fingerprint[:12]}.wav"
+    among the thoughts and its request's fingerprint (`thought_stem`)."""
+    return parent.with_suffix("") / f"{thought_stem(index, fingerprint)}.wav"
 
 
 def planned_thought(
@@ -333,18 +343,32 @@ def retained_group(
     return pcm, _received_request(wave_path, fingerprint, root)
 
 
+def holds_request(child: object, inputs: dict) -> bool:
+    """Whether a thought receipt holds a request exactly, as the reuse of a thought asks
+    (`retained_group`): every key of the request with its value and type, the request's
+    fingerprint, so that a key of the receipt's request that `inputs` lacks differs too, and
+    settings of their kinds. The keep of a heard take asks it with the fields it sets aside
+    taken from the receipt (`filmkit.narration.carry.own_request_stands`)."""
+    return _request_fault(child, inputs) is None
+
+
 def _check_request_inputs(child: dict, inputs: dict) -> str:
     """Check that a thought receipt holds its request exactly; return the request fingerprint."""
+    fault = _request_fault(child, inputs)
+    if fault is not None:
+        raise RetainedUtteranceError(fault)
+    return request_fingerprint(inputs)
+
+
+def _request_fault(child: object, inputs: dict) -> str | None:
+    """How a thought receipt does not hold its request exactly, or None where it holds it."""
     if not isinstance(child, dict) or any(
         key not in child or type(child[key]) is not type(value) or child[key] != value
         for key, value in inputs.items()
     ):
-        msg = "Retained utterance inputs differ"
-        raise RetainedUtteranceError(msg)
-    fingerprint = request_fingerprint(inputs)
-    if child.get("fingerprint") != fingerprint:
-        msg = "Retained utterance fingerprint differs"
-        raise RetainedUtteranceError(msg)
+        return "Retained utterance inputs differ"
+    if child.get("fingerprint") != request_fingerprint(inputs):
+        return "Retained utterance fingerprint differs"
     if (
         type(inputs.get("index")) is not int
         or inputs["index"] < 1
@@ -354,9 +378,8 @@ def _check_request_inputs(child: dict, inputs: dict) -> str:
         or type(inputs.get("temperature")) not in (int, float)
         or not np.isfinite(inputs["temperature"])
     ):
-        msg = "Retained utterance settings differ"
-        raise RetainedUtteranceError(msg)
-    return fingerprint
+        return "Retained utterance settings differ"
+    return None
 
 
 def _child_pcm(child: dict, wave_path: Path, root: Path) -> np.ndarray:
