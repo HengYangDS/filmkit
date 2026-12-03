@@ -332,12 +332,13 @@ class NodeRun:
                 key_folders(node, edition, self.key)
         self.label, self.outer = nodes.key(node.name, code), os.environ.get(opens.NODE)
         self.outer_key = os.environ.get(places.KEY)
+        with child_processes.held_back():
+            self.meter = host.start()
         os.environ[opens.NODE] = self.label
         if self.key:
             os.environ[places.KEY] = self.key
         else:
             os.environ.pop(places.KEY, None)
-        self.meter = host.start()
 
     def close(
         self,

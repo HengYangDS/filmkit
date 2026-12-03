@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+import filmkit.child_processes as child_processes
 import filmkit.picture.slivers as slivers
 import filmkit.repository as repository
 from filmkit.graph import target
@@ -260,7 +261,8 @@ def decode(
         # whatever cuts the wait for the decode short.
         timer = threading.Timer(deadline, process.kill)
         timer.daemon = True
-        timer.start()
+        with child_processes.held_back():
+            timer.start()
         try:
             for frame in range(count):
                 data = process.stdout.read(length)

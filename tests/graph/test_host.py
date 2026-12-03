@@ -44,3 +44,30 @@ def test_a_short_real_child_is_measured_light_with_no_sample():
     assert measured.samples == 0
     assert measured.cpu_per_wall < host.LIGHT_CORES
     assert host.host_class(measured, gpu=False, previous=None) == "light"
+
+
+def test_the_sampler_thread_starts_holding_the_requests_back(monkeypatch):
+    import signal
+
+    import filmkit.child_processes as child_processes
+
+    REQUESTS = set(child_processes.REQUESTS)
+    masks = {}
+
+    class CapturingMeter(host.Meter):
+        def _sample(self):
+            masks["sampler"] = set(signal.pthread_sigmask(signal.SIG_BLOCK, []))
+            # Let the main thread know the mask is recorded.
+            self._stopped.set()
+
+    monkeypatch.setattr(host, "Meter", CapturingMeter)
+    meter = host.start()
+    meter._thread.join(timeout=5)
+    assert masks.get("sampler") is not None, "sampler thread never recorded its mask"
+    assert REQUESTS.issubset(masks["sampler"]), (
+        f"sampler holds back {masks['sampler']} but expected {REQUESTS}"
+    )
+    main_mask = set(signal.pthread_sigmask(signal.SIG_BLOCK, []))
+    assert not REQUESTS.intersection(main_mask), (
+        f"main thread holds back {main_mask} after sampler started"
+    )

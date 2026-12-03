@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+import filmkit.child_processes as child_processes
 import filmkit.graph.runs as seam
 import filmkit.media as media
 import filmkit.picture.faults as faults
@@ -240,7 +241,8 @@ def compare_decoded(
         # whatever cuts the wait for the decodes short.
         deadline = threading.Timer(DECODE_DEADLINE, lambda: [p.kill() for p in processes])
         deadline.daemon = True
-        deadline.start()
+        with child_processes.held_back():
+            deadline.start()
         try:
             for frame in frames:
                 pair = [process.stdout.read(length) for process in processes]

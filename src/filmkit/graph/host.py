@@ -21,6 +21,7 @@ import subprocess
 import threading
 import time
 
+import filmkit.child_processes as child_processes
 from filmkit.graph.records import HostClass, Measured
 
 # Host rule 3: at most this many cores, by CPU time over wall time and by a sample's `%cpu`.
@@ -100,7 +101,8 @@ class Meter:
         self._thread = threading.Thread(
             target=self._sample, name="filmkit-host-sampler", daemon=True
         )
-        self._thread.start()
+        with child_processes.held_back():
+            self._thread.start()
 
     def _sample(self) -> None:
         while not self._stopped.wait(SAMPLE_SECONDS):

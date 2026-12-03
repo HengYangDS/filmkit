@@ -77,3 +77,39 @@ def test_a_request_while_two_decodes_end_cancels_their_deadline(decoding, monkey
         equivalence.compare_decoded(pictures, (2, 2), [0, 1], (0, 2), decoding)
     (timer,) = Timer.made
     assert (timer.started, timer.cancelled) == ("daemon", True)
+
+
+class RecordingTimer(Timer):
+    """A timer that records the mask of the thread that starts it, and runs nothing."""
+
+    started_masks = []
+
+    def start(self):
+        super().start()
+        RecordingTimer.started_masks.append(set(signal.pthread_sigmask(signal.SIG_BLOCK, [])))
+
+
+class EndedDecode(Decode):
+    """A decode that ends cleanly, whose output ends at once, so the deadline it starts is
+    the case's subject and no request ends the wait."""
+
+    def wait(self):
+        return 0
+
+
+def test_a_decode_deadline_starts_holding_the_requests_back(decoding, monkeypatch):
+    import filmkit.child_processes as child_processes
+
+    monkeypatch.setattr(faults.threading, "Timer", RecordingTimer)
+    monkeypatch.setattr(faults.subprocess, "Popen", EndedDecode)
+    RecordingTimer.started_masks = []
+    with pytest.raises(faults.PictureError):
+        faults.decode(["a-decoder"], 6, decoding / "decode.log", 3, lambda frame, plane: None)
+    assert RecordingTimer.started_masks, "no deadline timer started"
+    requests = set(child_processes.REQUESTS)
+    for mask in RecordingTimer.started_masks:
+        assert requests.issubset(mask), f"deadline holds back {mask}, expected {requests}"
+    main_mask = set(signal.pthread_sigmask(signal.SIG_BLOCK, []))
+    assert not requests.intersection(main_mask), (
+        f"main thread holds back {main_mask} after deadline started"
+    )
