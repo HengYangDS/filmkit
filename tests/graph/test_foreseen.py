@@ -178,13 +178,16 @@ def stated(found: dict) -> list[tuple[str, str, str]]:
 
 def test_a_retake_released_names_a_record_of_its_segment_made_anew(tmp_path, monkeypatch):
     # The convergence releases the retake of 02.1 before its first narration, which then makes
-    # segment 02 anew: the record of another of its thoughts is named made anew, and the record
-    # of another segment's standing take is not named.
+    # segment 02 anew: the record of 02.1, whose own request the release changes, is named made
+    # anew; the record of 02.2, whose own request stands but for its segment's fingerprint, is
+    # named kept, since the narration keeps its take (design decision 3 of
+    # keep-a-heard-take-when-its-segment-is-narrated-anew); and the record of another segment's
+    # standing take is not named.
     root = narrated(tmp_path, monkeypatch)
-    takes = declare("02.2", "01.1")
+    takes = declare("02.1", "02.2", "01.1")
     released()
-    made = f"narration.heard en 02.2 {takes['02.2']}"
-    assert stated(planned(root)) == [("en", "made anew", made)]
+    made, kept = (f"narration.heard en {name} {takes[name]}" for name in ("02.1", "02.2"))
+    assert stated(planned(root)) == [("en", "made anew", made), ("en", "kept", kept)]
 
 
 def test_a_record_of_a_take_narrated_anew_in_other_audio_is_refused(tmp_path, monkeypatch):
