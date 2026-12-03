@@ -2,11 +2,11 @@
 
 ### Requirement: A frame's level and heard quiet are read in one place
 
-The engine SHALL read the dBFS level of a window of 16-bit samples or of their whole 10 ms frames, each the RMS of the channel mean, and the runs of frames at or under `HEARD_QUIET_DBFS`, through one public reading of `soundtrack/quiet.py`, with the frame's length and the line from its constants. Each reader SHALL keep its own window, least run and line. No other module SHALL import a name of `soundtrack/quiet.py` that begins with `_`.
+The engine SHALL read the dBFS level of a window of 16-bit samples or of their whole 10 ms frames, each the RMS of the channel mean in double precision, and the runs of frames at or under `HEARD_QUIET_DBFS`, through one public reading of `soundtrack/quiet.py`, with the frame's length and the line from its constants. Each reader SHALL keep its own window, least run and line. No other module SHALL import a name of `soundtrack/quiet.py` that begins with `_`.
 
 #### Scenario: The answers on a seeded set
 
-- **WHEN** the takes of a seeded set, synthetic and real, are asked of the phrase ends, the sound after the last word, the decay, the opening, the run-on cut, the longest heard quiet in a window, the 10 ms before a stop and the review's frame levels of a soundtrack
+- **WHEN** the takes of a seeded set, synthetic and real, are asked of the phrase ends, the sound after the last word, the decay, the opening, the run-on cut, the longest heard quiet in a window, the 10 ms before a stop, and the review's frame levels of a soundtrack and its levels beside digital silence
 - **THEN** each answer equals the one the same function gave before the reading was shared
 
 #### Scenario: Whole frames only
