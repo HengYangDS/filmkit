@@ -7,10 +7,13 @@ and each request is sent to the main thread, so that a thread beside it changes 
 (design decision 7 of hold-each-request-while-the-handlers-change). Four more cases stand
 beside them: a block cut short at its entry by a handler that raises, a progress bar made after
 a model load, the setting that the runtime makes for the tokenizers, and requests sent again
-and again to a command that is ending."""
+and again to a command that is ending. Two more read the sources of the narration for
+a model load that bypasses the runtime."""
 
+import ast
 import json
 import os
+import pathlib
 import signal
 
 import pytest
@@ -330,3 +333,54 @@ def test_mlx_threads_and_the_tokenizer_hold_the_requests_back(processes):
     assert handler["when"] >= let_go["when"], (
         f"the handler ran at {handler['when']} before the let-go at {let_go['when']}"
     )
+
+
+def loads_outside_the_runtime(folder: pathlib.Path) -> tuple[dict, list]:
+    """Where the .py files of `folder` use mlx-audio's `load_model`: the files that hand it to
+    `model_runtime.loaded`, counted, and every other use as `file:line`. An import is no use."""
+    handed, direct = {}, []
+    for path in sorted(folder.glob("*.py")):
+        nodes = list(ast.walk(ast.parse(path.read_text(encoding="utf-8"))))
+        given = {
+            id(call.args[0])
+            for call in nodes
+            if isinstance(call, ast.Call)
+            and ast.unparse(call.func) == "model_runtime.loaded"
+            and call.args
+        }
+        for node in nodes:
+            if isinstance(node, ast.Name) and node.id == "load_model":
+                if id(node) in given:
+                    handed[path.name] = handed.get(path.name, 0) + 1
+                else:
+                    direct.append(f"{path.name}:{node.lineno}")
+    return handed, direct
+
+
+def test_every_model_load_of_the_narration_goes_through_the_runtime():
+    # The cases above drive the voice's load alone, and the tests that reach the other three
+    # stand in `load_model` or in the function that calls it: a load that called mlx-audio's
+    # loader itself would start MLX's threads with the requests to end let in, and no case
+    # would turn red. The sources are read instead.
+    import filmkit.narration as narration
+
+    handed, direct = loads_outside_the_runtime(pathlib.Path(narration.__file__).parent)
+    assert direct == []
+    assert handed == {
+        "alignment.py": 1,
+        "group_generation.py": 1,
+        "judgment.py": 1,
+        "transcription.py": 1,
+    }
+
+
+def test_the_reading_of_the_loads_tells_a_direct_call_from_one_through_the_runtime(tmp_path):
+    (tmp_path / "direct.py").write_text(
+        "from mlx_audio.stt.utils import load_model\n\n\ndef load():\n    return load_model('x')\n"
+    )
+    (tmp_path / "through.py").write_text(
+        "from filmkit.narration import model_runtime\n"
+        "from mlx_audio.stt.utils import load_model\n\n\n"
+        "def load():\n    return model_runtime.loaded(load_model, 'x')\n"
+    )
+    assert loads_outside_the_runtime(tmp_path) == ({"through.py": 1}, ["direct.py:5"])
