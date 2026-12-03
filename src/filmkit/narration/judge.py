@@ -23,9 +23,13 @@ them.
 
 A thought is refused when a line fails. A thought whose take reads under its clarity line, with
 no hearing of that take that settles it, is for the owner's ear (`judgment.for_the_ear`): the
-record names it apart, with its take's path, audio SHA-256, clarity and line. The command exits 1
-while a thought is refused or waits for the ear, and names every refused thought with every line
-it fails and every thought for the ear, at once.
+record names it apart, with the line that holds it, `clarity`, its take's path, audio SHA-256,
+clarity and line. A take whose transcript differs from its text by reading records each place
+heard otherwise with its window in the take (`judgment.measured`). The command exits 1 while a
+thought is refused or waits for the ear, and names every refused thought with every line it
+fails, each place heard otherwise beside a refusal by `units`, and every thought for the ear, at
+once. Whether a thought that only `units` refuses waits for the ear is the convergence's to say,
+after its rounds (`filmkit.narration.converge`).
 
 Usage: python -m filmkit.narration.judge --language <code>
 """

@@ -20,9 +20,13 @@ The command needs no targets file, no phrase and no seed from a person:
    the choices into the cast's retakes as `audition apply` does, narrates again and judges
    again. A segment's request names its thoughts' seeds, so that narration generates each
    segment that holds a retaken thought whole and reuses every other; a thought the gates then
-   refuse goes to the next round. It does so for --rounds rounds, or until none is refused.
-4. For what is still refused it tries one round of run-on takes: the thought narrated on into
-   the thought that follows it and cut in the quiet between them (`narration.run_on`).
+   refuse goes to the next round. It does so for --rounds rounds, or until none is refused. A
+   thought refused alike after round 1, its take and each plain candidate of the round, two or
+   more, failing `units` with one place of its text heard otherwise in each (`refused_alike`),
+   gets no candidate in a later plain round.
+4. For what is still refused, a thought refused alike included, it tries one round of run-on
+   takes: the thought narrated on into the thought that follows it and cut in the quiet between
+   them (`narration.run_on`).
 5. When no thought is refused or waits for the ear it counts the settled edition by the
    assembly's own count (`filmkit.narration.fitting`): it selects the recordings and counts them
    as the node `select` and `python -m filmkit.soundtrack.fit` do, replaces no take and changes
@@ -44,7 +48,14 @@ each release removes a retake from the cast, so the run ends.
 A thought whose take reads under its clarity line, with no hearing of that take that settles it,
 is for the owner's ear (`judgment.for_the_ear`): it is refused by no line, so it gets no candidate,
 and it is not settled; the convergence names it with its take's path, audio SHA-256, clarity and
-line, records it apart (`for_the_ear`) and exits 1 while it waits.
+line, records it apart (`for_the_ear`) and exits 1 while it waits. So does a thought that only
+`units` keeps refused after its last round, its take and every candidate failing `units` and one
+or more of them `units` alone (`by_units`): only the owner's hearing settles that line. It is
+named with the take the convergence would choose among those that `units` alone refuses, were
+`units` to pass, with that take's path, audio SHA-256, transcript and each place heard otherwise
+with its window, and the cast is left as it is. A record of hearing of that take settles `units`
+for it, so the next run binds it as a choice of its kind is bound, generating no take. Each entry
+under `for_the_ear` names the line that holds it, `clarity` or `units`.
 
 The record, convergence.json beside the receipt, binds the receipt, the script and the cast it
 was made from, states the rounds and takes asked for and names each retake the run released, in
@@ -57,8 +68,9 @@ began, a later run's round 1 among them, with that round and the lines that refu
 take the run's last narration refused after the thought's last round, with no round. Each take
 and its lines are named once, by the take it had or by one item, so that a run that meets a
 refusal its entry names adds nothing (`refused_again`). A thought that is still refused after
-its candidates is named there as not narratable as written: no line is lowered for it, and the
-text or the film's declarations are its owner's to change. A thought first refused by the last
+its candidates, and waits for no ear, is named there as not narratable as written: no line is
+lowered for it, and the text or the film's declarations are its owner's to change. A thought
+first refused by the last
 narration, when no round is left, is named as refused with no candidate tried. The command then
 exits 1 and names each such thought with what each candidate failed and each later refusal its
 entry names. The record of an ended run holds its `fit`: the runtime the count gives and the
