@@ -59,9 +59,11 @@ SCOPE = (
 # The review reads the soundtrack's frames (`soundtrack.quiet.frame_levels`) and counts them by
 # the soundtrack's frame: this many to a second.
 FRAMES_PER_SECOND = round(1 / soundtrack_quiet.FRAME_SECONDS)
+# A frame of the soundtrack below this level is heard as quiet.
+QUIET_DBFS = -50
 STRUCTURE_METHOD = (
     f"{soundtrack_quiet.FRAME_SECONDS * 1000:g} ms RMS of the mean of both channels; "
-    "quiet below -50 dBFS; thoughts from "
+    f"quiet below {QUIET_DBFS:g} dBFS; thoughts from "
     "aligned words; F0 by normalized autocorrelation (120-400 Hz) over 40 ms windows "
     "every 20 ms of articulation; acoustic syllables are intensity-peak nuclei (de "
     "Jong and Wempe 2009: 40 ms Hann windows every 10 ms, peaks above the "
@@ -75,8 +77,6 @@ RATIO_METHOD = (
     "compares the assembly's designed quiet at the same boundary"
 )
 LEVEL_METHOD = "ITU-R BS.1770-4 gated integrated loudness of each thought's aligned speech"
-# A frame of the soundtrack below this level is heard as quiet.
-QUIET_DBFS = -50
 
 
 def units(text: str, code: str) -> list[str]:
