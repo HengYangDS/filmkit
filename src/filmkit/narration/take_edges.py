@@ -17,7 +17,7 @@ from filmkit.soundtrack.quiet import (
     HEARD_QUIET_DBFS,
     clip_start,
     frame_levels,
-    heard_quiet_runs,
+    heard_quiet_frame_runs,
     level_dbfs,
 )
 
@@ -130,7 +130,7 @@ def _lasting(levels: np.ndarray, rate: int, least: float) -> list[range]:
     """The runs of heard quiet among a take's frame levels that last at least `least` seconds,
     counted in samples, in order."""
     frame, span = round(FRAME_SECONDS * rate), round(least * rate)
-    return [run for run in heard_quiet_runs(levels) if len(run) * frame >= span]
+    return [run for run in heard_quiet_frame_runs(levels) if len(run) * frame >= span]
 
 
 def phrase_ends(

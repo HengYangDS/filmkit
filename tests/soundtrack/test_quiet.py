@@ -347,13 +347,17 @@ def test_a_window_is_read_whole_and_no_samples_read_minus_120_dbfs():
     assert soundtrack_quiet.level_dbfs(window[:0]) == -120.0
 
 
-def test_heard_quiet_runs_are_every_run_of_frames_at_or_under_the_line():
+def test_heard_quiet_frame_runs_are_every_run_of_frames_at_or_under_the_line():
     line = soundtrack_quiet.HEARD_QUIET_DBFS
     levels = np.array([-20.0, line, line - 1, -30.0, line - 9, -40.0, line, line - 0.5])
     # A run of one frame and a run that ends with the levels are runs too.
-    assert soundtrack_quiet.heard_quiet_runs(levels) == [range(1, 3), range(4, 5), range(6, 8)]
-    assert soundtrack_quiet.heard_quiet_runs(levels[[0, 3, 5]]) == []
-    assert soundtrack_quiet.heard_quiet_runs(levels[:0]) == []
+    assert soundtrack_quiet.heard_quiet_frame_runs(levels) == [
+        range(1, 3),
+        range(4, 5),
+        range(6, 8),
+    ]
+    assert soundtrack_quiet.heard_quiet_frame_runs(levels[[0, 3, 5]]) == []
+    assert soundtrack_quiet.heard_quiet_frame_runs(levels[:0]) == []
 
 
 def callers(name: str) -> set[str]:
@@ -374,7 +378,7 @@ def test_a_level_is_read_and_runs_are_found_in_one_place_each():
     # the runs of heard quiet.
     readings = {"level_dbfs", "frame_levels"}
     assert (callers("_mono"), callers("_frame_dbfs")) == (readings, readings)
-    assert callers("_runs") == {"longest_run", "heard_quiet_runs"}
+    assert callers("_runs") == {"longest_run", "heard_quiet_frame_runs"}
 
 
 def private_reads(path: Path, source: Path) -> list[str]:

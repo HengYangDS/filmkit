@@ -3,11 +3,11 @@
 A recording is native quiet where its peak stays at most QUIET_PCM, and heard as quiet where
 its 10 ms frames stay at most HEARD_QUIET_DBFS. The RMS level of the channel mean, of a window
 or of each whole frame, and the runs of frames heard as quiet are read here (`level_dbfs`,
-`frame_levels`, `heard_quiet_runs`) for the soundtrack, the narration's takes and the review.
-The quiet between two aligned items is measured in their join window. The pauses inside each
-thought are capped and lengthened here, as the assembly and the narration's caption line shape
-a recording (`shape_inner_quiet`), and digital quiet is spliced into or out of a recording at
-points, with the aligned times moved to match.
+`frame_levels`, `heard_quiet_frame_runs`) for the soundtrack, the narration's takes and the
+review. The quiet between two aligned items is measured in their join window. The pauses inside
+each thought are capped and lengthened here, as the assembly and the narration's caption line
+shape a recording (`shape_inner_quiet`), and digital quiet is spliced into or out of a recording
+at points, with the aligned times moved to match.
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def frame_levels(
     return _frame_dbfs(_mono(audio[first : first + count * frame]).reshape(count, frame))
 
 
-def heard_quiet_runs(levels: np.ndarray) -> list[range]:
+def heard_quiet_frame_runs(levels: np.ndarray) -> list[range]:
     """Each run of frame levels at or under HEARD_QUIET_DBFS, as a range of frame indices, in
     order; each reader keeps the runs that last as long as its own least."""
     starts, stops = _runs(levels <= HEARD_QUIET_DBFS)
