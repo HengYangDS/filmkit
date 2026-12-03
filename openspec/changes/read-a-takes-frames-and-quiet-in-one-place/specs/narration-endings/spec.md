@@ -2,12 +2,17 @@
 
 ### Requirement: A frame's level and heard quiet are read in one place
 
-The engine SHALL read the dBFS level of a window of 16-bit samples or of their whole 10 ms frames, each the RMS of the channel mean in double precision, and the runs of frames at or under `HEARD_QUIET_DBFS`, through one public reading of `soundtrack/quiet.py`, with the frame's length and the line from its constants. Each reader SHALL keep its own window, least run and line. No other module SHALL import a name of `soundtrack/quiet.py` that begins with `_`.
+The engine SHALL read the dBFS level of a window of 16-bit samples read alone, and of their whole 10 ms frames from a first sample, each as 20·log10 of the RMS of their channel mean plus 1e-12, and the runs of frames at or under `HEARD_QUIET_DBFS`, through one public reading of `soundtrack/quiet.py`, with the frame's length and the line from its constants. Each reader SHALL keep its own window, least run and line. No other module SHALL import a name of `soundtrack/quiet.py` that begins with `_`.
 
 #### Scenario: The answers on a seeded set
 
-- **WHEN** the takes of a seeded set, synthetic and real, are asked of the phrase ends, the sound after the last word, the decay, the opening, the run-on cut, the longest heard quiet in a window, the 10 ms before a stop, and the review's frame levels of a soundtrack and its levels beside digital silence
+- **WHEN** the synthetic takes of a seeded set are asked of the phrase ends, the sound after the last word, the decay, the opening, the run-on cut, the longest heard quiet in a window, the 10 ms before a stop, and the review's frame levels of a soundtrack and its levels beside digital silence
 - **THEN** each answer equals the one the same function gave before the reading was shared
+
+#### Scenario: The review counts the soundtrack's frames by their length
+
+- **WHEN** the review reads a soundtrack's frames of `FRAME_SECONDS`
+- **THEN** it counts them at `round(1 / FRAME_SECONDS)` a second, in its runs of quiet and in each chapter's voiced level
 
 #### Scenario: Whole frames only
 
