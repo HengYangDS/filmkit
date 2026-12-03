@@ -211,7 +211,7 @@ def test_every_edition_asked_is_refused_before_any_edition_converges(count, monk
     converge()
     begins = staged("a leftover request")
     asked, converged = [], narration_converge.converged
-    foreseen = getattr(admission, "foreseen", None)
+    foreseen = admission.foreseen
 
     def converging(code: str, **options) -> str:
         asked.append(code)
@@ -221,7 +221,7 @@ def test_every_edition_asked_is_refused_before_any_edition_converges(count, monk
         return admission.Foreseen([], []) if code == "zh" else foreseen(code, stale)
 
     monkeypatch.setattr(narration_converge, "converged", converging)
-    monkeypatch.setattr(admission, "foreseen", foreseeing, raising=False)
+    monkeypatch.setattr(admission, "foreseen", foreseeing)
     with pytest.raises(SystemExit) as refusing:
         cli.main(["narrate", "--edition", "all"])
     assert (begins in str(refusing.value.code), asked) == (True, [])

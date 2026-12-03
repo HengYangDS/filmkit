@@ -364,7 +364,7 @@ def test_the_plan_states_each_line_the_narration_refuses_with(tmp_path, monkeypa
     speech_models.place(root)
     (root / RECOGNIZER.folder / "model.safetensors").unlink()
     monkeypatch.setattr(repository, "ROOT", root)
-    monkeypatch.setattr(narration_narrate, "refusal", lambda *_: None, raising=False)
+    monkeypatch.setattr(narration_narrate, "refusal", lambda *_: None)
     cli.main(["plan", "narrate:zh", "--json"])
     command = "filmkit narrate --edition zh"
     stated = json.loads(capsys.readouterr().out)["refusals"]
