@@ -38,6 +38,15 @@ cannot be written, since the terminal that hung up is gone, that its stream does
 within `SAY_SECONDS`, as a full pipe that nobody reads, or whose stream the command was started
 without, is dropped and changes neither.
 
+Each change of a request's handler that a block makes, on taking the requests and on putting
+the handlers back, is made inside `held_back`, which holds the interrupt, SIGTERM and the
+hang-up back from the thread that makes it, so that a request that arrives in the middle of a
+change is handed over to the handlers that then stand, each set whole. Once the command has
+ended what it started, `leave` sets a handler that drops each further request where the process
+had not ignored it, writes the command's line and, after a signal's request, ends the process
+by `os._exit`: the interpreter's shutdown, which puts the default action back for every
+handler set in Python, never runs, so a request that arrives after the line is still dropped.
+
 Where a request must not interrupt, `held` defers the first one to the end of its block: while
 a child starts, so that the request finds the child already among those to end, while a child
 is looked at (`exit_status`), since that look cannot be cut anywhere, and while children are
@@ -337,7 +346,8 @@ def _say(line: str) -> None:
     stream the command was started without is passed over. A stream that takes no write within
     `SAY_SECONDS`, as a full pipe that nobody reads, or that cannot be written, as one on a
     terminal that has hung up, is pointed at the null device, so that what it still holds
-    drains there and its own flush at its exit neither waits nor fails and
+    drains there, and the flush that the interpreter makes of the stream at exit (which a
+    command ended by a signal skips: `leave` ends it by `os._exit`) neither waits nor fails and
     changes the exit status; the line to such a stream is dropped. A pipe or a socket is written
     without waiting, and set to wait again at once, since the setting is shared with whoever
     else holds it: one with less room than the stream holds takes what fits, and the rest is
@@ -375,7 +385,6 @@ def _say(line: str) -> None:
 def _drop(number: int, _frame: object = None) -> None:
     """Take a request to end that arrives while the command leaves, and drop it: the
     command is ending, and no further request changes its end."""
-    _REQUESTS.dropped.append(number)
 
 
 def leave(asked: Terminated, said: str, *, interrupted: bool = False) -> NoReturn:
@@ -383,14 +392,17 @@ def leave(asked: Terminated, said: str, *, interrupted: bool = False) -> NoRetur
 
     Where the request was a signal's, one taken in a block of `terminable` or an interrupt
     that reached the command elsewhere (`interrupted`), every further request is handled by
-    `_drop`, which records and drops it. Then one line on
+    `_drop`, which drops it. Then one line on
     standard error, what the code that ended the children said or else `said`; that it cannot
     be written changes nothing. Then the exit a shell expects: after SIGTERM or a hang-up the
     status 128 and the signal's number; after an interrupt the process dies by the interrupt
     itself, its default action put back, since a shell ends a script on an interrupt only when
     the command it waited for died by it, and reports 130 for one that did. Where the
     interrupt was ignored before, where the request was no signal's, and outside the main
-    thread, the command exits with the status alone.
+    thread, the command exits with the status alone. Any other command that a signal asked to
+    end leaves by `os._exit` once its line is written, so that the interpreter's shutdown,
+    which puts the default action back for every handler set in Python, never runs and a
+    request that arrives meanwhile is still dropped.
     """
     main = threading.current_thread() is threading.main_thread()
     signalled = main and (interrupted or _REQUESTS.acted is not None)

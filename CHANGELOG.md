@@ -28,10 +28,10 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   that arrived while a block was taking the handlers died by SIGTERM's default action with no
   line, one while a block was restoring them ended with a traceback and status 1, and CPython
   reported a race to standard error when `leave` set a handler to "ignore" beside a request
-  arriving there, before the command's own line. Each change is now made with the three requests
-  held back (`signal.pthread_sigmask`), so a request that arrives in the middle of a change
-  is handed over to the handler that then stands. A command that is ending drops every further
-  request it does not ignore with a Python handler that records and drops it, and ends without
+  arriving there, before the command's own line. Each of a block's two changes is now made
+  with the three requests held back (`signal.pthread_sigmask`), so a request that arrives in
+  the middle of a change is handed over to the handler that then stands. A command that is
+  ending drops every further request it does not ignore, with a Python handler, and ends without
   the interpreter's shutdown (`os._exit`), which put the default action back for every handler
   set in Python. The host sampler, the two decode deadlines and MLX's threads are started while
   the requests are held back, so they start holding the requests back; and `TOKENIZERS_PARALLELISM=false`

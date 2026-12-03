@@ -44,7 +44,6 @@ def loaded(load: Callable, *args: Any, **kwargs: Any) -> Any:
     global _warmed_up
     serial_tokenizers()
     if not _warmed_up:
-        _warmed_up = True
         with child_processes.held_back():
             import mlx.core as mx
 
@@ -55,4 +54,5 @@ def loaded(load: Callable, *args: Any, **kwargs: Any) -> Any:
                 with open(tmp.name, "rb") as handle:
                     data = mx.array(list(handle.read()))
                 mx.eval(data + 1)
+        _warmed_up = True
     return load(*args, **kwargs)

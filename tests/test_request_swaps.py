@@ -99,7 +99,10 @@ def test_a_request_while_a_block_takes_the_requests_ends_the_command_in_its_one_
 
 def test_two_requests_while_a_block_puts_the_handlers_back_end_by_the_default_action(processes):
     status, said, _ = run(processes, "put back")
-    assert (status, said) == (-signal.SIGTERM, [])
+    # Which of the two requests the process acts on first is the host's: either ends it by its
+    # default action.
+    assert said == []
+    assert status in (-signal.SIGINT, -signal.SIGTERM)
 
 
 # MLX's case, marked metal as the cases that evaluate on the host's Metal device are: in an
@@ -127,7 +130,7 @@ def stood_in(folder):
 
 class PlacedSnapshot:
     # The voice's check, stood in: this host holds the snapshot's tokenizer files alone.
-    folder = str(  # noqa: E501
+    folder = str(
         pathlib.Path(os.environ["FILMKIT_ROOT"]) / "build/runtime/tool-cache/narration-voice"
     )
 
