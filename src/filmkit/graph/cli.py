@@ -49,11 +49,12 @@ does:
   every node where none is named) and every node upstream of them, each node's state and
   reasons, its host class as measured and as expected, its last seconds and whether it is ready
   (`filmkit.graph.plan`); under `refusals`, each line that the build of its targets refuses with
-  (`filmkit.graph.build.refusals`) and that `narrate` refuses each edition it lists with; under
-  `hearings`, each record of hearing that the next selection refuses or whose take the next
-  narration makes anew (`filmkit.narration.hearings.ahead`); and each host program that the tools
-  of the heavy work that will run name and the host lacks (`filmkit.graph.build.missing_tools`);
-  it writes nothing.
+  (`filmkit.graph.build.refusals`), or gives a node whose refusal stands without running it
+  (`filmkit.graph.build.standing_line`), and that `narrate` refuses each edition it lists with;
+  under `hearings`, each record of hearing that the next selection refuses or whose take the next
+  narration makes anew (`filmkit.narration.hearings.ahead`); and each host program that the tools of
+  the heavy work that will run name and the host lacks (`filmkit.graph.build.missing_tools`); it
+  writes nothing.
 - `build` makes the targets fresh, `all` where none is named (`filmkit.graph.build`): it prints
   each node it ran, each kept node it adopted without a run and those it held, and each refusal
   on standard error.
@@ -478,11 +479,13 @@ def narrations(table: Table, judged: plan.Planned) -> tuple[list[dict], list[dic
 def planned(targets: list[str], as_json: bool) -> int:
     """`filmkit plan`: each node of the targets' closure; then, under the command that builds
     the targets, `all` where none is named, each line that build refuses with, over the closure
-    it judges (`build.scope`, `build.refusals`), and under `filmkit narrate` of each edition whose
-    narration it lists, each line that the verb refuses with; each record of hearing that the next
-    selection refuses or whose take the next narration makes anew (`narrations`); and each host
-    program that its heavy work's tools name and the host lacks (`build.missing_tools`), printed
-    last; it writes nothing."""
+    it judges (`build.scope`, `build.refusals`), or, where it refuses none and the host lacks no
+    program its heavy work names, each refusal that stands among those nodes, in the line the
+    build gives it at that node's turn without running it (`build.standing_line`); under `filmkit
+    narrate` of each edition whose narration it lists, each line that the verb refuses with; each
+    record of hearing that the next selection refuses or whose take the next narration makes anew
+    (`narrations`); and each host program that its heavy work's tools name and the host lacks
+    (`build.missing_tools`), printed last; it writes nothing."""
     from filmkit.graph import build, build_command, chain, plan
     from filmkit.narration import admission
 
@@ -494,10 +497,13 @@ def planned(targets: list[str], as_json: bool) -> int:
         sys.exit(f"filmkit plan: {error}")
     building = [entry for entry in judged.closure if entry.key in keys]
     command = build_command(asked)
-    refusals = [{"command": command, "line": said} for said in build.refusals(table, building)]
+    refused = build.refusals(table, building)
+    missing = build.missing_tools(table, building)
+    if not (refused or missing):
+        refused = [build.standing_line(e.key, e.standing) for e in build.standing(building)]
+    refusals = [{"command": command, "line": said} for said in refused]
     said_by_narrations, heard = narrations(table, judged)
     refusals += said_by_narrations
-    missing = build.missing_tools(table, building)
     if as_json:
         stated = [entry.stated() for entry in judged.entries]
         found = {"nodes": stated, "hashed": judged.hashed, "refusals": refusals}

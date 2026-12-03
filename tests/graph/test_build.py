@@ -2,6 +2,7 @@
 judged again at its turn and run only where stale (design decision 3 of
 build-a-film-by-its-verbs)."""
 
+import json
 import signal
 from dataclasses import replace
 
@@ -134,6 +135,21 @@ def test_a_gate_s_refusal_stands_until_what_it_reads_changes(table, monkeypatch)
     (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
     edited = build.build(table, ["render:zh"])
     assert "check-sound:zh" in edited.ran and edited.refused == [GATED]
+
+
+def test_the_plan_states_a_refusal_that_stands_as_the_build_gives_it(table, monkeypatch, capsys):
+    # The build gives a refusal that stands at the node's turn without running the node, a line
+    # it decides before it runs a node (`build.standing_line`): the plan states it under the
+    # build's command, as the build then refuses.
+    fault = AssemblyError(GATED.removeprefix("check-sound:zh: "))
+    table = failing(table, monkeypatch, "check-sound", fault, judges="a verdict on its inputs")
+    build.build(table, ["all"])
+    capsys.readouterr()
+    cli.main(["plan", "render:zh", "--json"])
+    stated = json.loads(capsys.readouterr().out)["refusals"]
+    refused = build.build(table, ["render:zh"]).refused
+    assert len(refused) == 1
+    assert stated == [{"command": "filmkit build render:zh", "line": line} for line in refused]
 
 
 def test_a_refusal_answered_outside_a_node_s_inputs_runs_again_once_answered(table, monkeypatch):
