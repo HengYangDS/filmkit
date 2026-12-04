@@ -30,6 +30,7 @@ In a clone of `e5d19f14` [S3]:
 - **uv's lock was refused.** `mise lock uv` with the pin at 0.13.12 failed its lock-time provenance check: each attestation of the archive failed, the SLSA provenance because Mise could not load Sigstore's TUF trust root. That repository refuses TLS 1.2 and accepts TLS 1.3, and Mise's issue 16409 reports the failure for the Homebrew build of Mise, whose macOS TLS cannot reach it; Mise 2026.12.2 fixes it [S6]. The host runs Homebrew's Mise 2026.12.1, and Homebrew's stable formula read 2026.12.1.
 - **The stemmer.** snowballstemmer 3.1.1 and 3.2.1 give the same English stem for each of 117,562 words, the CMUdict word list and the sample's sources.
 - **`mlx-audio`'s changes away from the engine's paths.** Of the files that the engine's calls reach, 0.6.9 keeps the branch of `audio_io.write` that the engine's float32 arrays take (`narration/group_generation.py:67`), adds a function alone to `utils.py`, and adds to the voice's model a predicate that the loader reads only for a checkpoint whose configuration states a quantization, which the voice's does not; no file of the recognizer's or the aligner's package differs.
+- **The whole check passes.** `mise run check` in the clone with the five moves passes: 3496 tests passed in 193.65 s, and the node tests report fail 0 and skipped 1, a test that needs a browser build supplied below the sample film. An earlier run of the check in the same clone read 3496 passed in 161.78 s [S10].
 
 ## Goals / Non-Goals
 
@@ -99,14 +100,15 @@ The Change lands as the last of the 0.45.0 lane and ships with 0.45.0. A film th
 
 ## Sources
 
-Each source that task 1.2 copies stands in `build/evidence/move-the-supply-found-behind-to-latest-stable/` of the lane, whole, listed with its SHA-256 in that folder's `SHA256SUMS`; a path below names its copy there. Each read ran through the maintainer's light-slot wrapper, one at a time.
+Each source that task 1.2 copies stands in `build/evidence/move-the-supply-found-behind-to-latest-stable/` of the lane, whole, listed with its SHA-256 in that folder's `SHA256SUMS`; a path below names its copy there. Each read but [S10] ran through the maintainer's light-slot wrapper, one at a time; [S10] ran as the child of one host ticket.
 
 - **[S1]** Queue row 15d of the engine's queue as it stood on 3 December 2026: `queue-row-15d.md`.
 - **[S2]** The supply review at 0.44.0's release, from the canonical checkout's record of that release: `supply-review-0.44.0.md`.
-- **[S3]** The scratch run of task 1.1, in a clone of the lane at `e5d19f14`: `scratch.md`, with every file it names.
+- **[S3]** The scratch run of task 1.1, in a clone of the lane at `e5d19f14`: `scratch.md`, with every file it names, among them `uv-tree-outdated-after.txt`; and the files that it names by a pattern or through another file: the locks `uv.lock.base`, `uv.lock.1-httpx2`, `uv.lock.2-mlx-audio`, `uv.lock.3-regex`, `uv.lock.4-snowballstemmer` and `uv.lock.5-transformers-refused`, and the stems `stems-3.1.1.json` and `stems-3.2.1.json`, which `stems-compare.out` names.
 - **[S4]** The engine at `e5d19f14`, tag `v0.44.0`, read in that clone on 3 December 2026.
 - **[S5]** The indexes read on 3 December 2026: `read-newer.out` (PyPI's JSON API and Chrome for Testing's `last-known-good-versions.json`), and the reads that `scratch.md` names.
 - **[S6]** Mise: issue 16409, <https://github.com/jdx/mise/issues/16409>, closed on 3 December 2026; pull request 16410, <https://github.com/jdx/mise/pull/16410>; release v2026.12.2, <https://github.com/jdx/mise/releases/tag/v2026.12.2>.
 - **[S7]** Release notes: `transformers` v5.25.0, <https://github.com/huggingface/transformers/releases/tag/v5.25.0>; `mlx-audio` v0.6.9, <https://github.com/Blaizzy/mlx-audio/releases/tag/v0.6.9>.
 - **[S8]** The archived Changes `move-supply-to-latest-stable` and `move-coverage-and-node-to-latest-stable`, in `openspec/changes/archive/`.
 - **[S9]** The determinism proof of 23 November 2026: `determinism-proof-verdict.txt`, `determinism-proof-result.json`.
+- **[S10]** The whole check of task 1.3, `mise run check` in the scratch clone with the five moves, as the child of one host ticket: `check-13-ticket.out`, and `check-13.out`, an earlier run of the check in the same clone.
