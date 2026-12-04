@@ -9,7 +9,8 @@ beside them: a block cut short at its entry by a handler that raises, a progress
 a model load, the setting that the runtime makes for the tokenizers, and requests sent again
 and again to a command that is ending. Two more read the sources of the narration for
 a model load that bypasses the runtime, and one reads the mask that a block leaves, and
-one sends a request to a command that an interrupt ends, as it changes its handlers."""
+one sends a request to a command that an interrupt ends, as it changes its handlers, and
+one cuts a block short as it lets the requests go."""
 
 import ast
 import json
@@ -447,3 +448,45 @@ with child_processes.ending('stopped by {request}'):
 def test_a_request_while_an_ending_command_changes_its_handlers_meets_them_all(processes):
     status, said, _ = ended(processes, "outside", OUTSIDE)
     assert (status, said) == (-signal.SIGINT, ["stopped by an interrupt"])
+
+
+# A block of child_processes whose let-go of the requests a handler cuts short: the wrapped
+# pthread_sigmask holds SIGUSR1 back and sends it to the process once, as the mask is set back,
+# so that its handler raises where the interpreter looks for what arrived, after the mask is
+# changed, as the interpreter does for any handler that raises. The mask before the block holds
+# SIGUSR2 alone.
+LETGO = """
+import os, signal
+import filmkit.child_processes as child_processes
+real = signal.pthread_sigmask
+class Cut(BaseException):
+    pass
+def cut(number, frame=None):
+    raise Cut()
+signal.signal(signal.SIGUSR1, cut)
+sent = []
+def sigmask(how, mask):
+    if not sent and how == signal.SIG_SETMASK:
+        sent.append(1)
+        real(signal.SIG_BLOCK, {signal.SIGUSR1})
+        os.kill(os.getpid(), signal.SIGUSR1)
+    return real(how, mask)
+real(signal.SIG_BLOCK, {signal.SIGUSR2})
+signal.pthread_sigmask = sigmask
+cut_short = False
+try:
+    with child_processes.held_back():
+        pass
+except Cut:
+    cut_short = True
+signal.pthread_sigmask = real
+held = sorted(int(number) for number in real(signal.SIG_BLOCK, []))
+note('letgo', cut_short=cut_short, held=held)
+"""
+
+
+def test_a_block_cut_short_as_it_lets_the_requests_go_leaves_the_mask_that_stood(processes):
+    status, said, noted = ended(processes, "letgo", LETGO)
+    assert (status, said) == (0, [])
+    assert noted["letgo"]["cut_short"] is True
+    assert noted["letgo"]["held"] == [int(signal.SIGUSR2)]

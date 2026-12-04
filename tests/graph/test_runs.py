@@ -159,3 +159,17 @@ def test_a_run_takes_a_part_s_digest_over_only_from_a_record_of_the_running_engi
     monkeypatch.setattr(released, "version", lambda: "9.9.9")
     stand_ins.run_stand(root)
     assert read().inputs["spoken"].sha256 == hashed != "0" * 64
+
+
+def test_the_sampler_starts_before_the_run_sets_its_names(one_node, monkeypatch):
+    # A request that the sampler's start hands over unwinds with the environment as it stood,
+    # the outer run's names or none, so the run sets its names after the sampler starts.
+    named, start = [], runs.host.start
+
+    def started():
+        named.append(os.environ.get(opens.NODE))
+        return start()
+
+    monkeypatch.setattr(runs.host, "start", started)
+    stand_ins.run_stand(one_node)
+    assert named == [None]
