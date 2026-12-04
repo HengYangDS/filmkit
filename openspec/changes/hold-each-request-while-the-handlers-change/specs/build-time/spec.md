@@ -2,7 +2,7 @@
 
 ### Requirement: A request to end that arrives while a command changes its handlers is taken whole
 
-Each change a block makes to the handlers of requests to end, as it takes them and as it puts back those that stood before, SHALL be made with the interrupt, SIGTERM and the hang-up held back from the thread that makes it, so that a request arriving meanwhile is taken by the handler standing once the change is done. An ending command SHALL take every further request it does not ignore with a handler that drops it, and after a request SHALL end with its status without the interpreter's shutdown.
+Each change that a block or an ending command makes to the handlers of requests to end SHALL be made with the interrupt, SIGTERM and the hang-up held back from the thread that makes it, so that a request arriving meanwhile is taken by the handler standing once the change is done. An ending command SHALL take every further request it does not ignore with a handler that drops it, and after a request SHALL end with its status without the interpreter's shutdown.
 
 #### Scenario: A request while a block takes the requests
 
@@ -18,6 +18,11 @@ Each change a block makes to the handlers of requests to end, as it takes them a
 
 - **WHEN** a command that acted on one request is sent another again and again, 1 µs after each send, while it ends, with a thread beside its main one that takes requests or none
 - **THEN** its standard error holds its one line alone, and it ends with the status of the request it acted on
+
+#### Scenario: A request while an ending command sets its handlers
+
+- **WHEN** an interrupt reaches a command outside any block, and a hang-up is sent once the command's ending has changed the first of its handlers
+- **THEN** the hang-up is dropped, and the command writes its one line that names an interrupt and ends by the interrupt
 
 #### Scenario: A handler that raises while a block takes or lets go the requests
 
