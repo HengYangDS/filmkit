@@ -89,6 +89,7 @@ The Change's heavy check is the lane's one landing check after its last Change. 
 ## Risks / Trade-offs
 
 - A reader outside the engine that read `path` from the record would find none. In the four films' tracked trees the record's one reader is each film's review prompt, which points its reviewer to the record's pause edits and program level, both kept [S7]; the take's file stays named in the selection's record beside its SHA-256.
+- A script that repeated a segment id would name two recordings by one id. `bound_recordings` keys the selection's records by `id` and reads each segment's record by its id (`soundtrack/assembly.py:144` and `:147` at `e5d19f14`), so at the base two segments of one id already share one recording; this Change leaves that as it is. Each of the ten records that the census of [S3] read holds each segment id once, 120 entries with 120 distinct ids, counted from records whose SHA-256 are the ones the census states [S8].
 - The stage keeps binding the soundtrack, so a level's correction that moves no timing still renders the pictures again (way C); none of the films' edits so far was of that kind.
 
 ## Migration Plan
@@ -101,7 +102,7 @@ None beyond adoption: each film's next assembly on the release writes the record
 
 ## Sources
 
-Each source that task 1.2 copies stands in `build/evidence/keep-each-picture-a-pronunciation-edit-leaves/` of the lane, whole, listed with its SHA-256 in that folder's `SHA256SUMS`; a path below names its copy there. Each count ran through the maintainer's light-slot wrapper, one at a time, read only.
+Each source that task 1.2 copies stands in `build/evidence/keep-each-picture-a-pronunciation-edit-leaves/` of the lane, whole, listed with its SHA-256 in that folder's `SHA256SUMS`; a path below names its copy there. Each count but [S8] ran through the maintainer's light-slot wrapper, one at a time, read only; [S8] ran as one process at nice 15, read only.
 
 - **[S1]** Rows 6al and 6an of the engine's queue as they stood on 3 December 2026: `queue-rows-6al-6an.md`.
 - **[S2]** Task 4.2 of `carry-each-take-a-pronunciation-edit-leaves`: its run at `5aa0a6b4`, script, log and result, `run-4.2b.sh`, `run-4.2b.log`, `accept-4.2-run-result.md`; its rerun at `73ae5511`, log and result, `run-4.2-73ae.log`, `accept-4.2-73ae-result.md`.
@@ -110,3 +111,4 @@ Each source that task 1.2 copies stands in `build/evidence/keep-each-picture-a-p
 - **[S5]** The paths of 0.44.0, `paths-0.44.0.txt` (`git diff --name-only v0.43.0 e5d19f14`), and the effective lines at `e5d19f14` by ETHOS `0.2.0-beta.12`'s counter: `count.py`, `effective-lines-e5d19f14.out`.
 - **[S6]** The draft proposal of `declare-a-backdrop`: `declare-a-backdrop-proposal.md`.
 - **[S7]** The readers of the assembly record in each film's tracked tree, by `git grep` at each film's head: `film-readers-20261203.txt`.
+- **[S8]** The segment ids of the records that [S3] read, counted again from the same files, read only: `assembly_ids.py`, with `assembly-ids-20261204.out`.
