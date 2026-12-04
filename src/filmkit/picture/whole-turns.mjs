@@ -1,11 +1,11 @@
 /** Draw each whole turn the frame audit found on a scratch canvas in the checks' browser, and report whether it
  * paints. The frame audit (frame-audit.mjs, TURNS) lists every stroked clockwise arc through a whole turn from a start
- * that is not a whole number of turns, with its exact start and end angles. Chrome Headless Shell 152 and 158 compute
- * such an arc's end angle in single precision and paint some of them without ink, which only that browser tells. Each
- * distinct start and end is drawn once, alone in a cell of a scratch canvas, at a radius of 24 px and a line width of
- * 3 px, the radius being free, and its ink is measured against a circle from 0 drawn on the same canvas: a turn paints
- * when it holds PAINTED of that ink. filmkit.picture.gates refuses each line whose turn paints no ink from one of its
- * starts and records the others.
+ * that is not a whole number of turns, with its exact start and end angles. Chrome Headless Shell 152.0.7977.30,
+ * 158.0.8127.88 and 158.0.8127.107 compute such an arc's end angle in single precision and paint some of them without
+ * ink, which only that browser tells. Each distinct start and end is drawn once, alone in a cell of a scratch canvas,
+ * at a radius of 24 px and a line width of 3 px, the radius being free, and its ink is measured against a circle from
+ * 0 drawn on the same canvas: a turn paints when it holds PAINTED of that ink. filmkit.picture.gates refuses each line
+ * whose turn paints no ink from one of its starts and records the others.
  * Its usage is `USAGE`, which it prints when it is invoked wrongly. */
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";

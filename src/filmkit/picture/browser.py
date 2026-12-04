@@ -16,9 +16,9 @@ import filmkit.repository as repository
 # The tools and models the supply task installs, below the repository root.
 TOOL_CACHE = Path("build/runtime/tool-cache")
 # The browser build as the supply task installs it, and the SHA-256 of its executable.
-BROWSER = ("chrome-headless-shell", "158.0.8127.88")
+BROWSER = ("chrome-headless-shell", "158.0.8127.107")
 BROWSER_EXECUTABLE = "chrome-headless-shell-mac-arm64/chrome-headless-shell"
-BROWSER_SHA256 = "94aa2ddc006b462298814c4f4ed86f13bd834223c28e3f3d60218773a8960ccc"
+BROWSER_SHA256 = "6eb299c93fa56dadeb201176422b8acd3c48e26e68a42e123cec2ba8bf320285"
 
 
 def supplied_browser() -> Path:

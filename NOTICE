@@ -39,7 +39,7 @@ own licenses, which the licenses above do not cover:
   skia-fontations, so this notice names no license for Skia;
 - puppeteer-core 25.19.0 and @puppeteer/browsers 3.3.0, from npm, under the Apache
   License 2.0, which run the checks that paint a picture or a player in a browser;
-- Chrome Headless Shell 158.0.8127.88, which the supply step installs, under the licenses
+- Chrome Headless Shell 158.0.8127.107, which the supply step installs, under the licenses
   of Chromium and its components;
 - mlx-audio 0.6.8 and MLX under the MIT License, with the other Python packages that
   uv.lock pins, each under its own license;
