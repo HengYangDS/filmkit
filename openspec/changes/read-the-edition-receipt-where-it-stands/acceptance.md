@@ -48,4 +48,25 @@ chain-044-ch1-5/`, the chapter 1 to 5 copy's, 6 December 2026.
 
 ## Gates
 
-PENDING
+On the release head `b750c1cb02efc07ec0637f35c817ad0b1a3e2464`, 6 December 2026, under one host
+ticket (`ethos host run --wait 14400`, queued 17:42:55 CST and admitted when the ticket before it
+ended):
+
+```
+ethos prove --host --execute --actor agent:films:session:keen-heisenberg-66249c \
+  --gate native-static --gate native-behavior --gate node-behavior \
+  --change read-the-edition-receipt-where-it-stands --expect-head b750c1cb02efc07ec0637f35c817ad0b1a3e2464 --json
+```
+
+It passed all three gates with no gap (`verdict: pass`, `state: observed`, `required_gaps: []`).
+
+| Gate              | Verdict | Seconds | Counts                                                                                                                               |
+| ----------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `native-static`   | pass    | 2.3     | 99 checked paths                                                                                                                     |
+| `native-behavior` | pass    | 294.3   | 3,499 passed in 289.7 s, none failed or skipped                                                                                      |
+| `node-behavior`   | pass    | 29.9    | 343 tests: 342 passed, 1 skipped — the still page's browser switch test, which finds no browser build supplied below the sample film |
+
+The `node-behavior` coverage report reads 95.46 % of statements over all files. A run of
+`native-static` and `native-behavior` alone reports `quality_obligation_unproven:behavior`: the
+behaviour axis holds the Node suite too, so the three gates run together. Records:
+`ticket-gates3.log` and `gates-3.json`, and the payload the result binds.
