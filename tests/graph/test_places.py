@@ -108,6 +108,43 @@ def test_a_place_resolves_to_its_key_folder_in_a_run_then_by_the_standing_record
     assert places.resolve(timeline) == stated("assemble", "timeline") == inside
 
 
+def test_previous_reads_where_the_previous_run_left_its_output_inside_an_open_run(
+    stand_in_table, monkeypatch
+):
+    places = keyed()
+    timeline = today("zh/timeline.json")
+    # With no record a node writes, a reader outside its run reads the place of today; a place
+    # no node writes is itself.
+    assert places.previous_place(timeline) == timeline
+    assert places.previous_place(today("zh/notes.txt")) == today("zh/notes.txt")
+    ran("assemble")
+    written = stated("assemble", "timeline")
+    assert written.read_text() == "timeline of the zh script"
+    # The run's own key folder is another place from the one the previous run left.
+    monkeypatch.setenv(opens.NODE, "assemble:zh")
+    monkeypatch.setenv(places.KEY, "0123456789abcdef")
+    inside = places.resolve(timeline)
+    assert inside == timeline.parent / "assemble" / "0123456789abcdef" / timeline.name
+    assert not inside.exists()
+    # Inside the writer's own run its output resolves to the key folder the run writes; the
+    # reader outside the run reads where the previous run left it, for a keyed argument and for
+    # the place of today alike.
+    assert places.previous_place(timeline) == written
+    assert places.previous_place(inside) == written
+    assert places.previous_place(written) == written
+    assert places.previous_place(written).read_text() == "timeline of the zh script"
+    # A path under a key folder that no node writes is returned as given, as `resolve` returns
+    # it; under `today()` every path answers for its place of today.
+    assert places.previous_place(inside.parent / "not-an-output") == (
+        inside.parent / "not-an-output"
+    )
+    with places.today():
+        assert places.previous_place(inside) == timeline
+    monkeypatch.delenv(places.KEY)
+    monkeypatch.delenv(opens.NODE)
+    assert places.previous_place(timeline) == written
+
+
 def test_an_editions_place_resolves_through_the_rule(monkeypatch):
     places = keyed()
     edition = Edition("zh")

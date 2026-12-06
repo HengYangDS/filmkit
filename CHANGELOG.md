@@ -4,6 +4,24 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **A keyed narration carries the take its edition's receipt names** (OpenSpec Change
+  `read-the-edition-receipt-where-it-stands`). A run of the `narrate` node on 0.42.0 or later read
+  the edition's receipt in its own, still empty key folder. The edition's digest was therefore
+  unknown, an older take's digest came first, that take was carried, and the job's reuse check
+  refused the run in seconds; the fused December film's chapter 1 to 5 copy, upgraded to 0.44.0,
+  failed so on segment 01.
+
+  The place module gains one rule, `places.previous_place`, which resolves an output as a reader
+  outside its writer's open run does: the place the writer's standing record states, and the place
+  of today where no such record stands. `carry.kept_digests` and `carry.keeps` read the edition's
+  receipt there, so the take the edition was last narrated with is tried first and carried. No
+  output byte changes: every run still writes each output in its own key folder.
+
+  A film that adopts the release carries the takes its edition's receipt states where the release
+  before refused; a full narration to the end is the Change's adoption task, not yet logged.
+
 ## [0.44.0] - 2026-12-03
 
 ### Added

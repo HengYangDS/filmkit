@@ -21,6 +21,8 @@ import filmkit.narration.selection as narration_selection
 import filmkit.narration.synthesis as synthesis
 import filmkit.narration.thought_groups as thought_groups
 import filmkit.repository as repository
+from filmkit.graph import opens
+from filmkit.graph import places as place_rule
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.retakes import retake_entry
 from filmkit.narration.thought_groups import (
@@ -274,6 +276,22 @@ def test_of_two_records_of_one_thought_the_take_its_receipt_names_is_kept(
     assert first["wav_sha256"] != second["wav_sha256"]
     hear(monkeypatch, heard("26.2", first["wav_sha256"]), heard("26.2", second["wav_sha256"]))
     released(engine, voiced, 2)
+    after = narrated()
+    assert said(engine) == [THOUGHTS[0], THOUGHTS[2]]
+    assert thought(after, 2)["wav_sha256"] == second["wav_sha256"]
+
+
+def test_a_keyed_run_keeps_the_take_the_edition_receipt_names(engine, voiced, monkeypatch):
+    # The edition's receipt names the later take, and the run writes its own receipt in its key
+    # folder: the edition's receipt is read where the previous run left it, so the later take is
+    # kept, though the declaration names the earlier one first.
+    first = thought(begin(engine, voiced), 2)
+    second = thought(begin(engine, voiced, 8, library=1), 2)
+    assert first["wav_sha256"] != second["wav_sha256"]
+    hear(monkeypatch, heard("26.2", first["wav_sha256"]), heard("26.2", second["wav_sha256"]))
+    released(engine, voiced, 2)
+    monkeypatch.setenv(opens.NODE, "narrate:en")
+    monkeypatch.setenv(place_rule.KEY, "0123456789abcdef")
     after = narrated()
     assert said(engine) == [THOUGHTS[0], THOUGHTS[2]]
     assert thought(after, 2)["wav_sha256"] == second["wav_sha256"]

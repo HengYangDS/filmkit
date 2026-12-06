@@ -51,6 +51,7 @@ import filmkit.declared_sources as declared_sources
 import filmkit.narration.hearings as hearings
 import filmkit.repository as repository
 import filmkit.withdrawn as withdrawn
+from filmkit.graph import places as place_rule
 from filmkit.narration import jobs
 from filmkit.narration.thought_groups import (
     PLACED_KEYS,
@@ -111,7 +112,9 @@ def stated_digests(request: Request) -> set[str]:
 def kept_digests(request: Request) -> set[str | None]:
     """The digests of the part that the edition's receipt states for the request's segments: those
     of the takes the edition was last narrated with."""
-    receipt = repository.read_entry(request.receipt, ("records",)) or {"records": []}
+    receipt = repository.read_entry(place_rule.previous_place(request.receipt), ("records",)) or {
+        "records": []
+    }
     segments = {segment["id"] for segment in request.segments}
     return {
         record.get("pronunciation_contract_sha256")
@@ -281,7 +284,9 @@ def keeps(request: Request, job: Job) -> dict[int, Kept]:
     ]
     if not heard:
         return {}
-    receipt = repository.read_entry(request.receipt, ("records",)) or {"records": []}
+    receipt = repository.read_entry(place_rule.previous_place(request.receipt), ("records",)) or {
+        "records": []
+    }
     named = hearings.selected_takes([r for r in receipt["records"] if r.get("id") == segment])
     stem = re.compile(rf"{re.escape(jobs.take_stem(segment, ''))}[0-9a-f]{{{jobs.STEM_DIGITS}}}")
     folders = sorted(
