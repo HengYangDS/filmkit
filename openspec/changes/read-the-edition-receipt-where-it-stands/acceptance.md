@@ -19,7 +19,7 @@ tests or the Change's files; the paragraphs below name where.
 2. **The Change's files named a session.** No file under the Change now does. Evidence is cited by
    artifact: `review-red.out`, `review-green.out`, `audit.md`, `review-tests.out`, `prose.json`,
    `markdown-lint.json`. The design's Sources name the copy `fused-picture/move-044/
-   chain-044-ch1-5/`, the chapter 1 to 5 copy's, 6 December 2026.
+chain-044-ch1-5/`, the chapter 1 to 5 copy's, 6 December 2026.
 3. **The adoption claim exceeded what was proved.** The proposal and the CHANGELOG state the
    carry's proved result — a film that adopts the release carries the edition's takes where the
    release before refused — and name the full narration as adoption task 4.1, not yet run

@@ -5,7 +5,7 @@ stands there.
 
 - **The fault.** The fused December film's chapter 1 to 5 copy, upgraded to 0.44.0, ran
   `narrate:zh` twice and each run refused in seconds: `01: the take carried from 491b927025fa is
-  not reused by its job: Retained utterance input changed; its former files stand`
+not reused by its job: Retained utterance input changed; its former files stand`
   (`narration/thought_groups.py`'s `RetainedUtteranceError`). The copy's edition receipt stands
   where 0.41.0 left it, beside the recordings at
   `build/evidence/editions/zh/ear-first/narration-receipt.json`, and no key folder above it holds
