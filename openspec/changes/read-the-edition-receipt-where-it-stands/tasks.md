@@ -52,10 +52,9 @@
 
 ## 4. Adoption
 
-- [ ] 4.1 The fused December film's chapter 1 to 5 copy, re-pinned to the release that carries
-      this Change, runs `narrate:zh` to the end instead of refusing, and writes a receipt that
-      names the take of every segment it carried; the run's log is kept in the film's evidence
-      folder.
+The adoption is the film's acceptance, not this Change's: it runs against the release this
+Change produces, which is cut after the Change is archived. Its task stands in `acceptance.md`
+under "Adoption", with its words and its new owner.
 
 ## 5. Documentation
 

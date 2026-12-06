@@ -70,3 +70,20 @@ The `node-behavior` coverage report reads 95.46 % of statements over all files. 
 `native-static` and `native-behavior` alone reports `quality_obligation_unproven:behavior`: the
 behaviour axis holds the Node suite too, so the three gates run together. Records:
 `ticket-gates3.log` and `gates-3.json`, and the payload the result binds.
+
+## Adoption
+
+Task 4.1 first stood here, in these words:
+
+> The fused December film's chapter 1 to 5 copy, re-pinned to the release that carries this
+> Change, runs `narrate:zh` to the end instead of refusing, and writes a receipt that names the
+> take of every segment it carried; the run's log is kept in the film's evidence folder.
+
+It cannot close inside this Change. It runs against the release this Change produces, and this
+repository's release order archives the Change before it cuts the tag, while ETHOS's archive
+readiness refuses a Change that still holds an unfinished task. The adoption is the film's
+acceptance: the trial copy `fused-picture/move-044/preview-044-ch1-5` runs `narrate:zh` against
+the released tag, and its log and the byte comparison of the rebuilt outputs are kept in the
+film's evidence folder. What this Change proves is unchanged — the independent review's finding
+3, the two tests tasks 2.1 and 2.2 name, and the gates above. Moved on 6 December 2026; the
+task's words, its object and its acceptance are as they were, and no other task changed.
