@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.44.2] - 2026-12-08
+
 ### Changed
 
 - The supply moves to `puppeteer-core` 26.0.0, `@puppeteer/browsers` 3.3.1, Prettier 3.10.2, uv
@@ -1007,7 +1009,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.44.1...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.44.2...HEAD
+[0.44.2]: https://github.com/HengYangDS/filmkit/compare/v0.44.1...v0.44.2
 [0.44.1]: https://github.com/HengYangDS/filmkit/compare/v0.44.0...v0.44.1
 [0.44.0]: https://github.com/HengYangDS/filmkit/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/HengYangDS/filmkit/compare/v0.42.0...v0.43.0
