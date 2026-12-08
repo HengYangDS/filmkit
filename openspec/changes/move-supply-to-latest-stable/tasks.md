@@ -22,9 +22,9 @@
       format check passes.
 - [x] 2.2 Run `mise run sample:supply-for-checks` and `mise run check` in the lane. Done when each
       passes; the check ran 3,499 tests with no failure.
-- [ ] 2.3 Record the move under Changed in the Changelog's Unreleased section, with the holds.
+- [x] 2.3 Record the move under Changed in the Changelog's Unreleased section, with the holds.
       Done when `npm run format:markdown:check` and
-      `openspec validate move-supply-to-latest-stable --strict` pass.
+      `openspec validate move-supply-to-latest-stable --strict` pass. Both pass at 11:52.
 
 ## Workflow follow-up
 
