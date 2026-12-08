@@ -4,6 +4,15 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- The supply moves to `puppeteer-core` 26.0.0, `@puppeteer/browsers` 3.3.1, Prettier 3.10.2, uv
+  0.13.13 and Vale 3.30.0, with the hosted GitHub job on Mise 2026.12.4; `transformers` 5.26.0 and
+  six other locked Python packages move and `kernels` and `tomlkit` arrive. `@napi-rs/canvas` 1.2.1
+  and the Chrome Headless Shell build stay at their pins: the first is the newest release, and the
+  second is the build the current release qualified, which the Chrome for Testing feed states no
+  release date to age (OpenSpec Change `move-supply-to-latest-stable`).
+
 ## [0.44.1] - 2026-12-06
 
 ### Fixed

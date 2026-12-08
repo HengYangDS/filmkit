@@ -37,7 +37,7 @@ own licenses, which the licenses above do not cover:
   (sbom.cdx.json) lists 144 components and states a license for 135 of them; it states
   none for the native library itself or for the one component named for Skia,
   skia-fontations, so this notice names no license for Skia;
-- puppeteer-core 25.19.0 and @puppeteer/browsers 3.3.0, from npm, under the Apache
+- puppeteer-core 26.0.0 and @puppeteer/browsers 3.3.1, from npm, under the Apache
   License 2.0, which run the checks that paint a picture or a player in a browser;
 - Chrome Headless Shell 158.0.8127.88, which the supply step installs, under the licenses
   of Chromium and its components;
