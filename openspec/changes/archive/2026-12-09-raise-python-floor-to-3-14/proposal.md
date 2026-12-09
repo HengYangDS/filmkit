@@ -1,8 +1,8 @@
 ## Why
 
-On 9 December 2026 the owner asked whether every governed repository's Python floor could rise to
-3.14, leaving dmgr alone, and then said 「开动」 to the order I proposed: filmkit first, because its
-floor is the contract the three film repositories install against. filmkit currently declares
+On 9 December 2026 the owner decided that every governed repository except dmgr raises its Python
+floor to 3.14, filmkit first, because its floor is the contract the three film repositories install
+against. filmkit currently declares
 `>=3.12,<3.15`, installs Python 3.12.16 through Mise, and runs every task with `--python 3.12`.
 
 ## What Changes

@@ -4,9 +4,8 @@ filmkit declares `requires-python = ">=3.12,<3.15"`, installs Python 3.12.16 wit
 bootstrap, dependency check, pytest, released-module task and supply tasks with `--python 3.12`,
 and records the same floor in `uv.lock`. Its published contract is the tag a film pins:
 `docs/install.md` names v0.44.2, and the three film repositories read the engine's
-`package.json` dependencies at that tag. On 9 December the owner asked whether every governed
-repository's Python floor could rise to 3.14 except dmgr, and said 「开动」 to raising filmkit's
-first.
+`package.json` dependencies at that tag. On 9 December the owner decided that every governed
+repository except dmgr raises its Python floor to 3.14, filmkit first.
 
 ## Goals / Non-Goals
 
