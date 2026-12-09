@@ -94,11 +94,11 @@ python = "3.14.10"
 uv = "0.13.13"
 "github:vale-cli/vale" = "3.30.0"
 
-# The ETHOS release declaration published with v0.2.0-beta.12: its linux-arm64, linux-x64 and macos-arm64 rows.
+# The ETHOS release declaration published with v0.2.0-beta.14: its linux-arm64, linux-x64 and macos-arm64 rows.
 [tools."http:ethos"]
-version = "0.2.0-beta.12"
+version = "0.2.0-beta.14"
 
 [tools."http:ethos".platforms]
-linux-arm64 = { url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.12/ethos-0.2.0-beta.12-linux-arm64.tar.gz", checksum = "sha256:b7eb93ada12f82f9c755562429367a5e2792a1a2c96013598382fc08a16c873d", bin_path = "ethos/bin" }
-linux-x64 = { url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.12/ethos-0.2.0-beta.12-linux-x64.tar.gz", checksum = "sha256:e5e4a390c9a7616067522606160dc0cc63ee8725acd54b30ab3df89b6cf286f0", bin_path = "ethos/bin" }
-macos-arm64 = { url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.12/ethos-0.2.0-beta.12-macos-arm64.tar.gz", checksum = "sha256:71929b950100188c39a76026e4ff6a6d2d7a35a8fda608483e1e9b2a18729f59", bin_path = "ethos/bin" }
+linux-arm64 = { url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.14/ethos-0.2.0-beta.14-linux-arm64.tar.gz", checksum = "sha256:e8f7d48de447a61a5a8275944fcf1198241168101d36399e844e5c9d909d750a", bin_path = "ethos/bin" }
+linux-x64 = { url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.14/ethos-0.2.0-beta.14-linux-x64.tar.gz", checksum = "sha256:1519aa556329560f935b3396d8e478aa6ee98f13733e1b0fbafcf46b4c778aac", bin_path = "ethos/bin" }
+macos-arm64 = { url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.14/ethos-0.2.0-beta.14-macos-arm64.tar.gz", checksum = "sha256:50da652009625bafc9fc942bac1039783d76c9e4db90972ee301996bd1ff2aee", bin_path = "ethos/bin" }

@@ -12,6 +12,11 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   one warning until `pypinyin` releases a fix: its dictionaries open with `codecs.open()`, which
   3.14 deprecates. The soundtrack's channel mean is scaled in place, so reading levels keeps
   one double-precision copy of the soundtrack at a time under 3.14 as under 3.12.
+- The repository runs ETHOS 0.2.0-beta.14 instead of 0.2.0-beta.12, pinned by the release's Linux
+  and macOS rows: 0.2.0-beta.12 fixed every governed repository's Python floor at 3.12, and
+  0.2.0-beta.14 reads the floor the repository declares. Its embedded OpenSpec is 2.3.0, and the
+  GitHub workflow, a projection of ETHOS's CI model, takes `jdx/mise-action` v5.3.0 (OpenSpec Change
+  `rebind-ethos-beta-14`).
 
 ## [0.44.2] - 2026-12-08
 
