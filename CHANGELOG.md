@@ -4,6 +4,15 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- The Python floor rises to 3.14: `requires-python` reads `>=3.14,<3.15`, the Mise tool is Python
+  3.14.10, and every task runs with `--python 3.14`. A consumer on 3.12 or 3.13 can no longer
+  install the next release; the tags films pin today still declare 3.12. The Python suite ignores
+  one warning until `pypinyin` releases a fix: its dictionaries open with `codecs.open()`, which
+  3.14 deprecates. The soundtrack's channel mean is scaled in place, so reading levels keeps
+  one double-precision copy of the soundtrack at a time under 3.14 as under 3.12.
+
 ## [0.44.2] - 2026-12-08
 
 ### Changed

@@ -51,7 +51,11 @@ TAIL_WAIT_SECONDS = 0.5
 def _mono(audio: np.ndarray) -> np.ndarray:
     """The channel mean of 16-bit samples, scaled to [-1, 1)."""
     part = audio.astype(np.float64)
-    return (part.mean(axis=1) if part.ndim > 1 else part) / 32768
+    mono = part.mean(axis=1) if part.ndim > 1 else part
+    # Scaled in place: from Python 3.14 NumPy no longer reuses a temporary for `mono / 32768`,
+    # and a second array of the soundtrack's length would stand beside the first.
+    mono /= 32768
+    return mono
 
 
 def _frame_dbfs(mono: np.ndarray) -> np.ndarray:

@@ -15,15 +15,15 @@ NPM_CONFIG_USERCONFIG = "{{ config_root }}/.config/npm/npmrc"
 # The repository's common verbs; the npm scripts and the frozen uv environment they call own the commands.
 [tasks.bootstrap]
 description = "Prepare the frozen Python environment and the locked npm packages, check them, then supply the sample film's pinned source, CMUdict and the voice's tokenizer"
-run = ["uv sync --python 3.12 --frozen --group dev", "npm ci --include=dev"]
+run = ["uv sync --python 3.14 --frozen --group dev", "npm ci --include=dev"]
 depends_post = ["check:dependencies", "sample:supply-for-checks"]
 
 [tasks."check:dependencies"]
 description = "Verify that the lock is current and the installed dependency graphs match the frozen inputs"
 run = [
-  "uv lock --python 3.12 --check --offline",
-  "uv sync --python 3.12 --frozen --check --offline --group dev",
-  "uv run --python 3.12 --frozen --offline --no-sync --group dev uv pip check",
+  "uv lock --python 3.14 --check --offline",
+  "uv sync --python 3.14 --frozen --check --offline --group dev",
+  "uv run --python 3.14 --frozen --offline --no-sync --group dev uv pip check",
   "npm ls --all --include=dev",
 ]
 
@@ -33,14 +33,14 @@ depends = ["check:dependencies"]
 run = [
   "npm test",
   "npm run format:markdown:check",
-  "uv run --python 3.12 --frozen --offline --group dev python -m pytest -q -c .config/checks/pytest/pytest.toml --rootdir=. tests",
+  "uv run --python 3.14 --frozen --offline --group dev python -m pytest -q -c .config/checks/pytest/pytest.toml --rootdir=. tests",
 ]
 
 [tasks.fix]
 description = "Apply the Markdown formatter to the files it owns and write the engine's record of what it was released on"
 run = [
   "npm run format:markdown",
-  "uv run --python 3.12 --frozen --offline python -m filmkit.released",
+  "uv run --python 3.14 --frozen --offline python -m filmkit.released",
 ]
 
 # The sample film's build by the engine's verbs, run in its folder, where the engine finds the film;
@@ -55,42 +55,42 @@ run = [
 [tasks."sample:supply"]
 description = "Fetch the sample film's pinned source, then install the pinned browser build, CMUdict, the voice's tokenizer, speech models and whole fonts, below its tool cache"
 dir = "{{config_root}}/examples/sample-film"
-run = "uv run --python 3.12 --frozen --offline filmkit supply"
+run = "uv run --python 3.14 --frozen --offline filmkit supply"
 
 [tasks."sample:supply-for-checks"]
 description = "Place the sample film's pinned source documents with their receipt, the pinned CMUdict and the voice's pinned tokenizer below its tool cache, the files that the check and the proof read, once the dependency check passes"
 depends = ["check:dependencies"]
 dir = "{{config_root}}/examples/sample-film"
-run = "uv run --python 3.12 --frozen --offline filmkit supply source dictionary tokenizer"
+run = "uv run --python 3.14 --frozen --offline filmkit supply source dictionary tokenizer"
 
 [tasks."sample:check"]
 description = "Ask every question of the sample film's sources at once, the source check's run"
 dir = "{{config_root}}/examples/sample-film"
-run = "uv run --python 3.12 --frozen --offline filmkit check"
+run = "uv run --python 3.14 --frozen --offline filmkit check"
 
 [tasks."sample:narrate"]
 description = "Narrate both editions of the sample film until every thought holds an accepted take"
 dir = "{{config_root}}/examples/sample-film"
-run = "uv run --python 3.12 --frozen --offline filmkit narrate --edition all"
+run = "uv run --python 3.14 --frozen --offline filmkit narrate --edition all"
 
 [tasks."sample:build"]
 description = "Build both sample editions from their narration, as the run records ask"
 dir = "{{config_root}}/examples/sample-film"
-run = "uv run --python 3.12 --frozen --offline filmkit build all"
+run = "uv run --python 3.14 --frozen --offline filmkit build all"
 
 [tasks."sample:verify"]
 description = "Verify the sample's run records and both editions' films; a rebuild carries no review"
 dir = "{{config_root}}/examples/sample-film"
-run = "uv run --python 3.12 --frozen --offline filmkit verify --technical-only"
+run = "uv run --python 3.14 --frozen --offline filmkit verify --technical-only"
 
 # The ETHOS gates take these from this lock: a provider gate from its locked environment, and the
 # suites' commands from the launch path, where `mise exec --locked --` puts them first (Node for
-# the picture checks, Python and uv for the suite). Python stays on the 3.12 line that the films
-# select. Vale applies the register check's style (`filmkit.register`) at the version ETHOS pins;
+# the picture checks, Python and uv for the suite). Python sits on the 3.14 line, the floor each
+# film raises to after this repository releases it. Vale applies the register check's style (`filmkit.register`) at the version ETHOS pins;
 # the engine's record of what it was released on states it.
 [tools]
 node = "26.14.0"
-python = "3.12.16"
+python = "3.14.10"
 uv = "0.13.13"
 "github:vale-cli/vale" = "3.30.0"
 
