@@ -13,7 +13,7 @@ from filmkit.child_processes import Terminated
 class Timer:
     """A timer that records how it was started and whether it was cancelled."""
 
-    made: list["Timer"] = []
+    made: list[Timer] = []
 
     def __init__(self, seconds, action):
         self.seconds, self.daemon, self.started, self.cancelled = seconds, False, None, False
