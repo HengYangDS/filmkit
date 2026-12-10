@@ -180,8 +180,14 @@ own Change, at the owner's word, before it holds a rate reference.
   take another value is the film's to change in its own Change.
 - Does a take under 6.90 also meet the review's span for 27.14 (at least 252 words a minute, a
   span of at least 11.2 s)? With its 0.60 s inner pause that needs about 6.60 or slower, which
-  only two of the five tempo-0.92 takes reach. If the edition's round 5 still refuses 27.14, the
-  ladder ends in its words, which the owner approves.
+  two of the five tempo-0.92 takes reach (6.53 and 6.58; the lane's record,
+  `build/evidence/control-the-speaking-rate/what-the-references-give.md`). If the edition's round
+  5 still refuses 27.14, the ladder ends in its words, which the owner approves.
+- Which tempo settles 27.1? It is sixteen syllables over nine words, and at 0.92 none of five
+  takes reaches 6.90; at 0.88 four of five read 6.897, and at 0.85 all five reach it. A thought
+  this short is judged by one or two aligner frames (0.08 s steps move its rate by about 0.25).
+  The owner approved tempi 0.97 and 0.92; a third goes to his ear before a film holds it, and its
+  other way is its words.
 
 ## Sources
 
