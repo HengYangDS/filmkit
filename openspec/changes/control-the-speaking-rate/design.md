@@ -6,7 +6,9 @@ remedy in the engine today. What the engine already holds bears on every decisio
 - **A thought's rate is measured and never judged.** `narration/flow.py` measures each thought
   over its aligned span: its syllables (Chinese characters, each Latin word's vowel groups) over
   its voiced seconds, the 40 ms windows at -40 dBFS or more. The steps between adjacent thoughts
-  go to the listening plan and the review's measurement, and refuse nothing.
+  go to the listening plan and the review's measurement, and refuse nothing. The reviews measure
+  a thought's rate otherwise, with scripts of their own: syllables over the summed durations of
+  its aligned words.
 - **A take is never stretched.** Every thought's receipt states `post_tempo_transform: false`,
   and validation refuses a retained recording that states anything else. A take is the model's
   speech as it was sampled.
@@ -23,9 +25,9 @@ remedy in the engine today. What the engine already holds bears on every decisio
 On 10 December 2026 one thought of the DDWG film's English edition, 27.14, was narrated from the
 edition's reference and from two stretches of it, at five seeds each, with the engine's own
 synthesis [S2]. By flow's measure, the takes from the reference read 7.82 to 8.16 syllables a
-second (median 7.99); from the reference at tempo 0.92, 7.30 to 7.50 (median 7.36); from tempo
-0.85, 6.78 to 7.15. The reviewer's measure, syllables over articulated seconds, moved alike: median
-7.42, then 6.73. The clone follows its reference's pace. In the official streaming layout of
+second by flow's measure (median 7.99); from the reference at tempo 0.92, 7.30 to 7.50 (median
+7.36). By the articulation rate of decision 1 they read 7.00 to 7.61 (median 7.42), then 6.53 to
+6.94 (median 6.73); from tempo 0.85, 6.16 to 6.63. The clone follows its reference's pace. In the official streaming layout of
 Qwen3-TTS a slowed reference changed nothing [S3]; mlx-audio prefills the whole text, which is
 the layout measured here.
 
@@ -46,23 +48,29 @@ the layout measured here.
   receipts' `post_tempo_transform` stays false.
 - A speech model with duration control, a line for speech that is too slow, and any film's words
   or the value of its line.
-- A better syllable count. Flow's vowel-group count stays as it is; changing it changes every
-  recorded rate and is a Change of its own.
+- A dictionary's syllable count. The reviews' vowel-group count stays the count (decision 1).
 
 ## Decisions
 
-1. **The line judges the rate that flow already measures.**
-   - **Rests on:** flow's thought rate is the engine's one per-thought speaking rate; the review's
-     measurement reports chapter rates and the steps flow records. No other per-thought rate exists
-     in the engine.
-   - **Considered:** (a) a new measure by the pinned CMUdict over articulated seconds, as the
-     reviewers' scripts count; (b) the review's acoustic syllable nuclei, which need no text; (c)
-     flow's thought rate, judged by a declared line.
-   - **Chosen because:** (c) keeps one owner of the figure, so the judgment, the listening plan and
-     the review read the same number. (a) would be a second rate beside flow's; (b) is counted by
-     peaks and is noisy over one thought's few seconds.
-   - **Applies to:** `narration/flow.py` (the measure), `narration/judgment.py` (the line, named
-     `speaking_rate`), the film's `[narration.flow]` (the value, per edition).
+1. **The line judges the articulation rate, and flow's thought rate becomes that measure.**
+   - **Rests on:** on the December English edition of the DDWG film (206 thoughts), the
+     articulation rate — syllables over the summed durations of a thought's aligned words, each
+     Latin word counted by its vowel groups with a final silent e dropped — reproduces the review's
+     figures: median 6.25, 95th percentile 6.90, 27.14 at 7.06. Flow's voiced-time rate ranks the
+     thoughts otherwise (Spearman 0.79): it puts 14.5 first at 8.59, which reads 5.73 by
+     articulation, and 27.14 twenty-eighth. Voiced time leaves out unvoiced consonants, so a
+     thought's sounds move its rate [S2].
+   - **Considered:** (a) flow's voiced-time rate as it is; (b) the review's acoustic syllable
+     nuclei, which need no text; (c) the articulation rate with the reviews' count, made flow's
+     thought rate; (d) the same with CMUdict's count.
+   - **Chosen because:** (c) measures what the reviews and the owner's floor already hold a thought
+     to, and keeps one owner: the judgment, the listening plan and the review read flow's one
+     figure. (a) refuses the wrong thoughts; (b) is counted by peaks and is noisy over one
+     thought's few seconds; (d) needs a dictionary at every measurement and moves the reviews'
+     figures for a gain nobody has heard.
+   - **Applies to:** `narration/flow.py` (the measure; its continuity steps change their recorded
+     values and still refuse nothing), `narration/judgment.py` (the line, named `speaking_rate`),
+     the film's `[narration.flow]` (the value, per edition).
    - **Reopened when:** a calibration set (the convergence's decision 7) shows the count
      disagreeing with what listeners hear as fast.
 2. **What a seed cannot give is the reference's to give: rate references.**
@@ -173,8 +181,10 @@ own Change, at the owner's word, before it holds a rate reference.
 
 - [S1] mlx-audio `qwen3_tts.py` on `main` at `c69a7fce` (9 December 2026), the `speed`
   docstring; the research report, `build/evidence/control-the-speaking-rate/research-report.md`.
-- [S2] The measurement: `build/evidence/control-the-speaking-rate/` (`ref_rate.py`,
-  `measures.jsonl`, `flow_rate.py`, `flow-rate.jsonl`, `recordings.sha256`, the ticket's lines).
+- [S2] The measurements: `build/evidence/control-the-speaking-rate/` (`ref_rate.py`,
+  `measures.jsonl`, `flow_rate.py`, `flow-rate.jsonl`, `recordings.sha256`, the ticket's lines;
+  `two_measures.py` and `two-measures-december-en.jsonl`; `released_rates.py` and
+  `released-rates.json`).
 - [S3] Qwen3-TTS issue 290 and pull request 362:
   <https://github.com/QwenLM/Qwen3-TTS/issues/290>, <https://github.com/QwenLM/Qwen3-TTS/pull/362>.
 - [S4] Rubber Band Library, <https://breakfastquay.com/rubberband/>; FFmpeg `atempo`,

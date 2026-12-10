@@ -1,13 +1,27 @@
 ## ADDED Requirements
 
+### Requirement: A thought's speaking rate is its articulation rate
+
+The engine SHALL measure a thought's speaking rate as its syllables over the summed durations of its aligned words, counting one syllable for each character of the scripts a language counts in characters and, for every Latin word, its vowel groups with a final silent e dropped. The flow record, the judgment and the review's measurement SHALL state this one figure.
+
+#### Scenario: The December English edition's 27.14
+
+- **WHEN** 27.14's seventy syllables are spoken over aligned words whose durations sum to 9.92 s
+- **THEN** its speaking rate is 7.06 syllables a second in the flow record, the judgment and the review's measurement alike
+
+#### Scenario: A pause between words
+
+- **WHEN** two takes of one thought speak the same words for the same durations and one holds a pause of 0.6 s between two of them
+- **THEN** both have the same speaking rate
+
 ### Requirement: A take is held to its edition's speaking-rate line
 
-Where a film declares a speaking-rate line for an edition, the judgment SHALL refuse a take of that edition whose thought rate, as the narration's flow record measures that thought, is above the line, naming the line `speaking_rate` with the take's rate and the line. Where the film declares none, the judgment SHALL record each take's rate and judge none, and the takes, choices and media of a narration SHALL be the ones it made before the line existed.
+Where a film declares a speaking-rate line for an edition, the judgment SHALL refuse a take of that edition whose speaking rate is above the line, naming the line `speaking_rate` with the take's rate and the line. Where the film declares none, the judgment SHALL record each take's rate and judge none, and the takes, choices and media of a narration SHALL be the ones it made before the line existed.
 
 #### Scenario: A take above its line
 
-- **WHEN** the film declares an English line of 7.60 syllables a second and a take of 27.14 reads 7.99
-- **THEN** the take is refused, its verdict names `speaking_rate` with 7.99 and 7.60
+- **WHEN** the film declares an English line of 6.90 syllables a second and a take of 27.14 reads 7.06
+- **THEN** the take is refused, its verdict names `speaking_rate` with 7.06 and 6.90
 
 #### Scenario: A take at its line
 
@@ -16,7 +30,7 @@ Where a film declares a speaking-rate line for an edition, the judgment SHALL re
 
 #### Scenario: One figure for the judgment and the flow record
 
-- **WHEN** a take is judged and its thought is measured in the flow record of the narration that keeps it
+- **WHEN** a take is judged and its thought is measured in the flow record of the narration that keeps it, both from the same aligned words
 - **THEN** the rate the judgment records equals the thought's rate in the flow record
 
 #### Scenario: A film that declares no line
@@ -92,7 +106,7 @@ Where the stretch tool is missing, the engine SHALL refuse, naming the tool and 
 
 ### Requirement: The review states each thought's speaking rate
 
-The review's measurement SHALL state, for each edition, every thought's rate by the flow record's measure, the edition's speaking-rate line where the film declares one, and the median, the 95th percentile and the fastest of those rates, so that a reviewer judges a thought's pace by the engine's own figure.
+The review's measurement SHALL state, for each edition, every thought's speaking rate, the edition's speaking-rate line where the film declares one, and the median, the 95th percentile and the fastest of those rates, so that a reviewer judges a thought's pace by the engine's own figure.
 
 #### Scenario: An edition with a line
 

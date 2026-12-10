@@ -8,10 +8,12 @@ the released films — runs as the child of one host ticket, `ethos host run --w
 - [ ] 1.1 Declare a speaking-rate line per edition in the film's `[narration.flow]` and load it
       (design decision 1). Done when `tests/test_film.py` loads a declaration with a line and one
       without, and refuses a line at or below 0.
-- [ ] 1.2 Judge each take by the `speaking_rate` line on its thought's flow rate, recording the
-      rate always and judging it only where the line is declared (decision 1). Done when
-      `tests/narration/test_judgment.py` holds the four scenarios of "A take is held to its
-      edition's speaking-rate line" and the ending-and-rate scenario of the judgment's lines.
+- [ ] 1.2 Make flow's thought rate the articulation rate and judge each take by the
+      `speaking_rate` line on it, recording the rate always and judging it only where the line is
+      declared (decision 1). Done when `tests/narration/test_flow.py` holds both scenarios of "A
+      thought's speaking rate is its articulation rate" and `tests/narration/test_judgment.py` the
+      four of "A take is held to its edition's speaking-rate line" and the ending-and-rate scenario
+      of the judgment's lines.
 
 ## 2. Rate references
 

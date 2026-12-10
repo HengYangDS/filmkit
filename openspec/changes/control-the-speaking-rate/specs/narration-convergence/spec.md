@@ -31,7 +31,7 @@ The engine SHALL judge a take of a thought by its length, its ending, its phrase
 
 #### Scenario: A take that ends abruptly and is spoken too fast
 
-- **WHEN** an English take ends abruptly with no declared release and reads 7.99 syllables a second against its edition's line of 7.60
+- **WHEN** an English take ends abruptly with no declared release and reads 7.06 syllables a second against its edition's line of 6.90
 - **THEN** its verdict names the ending line and the `speaking_rate` line together
 
 ### Requirement: A choice takes the widest margin
@@ -55,8 +55,8 @@ Among the candidates no line refuses, the convergence SHALL choose the one with 
 
 #### Scenario: A slower take
 
-- **WHEN** two accepted candidates of an English thought each read 1.8 dB above an 18.0 dB line, and their speaking rates read 7.20 and 7.50 against a line of 7.60
-- **THEN** the candidate at 7.20 is chosen, its margin 0.053 against the other's 0.013
+- **WHEN** two accepted candidates of an English thought each read 1.8 dB above an 18.0 dB line, and their speaking rates read 6.60 and 6.85 against a line of 6.90
+- **THEN** the candidate at 6.60 is chosen, its margin 0.043 against the other's 0.007
 
 ## ADDED Requirements
 

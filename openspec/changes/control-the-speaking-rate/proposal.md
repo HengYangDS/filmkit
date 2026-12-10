@@ -19,16 +19,17 @@ D-156); the edition waits for this Change.
 
 A measurement on the pinned model shows a lever that keeps the model speaking at its own pace: the
 cloned speech follows the pace of its reference. With the edition's English reference stretched to
-tempo 0.92 by Rubber Band's R3 engine, its formants kept, five seeds of 27.14 read 7.30 to 7.50
-syllables a second by the engine's own thought rate (median 7.36), against 7.82 to 8.16 (median
-7.99) with the reference as it is.
+tempo 0.92 by Rubber Band's R3 engine, its formants kept, five seeds of 27.14 read 6.53 to 6.94
+syllables a second of articulation (median 6.73), against 7.00 to 7.61 (median 7.42) with the
+reference as it is.
 
 ## What Changes
 
-- **A line for the rate the engine already measures**: a film declares, per edition, the fastest a
-  thought may be spoken, by the thought rate of the flow record. A take above it is refused by a
-  new `speaking_rate` line of the judgment; a film that declares none has every take's rate
-  recorded and not judged.
+- **One speaking rate, judged**: flow's thought rate becomes the articulation rate the reviews
+  use — syllables over the summed durations of a thought's aligned words — and a film declares,
+  per edition, the fastest a thought may be spoken by it. A take above it is refused by a new
+  `speaking_rate` line of the judgment; a film that declares none has every take's rate recorded
+  and not judged.
 - **Rate references**: a film may hold slower references beside an edition's reference, each made
   once by one deterministic time stretch of it and bound in the cast by its tempo, its SHA-256 and
   its derivation, the reference's own and one step more. A command makes and binds one.
