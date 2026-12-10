@@ -174,8 +174,10 @@ own Change, at the owner's word, before it holds a rate reference.
   on the samples sent on 10 December 2026. If it is not, decision 2 is reopened, and the choice
   lies between a stretch after synthesis, which needs the receipts' invariant and the film's
   pacing changed at his word, and new words.
-- What value does the DDWG film's English line take in flow's measure? The reviewers' 6.90 is a
-  95th percentile in another count; the film states its own.
+- Which of the DDWG film's English thoughts does its line send back? By the articulation rate the
+  reviewers' 6.90 is the edition's 95th percentile in the same count, and it refuses eleven
+  thoughts; the review faulted one, 27.14. Whether all eleven are narrated anew, or 27.14 alone
+  with the others declared exceptions, is the owner's decision, put to him on 10 December 2026.
 
 ## Sources
 
