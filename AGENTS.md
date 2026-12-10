@@ -26,7 +26,8 @@ the sample film. The tracked tree holds sources only.
 
 A film's build needs Apple silicon, FFmpeg with libx264 and ExifTool, and
 its delivery needs rsync 3; Homebrew owns all three
-(`brew install ffmpeg exiftool rsync`). The supply step is the only one that
+(`brew install ffmpeg exiftool rsync`). Making a rate reference needs Rubber
+Band 4 for its one stretch (`brew install rubberband`); a build never runs it. The supply step is the only one that
 reaches the network. The engine's suite and its proof run the same three from
 the launch path, as a film's build does, so launch the proof as
 [`CONTRIBUTING.md`](CONTRIBUTING.md#prepare-the-tools) states under "Prepare the

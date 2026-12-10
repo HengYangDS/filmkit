@@ -54,10 +54,11 @@ the released films — runs as the child of one host ticket, `ethos host run --w
 
 ## 6. Documents
 
-- [ ] 6.1 Record the Change in `CHANGELOG.md` under `Unreleased`, naming the cast's new retake key
+- [x] 6.1 Record the Change in `CHANGELOG.md` under `Unreleased`, naming the cast's new retake key
       as the breaking interface. Done when the Markdown checks pass.
-- [ ] 6.2 Name Rubber Band in `AGENTS.md`'s Host Tools and the README as the tool for making a rate
-      reference only. Done when the prose gate passes and neither file names it for a build.
+- [x] 6.2 Name Rubber Band in `AGENTS.md`'s Host Tools and in `CONTRIBUTING.md`'s tools as the tool
+      for making a rate reference only. Done when the prose gate passes and neither file names it
+      for a build.
 
 ## 7. Acceptance
 
