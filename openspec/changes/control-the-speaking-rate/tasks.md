@@ -74,5 +74,5 @@ the released films — runs as the child of one host ticket, `ethos host run --w
 - [ ] 7.3 Give the Change one independent review by a reviewer that has not seen it, and answer
       each finding in the code or in this Change. Done when every answer is recorded in the
       evidence.
-- [ ] 7.4 Run the repository's full check on the lane's head. Done when it passes and its test
+- [x] 7.4 Run the repository's full check on the lane's head. Done when it passes and its test
       counts are recorded in the evidence.
