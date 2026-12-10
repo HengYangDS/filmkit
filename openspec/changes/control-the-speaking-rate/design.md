@@ -128,6 +128,13 @@ the layout measured here.
      choice keeps the convergence's widest margin, the rate's margin among them, within the
      nearest tempo that gave one.
    - **Applies to:** `narration/converge.py`, `narration/candidates.py`.
+   - **Each thought's own place (11 December 2026):** the first build took one tempo a round for
+     the whole run. The scratch convergence then narrated 28.5 at 0.85 though its three candidates
+     at 0.92 were slow enough and failed `units` alone, and a thought first refused in round 2
+     would have skipped the nearest tempo. A thought therefore holds its own place: it leaves a
+     tempo only where every candidate there is still too fast.
+   - **More tempi than rounds:** a tempo the rounds do not reach is not tried; `--rounds` is the
+     bound, and a film that holds more tempi than its rounds asks for more rounds.
    - **Ladder's end:** a round past the last tempo narrates again from that slowest reference at
      the round's own seeds, rather than spending a round on nothing; the seeds are what the round
      changes, and a thought the last tempo cannot bring under the line is what the `--rounds`
@@ -142,6 +149,10 @@ the layout measured here.
      thought's rate from flow, the edition's line and its distribution (median, 95th percentile,
      fastest), so a reviewer judges the engine's figure.
    - **Chosen because:** (b) gives the judgment and the review one figure.
+   - **One alignment (11 December 2026):** a take aligned alone and the same take in its segment
+     differ: over 206 thoughts by 0.06 at the median and 0.79 at most. The review reads the
+     segment, so a take the narration holds is judged on its segment's alignment, and only a
+     candidate on its own.
    - **Applies to:** `review/measurement.py`.
    - **Reopened when:** not applicable.
 
@@ -158,8 +169,9 @@ own Change, at the owner's word, before it holds a rate reference.
   with its length, before a film declares a value.
 - **A slower reference may move the voice** → the owner hears every rate reference first; tempi
   are offered from the nearest to 1.
-- **A slower reference may run a take away** → the length line and the token cap refuse such a
-  take; it costs narration time, not a wrong take.
+- **A slower reference may run a take away** → a take that fills the most tokens its cast allows
+  fails the length line; it costs narration time, not a wrong take. The scratch convergence showed
+  that the line had refused only a take of one second or less.
 - **The lever is measured on one thought** → its size on other thoughts is unproved until an
   edition converges with it; the DDWG English edition is that measurement.
 - **Rubber Band is licensed GPL-2.0-or-later** → it runs as a separate program, once, when a rate

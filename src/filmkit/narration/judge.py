@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import json
 
+import filmkit.narration.gates as gates
 import filmkit.narration.hearings as hearings
 import filmkit.narration.judgment as judgment
 import filmkit.repository as repository
@@ -60,12 +61,12 @@ def alignment_of(code: str) -> str:
     return evidence_paths(code)["alignment"]
 
 
-def gate_of(code: str, records: list[dict]) -> dict | None:
+def gate_of(code: str, records: list[dict]) -> gates.Asked | None:
     """What the selection's gates refuse of the receipt's recordings, by thought.
 
     Returns:
-        The refused lines of each refused thought, or None when the alignment beside the
-        receipt is not of its recordings and the gates cannot be asked.
+        The refused lines of each refused thought and each thought's rate, or None when the
+        alignment beside the receipt is not of its recordings and the gates cannot be asked.
     """
     path = repository.ROOT / alignment_of(code)
     if not path.is_file():
@@ -75,7 +76,7 @@ def gate_of(code: str, records: list[dict]) -> dict | None:
     if {name: row.get("wav_sha256") for name, row in aligned.items()} != recorded:
         return None
     script = read_spoken(Edition(code).script)
-    return judgment.gate_refused(code, script, records, aligned)
+    return gates.ask(code, script, records, aligned, judgment.FILM)
 
 
 def bound(code: str) -> dict:
@@ -117,7 +118,7 @@ def heard_references(code: str, rows: list[dict], bench, held) -> dict:
 def judged(code: str, records: list[dict], bench, held) -> dict:
     """The edition's judgment record, written beside its receipt."""
     gate = gate_of(code, records)
-    rows = judgment.with_gates(judgment.judge_thoughts(records, bench, held), gate)
+    rows = gates.with_gates(judgment.judge_thoughts(records, bench, held), gate)
     record = {
         "edition": code,
         "receipt": receipt_of(code),
@@ -130,7 +131,7 @@ def judged(code: str, records: list[dict], bench, held) -> dict:
         },
         "unit_limit": judgment.UNIT_LIMIT,
         **({"pronunciations": bench.pronounced} if bench.pronounced else {}),
-        "gates": "asked" if gate is not None else judgment.GATE_NOT_ASKED,
+        "gates": "asked" if gate is not None else gates.NOT_ASKED,
         "thoughts": rows,
         "refused": {row["thought"]: row["failed"] for row in rows if row["failed"]},
         "for_the_ear": judgment.ear(rows),

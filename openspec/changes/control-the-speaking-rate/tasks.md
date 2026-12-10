@@ -66,12 +66,12 @@ the released films — runs as the child of one host ticket, `ethos host run --w
       each edition's median, 95th percentile and fastest rate, and the thoughts a line at that
       95th percentile would refuse, with their lengths. Done when the record in the evidence names
       every released edition. (`task-7.1-the-released-films.md`, all eight editions)
-- [ ] 7.2 Converge a scratch copy of the DDWG film's December English edition with a line of 6.90 and
-      rate references at 0.92 and 0.85 (the owner's choice, D-160 and D-161), and record every
-      thought the line refuses, which tempo narrated it anew, its rate and its span. Done when the record shows every refused thought
-      under the line or names what the convergence could not settle, and no take of a thought the
-      line passes changed.
-- [ ] 7.3 Give the Change one independent review by a reviewer that has not seen it, and answer
+- [ ] 7.2 Converge a scratch copy of the DDWG film's December English edition with a line of 6.90
+      and rate references at 0.92 and 0.85 (the owner's choice, D-160 and D-161), and record every
+      thought the line refuses, which tempo narrated it anew, its rate and its span. Done when the
+      record shows every refused thought under the line or names what the convergence could not
+      settle, and no take of a thought the line passes changed.
+- [x] 7.3 Give the Change one independent review by a reviewer that has not seen it, and answer
       each finding in the code or in this Change. Done when every answer is recorded in the
       evidence.
 - [x] 7.4 Run the repository's full check on the lane's head. Done when it passes and its test

@@ -142,6 +142,11 @@ def _worded(thought: object) -> bool:
     return isinstance(thought, str) and bool(thought.strip())
 
 
+def most_tokens(cast: dict) -> int:
+    """The most tokens the model may give a thought's take, as its cast states or the default."""
+    return cast.get("full_narration_max_tokens", DEFAULT_MAX_TOKENS)
+
+
 def cast_speech(
     cast: dict,
     *,
@@ -159,7 +164,7 @@ def cast_speech(
         **{key: cast.get(key) for key in REFERENCE_KEYS},
         "seed": seed,
         "temperature": temperature,
-        "max_tokens": cast.get("full_narration_max_tokens", DEFAULT_MAX_TOKENS),
+        "max_tokens": most_tokens(cast),
         "language": language,
         "model": MODEL,
         "revision": REVISION,

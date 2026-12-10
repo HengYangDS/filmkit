@@ -50,4 +50,4 @@ def places(code: str, slug: str) -> Places:
 def rate_reference(reference: str, tempo: float) -> str:
     """Where an edition's rate reference at `tempo` stands: beside its reference recording, at
     `reference`, named by its tempo (design decision 3 of control-the-speaking-rate)."""
-    return f"{reference.removesuffix('.wav')}-tempo-{tempo:g}.wav"
+    return f"{reference.removesuffix('.wav')}-tempo-{tempo}.wav"

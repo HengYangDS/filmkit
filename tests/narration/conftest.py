@@ -230,6 +230,7 @@ def studio(narrated, voiced, monkeypatch, tmp_path):
     import filmkit.narration.admission as narration_admission
     import filmkit.narration.converge as narration_converge
     import filmkit.narration.group_generation as narration_group_generation
+    import filmkit.narration.retakes as narration_retakes
 
     state = SimpleNamespace(
         seed=None, said=[], narrations=0, loads=0, first=None, sound=None, root=tmp_path, words=None
@@ -248,8 +249,9 @@ def studio(narrated, voiced, monkeypatch, tmp_path):
 
     def narrate(code: str) -> None:
         state.narrations += 1
-        retakes = repository.read(Edition(code).cast).get("retakes", {})
-        groups = retakes.get("26", {}).get("groups", {})
+        edition = Edition(code)
+        cast = repository.read(edition.cast)
+        groups = cast.get("retakes", {}).get("26", {}).get("groups", {})
         plans, pcms = [], []
         for index, text in enumerate(converging.THOUGHTS, 1):
             plan, pcm = {"text": text, "spoken_text": text}, state.first[index - 1]
@@ -259,12 +261,15 @@ def studio(narrated, voiced, monkeypatch, tmp_path):
                 if "run_on" in retake:
                     plan["run_on"] = retake["run_on"]
                 name = f"26-{index:02d}-{retake['seed']}" + ("-on" if "run_on" in retake else "")
+                if "tempo" in retake:
+                    plan["tempo"], name = retake["tempo"], f"{name}-at-{retake['tempo']}"
                 with wave.open(
                     str(tmp_path / narration_converge.WORK / code / f"{name}.wav")
                 ) as take:
                     pcm = np.frombuffer(take.readframes(take.getnframes()), dtype="<i2")
             plans.append(plan)
             pcms.append(pcm)
+        plans = narration_retakes.rated(plans, cast, edition.places.reference)
         record = narrated(pcms, plans)
         if state.words:
             converging.write_checks(code, [record], state.words)

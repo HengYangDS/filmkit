@@ -208,7 +208,7 @@ def _rated(rate: dict, cast: dict, place: str, named: str) -> list[str]:
     ):
         return [*found, f"{named}: its derivation is not the reference's and one step more"]
     last = steps[-1] if isinstance(steps[-1], dict) else {}
-    if lacking := [key for key in STRETCH if key not in last]:
+    if lacking := [key for key in STRETCH if last.get(key) in (None, "", [])]:
         found.append(f"{named}: its derivation's last step states no {', '.join(lacking)}")
     if "made_sha256" in last and last["made_sha256"] != sha256:
         found.append(
@@ -363,12 +363,16 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
     released = _released(cast.get("retakes", {})) if revoiced else {}
     if revoiced and "retakes" in bound:
         bound["retakes"] = {}
+    # A rate reference is a stretch of the reference and holds its derivation and one step more.
+    rechained = revoiced or cast.get("derivation") != record.get("derivation")
+    slower = bound.pop("rate_references", None) if rechained else None
     stands = (repository.ROOT / place).is_file() and repository.sha(place) == sha256
     entry = {
         "record": {"path": record_path, "sha256": record_sha256},
         "recording": {"path": recording_path, "sha256": sha256},
         "reference_sha256": {"before": cast.get("reference_sha256"), "after": sha256},
         "released_retakes": released,
+        "released_rate_references": [rate["tempo"] for rate in slower or []],
     }
     replaced = hearings.revoiced(FILM.narration.heard, FILM.narration.terms, code)
     entry |= replaced if revoiced else dict.fromkeys(replaced, [])
@@ -398,11 +402,18 @@ def _tempo(asked: object, code: str) -> float:
 
 
 def version() -> str:
-    """Rubber Band's version, the first line its program prints with `--version`."""
+    """Rubber Band's version, the first line its program prints with `--version`, which version
+    4.0.0 prints to its standard error; a program that prints none is refused."""
     found = subprocess.run(
-        [required(TOOL), "--version"], capture_output=True, text=True, check=False
+        [required(TOOL), "--version"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        check=False,
     )
-    return found.stdout.strip().splitlines()[0] if found.stdout.strip() else "unknown"
+    if not (said := found.stdout.strip()):
+        raise BindingError(f"{TOOL} --version prints no version; nothing is written")
+    return said.splitlines()[0]
 
 
 def stretched(argv: list[str]) -> None:
@@ -416,31 +427,40 @@ def _stretch(source: Path, target: Path, tempo: float) -> None:
     stretched([TOOL, *STRETCH_OPTIONS, f"{tempo}", str(source), str(target)])
 
 
-def make(code: str, asked: object, cast: dict) -> tuple[dict, dict[str, bytes], dict]:
+def make(
+    code: str, asked: object, cast: dict, recordings: dict[str, bytes] | None = None
+) -> tuple[dict, dict[str, bytes], dict]:
     """A `rate_reference` edit applied to a copy of an edition's cast (`make`): the cast as the
     binding leaves it, the recording's bytes by its place where they differ from what stands
-    there, and the report's entry. The edition's reference is stretched into a file outside the
-    film, at its tempo, and where the cast holds that tempo, the stretch's SHA-256 is compared
-    with the bound one: equal writes nothing, which stands; other raises `BindingError` naming
-    both, and nothing is written.
+    there, and the report's entry. The edition's reference is the recording that `recordings`, what
+    the same edits write, holds at its place, or the one that stands there, and must hold the
+    cast's `reference_sha256`. It is stretched outside the film, at its tempo, and where the cast
+    holds that tempo, the stretch's SHA-256 is compared with the bound one: equal writes the
+    recording only where it does not stand; other raises `BindingError` naming both, and nothing
+    is written.
 
     Returns:
         The cast and the recording's bytes, by its place, and the report's entry.
     """
-    tempo = _tempo(asked, code)
-    source = repository.ROOT / Edition(code).places.reference
-    if not source.is_file():
-        raise BindingError(
-            f"{code}: no reference recording stands at {Edition(code).places.reference}"
-        )
+    tempo, reference = _tempo(asked, code), Edition(code).places.reference
+    voice = (recordings or {}).get(reference)
+    if voice is None:
+        if not (repository.ROOT / reference).is_file():
+            raise BindingError(f"{code}: no reference recording stands at {reference}")
+        voice = (repository.ROOT / reference).read_bytes()
+    stated = cast.get("reference_sha256")
+    if refusal := recording_against_digest(
+        reference, repository.content_sha(voice), stated, Edition(code).cast
+    ):
+        raise BindingError(f"{code}: {refusal}")
     with tempfile.TemporaryDirectory() as folder:
-        target = Path(folder) / "rate-reference.wav"
+        source, target = (Path(folder) / "reference.wav", Path(folder) / "rate-reference.wav")
+        source.write_bytes(voice)
         _stretch(source, target, tempo)
         data = target.read_bytes()
-    sha256, place = (
-        repository.content_sha(data),
-        rate_reference(source.relative_to(repository.ROOT).as_posix(), tempo),
-    )
+    sha256, place = repository.content_sha(data), rate_reference(reference, tempo)
+    stands = (repository.ROOT / place).is_file() and repository.sha(place) == sha256
+    written = {} if stands else {place: data}
     rates = cast.get("rate_references", [])
     rates = rates if isinstance(rates, list) else []
     held = next(
@@ -450,11 +470,11 @@ def make(code: str, asked: object, cast: dict) -> tuple[dict, dict[str, bytes], 
         bound = held.get("reference_sha256")
         if bound != sha256:
             msg = (
-                f"{code}: the stretch at tempo {tempo:g} made SHA-256 {sha256}, not the rate "
+                f"{code}: the stretch at tempo {tempo} made SHA-256 {sha256}, not the rate "
                 f"reference's {bound}; nothing is written"
             )
             raise BindingError(msg)
-        return cast, {}, {"tempo": tempo, "recording": {"path": place, "sha256": sha256}}
+        return (cast, written, {"tempo": tempo, "recording": {"path": place, "sha256": sha256}})
     step = {
         "tool": TOOL,
         "version": version(),
@@ -466,6 +486,5 @@ def make(code: str, asked: object, cast: dict) -> tuple[dict, dict[str, bytes], 
     derivation = {**(cast.get("derivation") or {}), "steps": steps}
     entry = {"tempo": tempo, "reference_sha256": sha256, "derivation": derivation}
     bound = copy.deepcopy(cast) | {"rate_references": [*rates, entry]}
-    stands = (repository.ROOT / place).is_file() and repository.sha(place) == sha256
     report = {"tempo": tempo, "recording": {"path": place, "sha256": sha256}}
-    return bound, {} if stands else {place: data}, report
+    return bound, written, report

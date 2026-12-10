@@ -21,14 +21,14 @@ import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
 import filmkit.review.clarity as clarity
-from filmkit.declared_sources import CAST_LOADED, citations, holds_identity
+from filmkit.declared_sources import CAST_LOADED, citations, holds_identity, rate_references
 from filmkit.film import FILM
 from filmkit.graph.nodes import Places, stands
 from filmkit.graph.records import FLOW_AND_TERMS, Folder, Part, heard
 from filmkit.narration import alignment_records, readings, transcript_records
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import SPOKEN
-from filmkit.places import IDENTITY
+from filmkit.places import IDENTITY, rate_reference
 from filmkit.production import CODES, Edition
 
 if TYPE_CHECKING:
@@ -119,15 +119,26 @@ def authored(edition: Edition) -> Places:
 def sources(edition: Edition) -> Places:
     """The edition's tracked sources that its narration and its selection read: the part of its
     script that they read (`pronunciation.spoken`), its cast whole, whose seeds they read, its
-    pronunciation and reference, and its readings where it has them (`nodes.stands`)."""
+    pronunciation and reference, each rate reference its cast holds (`slower`), and its readings
+    where it has them (`nodes.stands`)."""
     places = edition.places
     found = Places(
         script=Part(root(edition.script), SPOKEN),
         cast=root(edition.cast),
         pronunciation=root(places.pronunciation),
         reference=root(places.reference),
+        **slower(edition),
     )
     return found | ({"readings": root(places.readings)} if stands(root(places.readings)) else {})
+
+
+def slower(edition: Edition) -> dict:
+    """The recording of each rate reference the edition's cast holds that stands at its place, by
+    its tempo: what a thought whose retake states that tempo is narrated from."""
+    cast, reference = root(edition.cast), edition.places.reference
+    held = rate_references(repository.read(edition.cast)) if stands(cast) else {}
+    found = {f"reference_{tempo}": root(rate_reference(reference, tempo)) for tempo in held}
+    return {name: path for name, path in found.items() if stands(path)}
 
 
 def checked_words(edition: Edition) -> Places:
@@ -143,28 +154,29 @@ def checked_words(edition: Edition) -> Places:
 
 
 def checked(edition: None) -> Places:
-    """What the source check reads (`filmkit.check`): the declaration whole, which the loader
-    reads, and of every edition's cast the part that the loader and the question `references`
-    read (`declared_sources.cast_loaded`), though the question `written` reads the cast whole: the
-    convergence and the audition write the cast after the check, so a change outside that part,
-    its layout among them, leaves the check fresh, and `written` meets it where `filmkit check` or
-    the proof's gate runs (design decision 3 of declare-the-sources-the-engine-writes); the words
-    of every edition, its pronunciation and
-    readings and its reference recording, the identity recording where the film holds it
-    (`declared_sources.holds_identity`) and it stands at its place, which `references` compares
-    (`filmkit.narration.references`), the picture's sources with its
-    template, the entry page and the review prompt, each declared font subset among the picture's
-    fonts, and the film's npm and Python manifests and locks."""
+    """What the source check reads (`filmkit.check`): the declaration whole, which the loader reads,
+    and of every edition's cast the part that the loader and the question `references` read
+    (`declared_sources.cast_loaded`), though the question `written` reads the cast whole: the
+    convergence and the audition write the cast after the check, so a change outside that part, its
+    layout among them, leaves the check fresh, and `written` meets it where `filmkit check` or the
+    proof's gate runs (design decision 3 of declare-the-sources-the-engine-writes); the words of
+    every edition, its pronunciation and readings, its reference recording and its rate references,
+    the identity recording where the film holds it (`declared_sources.holds_identity`) and it
+    stands at its place, which `references` compares (`filmkit.narration.references`), the
+    picture's sources with its template, the entry page and the review prompt, each declared font
+    subset among the picture's fonts, and the film's npm and Python manifests and locks."""
     del edition
     found = checked_words(None) | {"declaration": root(repository.DECLARATION)}
     editions = [Edition(code) for code in CODES]
-    for code, places in ((edition.code, edition.places) for edition in editions):
+    for edition in editions:
+        code, places = edition.code, edition.places
         found |= {f"cast_{code}": Part(root(places.cast), CAST_LOADED)}
         found |= {f"pronunciation_{code}": root(places.pronunciation)}
         if stands(root(places.readings)):
             found |= {f"readings_{code}": root(places.readings)}
         if stands(root(places.reference)):
             found |= {f"reference_{code}": root(places.reference)}
+        found |= {f"{name}_{code}": path for name, path in slower(edition).items()}
     cited = citations(repository.ROOT, [edition.places for edition in editions])
     if holds_identity(repository.ROOT, cited.values()) and stands(root(IDENTITY)):
         found |= {"identity_recording": root(IDENTITY)}

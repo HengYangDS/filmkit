@@ -37,7 +37,7 @@ from filmkit.narration.thought_groups import (
     planned_thought,
     retained_group,
 )
-from filmkit.narration.voice_model import MLX_CACHE_LIMIT_BYTES, NATIVE_STREAM
+from filmkit.narration.voice_model import MLX_CACHE_LIMIT_BYTES, NATIVE_STREAM, TOKEN_SAMPLES
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -147,6 +147,11 @@ def generate_native_groups(
 def too_short(frames: int, rate: int) -> bool:
     """Whether a recording is too short to be a thought's take: one second or less."""
     return frames <= rate
+
+
+def endless(frames: int, most_tokens: int) -> bool:
+    """Whether a recording fills the most tokens its request allows: the model never ended it."""
+    return frames >= most_tokens * TOKEN_SAMPLES
 
 
 def _planned_child(model, settings: dict, thought: dict, index: int, path: Path) -> PlannedChild:

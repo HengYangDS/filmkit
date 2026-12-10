@@ -24,6 +24,11 @@ The engine SHALL judge a take of a thought by its length, its ending, its phrase
 - **WHEN** a take is 0.8 s long
 - **THEN** the length line fails, as the engine refuses such a recording
 
+#### Scenario: A take the voice never ended
+
+- **WHEN** a take holds under 4 s of speech and then quiet until it fills the 2,100 tokens its cast allows, 168.0 s
+- **THEN** the length line fails, whatever its other lines say
+
 #### Scenario: A take that ends abruptly and reads too fast
 
 - **WHEN** an English take ends abruptly with no declared release and a cue of it reads at 26.7 characters per second
@@ -62,12 +67,31 @@ Among the candidates no line refuses, the convergence SHALL choose the one with 
 
 ### Requirement: A thought spoken too fast gets its candidates from the rate references
 
-A thought that the `speaking_rate` line refuses SHALL get each round's candidates from one of its edition's rate references, the tempo nearest 1 first and the next in a later round; a thought that line does not refuse SHALL get its candidates from the edition's reference.
+A thought that the `speaking_rate` line refuses SHALL get its candidates from its edition's rate references, the tempo nearest 1 first, whichever round first refuses it. It SHALL move to the next tempo only where that line refuses every candidate the run judged at the present one, and past the last tempo it SHALL stay there at new seeds.
 
 #### Scenario: A thought spoken too fast
 
 - **WHEN** 27.14 is refused by `speaking_rate` alone and the cast holds rate references at tempo 0.97 and 0.92
 - **THEN** its first round's candidates are narrated from the 0.97 reference, and only where none of them is accepted does a later round narrate them from the 0.92 reference
+
+#### Scenario: A candidate slow enough that another line refuses
+
+- **WHEN** 28.5's three candidates at tempo 0.92 read 6.15, 6.62 and 6.30 against a line of 6.90, each refused by `units` alone, and the cast also holds tempo 0.85
+- **THEN** the next round narrates it at tempo 0.92 again, at new seeds
+
+### Requirement: A refused thought keeps the reference it was narrated from
+
+A thought already narrated from a rate reference SHALL get its candidates from that tempo, or from a slower one where its speaking rate is refused; every other thought that the `speaking_rate` line does not refuse SHALL get them from the edition's reference. A candidate SHALL be left out only where the thought's take was narrated at its seed from the same reference.
+
+#### Scenario: A slowed take that another line refuses
+
+- **WHEN** 27.14's take, narrated at tempo 0.92, reads under its line and is refused by `ending`
+- **THEN** its candidates are narrated at tempo 0.92
+
+#### Scenario: The seed of the take the thought had
+
+- **WHEN** 17.4's take was narrated at seed 99722 from the edition's reference and a round narrates it at tempo 0.92
+- **THEN** the round narrates its candidate at seed 99722 too
 
 #### Scenario: A thought refused for its ending alone
 

@@ -7,6 +7,7 @@ import json
 import pytest
 
 import filmkit.film as film
+import filmkit.narration.gates as gates
 import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
 import filmkit.narration.terms as narration_terms
@@ -169,4 +170,4 @@ def test_the_receipts_own_reference_is_held_to_the_median_where_the_gates_are_no
     assert said[0] == "en: 1 of 2 thoughts are refused"
     assert said[1].startswith("  26.2: terms")
     record = repository.read(Edition("en").ear_first / narration_judge.RECORD)
-    assert record["gates"] == narration_judgment.GATE_NOT_ASKED
+    assert record["gates"] == gates.NOT_ASKED

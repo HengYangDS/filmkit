@@ -208,11 +208,20 @@ class Review(Declared):
         return self
 
 
+def to_hundredth(value: float) -> float:
+    """Hold a value to two decimals."""
+    if round(value, 2) != value:
+        message = f"{value!r} states more than two decimals"
+        raise ValueError(message)
+    return value
+
+
 # The longest heard pause a word boundary without a mark may hold, in seconds.
 PauseLimit = Annotated[float, Field(gt=0, le=2)]
 # The fastest a thought of an edition may be spoken, in syllables a second of its aligned words as
-# the narration's flow counts them (`filmkit.narration.flow.articulation_rate`).
-SpeakingRateLimit = Annotated[float, Field(gt=0)]
+# the narration's flow counts them (`filmkit.narration.flow.articulation_rate`): to the hundredth,
+# as a take's rate is stated and judged (`flow.stated_rate`).
+SpeakingRateLimit = Annotated[float, Field(gt=0, allow_inf_nan=False), AfterValidator(to_hundredth)]
 
 
 def latin_word(value: str) -> str:

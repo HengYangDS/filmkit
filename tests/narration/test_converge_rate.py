@@ -35,7 +35,7 @@ def placing(path, *, text, language):
     del language
     with wave.open(str(path)) as take:
         seconds = take.getnframes() / take.getframerate()
-    end, names = (0.6 if seconds < 1.5 else seconds - 0.2), text.replace(".", "").split()
+    end, names = ((0.6 if seconds < 1.5 else seconds - 0.2), text.replace(".", "").split())
     step = (end - 0.15) / len(names)
     items = [Aligned(name, 0.15 + step * k, 0.15 + step * (k + 1)) for k, name in enumerate(names)]
     return type("Found", (), {"items": items})
@@ -230,3 +230,68 @@ def test_a_thought_refused_for_its_ending_alone_is_narrated_from_the_editions_re
     assert second["chosen"] == [{"round": 1, "seed": seed_of(12), "kind": "plain"}]
     retake = repository.read(Edition("en").cast)["retakes"]["26"]["groups"]["2"]
     assert (retake["seed"], "tempo" in retake) == (seed_of(12), False)
+
+
+def test_a_takes_own_seed_is_narrated_again_from_another_reference(
+    timed, studio, voiced, monkeypatch
+):
+    # The thought's take is the edition's reference at the twelfth seed, bound for its ending.
+    timed([voiced(natural=False), voiced()])
+    bind_rates(0.92)
+    studio.aligner.generate = paced
+    studio.sound = lambda seed, _text: voiced(natural=seed == seed_of(12))
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "3"])
+    # A line declared since refuses that take; the same seed from the slower reference is another
+    # take, and the one that reads under the line.
+    declare_line(monkeypatch, LINE)
+    studio.sound = lambda seed, _text: voiced(seconds=SLOW_SECONDS if seed == seed_of(12) else 2.0)
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "3"])
+    (entry,) = record_of()["thoughts"]
+    slower = [take for take in entry["candidates"] if "tempo" in take]
+    assert [take["seed"] for take in slower] == [seed_of(11), seed_of(12), seed_of(13)]
+    assert entry["chosen"][-1] == {"round": 1, "seed": seed_of(12), "kind": "plain at 0.92"}
+
+
+def ladder(*tempi: float) -> dict:
+    return {"rate_references": [{"tempo": t, "reference_sha256": f"sha-{t}"} for t in tempi]}
+
+
+def tried(tempo: float, *failed: list[str]) -> list[dict]:
+    return [{"tempo": tempo, "failed": lines} for lines in failed]
+
+
+FAST, HEARD_WRONG = ["speaking_rate"], ["units"]
+
+
+@pytest.mark.parametrize(
+    ("own", "fast", "takes", "tempo"),
+    [
+        # A thought first found too fast, in whichever round, starts at the tempo nearest 1.
+        (None, True, [], 0.97),
+        (None, True, tried(0.97, FAST, FAST), 0.92),
+        # One candidate slow enough and refused by another line keeps the tempo for new seeds.
+        (None, True, tried(0.97, FAST, HEARD_WRONG), 0.97),
+        # Past the last tempo it stays there.
+        (None, True, tried(0.97, FAST) + tried(0.92, FAST) + tried(0.85, FAST), 0.85),
+        # A thought narrated from a rate reference keeps its tempo, or moves on where too fast.
+        (0.92, False, [], 0.92),
+        (0.92, True, [], 0.85),
+        # One that the rate never refused is narrated from the edition's reference.
+        (None, False, [], None),
+    ],
+)
+def test_a_thought_takes_the_nearest_tempo_whose_candidates_are_not_all_too_fast(
+    own, fast, takes, tempo
+):
+    child = {} if own is None else {"rate_reference": {"tempo": own}}
+    cast = ladder(0.85, 0.97, 0.92)
+    found = narration_converge.rate_for(cast, "a/reference.wav", child, fast=fast, takes=takes)
+    assert found == (
+        None
+        if tempo is None
+        else {"audio": f"a/reference-tempo-{tempo}.wav", "sha256": f"sha-{tempo}", "tempo": tempo}
+    )
+
+
+def test_a_cast_without_rate_references_narrates_from_the_editions_reference():
+    assert narration_converge.rate_for({}, "a/reference.wav", {}, fast=True, takes=[]) is None

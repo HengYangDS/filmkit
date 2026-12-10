@@ -9,6 +9,7 @@ import pytest
 
 import filmkit.child_processes as child_processes
 import filmkit.film as film
+import filmkit.graph.bindings as bindings
 import filmkit.narration.jobs as jobs
 import filmkit.narration.references as references
 import filmkit.places as places
@@ -18,7 +19,10 @@ from filmkit.places import IDENTITY
 from filmkit.production import Edition
 
 ZH, EN = Edition("zh"), Edition("en")
-IDENTITY_BYTES, VOICE_BYTES = b"a stand-in identity recording", b"another film's Chinese reference"
+IDENTITY_BYTES, VOICE_BYTES = (
+    b"a stand-in identity recording",
+    b"another film's Chinese reference",
+)
 TEXT = "我们以证据连接人的判断与智能体的行动。"
 TREATMENT = {"trim_end_seconds": 0.05}
 TAKE = "a" * 64
@@ -348,7 +352,7 @@ def test_the_engine_makes_and_binds_a_rate_reference(root, capsys, stretch):
     }
     (source, target), options = (call[-2], call[-1]), call[1:-2]
     assert (call[0], options) == ("rubberband", [*RUBBER_BAND["options"], "0.92"])
-    assert source == str(root / EN.places.reference) and Path(target).name == "rate-reference.wav"
+    assert (Path(source).name, Path(target).name) == ("reference.wav", "rate-reference.wav")
     assert report["rate_references"]["en"] == {
         "tempo": 0.92,
         "recording": {"path": place, "sha256": made},
@@ -369,6 +373,65 @@ def test_the_same_rate_reference_again_writes_nothing(root, capsys, stretch):
     edit(root, capsys, tempo({}))
     assert len(stretch) == 1
     assert held(root) == files
+
+
+def test_a_bound_rate_reference_whose_recording_is_lost_or_changed_is_written_again(
+    root, capsys, stretch
+):
+    edit(root, capsys, tempo({}))
+    files, place = held(root), root / places.rate_reference(EN.places.reference, 0.92)
+    for spoil in (place.unlink, lambda: place.write_bytes(b"damaged")):
+        spoil()
+        edit(root, capsys, tempo({}))
+        assert held(root) == files
+
+
+def test_a_stretch_of_a_recording_the_cast_does_not_bind_is_refused(root, stretch):
+    # The recording on the disk is another than the cast's: its stretch is another voice's.
+    (root / EN.places.reference).write_bytes(b"another voice")
+    files, bound = held(root), repository.read(EN.cast)["reference_sha256"]
+    refusal = refused(root, tempo({}))
+    assert repository.content_sha(b"another voice") in refusal and bound in refusal
+    assert (stretch, held(root)) == ([], files)
+
+
+def test_a_new_voice_releases_the_rate_references_and_the_same_edits_stretch_the_new_one(
+    copied, capsys, monkeypatch
+):
+    sources = []
+
+    def stretches(argv: list[str]) -> None:
+        sources.append(Path(argv[-2]).read_bytes())
+        Path(argv[-1]).write_bytes(SLOWED + sources[-1])
+
+    monkeypatch.setattr(references, "stretched", stretches)
+    monkeypatch.setattr(references, "version", lambda: "4.0.0")
+    paths = voice(copied, VOICE_BYTES, TEXT)
+    (copied / IDENTITY).parent.mkdir(parents=True, exist_ok=True)
+    (copied / IDENTITY).write_bytes(IDENTITY_BYTES)
+    edit(copied, capsys, {"rate_reference": {"zh": [["0.85"]]}})
+    report = edit(
+        copied, capsys, {"reference": {"zh": [paths]}, "rate_reference": {"zh": [["0.92"]]}}
+    )
+    # The former voice's 0.85 goes with it, named; the 0.92 made beside it is the new voice's.
+    assert report["references"]["zh"]["released_rate_references"] == [0.85]
+    assert sources[-1] == VOICE_BYTES
+    assert [rate["tempo"] for rate in repository.read(ZH.cast)["rate_references"]] == [0.92]
+    references.check("zh")
+
+
+def test_the_tools_version_is_read_where_it_prints_it_and_none_is_refused(monkeypatch, tmp_path):
+    # Rubber Band 4.0.0 prints its version to its standard error.
+    tool = tmp_path / "rubberband"
+    monkeypatch.setattr(references, "required", lambda _name: str(tool))
+    for line, said in (("echo 4.0.0 >&2", "4.0.0"), ("true", None)):
+        tool.write_text(f"#!/bin/sh\n{line}\n", encoding="utf-8")
+        tool.chmod(0o755)
+        if said:
+            assert references.version() == said
+        else:
+            with pytest.raises(references.BindingError, match="prints no version"):
+                references.version()
 
 
 def test_a_stretch_that_gives_other_bytes_is_refused_naming_both_and_the_cast_stands(
@@ -485,3 +548,15 @@ def test_a_refused_binding_beside_valid_edits_leaves_every_file_as_it_was(root):
     refusal = refused(root, edits)
     assert f"en: {english[0]}: derivation.identity_root states no path {IDENTITY}" in refusal
     assert held(root) == files
+
+
+def test_a_rate_references_recording_is_an_input_of_the_check_and_the_narration(
+    root, capsys, stretch
+):
+    # Its bytes decide what a thought is narrated from, so a change of them is a change of inputs.
+    place = root / places.rate_reference(EN.places.reference, 0.92)
+    for bound in (lambda: bindings.checked(None), lambda: bindings.sources(EN)):
+        assert place not in bound().values()
+    edit(root, capsys, tempo({}))
+    for bound in (lambda: bindings.checked(None), lambda: bindings.sources(EN)):
+        assert place in bound().values()

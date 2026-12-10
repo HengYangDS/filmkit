@@ -395,6 +395,11 @@ def test_a_speaking_rate_line_is_declared_for_an_edition_and_none_by_default(dec
     [
         ("en = 0", NOT_ABOVE_ZERO),
         ("en = -7.6", NOT_ABOVE_ZERO),
+        ("en = 6.905", r"6\.905 states more than two decimals"),
+        (
+            "en = inf",
+            r"narration\.flow\.speaking_rate_limit\.en\n  Input should be a finite number",
+        ),
         ("fr = 7.6", r"narration\.flow\.speaking_rate_limit names the edition fr"),
     ],
 )

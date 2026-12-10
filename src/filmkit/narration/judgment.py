@@ -11,7 +11,8 @@ reading (`recognition`). `judge` adds its clarity, where the film declares a flo
 edition, and its verdict on each line:
 
   length   it is longer than the second under which the engine refuses a recording
-           (`group_generation.too_short`);
+           (`group_generation.too_short`) and does not fill the most tokens the edition's cast
+           allows a take, where the model never ended it (`group_generation.endless`);
   ending   it ends naturally, or the film's pause contract declares a release for the
            thought's join (`take_edges.kept_ending`, which the assembly asks too);
   phrase   it cuts no phrase end; a take whose alignment misses its text fails here;
@@ -56,22 +57,24 @@ owner's hearing of one take passes the lines it settles for that take alone
 (`filmkit.narration.hearings`).
 
 Two lines are measured on another basis than the gates that judge the bound take later, and a
-caller that binds a take asks those gates too (`gate_refused`): a take is aligned alone with
-its spoken text and its pauses are measured against its own speech, where the selection aligns
+caller that binds a take asks those gates too (`filmkit.narration.gates`): a take is aligned alone
+with its spoken text and its pauses are measured against its own speech, where the selection aligns
 the segment with its display text; and a take's clarity is the voice-clarity measure
-(`filmkit.review.clarity`) on the whole take, over the 16 frame grids a thought is measured
-on, against the take's own loudness threshold, where the sound gate measures the thought from
-its first word to before its last on the assembled soundtrack against the soundtrack's
-threshold. `margin` therefore orders a choice. A take's cues are timed on the take alone, its
-last cue held only by the least quiet the pause contract gives after it, and `gate_refused` times
-them again on each segment of the narration's alignment, as the sound gate will (`gate-rate`).
+(`filmkit.review.clarity`) on the whole take, over the 16 frame grids a thought is measured on,
+against the take's own loudness threshold, where the sound gate measures the thought from its first
+word to before its last on the assembled soundtrack against the soundtrack's threshold. `margin`
+therefore orders a choice. A take's cues are timed on the take alone, its last cue held only by the
+least quiet the pause contract gives after it, and the gates time them again on each segment of the
+narration's alignment, as the sound gate will (`gate-rate`). A candidate's speaking rate is read on
+the take alone; a take the receipt holds is judged by the rate its segment's alignment gives, the
+one figure the review states (`gates.with_gates`).
 
 `choose` picks among takes: of those no line refuses, the one with the widest margin, then the
 quietest ending, then the lowest seed. A take's margin is its narrowest distance from a line
 that has one, each as a share of that line: its clarity above the line it is judged by, or
 above the edition's floor where a single thought has no line, its unmarked pause nearest its
-limit below that limit, and its fastest caption cue that the film does not declare below its
-language's reading rate.
+limit below that limit, its fastest caption cue that the film does not declare below its
+language's reading rate, and its speaking rate below its edition's line.
 """
 
 from __future__ import annotations
@@ -91,13 +94,12 @@ import filmkit.narration.caption_rate as caption_rate
 import filmkit.narration.flow as flow
 import filmkit.narration.hearings as hearings
 import filmkit.narration.readings as readings
-import filmkit.narration.selection as selection
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
 import filmkit.review.clarity as clarity
 from filmkit.film import FILM
 from filmkit.narration.alignment import verify_aligner
-from filmkit.narration.group_generation import too_short
+from filmkit.narration.group_generation import endless, too_short
 from filmkit.narration.narrate import ALIGNER
 from filmkit.narration.pronunciation import pronunciation, read_spoken
 from filmkit.narration.recognition import (
@@ -121,7 +123,7 @@ from filmkit.narration.take_edges import (
     phrase_ends,
     sound_after,
 )
-from filmkit.narration.thought_groups import validate_group_inputs
+from filmkit.narration.thought_groups import DEFAULT_MAX_TOKENS, most_tokens, validate_group_inputs
 from filmkit.narration.transcription import load_asr, transcribe
 from filmkit.production import Edition
 from filmkit.soundtrack.policy import designed_pause_policy, segment_releases
@@ -147,7 +149,8 @@ LINES = (
 UNIT_LIMIT = 0
 # What a refusal says of each line.
 SAID = {
-    "length": "is no longer than the second under which the engine refuses a recording",
+    "length": "is no longer than the second under which the engine refuses a recording, or fills "
+    "the most tokens its cast allows, its voice never ended",
     "ending": "ends abruptly where its join declares no release",
     "phrase": "cuts a phrase end, or its alignment misses its text",
     "tail": "holds a sound after its last word",
@@ -171,7 +174,6 @@ FOR_THE_EAR = "for the owner's ear: under its line, and no hearing of this take 
 # (`filmkit.narration.converge`).
 CLARITY, UNITS = "clarity", "units"
 # What a record says of the selection's gates when the narration's alignment is not at hand.
-GATE_NOT_ASKED = "not asked: no alignment of the receipt's recordings stands beside it"
 NOT_OPENING = "not judged: the thought does not open its recording"
 NO_FLOOR = "not judged: the film declares no clarity floor for the edition"
 NO_FRAMES = "not judged: the take keeps no frame to measure"
@@ -187,7 +189,8 @@ class Bench:
     the Chinese words a transcript is compared by (`readings.compared_words`), the film's flow
     limits, the names a transcript's Latin units are read by (`recognition.Names`, with the
     pronunciations they are heard by), what the record names of those pronunciations, or None
-    (`pronunciations`), and what its caption cues are timed by (`caption_rate.Plan`).
+    (`pronunciations`), what its caption cues are timed by (`caption_rate.Plan`), and the most
+    tokens its cast allows a take (`thought_groups.most_tokens`).
     """
 
     code: str
@@ -200,6 +203,7 @@ class Bench:
     names: Names = NO_NAMES
     pronounced: dict | None = None
     captions: caption_rate.Plan = caption_rate.NO_PLAN
+    most_tokens: int = DEFAULT_MAX_TOKENS
 
 
 @dataclasses.dataclass(frozen=True)
@@ -312,7 +316,8 @@ def studio(
     measured_on = bench(
         code, references, asr=asr, aligner=aligner, film=film, pronounced=pronounced
     )
-    return measured_on, lines
+    most = most_tokens(repository.read(Edition(code).cast))
+    return dataclasses.replace(measured_on, most_tokens=most), lines
 
 
 def thoughts(records: list[dict]) -> Iterator[tuple[dict, dict]]:
@@ -435,6 +440,7 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
         **flow.take_flow(bench.code, thought, spoken_text, words, recording, bench.flow),
         **terms.take_terms(bench.standards, words, recording, thought),
         "short": too_short(len(pcm), rate),
+        "endless": endless(len(pcm), bench.most_tokens),
         "caption_rate": caption_rate.measured(
             bench.captions, thought, decoded, _shown(path, thought, spoken_text, items, bench)
         ),
@@ -561,7 +567,7 @@ def judge(take: dict, segment: str, index: int, held: Held) -> dict:
     thought = f"{segment}.{index}"
     records = hearings.settling(held.heard, thought, take.get("wav_sha256"))
     lines = {
-        "length": {"passes": not take["short"]},
+        "length": {"passes": not (take["short"] or take.get("endless"))},
         "ending": {
             "passes": kept_ending(released, lambda: take["natural"]),
             "release_declared": released,
@@ -724,52 +730,3 @@ def _failing(row: dict, line: str) -> str:
     said = f"{line}: it " + SAID[line].format_map(row["lines"].get(line, {}))
     places = row.get("heard_otherwise") if line == UNITS else None
     return f"{said}: {places_said(places)}" if places else said
-
-
-def gate_refused(code: str, script: dict, records: list[dict], aligned: dict, film=None) -> dict:
-    """The thoughts the selection's gates refuse on the narration's own alignment, by name.
-
-    `aligned` holds each segment's alignment record by id. The pauses and the declared terms
-    are judged as `filmkit.narration.selection` judges them before it binds the recordings,
-    each segment aligned with its display text and measured against its own speech: the basis
-    a bound take is held to, which a take judged alone cannot give. A declared reference that
-    gives no first vowel there names no thought, so it stops the command in one line, which
-    says to declare another occurrence. The caption cues are timed as the sound gate will time
-    each segment (`caption_rate.refused`), on the edition's whole script beside its spoken part
-    `script`: its `caption_timing`, and each segment's `caption_phrases` and `chapter`.
-    """
-    film = film or FILM
-    edition = Edition(code)
-    by_id = {record["id"]: record for record in records}
-    ordered = [by_id[segment["id"]] for segment in script["segments"]]
-    narrated = selection.narrated(script, ordered, aligned)
-    found = [boundary for item in narrated for boundary in flow.boundaries(item, code)]
-    refused: dict[str, list[str]] = {}
-    for row in flow.judge(code, found, film.narration.flow).refused:
-        refused.setdefault(row["thought"], []).append("pause")
-    declared = film.narration.terms
-    lost = []
-    for term, record in zip(declared, terms.records(edition.code, declared, narrated), strict=True):
-        if term.reference.get(code) is not None and record["reference"] is None:
-            lost.append(
-                f"{record['failures'][0]} as the selection aligns its segment; "
-                f"{terms.another_reference(term, code)}"
-            )
-        for occurrence in record["occurrences"]:
-            if not occurrence["passes"]:
-                refused.setdefault(occurrence["thought"], []).append("terms")
-    if lost:
-        raise SystemExit("\n".join(lost))
-    plan = caption_rate.plan(code, repository.read(edition.script), film)
-    for name in caption_rate.refused(plan, ordered, aligned):
-        refused.setdefault(name, []).append("rate")
-    return {name: sorted(set(lines)) for name, lines in refused.items()}
-
-
-def with_gates(rows: list[dict], gate: dict | None) -> list[dict]:
-    """Each judged thought with what the selection's gates refuse of it, or that none was asked."""
-    for row in rows:
-        row["gate"] = GATE_NOT_ASKED if gate is None else gate.get(row["thought"], [])
-        if gate is not None:
-            row["failed"] = row["failed"] + [f"gate-{line}" for line in row["gate"]]
-    return rows

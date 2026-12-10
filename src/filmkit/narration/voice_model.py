@@ -18,6 +18,8 @@ REVISION = VOICE.revision
 MLX_CACHE_LIMIT_BYTES = 2 * 1024**3
 NATIVE_DECODER = "official native chunked_decode"
 NATIVE_STREAM = False
+# The samples one token of the model decodes to (its speech tokenizer's decode_upsample_rate).
+TOKEN_SAMPLES = 1920
 
 
 def request_fingerprint(request: dict) -> str:

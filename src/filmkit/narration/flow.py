@@ -563,6 +563,19 @@ def articulation_rate(code: str, text: str, words: list[dict]) -> float:
     return syllables(text, code) / max(articulated, LEAST_ARTICULATED_SECONDS)
 
 
+def thought_rates(code: str, narrated: list[Narrated]) -> dict[str, float]:
+    """Each thought's speaking rate as a record states it, by its name, on its segment's words."""
+    return {
+        item.label(index): stated_rate(
+            articulation_rate(code, text, item.words[span.first : span.last + 1])
+        )
+        for item in narrated
+        for index, (span, text) in enumerate(
+            zip(thought_spans(item.text, item.words, item.groups), item.groups, strict=True)
+        )
+    }
+
+
 def stated_rate(rate: float) -> float:
     """A speaking rate as a record states it, which a line judges: to the hundredth."""
     return round(rate, 2)

@@ -43,24 +43,24 @@ occurrence of a heteronym target of the listening plan that no reading then name
 (`filmkit.review.listening_plan`).
 
 A `captions` edit [segment, from, to] breaks a run of a segment's caption lines, authored or its
-language's own, again into lines of the same characters, after the carries; a `text` edit
-[place, old, new] replaces a phrase that stands exactly once in a text of the edition outside its
-narration, named as the concept check names it without the edition's code, the player summary
-in the declaration's text (`filmkit.edition_texts`). A `rate_reference` edit [[tempo]] makes the
+language's own, again into lines of the same characters, after the carries; a `text` edit [place,
+old, new] replaces a phrase that stands exactly once in a text of the edition outside its
+narration, named as the concept check names it without the edition's code, the player summary in
+the declaration's text (`filmkit.edition_texts`). A `rate_reference` edit [[tempo]] makes the
 edition's rate reference at that tempo with the stretch its step names and binds it into the cast
-(`filmkit.narration.references.make`), writing its recording beside the edition's reference; a
-rate reference the cast already holds at that tempo is not stretched again where its recording
-stands, and a stretch that gives others is refused. Nothing is written, script, cast, readings,
-reference recording or declaration, unless every edit of every edition applies, and a script that
-breaks an anchor's rule is refused before and after its edits. The report names each changed
-segment's thoughts and retakes and, for a segment that marks anchors, each anchor marked, restated,
-removed, reworded, moved, moved by rank and moved to another thought, each kind apart, a move by
-rank into another thought among both; an anchor that a rewrite restates on its own words in its own
-thought is kept, as a replacement keeps one, and named among none. For a segment that authors its
-lines, it names each line carried, joined or broken again (`caption_lines`); and for one whose
-readings key an offset in it or with an occurrence to record, each reading moved, released or to
-record (`readings`). Beside them, `texts` names each text outside the narration that changed, before
-and after.
+(`filmkit.narration.references.make`), writing its recording beside the edition's reference, the
+new one where the same edits replace it; where the cast already holds that tempo, its recording is
+written again only where it does not stand, and a stretch that gives other bytes is refused.
+Nothing is written, script, cast, readings, reference recording or declaration, unless every edit
+of every edition applies, and a script that breaks an anchor's rule is refused before and after its
+edits. The report names each changed segment's thoughts and retakes and, for a segment that marks
+anchors, each anchor marked, restated, removed, reworded, moved, moved by rank and moved to another
+thought, each kind apart, a move by rank into another thought among both; an anchor that a rewrite
+restates on its own words in its own thought is kept, as a replacement keeps one, and named among
+none. For a segment that authors its lines, it names each line carried, joined or broken again
+(`caption_lines`); and for one whose readings key an offset in it or with an occurrence to record,
+each reading moved, released or to record (`readings`). Beside them, `texts` names each text
+outside the narration that changed, before and after.
 
 A `reference` edit [record, recording], one per edition, binds the edition's reference recording
 from the record of its voice (`filmkit.narration.references.bind`), after the edition's other edits
@@ -271,7 +271,7 @@ def _replace(thoughts: dict, key: str, old: str, new: str, code: str, report: di
                 f" ({thought.text[first:last]}); restate its marks in its new text"
             )
             raise ValueError(msg)
-    kept, shift = [m for m in thought.marks if m.id not in restated], len(fresh.text) - len(old)
+    kept, shift = ([m for m in thought.marks if m.id not in restated], len(fresh.text) - len(old))
     marks = [
         *(mark for mark in kept if mark.at <= start),
         *(replaced(mark, at=mark.at + start) for mark in fresh.marks),
@@ -567,7 +567,7 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     if asked["reference"]:
         recast, recordings, bound = references.bind(code, asked["reference"], recast)
     if asked["rate_reference"]:
-        recast, slower, made = references.make(code, asked["rate_reference"], recast)
+        recast, slower, made = references.make(code, asked["rate_reference"], recast, recordings)
         recordings |= slower
     sources = {
         path: value

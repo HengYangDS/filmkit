@@ -501,6 +501,19 @@ def cast_loaded(cast: dict) -> dict:
     return {key: cast[key] for key in read if key in cast}
 
 
+def rate_references(cast: dict) -> dict[float, object]:
+    """The rate references a cast holds, each's SHA-256 by its tempo, the tempo nearest 1 first:
+    the one reading of them by whoever narrates from one. An entry without a tempo, which the
+    question `references` refuses (`filmkit.narration.references.rate_refusals`), is left out."""
+    rates = cast.get("rate_references")
+    held = {
+        rate["tempo"]: rate.get("reference_sha256")
+        for rate in (rates if isinstance(rates, list) else [])
+        if isinstance(rate, dict) and type(rate.get("tempo")) in (int, float)
+    }
+    return dict(sorted(held.items(), reverse=True))
+
+
 def _cast(path: Path) -> dict:
     """What the loader reads of the cast at a path (`cast_loaded`), nothing where it holds no JSON
     object: a cast that is missing or malformed is a problem of the declaration or of the step

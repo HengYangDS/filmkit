@@ -1,8 +1,12 @@
+## Purpose
+
+Keep every thought of a film's narration at a pace its listeners can follow: one measure of a thought's speaking rate, the line a film may declare for an edition, the slowed references a thought above that line is narrated from, and the figures a reviewer judges the pace by.
+
 ## ADDED Requirements
 
 ### Requirement: A thought's speaking rate is its articulation rate
 
-The engine SHALL measure a thought's speaking rate as its syllables over the summed durations of its aligned words, counting one syllable for each character of the scripts a language counts in characters and, for every Latin word, its vowel groups with a final silent e dropped. The flow record, the judgment and the review's measurement SHALL state this one figure, to the hundredth of a syllable a second.
+The engine SHALL measure a thought's speaking rate as its syllables over the summed durations of its aligned words, counting one syllable for each character of the scripts a language counts in characters and, for every Latin word, each part between hyphens by its vowel groups, a final silent e dropped except in -le, and one at least.
 
 #### Scenario: The December English edition's 27.14
 
@@ -13,6 +17,29 @@ The engine SHALL measure a thought's speaking rate as its syllables over the sum
 
 - **WHEN** two takes of one thought speak the same words for the same durations and one holds a pause of 0.6 s between two of them
 - **THEN** both have the same speaking rate
+
+### Requirement: The judgment and the review state one speaking rate
+
+The flow record, the review's measurement and the judgment of every take the narration holds SHALL state this one figure, read on the alignment of the thought's whole segment, to the hundredth of a syllable a second. A candidate, which no segment holds yet, SHALL be judged on its own alignment, and again on its segment's once it is bound.
+
+#### Scenario: A take whose own alignment reads faster than its segment's
+
+- **WHEN** a take of 28.5 reads above a line of 6.90 aligned alone and 6.79 in its segment
+- **THEN** the judgment states 6.79 and passes it, as the review's measurement does
+
+#### Scenario: One figure for the judgment and the flow record
+
+- **WHEN** a take is judged and its thought is measured in the flow record of the narration that keeps it, both from the same aligned words
+- **THEN** the rate the judgment records equals the thought's rate in the flow record
+
+### Requirement: A speaking-rate line is stated to the hundredth
+
+A film's speaking-rate line SHALL be a finite number above 0 that states no more than two decimals, as a take's rate is stated; any other SHALL be refused where the declaration is read.
+
+#### Scenario: A line finer than a stated rate
+
+- **WHEN** a film declares an English line of 6.905
+- **THEN** the declaration is refused, naming the value and that it states more than two decimals
 
 ### Requirement: A take is held to its edition's speaking-rate line
 
@@ -32,11 +59,6 @@ Where a film declares a speaking-rate line for an edition, the judgment SHALL re
 
 - **WHEN** a take's rate measures 6.903 syllables a second and its edition's line is 6.90
 - **THEN** its rate is stated as 6.90, and the take passes at its line
-
-#### Scenario: One figure for the judgment and the flow record
-
-- **WHEN** a take is judged and its thought is measured in the flow record of the narration that keeps it, both from the same aligned words
-- **THEN** the rate the judgment records equals the thought's rate in the flow record
 
 #### Scenario: A film that declares no line
 
@@ -85,19 +107,38 @@ The engine SHALL make a rate reference of an edition at a tempo by stretching th
 - **WHEN** the engine is asked for the English rate reference at tempo 0.92 and the tool is installed
 - **THEN** the recording is written at the English place for tempo 0.92 and the cast binds it with its SHA-256 and its derivation's last step
 
+#### Scenario: A voice replaced in the same edits
+
+- **WHEN** one edits file binds another reference recording and asks for a rate reference at tempo 0.92, and the cast holds one at 0.85
+- **THEN** the 0.85 rate reference is released and named, and the 0.92 one is a stretch of the new recording
+
 #### Scenario: A build
 
 - **WHEN** a film that holds rate references is built on a host without the stretch tool
 - **THEN** the build runs as on a host with it
 
+### Requirement: A rate reference follows the edition's reference
+
+The engine SHALL stretch only a recording that holds the SHA-256 its cast states, and refuse any other, naming both. An edit that changes the edition's reference recording, its transcript, its treatment or its derivation SHALL release the cast's rate references and name their tempi in its report.
+
+#### Scenario: A recording the cast does not bind
+
+- **WHEN** the recording at the English reference's place holds another SHA-256 than the cast states and a rate reference is asked for
+- **THEN** the engine refuses, naming both, and nothing is stretched or written
+
 ### Requirement: Making a rate reference changes nothing it cannot make again
 
-Where the stretch tool is missing, the engine SHALL refuse, naming the tool and how to install it. Where a rate reference of the tempo is already bound, it SHALL write nothing when the stretch gives the bound bytes, and refuse naming both SHA-256 values when it gives others. A refusal SHALL leave the film unchanged.
+Where the stretch tool is missing, the engine SHALL refuse, naming the tool and how to install it. Where a rate reference of the tempo is already bound, it SHALL write its recording only where that does not stand when the stretch gives the bound bytes, and refuse naming both SHA-256 values when it gives others. A refusal SHALL leave the film unchanged.
 
 #### Scenario: The same rate reference again
 
 - **WHEN** the engine is asked again for a bound tempo and the stretch gives the bound bytes
 - **THEN** nothing is written
+
+#### Scenario: A bound recording that is lost
+
+- **WHEN** the recording of a bound tempo is missing or damaged and the stretch gives the bound bytes
+- **THEN** the recording is written again and the cast stands
 
 #### Scenario: Another tool version
 

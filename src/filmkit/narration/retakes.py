@@ -24,6 +24,7 @@ import re
 from collections import Counter
 
 import filmkit.repository as repository
+from filmkit.declared_sources import rate_references
 from filmkit.narration.pronunciation import pronunciation_text
 from filmkit.narration.run_on import following_spoken_text, script_thoughts, valid_run_on
 from filmkit.places import rate_reference
@@ -103,15 +104,6 @@ def _a_tempo(tempo: object) -> bool:
     return type(tempo) in (int, float) and 0 < tempo < 1
 
 
-def _held(cast: dict) -> dict[float, object]:
-    """The cast's rate references, each's SHA-256 by its tempo."""
-    rates = cast.get("rate_references", [])
-    rates = rates if isinstance(rates, list) else []
-    return {
-        r["tempo"]: r.get("reference_sha256") for r in rates if isinstance(r, dict) and "tempo" in r
-    }
-
-
 def rated(plans: list[dict], cast: dict, reference: str) -> list[dict]:
     """A segment's thoughts as synthesis narrates them (design decision 4 of
     control-the-speaking-rate): each whose retake states a tempo (`apply_retakes`) with the cast's
@@ -119,7 +111,7 @@ def rated(plans: list[dict], cast: dict, reference: str) -> list[dict]:
     edition's reference at `reference` (`filmkit.places.rate_reference`) and its SHA-256, which
     the thought's request names; every other as it was. A tempo the cast holds no rate reference
     at is refused before any plan (`unheld_tempos`)."""
-    held = _held(cast)
+    held = rate_references(cast)
     return [
         plan
         if "tempo" not in plan
@@ -140,9 +132,9 @@ def unheld_tempos(cast: dict, reference: str) -> list[str]:
     each naming its thought, its segment and where that rate reference would stand beside the
     edition's reference at `reference`; a tempo that is no tempo is refused with its entry
     (`apply_retakes`)."""
-    held = _held(cast)
+    held = rate_references(cast)
     return [
-        f"thought {sid}.{key} of segment {sid}: its retake states tempo {take['tempo']:g}, and the "
+        f"thought {sid}.{key} of segment {sid}: its retake states tempo {take['tempo']}, and the "
         f"cast holds no rate reference at it, {rate_reference(reference, take['tempo'])}"
         for sid, retake in cast.get("retakes", {}).items()
         for key, take in retake.get("groups", {}).items()
@@ -161,7 +153,11 @@ def segment_take(segment: dict, cast: dict, thoughts: list[dict]) -> tuple[int, 
     temperature = retake.get(
         "temperature", cast.get("full_narration_temperature", DEFAULT_TEMPERATURE)
     )
-    return seed, temperature, apply_retakes(thoughts, retake.get("groups", {}), seed, segment["id"])
+    return (
+        seed,
+        temperature,
+        apply_retakes(thoughts, retake.get("groups", {}), seed, segment["id"]),
+    )
 
 
 def thought_text(script: dict, segment: str, index: int) -> str | None:

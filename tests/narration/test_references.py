@@ -268,10 +268,13 @@ def test_a_rate_references_last_step_that_names_no_tool_is_refused(english):
     unnamed = rated()
     for key in STRETCH:
         del unnamed["derivation"]["steps"][-1][key]
-    assert english_found(unnamed) == [
-        f"{EN.cast}: rate reference at tempo 0.92: its derivation's last step states no tool, "
-        "version, options"
-    ]
+    # One that states them empty names none either.
+    empty = rated(tool="", version="", options=[])
+    for rate in (unnamed, empty):
+        assert english_found(rate) == [
+            f"{EN.cast}: rate reference at tempo 0.92: its derivation's last step states no tool, "
+            "version, options"
+        ]
 
 
 def test_a_rate_reference_of_another_derivation_or_its_own_stretch_is_refused(english):

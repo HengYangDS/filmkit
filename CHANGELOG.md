@@ -6,20 +6,21 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Added
 
-- **A thought's speaking rate is judged, and a slowed reference gives a faster thought its
-  remedy** (OpenSpec Change `control-the-speaking-rate`). Flow's thought rate becomes the
-  articulation rate the reviews compute — syllables over the summed durations of a thought's
-  aligned words, each Latin word counted by its vowel groups with a final silent e dropped — and
-  a film declares, per edition, the fastest a thought may be spoken in
+- **A thought's speaking rate is judged, and a slowed reference gives a faster thought its remedy**
+  (OpenSpec Change `control-the-speaking-rate`). Flow's thought rate becomes the articulation rate
+  the reviews compute — syllables over the summed durations of a thought's aligned words, read on
+  its segment's alignment, each Latin word counted by its vowel groups with a final silent e dropped
+  — and a film declares, per edition, the fastest a thought may be spoken in
   `[narration.flow] speaking_rate_limit`. The judgment refuses a take above it as `speaking_rate`
-  and records every take's rate where the film declares none. A cast may hold rate references, one
-  a tempo below 1, each bound by its recording's SHA-256 and a derivation whose last step names the
+  and records every take's rate where the film declares none. A cast may hold rate references, one a
+  tempo below 1, each bound by its recording's SHA-256 and a derivation whose last step names the
   stretch tool, its version, its options, the tempo and the digest; the engine makes and binds one
-  and a build never runs the stretch. Convergence narrates a refused thought from the nearest rate
-  reference first, a round a tempo, and a retake states the tempo of the reference it was narrated
-  from. The review's measurement states each thought's rate, the edition's line and its
-  distribution. Making a rate reference needs Rubber Band 4 (`brew install rubberband`); a build
-  does not.
+  and a build never runs the stretch, and an edit that replaces the edition's reference releases
+  them. Convergence narrates a refused thought from the nearest rate reference first and moves to
+  the next only where every candidate there is still too fast, and a retake states the tempo of the
+  reference it was narrated from. The review's measurement states each thought's rate, the edition's
+  line and its distribution. Making a rate reference needs Rubber Band 4
+  (`brew install rubberband`); a build does not.
 
 ### Changed
 
@@ -34,10 +35,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   0.2.0-beta.14 reads the floor the repository declares. Its embedded OpenSpec is 2.3.0, and the
   GitHub workflow, a projection of ETHOS's CI model, takes `jdx/mise-action` v5.3.0 (OpenSpec Change
   `rebind-ethos-beta-14`).
-- **A retake may state a tempo**, the key `tempo` of an edition's retake beside its seed and its
-  texts' SHA-256; a cast of an earlier engine refuses it. A film that declares no speaking-rate
-  line and holds no rate reference narrates the takes and the media it made before, and its
-  judgment records each rate and judges none (OpenSpec Change `control-the-speaking-rate`).
+- **A take that fills the most tokens its cast allows is refused** by the `length` line: its voice
+  never ended it, and such a take, seconds of speech and then quiet to the cap, passed every line.
+- **BREAKING: a retake may state a tempo**, the key `tempo` of an edition's retake beside its seed
+  and its texts' SHA-256; an earlier engine refuses a cast that holds one. A film that declares no
+  speaking-rate line and holds no rate reference narrates the takes and the media it made before,
+  and its judgment records each rate and judges none (OpenSpec Change `control-the-speaking-rate`).
 
 ## [0.44.2] - 2026-12-08
 

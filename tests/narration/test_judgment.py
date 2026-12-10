@@ -11,7 +11,6 @@ import pytest
 
 import filmkit.film as film
 import filmkit.narration.flow as flow
-import filmkit.narration.group_generation as narration_group_generation
 import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
 import filmkit.narration.readings as narration_readings
@@ -184,24 +183,6 @@ def test_a_take_is_held_to_its_words_by_reading_and_not_to_the_recognizers_spell
     assert narration_judgment.refusal([{"thought": "26.2", **other}]) == [
         "  26.2: units: it is heard to say other words than its text"
     ]
-
-
-def test_a_take_of_one_second_or_less_is_refused_as_the_engine_refuses_such_a_recording(
-    narrated, voiced
-):
-    narrated([voiced(), voiced()])
-    record = repository.read(Edition("en").ear_first / "narration-receipt.json")["records"][0]
-    bench, held = narration_judgment.studio("en", [record])
-    path = repository.ROOT / "02-take.wav"
-    for seconds, short in ((0.8, True), (1.2, False)):
-        pcm = voiced(seconds=seconds)
-        with wave.open(str(path), "wb") as take_file:
-            take_file.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
-            take_file.writeframes(pcm.tobytes())
-        take_row = narration_judgment.measured(path, "26.2", " Second thought.", bench)
-        assert take_row["short"] is short
-        assert ("length" in narration_judgment.judge(take_row, "26", 2, held)["failed"]) is short
-        assert narration_group_generation.too_short(len(pcm), 24000) is short
 
 
 def test_a_take_records_the_sound_it_holds_after_its_last_word(narrated, voiced, monkeypatch):
