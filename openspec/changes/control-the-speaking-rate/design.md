@@ -128,6 +128,11 @@ the layout measured here.
      choice keeps the convergence's widest margin, the rate's margin among them, within the
      nearest tempo that gave one.
    - **Applies to:** `narration/converge.py`, `narration/candidates.py`.
+   - **Ladder's end:** a round past the last tempo narrates again from that slowest reference at
+     the round's own seeds, rather than spending a round on nothing; the seeds are what the round
+     changes, and a thought the last tempo cannot bring under the line is what the `--rounds`
+     bound reports. Recorded from the builder's question of 10 December 2026 and decided here
+     (coordinator's call; the owner's words do not reach it).
    - **Reopened when:** a film's line refuses thoughts that no rate reference brings under it; the
      ladder then ends in its text, as now.
 6. **The review states each thought's rate by the same measure.**
