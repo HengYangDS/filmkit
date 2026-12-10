@@ -62,10 +62,10 @@ the released films — runs as the child of one host ticket, `ethos host run --w
 
 ## 7. Acceptance
 
-- [ ] 7.1 Run the line on the released films: every thought's flow rate in each released edition,
+- [x] 7.1 Run the line on the released films: every thought's flow rate in each released edition,
       each edition's median, 95th percentile and fastest rate, and the thoughts a line at that
       95th percentile would refuse, with their lengths. Done when the record in the evidence names
-      every released edition.
+      every released edition. (`task-7.1-the-released-films.md`, all eight editions)
 - [ ] 7.2 Converge a scratch copy of the DDWG film's December English edition with a line of 6.90 and
       rate references at 0.97 and 0.92, and record every thought the line refuses, which tempo
       narrated it anew, its rate and its span. Done when the record shows every refused thought
