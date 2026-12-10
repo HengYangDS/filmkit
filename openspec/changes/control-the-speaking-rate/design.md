@@ -174,10 +174,14 @@ own Change, at the owner's word, before it holds a rate reference.
   on the samples sent on 10 December 2026. If it is not, decision 2 is reopened, and the choice
   lies between a stretch after synthesis, which needs the receipts' invariant and the film's
   pacing changed at his word, and new words.
-- Which of the DDWG film's English thoughts does its line send back? By the articulation rate the
-  reviewers' 6.90 is the edition's 95th percentile in the same count, and it refuses eleven
-  thoughts; the review faulted one, 27.14. Whether all eleven are narrated anew, or 27.14 alone
-  with the others declared exceptions, is the owner's decision, put to him on 10 December 2026.
+- The DDWG film's English line is 6.90, its edition's 95th percentile in the articulation rate.
+  It refuses eleven thoughts, and all eleven are narrated anew from the rate references; the
+  owner decided so on 10 December 2026 (his words 「选 1，都重录」 at 20:12). Whether the line may
+  take another value is the film's to change in its own Change.
+- Does a take under 6.90 also meet the review's span for 27.14 (at least 252 words a minute, a
+  span of at least 11.2 s)? With its 0.60 s inner pause that needs about 6.60 or slower, which
+  only two of the five tempo-0.92 takes reach. If the edition's round 5 still refuses 27.14, the
+  ladder ends in its words, which the owner approves.
 
 ## Sources
 
