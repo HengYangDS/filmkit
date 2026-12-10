@@ -1,0 +1,185 @@
+## Context
+
+The proposal states the need: a thought the speech model speaks faster than its film allows has no
+remedy in the engine today. What the engine already holds bears on every decision below.
+
+- **A thought's rate is measured and never judged.** `narration/flow.py` measures each thought
+  over its aligned span: its syllables (Chinese characters, each Latin word's vowel groups) over
+  its voiced seconds, the 40 ms windows at -40 dBFS or more. The steps between adjacent thoughts
+  go to the listening plan and the review's measurement, and refuse nothing.
+- **A take is never stretched.** Every thought's receipt states `post_tempo_transform: false`,
+  and validation refuses a retained recording that states anything else. A take is the model's
+  speech as it was sampled.
+- **A reference is a recording the film holds, bound by its derivation.** `narration/references.py`
+  reads a cast's `derivation` as the chain from the film's identity recording to its reference:
+  each step states its request or that it was recorded, and its `made_sha256`; the last step's is
+  the cast's `reference_sha256`. Narration refuses a reference whose bytes are not that digest.
+- **A refused thought gets candidates by seed.** Convergence narrates a refused thought again at
+  the audition's seeds and binds the choice into the cast's retakes beside its texts' SHA-256.
+- **The speech model takes no rate.** Qwen3-TTS 1.7B Base under mlx-audio 0.6.8 documents its
+  `speed` as not supported; mlx-audio's main branch on 9 December 2026 still does. Its voice
+  clone conditions on the whole reference and the whole text before it speaks [S1].
+
+On 10 December 2026 one thought of the DDWG film's English edition, 27.14, was narrated from the
+edition's reference and from two stretches of it, at five seeds each, with the engine's own
+synthesis [S2]. By flow's measure, the takes from the reference read 7.82 to 8.16 syllables a
+second (median 7.99); from the reference at tempo 0.92, 7.30 to 7.50 (median 7.36); from tempo
+0.85, 6.78 to 7.15. The reviewer's measure, syllables over articulated seconds, moved alike: median
+7.42, then 6.73. The clone follows its reference's pace. In the official streaming layout of
+Qwen3-TTS a slowed reference changed nothing [S3]; mlx-audio prefills the whole text, which is
+the layout measured here.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- A film declares, per edition, the fastest a thought may be spoken, and every take is held to it
+  by the measure the engine already records.
+- A thought spoken too fast converges by the engine's own means, as a thought refused by any other
+  line does, with no seed, tempo or word chosen by a person.
+- The take stays the model's speech, and the voice moves from the approved one only through
+  recordings the owner has heard.
+
+**Non-Goals:**
+
+- Changing a take's speed after it is made. The convergence's design keeps this out, and the
+  receipts' `post_tempo_transform` stays false.
+- A speech model with duration control, a line for speech that is too slow, and any film's words
+  or the value of its line.
+- A better syllable count. Flow's vowel-group count stays as it is; changing it changes every
+  recorded rate and is a Change of its own.
+
+## Decisions
+
+1. **The line judges the rate that flow already measures.**
+   - **Rests on:** flow's thought rate is the engine's one per-thought speaking rate; the review's
+     measurement reports chapter rates and the steps flow records. No other per-thought rate exists
+     in the engine.
+   - **Considered:** (a) a new measure by the pinned CMUdict over articulated seconds, as the
+     reviewers' scripts count; (b) the review's acoustic syllable nuclei, which need no text; (c)
+     flow's thought rate, judged by a declared line.
+   - **Chosen because:** (c) keeps one owner of the figure, so the judgment, the listening plan and
+     the review read the same number. (a) would be a second rate beside flow's; (b) is counted by
+     peaks and is noisy over one thought's few seconds.
+   - **Applies to:** `narration/flow.py` (the measure), `narration/judgment.py` (the line, named
+     `speaking_rate`), the film's `[narration.flow]` (the value, per edition).
+   - **Reopened when:** a calibration set (the convergence's decision 7) shows the count
+     disagreeing with what listeners hear as fast.
+2. **What a seed cannot give is the reference's to give: rate references.**
+   - **Rests on:** the measurement above; the receipts' invariant; the convergence's decision 8,
+     which gives the reference what a search over seeds cannot reach; the owner's decision of 10
+     December 2026 that the root remedy is the engine's capability and new words the lesser one.
+   - **Considered:** (a) stretching the chosen take after synthesis, by Rubber Band R3 or FFmpeg
+     `atempo` [S4]; (b) a speech model that takes a duration, IndexTTS-2.5 or CosyVoice 3 [S5];
+     (c) steering the model's hidden state toward a slower rate [S6]; (d) new words; (e) slower
+     references from which the model speaks at its own pace.
+   - **Chosen because:** (e) leaves every take as the model sampled it and slows it by the amount
+     measured above. (a) stretches every word of a take, including those already at pace, breaks
+     the receipts' invariant and the pacing a film declares; its artefacts at 0.9 to 0.98 have no
+     published listening test. (b) is a new voice for the owner's ear, and the model interface of
+     the convergence's decision 6 already admits it as a measurement. (c) is a paper without code.
+     (d) is the owner's, and the ladder already ends there.
+   - **Applies to:** `narration/references.py`, synthesis, retakes and convergence.
+   - **Reopened when:** the owner's ear refuses the voice of a rate reference (Open Questions).
+3. **A rate reference is a recording the film holds, bound like its reference.**
+   - **Rests on:** the derivation chain and its `made_sha256`; Rubber Band 4.0.0 gave the same
+     bytes in three runs of one stretch; this host's FFmpeg 9.1 has `atempo` and no Rubber Band
+     filter.
+   - **Considered:** (a) the engine stretches the reference at every narration, which makes Rubber
+     Band a host tool of every build; (b) the film holds each rate reference, and its cast states
+     it with the edition's derivation and one step more, the tool, its version, its options and
+     the tempo, and the recording's SHA-256; one command makes the recording once.
+   - **Chosen because:** (b) needs no new tool to build a film, the digest binds the bytes whatever
+     a later tool would give, and the owner hears the exact bytes that narrate. The tool is named
+     in the step, so `atempo` or another can be measured without a change of code.
+   - **Applies to:** the cast's `rate_references`, one entry a tempo; `references.py` reads each
+     chain as it reads the reference's; a command that makes and binds one.
+   - **Reopened when:** not applicable.
+4. **A thought names the reference it is narrated from.**
+   - **Rests on:** a thought's request already names its own seed and run-on beside the settings
+     its recording shares, and its fingerprint binds them.
+   - **Considered:** (a) a segment narrated from a rate reference whole; (b) a thought's retake
+     stating the tempo of its reference beside its seed, its request naming that reference's
+     SHA-256.
+   - **Chosen because:** (b) changes the one thought that needs it. (a) would re-narrate thoughts
+     the owner has heard and accepted.
+   - **Applies to:** `narration/retakes.py`, `narration/thought_groups.py`, synthesis.
+   - **Reopened when:** not applicable.
+5. **A thought too fast gets candidates from the rate references, nearest its own pace first.**
+   - **Rests on:** the convergence's rounds and margins; the measurement, where the slower the
+     reference, the further the voice may move (one take of five from tempo 0.85 ran to the token
+     cap, 168 s).
+   - **Considered:** (a) every refused thought narrated from every rate reference; (b) a thought
+     the `speaking_rate` line refuses narrated from the rate references in order of tempo, the one
+     nearest 1 first, a round a tempo, at the audition's seeds; a thought refused by other lines
+     alone keeps its candidates from the reference.
+   - **Chosen because:** (b) takes the smallest step from the approved voice that the line needs,
+     and spends no narration on thoughts whose rate already passes. Among accepted candidates the
+     choice keeps the convergence's widest margin, the rate's margin among them, within the
+     nearest tempo that gave one.
+   - **Applies to:** `narration/converge.py`, `narration/candidates.py`.
+   - **Reopened when:** a film's line refuses thoughts that no rate reference brings under it; the
+     ladder then ends in its text, as now.
+6. **The review states each thought's rate by the same measure.**
+   - **Rests on:** three review rounds of the DDWG film's English edition scored narration
+     performance by a rate the reviewers computed with their own scripts.
+   - **Considered:** (a) the reviewers keep their scripts; (b) the review's measurement states every
+     thought's rate from flow, the edition's line and its distribution (median, 95th percentile,
+     fastest), so a reviewer judges the engine's figure.
+   - **Chosen because:** (b) gives the judgment and the review one figure.
+   - **Applies to:** `review/measurement.py`.
+   - **Reopened when:** not applicable.
+
+**Authority.** The engine measures, judges against a declared line and offers rate references. The
+film owns its line's value, which rate references it holds and the words of its cast. The owner
+hears every rate reference before a film declares it. A film whose cast declares that its
+reference is used unchanged, as the DDWG film's English cast does, changes that declaration in its
+own Change, at the owner's word, before it holds a rate reference.
+
+## Risks / Trade-offs
+
+- **A short thought gives a noisy rate** → flow says so of its steps. The line is the film's; the
+  acceptance task runs the line on the released films and names every thought it would refuse,
+  with its length, before a film declares a value.
+- **A slower reference may move the voice** → the owner hears every rate reference first; tempi
+  are offered from the nearest to 1.
+- **A slower reference may run a take away** → the length line and the token cap refuse such a
+  take; it costs narration time, not a wrong take.
+- **The lever is measured on one thought** → its size on other thoughts is unproved until an
+  edition converges with it; the DDWG English edition is that measurement.
+- **Rubber Band is licensed GPL-2.0-or-later** → it runs as a separate program, once, when a rate
+  reference is made; no build runs it and nothing links it.
+
+## Migration Plan
+
+- A film that declares no line and holds no rate reference narrates the same takes and the same
+  media; its judgment records state the rate as not judged.
+- A cast whose retake states a tempo is refused by an earlier engine; this is the Change's one
+  breaking interface.
+- The DDWG film adopts the release in its December edition's lane: it measures the edition by
+  flow, the owner hears the offered rate references and agrees the line, the cast's English
+  declaration is amended, the edition converges and is rebuilt, and its review opens a new round.
+
+## Open Questions
+
+- Is the voice from the reference at tempo 0.92 still the owner's English voice? His ear decides,
+  on the samples sent on 10 December 2026. If it is not, decision 2 is reopened, and the choice
+  lies between a stretch after synthesis, which needs the receipts' invariant and the film's
+  pacing changed at his word, and new words.
+- What value does the DDWG film's English line take in flow's measure? The reviewers' 6.90 is a
+  95th percentile in another count; the film states its own.
+
+## Sources
+
+- [S1] mlx-audio `qwen3_tts.py` on `main` at `c69a7fce` (9 December 2026), the `speed`
+  docstring; the research report, `build/evidence/control-the-speaking-rate/research-report.md`.
+- [S2] The measurement: `build/evidence/control-the-speaking-rate/` (`ref_rate.py`,
+  `measures.jsonl`, `flow_rate.py`, `flow-rate.jsonl`, `recordings.sha256`, the ticket's lines).
+- [S3] Qwen3-TTS issue 290 and pull request 362:
+  <https://github.com/QwenLM/Qwen3-TTS/issues/290>, <https://github.com/QwenLM/Qwen3-TTS/pull/362>.
+- [S4] Rubber Band Library, <https://breakfastquay.com/rubberband/>; FFmpeg `atempo`,
+  <https://github.com/FFmpeg/FFmpeg/blob/master/libavfilter/af_atempo.c>; Quené (2007), the
+  just noticeable difference for tempo in speech, <https://doi.org/10.1016/j.wocn.2006.09.001>.
+- [S5] IndexTTS-2.5, <https://github.com/index-tts/index-tts>; CosyVoice 3,
+  <https://github.com/FunAudioLLM/CosyVoice>.
+- [S6] Activation steering of Qwen3-TTS's rate, <https://arxiv.org/abs/2609.33810>.
