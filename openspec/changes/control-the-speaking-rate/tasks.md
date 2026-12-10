@@ -67,8 +67,8 @@ the released films — runs as the child of one host ticket, `ethos host run --w
       95th percentile would refuse, with their lengths. Done when the record in the evidence names
       every released edition. (`task-7.1-the-released-films.md`, all eight editions)
 - [ ] 7.2 Converge a scratch copy of the DDWG film's December English edition with a line of 6.90 and
-      rate references at 0.97 and 0.92, and record every thought the line refuses, which tempo
-      narrated it anew, its rate and its span. Done when the record shows every refused thought
+      rate references at 0.92 and 0.85 (the owner's choice, D-160 and D-161), and record every
+      thought the line refuses, which tempo narrated it anew, its rate and its span. Done when the record shows every refused thought
       under the line or names what the convergence could not settle, and no take of a thought the
       line passes changed.
 - [ ] 7.3 Give the Change one independent review by a reviewer that has not seen it, and answer

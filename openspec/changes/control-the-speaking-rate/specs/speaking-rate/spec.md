@@ -2,7 +2,7 @@
 
 ### Requirement: A thought's speaking rate is its articulation rate
 
-The engine SHALL measure a thought's speaking rate as its syllables over the summed durations of its aligned words, counting one syllable for each character of the scripts a language counts in characters and, for every Latin word, its vowel groups with a final silent e dropped. The flow record, the judgment and the review's measurement SHALL state this one figure.
+The engine SHALL measure a thought's speaking rate as its syllables over the summed durations of its aligned words, counting one syllable for each character of the scripts a language counts in characters and, for every Latin word, its vowel groups with a final silent e dropped. The flow record, the judgment and the review's measurement SHALL state this one figure, to the hundredth of a syllable a second.
 
 #### Scenario: The December English edition's 27.14
 
@@ -16,7 +16,7 @@ The engine SHALL measure a thought's speaking rate as its syllables over the sum
 
 ### Requirement: A take is held to its edition's speaking-rate line
 
-Where a film declares a speaking-rate line for an edition, the judgment SHALL refuse a take of that edition whose speaking rate is above the line, naming the line `speaking_rate` with the take's rate and the line. Where the film declares none, the judgment SHALL record each take's rate and judge none, and the takes, choices and media of a narration SHALL be the ones it made before the line existed.
+Where a film declares a speaking-rate line for an edition, the judgment SHALL refuse a take of that edition whose speaking rate, stated to the hundredth, is above the line, naming the line `speaking_rate` with the take's rate and the line. Where the film declares none, the judgment SHALL record each take's rate and judge none, and the takes, choices and media of a narration SHALL be the ones it made before the line existed.
 
 #### Scenario: A take above its line
 
@@ -27,6 +27,11 @@ Where a film declares a speaking-rate line for an edition, the judgment SHALL re
 
 - **WHEN** a take reads exactly its edition's line
 - **THEN** the `speaking_rate` line passes
+
+#### Scenario: A take within half a hundredth of its line
+
+- **WHEN** a take's rate measures 6.903 syllables a second and its edition's line is 6.90
+- **THEN** its rate is stated as 6.90, and the take passes at its line
 
 #### Scenario: One figure for the judgment and the flow record
 

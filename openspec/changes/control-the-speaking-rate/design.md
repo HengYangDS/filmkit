@@ -65,9 +65,11 @@ the layout measured here.
      thought rate; (d) the same with CMUdict's count.
    - **Chosen because:** (c) measures what the reviews and the owner's floor already hold a thought
      to, and keeps one owner: the judgment, the listening plan and the review read flow's one
-     figure. (a) refuses the wrong thoughts; (b) is counted by peaks and is noisy over one
-     thought's few seconds; (d) needs a dictionary at every measurement and moves the reviews'
-     figures for a gain nobody has heard.
+     figure. Each figure is stated to the hundredth, the precision the reviews and the owner use,
+     and the line judges that stated figure: a take within half a hundredth of its line is at its
+     line, and no refusal reads "6.90, above 6.90". (a) refuses the wrong thoughts; (b) is counted
+     by peaks and is noisy over one thought's few seconds; (d) needs a dictionary at every
+     measurement and moves the reviews' figures for a gain nobody has heard.
    - **Applies to:** `narration/flow.py` (the measure; its continuity steps change their recorded
      values and still refuse nothing), `narration/judgment.py` (the line, named `speaking_rate`),
      the film's `[narration.flow]` (the value, per edition).
@@ -175,19 +177,24 @@ own Change, at the owner's word, before it holds a rate reference.
   lies between a stretch after synthesis, which needs the receipts' invariant and the film's
   pacing changed at his word, and new words.
 - The DDWG film's English line is 6.90, its edition's 95th percentile in the articulation rate.
-  It refuses eleven thoughts, and all eleven are narrated anew from the rate references; the
-  owner decided so on 10 December 2026 (his words 「选 1，都重录」 at 20:12). Whether the line may
-  take another value is the film's to change in its own Change.
+  Eleven thoughts measure above it as the reviews' unrounded count reads it, and ten are refused:
+  the eleventh, 26.12 at 6.903, reads 6.90 to the hundredth and is at its line (decision 1). The
+  owner decided on 10 December 2026 that all eleven are narrated anew (his words 「选 1，都重录」,
+  20:12, on the report that told him eleven); the film therefore gives 26.12 a retake at a rate
+  reference too, its cast's choice, though the line passes it. Whether the line may take another
+  value is the film's to change in its own Change.
 - Does a take under 6.90 also meet the review's span for 27.14 (at least 252 words a minute, a
   span of at least 11.2 s)? With its 0.60 s inner pause that needs about 6.60 or slower, which
   two of the five tempo-0.92 takes reach (6.53 and 6.58; the lane's record,
   `build/evidence/control-the-speaking-rate/what-the-references-give.md`). If the edition's round
   5 still refuses 27.14, the ladder ends in its words, which the owner approves.
-- Which tempo settles 27.1? It is sixteen syllables over nine words, and at 0.92 none of five
-  takes reaches 6.90; at 0.88 four of five read 6.897, and at 0.85 all five reach it. A thought
-  this short is judged by one or two aligner frames (0.08 s steps move its rate by about 0.25).
-  The owner approved tempi 0.97 and 0.92; a third goes to his ear before a film holds it, and its
-  other way is its words.
+- 27.1 is settled at tempo 0.85, which the owner chose on 10 December 2026 22:33 (「用 0.85 档」,
+  D-161), on the take that reads 6.667. The thought is sixteen syllables over nine words; at 0.92
+  none of five takes reaches 6.90, at 0.88 four of five read 6.897 and one 7.143, at 0.85 all five
+  are under it. A thought this short is judged by one or two aligner frames (0.08 s steps move its
+  rate by about 0.25). Tempo 0.97 was offered and not confirmed, so a film declares 0.92 and 0.85
+  only; the ten other thoughts pass at 0.92. The 0.85 take reaches the owner's ear in the edition's
+  acceptance listening, as every take of the edition does.
 
 ## Sources
 
