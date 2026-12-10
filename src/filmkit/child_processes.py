@@ -138,6 +138,9 @@ HOST_TOOLS = {
     "ffprobe": HostTool("brew install ffmpeg", "ffprobe", ("-version",)),
     "exiftool": HostTool("brew install exiftool", "ExifTool", ("-ver",)),
     "rsync": HostTool("brew install rsync"),
+    # Not a build's: the stretch a rate reference is made by, one command at a time
+    # (`filmkit.narration.references.make`).
+    "rubberband": HostTool("brew install rubberband"),
 }
 
 

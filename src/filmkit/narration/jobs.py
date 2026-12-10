@@ -28,7 +28,7 @@ from filmkit.narration.pronunciation import (
     read_spoken,
     validate_language_reference,
 )
-from filmkit.narration.retakes import segment_take
+from filmkit.narration.retakes import rated, segment_take, unheld_tempos
 from filmkit.narration.thought_groups import (
     RetainedUtteranceError,
     cast_speech,
@@ -182,9 +182,11 @@ def below_root(option: str, named: str, *, file: bool = False) -> Path:
 def check_cast(cast: dict, reference: str) -> None:
     """Refuse a cast that does not condition the narrator on its exact reference: the recording
     at `reference`, compared with the cast's digest by the one comparison of a reference with its
-    owner's digest (`references.recording_against_digest`), and the cast's transcript."""
+    owner's digest (`references.recording_against_digest`), the cast's transcript, its rate
+    references, each bound beside `reference` (`references.rate_refusals`), and each retake whose
+    tempo names none of them (`retakes.unheld_tempos`)."""
     # Imported here, as the film is: the module loads the film's declaration.
-    from filmkit.narration.references import recording_against_digest
+    from filmkit.narration.references import rate_refusals, recording_against_digest
 
     if not cast.get("reference_text"):
         msg = "A cast conditions the narrator in ICL mode on its reference transcript"
@@ -192,6 +194,8 @@ def check_cast(cast: dict, reference: str) -> None:
     held, stated = repository.sha(reference), cast.get("reference_sha256")
     if refusal := recording_against_digest(reference, held, stated, "the cast"):
         raise RuntimeError(refusal)
+    if found := rate_refusals(cast, reference, "the cast") + unheld_tempos(cast, reference):
+        raise RuntimeError("\n".join(found))
     # mlx-audio raises ICL penalties to 1.5 (read in 0.6.6); a cast may declare a lower one.
     penalty = cast.get("icl_repetition_penalty")
     if penalty is not None and (type(penalty) is not float or not 1 <= penalty < 1.5):
@@ -217,6 +221,7 @@ def speech_plan(request: Request) -> list[Job]:
     for segment in request.segments:
         thoughts = native_utterance_plan(segment, request.contract)
         seed, temperature, plan = segment_take(segment, request.cast, thoughts)
+        plan = rated(plan, request.cast, request.reference)
         speech = cast_speech(
             request.cast,
             reference=request.reference,

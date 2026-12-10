@@ -6,7 +6,9 @@ import json
 
 import pytest
 
+import filmkit.narration.jobs as jobs
 import filmkit.narration.references as references
+import filmkit.places as places
 import filmkit.repository as repository
 from filmkit.places import IDENTITY
 from filmkit.production import Edition
@@ -200,3 +202,117 @@ def test_no_treatment_finds_nothing_of_the_treatment(root):
     assert "reference_treatment" not in value
     assert "reference_treatment" not in value["derivation"]["steps"][-1]
     assert found(value) == []
+
+
+SLOWED = b"the English reference at tempo 0.92"
+STRETCH = {"tool": "rubberband", "version": "4.0.0", "options": ["-3", "-F", "-q"]}
+
+
+def rated(tempo: float = 0.92, data: bytes = SLOWED, **step) -> dict:
+    """A rate reference at `tempo` of a recording holding `data`: the cast's derivation and a last
+    step of Rubber Band's stretch that made it, with `step`'s keys over that step's."""
+    reference = cast()["derivation"]
+    last = {**STRETCH, "tempo": tempo, "made_sha256": repository.content_sha(data), **step}
+    derivation = {**reference, "steps": [*reference["steps"], last]}
+    return {
+        "tempo": tempo,
+        "reference_sha256": repository.content_sha(data),
+        "derivation": derivation,
+    }
+
+
+@pytest.fixture
+def english(root):
+    """The English reference, the Chinese one's bytes, and its rate reference at tempo 0.92."""
+    for place, data in ((EN.places.reference, REFERENCE_BYTES), (rate_reference(0.92), SLOWED)):
+        (root / place).parent.mkdir(parents=True, exist_ok=True)
+        (root / place).write_bytes(data)
+    return root
+
+
+def rate_reference(tempo: float) -> str:
+    return places.rate_reference(EN.places.reference, tempo)
+
+
+def english_found(*rates: dict) -> list[str]:
+    """What the check finds of the English edition whose cast holds `rates`."""
+    repository.write(EN.cast, cast(rate_references=list(rates)))
+    try:
+        references.check("en")
+    except references.BindingError as error:
+        return str(error).splitlines()
+    return []
+
+
+def test_a_rate_reference_bound_by_its_tempo_digest_and_stretch_passes(english):
+    # The cast binds it by its tempo, its SHA-256, and the reference's chain with one step more,
+    # which names Rubber Band 4.0.0, its options, the tempo and that SHA-256.
+    assert rate_reference(0.92) == "assets/audio/en/narration-reference-tempo-0.92.wav"
+    assert english_found(rated()) == []
+    jobs.check_cast(cast(rate_references=[rated()]), EN.places.reference)
+
+
+def test_a_rate_reference_whose_bytes_changed_is_refused_naming_its_tempo_and_both_digests(english):
+    (english / rate_reference(0.92)).write_bytes(SLOWED + b"!")
+    held, stated = repository.content_sha(SLOWED + b"!"), repository.content_sha(SLOWED)
+    assert english_found(rated()) == [
+        f"{rate_reference(0.92)} holds SHA-256 {held}, not {EN.cast}: rate reference at tempo "
+        f"0.92's {stated}"
+    ]
+    # Narration that reads the cast refuses it too, before it narrates anything.
+    with pytest.raises(RuntimeError, match=f"rate reference at tempo 0.92's {stated}"):
+        jobs.check_cast(cast(rate_references=[rated()]), EN.places.reference)
+
+
+def test_a_rate_references_last_step_that_names_no_tool_is_refused(english):
+    unnamed = rated()
+    for key in STRETCH:
+        del unnamed["derivation"]["steps"][-1][key]
+    assert english_found(unnamed) == [
+        f"{EN.cast}: rate reference at tempo 0.92: its derivation's last step states no tool, "
+        "version, options"
+    ]
+
+
+def test_a_rate_reference_of_another_derivation_or_its_own_stretch_is_refused(english):
+    other = rated()
+    other["derivation"]["steps"][0]["seed"] = 1
+    stretched, made = rated(tempo=0.85), repository.content_sha(b"another stretch")
+    stretched["tempo"] = 0.92
+    assert english_found(other) == [
+        f"{EN.cast}: rate reference at tempo 0.92: its derivation is not the reference's and one "
+        "step more"
+    ]
+    assert english_found(rated(made_sha256=made)) == [
+        f"{EN.cast}: rate reference at tempo 0.92: its derivation's last step made SHA-256 {made}, "
+        f"not the rate reference's {repository.content_sha(SLOWED)}"
+    ]
+    assert english_found(stretched) == [
+        f"{EN.cast}: rate reference at tempo 0.92: its derivation's last step stretched to tempo "
+        "0.85"
+    ]
+
+
+def test_a_tempo_held_twice_or_out_of_range_is_refused_naming_it(english):
+    assert english_found(rated(), rated()) == [
+        f"{EN.cast}: rate reference at tempo 0.92 is held twice"
+    ]
+    for tempo in (1.05, 0, "0.92"):
+        assert english_found(rated(), rated(tempo=tempo)) == [
+            f"{EN.cast}: rate reference at tempo {json.dumps(tempo)} is out of range: a rate "
+            "reference is slower than its reference, a tempo above 0 and below 1"
+        ]
+
+
+def test_a_rate_reference_whose_recording_is_missing_is_refused_naming_its_place(english):
+    (english / rate_reference(0.92)).unlink()
+    assert english_found(rated()) == [
+        f"{EN.cast}: rate reference at tempo 0.92: no recording stands at {rate_reference(0.92)}"
+    ]
+
+
+def test_narration_refuses_a_retake_whose_tempo_the_cast_does_not_hold(english):
+    retake = {"seed": 4677, "text_sha256": "0" * 64, "tempo": 0.85}
+    value = cast(rate_references=[rated()], retakes={"27": {"groups": {"14": retake}}})
+    with pytest.raises(RuntimeError, match=r"thought 27\.14 of segment 27: .* tempo 0\.85"):
+        jobs.check_cast(value, EN.places.reference)

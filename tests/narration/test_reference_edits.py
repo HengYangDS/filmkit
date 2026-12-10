@@ -3,11 +3,15 @@ the sample a test takes, with a stand-in identity recording that every record's 
 and the record of a voice and its recording in another film, outside the copy's root."""
 
 import json
+from pathlib import Path
 
 import pytest
 
+import filmkit.child_processes as child_processes
 import filmkit.film as film
+import filmkit.narration.jobs as jobs
 import filmkit.narration.references as references
+import filmkit.places as places
 import filmkit.repository as repository
 from filmkit.graph import cli
 from filmkit.places import IDENTITY
@@ -272,6 +276,139 @@ def test_two_records_that_cite_the_identity_where_the_film_holds_none_are_refuse
     assert f"derivation cites {IDENTITY}, where the film holds no recording" in refusal
     assert len(refusal.splitlines()) == 1
     assert held(copied) == files
+
+
+SLOWED, RUBBER_BAND = (
+    b"the English reference stretched to tempo 0.92",
+    {
+        "tool": "rubberband",
+        "version": "4.0.0",
+        "options": ["-3", "-F", "-q", "-T"],
+    },
+)
+
+
+@pytest.fixture
+def stretch(monkeypatch):
+    """Rubber Band stood in for by a tool of the test's, which writes `SLOWED` of any source at
+    its tempo, and the version it prints."""
+    calls: list[list[str]] = []
+
+    def stretches(argv: list[str]) -> None:
+        calls.append(argv)
+        Path(argv[-1]).write_bytes(SLOWED)
+
+    monkeypatch.setattr(references, "stretched", stretches)
+    monkeypatch.setattr(references, "version", lambda: "4.0.0")
+    return calls
+
+
+def tempo(edits: dict, code: str = "en") -> dict:
+    return {"rate_reference": {code: [["0.92"]]}}
+
+
+def chained(root) -> None:
+    """The sample's English cast, its derivation the chain from the identity recording that `root`
+    holds: a request and a last step that made its reference recording."""
+    cast = repository.read(EN.cast)
+    cast["derivation"] |= {
+        "identity_root": {"path": IDENTITY, "sha256": repository.sha(IDENTITY)},
+        "steps": [
+            {"mode": "voice-design", "text": cast["reference_text"], "seed": 1},
+            {
+                "recorded": "approved by the owner",
+                "made_sha256": repository.sha(EN.places.reference),
+            },
+        ],
+    }
+    repository.write(EN.cast, cast)
+
+
+def test_the_engine_makes_and_binds_a_rate_reference(root, capsys, stretch):
+    # The sample's English cast, its chain from the identity recording and a step more that names
+    # the stretch; the recording at the edition's place for its tempo.
+    chained(root)
+    before = repository.read(EN.cast)
+    report = edit(root, capsys, tempo({}))
+    (call,) = stretch
+    place = places.rate_reference(EN.places.reference, 0.92)
+    assert (root / place).read_bytes() == SLOWED
+    made = repository.content_sha(SLOWED)
+    (rate,) = repository.read(EN.cast)["rate_references"]
+    assert {key: rate[key] for key in ("tempo", "reference_sha256")} == {
+        "tempo": 0.92,
+        "reference_sha256": made,
+    }
+    assert rate["derivation"] == {
+        **before["derivation"],
+        "steps": [
+            *before["derivation"].get("steps", []),
+            {**RUBBER_BAND, "tempo": 0.92, "made_sha256": made},
+        ],
+    }
+    (source, target), options = (call[-2], call[-1]), call[1:-2]
+    assert (call[0], options) == ("rubberband", [*RUBBER_BAND["options"], "0.92"])
+    assert source == str(root / EN.places.reference) and Path(target).name == "rate-reference.wav"
+    assert report["rate_references"]["en"] == {
+        "tempo": 0.92,
+        "recording": {"path": place, "sha256": made},
+    }
+    # The check passes the cast the edit left, and so does the narration that reads it.
+    references.check("en")
+    jobs.check_cast(repository.read(EN.cast), EN.places.reference)
+
+
+def test_the_same_rate_reference_again_writes_nothing(root, capsys, stretch):
+    edit(root, capsys, tempo({}))
+
+    def again(argv: list[str]) -> None:
+        Path(argv[-1]).write_bytes(SLOWED)
+
+    stretch.clear()
+    files = held(root)
+    edit(root, capsys, tempo({}))
+    assert len(stretch) == 1
+    assert held(root) == files
+
+
+def test_a_stretch_that_gives_other_bytes_is_refused_naming_both_and_the_cast_stands(
+    root, capsys, stretch, monkeypatch
+):
+    edit(root, capsys, tempo({}))
+    bound = repository.read(EN.cast)
+    files = held(root)
+    monkeypatch.setattr(references, "stretched", lambda argv: Path(argv[-1]).write_bytes(b"!"))
+    refusal = refused(root, tempo({}))
+    other = repository.content_sha(b"!")
+    assert other in refusal and bound["rate_references"][0]["reference_sha256"] in refusal
+    assert "tempo 0.92" in refusal
+    assert held(root) == files
+    assert repository.read(EN.cast) == bound
+
+
+def test_a_host_without_the_tool_is_refused_naming_it_and_how_to_install_it(
+    root, capsys, monkeypatch
+):
+    # A tool the host lacks is no refusal of the edit's: the command cannot finish, and names it
+    # with how Homebrew installs it, on stderr, as a build names FFmpeg.
+    import shutil
+
+    monkeypatch.setattr(shutil, "which", lambda tool: None)
+    files = held(root)
+    assert refused(root, tempo({})) == str(child_processes.UNFINISHED)
+    assert capsys.readouterr().err == (
+        "No rubberband on the path; install it as Homebrew does: brew install rubberband\n"
+    )
+    assert held(root) == files
+
+
+def test_a_rate_reference_of_an_edition_whose_reference_is_missing_is_refused(
+    root, capsys, stretch
+):
+    (root / EN.places.reference).unlink()
+    refusal = refused(root, tempo({}))
+    assert refusal.startswith("filmkit edit: en: no reference recording stands at ")
+    assert stretch == []
 
 
 @pytest.mark.parametrize("cites", [False, True], ids=["Q2", "R1"])

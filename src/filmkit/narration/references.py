@@ -21,6 +21,13 @@ written in its prose is read by none. Each refusal names the cast, the step and 
 cast or a recording that is missing or cannot be read is the declaration's to name
 (`filmkit.declared_sources`), and nothing of it is found here.
 
+A cast may hold `rate_references`, a list of recordings of its reference stretched slower, each
+stating its `tempo`, above 0 and below 1 and one an entry, its `reference_sha256` and its
+`derivation`: the cast's own and one step more, which states the stretch that made it, its
+`tool`, `version`, `options` and `tempo`, and its `made_sha256` (`rate_refusals`, design decision
+3 of control-the-speaking-rate). Each stands beside the edition's reference, at its place for its
+tempo (`filmkit.places.rate_reference`); a refusal names the cast, the tempo and what is wrong.
+
 An edits file's kind `reference` binds an edition's recording from the record of its voice, one
 `[record, recording]` per edition (`bind`, design decisions 3 and 9): a JSON object stating
 `reference_sha256`, `reference_text`, `derivation` and, where the voice has one,
@@ -34,6 +41,13 @@ released, and the report names each under `released_retakes`, a segment's by its
 thought's by its name, with its seed or null where it states none, and each hearing and term
 reference of the edition (`filmkit.narration.hearings.revoiced`); where all three stand, every
 retake is kept.
+
+An edits file's kind `rate_reference` makes a rate reference of an edition at a tempo and binds it
+(`make`, design decisions 3 and 4 of control-the-speaking-rate): Rubber Band 4.0.0 stretches the
+edition's reference recording into a file outside the film, whose bytes are compared with the
+tempo's rate reference where the cast holds one, and written at the edition's place for that tempo
+and bound into the cast when nothing stands there. A document that replaces the edition's reference
+releases every rate reference with it, which `bind` names.
 """
 
 from __future__ import annotations
@@ -41,8 +55,12 @@ from __future__ import annotations
 import copy
 import json
 import re
+import subprocess
+import tempfile
+from pathlib import Path
 
 import filmkit.repository as repository
+from filmkit.child_processes import required
 from filmkit.declared_sources import (
     REFERENCE_KEYS,
     cast_loaded,
@@ -52,13 +70,18 @@ from filmkit.declared_sources import (
 )
 from filmkit.film import FILM
 from filmkit.narration import hearings
-from filmkit.places import IDENTITY
+from filmkit.places import IDENTITY, rate_reference
 from filmkit.production import CODES, Edition
 
 # What a step states of the request that made its recording, with any other settings.
 _REQUEST = ("mode", "text", "seed")
 # A SHA-256 as a cast, a record, a take and a step state it.
 _DIGEST = re.compile(r"[0-9a-f]{64}")
+# What the step that stretched a rate reference from its edition's reference states.
+STRETCH = ("tool", "version", "options", "tempo", "made_sha256")
+# The tool that makes a rate reference, and the options it stretches by (design decision 3 of
+# control-the-speaking-rate): the R3 engine, formants kept, quiet, at the tempo that follows.
+TOOL, STRETCH_OPTIONS = "rubberband", ["-3", "-F", "-q", "-T"]
 
 
 class BindingError(ValueError):
@@ -141,6 +164,62 @@ def _references() -> set[str]:
     return {Edition(code).places.reference for code in CODES}
 
 
+def rate_refusals(cast: dict, reference: str, owner: str) -> list[str]:
+    """Each refusal of the rate references of `cast`, which `owner` names, beside the edition's
+    reference recording at `reference` (design decision 3 of control-the-speaking-rate): a tempo
+    that is no number above 0 and below 1 or that another entry holds, and of each other, what
+    it lacks (`_rated`). The check's question `references` and the narration that reads the cast
+    (`filmkit.narration.jobs.check_cast`) ask it alike."""
+    rates = cast.get("rate_references", [])
+    if not isinstance(rates, list):
+        return [f"{owner}: rate_references is no list of rate references"]
+    found, held = [], set()
+    for rate in rates:
+        rate = rate if isinstance(rate, dict) else {}
+        tempo = rate.get("tempo")
+        named = f"{owner}: rate reference at tempo {json.dumps(tempo)}"
+        if type(tempo) not in (int, float) or not 0 < tempo < 1:
+            found.append(
+                f"{named} is out of range: a rate reference is slower than its reference, a "
+                "tempo above 0 and below 1"
+            )
+        elif tempo in held:
+            found.append(f"{named} is held twice")
+        else:
+            held.add(tempo)
+            found += _rated(rate, cast, rate_reference(reference, tempo), named)
+    return found
+
+
+def _rated(rate: dict, cast: dict, place: str, named: str) -> list[str]:
+    """What one rate reference lacks: its recording at its place against its SHA-256, by the one
+    comparison of a reference with its owner's digest, and its derivation as the cast's with one
+    step more, which states the stretch (`STRETCH`) that made that recording at its tempo."""
+    sha256, found = rate.get("reference_sha256"), []
+    if not (repository.ROOT / place).is_file():
+        found.append(f"{named}: no recording stands at {place}")
+    elif refusal := recording_against_digest(place, repository.sha(place), sha256, named):
+        found.append(refusal)
+    derivation = rate.get("derivation")
+    steps = derivation.get("steps") if isinstance(derivation, dict) else None
+    reference = cast.get("derivation") or {}
+    if not (isinstance(steps, list) and steps) or (
+        {**derivation, "steps": steps[:-1]} != {**reference, "steps": reference.get("steps", [])}
+    ):
+        return [*found, f"{named}: its derivation is not the reference's and one step more"]
+    last = steps[-1] if isinstance(steps[-1], dict) else {}
+    if lacking := [key for key in STRETCH if key not in last]:
+        found.append(f"{named}: its derivation's last step states no {', '.join(lacking)}")
+    if "made_sha256" in last and last["made_sha256"] != sha256:
+        found.append(
+            f"{named}: its derivation's last step made SHA-256 {last['made_sha256']}, not the "
+            f"rate reference's {sha256}"
+        )
+    if "tempo" in last and last["tempo"] != rate["tempo"]:
+        found.append(f"{named}: its derivation's last step stretched to tempo {last['tempo']}")
+    return found
+
+
 def _citations() -> dict[str, set[str]]:
     """Each edition's cast, by its place, with the recordings its derivation cites outside the
     editions' references (`filmkit.declared_sources.citations`), the sets that the loader's
@@ -166,10 +245,11 @@ def _unplaced(cited: dict[str, set[str]]) -> str:
 
 def _refusals(cast_path: str, reference: str) -> list[str]:
     """Each refusal of an edition's cast and reference recording, by their places below the
-    film's root: the recording against the cast's SHA-256 and, where the film holds the identity
-    recording (`holds_identity`), the cast's derivation as the chain to it, or where it holds it
-    only by a citation, the one refusal of that (`_unplaced`). The cast is read as the source
-    check binds it (`filmkit.declared_sources.cast_loaded`)."""
+    film's root: the recording against the cast's SHA-256, its rate references (`rate_refusals`)
+    and, where the film holds the identity recording (`holds_identity`), the cast's derivation as
+    the chain to it, or where it holds it only by a citation, the one refusal of that
+    (`_unplaced`). The cast is read as the source check binds it
+    (`filmkit.declared_sources.cast_loaded`)."""
     try:
         cast = repository.read(cast_path)
     except (OSError, ValueError):
@@ -181,6 +261,7 @@ def _refusals(cast_path: str, reference: str) -> list[str]:
         held, stated = repository.sha(reference), cast.get("reference_sha256")
         if refusal := recording_against_digest(reference, held, stated, cast_path):
             found.append(refusal)
+    found += rate_refusals(cast, reference, cast_path)
     if holds_identity(repository.ROOT, (cited := _citations()).values()):
         if not (repository.ROOT / IDENTITY).is_file():
             return [*found, _unplaced(cited)]
@@ -299,3 +380,92 @@ def _pair(entry: object) -> bool:
     return (
         isinstance(entry, list) and len(entry) == 2 and all(isinstance(path, str) for path in entry)
     )
+
+
+def _tempo(asked: object, code: str) -> float:
+    """The one tempo a `rate_reference` edit of `code` names: a number above 0 and below 1."""
+    words = (
+        "a rate_reference edit names the tempo to stretch the reference to, above 0 and below 1: "
+    )
+    if isinstance(asked, list) and len(asked) == 1 and isinstance(asked[0], list):
+        (asked,) = asked[0]
+    tempo = asked.get("tempo") if isinstance(asked, dict) else asked
+    if isinstance(tempo, str):
+        tempo = float(tempo) if re.fullmatch(r"[0-9]*\.?[0-9]+", tempo) else tempo
+    if type(tempo) not in (int, float) or not 0 < tempo < 1:
+        raise BindingError(f"{code}: {words}{json.dumps(asked)}")
+    return float(tempo)
+
+
+def version() -> str:
+    """Rubber Band's version, the first line its program prints with `--version`."""
+    found = subprocess.run(
+        [required(TOOL), "--version"], capture_output=True, text=True, check=False
+    )
+    return found.stdout.strip().splitlines()[0] if found.stdout.strip() else "unknown"
+
+
+def stretched(argv: list[str]) -> None:
+    """Run one host program that the engine starts by name and holds in `HOST_TOOLS`, writing the
+    file that `argv` names last; the one starting of the stretch, which a test stands in for."""
+    subprocess.run([required(argv[0]), *argv[1:]], check=True)
+
+
+def _stretch(source: Path, target: Path, tempo: float) -> None:
+    """Stretch `source` into `target` at `tempo` by `TOOL`."""
+    stretched([TOOL, *STRETCH_OPTIONS, f"{tempo}", str(source), str(target)])
+
+
+def make(code: str, asked: object, cast: dict) -> tuple[dict, dict[str, bytes], dict]:
+    """A `rate_reference` edit applied to a copy of an edition's cast (`make`): the cast as the
+    binding leaves it, the recording's bytes by its place where they differ from what stands
+    there, and the report's entry. The edition's reference is stretched into a file outside the
+    film, at its tempo, and where the cast holds that tempo, the stretch's SHA-256 is compared
+    with the bound one: equal writes nothing, which stands; other raises `BindingError` naming
+    both, and nothing is written.
+
+    Returns:
+        The cast and the recording's bytes, by its place, and the report's entry.
+    """
+    tempo = _tempo(asked, code)
+    source = repository.ROOT / Edition(code).places.reference
+    if not source.is_file():
+        raise BindingError(
+            f"{code}: no reference recording stands at {Edition(code).places.reference}"
+        )
+    with tempfile.TemporaryDirectory() as folder:
+        target = Path(folder) / "rate-reference.wav"
+        _stretch(source, target, tempo)
+        data = target.read_bytes()
+    sha256, place = (
+        repository.content_sha(data),
+        rate_reference(source.relative_to(repository.ROOT).as_posix(), tempo),
+    )
+    rates = cast.get("rate_references", [])
+    rates = rates if isinstance(rates, list) else []
+    held = next(
+        (rate for rate in rates if isinstance(rate, dict) and rate.get("tempo") == tempo), None
+    )
+    if held is not None:
+        bound = held.get("reference_sha256")
+        if bound != sha256:
+            msg = (
+                f"{code}: the stretch at tempo {tempo:g} made SHA-256 {sha256}, not the rate "
+                f"reference's {bound}; nothing is written"
+            )
+            raise BindingError(msg)
+        return cast, {}, {"tempo": tempo, "recording": {"path": place, "sha256": sha256}}
+    step = {
+        "tool": TOOL,
+        "version": version(),
+        "options": STRETCH_OPTIONS,
+        "tempo": tempo,
+        "made_sha256": sha256,
+    }
+    steps = [*(cast.get("derivation") or {}).get("steps", []), step]
+    derivation = {**(cast.get("derivation") or {}), "steps": steps}
+    entry = {"tempo": tempo, "reference_sha256": sha256, "derivation": derivation}
+    bound = copy.deepcopy(cast) | {"rate_references": [*rates, entry]}
+    stands = (repository.ROOT / place).is_file() and repository.sha(place) == sha256
+    report = {"tempo": tempo, "recording": {"path": place, "sha256": sha256}}
+    return bound, {} if stands else {place: data}, report

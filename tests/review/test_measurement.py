@@ -114,6 +114,15 @@ def narration(tmp_path):
     return path, timeline, assembly
 
 
+def in_chinese(timeline):
+    """The timeline's segments saying the Chinese thoughts and words of CHINESE."""
+    for segment in timeline["segments"]:
+        groups, words = CHINESE[segment["id"]]
+        segment["utterance_groups"], segment["text"] = groups, "".join(groups)
+        for word, text in zip(segment["words"], words, strict=True):
+            word["text"] = text
+
+
 def test_the_audio_structure_reports_what_reviewers_read(narration):
     path, timeline, assembly = narration
     structure = review_measurement.audio_structure("en", path, timeline, assembly)
@@ -195,11 +204,7 @@ def test_the_audio_structure_reports_what_reviewers_read(narration):
     }
     # Chinese characters are written syllables, so the Chinese profile validates the
     # acoustic count against them.
-    for segment in timeline["segments"]:
-        groups, words = CHINESE[segment["id"]]
-        segment["utterance_groups"], segment["text"] = groups, "".join(groups)
-        for word, text in zip(segment["words"], words, strict=True):
-            word["text"] = text
+    in_chinese(timeline)
     profile = review_measurement.audio_structure("zh", path, timeline, assembly)["chapter_profile"]
     assert {name: chapter["units_per_articulated_second"] for name, chapter in profile.items()} == {
         "one": 3.24,
@@ -292,6 +297,26 @@ def test_the_speech_flow_records_pauses_by_their_marks_and_steps_between_thought
         ("01.1>01.2", 0.0),
         ("02.1>02.2", 0.0),
     ]
+
+
+def test_the_review_states_each_thoughts_speaking_rate_with_the_line_and_its_spread(
+    narration, monkeypatch
+):
+    # The film declares an English line of 4.5; 01.1 says four syllables in 0.85 s of words.
+    path, timeline, _ = narration
+    film = review_measurement.FILM
+    flow = film.narration.flow.model_copy(update={"speaking_rate_limit": {"en": 4.5}})
+    update = {"narration": film.narration.model_copy(update={"flow": flow})}
+    monkeypatch.setattr(review_measurement, "FILM", film.model_copy(update=update))
+    rates = review_measurement.speech_flow("en", path, timeline)["thought_rates"]
+    assert rates["thoughts"] == {"01.1": 4.71, "01.2": 3.0, "02.1": 2.5, "02.2": 2.06}
+    assert [rates[key] for key in ("line", "median", "p95", "fastest")] == [4.5, 2.75, 4.45, 4.71]
+    # It declares none for Chinese: the rates and their spread, and that no line is declared.
+    in_chinese(timeline)
+    rates = review_measurement.speech_flow("zh", path, timeline)["thought_rates"]
+    assert rates["thoughts"] == {"01.1": 3.53, "01.2": 3.0, "02.1": 2.5, "02.2": 2.06}
+    assert [rates[key] for key in ("line", "median", "p95", "fastest")] == [None, 2.75, 3.45, 3.53]
+    assert rates["why"] == "the film declares no speaking-rate line for the edition"
 
 
 def test_thought_spans_are_filled_by_their_aligned_words(narration):

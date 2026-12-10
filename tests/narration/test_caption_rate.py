@@ -225,7 +225,7 @@ def test_a_take_whose_alignment_with_its_display_text_misses_a_word_fails_the_ra
 
 
 def test_a_take_that_ends_abruptly_and_reads_too_fast_fails_both_lines_at_once(judged, voiced):
-    assert narration_judgment.LINES[-2:] == ("clarity", "rate")
+    assert narration_judgment.LINES[-3:] == ("clarity", "rate", "speaking_rate")
     script(lines=LINES)
     row = judged({THOUGHT: placed(1.31)}, pcm=voiced(natural=False, seconds=4.0))
     assert row["failed"] == ["ending", "rate"]

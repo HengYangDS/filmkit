@@ -3,7 +3,9 @@
 A segment's retake may declare its seed and temperature. A thought's retake is an entry
 `{"seed", "text_sha256", "spoken_sha256"}` under its segment's "groups", keyed by the thought's
 1-based index, and may add the "run_on" that its take reads on into and is cut from (see
-run_on). It binds while the thought's text and spoken text have those SHA-256: an audition binds
+run_on), and the "tempo" of the cast's rate reference it was narrated from, which synthesis then
+narrates it from (`rated`, design decision 4 of control-the-speaking-rate). It binds while the
+thought's text and spoken text have those SHA-256: an audition binds
 it to the text and the speech it narrated, synthesis refuses it for any other text or speech, and
 a script edit keeps it on its own thought, moves it with its exact text or releases it (`rebind`).
 An entry bound before filmkit 0.6.0 records no spoken text and binds by its text alone.
@@ -24,22 +26,31 @@ from collections import Counter
 import filmkit.repository as repository
 from filmkit.narration.pronunciation import pronunciation_text
 from filmkit.narration.run_on import following_spoken_text, script_thoughts, valid_run_on
+from filmkit.places import rate_reference
 
 # A segment's seed is the cast's full-narration seed plus the segment number.
 DEFAULT_SEED = 227
 DEFAULT_TEMPERATURE = 0.46
 # The keys every thought retake holds, and those it may add.
 ENTRY_KEYS = {"seed", "text_sha256"}
-OPTIONAL_KEYS = {"spoken_sha256", "run_on"}
+OPTIONAL_KEYS = {"spoken_sha256", "run_on", "tempo"}
 
 
 def retake_entry(
-    seed: int, text: str, run_on: dict | None = None, *, spoken_text: str | None = None
+    seed: int,
+    text: str,
+    run_on: dict | None = None,
+    *,
+    spoken_text: str | None = None,
+    tempo: float | None = None,
 ) -> dict:
-    """A thought's retake: its seed, bound to its text and auditioned speech, and any run-on."""
+    """A thought's retake: its seed, bound to its text and auditioned speech, any run-on, and the
+    tempo of the rate reference it was narrated from (`filmkit.narration.references`)."""
     entry = {"seed": seed, "text_sha256": repository.content_sha(text)}
     if spoken_text is not None:
         entry["spoken_sha256"] = repository.content_sha(spoken_text)
+    if tempo is not None:
+        entry["tempo"] = tempo
     return entry if run_on is None else {**entry, "run_on": dict(run_on)}
 
 
@@ -67,6 +78,7 @@ def apply_retakes(plans: list[dict], takes: dict, seed: int, segment: str = "") 
             or take["seed"] == seed
             or take["text_sha256"] != repository.content_sha(plan["text"])
             or ("run_on" in take and not valid_run_on(take["run_on"]))
+            or ("tempo" in take and not _a_tempo(take["tempo"]))
         ):
             msg = "Group retake differs from its declared thought"
             raise ValueError(msg)
@@ -81,7 +93,61 @@ def apply_retakes(plans: list[dict], takes: dict, seed: int, segment: str = "") 
         plan["seed"] = take["seed"]
         if "run_on" in take:
             plan["run_on"] = dict(take["run_on"])
+        if "tempo" in take:
+            plan["tempo"] = take["tempo"]
     return plans
+
+
+def _a_tempo(tempo: object) -> bool:
+    """Whether a retake's tempo is one a rate reference may take: a number above 0 and below 1."""
+    return type(tempo) in (int, float) and 0 < tempo < 1
+
+
+def _held(cast: dict) -> dict[float, object]:
+    """The cast's rate references, each's SHA-256 by its tempo."""
+    rates = cast.get("rate_references", [])
+    rates = rates if isinstance(rates, list) else []
+    return {
+        r["tempo"]: r.get("reference_sha256") for r in rates if isinstance(r, dict) and "tempo" in r
+    }
+
+
+def rated(plans: list[dict], cast: dict, reference: str) -> list[dict]:
+    """A segment's thoughts as synthesis narrates them (design decision 4 of
+    control-the-speaking-rate): each whose retake states a tempo (`apply_retakes`) with the cast's
+    rate reference of that tempo in its place, its tempo, its recording's place beside the
+    edition's reference at `reference` (`filmkit.places.rate_reference`) and its SHA-256, which
+    the thought's request names; every other as it was. A tempo the cast holds no rate reference
+    at is refused before any plan (`unheld_tempos`)."""
+    held = _held(cast)
+    return [
+        plan
+        if "tempo" not in plan
+        else {
+            **{key: value for key, value in plan.items() if key != "tempo"},
+            "rate_reference": {
+                "tempo": plan["tempo"],
+                "reference_audio": rate_reference(reference, plan["tempo"]),
+                "reference_sha256": held[plan["tempo"]],
+            },
+        }
+        for plan in plans
+    ]
+
+
+def unheld_tempos(cast: dict, reference: str) -> list[str]:
+    """Each thought retake of a cast whose tempo names no rate reference the cast holds, a line
+    each naming its thought, its segment and where that rate reference would stand beside the
+    edition's reference at `reference`; a tempo that is no tempo is refused with its entry
+    (`apply_retakes`)."""
+    held = _held(cast)
+    return [
+        f"thought {sid}.{key} of segment {sid}: its retake states tempo {take['tempo']:g}, and the "
+        f"cast holds no rate reference at it, {rate_reference(reference, take['tempo'])}"
+        for sid, retake in cast.get("retakes", {}).items()
+        for key, take in retake.get("groups", {}).items()
+        if isinstance(take, dict) and _a_tempo(take.get("tempo")) and take["tempo"] not in held
+    ]
 
 
 def segment_take(segment: dict, cast: dict, thoughts: list[dict]) -> tuple[int, float, list[dict]]:
@@ -154,9 +220,11 @@ def bind_proposals(
     """Bind each proposed seed and its run-on into the cast's thought retakes, refusing stale text.
 
     Each proposal must record the spoken text its audition narrated, and that text must be the
-    one the edition's pronunciation contract derives from the thought's current text; the entry
-    it would bind must then still bind its thought's speech by the one rule (`stale_retakes`),
-    which, with that text checked first, refuses only a run-on, in the run-on's words.
+    one the edition's pronunciation contract derives from the thought's current text; a proposal
+    that states the tempo of the rate reference it was narrated from binds that tempo with its
+    seed (`filmkit.narration.references`). The entry it would bind must then still bind its
+    thought's speech by the one rule (`stale_retakes`), which, with that text checked first,
+    refuses only a run-on, in the run-on's words.
 
     Returns:
         The cast with the bound retakes, the bound "segment.index=seed" entries and the
@@ -182,6 +250,7 @@ def bind_proposals(
             row["text"],
             row.get("proposed_run_on"),
             spoken_text=row["spoken_text"],
+            tempo=row.get("proposed_tempo"),
         )
         if stale_retakes(
             {"retakes": {row["segment"]: {"groups": {str(row["index"]): entry}}}}, thoughts

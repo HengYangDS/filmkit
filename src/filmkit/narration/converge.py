@@ -23,7 +23,10 @@ The command needs no targets file, no phrase and no seed from a person:
    refuse goes to the next round. It does so for --rounds rounds, or until none is refused. A
    thought refused alike after round 1, its take and each plain candidate of the round, two or
    more, failing `units` with one place of its text heard otherwise in each (`refused_alike`),
-   gets no candidate in a later plain round.
+   gets no candidate in a later plain round. A thought the `speaking_rate` line refuses takes
+   each round's candidates from one of its cast's rate references, a tempo a round from the one
+   nearest 1 (`rate_at`), so that the narration may find a pace its line accepts; a thought that
+   line does not refuse takes them from the edition's reference.
 4. For what is still refused, a thought refused alike included, it tries one round of run-on
    takes: the thought narrated on into the thought that follows it and cut in the quiet between
    them (`narration.run_on`).
@@ -116,6 +119,7 @@ import filmkit.graph.runs as seam
 import filmkit.narration.admission as admission
 import filmkit.narration.candidates as candidates
 import filmkit.narration.fitting as fitting
+import filmkit.narration.flow as flow
 import filmkit.narration.group_generation as group_generation
 import filmkit.narration.judge as judge
 import filmkit.narration.judgment as judgment
@@ -133,6 +137,7 @@ from filmkit.narration.candidates import FIRST, STRIDE, bind
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import read_spoken
 from filmkit.narration.run_on import following_spoken_text, receipt_thoughts
+from filmkit.places import rate_reference
 from filmkit.production import Edition
 
 WORK = "build/runtime/work/convergence"
@@ -230,13 +235,17 @@ class Session:
         )
         return records, rows, bench, held
 
-    def candidate(self, record, child, k, run_on, known, bench, held) -> dict:
-        """One candidate of a thought at the k-th seed, generated or found, and judged."""
+    def candidate(self, record, child, k, run_on, known, bench, held, reference=None) -> dict:
+        """One candidate of a thought at the k-th seed, generated or found, and judged; from the
+        rate reference that `reference` names where the thought is spoken too fast, its kind
+        naming the reference's tempo."""
         seed = candidates.seed_at(record, k)
         name = candidates.file_stem(record, child, seed) + ("-on" if run_on else "")
         path, thought = self.folder / f"{name}.wav", f"{record['id']}.{child['index']}"
         kind = "plain" if run_on is None else RUN_ON
-        request = candidates.request_sha256(child, seed, run_on)
+        if reference:
+            kind = f"{kind} at {reference['tempo']:g}"
+        request = candidates.request_sha256(child, seed, run_on, reference)
         stored = known.get((seed, kind))
         if stored and stored.get("request_sha256") != request:
             stored = None
@@ -251,11 +260,15 @@ class Session:
         else:
             self.voice = self.voice or group_generation.load_voice_model()
             self.folder.mkdir(parents=True, exist_ok=True)
-            take = candidates.taken(self.voice, path, child, thought, seed, run_on, bench)
+            take = candidates.taken(
+                self.voice, path, child, thought, seed, run_on, bench, reference
+            )
             self.generated += 1
         if run_on is not None and take["run_on"] is None:
             take["natural"] = False
         row = {"seed": seed, "k": k, "kind": kind, "request_sha256": request}
+        if reference:
+            row["tempo"] = reference["tempo"]
         row |= judgment.judge(take, record["id"], child["index"], held)
         spread = judgment.margin(row)
         row["margin"] = None if spread == float("inf") else round(spread, 4)
@@ -315,13 +328,39 @@ def refused_alike(row: dict, takes: list[dict]) -> bool:
     return bool(set.intersection(*heard))
 
 
+def rate_ladder(cast: dict) -> list[dict]:
+    """The cast's rate references, the tempo nearest 1 first: a thought the `speaking_rate` line
+    refuses takes its first round's candidates from the first, and a later round's from the next
+    (design decision 5 of control-the-speaking-rate)."""
+    rates = [rate for rate in cast.get("rate_references") or [] if isinstance(rate, dict)]
+    return sorted(rates, key=lambda rate: rate["tempo"], reverse=True)
+
+
+def rate_at(cast: dict, step: int, reference: str) -> dict | None:
+    """The rate reference at `step` rounds into a cast's ladder, the last one where the rounds run
+    past it: the place and SHA-256 of what a candidate of a thought spoken too fast is narrated
+    from, beside the edition's reference at `reference`, with its tempo; None where the cast holds
+    none."""
+    ladder = rate_ladder(cast)
+    if not ladder:
+        return None
+    rate = ladder[min(step, len(ladder) - 1)]
+    return {
+        "audio": rate_reference(reference, rate["tempo"]),
+        "sha256": rate["reference_sha256"],
+        "tempo": rate["tempo"],
+    }
+
+
 def round_of(
-    session, state, found, number, ks, *, run_on: bool, alike: set[str], judged: set[tuple]
+    session, state, found, number, ks, step, *, run_on: bool, alike: set[str], judged: set[tuple]
 ) -> list[dict]:
     """Candidates for every refused thought in one round, and the proposals of its choices. Round
     1 adds each thought refused alike (`refused_alike`) to `alike`, and such a thought gets no
-    candidate in a later plain round. Each candidate judged is added to `judged` by its thought,
-    seed and kind."""
+    candidate in a later plain round. A thought the `speaking_rate` line refuses takes this
+    round's candidates from the rate reference `step` rounds into its edition's ladder
+    (`rate_at`); every other takes them from the edition's reference. Each candidate judged is
+    added to `judged` by its thought, seed and kind."""
     records, rows, bench, held = state
     refused = {(row["segment"], row["index"]): row for row in rows if row["failed"]}
     edition = Edition(session.code)
@@ -343,9 +382,14 @@ def round_of(
             except ValueError as error:
                 entry["no_run_on"] = str(error)
                 continue
+        reference = (
+            rate_at(cast, step, edition.places.reference)
+            if flow.SPEAKING_RATE in row["failed"]
+            else None
+        )
         known = {(take["seed"], take["kind"]): take for take in entry["candidates"]}
         takes = [
-            session.candidate(record, child, k, following, known, bench, held)
+            session.candidate(record, child, k, following, known, bench, held, reference)
             for k in ks
             if candidates.seed_at(record, k) != child["seed"]
         ]
@@ -359,7 +403,8 @@ def round_of(
         choice = judgment.choose(takes)
         if choice is None:
             continue
-        # Every choice that was bound stays in the record, a former run's too.
+        # Every choice that was bound stays in the record, a former run's too; the tempo of the
+        # rate reference it was narrated from is its candidate's.
         chosen = {"round": number, "seed": choice["seed"], "kind": choice["kind"]}
         if chosen not in entry["chosen"]:
             entry["chosen"].append(chosen)
@@ -371,6 +416,7 @@ def round_of(
                 "spoken_text": child["spoken_text"],
                 "proposed_seed": choice["seed"],
                 **({"proposed_run_on": choice["run_on"]} if run_on else {}),
+                **({"proposed_tempo": choice["tempo"]} if "tempo" in choice else {}),
             }
         )
     return proposals
@@ -502,6 +548,7 @@ def converge(
                 found,
                 number,
                 ks,
+                count,
                 run_on=number == RUN_ON,
                 alike=alike,
                 judged=judged,

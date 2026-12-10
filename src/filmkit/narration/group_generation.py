@@ -177,7 +177,8 @@ def _record_child(
 
     A thought with a run-on is narrated on into it and kept up to its declared cut, where the cut
     holds; where it does not, the request is recorded refused, with the cut and the native take's
-    length, and no recording is written.
+    length, and no recording is written. A thought whose request names a rate reference is
+    narrated from that recording, with the edition's transcript (`retakes.rated`).
 
     Raises:
         RefusedCutError: the run-on's cut does not hold, named by the thought, `segment.index`,
@@ -185,10 +186,11 @@ def _record_child(
     """
     repository.write(planned.request_file, {"state": "started", "fingerprint": planned.fingerprint})
     run_on = planned.request.get("run_on")
+    reference = planned.request.get("rate_reference") or settings
     audio, chunks = synthesize(
         model,
         planned.request["spoken_text"] + (run_on["spoken_text"] if run_on else ""),
-        repository.ROOT / settings["reference_audio"],
+        repository.ROOT / reference["reference_audio"],
         settings["reference_text"],
         settings,
         planned.request["seed"],

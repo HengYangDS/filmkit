@@ -45,3 +45,9 @@ def places(code: str, slug: str) -> Places:
         f"assets/audio/{code}/narration-reference.wav",
         f"assets/cover/{slug}-cover-{code}.png",
     )
+
+
+def rate_reference(reference: str, tempo: float) -> str:
+    """Where an edition's rate reference at `tempo` stands: beside its reference recording, at
+    `reference`, named by its tempo (design decision 3 of control-the-speaking-rate)."""
+    return f"{reference.removesuffix('.wav')}-tempo-{tempo:g}.wav"

@@ -486,12 +486,18 @@ REFERENCE_KEYS = ("reference_sha256", "reference_text", "reference_treatment")
 def cast_loaded(cast: dict) -> dict:
     """What the loader and the question `references` read of a cast: its `derivation`, whose
     recordings the loader places and whose chain `references` reads, the keys that bind its
-    reference recording (`REFERENCE_KEYS`), and each key the engine has withdrawn from a cast
-    (`filmkit.withdrawn`), `reference_audio` among them, whose place it names; a key the cast does
-    not hold is left out. Both read a cast through this function alone, so the source check is
-    stale by a change of these and fresh after any other, a retake that the narration binds among
-    them (`filmkit.narration.references`)."""
-    read = ("derivation", *REFERENCE_KEYS, *(row.key for row in withdrawn.rows("cast")))
+    reference recording (`REFERENCE_KEYS`), its `rate_references`, which `references` binds
+    beside it, and each key the engine has withdrawn from a cast (`filmkit.withdrawn`),
+    `reference_audio` among them, whose place it names; a key the cast does not hold is left out.
+    Both read a cast through this function alone, so the source check is stale by a change of
+    these and fresh after any other, a retake that the narration binds among them
+    (`filmkit.narration.references`)."""
+    read = (
+        "derivation",
+        *REFERENCE_KEYS,
+        "rate_references",
+        *(row.key for row in withdrawn.rows("cast")),
+    )
     return {key: cast[key] for key in read if key in cast}
 
 

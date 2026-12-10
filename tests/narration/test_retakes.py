@@ -447,3 +447,60 @@ def test_a_thought_entry_binds_its_seed_to_its_text():
         "text_sha256": sha256("甲。"),
         "spoken_sha256": sha256("假。"),
     }
+
+
+def test_a_thoughts_retake_states_the_tempo_of_the_reference_it_was_narrated_from():
+    # The convergence's choice writes the tempo of the rate reference its candidate was narrated
+    # from; the retake binds its texts as one from the edition's reference does.
+    entry = narration_retakes.retake_entry(4677, "再说明。", spoken_text="再说明。", tempo=0.92)
+    assert entry == {
+        "seed": 4677,
+        "text_sha256": sha256("再说明。"),
+        "spoken_sha256": sha256("再说明。"),
+        "tempo": 0.92,
+    }
+    plans = [dict(plan) for plan in PLANS]
+    retaken = narration_retakes.apply_retakes(plans, {"2": entry}, 3, "27")
+    assert (retaken[1]["seed"], retaken[1]["tempo"]) == (4677, 0.92)
+    # One that states no tempo is read as before, with none.
+    plain = narration_retakes.apply_retakes(
+        plans, {"1": {"seed": 7, "text_sha256": sha256("先核验。")}}, 3
+    )
+    assert "tempo" not in plain[0]
+    # A tempo that is no number, or not above 0 and below 1, is refused with its entry.
+    for tempo in ("0.92", 1.0, 0):
+        entry = {"seed": 7, "text_sha256": sha256("再说明。"), "tempo": tempo}
+        with pytest.raises(ValueError, match="Group retake differs from its declared thought"):
+            narration_retakes.apply_retakes(plans, {"2": entry}, 3)
+
+
+REFERENCE = "assets/audio/en/narration-reference.wav"
+SLOWER = {"tempo": 0.92, "reference_sha256": "c" * 64, "derivation": {}}
+
+
+def test_a_thought_whose_retake_states_a_tempo_is_narrated_from_that_rate_reference():
+    # 27.2's request names the rate reference at 0.92 by its tempo, place and SHA-256 in the
+    # place of its tempo; 27.1, retaken without one, is planned as before, the same object.
+    cast = {"rate_references": [SLOWER]}
+    plans = [dict(PLANS[0]), {**PLANS[1], "seed": 4677, "tempo": 0.92}]
+    first, second = narration_retakes.rated(plans, cast, REFERENCE)
+    assert first is plans[0]
+    assert second == {
+        **PLANS[1],
+        "seed": 4677,
+        "rate_reference": {
+            "tempo": 0.92,
+            "reference_audio": "assets/audio/en/narration-reference-tempo-0.92.wav",
+            "reference_sha256": "c" * 64,
+        },
+    }
+
+
+def test_a_retake_whose_tempo_the_cast_does_not_hold_is_refused_naming_its_thought():
+    retaken = {"seed": 4677, "text_sha256": sha256("甲。"), "tempo": 0.92}
+    cast = {"retakes": {"27": {"seed": 3, "groups": {"14": retaken, "2": {"seed": 5}}}}}
+    assert narration_retakes.unheld_tempos(cast, REFERENCE) == [
+        "thought 27.14 of segment 27: its retake states tempo 0.92, and the cast holds no rate "
+        "reference at it, assets/audio/en/narration-reference-tempo-0.92.wav"
+    ]
+    assert narration_retakes.unheld_tempos({**cast, "rate_references": [SLOWER]}, REFERENCE) == []

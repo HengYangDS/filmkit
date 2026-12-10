@@ -10,7 +10,9 @@ the cast's retakes with `bind`.
 A candidate is what its request makes it: `request_sha256` is the fingerprint of the thought's
 spoken text and run-on, its reference, its sampling, its seed, and the model and libraries
 that synthesize it. A recording a former run left is the same candidate only under the same
-fingerprint.
+fingerprint. A candidate of a thought that a speaking-rate line refuses is narrated from one of
+the cast's rate references (`filmkit.narration.references`), and its fingerprint names that
+reference's SHA-256 in place of the edition reference's.
 """
 
 from __future__ import annotations
@@ -60,28 +62,44 @@ def file_stem(record: dict, child: dict, seed: int) -> str:
     return f"{record['id']}-{child['index']:02d}-{seed}"
 
 
-def request_sha256(child: dict, seed: int, run_on: str | None) -> str:
-    """The fingerprint of what makes a candidate's audio."""
+def request_sha256(
+    child: dict, seed: int, run_on: str | None, reference: dict | None = None
+) -> str:
+    """The fingerprint of what makes a candidate's audio; `reference`, a rate reference's place
+    and SHA-256 where the candidate is narrated from one rather than the edition's reference."""
     request = {key: child.get(key) for key in REQUEST}
+    if reference:
+        request |= {"reference_sha256": reference["sha256"], "reference_audio": reference["audio"]}
     return request_fingerprint({**request, "seed": seed, "run_on": run_on, "libraries": LIBRARIES})
 
 
 def taken(
-    model, path: Path, child: dict, thought: str, seed: int, run_on: str | None, bench
+    model,
+    path: Path,
+    child: dict,
+    thought: str,
+    seed: int,
+    run_on: str | None,
+    bench,
+    reference: dict | None = None,
 ) -> dict:
     """Generate a thought's candidate at `path` and measure it.
 
     The candidate is narrated from the reference recording at the place of the edition the bench
-    measures, which must hold the SHA-256 the thought's take recorded; the path the take
-    recorded is not opened. A candidate with a run-on is narrated on into it, retained whole
-    beside its file and cut in the quiet after its thought (`judgment.run_on_measured`).
+    measures, which must hold the SHA-256 the thought's take recorded, or from the rate reference
+    that `reference` names, its place and SHA-256, where the thought is spoken too fast; the path
+    a take recorded is not opened. A candidate with a run-on is narrated on into it, retained
+    whole beside its file and cut in the quiet after its thought (`judgment.run_on_measured`).
     """
-    reference = Edition(bench.code).places.reference
-    selection.require_reference(reference, child["reference_sha256"], f"the take {thought}")
+    reference = reference or {
+        "audio": Edition(bench.code).places.reference,
+        "sha256": child["reference_sha256"],
+    }
+    selection.require_reference(reference["audio"], reference["sha256"], f"the take {thought}")
     audio, _ = group_generation.synthesize(
         model,
         child["spoken_text"] + (run_on or ""),
-        repository.ROOT / reference,
+        repository.ROOT / reference["audio"],
         child["reference_text"],
         child,
         seed,

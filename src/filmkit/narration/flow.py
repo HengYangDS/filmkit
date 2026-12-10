@@ -21,11 +21,22 @@ from 0.15 s up to their limits are listed for human listening.
 
 Between adjacent thoughts of one segment, the steps of speaking rate, median pitch and level are
 recorded for listening and never refuse: a question raises the pitch on purpose, and a short
-thought gives a noisy rate. A thought spans its aligned words, read at 16 kHz in 40 ms windows
-every 10 ms, and a window of at least -40 dBFS is voiced. Its rate counts Chinese characters, with
-each Latin word's syllables by its vowel groups, or English syllables, per voiced second; its
-pitch is the median F0 of its voiced windows by autocorrelation over 70-400 Hz at a clarity of at
-least 0.45; and its level is the mean RMS of its voiced windows, in dB.
+thought gives a noisy rate. A thought spans its aligned words. Its speaking rate is its
+articulation rate: its syllables over the summed durations of its aligned words, the pauses
+between them left out (`articulation_rate`). Its syllables are a syllable for each character of
+the scripts its language writes, in a language whose speech is counted in characters, and each
+Latin word's, a part of it between its hyphens or stops at a time: the part's vowel groups, a
+final silent e dropped, one at least (`syllables`). Its pitch and level are read at 16 kHz in
+40 ms windows every 10 ms, a window of at least -40 dBFS voiced: its pitch is the median F0 of its
+voiced windows by autocorrelation over 70-400 Hz at a clarity of at least 0.45, and its level the
+mean RMS of its voiced windows, in dB.
+
+A take of one thought records its speaking rate by the same measure, on its own aligned words,
+with its edition's line where the film declares one (`[narration.flow] speaking_rate_limit`),
+which the judgment's `speaking_rate` line judges (`take_flow`, `rate_line`); the review's
+measurement states each thought's rate with that line and the edition's median, 95th percentile
+and fastest rate (`rate_record`). Each states the rate to the hundredth (`stated_rate`): one
+figure.
 """
 
 from __future__ import annotations
@@ -60,11 +71,17 @@ FLOW_METHOD = (
     "(the median of frames above -45 dBFS) between the middles of two adjacent aligned words; "
     "a boundary without a pause mark is held to its limit, quotation marks are not pauses"
 )
+RATE_METHOD = (
+    "articulation rate: syllables over the summed durations of the thought's aligned words, the "
+    "pauses between them left out; a syllable for each character of a language counted in "
+    "characters, as Chinese, and for each part of a Latin word between its hyphens or stops its "
+    "vowel groups, a final silent e dropped, one at least; stated to the hundredth"
+)
 CONTINUITY_METHOD = (
-    "each thought from its first aligned word to its last at 16 kHz, 40 ms windows every 10 ms, "
-    "voiced at -40 dBFS or more; rate in Chinese characters plus Latin syllables by vowel "
-    "groups, or English syllables, per voiced second; median F0 by autocorrelation over "
-    "70-400 Hz at a clarity of at least 0.45; level as the mean RMS of the voiced windows"
+    f"each thought from its first aligned word to its last; rate as its {RATE_METHOD}; pitch and "
+    "level at 16 kHz, 40 ms windows every 10 ms, voiced at -40 dBFS or more: median F0 by "
+    "autocorrelation over 70-400 Hz at a clarity of at least 0.45, and the mean RMS of the "
+    "voiced windows"
 )
 # The frames above this level are speech, and their median is the speech median.
 SPEECH_DBFS = -45.0
@@ -79,7 +96,20 @@ LISTENING_SECONDS = 0.15
 LISTED_STEPS = 5
 HAN_CHARACTER = languages.compiled("han")
 LATIN_WORD = re.compile(languages.word("latin"))
+# The parts of a Latin word whose syllables are counted one at a time: its runs of letters and
+# apostrophes, as the reviews count a word, so that a hyphen or a stop parts it.
+LATIN_PART = re.compile(r"[A-Za-z'’]+")
 VOWEL_GROUP = re.compile(r"[aeiouy]+")
+# A thought's articulated seconds are held to at least this, so that its rate stays finite.
+LEAST_ARTICULATED_SECONDS = 0.1
+# The judgment's line of a take's speaking rate, which the take's flow states under this name and
+# the convergence reads a refusal by (design decision 5 of control-the-speaking-rate).
+SPEAKING_RATE = "speaking_rate"
+# What a record says of an edition for which the film declares no speaking-rate line, and what the
+# judgment's `speaking_rate` line says of a take it does not judge.
+NO_LINE = "the film declares no speaking-rate line for the edition"
+NO_RATE_LINE = f"not judged: {NO_LINE}"
+UNALIGNED_RATE = "not judged: the take's alignment misses its text"
 # The continuity windows: their rate, length and voicing floor, the F0 range and the clarity
 # floor, and the low-pass filter that decimates to their rate.
 PITCH_RATE = 16000
@@ -328,18 +358,28 @@ def refusals(code: str, judged: Judged) -> list[str]:
 def take_flow(
     code: str, thought: str, text: str, words: list[dict], recording: Recording, policy: Flow
 ) -> dict:
-    """How a take of one thought flows: its unmarked pauses against their limits.
+    """How a take of one thought flows: its unmarked pauses against their limits, and its speaking
+    rate with its edition's line.
 
     A fluent take holds no unmarked pause above its limit that an exception does not keep; a
-    take whose alignment misses its text is not known to be fluent. Beside its longest unmarked
-    pause stands the one nearest its limit of those within theirs, as a share of that limit: a
-    short pause at a script switch can stand nearer its limit than a longer one elsewhere.
+    take whose alignment misses its text is not known to be fluent, nor its rate. Beside its
+    longest unmarked pause stands the one nearest its limit of those within theirs, as a share of
+    that limit: a short pause at a script switch can stand nearer its limit than a longer one
+    elsewhere. Its speaking rate is its thought's (`articulation_rate`), on its own aligned
+    words, as a record states it (`stated_rate`), with the line the film declares for the edition
+    or why none judges it.
     """
     segment, number = thought.rsplit(".", 1)
     try:
         found = boundaries(Narrated(segment, text, [text], words, recording, int(number)), code)
+        (span,) = thought_spans(text, words, [text])
     except AlignmentError:
-        return {"longest_unmarked_pause": None, "nearest_unmarked_pause": None, "fluent": False}
+        return {
+            "longest_unmarked_pause": None,
+            "nearest_unmarked_pause": None,
+            "fluent": False,
+            SPEAKING_RATE: {"why": UNALIGNED_RATE},
+        }
     unmarked = [boundary for boundary in found if limit(boundary, policy) is not None]
 
     def row(boundary: Boundary | None) -> dict | None:
@@ -352,13 +392,42 @@ def take_flow(
         return (bound - boundary.pause_s) / bound
 
     within = [boundary for boundary in unmarked if boundary.pause_s <= limit(boundary, policy)]
+    line = policy.speaking_rate_limit.get(code)
     return {
         "longest_unmarked_pause": row(
             max(unmarked, key=lambda boundary: boundary.pause_s, default=None)
         ),
         "nearest_unmarked_pause": row(min(within, key=share, default=None)),
         "fluent": not judge(code, found, policy, whole=False).refused,
+        SPEAKING_RATE: {
+            "rate": stated_rate(articulation_rate(code, text, words[span.first : span.last + 1])),
+            **({"why": NO_RATE_LINE} if line is None else {"line": line}),
+        },
     }
+
+
+def rate_line(measure: dict | None) -> dict:
+    """The judgment's `speaking_rate` line on a take's measure (`take_flow`): passed where its
+    rate is at or under its edition's line, refused above it, and, with why, not judged where
+    the film declares no line for the edition or the rate is not known."""
+    measure = measure or {"why": UNALIGNED_RATE}
+    if "why" in measure:
+        return {"passes": None, **measure}
+    return {"passes": measure["rate"] <= measure["line"], **measure}
+
+
+def margins(take: dict) -> list[float]:
+    """A judged take's margins on flow's lines, each a share of its line, for the choice among
+    takes (`filmkit.narration.judgment.margin`): its unmarked pause nearest its limit below that
+    limit, and its speaking rate below its edition's line where the line judged it."""
+    found = []
+    pause = take.get("nearest_unmarked_pause")
+    if pause is not None and pause["limit_s"]:
+        found.append((pause["limit_s"] - pause["pause_s"]) / pause["limit_s"])
+    spoken = take["lines"].get(SPEAKING_RATE, {})
+    if spoken.get("passes") is not None:
+        found.append((spoken["line"] - spoken["rate"]) / spoken["line"])
+    return found
 
 
 def gate(code: str, narrated: list[Narrated], policy: Flow) -> list[str]:
@@ -408,12 +477,23 @@ def flow_record(code: str, narrated: list[Narrated], policy: Flow) -> dict:
 
 
 def syllables(text: str, code: str) -> int:
-    """A text's spoken syllables: each Latin word's vowel groups and, in a language whose speech
-    is counted in characters, a syllable for each character of the scripts it writes."""
-    latin = sum(max(1, len(VOWEL_GROUP.findall(word.lower()))) for word in LATIN_WORD.findall(text))
+    """A text's spoken syllables: each Latin word's, part by part (`latin_syllables`), and, in a
+    language whose speech is counted in characters, a syllable for each character of the scripts
+    it writes."""
+    words = LATIN_WORD.findall(text)
+    latin = sum(latin_syllables(part) for word in words for part in LATIN_PART.findall(word))
     language = languages.language(code)
     written = languages.compiled(*language.scripts).findall(text)
     return latin + (len(written) if language.unit == "characters" else 0)
+
+
+def latin_syllables(part: str) -> int:
+    """The syllables of a part of a Latin word: the vowel groups of its letters, a final e
+    dropped where more than two letters stand and they do not end in -le, one at least."""
+    letters = re.sub(r"[^a-z]", "", part.lower())
+    if len(letters) > 2 and letters.endswith("e") and not letters.endswith("le"):
+        letters = letters[:-1]
+    return max(1, len(VOWEL_GROUP.findall(letters)))
 
 
 def _windows(recording: Recording, start: float, end: float) -> tuple[np.ndarray, np.ndarray]:
@@ -452,26 +532,65 @@ class Thought:
 
 
 def thoughts(code: str, narrated: list[Narrated]) -> list[Thought]:
-    """Each thought's rate, pitch and level over its aligned span, in narration order."""
+    """Each thought's speaking rate (`articulation_rate`), pitch and level over its aligned span,
+    in narration order."""
     measured = []
     for item in narrated:
         spans = thought_spans(item.text, item.words, item.groups)
         for index, (span, text) in enumerate(zip(spans, item.groups, strict=True)):
-            start, end = item.words[span.first]["start"], item.words[span.last]["end"]
-            rms, f0 = _windows(item.recording, start, end)
+            words = item.words[span.first : span.last + 1]
+            rms, f0 = _windows(item.recording, words[0]["start"], words[-1]["end"])
             voiced = rms[rms >= 10 ** (VOICED_DBFS / 20)]
             pitched = f0[~np.isnan(f0)]
             measured.append(
                 Thought(
                     item.segment,
                     item.label(index),
-                    start,
-                    syllables(text, code) / max(len(voiced) * FRAME_SECONDS, 0.1),
+                    words[0]["start"],
+                    articulation_rate(code, text, words),
                     float(np.median(pitched)) if len(pitched) else None,
                     float(20 * np.log10(np.mean(voiced))) if len(voiced) else None,
                 )
             )
     return measured
+
+
+def articulation_rate(code: str, text: str, words: list[dict]) -> float:
+    """The speaking rate of a thought that says `text` in its aligned `words`, from its first to
+    its last: its syllables over the summed durations of those words, the pauses between them
+    left out."""
+    articulated = sum(word["end"] - word["start"] for word in words)
+    return syllables(text, code) / max(articulated, LEAST_ARTICULATED_SECONDS)
+
+
+def stated_rate(rate: float) -> float:
+    """A speaking rate as a record states it, which a line judges: to the hundredth."""
+    return round(rate, 2)
+
+
+def rate_record(code: str, measured: list[Thought], policy: Flow) -> dict:
+    """Each thought's speaking rate as a record states it (`stated_rate`), by name, the line the
+    film declares for the edition, or that it declares none, and the median, the 95th percentile
+    and the fastest of the rates."""
+    rates = {thought.name: stated_rate(thought.rate) for thought in measured}
+    line = policy.speaking_rate_limit.get(code)
+    values = list(rates.values())
+    spread = (
+        {
+            "median": round(float(np.median(values)), 2),
+            "p95": round(float(np.percentile(values, 95)), 2),
+            "fastest": max(values),
+        }
+        if values
+        else {}
+    )
+    return {
+        "method": RATE_METHOD,
+        "line": line,
+        **({"why": NO_LINE} if line is None else {}),
+        "thoughts": rates,
+        **spread,
+    }
 
 
 def _step(value: float | None, digits: int) -> float | None:
@@ -520,9 +639,9 @@ def largest(found: list[dict]) -> dict[str, list[dict]]:
     }
 
 
-def continuity_record(code: str, narrated: list[Narrated]) -> dict:
-    """Every step between adjacent thoughts of a part, and the largest of each measure."""
-    measured = thoughts(code, narrated)
+def continuity_record(measured: list[Thought]) -> dict:
+    """Every step between adjacent thoughts of a part, measured (`thoughts`), and the largest of
+    each measure."""
     found = steps(measured)
     return {
         "method": CONTINUITY_METHOD,

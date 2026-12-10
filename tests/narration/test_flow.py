@@ -204,15 +204,18 @@ def test_a_take_records_its_longest_unmarked_pause_and_whether_it_is_fluent():
         "switch": False,
         "limit_s": 0.4,
     }
-    # Its longest pause is here also the one nearest its limit, of those within theirs.
+    # Its longest pause is here also the one nearest its limit, of those within theirs. Its five
+    # syllables are said in 1.24 s of words, the 0.36 s pause left out; no line is declared.
     assert take == {
         "longest_unmarked_pause": longest,
         "nearest_unmarked_pause": longest,
         "fluent": True,
+        "speaking_rate": {"rate": 4.03, "why": flow.NO_RATE_LINE},
     }
-    strict = Flow(unmarked_limit_s=0.3)
+    strict = Flow(unmarked_limit_s=0.3, speaking_rate_limit={"en": 4.0, "zh": 5.0})
     halting = flow.take_flow("en", "08.1", "We commit and check. ", words, recording, strict)
     assert halting["fluent"] is False
+    assert halting["speaking_rate"] == {"rate": 4.03, "line": 4.0}
     # The pause above its limit is the longest and is not one of those within their limits.
     assert halting["longest_unmarked_pause"]["pause_s"] == 0.36
     assert halting["nearest_unmarked_pause"]["pause_s"] < 0.3
@@ -221,6 +224,7 @@ def test_a_take_records_its_longest_unmarked_pause_and_whether_it_is_fluent():
         "longest_unmarked_pause": None,
         "nearest_unmarked_pause": None,
         "fluent": False,
+        "speaking_rate": {"why": flow.UNALIGNED_RATE},
     }
 
 
@@ -254,7 +258,7 @@ def thought(start: float, words: int, *, hz: float = 200.0, amplitude: float = 0
 
 def test_continuity_steps_measure_rate_pitch_and_level_between_thoughts():
     # Each step changes one measure: 3 semitones up, then 2 dB louder, then twice the
-    # syllables in the same voiced second. A thought in the next segment is not compared.
+    # syllables in the same second of words. A thought in the next segment is not compared.
     plans = [
         (0.5, 4, 200.0, 0.1),
         (2.0, 4, 200.0 * 2 ** (3 / 12), 0.1),
@@ -283,7 +287,7 @@ def test_continuity_steps_measure_rate_pitch_and_level_between_thoughts():
         [{"text": t, "start": a, "end": b} for t, a, b in segments[4]],
         recording,
     )
-    record = flow.continuity_record("en", [first, second])
+    record = flow.continuity_record(flow.thoughts("en", [first, second]))
     assert record["thoughts"] == 5
     steps = {step["thoughts"]: step for step in record["steps"]}
     assert list(steps) == ["01.1>01.2", "01.2>01.3", "01.3>01.4"]
@@ -310,6 +314,35 @@ def test_a_latin_word_joined_inside_is_one_word_of_its_vowel_groups():
     # Agent's holds two vowel groups and GPT-4 none, one syllable at least.
     assert flow.syllables("Agent's GPT-4", "en") == 2 + 1
     assert flow.syllables("用Zoë的GPT-4", "zh") == 2 + 1 + 1
+
+
+def test_a_latin_words_parts_drop_a_final_silent_e():
+    # Grade and these lose their final e, table keeps its -le and be is too short to lose one;
+    # a hyphen parts re-use, each part of one syllable, as a Chinese text counts it too.
+    words = ("grade", "these", "table", "be", "re-use")
+    assert [flow.syllables(word, "en") for word in words] == [1, 1, 2, 1, 2]
+    assert flow.syllables("用 re-use 的 grade", "zh") == 2 + 2 + 1
+
+
+def test_a_thoughts_speaking_rate_is_its_syllables_over_its_aligned_words_seconds():
+    # As the December English edition's 27.14: seventy syllables over words of 9.92 s in all,
+    # 0.04 s apart, read 7.06 a second in the take's record and in the flow record alike.
+    texts = ["tata"] * 8 + ["ta"] * 54
+    words = [(text, k / 5, k / 5 + 0.16) for k, text in enumerate(texts)]
+    narrated = segment([" ".join(texts) + "."], words)
+    policy = Flow(speaking_rate_limit={"en": 6.9})
+    stated = flow.rate_record("en", flow.thoughts("en", [narrated]), policy)["thoughts"]
+    take = flow.take_flow("en", "05.1", narrated.text, narrated.words, narrated.recording, policy)
+    assert (stated, take["speaking_rate"]) == ({"05.1": 7.06}, {"rate": 7.06, "line": 6.9})
+
+
+def test_a_pause_between_words_leaves_a_thoughts_speaking_rate_as_it_was():
+    # Two takes say four words of 0.2 s, voiced throughout; one holds 0.6 s between the second
+    # and the third. Both say four syllables over 0.8 s of words.
+    close = [("Ta", 0.5, 0.7), ("ta", 0.7, 0.9), ("ta", 0.9, 1.1), ("ta", 1.1, 1.3)]
+    apart = close[:2] + [(text, start + 0.6, end + 0.6) for text, start, end in close[2:]]
+    takes = [segment(["Ta ta ta ta."], w, voiced([(0.5, w[-1][2])], 2.5)) for w in (close, apart)]
+    assert [flow.thoughts("en", [take])[0].rate for take in takes] == pytest.approx([5.0, 5.0])
 
 
 @pytest.mark.usefixtures("test_languages")

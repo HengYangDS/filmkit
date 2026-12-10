@@ -10,6 +10,7 @@ import pronounced
 import pytest
 
 import filmkit.film as film
+import filmkit.narration.flow as flow
 import filmkit.narration.group_generation as narration_group_generation
 import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
@@ -105,6 +106,56 @@ def test_every_failing_line_of_a_take_is_named_at_once():
 
 
 BREATH = {"after_word_seconds": 0.73, "heard_seconds": 0.58, "loudest_dbfs": -50.4}
+
+
+def spoken(rate: float, line: float | None = 6.9, **take) -> dict:
+    """A measured take spoken at `rate`, held to `line`, or to none the film declares."""
+    measure = {"rate": rate, "line": line} if line else {"rate": rate, "why": flow.NO_RATE_LINE}
+    return {**measured(**take), "speaking_rate": measure}
+
+
+def test_a_take_above_its_editions_speaking_rate_line_is_refused_and_one_at_it_passes():
+    held = narration_judgment.Held({})
+    fast = narration_judgment.judge(spoken(7.06), "27", 14, held)
+    assert fast["failed"] == ["speaking_rate"]
+    assert fast["lines"]["speaking_rate"] == {"passes": False, "rate": 7.06, "line": 6.9}
+    assert narration_judgment.refusal([{"thought": "27.14", **fast}]) == [
+        "  27.14: speaking_rate: it is spoken at 7.06 syllables a second, above its line of 6.90"
+    ]
+    at = narration_judgment.judge(spoken(6.9), "27", 14, held)
+    assert (at["failed"], at["lines"]["speaking_rate"]["passes"]) == ([], True)
+    # A take that ends abruptly with no declared release, spoken too fast, fails both at once.
+    both = narration_judgment.judge(spoken(7.06, natural=False), "27", 14, held)
+    assert both["failed"] == ["ending", "speaking_rate"]
+
+
+def test_a_take_of_an_edition_without_a_line_has_its_rate_recorded_and_not_judged():
+    # The film declares an English line and none for Chinese: four characters said in 0.8 s.
+    words = [{"text": t, "start": k / 5, "end": (k + 1) / 5} for k, t in enumerate("先看数据")]
+    recording = flow.Recording(np.zeros(24000, dtype=np.float32), 24000)
+    policy = film.Flow(speaking_rate_limit={"en": 6.9})
+    take = {**measured(), **flow.take_flow("zh", "26.1", "先看数据。", words, recording, policy)}
+    judged = narration_judgment.judge(take, "26", 1, narration_judgment.Held({}))
+    unjudged = {"passes": None, "why": flow.NO_RATE_LINE, "rate": 5.0}
+    assert (judged["failed"], judged["lines"]["speaking_rate"]) == ([], unjudged)
+
+
+def test_a_takes_speaking_rate_is_its_thoughts_in_the_flow_record(narrated, voiced):
+    # The stand-in aligner places "Second" and "thought" 0.4 s each: three syllables in 0.8 s.
+    record = narrated([voiced(), voiced()])
+    bench, held = narration_judgment.studio("en", [record])
+    paced = dataclasses.replace(bench, flow=film.Flow(speaking_rate_limit={"en": 3.5}))
+    child = record["utterance_groups"]["records"][1]
+    path, said = repository.ROOT / child["path"], child["spoken_text"]
+    take = narration_judgment.measured(path, "26.2", said, paced)
+    items = narrated.aligner.generate(path, text=said, language="English").items
+    words = flow.timed([dataclasses.asdict(item) for item in items])
+    kept = flow.Narrated("26", said, [said], words, flow.Recording.read(path), 2)
+    stated = flow.rate_record("en", flow.thoughts("en", [kept]), paced.flow)["thoughts"]
+    assert take["speaking_rate"] == {"rate": stated["26.2"], "line": 3.5}
+    assert stated["26.2"] == 3.75
+    line = narration_judgment.judge(take, "26", 2, held)["lines"]["speaking_rate"]
+    assert line == {"passes": False, "rate": 3.75, "line": 3.5}
 
 
 def test_a_take_that_holds_a_sound_after_its_last_word_is_refused():

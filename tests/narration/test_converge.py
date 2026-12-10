@@ -546,3 +546,29 @@ def test_a_candidate_whose_reference_is_said_unlike_the_others_is_refused(
     tried = [(take["seed"], take["failed"]) for take in entry["candidates"]]
     assert tried == [(seed_of(11), ["terms"]), (seed_of(12), [])]
     assert entry["chosen"] == [{"round": 1, "seed": seed_of(12), "kind": "plain"}]
+
+
+def test_a_choice_takes_the_slower_of_two_accepted_takes_as_clear_as_each_other():
+    # Both read 1.8 dB above an 18.0 dB line, a margin of 0.10; their speaking rates read 6.60
+    # and 6.85 under the edition line of 6.90, margins of 0.043 and 0.007.
+    import filmkit.narration.judgment as narration_judgment
+
+    clear = {"passes": True, "line_db": 18.0, "floor_db": 18.0}
+    takes = [
+        {
+            "seed": seed,
+            "failed": [],
+            "end_ratio": 0.1,
+            "clarity": {"cpp_db": 19.8},
+            "nearest_unmarked_pause": None,
+            "lines": {
+                "clarity": clear,
+                "speaking_rate": {"passes": True, "rate": rate, "line": 6.9},
+            },
+        }
+        for seed, rate in ((1, 6.85), (2, 6.6))
+    ]
+    margins = [narration_judgment.margin(take) for take in takes]
+    assert margins == pytest.approx([0.05 / 6.9, 0.3 / 6.9])
+    assert [round(margin, 3) for margin in margins] == [0.007, 0.043]
+    assert narration_judgment.choose(takes)["seed"] == 2

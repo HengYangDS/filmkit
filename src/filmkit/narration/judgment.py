@@ -34,7 +34,12 @@ edition, and its verdict on each line:
   rate     no caption cue of it that the film does not declare reads above its language's
            reading rate, its cues timed as the sound gate will time them (`caption_rate`). No
            hearing settles it; a language that declares no rate, or a script that declares no
-           caption timing or no pause contract, has it recorded and not judged.
+           caption timing or no pause contract, has it recorded and not judged;
+  speaking_rate
+           its speaking rate, its syllables over the summed durations of its aligned words as
+           the narration's flow measures a thought (`flow.take_flow`), is at or under the line
+           the film declares for the edition (`[narration.flow] speaking_rate_limit`). No hearing
+           settles it; an edition without a line has it recorded and not judged.
 
 A take's phrase ends and its caption cues are measured on the take as the assembly decodes a
 recording, by the function it decodes with (`media.decoded_recording`, through `media.decoded`):
@@ -129,7 +134,10 @@ if TYPE_CHECKING:
 # `tail` is the line of the sound a take holds after its last word once its voice has decayed
 # (`take_edges.sound_after`), where the ending's `tail_drop_db` and `tail_voicing` measure how
 # its last syllable dies away.
-LINES = tuple("length ending phrase tail opening pause terms units clarity rate".split())
+LINES = (
+    *"length ending phrase tail opening pause terms units clarity rate".split(),
+    flow.SPEAKING_RATE,
+)
 # The units of a take's transcript that may differ from its text by reading. A take says its
 # text: by reading, a homophone, a spelling and a spacing of the recognizer's are no differences
 # (`filmkit.narration.recognition`), so a unit that still differs is a word a listener hears as
@@ -149,6 +157,7 @@ SAID = {
     "units": "is heard to say other words than its text",
     "clarity": "reads under its clarity line",
     "rate": "shows a caption cue faster than its language's reading rate",
+    flow.SPEAKING_RATE: "is spoken at {rate:.2f} syllables a second, above its line of {line:.2f}",
     "gate-pause": "holds an unmarked pause above its limit as the selection measures its segment",
     "gate-terms": "says a declared term beyond its bounds as the selection measures its segment",
     "gate-rate": "shows a caption cue faster than its language's reading rate as the sound gate "
@@ -571,6 +580,7 @@ def judge(take: dict, segment: str, index: int, held: Held) -> dict:
         ),
         "clarity": hearings.settled(clarity_line(voice, thought, held), records.get("clarity")),
         "rate": caption_rate.line(take.get("caption_rate")),
+        flow.SPEAKING_RATE: flow.rate_line(take.get(flow.SPEAKING_RATE)),
     }
     if lines["clarity"]["passes"] is False:
         lines["clarity"] = {**lines["clarity"], "passes": None, "ear": FOR_THE_EAR}
@@ -678,17 +688,15 @@ def judge_thoughts(records: list[dict], bench: Bench, held: Held) -> list[dict]:
 
 
 def margin(take: dict) -> float:
-    """A judged take's narrowest margin, as a share of its line; infinite where none has one."""
+    """A judged take's narrowest margin, as a share of its line; infinite where none has one: its
+    clarity above its line or floor, flow's (`flow.margins`) and its captions' reading rate."""
     found = []
     voice, line = take.get("clarity"), take["lines"]["clarity"]
     against = line.get("line_db", line.get("floor_db"))
     if voice is not None and voice["cpp_db"] is not None and against:
         found.append((voice["cpp_db"] - against) / against)
-    pause = take.get("nearest_unmarked_pause")
-    if pause is not None and pause["limit_s"]:
-        found.append((pause["limit_s"] - pause["pause_s"]) / pause["limit_s"])
     rate = caption_rate.share(take.get("caption_rate"))
-    return min([*found, *([] if rate is None else [rate])], default=math.inf)
+    return min([*found, *flow.margins(take), *([] if rate is None else [rate])], default=math.inf)
 
 
 def choose(takes: list[dict]) -> dict | None:
@@ -712,8 +720,8 @@ def refusal(rows: list[dict]) -> list[str]:
 
 
 def _failing(row: dict, line: str) -> str:
-    """What a refusal says of one line that a thought fails."""
-    said = f"{line}: it {SAID[line]}"
+    """What a refusal says of one line that a thought fails, with the figures its verdict names."""
+    said = f"{line}: it " + SAID[line].format_map(row["lines"].get(line, {}))
     places = row.get("heard_otherwise") if line == UNITS else None
     return f"{said}: {places_said(places)}" if places else said
 
