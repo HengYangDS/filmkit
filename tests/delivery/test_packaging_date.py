@@ -5,12 +5,14 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import test_packaging
 
 import filmkit.delivery.packaging as delivery_packaging
 import filmkit.production as production
 import filmkit.repository as repository
 from filmkit.delivery.packaging import PackagingError
-from test_packaging import packaging_root, packaging_tree  # noqa: F401  (pytest fixtures)
+
+packaging_root = test_packaging.packaging_root
 
 
 @pytest.mark.parametrize(
@@ -53,7 +55,7 @@ def test_packaging_ignores_the_clock(packaging_root, monkeypatch):
     first_calls = [command for command, _ in calls]
     calls.clear()
     root.rename(root.with_name(f"{root.name}-first-run"))
-    packaging_tree(root, monkeypatch, script)
+    test_packaging.packaging_tree(root, monkeypatch, script)
     delivery_packaging.package_film(production.Edition("zh"))
     assert [command for command, _ in calls] == first_calls
     again = json.loads(production.Edition("zh").film_package.read_text())["editions"]
