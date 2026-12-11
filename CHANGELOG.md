@@ -2,6 +2,8 @@
 
 All notable changes to filmkit are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 the declaration format may change in a minor release.
 
+## [Unreleased]
+
 ## [0.46.0] - 2026-12-12
 
 ### Changed
