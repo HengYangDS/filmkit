@@ -14,4 +14,4 @@
 ## 3. Acceptance
 
 - [x] 3.1 Packaging the same content twice writes byte-identical films. Done when, in the sample film's build, the films of two runs under different clocks compare equal by `sha256sum` and each carries the declared date.
-- [ ] 3.2 The repository's own gates pass on the head. Done when `ethos prove --full` reports every gate pass.
+- [x] 3.2 The repository's own gates pass on the head. Done when `ethos prove --full` reports every gate pass.
