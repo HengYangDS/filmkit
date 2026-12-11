@@ -29,6 +29,20 @@
           "text_sha256": "402a4fa4b23c694080fc468ff46e6f1237f9640103f0cfaef96e84ea4248367d"
         }
       }
+    },
+    "02": {
+      "groups": {
+        "1": {
+          "seed": 107629,
+          "text_sha256": "6a092d97c022a1862767c65849087cf32cd49acc25f0b46b5432638ca30ac895",
+          "spoken_sha256": "6a092d97c022a1862767c65849087cf32cd49acc25f0b46b5432638ca30ac895"
+        },
+        "2": {
+          "seed": 91791,
+          "text_sha256": "cb57279db3b4dab4c830d3e2e903c5917a66a6081da639f7e5876ce83cdd3ac9",
+          "spoken_sha256": "cb57279db3b4dab4c830d3e2e903c5917a66a6081da639f7e5876ce83cdd3ac9"
+        }
+      }
     }
   }
 }
