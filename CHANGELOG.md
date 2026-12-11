@@ -4,6 +4,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **The selection refuses an alignment whose timeline is out of order** (OpenSpec Change
+  `check-the-timeline`). `validate_aligned_recording` binds each alignment's items as well as its
+  identity: every item's start and end is finite, an end does not precede its start, a start does
+  not precede the previous item's start, and an item does not begin before the previous one ends.
+  The captions and the soundtrack read the items by position, so an unordered timeline would have
+  placed a cue or a take elsewhere silently. A zero-length span stands, as the aligner emits it for
+  a word it cannot place. Measured on the 1,269 alignment records of the three films' caches: no
+  record is refused, so no film rebuilds differently.
+
 ## [0.46.0] - 2026-12-12
 
 ### Changed

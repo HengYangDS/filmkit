@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import functools
 import json
+import math
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -72,7 +73,7 @@ def _held(path: Path, _state: tuple[int, ...]) -> str:
 
 
 def validate_aligned_recording(record: dict, aligned: dict) -> None:
-    """Bind word timing to the exact selected paragraph and waveform."""
+    """Bind word timing to the exact selected paragraph and waveform, and its timeline to order."""
     if aligned.get("id") != record["id"]:
         msg = f"Selected alignment identity differs: {record['id']}"
         raise SelectionError(msg)
@@ -83,6 +84,45 @@ def validate_aligned_recording(record: dict, aligned: dict) -> None:
     if record.get("text_sha256") != expected or aligned.get("text_sha256") != expected:
         msg = f"Selected alignment text differs: {record['id']}"
         raise SelectionError(msg)
+    validate_timeline(record["id"], aligned.get("items"))
+
+
+def validate_timeline(recording: str, items: object) -> None:
+    """Refuse an alignment whose items are not an ordered timeline, naming the item that breaks it.
+
+    Every item's start and end is a finite number, its end is not before its start, its start is
+    not before the previous item's start, and it does not begin before the previous item ends.
+    These are the properties the consumers read: a cue starts on its first word's start and ends
+    on its last word's end (`captions.timing._shown`), and the soundtrack places takes by the
+    items' positions. A zero-length span stands: the aligner emits it for a word it cannot
+    place, and no consumer reads a word's own width.
+    """
+    if not isinstance(items, list):
+        msg = f"{recording}: the alignment holds no list of items"
+        raise SelectionError(msg)
+    previous: tuple[float, float] | None = None
+    for index, item in enumerate(items, start=1):
+        if not isinstance(item, dict):
+            msg = f"{recording}: aligned item {index} is not an object"
+            raise SelectionError(msg)
+        start, end = item.get("start_time"), item.get("end_time")
+        for name, value in (("start", start), ("end", end)):
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                msg = f"{recording}: aligned item {index} has no finite {name}"
+                raise SelectionError(msg)
+            if not math.isfinite(value):
+                msg = f"{recording}: aligned item {index} has no finite {name}"
+                raise SelectionError(msg)
+        if end < start:
+            msg = f"{recording}: aligned item {index} ends before it starts"
+            raise SelectionError(msg)
+        if previous is not None and start < previous[0]:
+            msg = f"{recording}: aligned item {index} starts before item {index - 1}"
+            raise SelectionError(msg)
+        if previous is not None and start < previous[1]:
+            msg = f"{recording}: aligned item {index} begins before item {index - 1} ends"
+            raise SelectionError(msg)
+        previous = (start, end)
 
 
 def select(edition: Edition) -> None:
