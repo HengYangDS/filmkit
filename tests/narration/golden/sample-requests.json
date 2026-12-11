@@ -1,5 +1,5 @@
 {
-  "written_by": "filmkit 0.30.0 with treat-languages-as-equals through task 7.4, synthesis.load_request --dry-run on each sample edition; against task 4.2 (a1c28da) only each pronunciation digest and so each fingerprint changed; under let-each-language-own-its-forms task 5.2, which renames a key of the Chinese part, only the Chinese digests and fingerprints changed",
+  "written_by": "filmkit 0.30.0 with treat-languages-as-equals through task 7.4, synthesis.load_request --dry-run on each sample edition; against task 4.2 (a1c28da) only each pronunciation digest and so each fingerprint changed; under let-each-language-own-its-forms task 5.2, which renames a key of the Chinese part, only the Chinese digests and fingerprints changed; under make-packaging-digest-stable the sample recorded its accepted Chinese retake of section 02, which changed that segment's fingerprint alone",
   "editions": {
     "zh": [
       {
@@ -24,7 +24,7 @@
       },
       {
         "segment": "02",
-        "fingerprint": "96730466e3faae860b8b3205bc9861d97843fa9b6cdeb4b20e895c44e2be6575",
+        "fingerprint": "ba8d77a3d54c4e63153993334852892a77b97c084360419a7f3f88ff6d9f4ab6",
         "speech": {
           "reference_audio": "assets/audio/zh/narration-reference.wav",
           "reference_sha256": "7ff6347ed4231943944ef27bfc708cfcf796619b3988b2b99bc21be71ae338da",

@@ -548,9 +548,10 @@ def test_a_narration_names_its_edition():
 
 # The golden files as they stood before the hearing of takes and the pinned CMUdict existed
 # (hear-a-take-as-a-listener-does, task 1.2), the requests as the renamed key of the Chinese part
-# changed them (let-each-language-own-its-forms, task 5.2).
+# changed them (let-each-language-own-its-forms, task 5.2), and again as the sample's accepted
+# Chinese retake of section 02 changed its fingerprint (make-packaging-digest-stable, task 3.2).
 GOLDEN_SHA256 = {
-    "sample-requests.json": "4cdb08e86b2ba8c1c60ef7cb200b1b21f792f12c21b1edcd24cb5bf187422d17",
+    "sample-requests.json": "94416e34cbf8aea5f5296ab1fd86bc49304205879a4092ee62a7bdffd0c9c7dd",
     "receipts.json": "ad83f6409cef00a9d6749ee895e44313752fd4c5a8f8a1c049bd4b8c9e87570f",
 }
 
