@@ -37,7 +37,7 @@ import json
 import re
 import shutil
 import subprocess
-from datetime import UTC, datetime
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -336,6 +336,30 @@ def release_tags(edition: Edition, rendition: Rendition) -> list[tuple[str, str]
     return [*tags, ("hd_video", "2")] if rendition.height == 1080 else tags
 
 
+def declared_release_date(edition: Edition) -> str:
+    """The creation date every film of the edition carries: its declared release date at
+    00:00:00Z.
+
+    A film's bytes may not depend on the run that writes them, so the one timestamp its
+    container carries is the edition's own declaration. A script that declares none, or one that
+    is no ISO date, is refused before any encode begins, naming the script and the key.
+    """
+    value = read(edition.script)["release"].get("date")
+    try:
+        parsed = date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        parsed = None
+    if parsed is None or parsed.isoformat() != value:
+        msg = (
+            f"{edition.script} declares no release.date: a delivered film's creation date is "
+            "its declared release date"
+            if not value
+            else f"{edition.script} declares release.date {value!r}, which is not a date"
+        )
+        raise PackagingError(msg)
+    return f"{value}T00:00:00Z"
+
+
 def track_names(edition: Edition) -> dict[str, str]:
     """The names of the film's picture and narration tracks."""
     return dict(read(edition.script)["release"]["tracks"])
@@ -611,13 +635,15 @@ def package_rendition(
 
 
 def package_film(edition: Edition) -> None:
-    """Write every delivered film with the exact soundtrack and media metadata.
+    """Write every delivered film with the exact soundtrack and media metadata and the
+    edition's declared release date as its creation date.
 
     Both pictures must be valid and their equivalence record must pass and bind them. A film
     that the package in the run's key folder records is reused when its bytes are the recorded
     ones (`resume_package`); the edition's folder never receives a film before its checks pass.
     The finished package supersedes the failure receipt of an earlier attempt, which is retired.
     """
+    created_at = declared_release_date(edition)
     for captions in (True, False):
         picture = edition.rendered(captions).file
         if not picture.is_file():
@@ -627,7 +653,6 @@ def package_film(edition: Edition) -> None:
     require_equivalence(edition)
     package_metadata(edition)
     package = resume_package(edition)
-    created_at = datetime.now(UTC).isoformat()
     for kind, rendition in RENDITIONS.items():
         target = edition.film(kind)
         completed = next((m for m in package["editions"] if m["path"] == target.name), None)

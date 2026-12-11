@@ -66,14 +66,12 @@ def probe(
     }
 
 
-@pytest.fixture
-def packaging_root(tmp_path, monkeypatch):
-    """A root holding one edition's packaging inputs, with FFmpeg and ExifTool simulated."""
+def packaging_tree(root, monkeypatch, script):
+    """Write one edition's packaging inputs under `root` from `script`, the sample's."""
     edition = production.Edition("zh")
-    script = repository.read(edition.script)
-    monkeypatch.setattr(repository, "ROOT", tmp_path)
-    (tmp_path / edition.script).parent.mkdir(parents=True)
-    (tmp_path / edition.script).write_text(
+    monkeypatch.setattr(repository, "ROOT", root)
+    (root / edition.script).parent.mkdir(parents=True)
+    (root / edition.script).write_text(
         json.dumps({"title": script["title"], "release": script["release"]}, ensure_ascii=False)
     )
     edition.artifacts.mkdir(parents=True)
@@ -85,10 +83,14 @@ def packaging_root(tmp_path, monkeypatch):
         (edition.soundtrack, "soundtrack"),
         (edition.artifacts / "chapters.ffmeta", ";FFMETADATA1\n"),
         (edition.artifacts / delivery_packaging.COVER_JPEG, "cover"),
-        (tmp_path / "VERSION", "1.3.0\n"),
+        (root / "VERSION", "1.3.0\n"),
     ):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body)
+
+
+def stub_packaging(monkeypatch):
+    """Simulate FFmpeg, ExifTool and the finished-film checks; return the run log."""
     calls = []
 
     def run(command, timeout=120):
@@ -117,7 +119,15 @@ def packaging_root(tmp_path, monkeypatch):
     monkeypatch.setattr(delivery_packaging, "package_metadata", lambda _edition: None)
     monkeypatch.setattr(media, "probe", lambda path: probe(kind=kind_of(path)))
     monkeypatch.setattr(media, "video_cadence", lambda _path, frames, fps: keyed(frames, 2 * fps))
-    return tmp_path, edition, calls
+    return calls
+
+
+@pytest.fixture
+def packaging_root(tmp_path, monkeypatch):
+    """A root holding one edition's packaging inputs, with FFmpeg and ExifTool simulated."""
+    calls = stub_packaging(monkeypatch)
+    packaging_tree(tmp_path, monkeypatch, repository.read(production.Edition("zh").script))
+    return tmp_path, production.Edition("zh"), calls
 
 
 def keyed(frames: int, every: int) -> dict:
@@ -223,7 +233,7 @@ def test_the_commands_carry_the_release_metadata(packaging_root):
         f"{root}/build/artifacts/film/zh",
         f"{root}/build/runtime/work/final-film-packaging/zh",
     )
-    created = next(argument for argument in calls[0][0] if argument.startswith("creation_time="))
+    created = "creation_time=2026-11-10T00:00:00Z"
     rest = [
         "-i",
         f"{artifacts}/sample-reel-zh-narration.wav",

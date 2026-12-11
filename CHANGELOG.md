@@ -4,6 +4,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **A film's creation date is its declared release date, so packaging one edition twice writes
+  identical films** (OpenSpec Change `make-packaging-digest-stable`). A film's `creation_time` and
+  QuickTime `CreationDate` carry the edition's `release.date` at 00:00:00Z instead of the packing
+  run's clock, which differed by microseconds between two packagings of one unchanged edition. A
+  script that declares no `release.date`, or one that is not an ISO date, refuses to package,
+  naming the script and the key. **Breaking:** a film's scripts must declare `release.date` before
+  it is packaged again, and a film packaged by this release differs from an earlier one in those
+  two tags alone.
+
 ## [0.45.0] - 2026-12-11
 
 ### Added
