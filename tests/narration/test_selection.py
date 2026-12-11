@@ -272,6 +272,8 @@ def aligned_item(text: str, start, end) -> dict:
         ([aligned_item("先", 0.0, float("nan"))], "01: aligned item 1 has no finite end"),
         ([aligned_item("先", True, 0.2)], "01: aligned item 1 has no finite start"),
         ([aligned_item("先", 0.0, float("inf"))], "01: aligned item 1 has no finite end"),
+        ([aligned_item("先", 0, 0.2)], "01: aligned item 1 has no finite start"),
+        ([aligned_item("先", 0.0, 10**400)], "01: aligned item 1 has no finite end"),
         ("no items", "01: the alignment holds no list of items"),
         ([aligned_item("先", 0.0, 0.2), "先"], "01: aligned item 2 is not an object"),
     ],

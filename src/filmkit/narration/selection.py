@@ -107,7 +107,7 @@ def validate_timeline(recording: str, items: object) -> None:
             raise SelectionError(msg)
         start, end = item.get("start_time"), item.get("end_time")
         for name, value in (("start", start), ("end", end)):
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
+            if isinstance(value, bool) or not isinstance(value, float):
                 msg = f"{recording}: aligned item {index} has no finite {name}"
                 raise SelectionError(msg)
             if not math.isfinite(value):
