@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-13
+goal: Read the sample film's places as the place of today in every test, never a
+  standing record a local build left
