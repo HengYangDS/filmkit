@@ -36,7 +36,6 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   set in Python. The host sampler, the two decode deadlines and MLX's threads are started while
   the requests are held back, so they start holding the requests back; and `TOKENIZERS_PARALLELISM=false`
   is set before any tokenizer loads, so no tokenizer starts a pool of threads; and tqdm's monitor thread and its multiprocessing lock are turned off before a model loads, so that no thread of tqdm takes a request and no warning of the resource tracker follows a command's one line.
-
 - **The selection refuses an alignment whose timeline is out of order** (OpenSpec Change
   `check-the-timeline`). `validate_aligned_recording` binds each alignment's items as well as its
   identity: every item's start and end is finite, an end does not precede its start, a start does
