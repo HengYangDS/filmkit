@@ -41,13 +41,16 @@ def placed(tmp_path, monkeypatch, passing_scans):
         monkeypatch.setattr(delivery_folder, name, refuse)
 
     def place(root: Path) -> Path:
+        # The film stands at `root` before its members are planned, so that each place is the
+        # place of today there, never a run's key folder that a build of the sample film left
+        # on this machine.
+        monkeypatch.setattr(repository, "ROOT", root)
         for source, path in delivery_folder.plan(root):
             source.parent.mkdir(parents=True, exist_ok=True)
             source.write_text(f"current {path}\n")
         for name in (".git/HEAD", "content/film.toml", "src/film.js"):
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(f"the checkout's {name}\n")
-        monkeypatch.setattr(repository, "ROOT", root)
         return root
 
     return place

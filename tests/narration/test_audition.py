@@ -11,6 +11,7 @@ import pronounced
 import pytest
 
 import filmkit.film as film
+from filmkit.graph import places as place_rule
 import filmkit.narration.audition as narration_audition
 import filmkit.narration.cmudict as narration_cmudict
 import filmkit.narration.group_generation as narration_group_generation
@@ -22,8 +23,10 @@ from filmkit.narration.narrate import evidence_paths
 from filmkit.production import Edition
 
 # Where the English edition's narration writes its receipt, which the audition reads: no cast
-# names it.
-RECEIPT = evidence_paths("en")["receipt"]
+# names it, and it is the place of today, never a run's key folder that a build of the sample
+# film left on this machine.
+with place_rule.today():
+    RECEIPT = evidence_paths("en")["receipt"]
 
 
 def sha256(data: bytes | str) -> str:
