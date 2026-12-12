@@ -1,8 +1,9 @@
-# The names by which this repository's own Python modules are imported. pytest puts `tests/` on the
-# path, so the suite imports the helpers beside it by their bare names; ETHOS's write admission reads
-# this file as the repository's `python-import-policy` and admits an import only for a name declared
-# here or derived from a package's layout, which a module directly under a folder without
-# `__init__.py` does not supply.
+# The names by which this repository's own Python modules are imported. pytest puts each test
+# file's own folder on the path, so the suite imports the helpers beside a test by their bare names;
+# ETHOS's write admission reads this file as the repository's `python-import-policy` and admits an
+# import only for a name declared here or derived from a package's layout, which a module in a
+# folder without `__init__.py` does not supply (ETHOS's known defect
+# `pytest-sibling-modules-not-derived`).
 known_first_party = [
   "assembled",
   "converging",

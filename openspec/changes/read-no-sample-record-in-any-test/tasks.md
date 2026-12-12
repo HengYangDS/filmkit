@@ -9,14 +9,15 @@ move the head the proof names.
 
 - [x] 1.1 Build the sample film in this lane at the Change's base: `filmkit narrate --edition all`, then
       `filmkit build all`. Done when the build reports nothing left to run and the sample's records stand under
-      `examples/sample-film/build/evidence/records`. Both editions settled on the first take; the nine heavy
-      kinds ran in nine tickets, and a last `filmkit build all` ran nothing (`build-all-final.out`, empty, exit 0).
+      `examples/sample-film/build/evidence/records`. Built at `ff2d1274`, whose `src`, `examples` and `tests`
+      equal the base's. Both editions settled on the first take; the nine heavy kinds ran in nine tickets, and a
+      last `filmkit build all` ran nothing (`build-all-final.out`, empty, exit 0).
 - [x] 1.2 Write `tests/test_sample_records.py` (design decision 3), then, with those records standing, run it,
       the eight files that failed at `a962b0d9` and `tests/narration/test_audition_medians.py` at the base.
       Done when the six tests of the five files the earlier Change left fail as they failed at `a962b0d9`, the
       three narration files and the delivery file pass, and the new test's case at the sample's root fails
-      while its case at a root of its own passes. At `bc3cd15b`: 7 failed, 188 passed, the six by the names
-      the earlier proof gave (`red-1.2.out`).
+      while its case at a root of its own passes. At `bc3cd15b` with the guard test as `0b4db8ff` commits it
+      (formatting apart): 7 failed, 188 passed, the six by the names the earlier proof gave (`red-1.2.out`).
 
 ## 2. The rule
 
@@ -29,6 +30,11 @@ move the head the proof names.
 - [x] 2.3 Declare in `.config/checks/deptry/policy.toml` every module that a test file imports by bare name,
       as the scan of design decision 4 lists them. Done when the policy names those 32 modules and no other.
       A scan at `b9035b21` found the same 32 (`bare-names.txt`).
+- [x] 2.4 Answer the independent review's findings in the code: the audit guard of design decision 3 in
+      `tests/conftest.py`, the root compared resolved, and the guard test's case that a place resolves as the
+      place of today however a record states it. Done when the ten files pass with the records standing and a
+      test that opens a sample record fails. 196 passed (`green-2.4.out`); a scratch test that read one record
+      failed, naming it (`guard-scratch.out`).
 
 ## 3. Acceptance
 

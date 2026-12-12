@@ -23,8 +23,9 @@ thirty-two such modules are imported.
 - The three `place_rule.today()` blocks that `isolate-tests-from-sample-records` added to the narration tests
   are removed: one rule in one place serves every test. The delivery test's fixture keeps planning after it
   moves `repository.ROOT`, the order every other delivery fixture has.
-- A test holds the rule: a keyed standing record at the sample's place is not read at the sample's root, and
-  is read at another root.
+- A guard and a test hold the rule: an audit hook fails any test that opens or lists a path below the sample's
+  records, and a test shows that a place of the sample resolves as the place of today however a record states
+  it, while a record at another root is read.
 - `.config/checks/deptry/policy.toml` declares all thirty-two modules the suite imports by bare name.
 - Nothing under `src/` changes.
 
@@ -36,7 +37,7 @@ None.
 
 ### Modified Capabilities
 
-- `sample-film`: the whole test session reads no standing record at the sample film's root, and a test holds
+- `sample-film`: no test depends on a standing record of the sample film's build; a guard and a test hold
   that rule.
 
 ## Impact

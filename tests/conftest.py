@@ -43,17 +43,50 @@ from filmkit.narration.voice_model import MODEL, NATIVE_DECODER, REVISION
 # folder of its own reads the records it writes there. (Design decision 1 of
 # read-no-sample-record-in-any-test.)
 SAMPLE_ROOT = repository.ROOT
+SAMPLE_RECORDS = os.path.join(SAMPLE_ROOT, "build", "evidence", "records") + os.sep
 _engine_standing = place_rule.standing
 
 
 def _no_sample_record(node: str, code: str | None) -> RunRecord | None:
     """The engine's standing record of a node, except at the sample film's root."""
-    if repository.ROOT == SAMPLE_ROOT:
+    if Path(repository.ROOT).resolve() == SAMPLE_ROOT:
         return None
     return _engine_standing(node, code)
 
 
+_no_sample_record.__wrapped__ = _engine_standing
 place_rule.standing = _no_sample_record
+
+# The paths below the sample's records that this process opened or listed, from collection on;
+# every test asserts that none was, so a reader of records that passes by the rule above fails
+# the test that reaches it (design decision 3 of read-no-sample-record-in-any-test).
+sample_records_read: list[str] = []
+
+
+def _note_sample_record(event: str, args: tuple) -> None:
+    """Note a path below the sample's records that the process opens or lists."""
+    if event not in ("open", "os.listdir", "os.scandir") or not args:
+        return
+    path = args[0]
+    if isinstance(path, str | bytes | os.PathLike):
+        found = os.path.abspath(os.fsdecode(path))
+        if (found + os.sep).startswith(SAMPLE_RECORDS):
+            sample_records_read.append(found)
+
+
+sys.addaudithook(_note_sample_record)
+
+
+@pytest.fixture(autouse=True)
+def reads_no_sample_record():
+    """A test, and the collection before the first, reads no record below the sample's root."""
+    before = sample_records_read[:]
+    sample_records_read.clear()
+    yield
+    read = before + sample_records_read
+    sample_records_read.clear()
+    assert not read, f"read a record of the sample film's build: {', '.join(sorted(set(read)))}"
+
 
 # Test modules whose code under test imports the MLX speech runtime at module load.
 SPEECH_RUNTIME_MODULES = [
