@@ -1,17 +1,21 @@
 Each task's commit runs ETHOS's pre-commit hook. The focused runs are light: the named files at nice 15 with
 the suite's carrier (`.config/checks/pytest/pytest.toml`), each under two minutes. The sample's narration, its
 build and the whole suite are heavy and run in host tickets, one command a ticket. Evidence goes to the lane's
-ignored `build/evidence/read-no-sample-record-in-any-test/`.
+ignored `build/evidence/read-no-sample-record-in-any-test/`. The full proof at the landing head is the landing's
+own check (`ethos land` refuses a head without one), so it is no task here: a task ticked after the proof would
+move the head the proof names.
 
 ## 1. A real build's records, and the red
 
-- [ ] 1.1 Build the sample film in this lane at the Change's base: `filmkit narrate --edition all`, then
+- [x] 1.1 Build the sample film in this lane at the Change's base: `filmkit narrate --edition all`, then
       `filmkit build all`. Done when the build reports nothing left to run and the sample's records stand under
-      `examples/sample-film/build/evidence/records`.
+      `examples/sample-film/build/evidence/records`. Both editions settled on the first take; the nine heavy
+      kinds ran in nine tickets, and a last `filmkit build all` ran nothing (`build-all-final.out`, empty, exit 0).
 - [ ] 1.2 Write `tests/test_sample_records.py` (design decision 3), then, with those records standing, run it,
-      the eight files that failed at `a962b0d9` and `tests/narration/test_audition_medians.py` at the base. Done when the six tests of the five files the earlier
-      Change left fail as they failed at `a962b0d9`, the three narration files and the delivery file pass, and
-      the new test's case at the sample's root fails while its case at a root of its own passes.
+      the eight files that failed at `a962b0d9` and `tests/narration/test_audition_medians.py` at the base.
+      Done when the six tests of the five files the earlier Change left fail as they failed at `a962b0d9`, the
+      three narration files and the delivery file pass, and the new test's case at the sample's root fails
+      while its case at a root of its own passes.
 
 ## 2. The rule
 
@@ -29,4 +33,3 @@ ignored `build/evidence/read-no-sample-record-in-any-test/`.
 - [ ] 3.2 One independent review of the whole Change by a reader that has not seen it, before its archive, its
       findings answered in the code, the tests or the design. Done when the verdict and each answer stand in
       `acceptance.md`.
-- [ ] 3.3 Run the full proof at the landing head. Done when `ethos prove --full --execute` exits 0.
