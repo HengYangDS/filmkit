@@ -9,11 +9,11 @@ import numpy as np
 import pytest
 
 import filmkit.film as film
-from filmkit.graph import places as place_rule
 import filmkit.narration.hearings as hearings
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
+from filmkit.graph import places as place_rule
 from filmkit.narration.narrate import evidence_paths
 from filmkit.production import Edition
 

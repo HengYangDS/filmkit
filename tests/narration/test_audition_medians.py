@@ -4,12 +4,12 @@ the one that stands gives its term none, as for a term declared after it (design
 record-the-hearing-of-a-term-reference)."""
 
 import filmkit.film as film
-from filmkit.graph import places as place_rule
 import filmkit.narration.audition as narration_audition
 import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
+from filmkit.graph import places as place_rule
 from filmkit.narration.narrate import evidence_paths
 from filmkit.production import Edition
 

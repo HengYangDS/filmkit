@@ -11,7 +11,6 @@ import pronounced
 import pytest
 
 import filmkit.film as film
-from filmkit.graph import places as place_rule
 import filmkit.narration.audition as narration_audition
 import filmkit.narration.cmudict as narration_cmudict
 import filmkit.narration.group_generation as narration_group_generation
@@ -19,6 +18,7 @@ import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
+from filmkit.graph import places as place_rule
 from filmkit.narration.narrate import evidence_paths
 from filmkit.production import Edition
 
