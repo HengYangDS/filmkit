@@ -17,6 +17,11 @@ the engine already holds bears on the decisions below.
 - **The failure is real and dated.** The proof of `keep-each-picture-a-pronunciation-edit-leaves` failed its
   `native-behavior` gate at `a962b0d9` with those records standing and passed with them set aside
   (`build/evidence/keep-each-picture-a-pronunciation-edit-leaves/acceptance.md`, 5.5).
+- **A patched import needs its owner declared at the baseline.** ETHOS's write admission reads every
+  reference in a patched file's postimage and admits a Python import only for a name the baseline declares:
+  a distribution's module, a `.py` file's package, or a name in the repository's `python-import-policy`
+  (`repository/policy/references/declarations.py`). A module directly under a folder without
+  `__init__.py` supplies no name of its own, so `tests/pronounced.py` supplies none.
 
 ## Goals / Non-Goals
 
@@ -45,6 +50,15 @@ that file: the order of two statements.
 The requirement "The engine's tests load only the sample film" already owns what a test may read. It gains the
 place-of-today rule and a scenario with the records standing, so the acceptance runs and the spec ask for the
 same property.
+
+### Decision 4: The tests' own module names are declared once, where ETHOS reads them
+
+`tests/narration/test_audition.py` imports `pronounced`, a helper in `tests/` that pytest makes importable by
+putting that folder on the path and ETHOS's baseline derivation cannot see. `.config/checks/deptry/policy.toml`
+declares the modules the suite imports that way, through the single carrier ETHOS reads as the repository's
+`python-import-policy`. The alternative — rewriting each bare import as `from tests import pronounced` — makes
+each test file import a second copy of the helper for a gate's sake and reads as one rule per file rather than
+one declaration of what the suite owns.
 
 ## Risks / Trade-offs
 

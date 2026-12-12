@@ -35,4 +35,6 @@ None.
 
 - `tests/narration/test_selection.py`, `tests/narration/test_audition.py`,
   `tests/narration/test_audition_medians.py`, `tests/delivery/test_refused_destinations.py`.
+- `.config/checks/deptry/policy.toml` declares the modules the suite imports by their bare names, among them
+  `pronounced`, which a patched test file keeps importing.
 - No runtime output changes: the shipped engine, the films and their builds are untouched.
