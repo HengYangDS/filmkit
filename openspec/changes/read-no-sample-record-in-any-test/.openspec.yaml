@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-13
+goal: Hide every standing record of the sample film from the whole test session,
+  so that every test reads the sample as a fresh clone holds it

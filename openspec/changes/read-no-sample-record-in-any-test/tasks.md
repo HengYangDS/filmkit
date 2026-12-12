@@ -1,0 +1,32 @@
+Each task's commit runs ETHOS's pre-commit hook. The focused runs are light: the named files at nice 15 with
+the suite's carrier (`.config/checks/pytest/pytest.toml`), each under two minutes. The sample's narration, its
+build and the whole suite are heavy and run in host tickets, one command a ticket. Evidence goes to the lane's
+ignored `build/evidence/read-no-sample-record-in-any-test/`.
+
+## 1. A real build's records, and the red
+
+- [ ] 1.1 Build the sample film in this lane at the Change's base: `filmkit narrate --edition all`, then
+      `filmkit build all`. Done when the build reports nothing left to run and the sample's records stand under
+      `examples/sample-film/build/evidence/records`.
+- [ ] 1.2 Write `tests/test_sample_records.py` (design decision 3), then, with those records standing, run it,
+      the eight files that failed at `a962b0d9` and `tests/narration/test_audition_medians.py` at the base. Done when the six tests of the five files the earlier
+      Change left fail as they failed at `a962b0d9`, the three narration files and the delivery file pass, and
+      the new test's case at the sample's root fails while its case at a root of its own passes.
+
+## 2. The rule
+
+- [ ] 2.1 In `tests/conftest.py`, replace `place_rule.standing` for the session with the rule of design
+      decision 1. Done when, with the records of 1.1 standing, the ten files of 1.2 pass.
+- [ ] 2.2 Remove the three `place_rule.today()` blocks from `tests/narration/test_selection.py`,
+      `test_audition.py` and `test_audition_medians.py`. Done when the ten files pass with the records standing.
+- [ ] 2.3 Declare in `.config/checks/deptry/policy.toml` every module that a test file imports by bare name,
+      as the scan of design decision 4 lists them. Done when the policy names those 32 modules and no other.
+
+## 3. Acceptance
+
+- [ ] 3.1 Run the whole Python suite at the head with the records of 1.1 standing, in a ticket. Done when it
+      passes and `acceptance.md` holds its counts.
+- [ ] 3.2 One independent review of the whole Change by a reader that has not seen it, before its archive, its
+      findings answered in the code, the tests or the design. Done when the verdict and each answer stand in
+      `acceptance.md`.
+- [ ] 3.3 Run the full proof at the landing head. Done when `ethos prove --full --execute` exits 0.

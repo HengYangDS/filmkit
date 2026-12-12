@@ -1,0 +1,47 @@
+## Why
+
+`isolate-tests-from-sample-records` fixed four test files that read a standing record a local build of the
+sample film left, and its specification promises that every test passes after such a build. That promise does
+not hold at `e1ea0306`. The independent review of that Change, made after its archive, found six more tests in
+five files that resolve a place of the sample through a standing record: the proof of `a962b0d9` with a real
+build's records standing failed 53 tests, 47 in three of the four fixed files and six in
+`tests/delivery/test_folder.py`, `tests/narration/test_converge.py`, `tests/test_production.py`,
+`tests/picture/test_native_commands.py` (two) and `tests/picture/test_faults.py`
+(`build/runtime/work/keep-picture-5.2/prove-full.log` in the canonical checkout). Its fourth file,
+`tests/narration/test_audition_medians.py`, failed in neither run. A fix made file by file missed a fifth of
+the instances and leaves the next one to a later build.
+
+The review also found the list of modules the suite imports by bare name incomplete: ten are declared, and
+thirty-two such modules are imported.
+
+## What Changes
+
+- `tests/conftest.py` hides every standing record at the sample film's root from the whole test session: from
+  its import on, before any test module is collected, `place_rule.standing` answers that no record stands
+  where `repository.ROOT` is the sample's root. A test that moves `repository.ROOT` to a folder of its own
+  reads the records it writes there as before.
+- The three `place_rule.today()` blocks that `isolate-tests-from-sample-records` added to the narration tests
+  are removed: one rule in one place serves every test. The delivery test's fixture keeps planning after it
+  moves `repository.ROOT`, the order every other delivery fixture has.
+- A test holds the rule: a keyed standing record at the sample's place is not read at the sample's root, and
+  is read at another root.
+- `.config/checks/deptry/policy.toml` declares all thirty-two modules the suite imports by bare name.
+- Nothing under `src/` changes.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `sample-film`: the whole test session reads no standing record at the sample film's root, and a test holds
+  that rule.
+
+## Impact
+
+- `tests/conftest.py`, a new `tests/test_sample_records.py`, `tests/narration/test_audition.py`,
+  `tests/narration/test_audition_medians.py`, `tests/narration/test_selection.py`.
+- `.config/checks/deptry/policy.toml`.
+- No runtime output changes: the shipped engine, the films and their builds are untouched.
