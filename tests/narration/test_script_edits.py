@@ -329,13 +329,14 @@ def test_a_released_retake_that_had_moved_is_named_by_its_index_before_the_edit(
 
 @pytest.mark.parametrize(
     ("treatment", "bound"),
-    [(None, {}), ({"trim_end_seconds": 0.05}, {"04.1": 147226})],
+    [(None, {}), ({"trim_end_seconds": 0.05}, {"02.1": 107629, "02.2": 91791, "04.1": 147226})],
     ids=["the same voice", "another treatment"],
 )
 def test_a_voice_binding_acts_on_the_retakes_the_run_on_release_leaves(
     copied, capsys, treatment, bound
 ):
-    # The sample's Chinese 01.1 reads on into words that 01.2 does not say; 04.1 holds a retake.
+    # The sample's Chinese 01.1 reads on into words that 01.2 does not say; 02.1, 02.2 and 04.1
+    # hold a retake.
     zh = Edition("zh")
     cast = repository.read(zh.cast)
     cast["retakes"]["01"]["groups"]["1"]["run_on"] = {"spoken_text": "旧话。", "cut_sample": 48000}
@@ -346,11 +347,13 @@ def test_a_voice_binding_acts_on_the_retakes_the_run_on_release_leaves(
     write_edits(copied, {"reference": {"zh": [["../voice.json", str(zh.places.reference)]]}})
     cli.main(["edit", "--edits", str(copied / "edits.json")])
     report = json.loads(capsys.readouterr().out)
-    # Each released retake is named once: 01.1 by the release, in its segment's entry, and 04.1
-    # by a binding that changes the voice, under `released_retakes`; the same voice keeps it.
+    # Each released retake is named once: 01.1 by the release, in its segment's entry, and every
+    # other by a binding that changes the voice, under `released_retakes`; the same voice keeps
+    # them all.
     named = [(entry["segment"], entry["retakes_released"]) for entry in report["editions"]["zh"]]
     assert (named, report["references"]["zh"]["released_retakes"]) == ([("01", ["1"])], bound)
-    kept = {} if treatment else {"01": {"groups": {}}, "04": cast["retakes"]["04"]}
+    others = {"02": cast["retakes"]["02"], "04": cast["retakes"]["04"]}
+    kept = {} if treatment else {"01": {"groups": {}}, **others}
     assert repository.read(zh.cast)["retakes"] == kept
 
 

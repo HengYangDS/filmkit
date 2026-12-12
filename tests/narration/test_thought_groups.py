@@ -2,6 +2,7 @@
 
 import hashlib
 import wave
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -172,6 +173,68 @@ def test_a_retained_run_on_take_that_is_cut_while_voiced_is_refused(run_on_recor
     root, record, _, _ = run_on_record(natural=False)
     with pytest.raises(RuntimeError, match="run-on take does not end naturally"):
         narration_thought_groups.validate_group_inputs(record, root=root)
+
+
+# The rate reference a thought was narrated from, as its request names it.
+SLOWER = {
+    "tempo": 0.92,
+    "reference_audio": "assets/audio/en/narration-reference-tempo-0.92.wav",
+    "reference_sha256": "c" * 64,
+}
+
+
+def test_a_thought_narrated_from_a_rate_reference_names_its_digest_in_its_request(
+    tmp_path, retained_records
+):
+    # The second thought's request names the rate reference's tempo, place and SHA-256 beside
+    # its seed; the first, narrated from the edition's reference, names none, as before.
+    plans = [
+        {"text": "First thought.", "spoken_text": "First thought."},
+        {"text": " Second.", "spoken_text": " Second.", "seed": 4677, "rate_reference": SLOWER},
+    ]
+    pcms = [np.full(48000, 1000 * index, dtype=np.int16) for index in (1, 2)]
+    record, _ = retained_records(plans, pcms)
+    first, second = record["utterance_groups"]["records"]
+    assert "rate_reference" not in first and second["rate_reference"] == SLOWER
+    assert narration_thought_groups.recorded_plan(record) == plans
+    narration_thought_groups.validate_group_inputs(record, root=tmp_path)
+    # A receipt whose rate reference is another recording no longer binds its request.
+    second["rate_reference"] = {**SLOWER, "reference_sha256": "d" * 64}
+    with pytest.raises(RuntimeError, match="Retained utterance"):
+        narration_thought_groups.validate_group_inputs(record, root=tmp_path)
+
+
+def test_synthesis_narrates_a_thought_from_the_rate_reference_its_request_names(
+    retained_group_record, monkeypatch
+):
+    # The second thought's request names the rate reference at 0.92: it is narrated from that
+    # recording with the edition's transcript, the first from the edition's reference.
+    import filmkit.narration.group_generation as generation
+    import filmkit.repository as repository
+
+    root, _, plans, settings = retained_group_record
+    monkeypatch.setattr(repository, "ROOT", root)
+    calls = []
+
+    class Model:
+        sample_rate = RATE
+
+        def generate(self, **request):
+            calls.append((request["ref_audio"], request["ref_text"]))
+            yield SimpleNamespace(audio=np.full(36000, 0.1, dtype=np.float32))
+
+    monkeypatch.setattr(generation.mx.random, "seed", lambda _: None)
+    retaken = [plans[0], {**plans[1], "seed": 4677, "rate_reference": SLOWER}]
+    path, shared = root / "build/fresh/26-000000000000.wav", {"parent_fingerprint": "f" * 64}
+    _, _, grouped = generation.generate_native_groups(
+        Model(), retaken, path, {**shared, **settings}, "26"
+    )
+    assert calls == [
+        (str(root / settings["reference_audio"]), "Reference."),
+        (str(root / SLOWER["reference_audio"]), "Reference."),
+    ]
+    first, second = grouped["records"]
+    assert ("rate_reference" in first, second["rate_reference"]) == (False, SLOWER)
 
 
 # A segment whose two thoughts read: each has words and ends a sentence, and they join to its text.

@@ -38,7 +38,7 @@ from filmkit.narration.thought_groups import (
     planned_thought,
     retained_group,
 )
-from filmkit.narration.voice_model import MLX_CACHE_LIMIT_BYTES, NATIVE_STREAM
+from filmkit.narration.voice_model import MLX_CACHE_LIMIT_BYTES, NATIVE_STREAM, TOKEN_SAMPLES
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -151,6 +151,11 @@ def too_short(frames: int, rate: int) -> bool:
     return frames <= rate
 
 
+def endless(frames: int, most_tokens: int) -> bool:
+    """Whether a recording fills the most tokens its request allows: the model never ended it."""
+    return frames >= most_tokens * TOKEN_SAMPLES
+
+
 def _planned_child(model, settings: dict, thought: dict, index: int, path: Path) -> PlannedChild:
     """Plan one thought: reuse its received recording, or refuse an unresolved one. A request
     that stands refused is no request: the thought is synthesized again."""
@@ -179,7 +184,8 @@ def _record_child(
 
     A thought with a run-on is narrated on into it and kept up to its declared cut, where the cut
     holds; where it does not, the request is recorded refused, with the cut and the native take's
-    length, and no recording is written.
+    length, and no recording is written. A thought whose request names a rate reference is
+    narrated from that recording, with the edition's transcript (`retakes.rated`).
 
     Raises:
         RefusedCutError: the run-on's cut does not hold, named by the thought, `segment.index`,
@@ -187,10 +193,11 @@ def _record_child(
     """
     repository.write(planned.request_file, {"state": "started", "fingerprint": planned.fingerprint})
     run_on = planned.request.get("run_on")
+    reference = planned.request.get("rate_reference") or settings
     audio, chunks = synthesize(
         model,
         planned.request["spoken_text"] + (run_on["spoken_text"] if run_on else ""),
-        repository.ROOT / settings["reference_audio"],
+        repository.ROOT / reference["reference_audio"],
         settings["reference_text"],
         settings,
         planned.request["seed"],

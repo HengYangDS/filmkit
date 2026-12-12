@@ -4,7 +4,7 @@ release_branch = "main"
 timeout_minutes = 45
 
 [supply]
-mise_version = "2026.11.14"
+mise_version = "2026.12.4"
 
 # GitHub's job, on a runner that ends with it, installs Homebrew's FFmpeg, ExifTool and rsync 3,
 # which the behaviour gates' marked tests run, before the bootstrap. GitLab's job runs on a

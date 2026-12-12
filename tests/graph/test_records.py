@@ -407,3 +407,14 @@ def test_the_narration_s_flow_and_terms_are_one_part_and_its_hearings_by_edition
     after = records.table_digests(declared.model_copy(update={"narration": narration}))
     changed = {name for name in after if after[name] != before[name]}
     assert changed == {"narration", "narration.flow_and_terms"}
+
+
+def test_a_flow_without_a_speaking_rate_line_digests_as_before_the_line_was():
+    # A film that declares none keeps the records of its selection and its assembly fresh.
+    flow = film.FILM.model_dump(mode="json")["narration"]["flow"]
+    former = {key: value for key, value in flow.items() if key != "speaking_rate_limit"}
+    parts = [
+        records.narration_parts({"flow": table, "terms": []}, [])[records.FLOW_AND_TERMS]
+        for table in (flow, former, flow | {"speaking_rate_limit": {"en": 6.9}})
+    ]
+    assert parts[0] == parts[1] != parts[2]

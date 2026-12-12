@@ -12,11 +12,15 @@ from test_synthesis import sha256, voice
 
 import filmkit.narration.carry as carry
 import filmkit.narration.jobs as jobs
+import filmkit.narration.narrate as narrate
 import filmkit.narration.processes as processes
 import filmkit.narration.pronunciation as pronunciation
 import filmkit.narration.synthesis as synthesis
 import filmkit.repository as repository
 import filmkit.withdrawn as withdrawn
+from filmkit.graph import opens
+from filmkit.graph import places as place_rule
+from filmkit.graph import records as run_records
 from filmkit.narration.thought_groups import PLACED_KEYS, RetainedUtteranceError
 from filmkit.production import Edition
 
@@ -360,6 +364,84 @@ def test_of_two_former_takes_of_a_segment_the_one_its_receipt_names_is_carried(
     assert len(voice.calls) == calls
     for segment, record in records("zh").items():
         assert record["carried_from"] == [named[segment]["fingerprint"]]
+
+
+def test_a_keyed_run_reads_the_edition_receipt_where_it_stands(tmp_path, voice, monkeypatch):
+    # Under the narration's run the receipt the run writes stands in its key folder; the receipt
+    # the edition was last narrated with stands where the previous run left it. The digest that
+    # receipt states is tried first, so its take is carried, and not the take of an older digest
+    # that sorts before it.
+    sources(tmp_path, "zh", {"normalization": []})
+
+    def digest(part: dict) -> str:
+        edited(tmp_path, **part)
+        return synthesis.load_request(arguments("zh")).contract_sha256
+
+    parts = [{"targets": [word("核验", "hé yàn")]}, {"targets": [word("证据", "zhèng jù")]}]
+    earlier, later = sorted(parts, key=digest)
+    edited(tmp_path, **earlier)
+    synthesis.main(arguments("zh"))
+    with monkeypatch.context() as anew:
+        anew.setattr(carry, "found", lambda _request, _job: None)
+        edited(tmp_path, **later)
+        synthesis.main(arguments("zh"))
+    named, calls = records("zh"), len(voice.calls)
+    # The edition's receipt stands where the previous run left it; the run's own place is empty.
+    with place_rule.today():
+        edition_receipt = repository.ROOT / narrate.evidence_paths("zh")["receipt"]
+    edition_receipt.parent.mkdir(parents=True, exist_ok=True)
+    edition_receipt.write_bytes((repository.ROOT / "receipt-zh.json").read_bytes())
+    monkeypatch.setenv(opens.NODE, "narrate:zh")
+    monkeypatch.setenv(place_rule.KEY, "0123456789abcdef")
+    keyed = place_rule.resolve(edition_receipt)
+    assert keyed.parent == edition_receipt.parent / "narrate" / "0123456789abcdef"
+    assert not keyed.exists()
+    edited(tmp_path, targets=[word("限度", "xiàn dù")])
+    request = synthesis.load_request(
+        [
+            "--language",
+            "zh",
+            "--script",
+            "script-zh.json",
+            "--cast",
+            "cast-zh.json",
+            "--folder",
+            "audio-zh",
+            "--receipt",
+            narrate.evidence_paths("zh")["receipt"],
+        ]
+    )
+    assert request.receipt == keyed
+    assert carry.kept_digests(request) == {named["01"]["pronunciation_contract_sha256"]}
+    # Once a keyed run has written its receipt in the key folder, the narrate node's standing
+    # record states it there; the digest is found through that record too, not only at the place
+    # of today.
+    keyed.parent.mkdir(parents=True, exist_ok=True)
+    keyed.write_bytes(edition_receipt.read_bytes())
+    run_records.write(
+        run_records.RunRecord(
+            node="narrate",
+            edition="zh",
+            engine=run_records.Engine(version="0.44.0", released_sha256="0" * 64, pins={}),
+            inputs={},
+            outputs={"receipt": run_records.state(keyed)},
+            outcome="pass",
+            refusal=None,
+            started_at="2026-12-06T00:00:00.000+00:00",
+            seconds=1.0,
+            load_1m={"start": None, "end": None},
+            phases={},
+            settings={},
+            measured=run_records.Measured(cpu_seconds=0.0, cpu_per_wall=0.0, samples=0, above=0),
+            host_class="gpu",
+            key="0123456789abcdef",
+        )
+    )
+    assert carry.kept_digests(request) == {named["01"]["pronunciation_contract_sha256"]}
+    planned = synthesis.speech_plan(request)
+    _, carried_from = carry.carried(request, planned, [None] * len(planned))
+    assert carried_from == {segment: record["fingerprint"] for segment, record in named.items()}
+    assert len(voice.calls) == calls
 
 
 def test_an_edit_narrates_anew_a_segment_whose_former_take_does_not_stand(tmp_path, voice, capsys):

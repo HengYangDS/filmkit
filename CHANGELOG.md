@@ -37,6 +37,99 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   the requests are held back, so they start holding the requests back; and `TOKENIZERS_PARALLELISM=false`
   is set before any tokenizer loads, so no tokenizer starts a pool of threads; and tqdm's monitor thread and its multiprocessing lock are turned off before a model loads, so that no thread of tqdm takes a request and no warning of the resource tracker follows a command's one line.
 
+- **The selection refuses an alignment whose timeline is out of order** (OpenSpec Change
+  `check-the-timeline`). `validate_aligned_recording` binds each alignment's items as well as its
+  identity: every item's start and end is finite, an end does not precede its start, a start does
+  not precede the previous item's start, and an item does not begin before the previous one ends.
+  The captions and the soundtrack read the items by position, so an unordered timeline would have
+  placed a cue or a take elsewhere silently. A zero-length span stands, as the aligner emits it for
+  a word it cannot place. Measured on the 1,269 alignment records of the three films' caches: no
+  record is refused, so no film rebuilds differently.
+
+## [0.46.0] - 2026-12-12
+
+### Changed
+
+- **A film's creation date is its declared release date, so packaging one edition twice writes
+  identical films** (OpenSpec Change `make-packaging-digest-stable`). A film's `creation_time` and
+  QuickTime `CreationDate` carry the edition's `release.date` at 00:00:00Z instead of the packing
+  run's clock, which differed by microseconds between two packagings of one unchanged edition. A
+  script that declares no `release.date`, or one that is not an ISO date, refuses to package,
+  naming the script and the key. **Breaking:** a film's scripts must declare `release.date` before
+  it is packaged again, and a film packaged by this release differs from an earlier one in those
+  two tags alone.
+
+## [0.45.0] - 2026-12-11
+
+### Added
+
+- **A thought's speaking rate is judged, and a slowed reference gives a faster thought its remedy**
+  (OpenSpec Change `control-the-speaking-rate`). Flow's thought rate becomes the articulation rate
+  the reviews compute — syllables over the summed durations of a thought's aligned words, read on
+  its segment's alignment, each Latin word counted by its vowel groups with a final silent e dropped
+  — and a film declares, per edition, the fastest a thought may be spoken in
+  `[narration.flow] speaking_rate_limit`. The judgment refuses a take above it as `speaking_rate`
+  and records every take's rate where the film declares none. A cast may hold rate references, one a
+  tempo below 1, each bound by its recording's SHA-256 and a derivation whose last step names the
+  stretch tool, its version, its options, the tempo and the digest; the engine makes and binds one
+  and a build never runs the stretch, and an edit that replaces the edition's reference releases
+  them. Convergence narrates a refused thought from the nearest rate reference first and moves to
+  the next only where every candidate there is still too fast, and a retake states the tempo of the
+  reference it was narrated from. The review's measurement states each thought's rate, the edition's
+  line and its distribution. Making a rate reference needs Rubber Band 4
+  (`brew install rubberband`); a build does not.
+
+### Changed
+
+- The Python floor rises to 3.14: `requires-python` reads `>=3.14,<3.15`, the Mise tool is Python
+  3.14.10, and every task runs with `--python 3.14`. A consumer on 3.12 or 3.13 can no longer
+  install the next release; the tags films pin today still declare 3.12. The Python suite ignores
+  one warning until `pypinyin` releases a fix: its dictionaries open with `codecs.open()`, which
+  3.14 deprecates. The soundtrack's channel mean is scaled in place, so reading levels keeps
+  one double-precision copy of the soundtrack at a time under 3.14 as under 3.12.
+- The repository runs ETHOS 0.2.0-beta.14 instead of 0.2.0-beta.12, pinned by the release's Linux
+  and macOS rows: 0.2.0-beta.12 fixed every governed repository's Python floor at 3.12, and
+  0.2.0-beta.14 reads the floor the repository declares. Its embedded OpenSpec is 2.3.0, and the
+  GitHub workflow, a projection of ETHOS's CI model, takes `jdx/mise-action` v5.3.0 (OpenSpec Change
+  `rebind-ethos-beta-14`).
+- **A take that fills the most tokens its cast allows is refused** by the `length` line: its voice
+  never ended it, and such a take, seconds of speech and then quiet to the cap, passed every line.
+- **BREAKING: a retake may state a tempo**, the key `tempo` of an edition's retake beside its seed
+  and its texts' SHA-256; an earlier engine refuses a cast that holds one. A film that declares no
+  speaking-rate line and holds no rate reference narrates the takes and the media it made before,
+  and its judgment records each rate and judges none (OpenSpec Change `control-the-speaking-rate`).
+
+## [0.44.2] - 2026-12-08
+
+### Changed
+
+- The supply moves to `puppeteer-core` 26.0.0, `@puppeteer/browsers` 3.3.1, Prettier 3.10.2, uv
+  0.13.13 and Vale 3.30.0, with the hosted GitHub job on Mise 2026.12.4; `transformers` 5.26.0 and
+  six other locked Python packages move and `kernels` and `tomlkit` arrive. `@napi-rs/canvas` 1.2.1
+  and the Chrome Headless Shell build stay at their pins: the first is the newest release, and the
+  second is the build the current release qualified, which the Chrome for Testing feed states no
+  release date to age (OpenSpec Change `move-supply-to-latest-stable`).
+
+## [0.44.1] - 2026-12-06
+
+### Fixed
+
+- **A keyed narration carries the take its edition's receipt names** (OpenSpec Change
+  `read-the-edition-receipt-where-it-stands`). A run of the `narrate` node on 0.42.0 or later read
+  the edition's receipt in its own, still empty key folder. The edition's digest was therefore
+  unknown, an older take's digest came first, that take was carried, and the job's reuse check
+  refused the run in seconds; the fused December film's chapter 1 to 5 copy, upgraded to 0.44.0,
+  failed so on segment 01.
+
+  The place module gains one rule, `places.previous_place`, which resolves an output as a reader
+  outside its writer's open run does: the place the writer's standing record states, and the place
+  of today where no such record stands. `carry.kept_digests` and `carry.keeps` read the edition's
+  receipt there, so the take the edition was last narrated with is tried first and carried. No
+  output byte changes: every run still writes each output in its own key folder.
+
+  A film that adopts the release carries the takes its edition's receipt states where the release
+  before refused; a full narration to the end is the Change's adoption task, not yet logged.
+
 ## [0.44.0] - 2026-12-03
 
 ### Added
@@ -1011,7 +1104,11 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.44.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.46.0...HEAD
+[0.46.0]: https://github.com/HengYangDS/filmkit/compare/v0.45.0...v0.46.0
+[0.45.0]: https://github.com/HengYangDS/filmkit/compare/v0.44.2...v0.45.0
+[0.44.2]: https://github.com/HengYangDS/filmkit/compare/v0.44.1...v0.44.2
+[0.44.1]: https://github.com/HengYangDS/filmkit/compare/v0.44.0...v0.44.1
 [0.44.0]: https://github.com/HengYangDS/filmkit/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/HengYangDS/filmkit/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/HengYangDS/filmkit/compare/v0.41.0...v0.42.0

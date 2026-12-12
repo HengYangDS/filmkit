@@ -1,9 +1,12 @@
 # Agent Entry
 
-Use the installed ETHOS product: run `ethos status --root . --json` and follow
-its current result. Read the reported `agent_guidance.path` for version-matched
-operation guidance. OpenSpec owns accepted Change intent; this file grants no
-mutation authority.
+Use the installed ETHOS product. Run `ethos status --json` in the target
+worktree and follow its current result; the version-matched guidance it reports
+under `governance_context.agent_guidance.path` is the operating contract.
+OpenSpec owns accepted Change intent and its task progress. Before changing
+tracked files, obtain a passing current `ethos lane prewrite` decision for the
+exact root and paths. This file grants no mutation authority, and no host
+state, projection or visible Work Lane does.
 
 ## Engine Contract
 
@@ -26,9 +29,11 @@ the sample film. The tracked tree holds sources only.
 
 A film's build needs Apple silicon, FFmpeg with libx264 and ExifTool, and
 its delivery needs rsync 3; Homebrew owns all three
-(`brew install ffmpeg exiftool rsync`). The supply step is the only one that
-reaches the network. The engine's suite and its proof run the same three from
-the launch path, as a film's build does, so launch the proof as
+(`brew install ffmpeg exiftool rsync`). Making a rate reference needs Rubber
+Band 4 for its one stretch (`brew install rubberband`); a build never runs
+it. The supply step is the only one that reaches the network. The engine's
+suite and its proof run the same three from the launch path, as a film's build
+does, so launch the proof as
 [`CONTRIBUTING.md`](CONTRIBUTING.md#prepare-the-tools) states under "Prepare the
 tools". Both forges' jobs run the same full proof: GitHub's job installs the
 three with Homebrew before it, and GitLab's job first checks that its guest

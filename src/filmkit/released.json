@@ -5,12 +5,12 @@
       "integrity": "sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA=="
     },
     "@puppeteer/browsers": {
-      "version": "3.3.0",
-      "integrity": "sha512-ZiOVHQ5KmsinwZJMwRc/a3xsGHbi9dRuAyf2gq4i9J5vRaI4r7SSIaJUniF1JVClG+qNoVdtBBWfL08N9Oib6g=="
+      "version": "3.3.1",
+      "integrity": "sha512-uPUGYSnpCmCbCgY+eGXeneCDeLmNOjNxeyyXhxPyYRg/E6ZKQqsNDB+njfrtFqRuv3I/n/Gt1xNc+yeqatR3Xw=="
     },
     "puppeteer-core": {
-      "version": "25.19.0",
-      "integrity": "sha512-F4pw8kpSczJS3TCHBw7/qskDxv4cMj09oOv7BwhHGYOerxLF1Sk2t4tpWlLvy6Vx/mM6TuqkDj4j0j3PRN1FiA=="
+      "version": "26.0.0",
+      "integrity": "sha512-GNnGKv4g7uXepoXMsQGt8ghgongs9MKF/lzN5RDlbpEY0IOY9G46NfHZmw1IcEUyB9ufeAZh+PZ6NdvJkHzvBQ=="
     }
   },
   "python": {
@@ -21,17 +21,18 @@
     "cffi": "2.1.1",
     "charset-normalizer": "3.5.3",
     "click": "8.5.1",
-    "filelock": "4.3.2",
+    "filelock": "4.3.3",
     "fonttools": "4.69.1",
     "fsspec": "2026.9.0",
     "h11": "0.16.0",
     "hf-xet": "1.8.0",
-    "httpcore2": "2.16.2",
-    "httpx2": "2.16.2",
+    "httpcore2": "2.18.0",
+    "httpx2": "2.18.0",
     "httpx2-jsfetch": "1.0",
-    "huggingface-hub": "2.5.0",
-    "idna": "3.20",
+    "huggingface-hub": "2.6.0",
+    "idna": "3.21",
     "jinja2": "3.1.6",
+    "kernels": "0.19.1",
     "markdown-it-py": "4.3.0",
     "markupsafe": "3.0.4",
     "mdurl": "0.1.2",
@@ -48,7 +49,7 @@
     "pygments": "2.21.0",
     "pypinyin": "0.55.0",
     "pyyaml": "6.0.4",
-    "regex": "2026.11.25",
+    "regex": "2026.12.6",
     "requests": "2.34.2",
     "rich": "15.0.0",
     "safetensors": "0.8.0",
@@ -58,13 +59,14 @@
     "snowballstemmer": "3.1.1",
     "sounddevice": "0.5.6",
     "tokenizers": "0.23.3",
+    "tomlkit": "0.15.3",
     "tqdm": "4.70.1",
-    "transformers": "5.24.1",
+    "transformers": "5.26.0",
     "truststore": "0.10.5",
     "typer": "0.29.3",
     "typing-extensions": "4.16.0",
     "typing-inspection": "0.4.5",
     "urllib3": "2.8.0"
   },
-  "vale": "3.29.0"
+  "vale": "3.30.0"
 }

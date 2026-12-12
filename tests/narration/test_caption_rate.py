@@ -12,6 +12,7 @@ from fit_bench import PERFORMANCE
 
 import filmkit.film as film
 import filmkit.narration.caption_rate as caption_rate
+import filmkit.narration.gates as gates
 import filmkit.narration.judgment as narration_judgment
 import filmkit.repository as repository
 from filmkit.narration.pronunciation import read_spoken
@@ -225,7 +226,7 @@ def test_a_take_whose_alignment_with_its_display_text_misses_a_word_fails_the_ra
 
 
 def test_a_take_that_ends_abruptly_and_reads_too_fast_fails_both_lines_at_once(judged, voiced):
-    assert narration_judgment.LINES[-2:] == ("clarity", "rate")
+    assert narration_judgment.LINES[-3:] == ("clarity", "rate", "speaking_rate")
     script(lines=LINES)
     row = judged({THOUGHT: placed(1.31)}, pcm=voiced(natural=False, seconds=4.0))
     assert row["failed"] == ["ending", "rate"]
@@ -270,12 +271,12 @@ def test_a_cue_only_the_segments_alignment_shows_fast_is_refused_by_the_gate(jud
         {"26": {"items": items(placed(1.4, line=HERE))}},
     )
     spoken = read_spoken(Edition("en").script)
-    gate = narration_judgment.gate_refused("en", spoken, [record], aligned)
-    assert gate == {"26.1": ["rate"]}
+    gate = gates.ask("en", spoken, [record], aligned, narration_judgment.FILM)
+    assert gate.refused == {"26.1": ["rate"]}
     plan = caption_rate.plan("en", repository.read(Edition("en").script), narration_judgment.FILM)
     (cue,) = caption_rate.refused(plan, [record], aligned)["26.1"]["fast"]
     assert (cue["text"], cue["characters_per_second"]) == (HERE, 25.6)
-    (row,) = narration_judgment.with_gates([{"thought": "26.1", **alone}], gate)
+    (row,) = gates.with_gates([{"thought": "26.1", **alone}], gate)
     assert row["failed"] == ["gate-rate"]
     said = f"  26.1: gate-{SAID} as the sound gate will time its segment"
     assert narration_judgment.refusal([row]) == [said]
@@ -370,7 +371,9 @@ def test_the_gate_times_a_segment_that_authors_no_lines_on_the_lines_its_timing_
     plan, record = joined_take(6.0, lines=())
     aligned = {"26": {"items": joined(2.34)}}
     spoken = read_spoken(Edition("en").script)
-    assert narration_judgment.gate_refused("en", spoken, [record], aligned) == {"26.2": ["rate"]}
+    assert gates.ask("en", spoken, [record], aligned, narration_judgment.FILM).refused == {
+        "26.2": ["rate"]
+    }
     measure = caption_rate.refused(plan, [record], aligned)["26.2"]
     assert [cue["text"] for cue in measure["cues"]] == [
         "Then every value is kept",

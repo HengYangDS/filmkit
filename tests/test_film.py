@@ -380,6 +380,35 @@ def test_two_exceptions_of_one_boundary_refuse(declared):
         film.load(declared)
 
 
+RATE_LINE = "\n[narration.flow]\nspeaking_rate_limit = { en = 7.6 }\n"
+NOT_ABOVE_ZERO = r"narration\.flow\.speaking_rate_limit\.en\n  Input should be greater than 0"
+
+
+def test_a_speaking_rate_line_is_declared_for_an_edition_and_none_by_default(declared):
+    assert film.FILM.narration.flow.speaking_rate_limit == {}
+    declare_flow(declared, RATE_LINE)
+    assert film.load(declared).narration.flow.speaking_rate_limit == {"en": 7.6}
+
+
+@pytest.mark.parametrize(
+    ("line", "field"),
+    [
+        ("en = 0", NOT_ABOVE_ZERO),
+        ("en = -7.6", NOT_ABOVE_ZERO),
+        ("en = 6.905", r"6\.905 states more than two decimals"),
+        (
+            "en = inf",
+            r"narration\.flow\.speaking_rate_limit\.en\n  Input should be a finite number",
+        ),
+        ("fr = 7.6", r"narration\.flow\.speaking_rate_limit names the edition fr"),
+    ],
+)
+def test_a_speaking_rate_line_at_or_below_zero_or_of_no_edition_refuses(declared, line, field):
+    declare_flow(declared, RATE_LINE.replace("en = 7.6", line))
+    with pytest.raises(FilmError, match=field):
+        film.load(declared)
+
+
 TERMS = """
 [[narration.terms]]
 term = "ETHER"

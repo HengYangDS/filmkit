@@ -228,7 +228,13 @@ def test_a_take_is_selected_after_its_reference_moved_with_the_same_bytes(editio
 
 
 RECORD = {"id": "01", "text": "先核验。", "text_sha256": sha256("先核验。"), "wav_sha256": "a" * 64}
-ALIGNED = {key: RECORD[key] for key in ("id", "text_sha256", "wav_sha256")}
+ITEMS = [
+    {"text": "先", "start_time": 0.0, "end_time": 0.2},
+    {"text": "核", "start_time": 0.2, "end_time": 0.4},
+    {"text": "验", "start_time": 0.4, "end_time": 0.6},
+    {"text": "。", "start_time": 0.6, "end_time": 0.6},
+]
+ALIGNED = {key: RECORD[key] for key in ("id", "text_sha256", "wav_sha256")} | {"items": ITEMS}
 
 
 @pytest.mark.parametrize(
@@ -244,6 +250,45 @@ def test_an_alignment_binds_its_exact_recording_and_text(record, aligned, messag
     narration_selection.validate_aligned_recording(RECORD, ALIGNED)
     with pytest.raises(ValueError, match=message):
         narration_selection.validate_aligned_recording(record, aligned)
+
+
+def aligned_item(text: str, start, end) -> dict:
+    """One aligned item whose span the timeline check reads."""
+    return {"text": text, "start_time": start, "end_time": end}
+
+
+@pytest.mark.parametrize(
+    ("items", "message"),
+    [
+        (
+            [*ITEMS[:2], aligned_item("验", 0.1, 0.4), ITEMS[3]],
+            "01: aligned item 3 starts before item 2",
+        ),
+        (
+            [*ITEMS[:3], aligned_item("。", 0.45, 0.6)],
+            "01: aligned item 4 begins before item 3 ends",
+        ),
+        ([aligned_item("先", 0.4, 0.2)], "01: aligned item 1 ends before it starts"),
+        ([aligned_item("先", 0.0, float("nan"))], "01: aligned item 1 has no finite end"),
+        ([aligned_item("先", True, 0.2)], "01: aligned item 1 has no finite start"),
+        ([aligned_item("先", 0.0, float("inf"))], "01: aligned item 1 has no finite end"),
+        ([aligned_item("先", 0, 0.2)], "01: aligned item 1 has no finite start"),
+        ([aligned_item("先", 0.0, 10**400)], "01: aligned item 1 has no finite end"),
+        ("no items", "01: the alignment holds no list of items"),
+        ([aligned_item("先", 0.0, 0.2), "先"], "01: aligned item 2 is not an object"),
+    ],
+)
+def test_an_alignment_timeline_is_ordered(items, message):
+    narration_selection.validate_aligned_recording(RECORD, ALIGNED)
+    with pytest.raises(ValueError, match=message):
+        narration_selection.validate_aligned_recording(RECORD, {**ALIGNED, "items": items})
+
+
+def test_a_zero_length_span_stands():
+    # 3,884 items of the three films' caches hold a span whose start and end are equal, almost all
+    # function words the aligner could not place; no consumer reads a word's own width.
+    zero = [*ITEMS[:3], aligned_item("。", 0.6, 0.6)]
+    narration_selection.validate_aligned_recording(RECORD, {**ALIGNED, "items": zero})
 
 
 def speak(edition: dict, monkeypatch, groups: list[str], words: list[tuple]) -> None:

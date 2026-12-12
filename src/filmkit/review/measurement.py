@@ -8,12 +8,15 @@ measurements and its own analysis; taste remains its judgment, and human listeni
 a later acceptance. Thought endings are measured by `filmkit.review.endings`, on the takes
 the current narration receipts bind and, as delivered, on the soundtrack, and voice clarity by
 `filmkit.review.clarity` against the floors the film declares. The heard pause at every word
-boundary, by the marks between its words, and the rate, pitch and level steps between adjacent
-thoughts are measured by `filmkit.narration.flow`, and each declared Latin-script term's first
-vowels by `filmkit.narration.terms`. The picture's motion, every mark followed as a viewer sees
-it move with its halts, starts, races and pops and the speeds a viewer meets, is reported from
-the motion report the edition's picture gate judged, and the sound-picture sync from the sync
-report the same gate judged, each read through the gate's record (`filmkit.review.motion`).
+boundary, by the marks between its words, the rate, pitch and level steps between adjacent
+thoughts, and each thought's speaking rate, by the measure the judgment's `speaking_rate` line
+holds a take to, with the line the film declares for the edition and the edition's median, 95th
+percentile and fastest rate, are measured by `filmkit.narration.flow`, and each declared
+Latin-script term's first vowels by `filmkit.narration.terms`. The picture's motion, every mark
+followed as a viewer sees it move with its halts, starts, races and pops and the speeds a viewer
+meets, is reported from the motion report the edition's picture gate judged, and the
+sound-picture sync from the sync report the same gate judged, each read through the gate's record
+(`filmkit.review.motion`).
 
 It loads no speech runtime, so it runs without a Metal device. Each measurement reads the
 current records it measures and refuses one that is not bound to the current timeline,
@@ -487,14 +490,19 @@ def picture_measures(edition: production.Edition) -> dict:
 
 
 def speech_flow(code: str, soundtrack: Path, timeline: dict) -> dict:
-    """The soundtrack's heard pauses, continuity steps and declared terms, as they flow.
+    """The soundtrack's heard pauses, continuity steps, each thought's speaking rate with the line
+    the film declares for the edition and their spread, and declared terms, as they flow: each
+    thought is measured once (`narration_flow.thoughts`), so that its steps and its rate, which
+    the judgment's `speaking_rate` line holds a take to, are one figure.
 
     Each is recorded for the review; the gates that refuse them are selection and assembly.
     """
     narrated = narration_flow.soundtrack(soundtrack, timeline)
+    measured = narration_flow.thoughts(code, narrated)
     return {
         "narration_flow": narration_flow.flow_record(code, narrated, FILM.narration.flow),
-        "thought_continuity": narration_flow.continuity_record(code, narrated),
+        "thought_continuity": narration_flow.continuity_record(measured),
+        "thought_rates": narration_flow.rate_record(code, measured, FILM.narration.flow),
         "narration_terms": narration_terms.records(code, FILM.narration.terms, narrated),
     }
 

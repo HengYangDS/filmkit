@@ -10,9 +10,11 @@ before the place's last part (`keyed`), so no run writes over another run's byte
 Inside a node's open run a place the node writes is its run's key folder: the seam names the
 run's key in `KEY`, beside `FILMKIT_NODE`, and every child inherits both. Everywhere else a place
 is where its writer's standing record states that output, and its place of today where no record
-of this engine, one that states its key, stands (`resolve`). The writer of a place is the node
-whose outputs name it, read from the table with resolution off (`today`), as the table loads, so
-that a table on an empty `build/` and on a built one is the same. What the rule reads, the table
+of this engine, one that states its key, stands (`resolve`). A reader inside the writer's own run
+that reads what the edition's previous run left reads `previous`, which answers as a reader
+outside the run does. The writer of a place is the node whose outputs name it, read from the
+table with resolution off (`today`), as the table loads, so that a table on an empty `build/` and
+on a built one is the same. What the rule reads, the table
 and the standing records, is the seam's own reading and no access of a node's run
 (`opens.quiet`). The narration's recordings and
 its two caches are stores, which keep their places (`stores`): their members are named by their
@@ -33,6 +35,7 @@ import hashlib
 import json
 import os
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import filmkit.repository as repository
@@ -41,7 +44,6 @@ from filmkit.graph import opens, records
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
-    from pathlib import Path
 
 # The variable that names the open run's key to the run and its children, beside `opens.NODE`.
 KEY = opens.KEY
@@ -211,6 +213,24 @@ def resolve(path: Path) -> Path:
     record = standing(node, code)
     if record is None or output not in record.outputs:
         return path
+    return records.at(record.outputs[output])
+
+
+def previous_place(path: Path) -> Path:
+    """Where an output stands for a reader outside its writer's open run: where the writer's
+    standing record states it, and the place of today where no such record states it, under
+    `today()` too. A keyed argument answers for the place of today it holds where a node writes
+    it; a path no node writes is returned as given, as `resolve` returns it."""
+    today_path = Path(unkeyed(str(path)))
+    if _TODAY.get():
+        return today_path
+    writer = _writers().get(str(today_path))
+    if writer is None:
+        return path
+    node, code, output = writer
+    record = standing(node, code)
+    if record is None or output not in record.outputs:
+        return today_path
     return records.at(record.outputs[output])
 
 

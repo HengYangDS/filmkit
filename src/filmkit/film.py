@@ -208,8 +208,20 @@ class Review(Declared):
         return self
 
 
+def to_hundredth(value: float) -> float:
+    """Hold a value to two decimals."""
+    if round(value, 2) != value:
+        message = f"{value!r} states more than two decimals"
+        raise ValueError(message)
+    return value
+
+
 # The longest heard pause a word boundary without a mark may hold, in seconds.
 PauseLimit = Annotated[float, Field(gt=0, le=2)]
+# The fastest a thought of an edition may be spoken, in syllables a second of its aligned words as
+# the narration's flow counts them (`filmkit.narration.flow.articulation_rate`): to the hundredth,
+# as a take's rate is stated and judged (`flow.stated_rate`).
+SpeakingRateLimit = Annotated[float, Field(gt=0, allow_inf_nan=False), AfterValidator(to_hundredth)]
 
 
 def latin_word(value: str) -> str:
@@ -240,15 +252,21 @@ class FlowException(Declared):
 
 
 class Flow(Declared):
-    """The longest pauses word boundaries without a mark may hold, and the film's exceptions.
+    """The longest pauses word boundaries without a mark may hold, the film's exceptions, and the
+    fastest each edition's thoughts may be spoken.
 
     `switch_limit_s` holds where the words switch between Chinese characters and Latin letters
     or digits, and `unmarked_limit_s` elsewhere (`filmkit.narration.flow`).
+    `speaking_rate_limit` holds, for each edition it names, the line of the judgment's
+    `speaking_rate`: no take of a thought may be spoken faster, by the thought's speaking rate as
+    the narration's flow measures it; an edition it does not name has its takes' rates recorded
+    and not judged (`filmkit.narration.judgment`).
     """
 
     switch_limit_s: PauseLimit = 0.2
     unmarked_limit_s: PauseLimit = 0.4
     exceptions: tuple[FlowException, ...] = ()
+    speaking_rate_limit: dict[Code, SpeakingRateLimit] = Field(default_factory=dict)
 
     @field_validator("exceptions")
     @classmethod
@@ -510,6 +528,7 @@ class Film(Declared):
             "review.clarity_exceptions": [e.edition for e in self.review.clarity_exceptions],
             "review.clarity_minimum_db": list(self.review.clarity_minimum_db or {}),
             "narration.flow.exceptions": [e.edition for e in self.narration.flow.exceptions],
+            "narration.flow.speaking_rate_limit": list(self.narration.flow.speaking_rate_limit),
             "narration.terms": [code for t in self.narration.terms for code in t.reference],
             "narration.heard": [record.edition for record in self.narration.heard],
             "captions.rate_exceptions": [e.edition for e in self.captions.rate_exceptions],

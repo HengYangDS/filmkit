@@ -162,7 +162,10 @@ class Twin:
         if self.runs and self.runs[-1]["last"] == frame - 1:
             run = self.runs[-1]
             run["last"] = frame
-            run["box"] = [*map(min, run["box"][:2], box[:2]), *map(max, run["box"][2:], box[2:])]
+            run["box"] = [
+                *map(min, run["box"][:2], box[:2], strict=True),
+                *map(max, run["box"][2:], box[2:], strict=True),
+            ]
         else:
             self.runs.append({"first": frame, "last": frame, "box": box})
 

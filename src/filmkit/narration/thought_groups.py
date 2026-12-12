@@ -73,8 +73,9 @@ THOUGHT_ENDING = re.compile(
     f"[{languages.pattern('sentence-ends')}][{languages.pattern('sentence-closers')}]*$"
 )
 # What a thought's request holds of its own beside the settings that its recording's thoughts
-# share: its texts, its seed and any run-on.
-THOUGHT_KEYS = ("text", "spoken_text", "seed", "run_on")
+# share: its texts, its seed, any run-on, and the rate reference it is narrated from where its
+# retake states one (`filmkit.narration.retakes.rated`).
+THOUGHT_KEYS = ("text", "spoken_text", "seed", "run_on", "rate_reference")
 # What a recording's receipt adds to each thought's receipt: the receipt's path and SHA-256, and
 # where the thought starts in the recording.
 PLACED_KEYS = ("receipt", "receipt_sha256", "start_sample")
@@ -141,6 +142,11 @@ def _worded(thought: object) -> bool:
     return isinstance(thought, str) and bool(thought.strip())
 
 
+def most_tokens(cast: dict) -> int:
+    """The most tokens the model may give a thought's take, as its cast states or the default."""
+    return cast.get("full_narration_max_tokens", DEFAULT_MAX_TOKENS)
+
+
 def cast_speech(
     cast: dict,
     *,
@@ -158,7 +164,7 @@ def cast_speech(
         **{key: cast.get(key) for key in REFERENCE_KEYS},
         "seed": seed,
         "temperature": temperature,
-        "max_tokens": cast.get("full_narration_max_tokens", DEFAULT_MAX_TOKENS),
+        "max_tokens": most_tokens(cast),
         "language": language,
         "model": MODEL,
         "revision": REVISION,
@@ -194,13 +200,14 @@ def recorded_speech(record: dict) -> dict:
 
 
 def recorded_plan(record: dict) -> list[dict]:
-    """The thoughts a retained record's request names, each with its seed and run-on if retaken."""
+    """The thoughts a retained record's request names, each with its seed, run-on and rate
+    reference if retaken."""
     return [
         {
             "text": child["text"],
             "spoken_text": child["spoken_text"],
             **({"seed": child["seed"]} if child.get("seed") != record["seed"] else {}),
-            **({"run_on": child["run_on"]} if "run_on" in child else {}),
+            **{key: child[key] for key in ("run_on", "rate_reference") if key in child},
         }
         for child in record["utterance_groups"]["records"]
     ]

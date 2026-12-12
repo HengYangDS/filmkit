@@ -208,11 +208,15 @@ def table_of(name: str) -> str:
 def narration_parts(table: dict, codes: Iterable[str]) -> dict[str, object]:
     """The parts of the narration table as its JSON holds them: its flow and its terms, and the
     hearings of each edition that `codes` or a hearing names, each in the order the table holds
-    them, as the selection and the sound gate read them (`record.edition == edition.code`)."""
+    them, as the selection and the sound gate read them (`record.edition == edition.code`). A
+    flow that declares no speaking-rate line reads as one written before the line was."""
     listed = table.get("heard")
     hearings = [r for r in listed if isinstance(r, dict)] if isinstance(listed, list) else []
     named = dict.fromkeys([*codes, *(record.get("edition") for record in hearings)])
-    return {FLOW_AND_TERMS: {"flow": table.get("flow"), "terms": table.get("terms")}} | {
+    flow = table.get("flow")
+    if isinstance(flow, dict) and not flow.get("speaking_rate_limit"):
+        flow = {key: value for key, value in flow.items() if key != "speaking_rate_limit"}
+    return {FLOW_AND_TERMS: {"flow": flow, "terms": table.get("terms")}} | {
         heard(code): [record for record in hearings if record.get("edition") == code]
         for code in named
     }
