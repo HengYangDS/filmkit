@@ -11,11 +11,12 @@ move the head the proof names.
       `filmkit build all`. Done when the build reports nothing left to run and the sample's records stand under
       `examples/sample-film/build/evidence/records`. Both editions settled on the first take; the nine heavy
       kinds ran in nine tickets, and a last `filmkit build all` ran nothing (`build-all-final.out`, empty, exit 0).
-- [ ] 1.2 Write `tests/test_sample_records.py` (design decision 3), then, with those records standing, run it,
+- [x] 1.2 Write `tests/test_sample_records.py` (design decision 3), then, with those records standing, run it,
       the eight files that failed at `a962b0d9` and `tests/narration/test_audition_medians.py` at the base.
       Done when the six tests of the five files the earlier Change left fail as they failed at `a962b0d9`, the
       three narration files and the delivery file pass, and the new test's case at the sample's root fails
-      while its case at a root of its own passes.
+      while its case at a root of its own passes. At `bc3cd15b`: 7 failed, 188 passed, the six by the names
+      the earlier proof gave (`red-1.2.out`).
 
 ## 2. The rule
 
