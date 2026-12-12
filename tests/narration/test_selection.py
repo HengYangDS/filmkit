@@ -13,7 +13,6 @@ import filmkit.narration.hearings as hearings
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
-from filmkit.graph import places as place_rule
 from filmkit.narration.narrate import evidence_paths
 from filmkit.production import Edition
 
@@ -64,10 +63,8 @@ def edition(retained_group_record, monkeypatch):
 
 
 # Where the English edition's narration writes its receipt and alignment, which the selection
-# reads: no cast names them, and they are the places of today, never a run's key folder that a
-# build of the sample film left on this machine.
-with place_rule.today():
-    PERFORMANCE = evidence_paths("en")
+# reads: no cast names them.
+PERFORMANCE = evidence_paths("en")
 
 
 def write_edition(values: dict) -> None:

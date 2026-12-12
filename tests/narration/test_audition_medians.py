@@ -9,12 +9,10 @@ import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
-from filmkit.graph import places as place_rule
 from filmkit.narration.narrate import evidence_paths
 from filmkit.production import Edition
 
-with place_rule.today():
-    RECEIPT = evidence_paths("en")["receipt"]
+RECEIPT = evidence_paths("en")["receipt"]
 TARGETS = {"26.2", "26.3"}
 
 

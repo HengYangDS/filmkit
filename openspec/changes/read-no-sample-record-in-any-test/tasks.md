@@ -23,8 +23,9 @@ move the head the proof names.
 - [x] 2.1 In `tests/conftest.py`, replace `place_rule.standing` for the session with the rule of design
       decision 1. Done when, with the records of 1.1 standing, the ten files of 1.2 pass. 195 passed
       (`green-2.1.out`).
-- [ ] 2.2 Remove the three `place_rule.today()` blocks from `tests/narration/test_selection.py`,
+- [x] 2.2 Remove the three `place_rule.today()` blocks from `tests/narration/test_selection.py`,
       `test_audition.py` and `test_audition_medians.py`. Done when the ten files pass with the records standing.
+      The three files are again as they were before `f5c8ac42`; 195 passed (`green-2.2.out`).
 - [ ] 2.3 Declare in `.config/checks/deptry/policy.toml` every module that a test file imports by bare name,
       as the scan of design decision 4 lists them. Done when the policy names those 32 modules and no other.
 

@@ -18,15 +18,12 @@ import filmkit.narration.judge as narration_judge
 import filmkit.narration.judgment as narration_judgment
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
-from filmkit.graph import places as place_rule
 from filmkit.narration.narrate import evidence_paths
 from filmkit.production import Edition
 
 # Where the English edition's narration writes its receipt, which the audition reads: no cast
-# names it, and it is the place of today, never a run's key folder that a build of the sample
-# film left on this machine.
-with place_rule.today():
-    RECEIPT = evidence_paths("en")["receipt"]
+# names it.
+RECEIPT = evidence_paths("en")["receipt"]
 
 
 def sha256(data: bytes | str) -> str:
