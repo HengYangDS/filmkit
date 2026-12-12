@@ -10,7 +10,8 @@
 
 - [x] 2.1 Run the four files together with the sample film's records standing; all pass, and the run is kept
       under `build/evidence/isolate-tests-from-sample-records/`.
-- [ ] 2.2 Run the full proof at the head in the fresh clone's state, no sample records standing; `ethos prove
-      --full --execute` exits 0. The whole suite with records standing is not run: minimal records state
-      placeholder digests that other suites read, so they are no build's state; the four files' red and green
-      runs of 2.1 stand for the records' effect.
+- [x] 2.2 Run the full proof at the head in the fresh clone's state, no sample records standing; `ethos prove
+      --full --execute` exits 0. Passed at `6e5d52af` after `mise run bootstrap` supplied the lane, 13 gates,
+      attestation `448cb0ca18710fa22faa5b32d166a7516d018eb306c1b4a7d8801a55c5f0b3ef`. The whole suite with
+      records standing is not run: minimal records state placeholder digests that other suites read, so they
+      are no build's state; the four files' red and green runs of 2.1 stand for the records' effect.
