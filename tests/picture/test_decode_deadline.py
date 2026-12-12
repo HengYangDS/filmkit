@@ -128,7 +128,7 @@ class RequestAtTheEnd:
 class WaitedDecode(Decode):
     """A decode that ends by itself and records that it was waited for."""
 
-    waited: list["WaitedDecode"] = []
+    waited: list[WaitedDecode] = []
 
     def wait(self):
         WaitedDecode.waited.append(self)
