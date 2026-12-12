@@ -29,9 +29,31 @@ os.environ["FILMKIT_ROOT"] = str(Path(__file__).resolve().parents[1] / "examples
 os.environ["FILMKIT_NARRATION_PROCESSES"] = "1"
 
 import filmkit.child_processes as child_processes
+import filmkit.graph.places as place_rule
 import filmkit.languages as languages
+import filmkit.repository as repository
+from filmkit.graph.records import RunRecord
 from filmkit.narration.thought_groups import join_quiet
 from filmkit.narration.voice_model import MODEL, NATIVE_DECODER, REVISION
+
+# A build of the sample film leaves records of its nodes under the sample's own build/, and the
+# engine resolves a node's place from the record that stands there. The session reads none of
+# them: at the sample's root no record stands, so every place resolves as on a fresh checkout,
+# also for a constant a test module resolves at collection. A test that moves the root to a
+# folder of its own reads the records it writes there. (Design decision 1 of
+# read-no-sample-record-in-any-test.)
+SAMPLE_ROOT = repository.ROOT
+_engine_standing = place_rule.standing
+
+
+def _no_sample_record(node: str, code: str | None) -> RunRecord | None:
+    """The engine's standing record of a node, except at the sample film's root."""
+    if repository.ROOT == SAMPLE_ROOT:
+        return None
+    return _engine_standing(node, code)
+
+
+place_rule.standing = _no_sample_record
 
 # Test modules whose code under test imports the MLX speech runtime at module load.
 SPEECH_RUNTIME_MODULES = [
