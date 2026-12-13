@@ -1,7 +1,7 @@
 ---
 subject: filmkit:film-tests
 role: reference
-state: active
+state: canonical
 relations:
   projects:
     - ../openspec/specs/film-engine/spec.md

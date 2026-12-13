@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to filmkit are recorded here. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and releases follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Until 1.0.0 the declaration format may change in a minor release.
+All notable changes to filmkit are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 the declaration format may change in a minor release.
 
 ## [Unreleased]
 
@@ -16,6 +16,11 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   recording by its segment and the SHA-256 of its audio alone, so the record's bytes are equal
   wherever the takes are equal, and every picture node stays fresh. A film's assembly record loses
   `path` from each entry at its first assembly on this release; no published output changes.
+- The repository runs ETHOS 0.2.0-beta.15 instead of 0.2.0-beta.14, pinned by the release's Linux
+  and macOS rows. From this release on, `ethos land --release` takes no `--tag` and derives the tag
+  name from `VERSION`, so the next release runs it without one. The docs pages state `canonical`,
+  the lifecycle value the paradigm now requires, and the Changelog preamble names no format version
+  (OpenSpec Change `rebind-ethos-beta-15`).
 
 ### Fixed
 

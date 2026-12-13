@@ -1,7 +1,7 @@
 ---
 subject: filmkit:install
 role: how-to
-state: active
+state: canonical
 relations:
   projects: ../openspec/specs/engine-distribution/spec.md
 ---

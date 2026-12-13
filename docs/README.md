@@ -2,8 +2,7 @@
 subject: filmkit:docs
 role: index
 state: canonical
-relations:
-  canonical_for: filmkit documentation
+relations: {}
 ---
 
 # Film Kit documentation

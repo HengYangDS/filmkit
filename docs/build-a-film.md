@@ -1,7 +1,7 @@
 ---
 subject: filmkit:build-a-film
 role: how-to
-state: active
+state: canonical
 relations:
   projects:
     - ../openspec/specs/film-engine/spec.md
