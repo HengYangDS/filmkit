@@ -9,8 +9,7 @@ ticket. No task changes a source, test, declared command or gate of the film kit
       it takes, and lock again with native `mise lock`. Done when each archive checksum equals that
       archive's published digest, the lock holds 0.2.0-beta.15 for every platform entry for which it
       held 0.2.0-beta.14, its diff changes only `http:ethos`, and it keeps `lockfile_version = 3`.
-      Each checksum equals the published digest of its archive on the release, read on 13 December
-      2026.
+      Each checksum equals the published digest of its archive on the release, read on 13 December 2026.
 - [ ] 1.2 Install the locked supply with `mise install --locked` and bind the repository family to
       the 0.2.0-beta.15 runtime with the locked console's `hook install`, keeping 0.2.0-beta.14 as
       the rollback. Done when CURRENT names the 0.2.0-beta.15 runtime and ROLLBACK the
