@@ -38,8 +38,9 @@ move the head the proof names.
 
 ## 3. Acceptance
 
-- [ ] 3.1 Run the whole Python suite at the head with the records of 1.1 standing, in a ticket. Done when it
-      passes and `acceptance.md` holds its counts.
-- [ ] 3.2 One independent review of the whole Change by a reader that has not seen it, before its archive, its
+- [x] 3.1 Run the whole Python suite at the head with the records of 1.1 standing, in a ticket. Done when it
+      passes and `acceptance.md` holds its counts. At `bb8c21f4`, with the audit guard: 3589 passed
+      (`suite-3.1b.ticket.out`).
+- [x] 3.2 One independent review of the whole Change by a reader that has not seen it, before its archive, its
       findings answered in the code, the tests or the design. Done when the verdict and each answer stand in
-      `acceptance.md`.
+      `acceptance.md`. No blocking finding; one important and four minor, all answered in `bb8c21f4`.
