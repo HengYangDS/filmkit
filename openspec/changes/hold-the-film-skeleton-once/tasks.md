@@ -21,7 +21,7 @@ Shown by `build/evidence/hold-the-film-skeleton-once/research.md`.
       which lines the narration's judgment reads around the node. Done when `research.md` names the
       base commit, lists each reader with its file and line, fills the design's table of who binds
       which (decision 3) from the runs, and names any reader the design does not name.
-- [ ] 1.2 Regenerate every MODIFIED requirement of this Change's deltas on the specifications at the
+- [x] 1.2 Regenerate every MODIFIED requirement of this Change's deltas on the specifications at the
       lane's base, each quoting the base's requirement whole with every scenario it holds and
       changing only the lines this Change states. Done when
       `openspec show hold-the-film-skeleton-once --type change --diff` shows, for each MODIFIED
