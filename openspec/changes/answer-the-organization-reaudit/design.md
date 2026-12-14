@@ -6,8 +6,8 @@ record) was read again on 13 December 2026 [S1, S2]. Of its 21 findings, the re-
 5). This Change answers findings 5 and 14; decision 1 states where finding 4 went. Every site
 below is cited at `7b4620bc`, `dev` of the engine's canonical checkout (0.46.0 and its
 `Unreleased` section), and was read again there on 14 December 2026. The films read are the
-sample at that head, `ddwg-film` on `dev` at `28f7a238` and `ethos-film` on `dev` at `10ac67a9`.
-The ETHOS film's December lane was not read.
+sample at that head, `ddwg-film` on `dev` at `28f7a238`, and `ethos-film` on `dev` at `10ac67a9`
+and on its December lane at `159b1b8`; each of its scripts holds 57 thoughts at either commit.
 
 ### Finding 5: where a Latin letter is ASCII still
 
@@ -111,9 +111,10 @@ The ETHOS film's December lane was not read.
 - **Decided:**
   - `LATIN_PART` is a run of the classes `latin` and `apostrophes`
     (`languages.pattern("latin", "apostrophes")`).
-  - `latin_syllables` keeps the part's letters of the class `latin`, each read as its base
-    letter: Unicode's canonical decomposition, its combining marks dropped. It then drops a final
-    silent e and counts vowel groups as now.
+  - `syllables` reads a text in Unicode's canonical composition (NFC) first, so that a text in
+    its decomposition parts as its composed one. `latin_syllables` keeps the part's letters of
+    the class `latin`, each read as its base letter: Unicode's canonical decomposition, its
+    combining marks dropped. It then drops a final silent e and counts vowel groups as now.
   - `RATE_METHOD` and the module docstring state this measure, as the requirement does: for each
     run of a Latin word's letters and apostrophes, the vowel groups of its letters, each read as
     its base letter, a final silent e dropped except in -le, one at least. `CONTINUITY_METHOD`
@@ -150,11 +151,15 @@ The ETHOS film's December lane was not read.
     - each field of `places("<code>", "<slug>")` but its folder;
     - `IDENTITY`;
     - `rate_reference` of that reference at `<tempo>`.
-  - The test fails on each pattern that the first column of the page's first table does not
-    hold.
+  - The test reads every table the page holds and finds the place table by its header's first
+    cell, `Path`, so that a table added above it changes nothing. It fails on each pattern that
+    the table's first column does not hold.
+  - It reads the other direction too: a path the table states with a placeholder (`<code>`,
+    `<slug>`, `<tempo>`) must be a pattern the rule derives. The page's rows for the film's own
+    files carry no placeholder and are not the rule's.
   - It also holds the module's public functions to the two it derives from, `places` and
-    `rate_reference`, so that a place added there fails the test until the test derives it and
-    the page names it.
+    `rate_reference`, whose names it reads from the functions themselves; a public function it
+    does not derive fails it by name.
   - No other test file of the suite holds its name, so it imports beside
     `tests/graph/test_places.py` under the default import mode (Context).
 - **Considered:**
