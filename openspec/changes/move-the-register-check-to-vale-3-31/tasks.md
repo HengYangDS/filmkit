@@ -19,4 +19,5 @@
 - [x] 3.2 Validate the Change and format the Markdown it adds. Done when
       `openspec validate move-the-register-check-to-vale-3-31 --strict` and
       `npm run format:markdown:check` both pass.
-- [ ] 3.3 Run `mise run check` in the lane, the whole suite on the moved pin. Done when it passes.
+- [x] 3.3 Run `mise run check` in the lane, the whole suite on the moved pin. Done when it passes:
+      3589 tests passed in 232.18 s on `da00ccc4` (ticket `check-vale-3.0`, exit 0, held 247 s).
