@@ -17,11 +17,11 @@ and 3 are independent of each other.
 
 ## 2. The Latin letter
 
-- [ ] 2.1 Write first `test_a_latin_letter_beyond_ascii_parts_no_word` in
+- [x] 2.1 Write first `test_a_latin_letter_beyond_ascii_parts_no_word` in
       `tests/narration/test_flow.py`: `flow.syllables("jalapeño", "en")` is 4 and
       `flow.syllables("résumé", "en")` is 2. Done when, in a run of the file alone at the base, the
       case fails on jalapeño, which counts 3 there, and every other case of the file passes.
-- [ ] 2.2 Take `LATIN_PART` from `languages.pattern("latin", "apostrophes")`, keep in
+- [x] 2.2 Take `LATIN_PART` from `languages.pattern("latin", "apostrophes")`, keep in
       `latin_syllables` the letters of the class `latin`, each as its base letter, and state that
       measure in `RATE_METHOD` and the module docstring (design decision 2). Done when 2.1's case
       passes, each of `tests/narration/test_flow.py`, `tests/narration/test_judgment.py` and

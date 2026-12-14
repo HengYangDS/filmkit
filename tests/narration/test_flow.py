@@ -1,5 +1,7 @@
 """The pause heard at each word boundary, the flow limits, and the steps between thoughts."""
 
+import unicodedata
+
 import numpy as np
 import pytest
 
@@ -322,6 +324,24 @@ def test_a_latin_words_parts_drop_a_final_silent_e():
     words = ("grade", "these", "table", "be", "re-use")
     assert [flow.syllables(word, "en") for word in words] == [1, 1, 2, 1, 2]
     assert flow.syllables("用 re-use 的 grade", "zh") == 2 + 2 + 1
+
+
+def test_a_latin_letter_beyond_ascii_parts_no_word():
+    # A letter of the class `latin` beyond ASCII stays inside its part, and a letter with a
+    # diacritic counts as the letter it marks: jalapeño is one part of four vowel groups, and
+    # the last é of résumé is a final e, dropped.
+    assert flow.syllables("jalapeño", "en") == 4
+    assert flow.syllables("résumé", "en") == 2
+
+
+def test_a_decomposed_latin_word_parts_as_its_composed_one():
+    # A text in Unicode's canonical decomposition (NFD) holds a letter's diacritic as a mark after
+    # it; read in the canonical composition (NFC) first, the word is one part of one syllable,
+    # as its composed form is.
+    decomposed = unicodedata.normalize("NFD", "naïve")
+    assert "i\u0308" in decomposed
+    assert flow.syllables(decomposed, "en") == 1
+    assert flow.syllables("naïve", "en") == 1
 
 
 def test_a_thoughts_speaking_rate_is_its_syllables_over_its_aligned_words_seconds():

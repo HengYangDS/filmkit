@@ -25,11 +25,11 @@ thought gives a noisy rate. A thought spans its aligned words. Its speaking rate
 articulation rate: its syllables over the summed durations of its aligned words, the pauses
 between them left out (`articulation_rate`). Its syllables are a syllable for each character of
 the scripts its language writes, in a language whose speech is counted in characters, and each
-Latin word's, a part of it between its hyphens or stops at a time: the part's vowel groups, a
-final silent e dropped, one at least (`syllables`). Its pitch and level are read at 16 kHz in
-40 ms windows every 10 ms, a window of at least -40 dBFS voiced: its pitch is the median F0 of its
-voiced windows by autocorrelation over 70-400 Hz at a clarity of at least 0.45, and its level the
-mean RMS of its voiced windows, in dB.
+Latin word's, a run of its Latin letters and apostrophes at a time: the vowel groups of the run's
+letters, each read as its base letter, a final silent e dropped except in -le, one at least
+(`syllables`). Its pitch and level are read at 16 kHz in 40 ms windows every 10 ms, a window of at
+least -40 dBFS voiced: its pitch is the median F0 of its voiced windows by autocorrelation over
+70-400 Hz at a clarity of at least 0.45, and its level the mean RMS of its voiced windows, in dB.
 
 A take of one thought records its speaking rate by the same measure, on its own aligned words,
 with its edition's line where the film declares one (`[narration.flow] speaking_rate_limit`),
@@ -45,6 +45,7 @@ import dataclasses
 import functools
 import math
 import re
+import unicodedata
 import wave
 from dataclasses import dataclass
 from itertools import pairwise
@@ -74,8 +75,9 @@ FLOW_METHOD = (
 RATE_METHOD = (
     "articulation rate: syllables over the summed durations of the thought's aligned words, the "
     "pauses between them left out; a syllable for each character of a language counted in "
-    "characters, as Chinese, and for each part of a Latin word between its hyphens or stops its "
-    "vowel groups, a final silent e dropped, one at least; stated to the hundredth"
+    "characters, as Chinese, and for each run of a Latin word's letters and apostrophes the vowel "
+    "groups of its letters, each read as its base letter, a final silent e dropped except in -le, "
+    "one at least; stated to the hundredth"
 )
 CONTINUITY_METHOD = (
     f"each thought from its first aligned word to its last; rate as its {RATE_METHOD}; pitch and "
@@ -96,9 +98,11 @@ LISTENING_SECONDS = 0.15
 LISTED_STEPS = 5
 HAN_CHARACTER = languages.compiled("han")
 LATIN_WORD = re.compile(languages.word("latin"))
-# The parts of a Latin word whose syllables are counted one at a time: its runs of letters and
-# apostrophes, as the reviews count a word, so that a hyphen or a stop parts it.
-LATIN_PART = re.compile(r"[A-Za-z'’]+")
+# The parts of a Latin word whose syllables are counted one at a time: its runs of the classes
+# `latin` and `apostrophes`, as the reviews count a word, so that a hyphen or a stop parts it and
+# a letter beyond ASCII does not (design decision 2 of answer-the-organization-reaudit).
+LATIN_PART = re.compile(f"[{languages.pattern('latin', 'apostrophes')}]+")
+LATIN_LETTER = languages.compiled("latin")
 VOWEL_GROUP = re.compile(r"[aeiouy]+")
 # A thought's articulated seconds are held to at least this, so that its rate stays finite.
 LEAST_ARTICULATED_SECONDS = 0.1
@@ -479,7 +483,9 @@ def flow_record(code: str, narrated: list[Narrated], policy: Flow) -> dict:
 def syllables(text: str, code: str) -> int:
     """A text's spoken syllables: each Latin word's, part by part (`latin_syllables`), and, in a
     language whose speech is counted in characters, a syllable for each character of the scripts
-    it writes."""
+    it writes. The text is read in Unicode's canonical composition (NFC) first, so that a text in
+    its decomposition parts as its composed one."""
+    text = unicodedata.normalize("NFC", text)
     words = LATIN_WORD.findall(text)
     latin = sum(latin_syllables(part) for word in words for part in LATIN_PART.findall(word))
     language = languages.language(code)
@@ -488,9 +494,11 @@ def syllables(text: str, code: str) -> int:
 
 
 def latin_syllables(part: str) -> int:
-    """The syllables of a part of a Latin word: the vowel groups of its letters, a final e
-    dropped where more than two letters stand and they do not end in -le, one at least."""
-    letters = re.sub(r"[^a-z]", "", part.lower())
+    """The syllables of a part of a Latin word: the vowel groups of its Latin letters, each read
+    as its base letter (Unicode's canonical decomposition, its combining marks dropped, so that é
+    reads as e), a final e dropped where more than two letters stand and they do not end in -le,
+    one at least."""
+    letters = "".join(LATIN_LETTER.findall(unicodedata.normalize("NFD", part.lower())))
     if len(letters) > 2 and letters.endswith("e") and not letters.endswith("le"):
         letters = letters[:-1]
     return max(1, len(VOWEL_GROUP.findall(letters)))
