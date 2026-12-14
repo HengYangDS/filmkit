@@ -2,14 +2,15 @@ Each task's commit runs ETHOS's pre-commit hook. The hook holds each staged auth
 included, to 500 effective lines and to its layout and format rules. The focused tests a task names
 are light: single test files, or the two files a task names together, at nice 15 under the host
 rules, one file set at a time, each under two minutes. No task takes a ticket of its own; the
-whole suite runs in the lane's landing check. Evidence goes to
-`build/evidence/answer-the-organization-reaudit/acceptance.md` in the lane. Each case is written
+whole suite runs in the lane's landing check. Evidence goes to the round folder's
+`r1/evidence/acceptance.md`, which landing places below the lane's ignored
+`build/evidence/answer-the-organization-reaudit/`. Each case is written
 first and seen to fail at its section's base, and then passes with the section's code. Sections 2
 and 3 are independent of each other.
 
 ## 1. The base
 
-- [ ] 1.1 At the lane's base, read again every site that the design's Context cites, and count with
+- [x] 1.1 At the lane's base, read again every site that the design's Context cites, and count with
       ETHOS's pre-commit counter the effective lines of `narration/flow.py` and
       `tests/narration/test_flow.py`. Done when `acceptance.md` states each site as cited or at its
       moved line, and each file's effective lines.
