@@ -31,11 +31,11 @@ and 3 are independent of each other.
 
 ## 3. The layout page
 
-- [ ] 3.1 Write first `tests/test_film_layout.py`, with
+- [x] 3.1 Write first `tests/test_film_layout.py`, with
       `test_the_layout_page_names_every_place_the_rule_derives` (design decision 3). Done when, at
       the base, it fails naming `assets/audio/<code>/narration-reference-tempo-<tempo>.wav` alone,
       and `find tests -name 'test_*.py' | xargs -n 1 basename | sort | uniq -d` prints nothing.
-- [ ] 3.2 Add the rate references' row to `docs/film-layout.md`, and name `rate_references` in its
+- [x] 3.2 Add the rate references' row to `docs/film-layout.md`, and name `rate_references` in its
       cast row. Done when 3.1's case passes, a run of `tests/test_film_layout.py` and
       `tests/graph/test_places.py` together passes, and the repository's Markdown check and prose
       gate pass on the page.
