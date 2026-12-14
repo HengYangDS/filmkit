@@ -7,7 +7,7 @@ film's own checkout as it stands; task 8.3 reads and writes scratch copies.
 
 Shown by `build/evidence/hold-the-film-skeleton-once/research.md`.
 
-- [ ] 1.1 Read again, on the lane's base, every reader of an edition's script and of its spoken part
+- [x] 1.1 Read again, on the lane's base, every reader of an edition's script and of its spoken part
       (`read_spoken` and its callers, `edition_texts`, `narration/sheets.py`,
       `narration/admission.py`, `review/listening_plan.py`, `picture/subsets.py`, `check.py`,
       `sources.py`, `follows_script`, the shot plan, the caption-rate line) and every name a script's
