@@ -430,7 +430,7 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
     from filmkit.picture import anchor_reads, subsets
 
     scripts = {code: film_script.read(code) for code in CODES}
-    source, held = answer(lambda: sources.check(scripts), sources.SourceError)
+    source, held = answer(sources.check, sources.SourceError)
     quoted, contract = answer(concepts.check, concepts.ConceptError, sources.SourceError)
     read = None
     if isinstance(held, dict) and isinstance(contract, dict):

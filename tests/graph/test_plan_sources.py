@@ -65,8 +65,8 @@ def edited(path, edit):
 @pytest.mark.parametrize(
     "edit",
     [
-        lambda script: script["segments"][0].pop("anchored_groups"),
-        lambda script: script["chapters"][0].update(title="从源文件开始（修订）"),
+        lambda script: script["segments"]["01"].pop("anchored_groups"),
+        lambda script: script["chapters"]["sources"].update(title="从源文件开始（修订）"),
     ],
     ids=["anchors", "chapter title"],
 )
@@ -86,7 +86,9 @@ def test_an_edit_of_a_script_the_narration_does_not_read_leaves_it_and_its_selec
 @pytest.mark.parametrize(
     "edit",
     [
-        lambda script: script["segments"][0].update(text=script["segments"][0]["text"] + "。"),
+        lambda script: script["segments"]["01"].update(
+            text=script["segments"]["01"]["text"] + "。"
+        ),
         lambda script: script.pop("voice_performance"),
     ],
     ids=["text", "pause policy"],
@@ -108,7 +110,7 @@ def test_a_narration_recorded_with_the_whole_script_reads_a_change_of_it_anew(re
     # A record of 0.36.0 states the script whole, where the narration now declares its spoken
     # part. Narrated as 0.36.0 after an edit of the marks that the check has not judged, it is
     # stale by its way's inputs alone and held by the check until the check has judged the edit.
-    edited(SCRIPT, lambda script: script["segments"][0].pop("anchored_groups"))
+    edited(SCRIPT, lambda script: script["segments"]["01"].pop("anchored_groups"))
     with runs.run("zh", "narrate"):
         pass
     place, script = records.place("narrate", "zh"), repository.ROOT / SCRIPT

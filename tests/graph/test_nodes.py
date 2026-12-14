@@ -500,8 +500,8 @@ def test_an_edit_of_what_the_chinese_narration_does_not_read_leaves_it_fresh(tmp
     english.write_text(english.read_text() + "\n")
     assert narration() == []
     # Of its own script, the chapters and the anchors, which the narration does not read.
-    edited(root / Edition("zh").script, lambda s: s["chapters"][0].update(title="修订"))
-    edited(root / Edition("zh").script, lambda s: s["segments"][0].pop("anchored_groups"))
+    edited(root / Edition("zh").script, lambda s: s["chapters"]["sources"].update(title="修订"))
+    edited(root / Edition("zh").script, lambda s: s["segments"]["01"].pop("anchored_groups"))
     assert narration() == []
 
 

@@ -11,6 +11,7 @@ import filmkit.repository as repository
 import filmkit.sources as sources
 import filmkit.supply as supply
 from filmkit.concepts import ConceptError, Place
+from filmkit.film import Chapter, Segment
 
 # A contract entry, as TOML, with its id and source path left to fill.
 ENTRY = """
@@ -39,13 +40,21 @@ def write_contract(root, *entries: str) -> str:
     return "content/concepts.toml"
 
 
-def segment(segment_id: str, thoughts: list[str], declared: list[str] | None = None) -> dict:
-    """A script segment of authored thoughts that declares concepts."""
+def segment(segment_id: str, thoughts: list[str]) -> dict:
+    """A joined script segment of authored thoughts."""
     item: dict = {"id": segment_id, "title": f"Part {segment_id}", "text": "".join(thoughts)}
     item["utterance_groups"] = thoughts
-    if declared is not None:
-        item["concepts"] = declared
     return item
+
+
+def skeleton(monkeypatch, declared: dict[str, list[str]]) -> None:
+    """Let the film declare these segments, by id, each with these concepts, in one chapter."""
+    segments = tuple(
+        Segment(id=name, source_sections=("README:Layout",), concepts=tuple(ids))
+        for name, ids in declared.items()
+    )
+    chapters = (Chapter(id="all", segments=segments),)
+    monkeypatch.setattr(concepts, "FILM", concepts.FILM.model_copy(update={"chapters": chapters}))
 
 
 def test_the_sample_film_passes_its_contract():
@@ -53,7 +62,7 @@ def test_the_sample_film_passes_its_contract():
     report = concepts.check()
     assert report["contract"] == "content/concepts.toml"
     assert report["concepts"] == 2
-    assert report["declarations"] == 6
+    assert report["declarations"] == 3
 
 
 def test_a_film_without_a_contract_reports_none(monkeypatch):
@@ -123,30 +132,30 @@ def test_a_whole_english_word_ends_at_a_latin_letter_beyond_ascii():
     assert concepts.found("An Agent's work", "Agent", "en") == [3]
 
 
-def test_declarations_must_be_known_alike_and_said(root):
+def test_declarations_must_be_known_and_said_in_every_edition(root, monkeypatch):
     contract = concepts.load(
         write_contract(root, ENTRY.format(id="rebuild", path="README.md")), PINNED
     )
+    skeleton(monkeypatch, {"01": ["rebuild"], "02": ["rebuild"], "03": ["unknown"]})
     scripts = {
         "zh": {
             "segments": [
-                segment("01", ["从源文件重建出来。", "就这样。"], ["rebuild"]),
-                segment("02", ["复原一遍。", "就这样。"], ["rebuild"]),
-                segment("03", ["一句话。", "又一句。"], ["unknown"]),
+                segment("01", ["从源文件重建出来。", "就这样。"]),
+                segment("02", ["复原一遍。", "就这样。"]),
+                segment("03", ["一句话。", "又一句。"]),
             ]
         },
         "en": {
             "segments": [
-                segment("01", ["It is rebuilt. ", "That is all."], ["rebuild"]),
-                segment("02", ["It runs again. ", "That is all."], []),
-                segment("03", ["One line. ", "Another."], ["unknown"]),
+                segment("01", ["It is rebuilt. ", "That is all."]),
+                segment("02", ["It is rebuilt again. ", "That is all."]),
+                segment("03", ["One line. ", "Another."]),
             ]
         },
     }
+    # A concept is declared once for every edition, and named once where the contract lacks it.
     assert concepts.declarations(contract, scripts) == [
-        "zh 03 declares unknown, which the contract does not hold",
-        "en 03 declares unknown, which the contract does not hold",
-        "02 declares different concepts in zh and en: rebuild",
+        "03 declares unknown, which the contract does not hold",
         "zh 02 declares rebuild but says none of: 重建",
     ]
 
@@ -290,7 +299,7 @@ def test_the_check_refuses_a_counterexample_in_the_sample_film(tmp_path, monkeyp
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     path = tmp_path / "content/zh/film-script.json"
     script = json.loads(path.read_text(encoding="utf-8"))
-    script["segments"][0]["title"] = "复刻"
+    script["segments"]["01"]["title"] = "复刻"
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     with pytest.raises(ConceptError, match="zh 01 title at 0: '复刻', a counterexample of rebuild"):
         concepts.check()
@@ -412,7 +421,7 @@ def test_the_check_refuses_an_unnumbered_term_until_it_is_declared_and_a_stale_e
     for name, thought in thoughts.items():
         path = tmp_path / name
         script = json.loads(path.read_text(encoding="utf-8"))
-        first = script["segments"][0]
+        first = script["segments"]["01"]
         first["utterance_groups"][1] = thought
         first["text"] = "".join(first["utterance_groups"])
         if name == "content/zh/film-script.json":
@@ -435,7 +444,7 @@ def test_the_check_refuses_an_unnumbered_term_until_it_is_declared_and_a_stale_e
     assert "carries no number word" not in str(refused.value)
     path = tmp_path / "content/zh/film-script.json"
     script = json.loads(path.read_text(encoding="utf-8"))
-    script["segments"][0]["title"] = "重建"
+    script["segments"]["01"]["title"] = "重建"
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     assert concepts.check()["number_exceptions"] == 1
     # An exception that excuses no current occurrence is stale.
@@ -456,7 +465,7 @@ def unread(root, code: str, added: str) -> str:
     thoughts no longer join to its text; the segment's text."""
     path = root / f"content/{code}/film-script.json"
     script = json.loads(path.read_text(encoding="utf-8"))
-    first = script["segments"][0]
+    first = script["segments"]["01"]
     first["text"] += added
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return first["text"]
@@ -487,7 +496,7 @@ def test_a_number_exception_at_a_thought_of_a_segment_whose_thoughts_do_not_read
     for code, thought in thoughts.items():
         path = tmp_path / f"content/{code}/film-script.json"
         script = json.loads(path.read_text(encoding="utf-8"))
-        first = script["segments"][0]
+        first = script["segments"]["01"]
         first["utterance_groups"][1] = thought
         first["text"] = "".join(first["utterance_groups"])
         path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -520,7 +529,7 @@ def test_a_test_language_matches_and_numbers_as_its_source():
     )
 
 
-def test_a_segment_whose_concepts_differ_in_a_third_edition_is_named_with_it():
+def test_a_concept_the_english_narration_does_not_say_is_refused_for_english_alone(monkeypatch):
     contract = concepts.Contract.model_validate(
         {
             "concept": [
@@ -531,16 +540,15 @@ def test_a_segment_whose_concepts_differ_in_a_third_edition_is_named_with_it():
                     "source": {"path": "README.md", "quote": "rebuild"},
                     "zh": {"rendering": "重建"},
                     "en": {"rendering": "rebuild", "forms": ["rebuilt"]},
-                    "xb": {"rendering": "rebuild"},
                 }
             ]
         }
     )
+    skeleton(monkeypatch, {"01": ["rebuild"]})
     scripts = {
-        "zh": {"segments": [segment("01", ["重建一遍。", "就这样。"], ["rebuild"])]},
-        "en": {"segments": [segment("01", ["It is rebuilt. ", "That is all."], ["rebuild"])]},
-        "xb": {"segments": [segment("01", ["It runs. ", "That is all."], [])]},
+        "zh": {"segments": [segment("01", ["重建一遍。", "就这样。"])]},
+        "en": {"segments": [segment("01", ["It runs. ", "That is all."])]},
     }
     assert concepts.declarations(contract, scripts) == [
-        "01 declares different concepts in zh and xb: rebuild"
+        "en 01 declares rebuild but says none of: rebuild | rebuilt"
     ]

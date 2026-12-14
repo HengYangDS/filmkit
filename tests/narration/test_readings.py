@@ -326,7 +326,7 @@ def test_the_chinese_contract_lists_its_names_as_terms(film):
     root, edit = film
     path = root / "content/zh/film-script.json"
     script = json.loads(path.read_text(encoding="utf-8"))
-    segment = script["segments"][2]
+    segment = script["segments"]["03"]
     groups = segment["utterance_groups"]
     groups[0] = groups[0].replace("接着渲染", "接着用 HyperFrames 渲染")
     segment["text"] = "".join(groups)
@@ -348,7 +348,7 @@ def test_a_part_that_holds_its_names_under_the_former_key_is_read_under_its_succ
     root, edit = film
     path = root / "content/zh/film-script.json"
     script = json.loads(path.read_text(encoding="utf-8"))
-    segment = script["segments"][2]
+    segment = script["segments"]["03"]
     groups = segment["utterance_groups"]
     groups[0] = groups[0].replace("接着渲染", "接着用 HyperFrames 渲染")
     segment["text"] = "".join(groups)
@@ -397,7 +397,7 @@ def test_a_declared_term_is_spelled_alike_and_its_reference_is_in_the_text(film,
     root, edit = film
     path = root / "content/zh/film-script.json"
     script = json.loads(path.read_text(encoding="utf-8"))
-    segment = script["segments"][2]
+    segment = script["segments"]["03"]
     segment["utterance_groups"][0] = segment["utterance_groups"][0].replace(
         "接着渲染", "接着用 HyperFrames 渲染"
     )
@@ -466,7 +466,7 @@ def test_a_respelled_latin_name_is_declared_as_a_term_before_narration(film, mon
     def segment_of(code: str, change) -> None:
         path = root / scripts[code]
         script = json.loads(path.read_text(encoding="utf-8"))
-        change(script["segments"][2])
+        change(script["segments"]["03"])
         path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     def insert(code: str):

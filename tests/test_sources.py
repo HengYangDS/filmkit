@@ -31,20 +31,19 @@ def pinned(tmp_path, monkeypatch):
     return root, source
 
 
-def scripts(*named: list[str]) -> dict[str, dict]:
-    """Two editions' scripts whose segments name these sections, one list a segment."""
-    segments = [{"id": f"0{n}", "source_sections": names} for n, names in enumerate(named, 1)]
-    return {code: {"segments": segments} for code in ("zh", "en")}
+def sections(*named: list[str]) -> dict[str, list[str]]:
+    """The sections each segment names, by its id, one list a segment."""
+    return {f"0{n}": names for n, names in enumerate(named, 1)}
 
 
-# Every segment of both editions names a heading, the opening or a closed heading that stands.
-STANDING = scripts(["README:opening"], ["README:Rebuilding the films", "glossary:Work Lane"])
+# Every segment names a heading, the opening or a closed heading that stands.
+STANDING = sections(["README:opening"], ["README:Rebuilding the films", "glossary:Work Lane"])
 
 
-def refusal(script: dict[str, dict]) -> list[str]:
+def refusal(named: dict[str, list[str]]) -> list[str]:
     """The source check's findings, one a line."""
     with pytest.raises(SourceError) as refused:
-        sources.check(script)
+        sources.check(named)
     return str(refused.value).splitlines()
 
 
@@ -59,7 +58,7 @@ def test_no_source_supplied_is_one_finding_that_names_the_supply(pinned):
 def test_a_supplied_source_is_read_whole_and_named_as_the_reader_s_source(pinned):
     root, source = pinned
     supply.supply_source()
-    # Three section names, each read once whatever the segments and editions that name it.
+    # Three section names, each read once whatever the segments that name it.
     assert sources.check(STANDING) == {"commit": source.commit, "documents": 2, "sections": 3}
     assert sources.location() == str(root / sources.folder(source.commit))
     texts = sources.documents(sources.manifest())
@@ -109,20 +108,14 @@ def test_a_digest_the_pinned_commit_does_not_hold_is_named_with_both(pinned):
         ),
         (["guide:Work Lane"], "guide:Work Lane: guide names no document of the source"),
         (["README"], "README: a section is named as <document>:<heading>"),
-        ([], "names no section of the source"),
     ],
-    ids=["heading", "opening", "document", "form", "none"],
+    ids=["heading", "opening", "document", "form"],
 )
-def test_a_section_that_does_not_stand_is_named_with_its_edition_and_segment(
-    pinned, named, finding
-):
+def test_a_section_that_does_not_stand_is_named_once_with_its_segment(pinned, named, finding):
     _root, source = pinned
     supply.supply_source()
     said = finding.format(commit=source.commit[:12])
-    joined = ": " if named else " "
-    assert refusal(scripts(["README:opening"], named)) == [
-        f"{code} 02{joined}{said}" for code in ("zh", "en")
-    ]
+    assert refusal(sections(["README:opening"], named)) == [f"02: {said}"]
 
 
 def test_one_file_name_for_two_members_is_named_with_both(tmp_path, monkeypatch):
@@ -132,10 +125,8 @@ def test_one_file_name_for_two_members_is_named_with_both(tmp_path, monkeypatch)
     two = {"README.md": "# Guide\n\nWords.\n", "docs/README.txt": "# Other\n\nWords.\n"}
     sourced.pin(root, sourced.served(tmp_path / "stand-in", two), list(two))
     supply.supply_source()
-    found = refusal({"zh": {"segments": [{"id": "01", "source_sections": ["README:opening"]}]}})
-    assert found == [
-        "zh 01: README:opening: README names two documents: README.md, docs/README.txt"
-    ]
+    found = refusal({"01": ["README:opening"]})
+    assert found == ["01: README:opening: README names two documents: README.md, docs/README.txt"]
 
 
 def test_headings_are_read_outside_front_matter_and_fenced_code_without_closing_marks():

@@ -19,6 +19,7 @@ import filmkit.picture.renderer as renderer
 import filmkit.picture.rendering as rendering
 import filmkit.register as register
 import filmkit.repository as repository
+import filmkit.script as film_script
 import filmkit.soundtrack.assembly as assembly
 import filmkit.sources as sources
 import filmkit.tools as tools
@@ -369,7 +370,7 @@ def test_the_derived_timeline_is_the_same_twice_and_times_each_anchor_by_its_wor
 
 def test_the_sample_films_derived_timelines_time_every_unit_of_its_thoughts():
     for code in ("zh", "en"):
-        source = repository.read(Edition(code).script)
+        source = film_script.read(code)
         derived = anchors.derived_timeline(source, code)
         previous_end = 0.0
         for timed, scripted in zip(derived["segments"], source["segments"], strict=True):
@@ -405,7 +406,7 @@ window.renderFrame = (t) => {
 def drawing(editions, tmp_path, monkeypatch):
     """The two editions with a composition and the canvas package, and the source check's other
     questions of the words passing; what the check finds of the pictures' reads (`check.words`)."""
-    monkeypatch.setattr(sources, "check", lambda _scripts: {})
+    monkeypatch.setattr(sources, "check", lambda: {})
     monkeypatch.setattr(concepts, "check", lambda: {})
     monkeypatch.setattr(register, "check", lambda: {})
     monkeypatch.setattr(readings, "check", lambda code, **_: {})

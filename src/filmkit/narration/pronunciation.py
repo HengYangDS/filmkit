@@ -28,6 +28,7 @@ import filmkit.declared_sources as declared_sources
 import filmkit.languages as languages
 import filmkit.narration.cmudict as cmudict
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.declared import Words, named_fields
 from filmkit.narration.thought_groups import ThoughtsError, authored_groups
 
@@ -292,29 +293,45 @@ def _arpabets(value: object):
 
 def spoken(script: dict) -> dict:
     """What the narration, its convergence and the selection read of a script: its pause policy,
-    `voice_performance`, and its segments in their order, each by the fields `SPOKEN_SEGMENT`
-    names, its id, text and thoughts, from which each reader derives its spoken text
-    (`pronunciation_text`); a field the script does not hold is left out.
-    Their nodes are stale by a change of these and fresh after any other, its anchors and
-    chapters among them. The narration's judgment also reads the whole script for its line
-    `rate` (`filmkit.narration.caption_rate.plan`): its `caption_timing`, and each segment's
-    `caption_phrases` and `chapter`, which names the gap after it (`gap_kinds`). A change of
-    those leaves the nodes fresh; `filmkit narrate` judges every take again at each run."""
+    `voice_performance`, and its segments, each by the fields `SPOKEN_SEGMENT` names, its id,
+    text and thoughts, from which each reader derives its spoken text (`pronunciation_text`); a
+    field the script does not hold is left out. A keyed script's segments stay keyed by their
+    ids, so the part holds no order: the order is the declaration's (`chapters.order`), which
+    `read_spoken` joins in (design decision 2 of hold-the-film-skeleton-once); a joined script's
+    stay listed. Their nodes are stale by a change of these and fresh after any other, its
+    anchors and chapters among them. The narration's judgment also reads the whole script for its
+    line `rate` (`filmkit.narration.caption_rate.plan`): its `caption_timing`, and each
+    segment's `caption_phrases` and `chapter`, which names the gap after it (`gap_kinds`). A
+    change of those leaves the nodes fresh; `filmkit narrate` judges every take again at each
+    run."""
     found = {key: script[key] for key in ("voice_performance", "segments") if key in script}
-    if isinstance(found.get("segments"), list):
-        found["segments"] = [
-            {key: item[key] for key in SPOKEN_SEGMENT if key in item}
-            if isinstance(item, dict)
-            else item
-            for item in found["segments"]
-        ]
+    segments = found.get("segments")
+    if isinstance(segments, dict):
+        found["segments"] = {name: _said(item) for name, item in segments.items()}
+    elif isinstance(segments, list):
+        found["segments"] = [_said(item) for item in segments]
     return found
+
+
+def _said(item: object) -> object:
+    """A segment by the fields `SPOKEN_SEGMENT` names that it holds."""
+    if not isinstance(item, dict):
+        return item
+    return {key: item[key] for key in SPOKEN_SEGMENT if key in item}
 
 
 def read_spoken(path: str | Path) -> dict:
     """The spoken part (`spoken`) of the script at a path below the film's root, as the
-    narration, its convergence and the selection read it."""
-    return spoken(repository.read(path))
+    narration, its convergence and the selection read it: its segments listed in the film's
+    order, each with its id (`filmkit.script.ordered`).
+
+    Raises:
+        ScriptError: the script's segments are not keyed by the film's ids.
+    """
+    found = spoken(repository.read(path))
+    if "segments" in found:
+        found["segments"] = film_script.ordered(found["segments"])
+    return found
 
 
 def pronunciation_text(section: dict, contract: dict) -> str:

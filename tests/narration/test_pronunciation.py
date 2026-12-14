@@ -6,9 +6,11 @@ import json
 
 import pytest
 
+import filmkit.graph.records as records
 import filmkit.narration.pronunciation as narration_pronunciation
 import filmkit.narration.thought_groups as narration_thought_groups
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.production import CODES, Edition
 
 OPEN_SPEC = {"display": "OpenSpec", "spoken": "Open Spec", "kind": "name"}
@@ -174,10 +176,23 @@ def test_a_target_and_a_rule_that_cite_unlisted_sources_are_named_in_one_refusal
 
 
 @pytest.mark.parametrize("code", CODES)
+def test_the_spoken_part_s_digest_holds_no_order_of_the_script_s_keys(code):
+    # A keyed script's segments are its own by their ids; their order is the declaration's, which
+    # the part does not hold (design decision 2 of hold-the-film-skeleton-once).
+    script = repository.read(Edition(code).script)
+    reordered = copy.deepcopy({key: script[key] for key in reversed(list(script))})
+    reordered["segments"] = dict(reversed(reordered["segments"].items()))
+    assert list(reordered["segments"]) != list(script["segments"])
+    spoken = narration_pronunciation.spoken
+    assert records.canonical(spoken(reordered)) == records.canonical(spoken(script))
+    reordered["segments"]["01"]["text"] += "…"
+    assert records.canonical(spoken(reordered)) != records.canonical(spoken(script))
+
+
+@pytest.mark.parametrize("code", CODES)
 def test_the_reviewed_contract_derives_every_spoken_text_of_the_script(code):
     # Each segment's spoken text is derived from its text, and its thoughts' join to it.
-    edition = Edition(code)
-    script = repository.read(edition.script)
+    script = film_script.read(code)
     contract, _ = narration_pronunciation.pronunciation(code)
     for segment in script["segments"]:
         plans = narration_pronunciation.native_utterance_plan(segment, contract)
@@ -390,7 +405,7 @@ def test_two_faults_of_a_pronunciation_are_named_in_one_line(tmp_path, monkeypat
 @pytest.mark.parametrize("code", CODES)
 def test_each_edition_narrates_in_its_language(code):
     edition = Edition(code)
-    script, cast = repository.read(edition.script), repository.read(edition.cast)
+    script, cast = film_script.read(code), repository.read(edition.cast)
     validated = narration_pronunciation.validate_language_reference(script, cast, code)
     assert validated == edition.language
 

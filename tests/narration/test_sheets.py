@@ -55,7 +55,7 @@ def table(root, text: str) -> str:
 
 
 def thought(index: int = 0, sid: str = "01", kind: str = "utterance_groups") -> str:
-    segment = next(s for s in repository.read(SCRIPT)["segments"] if s["id"] == sid)
+    segment = repository.read(SCRIPT)["segments"][sid]
     return segment[kind][index]
 
 
@@ -97,7 +97,7 @@ def test_a_row_enters_its_thought_and_the_dry_run_states_the_derived_edits(film)
 def test_a_row_that_changes_a_neighbour_releases_the_run_on_that_read_into_it(film):
     # The Chinese cast reads 03.1 on into 03.2; the sheet changes 03.2 and leaves 03.1.
     cast_path, script = Edition("zh").cast, repository.read(Edition("zh").script)
-    first, second = script["segments"][2]["utterance_groups"]
+    first, second = script["segments"]["03"]["utterance_groups"]
     cast = repository.read(cast_path)
     run_on = {"spoken_text": second, "cut_sample": 48000}
     taken = {"seed": 4242, "text_sha256": repository.content_sha(first), "run_on": run_on}
@@ -167,7 +167,7 @@ def test_every_row_is_placed_or_left_and_every_name_carried(film):
 
 
 def test_a_row_of_a_segments_caption_lines_is_held_to_them(film):
-    piece = segment_caption_phrases(repository.read(SCRIPT)["segments"][2], "en")[0].strip()
+    piece = segment_caption_phrases(repository.read(SCRIPT)["segments"]["03"], "en")[0].strip()
     rows = [("01.1", SHOWS, EXPLAINS), ("Lines of 03", "……" + piece, "……" + piece)]
     more = 'lines = { "Lines of 03" = "03", "Lines again" = "03" }\n'
     again = ("Lines again", "x", "no such line")

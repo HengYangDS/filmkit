@@ -46,8 +46,7 @@ def digests(root) -> dict[str, str]:
 def author(lines: list[str], sid: str = "03") -> None:
     """Give a segment of the copy's English script authored caption lines."""
     script = repository.read(SCRIPT)
-    segment = next(segment for segment in script["segments"] if segment["id"] == sid)
-    segment["caption_phrases"] = lines
+    script["segments"][sid]["caption_phrases"] = lines
     repository.write(SCRIPT, script)
 
 
@@ -85,7 +84,7 @@ def test_a_reading_whose_word_changes_is_released_and_an_added_occurrence_is_to_
         }
     }
     report = script_edits.apply_edits(edits)
-    text = next(s["text"] for s in repository.read(SCRIPT)["segments"] if s["id"] == "02")
+    text = repository.read(SCRIPT)["segments"]["02"]["text"]
     at = f"02:{text.index('recording')}"
     assert entries(report)["01"]["readings"] == {
         "moved": [],
@@ -109,7 +108,7 @@ def test_authored_lines_are_carried_over_a_replacement_and_broken_again_in_the_s
         "captions": {"en": [["03", [LINES[2]], ["they make stays ", "in the build folder."]]]},
     }
     report = script_edits.apply_edits(edits)
-    segment = repository.read(SCRIPT)["segments"][2]
+    segment = repository.read(SCRIPT)["segments"]["03"]
     assert segment["caption_phrases"] == [
         LINES[0],
         "No step reaches the network, and every file ",
@@ -133,14 +132,14 @@ def test_authored_lines_are_carried_over_a_replacement_and_broken_again_in_the_s
 
 
 def test_a_segment_that_authors_no_lines_is_broken_again_from_its_languages_own(film):
-    former = repository.read(SCRIPT)["segments"][2]
+    former = repository.read(SCRIPT)["segments"]["03"]
     own = segment_caption_phrases(former, "en")
     line = next(line for line in own if " " in line.strip())
     cut = line.index(" ") + 1
     report = script_edits.apply_edits(
         {"captions": {"en": [["03", [line], [line[:cut], line[cut:]]]]}}
     )
-    segment = repository.read(SCRIPT)["segments"][2]
+    segment = repository.read(SCRIPT)["segments"]["03"]
     at = own.index(line)
     assert segment["caption_phrases"] == [*own[:at], line[:cut], line[cut:], *own[at + 1 :]]
     assert segment["text"] == former["text"]
@@ -170,7 +169,7 @@ def test_lines_joined_beyond_the_limit_are_refused_until_the_same_file_breaks_th
     report = script_edits.apply_edits(
         {"replace": replace, "captions": {"en": [["03", [joined], lines]]}}
     )
-    assert repository.read(SCRIPT)["segments"][2]["caption_phrases"] == [LINES[0], *lines]
+    assert repository.read(SCRIPT)["segments"]["03"]["caption_phrases"] == [LINES[0], *lines]
     assert [change["kind"] for change in entries(report)["03"]["caption_lines"]] == [
         "joined",
         "re-broken",
@@ -209,7 +208,7 @@ def test_a_segments_title_and_the_player_summary_are_edited_and_named(film):
             },
         }
     }
-    former["segments"][1]["title"] = "Narration, sound and captions"
+    former["segments"]["02"]["title"] = "Narration, sound and captions"
     assert repository.read(SCRIPT) == former
     said = 'summary = "A one-minute film'
     assert (film / DECLARATION).read_text(encoding="utf-8") == declaration.replace(

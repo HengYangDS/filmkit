@@ -88,6 +88,15 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   name from `VERSION`, so the next release runs it without one. The docs pages state `canonical`,
   the lifecycle value the paradigm now requires, and the Changelog preamble names no format version
   (OpenSpec Change `rebind-ethos-beta-15`).
+- **A film declares its chapters and segments once** (OpenSpec Change
+  `hold-the-film-skeleton-once`). `content/film.toml` holds `[[chapters]]` and
+  `[[chapters.segments]]` in the film's order, each segment with its `source_sections` and
+  `concepts`; each edition's script keys its `chapters` and `segments` by those ids and holds its
+  titles and words for them. The engine joins the two into the list its readers read before, so
+  no reader of a script changes what it reads. The loader refuses a script whose ids differ from
+  the declaration's, naming each missing and each extra id, a script that still lists them, and a
+  declaration without `[[chapters]]`; the concept check reads each segment's concepts once and
+  refuses one an edition's narration does not say for that edition alone.
 
 ### Fixed
 

@@ -227,7 +227,7 @@ def test_a_respelling_changes_the_voice_s_input_alone(sample):
     declared([LONG_TERM], [homophone("成长期", "成常期")])
     readings.check("zh")
     assert script.read_bytes() == before
-    segment = repository.read(Edition("zh").script)["segments"][2]
+    segment = repository.read(Edition("zh").script)["segments"]["03"]
     contract = repository.read(Edition("zh").places.pronunciation)
     *_, last = native_utterance_plan(segment, contract)
     assert last == {"text": "逐步形成长期习惯。", "spoken_text": "逐步形成常期习惯。"}

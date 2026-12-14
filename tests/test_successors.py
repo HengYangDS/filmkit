@@ -160,15 +160,15 @@ def stated(root: Path) -> tuple[dict[str, bytes], list[dict]]:
     removal is to leave them, and what it reports it removes."""
     removed = tree(root)
     script = json.loads((root / ENGLISH).read_text())
-    segments = []
-    for segment in script["segments"]:
+    segments = {}
+    for name, segment in script["segments"].items():
         at = list(segment).index("text") + 1
         items = list(segment.items())
-        segments.append(dict([*items[:at], ("spoken_text", segment["text"]), *items[at:]]))
+        segments[name] = dict([*items[:at], ("spoken_text", segment["text"]), *items[at:]])
     (root / ENGLISH).write_text(repository.serialized({**script, "segments": segments}))
     report = [
-        {"file": ENGLISH, "place": f"{ENGLISH} segment {s['id']}", "key": "spoken_text"}
-        for s in segments
+        {"file": ENGLISH, "place": f"{ENGLISH} segment {name}", "key": "spoken_text"}
+        for name in segments
     ]
     return removed, report
 

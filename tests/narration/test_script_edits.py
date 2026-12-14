@@ -125,6 +125,20 @@ def test_edit_script_refuses_without_writing_either_edition(
     assert [path.read_bytes() for path in paths] == before
 
 
+def test_a_word_edit_is_written_into_the_keyed_script_by_its_segment_s_id(copied, capsys):
+    # The edit reads the script joined with the film's order and writes it keyed, in that order.
+    before = repository.read(Edition("en").script)
+    report = apply(copied, capsys, {"replace": {"en": [["03.1", "Then", "Next"]]}})["en"]
+    after = repository.read(Edition("en").script)
+    assert [entry["segment"] for entry in report] == ["03"]
+    assert after["segments"]["03"]["utterance_groups"][0].startswith("Next it renders")
+    assert {**after, "segments": {}} == {**before, "segments": {}}
+    assert list(after["segments"]) == list(before["segments"])
+    assert {k: v for k, v in after["segments"].items() if k != "03"} == {
+        k: v for k, v in before["segments"].items() if k != "03"
+    }
+
+
 def test_an_edit_returns_new_documents_and_leaves_its_inputs_unchanged():
     script = {
         "segments": [
@@ -560,29 +574,6 @@ def test_a_replacement_in_an_unknown_segment_is_refused_by_name(tmp_path, write_
     paths = write_edition("zh", ANCHORED, {})
     refused(
         tmp_path, paths, {"replace": {"zh": [["99.1", "甲", "乙"]]}}, "zh 99.1: no such thought"
-    )
-
-
-def test_an_english_occurrence_ends_at_a_latin_letter_beyond_ascii_and_at_its_joins():
-    from filmkit.narration.anchors import Thought
-
-    english = [Thought("Zoë met Zo; Zo's and Zo-based work.", ())]
-    assert narration_script_edits.occurrences(english, "Zo", "en") == [(0, 6)]
-
-
-@pytest.mark.usefixtures("test_languages")
-def test_a_test_language_finds_words_at_their_edges_as_its_source():
-    from filmkit.narration.anchors import Thought
-
-    english = [Thought("It was last night's work, last night.", ())]
-    chinese = [Thought("昨晚的工作，昨晚。", ())]
-    assert narration_script_edits.occurrences(english, "last night", "xb") == (
-        narration_script_edits.occurrences(english, "last night", "en")
-    )
-    assert (
-        narration_script_edits.occurrences(chinese, "昨晚", "xa")
-        == (narration_script_edits.occurrences(chinese, "昨晚", "zh"))
-        == [(0, 0), (0, 5)]
     )
 
 

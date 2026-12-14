@@ -66,6 +66,9 @@ GATED = (*LOADED, "captions", "review")
 PICTURED = (*LOADED, "picture")
 # The player page's: its colours (`delivery.player`).
 PLAYED = (*LOADED, "player")
+# What every reader of an edition's script joins it with: the film's chapters and segments in
+# their order (`filmkit.script`; design decision 3 of hold-the-film-skeleton-once).
+ORDER = "chapters"
 
 
 def root(path: str | Path) -> Path:
@@ -110,10 +113,18 @@ def pictured(edition: Edition | None) -> Places:
     return declared(edition, PICTURED)
 
 
+def scripted(edition: Edition, part: str | None = None) -> Places:
+    """The edition's script, whole or by a part of it, and the film's order (`ORDER`), which every
+    reader of a script joins it with (`filmkit.script`): the one rule of where a script is
+    bound."""
+    path = root(edition.script)
+    return declared(edition, (ORDER,)) | {"script": Part(path, part) if part else path}
+
+
 def authored(edition: Edition) -> Places:
     """The edition's script and cast, each whole, as the assembly reads them: the script's anchors,
     chapters and caption phrases among what it reads."""
-    return Places(script=root(edition.script), cast=root(edition.cast))
+    return scripted(edition) | {"cast": root(edition.cast)}
 
 
 def sources(edition: Edition) -> Places:
@@ -122,8 +133,7 @@ def sources(edition: Edition) -> Places:
     pronunciation and reference, each rate reference its cast holds (`slower`), and its readings
     where it has them (`nodes.stands`)."""
     places = edition.places
-    found = Places(
-        script=Part(root(edition.script), SPOKEN),
+    found = scripted(edition, SPOKEN) | Places(
         cast=root(edition.cast),
         pronunciation=root(places.pronunciation),
         reference=root(places.reference),
@@ -240,7 +250,8 @@ def faces() -> Places:
 def staging(edition: Edition) -> Places:
     """What a stage is made from: the stage record's inputs, the composition, the template and
     the faces."""
-    found = {name: root(path) for name, path in rendering.stage_places(edition).items()}
+    found = Places({name: root(path) for name, path in rendering.stage_places(edition).items()})
+    found |= scripted(edition)
     found |= {
         "composition": root(rendering.COMPOSITION_SCRIPT),
         "template": root(rendering.TEMPLATE),
@@ -314,10 +325,9 @@ def compared(edition: Edition) -> Places:
 
 def metadata_inputs(edition: Edition) -> Places:
     """What the viewing package is made from: of the timelines, its own edition's alone."""
-    found = Places(
+    found = scripted(edition) | Places(
         cover=root(edition.cover),
         version=root(packaging.VERSION),
-        script=root(edition.script),
         composition=root(rendering.COMPOSITION_SCRIPT),
     )
     kept = ("timeline", "srt", "vtt", "chapters", "transcript", "chapter_metadata")

@@ -125,7 +125,7 @@ def test_a_re_break_that_does_not_hold_its_run_is_refused(run, new, refusal):
 
 
 def test_a_segment_that_authors_no_lines_is_broken_again_from_its_languages_own():
-    segment = repository.read(Edition("en").script)["segments"][0]
+    segment = repository.read(Edition("en").script)["segments"]["01"]
     assert "caption_phrases" not in segment
     own = segment_caption_phrases(segment, "en")
     cut = own[0].index(" ") + 1

@@ -139,11 +139,11 @@ def said(thought: str) -> str:
     """Add a thought to the end of the third segment of the Chinese script below the engine's
     root: where it is said, as the readings check names it."""
     script = repository.read(Edition("zh").script)
-    segment = script["segments"][2]
+    name, segment = list(script["segments"].items())[2]
     segment["utterance_groups"].append(thought)
     segment["text"] = "".join(segment["utterance_groups"])
     repository.write(Edition("zh").script, script)
-    return f"zh {segment['id']}.{len(segment['utterance_groups'])}"
+    return f"zh {name}.{len(segment['utterance_groups'])}"
 
 
 def link_tokenizer(root: Path) -> None:

@@ -12,8 +12,10 @@ import filmkit.film as film
 import filmkit.places as places
 import filmkit.production as production
 import filmkit.repository as repository
+import filmkit.script as film_script
 import filmkit.withdrawn as withdrawn
 from filmkit.film import FilmError
+from filmkit.production import Edition
 
 
 def instead(kind: str, key: str) -> str:
@@ -241,8 +243,9 @@ def test_a_script_that_declares_its_language_is_refused_at_load(declared, place)
     script = json.loads(path.read_text())
     where = "content/zh/film-script.json"
     if place == "segment":
-        script["segments"][1]["language"] = "Chinese"
-        where += f" segment {script['segments'][1]['id']}"
+        name = list(script["segments"])[1]
+        script["segments"][name]["language"] = "Chinese"
+        where += f" segment {name}"
     else:
         script["language"] = "Chinese"
     path.write_text(json.dumps(script, ensure_ascii=False))
@@ -337,14 +340,12 @@ SAMPLE_CHAPTERS = {
 
 def test_the_timeline_values_of_the_sample_are_those_its_scripts_stated():
     for code in production.CODES:
-        derived = film.timeline_values(
-            repository.read(production.Edition(code).script), film.FILM, code
-        )
+        derived = film.timeline_values(film_script.read(code), film.FILM, code)
         assert (derived["author"], derived["fps"]) == ("Yang HENG", 60)
         chapters = [(s["chapter_index"], s["chapter_title"]) for s in derived["segments"]]
         assert chapters == SAMPLE_CHAPTERS[code]
     # A segment's chapter fields come from the chapter it names, whatever it states.
-    script = repository.read(production.Edition("en").script)
+    script = film_script.read("en")
     script["segments"][0] |= {"chapter": "check", "chapter_title": "Stated", "chapter_index": 7}
     derived = film.timeline_values(script, film.FILM, "en")["segments"][0]
     assert (derived["chapter_index"], derived["chapter_title"]) == (
@@ -354,6 +355,55 @@ def test_the_timeline_values_of_the_sample_are_those_its_scripts_stated():
     script["segments"][0]["chapter"] = "nowhere"
     with pytest.raises(ValueError, match="hold no chapter of segment 01$"):
         film.timeline_values(script, film.FILM, "en")
+
+
+def skeleton(root: Path) -> str:
+    """The declaration's [[chapters]], with the comment above them."""
+    text = (root / film.DECLARATION).read_text()
+    start = text.index("# The film's chapters and segments")
+    return text[start : text.index("# Each edition's summary")]
+
+
+def test_a_declaration_without_chapters_names_the_scripts_beside_other_problems(declared):
+    rewrite(declared, skeleton(declared), "")
+    rewrite(declared, 'slug = "sample-reel"', 'slug = "Two Words"')
+    first, other = film.problems(declared)
+    assert first == (
+        "content/film.toml declares no [[chapters]]; declare there once the chapters and segments "
+        "that content/zh/film-script.json and content/en/film-script.json hold, in their order, "
+        "each segment with its source_sections and concepts"
+    )
+    # A skeleton stands in for it: the validation names the file prefix alone.
+    assert "\nslug\n" in other and "chapters" not in other
+
+
+def test_a_script_listed_or_keyed_by_other_ids_is_refused_beside_other_problems(declared):
+    chinese, english = (declared / Edition(code).script for code in ("zh", "en"))
+    listed = film_script.join(json.loads(chinese.read_text()))
+    chinese.write_text(json.dumps(listed, ensure_ascii=False))
+    keyed = json.loads(english.read_text())
+    keyed["segments"]["99"] = keyed["segments"].pop("03")
+    del keyed["chapters"]["build"]
+    english.write_text(json.dumps(keyed, ensure_ascii=False))
+    rewrite(declared, 'slug = "sample-reel"', 'slug = "Two Words"')
+    problems = film.problems(declared)
+    assert (
+        "content/zh/film-script.json holds its chapters and segments as lists; key each by its id, "
+        'as "chapters": {"<id>": {"title": ...}} and "segments": {"<id>": {"title": ..., "text": '
+        '..., "utterance_groups": [...]}}, in the order of [[chapters]]'
+    ) in problems
+    assert (
+        "content/en/film-script.json holds other ids than [[chapters]]: lacks chapter build; "
+        "lacks segment 03; holds segment 99"
+    ) in problems
+    assert "\nslug\n" in problems[-1]
+
+
+def test_an_id_the_film_declares_twice_is_refused(declared):
+    rewrite(declared, 'id = "04"', 'id = "02"')
+    rewrite(declared, 'id = "check"', 'id = "build"')
+    *_, refused = film.problems(declared)
+    assert "chapters declares the chapter build, the segment 02 twice" in refused
 
 
 def test_a_declaration_without_its_author_is_refused_naming_it(declared):
@@ -366,7 +416,7 @@ def test_staging_reads_no_chapter_value_a_script_states():
     # The comparison of a timeline with its script leaves out what the engine derives.
     import filmkit.picture.rendering as rendering
 
-    script = repository.read(production.Edition("en").script)
+    script = film_script.read("en")
     timeline = film.timeline_values(script, film.FILM, "en")
     script["segments"][0] |= {"chapter_title": "Stated", "chapter_index": 7}
     assert rendering.follows_script(timeline, script)
@@ -384,11 +434,11 @@ def test_staging_reads_no_chapter_value_a_script_states():
 def test_a_value_every_timeline_derives_is_refused_where_a_script_states_it(declared, kind, key):
     path = declared / "content/en" / film.SCRIPT
     script = json.loads(path.read_text())
-    where = "content/en/film-script.json"
-    held = script["segments"][0] if kind == "segment" else script
+    where, name = "content/en/film-script.json", next(iter(script["segments"]))
+    held = script["segments"][name] if kind == "segment" else script
     held[key] = 1
     if kind == "segment":
-        where += f" segment {held['id']}"
+        where += f" segment {name}"
     path.write_text(json.dumps(script, ensure_ascii=False))
     assert film.problems(declared) == [f"{where} declares {key}; {instead(kind, key)}"]
 

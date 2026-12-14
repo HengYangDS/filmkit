@@ -36,7 +36,7 @@ Shown by `tests/test_film.py`, `tests/test_film_editions.py`, `tests/test_script
 `tests/graph/test_records.py`, `tests/graph/test_plan.py`, `tests/narration/test_script_edits.py`,
 `tests/test_edition_texts.py`, `tests/test_concepts.py` and `tests/test_specification.py`.
 
-- [ ] 2.1 Load `[[chapters]]` and `[[chapters.segments]]` from the declaration, each id unique in
+- [x] 2.1 Load `[[chapters]]` and `[[chapters.segments]]` from the declaration, each id unique in
       the film; refuse at load a script whose chapter or segment ids differ from the skeleton's,
       naming each missing and each extra id, a script whose `chapters` or `segments` is a list, with
       the keyed form, and a declaration without `[[chapters]]`; make a top-level field that holds a
@@ -45,7 +45,7 @@ Shown by `tests/test_film.py`, `tests/test_film_editions.py`, `tests/test_script
       the declaration's other problems in one run, `tests/graph/test_records.py` holds `chapters` a
       table of its own in `table_names`, in `table_digests` and in the fallback of a declaration
       that does not load, with no other field of `Film` changing its table, and they pass.
-- [ ] 2.2 Write `script.py`, which joins the skeleton's order and an edition's script into the
+- [x] 2.2 Write `script.py`, which joins the skeleton's order and an edition's script into the
       script in today's shape, each segment with its `id` and `chapter` and without source sections
       or concepts; move every read of a script's content to it but the loader's, the script edits'
       and `edition_texts`'; let the readers of source sections and concepts
@@ -56,13 +56,13 @@ Shown by `tests/test_film.py`, `tests/test_film_editions.py`, `tests/test_script
       `git grep -nE 'read\((repository\.ROOT / )?(Edition\(code\)|edition|options|self)\.script\)|read_bound\(places\["script"\]\)|read\(script_path\)' -- src`,
       with each further name task 1.1 found bound to a script's place added to the pattern, prints
       only `script.py`, `narration/script_edits.py` and `edition_texts.py`, and they pass.
-- [ ] 2.3 Let `edition_texts` address each chapter's and segment's title by id in the edition's
+- [x] 2.3 Let `edition_texts` address each chapter's and segment's title by id in the edition's
       keyed script, in the skeleton's order, and `filmkit edit` write titles and words into the
       keyed script (design decision 2). Done when `tests/test_edition_texts.py` holds a segment's
       title named by its id and edited in the keyed file, every other byte kept,
       `tests/narration/test_script_edits.py` a word edit written into the keyed script, and they
       pass.
-- [ ] 2.4 Let `pronunciation.spoken` read the keyed script, its segments by id, and `read_spoken`
+- [x] 2.4 Let `pronunciation.spoken` read the keyed script, its segments by id, and `read_spoken`
       join it with `chapters.order` into today's list (design decision 2). Done when
       `tests/narration/test_synthesis.py` holds each of the sample's requests equal before and after
       the move, `tests/narration/test_pronunciation.py` the spoken part's digest unchanged by a

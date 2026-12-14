@@ -23,34 +23,32 @@ export async function scratchFolder() {
   return folder;
 }
 
-/* The engine's own placing of the anchors a timeline of other words takes from them (filmkit.api.place_anchors), run
- * by the engine's Python: the marks are read and resolved there alone. Each edition's placed timeline is kept for the
- * file's tests. */
-const PLACE = [
-  "run",
-  "--frozen",
-  "--offline",
-  "--no-sync",
-  "python",
-  "-I",
-  "-B",
-  "-c",
+/* A program of the engine's Python, run with an edition's code and given `input`: what it prints. */
+const PYTHON = ["run", "--frozen", "--offline", "--no-sync", "python", "-I", "-B", "-c"];
+function engine(program, code, input = "") {
+  return execFileSync("uv", [...PYTHON, program, code], {
+    cwd: SAMPLE,
+    input,
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+}
+
+/* The engine's own placing of the anchors a timeline of other words takes from them (filmkit.api.place_anchors): the
+ * marks are read and resolved there alone. Each edition's placed timeline is kept for the file's tests. */
+const PLACE =
   "import json, sys; from filmkit import api; " +
-    "print(json.dumps(api.place_anchors(json.load(sys.stdin), sys.argv[1]), ensure_ascii=False))",
-];
+  "print(json.dumps(api.place_anchors(json.load(sys.stdin), sys.argv[1]), ensure_ascii=False))";
 const placed = new Map();
 async function withAnchors(timeline, code) {
-  if (!placed.has(code)) {
-    const printed = execFileSync("uv", [...PLACE, code], {
-      cwd: SAMPLE,
-      input: JSON.stringify(timeline),
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "inherit"],
-    });
-    placed.set(code, printed);
-  }
+  if (!placed.has(code)) placed.set(code, engine(PLACE, code, JSON.stringify(timeline)));
   return JSON.parse(placed.get(code));
 }
+
+/* An edition's script as the engine's readers read it, joined with the film's order (filmkit.script.read). */
+const READ =
+  "import json, sys; import filmkit.script as script; " +
+  "print(json.dumps(script.read(sys.argv[1]), ensure_ascii=False))";
 
 /* A Chinese text's words: each Han character, and each run of Latin letters and digits, joined inside by the marks
  * that join a word. */
@@ -65,12 +63,7 @@ const CHINESE_TOKEN = new RegExp(
  * anchors on its words, as the engine places them, with the author, the frame rate and each segment's chapter values
  * that the engine derives for every timeline. */
 export async function authoredTimeline(code) {
-  const script = JSON.parse(
-    await readFile(
-      join(SAMPLE, code === "zh" ? "content/zh/film-script.json" : "content/en/film-script.json"),
-      "utf8",
-    ),
-  );
+  const script = JSON.parse(engine(READ, code));
   const declaration = await readFile(join(SAMPLE, "content/film.toml"), "utf8");
   const credits = Number(declaration.match(/^credits_duration = (\d+)$/m)[1]);
   let cursor = 3;

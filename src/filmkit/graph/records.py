@@ -231,16 +231,29 @@ def digests_of(tables: dict[str, object]) -> dict[str, str]:
     return {name: canonical(value) for name, value in {**tables, **found}.items()}
 
 
+def _model(kind: object) -> bool:
+    """Whether a type is a model of a table."""
+    return isinstance(kind, type) and issubclass(kind, BaseModel)
+
+
 def table_names(model: type[BaseModel]) -> dict[str, str]:
     """Each top-level field of the declaration's model by the table it belongs to: a field that
-    holds a table (a model or a mapping) is the table of its name in the file, every other field
-    is of `identity`."""
+    holds a table (a model or a mapping) or a list of tables (models, as `[[chapters]]`) is the
+    table of its name in the file, every other field is of `identity` (design decision 1 of
+    hold-the-film-skeleton-once)."""
     found = {}
     for name, field in model.model_fields.items():
         kind = typing.get_origin(field.annotation) or field.annotation
-        holds = kind is dict or isinstance(kind, type) and issubclass(kind, BaseModel)
+        listed = kind is tuple and any(_model(of) for of in typing.get_args(field.annotation))
+        holds = kind is dict or _model(kind) or listed
         found[name] = (field.alias or name) if holds else IDENTITY
     return found
+
+
+def _table(value: object) -> bool:
+    """Whether a value of a declaration's TOML is a table or a list of tables."""
+    listed = isinstance(value, list) and bool(value) and all(isinstance(v, dict) for v in value)
+    return isinstance(value, dict) or listed
 
 
 def canonical(value: object) -> str:
@@ -268,8 +281,8 @@ _TABLES: dict[tuple[str, int, int], dict[str, str]] = {}
 
 def tables_of(path: Path, found: os.stat_result) -> dict[str, str]:
     """The table and part digests of the declaration at a path, at the size and time it has: of
-    the film it loads, or, for one that does not load, of its TOML's tables, so that a change
-    still shows."""
+    the film it loads, or, for one that does not load, of its TOML's tables and lists of tables,
+    so that a change still shows."""
     named = (str(path), found.st_size, found.st_mtime_ns)
     if named not in _TABLES:
         import filmkit.film as film
@@ -280,8 +293,8 @@ def tables_of(path: Path, found: os.stat_result) -> dict[str, str]:
             _TABLES[named] = table_digests(loaded)
         else:
             raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
-            own = {k: v for k, v in raw.items() if not isinstance(v, dict)}
-            tables = {k: v for k, v in raw.items() if isinstance(v, dict)}
+            own = {k: v for k, v in raw.items() if not _table(v)}
+            tables = {k: v for k, v in raw.items() if _table(v)}
             _TABLES[named] = digests_of({**tables, IDENTITY: own})
     return _TABLES[named]
 

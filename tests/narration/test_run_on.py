@@ -4,9 +4,8 @@ import numpy as np
 import pytest
 
 import filmkit.narration.run_on as narration_run_on
-import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.narration.pronunciation import native_utterance_plan, pronunciation
-from filmkit.production import Edition
 
 RATE = 24000
 
@@ -152,7 +151,7 @@ FIRST_JOINS = {"zh": "构建时，先照着脚本录下旁白。", "en": " The b
 def test_one_rule_reads_what_follows_a_thought_from_a_receipt_and_from_a_script(code):
     # The receipt holds each thought of the sample's script with the spoken text that the
     # narration's plan derives through the edition's pronunciation.
-    script = repository.read(Edition(code).script)
+    script = film_script.read(code)
     contract, _ = pronunciation(code)
     records = [
         {

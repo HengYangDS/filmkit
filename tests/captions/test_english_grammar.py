@@ -275,7 +275,7 @@ def test_english_caption_reflow_keeps_closing_punctuation_with_its_sentence(
 
 def test_english_caption_reflow_preserves_every_current_paragraph():
     script = json.loads((repository.ROOT / "content/en/film-script.json").read_text())
-    for segment in script["segments"]:
+    for segment in script["segments"].values():
         cues = english_phrases(segment["text"])
         assert "".join(cues) == segment["text"]
         assert all(len(cue) <= 66 and "\n" not in cue for cue in cues)

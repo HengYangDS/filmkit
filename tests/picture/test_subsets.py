@@ -102,7 +102,7 @@ def ending(root, words: str) -> None:
     """End the English edition's first thought with these words."""
     path = root / Edition("en").script
     script = json.loads(path.read_text(encoding="utf-8"))
-    script["segments"][0]["text"] += words
+    script["segments"]["01"]["text"] += words
     path.write_text(json.dumps(script, ensure_ascii=False), encoding="utf-8")
 
 

@@ -359,8 +359,8 @@ def test_a_term_one_normalization_does_not_give_is_named_once_under_its_edition(
 
 def test_an_occurrence_an_edit_adds_is_named_by_its_report_and_then_by_the_check(copied):
     report = script_edits.apply_edits(SECOND_RECORDING)
-    segments = repository.read(Edition("en").script)["segments"]
-    key = f"01:{next(s['text'] for s in segments if s['id'] == '01').rindex('recording')}"
+    text = repository.read(Edition("en").script)["segments"]["01"]["text"]
+    key = f"01:{text.rindex('recording')}"
     (entry,) = [entry for entry in report["editions"]["en"] if entry["segment"] == "01"]
     assert entry["readings"]["to_record"] == [{"term": "recording", "key": key}]
     verdict = check.asked(repository.ROOT, write=False)

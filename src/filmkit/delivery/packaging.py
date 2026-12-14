@@ -166,15 +166,17 @@ def package_entry() -> None:
 
 
 def refresh_shot_plan(edition: Edition, timeline: dict) -> None:
-    """Derive scene bindings without assigning capture or artistic acceptance."""
+    """Derive scene bindings without assigning capture or artistic acceptance: each scene of the
+    script with the sections of the source its segment explains, which the film declares once
+    (`Film.sections`)."""
     source = film_script.read(edition.code)
     scenes = source["segments"]
     segments = timeline["segments"]
     if len(scenes) != len(segments) or len({s["id"] for s in scenes}) != len(scenes):
         msg = "Shot plan requires the complete unique scene sequence"
         raise PackagingError(msg)
-    shots = []
-    identity = ("id", "title", "text", "source_sections")
+    shots, sections = [], FILM.sections
+    identity = ("id", "title", "text")
     for scene, segment in zip(scenes, segments, strict=True):
         if any(scene[key] != segment[key] for key in identity):
             msg = "Shot plan timeline differs from the current script"
@@ -182,6 +184,7 @@ def refresh_shot_plan(edition: Edition, timeline: dict) -> None:
         shots.append(
             {
                 **{key: scene[key] for key in identity if key != "text"},
+                "source_sections": list(sections[scene["id"]]),
                 **{
                     key: segment[key]
                     for key in ("start", "end", "voice_start", "voice_end", "gap_kind")

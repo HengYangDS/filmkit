@@ -7,6 +7,7 @@ import pytest
 
 import filmkit.api as api
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.captions.timing import typeset
 from filmkit.delivery.reproduction import Release, ReproductionError
 from filmkit.film import FILM
@@ -44,7 +45,7 @@ def test_the_derived_timeline_and_the_anchors_of_a_timeline_of_other_words():
     assert derived["captions"] == [] and derived["fps"] == 60
     assert json.dumps(api.derived_timeline("zh")) == json.dumps(derived)
     # A timeline of the derived words, built elsewhere, takes the same anchors.
-    script = repository.read(Edition("zh").script)
+    script = film_script.read("zh")
     words = {s["id"]: s["words"] for s in derived["segments"]}
     own = {**script, "segments": [{**s, "words": words[s["id"]]} for s in script["segments"]]}
     placed = api.place_anchors(own, "zh")

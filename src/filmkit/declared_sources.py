@@ -182,7 +182,8 @@ class Place(NamedTuple):
 def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place]:
     """Each place the loader reads for withdrawn keys, in the order it names them: the
     declaration and its review, picture and wrapping tables, and for each edition its table, its
-    script with the script's voice performance and segments, its cast as the loader reads one
+    script with the script's voice performance and segments in either form (`_segments`), its
+    cast as the loader reads one
     (`cast_loaded`), and its pronunciation part with its normalization rules (`_rules`). An
     edition's sources, which `read` gives by their path below the film's root, are read in the
     folder its declaration still names, and in the folder its code derives where it names none
@@ -208,10 +209,8 @@ def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place]:
         performance = script.get("voice_performance") if isinstance(script, dict) else None
         path = ("voice_performance",)
         yield Place(named, f"{named} voice_performance", "performance", performance, path)
-        segments = script.get("segments") if isinstance(script, dict) else None
-        for index, segment in enumerate(segments if isinstance(segments, list) else ()):
-            held = segment.get("id") if isinstance(segment, dict) else None
-            yield Place(named, f"{named} segment {held}", "segment", segment, ("segments", index))
+        for key, held, segment in _segments(script):
+            yield Place(named, f"{named} segment {held}", "segment", segment, ("segments", key))
         named = f"{folder}/{CAST}"
         cast = read(named)
         yield Place(named, named, "cast", cast_loaded(cast) if isinstance(cast, dict) else {})
@@ -219,6 +218,18 @@ def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place]:
         part = read(named)
         yield Place(named, named, "part", part)
         yield from _rules(named, part)
+
+
+def _segments(script: object) -> list[tuple[str | int, object, object]]:
+    """Each segment of a script with the key that leads to it and its id, in either form: an
+    object keyed by id, or a list (the former form, `filmkit.script`)."""
+    segments = script.get("segments") if isinstance(script, dict) else None
+    if isinstance(segments, dict):
+        return [(name, name, segment) for name, segment in segments.items()]
+    return [
+        (index, segment.get("id") if isinstance(segment, dict) else None, segment)
+        for index, segment in enumerate(segments if isinstance(segments, list) else ())
+    ]
 
 
 def _rules(where: str, part: object) -> Iterator[Place]:

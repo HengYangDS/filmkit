@@ -1,8 +1,9 @@
 """An edition's texts outside its narration and its caption terms, the words a viewer meets in
 its titles, its release's metadata and its player.
 
-The edition's title, each chapter's and each segment's title and the release's synopsis, comment
-and description stand in the edition's script; the summary its player shows stands in the
+The edition's title, each chapter's and each segment's title, by its id, and the release's
+synopsis, comment and description stand in the edition's script; the summary its player shows
+stands in the
 declaration's table of the edition (`filmkit.film`). Each is named as the concept check names it,
 without the edition's code (`07 title`, `release synopsis`, `player summary`), and the check reads
 its places of these kinds from this one list (`filmkit.concepts.edition_places`).
@@ -20,6 +21,7 @@ from functools import reduce
 from operator import getitem
 from typing import NamedTuple
 
+import filmkit.script as film_script
 from filmkit.declared_sources import restated
 
 # The release fields a viewer reads in a film's metadata, in the order they are checked.
@@ -30,26 +32,38 @@ SUMMARY = "player summary"
 
 class Text(NamedTuple):
     """A text of an edition outside its narration: its name, its words, and where it is written,
-    as the keys that lead to it in the edition's script, or `None` for the player summary, which
-    the declaration holds."""
+    as the keys that lead to it in the edition's keyed script, a chapter and a segment by its id,
+    or `None` for the player summary, which the declaration holds."""
 
     name: str
     text: str
-    keys: tuple[str | int, ...] | None
+    keys: tuple[str, ...] | None
+
+
+def _by_id(items: dict | list) -> dict[str, dict]:
+    """A script's chapters or segments by their ids: a keyed script's as they stand, a joined
+    script's from its list (`filmkit.script.join`)."""
+    if isinstance(items, dict):
+        return items
+    return {item["id"]: item for item in items}
 
 
 def texts(script: dict, summary: str) -> list[Text]:
-    """The edition's texts outside its narration and caption terms, from its script and the
-    player summary its declaration states, in the order the concept check reads them: its title,
-    its chapters' and segments' titles, its release's prose and its player summary."""
+    """The edition's texts outside its narration and caption terms, from its script, keyed or
+    joined (`filmkit.script`), and the player summary its declaration states, in the order the
+    concept check reads them: its title, its chapters' and segments' titles in the film's order,
+    its release's prose and its player summary."""
+    joined = film_script.join(script)
     found = [Text("title", script["title"], ("title",))]
     found += [
-        Text(f"chapter {chapter['id']} title", chapter["title"], ("chapters", index, "title"))
-        for index, chapter in enumerate(script["chapters"])
+        Text(
+            f"chapter {chapter['id']} title", chapter["title"], ("chapters", chapter["id"], "title")
+        )
+        for chapter in joined["chapters"]
     ]
     found += [
-        Text(f"{segment['id']} title", segment["title"], ("segments", index, "title"))
-        for index, segment in enumerate(script["segments"])
+        Text(f"{segment['id']} title", segment["title"], ("segments", segment["id"], "title"))
+        for segment in joined["segments"]
     ]
     release = script.get("release", {})
     found += [
@@ -67,7 +81,7 @@ def edit(
     """Apply an edition's `text` edits in their order, each on the text the ones before left.
 
     Args:
-        script: The edition's script, which the edits change in a copy.
+        script: The edition's script, keyed or joined, which the edits change in a copy.
         declaration: The declaration's text, every byte as it stands.
         edits: The [place, old, new] edits, each place named without the edition's code.
         code: The edition's code, which names its table in the declaration and the edition in a
@@ -104,6 +118,9 @@ def edit(
         after = held.text.replace(old, new)
         if held.keys is None:
             declaration = restated(declaration, ("editions", code, "summary"), old, new)
+        elif held.keys[0] in ("chapters", "segments"):
+            kind, name, key = held.keys
+            _by_id(script[kind])[name][key] = after
         else:
             *path, key = held.keys
             reduce(getitem, path, script)[key] = after

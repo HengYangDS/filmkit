@@ -158,7 +158,7 @@ def test_the_spellings_the_rule_takes_over_the_pinned_file():
     contract = json.loads(SAMPLE.with_name("pronunciation.json").read_text(encoding="utf-8"))
     sample = {
         unit
-        for segment in script["segments"]
+        for segment in script["segments"].values()
         for unit in recognition.recognition_units(pronunciation_text(segment, contract))
     }
     words = sorted(sample | set(PINNED))

@@ -85,16 +85,15 @@ def test_every_kind_of_place_is_read_for_its_withdrawn_keys(declared, monkeypatc
     rewrite(declared, "[review]\n", "[review]\nheld = 1\n")
     rewrite(declared, "[editions.en]\n", "[editions.en]\nheld = 1\n")
     script = json.loads((declared / "content/zh" / film.SCRIPT).read_text())
-    script["segments"][0]["held"] = 1
+    script["segments"]["01"]["held"] = 1
     (declared / "content/zh" / film.SCRIPT).write_text(json.dumps(script, ensure_ascii=False))
     rule = {"display": "Zo", "spoken": "Zoh", "kind": "held"}
     part = {"held": 1, "normalization": [rule]}
     (declared / "content/en/pronunciation.json").write_text(json.dumps(part))
-    segment = script["segments"][0]["id"]
     assert film.problems(declared)[:6] == [
         "content/film.toml declares held; remove it",
         "content/film.toml review declares held; remove it",
-        f"content/zh/film-script.json segment {segment} declares held; remove it",
+        "content/zh/film-script.json segment 01 declares held; remove it",
         "content/film.toml editions.en declares held; remove it",
         "content/en/pronunciation.json declares held; remove it",
         "content/en/pronunciation.json normalization.0 declares held; remove it",
@@ -113,7 +112,7 @@ def test_a_script_that_states_a_spoken_text_is_refused_beside_the_declaration_s_
         path = declared / f"content/{code}" / film.SCRIPT
         script = json.loads(path.read_text())
         if code == "en":
-            script["segments"][1]["spoken_text"] = script["segments"][1]["text"]
+            script["segments"]["02"]["spoken_text"] = script["segments"]["02"]["text"]
         else:
             script["fps"] = 60
         path.write_text(json.dumps(script, ensure_ascii=False))

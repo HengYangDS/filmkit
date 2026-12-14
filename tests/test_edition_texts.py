@@ -9,6 +9,7 @@ import pytest
 import filmkit.concepts as concepts
 import filmkit.edition_texts as edition_texts
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.film import FILM
 from filmkit.narration.thought_groups import authored_groups
 from filmkit.production import CODES, Edition
@@ -16,9 +17,24 @@ from filmkit.repository import DECLARATION
 
 
 def sample_texts(code: str) -> tuple[dict, list[edition_texts.Text]]:
-    """The sample edition's script and its texts outside its narration."""
+    """The sample edition's keyed script and its texts outside its narration."""
     script = repository.read(Edition(code).script)
     return script, edition_texts.texts(script, FILM.editions[code].summary)
+
+
+def test_a_title_is_named_by_its_id_in_the_film_s_order_whatever_the_script_s():
+    script, texts = sample_texts("en")
+    script["segments"] = dict(reversed(script["segments"].items()))
+    assert edition_texts.texts(script, FILM.editions["en"].summary) == texts
+    assert texts[5] == edition_texts.Text(
+        "02 title",
+        script["segments"]["02"]["title"],
+        (
+            "segments",
+            "02",
+            "title",
+        ),
+    )
 
 
 def test_the_list_names_each_text_and_where_it_is_written():
@@ -47,7 +63,7 @@ def test_the_list_names_each_text_and_where_it_is_written():
 
 @pytest.mark.parametrize("code", CODES)
 def test_the_concept_check_reads_its_places_outside_the_narration_from_the_list(code):
-    script, listed = sample_texts(code)
+    script, listed = film_script.read(code), sample_texts(code)[1]
     thoughts = {
         f"{code} {segment['id']}.{index}"
         for segment in script["segments"]
@@ -81,9 +97,9 @@ def text_edit(edits: list, written: str | None = None) -> tuple[dict, str, dict]
     return found
 
 
-def test_a_phrase_of_a_segments_title_is_replaced():
+def test_a_phrase_of_a_segments_title_is_replaced_in_the_keyed_script_every_other_byte_kept():
     script, written, changed = text_edit([["02 title", "soundtrack", "sound"]])
-    assert script["segments"][1]["title"] == "Narration, sound and captions"
+    assert script["segments"]["02"]["title"] == "Narration, sound and captions"
     assert written == declaration()
     assert changed == {
         "02 title": {
@@ -91,9 +107,12 @@ def test_a_phrase_of_a_segments_title_is_replaced():
             "after": "Narration, sound and captions",
         }
     }
-    others = repository.read(Edition("en").script)
-    others["segments"][1]["title"] = "Narration, sound and captions"
-    assert script == others
+    own = (repository.ROOT / Edition("en").script).read_text(encoding="utf-8")
+    title = '"title": "Narration, soundtrack and captions"'
+    assert own.count(title) == 1
+    assert repository.serialized(script) == own.replace(
+        title, '"title": "Narration, sound and captions"'
+    )
 
 
 @pytest.mark.parametrize(

@@ -20,6 +20,7 @@ import filmkit.picture.gates as picture_gates
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.production import Edition
 
 # The real composition, found before a test rebinds the repository root.
@@ -84,7 +85,7 @@ class FilmRoot:
     def timeline(self, edition: Edition, *, words=(), captions=(), runtime=RUNTIME) -> None:
         """Give the edition's timeline these words in its segment, these captions and this
         runtime."""
-        script = repository.read(edition.script)
+        script = film_script.read(edition.code)
         segment = {**script["segments"][0], "words": list(words)}
         timeline = {**script, "edition": edition.code, "duration": runtime, "segments": [segment]}
         put(edition.timeline, {**timeline, "captions": list(captions)})

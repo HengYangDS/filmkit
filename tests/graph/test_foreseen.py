@@ -26,7 +26,8 @@ import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.retakes import retake_entry
-from filmkit.production import Edition
+from filmkit.production import CODES, Edition
+from filmkit.repository import DECLARATION
 
 # The child: the MLX runtime refused by the import system and the narration's readiness stood in,
 # then the plan's command; it prints the plan's exit status, its JSON and each MLX module that
@@ -157,15 +158,25 @@ def released() -> dict:
 
 
 def trim(*dropped: str) -> None:
-    """The copy's English script without the segments `dropped` and with segment 02 ending at its
-    second thought, as after an edit that removes its third."""
+    """The copy without the segments `dropped`, in its declaration and in each edition's script,
+    and with the English segment 02 ending at its second thought, as after an edit that removes
+    its third."""
+    declaration = repository.ROOT / DECLARATION
+    for name in dropped:
+        held = declaration.read_text(encoding="utf-8")
+        start = f'[[chapters.segments]]\nid = "{name}"\n'
+        (block,) = [block for block in held.split("\n\n") if block.startswith(start)]
+        declaration.write_text(held.replace(f"{block}\n\n", ""), encoding="utf-8")
+        for code in CODES:
+            script = repository.read(Edition(code).script)
+            del script["segments"][name]
+            repository.write(Edition(code).script, script)
     script = repository.read(Edition("en").script)
-    kept = [segment for segment in script["segments"] if segment["id"] not in dropped]
-    (second,) = [segment for segment in kept if segment["id"] == "02"]
+    second = script["segments"]["02"]
     for key in ("utterance_groups", "anchored_groups"):
         second[key] = [second[key][0], second[key][1].rstrip()]
     second["text"] = "".join(second["utterance_groups"])
-    repository.write(Edition("en").script, {**script, "segments": kept})
+    repository.write(Edition("en").script, script)
 
 
 def stated(found: dict) -> list[tuple[str, str, str]]:

@@ -1,7 +1,9 @@
 """The film the engine builds: its declaration in `content/film.toml`, checked before any work.
 
-The engine takes every film-specific value from this declaration and the files it names; each
-edition's script declares the edition's title and chapters, its folder's code gives its language,
+The engine takes every film-specific value from this declaration and the files it names; the
+declaration states the film's chapters and segments once (`[[chapters]]`), each edition's script
+its title and its words for them, keyed by their ids (`filmkit.script`), its folder's code gives
+its language,
 the declaration states the films' author and the credits' length once, the engine renders every
 film at its one frame rate (`FPS`), and each edition lasts as long as its narration.
 A declaration that is malformed, incomplete or names a missing file is refused with
@@ -30,6 +32,7 @@ import filmkit.declared_sources as declared_sources
 import filmkit.languages as languages
 import filmkit.narration.hearings as hearings
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.declared import Declared, ThoughtName
 from filmkit.declared_sources import copied_players, named_files
 from filmkit.film_picture import Picture
@@ -66,10 +69,29 @@ ClarityFloors = Annotated[dict[Code, ClarityFloor], Field(min_length=1)]
 Stated = languages.Stated
 # A colour as CSS writes it in hexadecimal, #rrggbb.
 Colour = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
+# A chapter's or a segment's id, which a thought's name begins with (`ThoughtName`).
+SkeletonId = Annotated[str, StringConstraints(pattern=r"^[^.\s]+$")]
 
 
 class FilmError(ValueError):
     """The film declaration is missing, invalid or names a missing file."""
+
+
+class Segment(Declared):
+    """One segment of the film, in the chapter it stands in: its id, the sections of the source
+    it explains, and the concepts it says where it states any (`filmkit.concepts`)."""
+
+    id: SkeletonId
+    source_sections: tuple[Stated, ...] = Field(min_length=1)
+    concepts: tuple[Stated, ...] = ()
+
+
+class Chapter(Declared):
+    """One chapter of the film: its id and its segments, in the film's order. Each edition's
+    script holds its title and its segments' words by these ids (`filmkit.script`)."""
+
+    id: SkeletonId
+    segments: tuple[Segment, ...] = Field(min_length=1)
 
 
 class EditionDeclaration(Declared):
@@ -498,6 +520,8 @@ class Film(Declared):
     # composition, and each edition's assembly lays them out after its narration.
     credits_duration: Annotated[int, Field(strict=True, ge=0)]
     concepts: str | None = None
+    # The film's chapters and segments, once for every edition, in its order.
+    chapters: tuple[Chapter, ...] = Field(min_length=1)
     editions: dict[Code, EditionDeclaration] = Field(min_length=1)
     picture: Picture
     player: Player
@@ -508,6 +532,36 @@ class Film(Declared):
     release: ReleaseDeclaration = Field(default_factory=ReleaseDeclaration)
     # Declared as [register]: `register` would shadow the model class's own (ABCMeta's).
     formal_register: Register = Field(default_factory=Register, alias="register")
+
+    @field_validator("chapters")
+    @classmethod
+    def ids_once(cls, chapters: tuple[Chapter, ...]) -> tuple[Chapter, ...]:
+        """Refuse a chapter's id or a segment's id that the film declares twice."""
+        named = {
+            "chapter": [chapter.id for chapter in chapters],
+            "segment": [s.id for chapter in chapters for s in chapter.segments],
+        }
+        twice = [
+            f"the {kind} {i}"
+            for kind, ids in named.items()
+            for i in dict.fromkeys(ids)
+            if ids.count(i) > 1
+        ]
+        if twice:
+            message = f"chapters declares {', '.join(twice)} twice"
+            raise ValueError(message)
+        return chapters
+
+    @property
+    def segments(self) -> dict[str, Segment]:
+        """Each segment of the film by its id, in the film's order."""
+        return {s.id: s for chapter in self.chapters for s in chapter.segments}
+
+    @property
+    def sections(self) -> dict[str, tuple[str, ...]]:
+        """The sections of the source each segment explains, by the segment's id, in the film's
+        order."""
+        return {name: segment.source_sections for name, segment in self.segments.items()}
 
     @model_validator(mode="after")
     def editions_declared(self) -> Film:
@@ -634,13 +688,14 @@ def read(root: Path) -> tuple[Film | None, list[str]]:
         found.append(f"{DECLARATION} declares editions.{code}: {languages.unknown(code)}")
         editions.pop(code)
     found += declared_sources.placement_problems(root, declared)
+    found += film_script.problems(root, declared)
     # The prompt is read before the withdrawn keys are set aside, so that it is read beside the
     # folder the withdrawn `sources` still names.
     prompted = declared_sources.prompt_problems(root, declared)
     found += declared_sources.withdrawn_problems(root, declared, withdraw=True)
     found += prompted
     found += declared_sources.entry_problems(root, declared)
-    undeclared = CREDITS not in declared or "pronunciation" not in declared
+    undeclared = any(key not in declared for key in (CREDITS, "pronunciation", "chapters"))
     if CREDITS not in declared:
         found.append(
             f"{DECLARATION} declares no {CREDITS}; declare the credits' length there once, in "
@@ -652,6 +707,11 @@ def read(root: Path) -> tuple[Film | None, list[str]]:
     # loaded.
     declared.setdefault(
         "pronunciation", {"schema_version": 0, "control_boundary": "-", "acceptance": ["-"]}
+    )
+    # A declaration without [[chapters]] is named once (`filmkit.script.problems`); a skeleton
+    # stands in for it, as for the pronunciation.
+    declared.setdefault(
+        "chapters", [{"id": "-", "segments": [{"id": "-", "source_sections": ["-"]}]}]
     )
     try:
         film = Film.model_validate(declared)

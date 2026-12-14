@@ -376,37 +376,23 @@ def picture_places() -> list[Place]:
 
 
 def declarations(contract: Contract, scripts: dict[str, dict]) -> list[str]:
-    """Check each segment's declared concepts: known, alike in every edition, and stated."""
+    """Check the concepts each segment declares, once for every edition
+    (`[[chapters.segments]]`): each known to the contract, and said in every edition's narration
+    of the segment."""
     concepts = {concept.id: concept for concept in contract.concept}
-    declared = {
-        code: {segment["id"]: tuple(segment.get("concepts", ())) for segment in script["segments"]}
-        for code, script in scripts.items()
-    }
-    failures = []
-    for code, segments in declared.items():
-        for segment_id, ids in segments.items():
-            failures += [
-                f"{code} {segment_id} declares {concept_id}, which the contract does not hold"
-                for concept_id in ids
-                if concept_id not in concepts
-            ]
-    # Each edition's concepts of a segment against the first declared edition's.
-    first, *others = declared
-    for segment_id in sorted({key for segments in declared.values() for key in segments}):
-        sets = {code: set(declared[code].get(segment_id, ())) for code in declared}
-        for code in others:
-            differing = sorted(sets[first] ^ sets[code])
-            if differing:
-                failures.append(
-                    f"{segment_id} declares different concepts in {first} and {code}: "
-                    + ", ".join(differing)
-                )
+    declared = {name: segment.concepts for name, segment in FILM.segments.items()}
+    failures = [
+        f"{name} declares {concept_id}, which the contract does not hold"
+        for name, ids in declared.items()
+        for concept_id in ids
+        if concept_id not in concepts
+    ]
     for code, script in scripts.items():
         for segment in script["segments"]:
             said = thoughts(segment)
             narration = "".join(words for _, words in said)
             # A segment that states no text is the question `readings`'s to name.
-            for concept_id in segment.get("concepts", ()) if said else ():
+            for concept_id in declared.get(segment["id"], ()) if said else ():
                 concept = concepts.get(concept_id)
                 accepted = concept.words(code).accepted if concept else ()
                 if concept and not any(found(narration, words, code) for words in accepted):
@@ -557,11 +543,7 @@ def check() -> dict:
         "contract_sha256": repository.sha(FILM.concepts),
         "concepts": len(contract.concept),
         "quotations": compared,
-        "declarations": sum(
-            len(segment.get("concepts", ()))
-            for script in scripts.values()
-            for segment in script["segments"]
-        ),
+        "declarations": sum(len(segment.concepts) for segment in FILM.segments.values()),
         "number_exceptions": len(contract.number.exceptions),
     }
 

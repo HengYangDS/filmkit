@@ -6,6 +6,7 @@ import pytest
 import filmkit.api as api
 import filmkit.narration.converge as narration_converge
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.narration.pronunciation import (
     native_utterance_plan,
     pronunciation,
@@ -26,7 +27,7 @@ def respelled(rule: dict = REBUILD) -> None:
 
 
 def test_a_rule_added_to_a_pronunciation_alone_respells_the_plan_and_refuses_no_segment(copied):
-    segments = repository.read(Edition("en").script)["segments"]
+    segments = film_script.read("en")["segments"]
     respelled()
     jobs = narration_converge.speech_jobs("en")
     assert [job.segment["id"] for job in jobs] == [segment["id"] for segment in segments]
@@ -41,7 +42,7 @@ def test_a_rule_added_to_a_pronunciation_alone_respells_the_plan_and_refuses_no_
 def test_a_segment_that_states_no_spoken_text_is_planned_on_its_derived_one(copied):
     respelled()
     contract, _ = pronunciation("en")
-    segment = repository.read(Edition("en").script)["segments"][1]
+    segment = film_script.read("en")["segments"][1]
     assert "spoken_text" not in segment
     plans = native_utterance_plan(segment, contract)
     assert [plan["text"] for plan in plans] == segment["utterance_groups"]
@@ -51,7 +52,7 @@ def test_a_segment_that_states_no_spoken_text_is_planned_on_its_derived_one(copi
 
 def test_the_timeline_the_checks_derive_holds_each_spoken_text_right_after_its_text(copied):
     # The script states no spoken text, as no script does once the key is withdrawn.
-    bare = repository.read(Edition("en").script)["segments"]
+    bare = film_script.read("en")["segments"]
     assert [s["id"] for s in bare if "spoken_text" in s] == []
     respelled()
     segments = api.derived_timeline("en")["segments"]

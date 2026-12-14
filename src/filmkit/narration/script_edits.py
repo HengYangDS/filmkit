@@ -98,6 +98,7 @@ import filmkit.edition_texts as edition_texts
 import filmkit.languages as languages
 import filmkit.repository as repository
 import filmkit.review.listening_plan as listening_plan
+import filmkit.script as film_script
 from filmkit.captions import CaptionError
 from filmkit.film import FILM
 from filmkit.narration import anchors, references
@@ -543,11 +544,15 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     its texts outside its narration, the summary in the declaration's text `declared`, then the
     binding of its reference recording on the retakes left (`filmkit.narration.references.bind`).
 
+    The edits read the script joined with the film's order and write it keyed by the film's ids,
+    in that order, or listed where it was (`filmkit.script`).
+
     Returns:
         The edited sources and segments, the declaration's text, and each changed text.
     """
     edition = Edition(code)
-    script = repository.read(edition.script)
+    own = repository.read(edition.script)
+    script = film_script.join(own)
     anchors.require(script, code)
     contract, _ = pronunciation(code)
     cast = repository.read(edition.cast)
@@ -557,12 +562,13 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     entries = {entry["segment"]: entry for entry in changed}
     _carry_lines(code, script, edited, asked["captions"], entries)
     readings = _carry_readings(code, script, edited, entries)
-    texts = {}
+    texts, written = {}, edited if film_script.listed(own) else film_script.split(edited)
     if asked["text"]:
         summary = FILM.editions[code].summary
-        edited, declared, texts = edition_texts.edit(
-            edited, str(declared), asked["text"], code=code, summary=summary
+        written, declared, texts = edition_texts.edit(
+            written, str(declared), asked["text"], code=code, summary=summary
         )
+        edited = film_script.join(written)
     recordings, bound, made = {}, None, None
     if asked["reference"]:
         recast, recordings, bound = references.bind(code, asked["reference"], recast)
@@ -572,7 +578,7 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     sources = {
         path: value
         for path, value, read in (
-            (edition.script, edited, script),
+            (edition.script, written, own),
             (edition.cast, recast, cast),
             (edition.places.readings, readings, None),
         )

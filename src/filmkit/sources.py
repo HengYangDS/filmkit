@@ -6,8 +6,8 @@ SHA-256 at that commit. `filmkit supply` fetches each document at that commit in
 the tool cache, with the receipt of what it fetched (`filmkit.supply`); every reader reads the
 documents there (`documents`, `location`), and none reads the source repository. The source
 check, the question `source` of `filmkit check`, holds each document to its receipt and each
-receipt's SHA-256 to the manifest's, and each section that a segment of an edition's script names
-to a heading of its document (`check`). A build never reads the source.
+receipt's SHA-256 to the manifest's, and each section that a segment of the film names
+(`[[chapters.segments]]`) to a heading of its document (`check`). A build never reads the source.
 """
 
 from __future__ import annotations
@@ -179,9 +179,9 @@ def _digests(pinned: dict, held: dict) -> list[str]:
     return found
 
 
-def _sections(pinned: dict, scripts: dict[str, dict]) -> tuple[list[str], int]:
-    """Each finding of the section names every segment of the scripts gives, and how many names
-    it read, each once whatever the segments that give it (design decision 5 of
+def _sections(pinned: dict, sections: dict[str, tuple[str, ...]]) -> tuple[list[str], int]:
+    """Each finding of the section names each segment gives, by its id, and how many names it
+    read, each once whatever the segments that give it (design decision 5 of
     check-the-source-at-its-pin)."""
     commit, members = pinned["commit"][:12], {}
     for member in pinned["members"]:
@@ -189,39 +189,35 @@ def _sections(pinned: dict, scripts: dict[str, dict]) -> tuple[list[str], int]:
     texts = documents(pinned) or {}
     read = {path: headings(text) for path, text in texts.items()}
     found, names = [], set()
-    for code, script in scripts.items():
-        for segment in script["segments"]:
-            where = f"{code} {segment['id']}"
-            named = segment.get("source_sections") or []
-            if not named:
-                found.append(f"{where} names no section of the source")
-            for section in named:
-                names.add(section)
-                document, _, heading = section.partition(":")
-                paths = members.get(document, [])
-                if not heading:
-                    said = "a section is named as <document>:<heading>"
-                elif not paths:
-                    said = f"{document} names no document of the source"
-                elif len(paths) > 1:
-                    said = f"{document} names two documents: {', '.join(paths)}"
-                elif paths[0] not in read:
-                    continue
-                elif heading == OPENING and not read[paths[0]][1]:
-                    said = f"{paths[0]} holds no text before its first heading at {commit}"
-                elif heading != OPENING and plain(heading) not in read[paths[0]][0]:
-                    said = f"{paths[0]} holds no such heading at {commit}"
-                else:
-                    continue
-                found.append(f"{where}: {section}: {said}")
+    for segment, named in sections.items():
+        for section in named:
+            names.add(section)
+            document, _, heading = section.partition(":")
+            paths = members.get(document, [])
+            if not heading:
+                said = "a section is named as <document>:<heading>"
+            elif not paths:
+                said = f"{document} names no document of the source"
+            elif len(paths) > 1:
+                said = f"{document} names two documents: {', '.join(paths)}"
+            elif paths[0] not in read:
+                continue
+            elif heading == OPENING and not read[paths[0]][1]:
+                said = f"{paths[0]} holds no text before its first heading at {commit}"
+            elif heading != OPENING and plain(heading) not in read[paths[0]][0]:
+                said = f"{paths[0]} holds no such heading at {commit}"
+            else:
+                continue
+            found.append(f"{segment}: {section}: {said}")
     return found, len(names)
 
 
-def check(scripts: dict[str, dict]) -> dict:
+def check(sections: dict[str, tuple[str, ...]] | None = None) -> dict:
     """The question `source` of `filmkit check`: each member as the supply placed it for the
     manifest's commit against its receipt, each receipt's SHA-256 against the manifest's, and each
-    section the scripts' segments name against its document; refused with every finding, one a
-    line, and in one line that names the supply where no source is supplied for that commit.
+    section the film's segments name (`Film.sections`, unless `sections` gives them by segment)
+    against its document; refused with every finding, one a line, and in one line that names the
+    supply where no source is supplied for that commit.
 
     Returns:
         The commit, and how many documents and section names the check read there.
@@ -232,8 +228,8 @@ def check(scripts: dict[str, dict]) -> dict:
         repo, commit = pinned["repository"], pinned["commit"]
         msg = f"The source {repo} at {commit} is not supplied: {RUN_SUPPLY}"
         raise SourceError(msg)
-    sections, count = _sections(pinned, scripts)
-    found = _digests(pinned, held) + sections
+    findings, count = _sections(pinned, FILM.sections if sections is None else sections)
+    found = _digests(pinned, held) + findings
     if found:
         raise SourceError("\n".join(found))
     return {"commit": pinned["commit"], "documents": len(pinned["members"]), "sections": count}

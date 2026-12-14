@@ -1,7 +1,7 @@
 # The sample film that this repository's tests load and its local acceptance builds. The engine
-# takes every film-specific value from this declaration and the files it names; each edition's
-# script declares its title and chapters, and each edition lasts as long as its narration. Paths
-# are below this folder.
+# takes every film-specific value from this declaration and the files it names; the declaration
+# states the film's chapters and segments once, each edition's script its title and its words for
+# them by their ids, and each edition lasts as long as its narration. Paths are below this folder.
 
 # The prefix of every delivered file.
 slug = "sample-reel"
@@ -18,6 +18,37 @@ source_manifest = "content/source-manifest.json"
 credits_duration = 3
 # What each concept the film names means in that document, and each edition's words for it.
 concepts = "content/concepts.toml"
+
+# The film's chapters and segments, once for every edition, in the film's order: each segment
+# with the sections of the source it explains and the concepts it says. Each edition's script
+# holds its title and words for them by these ids.
+[[chapters]]
+id = "sources"
+
+[[chapters.segments]]
+id = "01"
+source_sections = ["README:Layout"]
+concepts = ["rebuild"]
+
+[[chapters]]
+id = "build"
+
+[[chapters.segments]]
+id = "02"
+source_sections = ["README:Rebuilding the films"]
+
+[[chapters.segments]]
+id = "03"
+source_sections = ["README:Rebuilding the films"]
+concepts = ["offline"]
+
+[[chapters]]
+id = "check"
+
+[[chapters.segments]]
+id = "04"
+source_sections = ["README:Rebuilding the films"]
+concepts = ["rebuild"]
 
 # Each edition's summary, which its player shows under the film. Its script, cast, pronunciation
 # and any analyst readings stand in content/<code>/ and its 16:9 cover at

@@ -125,7 +125,7 @@ def say(root, code: str, *thoughts: str, title: str | None = None) -> None:
     """Rewrite the first thoughts of an edition's first segment, and its title if given."""
     path = root / Edition(code).script
     script = json.loads(path.read_text(encoding="utf-8"))
-    first = script["segments"][0]
+    first = script["segments"]["01"]
     first["utterance_groups"][: len(thoughts)] = thoughts
     first["text"] = "".join(first["utterance_groups"])
     script["title"] = script["title"] if title is None else title
@@ -316,7 +316,7 @@ def test_an_exception_at_a_thought_of_a_segment_whose_thoughts_do_not_read_is_re
     # The segment's text then holds more than its thoughts, which no longer read.
     path = words / Edition("zh").script
     script = json.loads(path.read_text(encoding="utf-8"))
-    script["segments"][0]["text"] += "再补一句。"
+    script["segments"]["01"]["text"] += "再补一句。"
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     assert register.check()["excused"] == [QUOTED]
 

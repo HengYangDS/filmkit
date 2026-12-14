@@ -418,3 +418,27 @@ def test_a_flow_without_a_speaking_rate_line_digests_as_before_the_line_was():
         for table in (flow, former, flow | {"speaking_rate_limit": {"en": 6.9}})
     ]
     assert parts[0] == parts[1] != parts[2]
+
+
+def test_the_film_s_chapters_are_a_table_of_their_own_and_move_no_other_field(tmp_path):
+    # A field that holds a list of tables is the table of its name (design decision 1 of
+    # hold-the-film-skeleton-once); every other field keeps its table.
+    own = ("slug", "delivery_folder", "author", "entry", "source_manifest", "credits_duration")
+    tables = ("editions", "picture", "player", "review", "pronunciation", "narration", "captions")
+    assert records.table_names(film.Film) == {
+        **dict.fromkeys((*own, "concepts"), records.IDENTITY),
+        "chapters": "chapters",
+        **{name: name for name in (*tables, "release")},
+        "formal_register": "register",
+    }
+    assert "chapters" in records.table_digests(film.FILM)
+    # A declaration that does not load is read by its TOML's tables and lists of tables.
+    text = (repository.ROOT / film.DECLARATION).read_text(encoding="utf-8")
+    text = text.replace('slug = "sample-reel"', 'slug = "Two Words"')
+    path = tmp_path / film.DECLARATION
+    path.parent.mkdir(parents=True)
+    path.write_text(text, encoding="utf-8")
+    before = records.tables_of(path, path.stat())
+    path.write_text(text.replace('["offline"]', '["offline", "rebuild"]'), encoding="utf-8")
+    after = records.tables_of(path, path.stat())
+    assert {name for name in after if after[name] != before[name]} == {"chapters"}

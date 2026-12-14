@@ -20,7 +20,7 @@ def english_01(copied, change) -> None:
     """Change the English segment 01 of the supplied copy, in place."""
     path = copied / Edition("en").script
     script = json.loads(path.read_text(encoding="utf-8"))
-    change(script["segments"][0])
+    change(script["segments"]["01"])
     path.write_text(json.dumps(script, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 

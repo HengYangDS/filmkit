@@ -26,6 +26,7 @@ import numpy as np
 
 import filmkit.languages as languages
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.film import FILM
 from filmkit.graph import key, opens
 from filmkit.narration import jobs, thought_groups
@@ -218,7 +219,7 @@ def narrate(code: str) -> None:
     """Write an edition's narration below the film's root, as `filmkit.narration.narrate` writes
     its receipt and its two checks' outputs, from the stand-in voice."""
     edition, paths = Edition(code), evidence_paths(code)
-    script, cast = repository.read(edition.script), repository.read(edition.cast)
+    script, cast = film_script.read(code), repository.read(edition.cast)
     contract, contract_sha256 = pronunciation(code)
     # Each segment's spoken text is derived through the edition's pronunciation before the language
     # check reads it beside the text, as the request derives it (`synthesis.load_request`).

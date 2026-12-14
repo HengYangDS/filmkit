@@ -16,6 +16,7 @@ import filmkit.delivery.player as delivery_player
 import filmkit.languages as languages
 import filmkit.production as production
 import filmkit.repository as repository
+import filmkit.script as film_script
 import filmkit.specification as specification
 from filmkit.film import FILM, timeline_values
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
@@ -365,7 +366,7 @@ def test_an_absent_film_is_listed_without_a_size_and_the_binding_names_what_the_
 def test_packaging_writes_the_engines_player_and_records_what_it_shows(tmp_path, monkeypatch):
     edition = production.Edition("zh")
     sample = repository.ROOT
-    script = repository.read(edition.script)
+    script = film_script.read(edition.code)
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     # The pronunciation derives each spoken text of the timeline below.
     pronounced = edition.places.pronunciation
