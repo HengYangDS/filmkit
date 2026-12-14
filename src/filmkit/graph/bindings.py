@@ -20,7 +20,7 @@ import filmkit.picture.derivation as derivation
 import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
-import filmkit.review.clarity as clarity
+import filmkit.soundtrack.clarity as clarity
 from filmkit.declared_sources import CAST_LOADED, citations, holds_identity, rate_references
 from filmkit.film import FILM, read_with
 from filmkit.graph.nodes import Places, stands
@@ -72,7 +72,7 @@ SELECTED = (*NARRATED, FLOW_AND_TERMS)
 ASSEMBLED = (*NARRATED, FLOW_AND_TERMS)
 # The sound gate's: the reading rate's exceptions (`captions`) and its own lines, the margin and
 # the kept thoughts (`sound`), with each edition's floor in the edition's part (`soundtrack.gates`,
-# `review.clarity`); its own edition's hearings besides where it reads them (`gated`).
+# `soundtrack.clarity`); its own edition's hearings besides where it reads them (`gated`).
 GATED = (*LOADED, "captions", SOUND)
 # A stage's, a picture's and its checks': the fonts and the picture's exceptions and switches
 # (`picture.rendering`, `picture.gates`, `picture.derivation`, `chain.geometry_check`).

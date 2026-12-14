@@ -125,7 +125,7 @@ Shown by `tests/soundtrack/test_clarity.py`, `tests/soundtrack/test_sound_gates.
       `tests/soundtrack/test_sound_thoughts.py` holds the thought line read from `[sound]` and the
       edition's floor, `tests/graph/test_plan.py` a review dimension's words edited after a whole
       build leaving every `check-sound` fresh, and they pass.
-- [ ] 4.2 Move `review/clarity.py`, `review/endings.py` and `review/support.py` to `soundtrack/`,
+- [x] 4.2 Move `review/clarity.py`, `review/endings.py` and `review/support.py` to `soundtrack/`,
       with their tests and the support module's own error, which `graph/build.py`'s `REFUSALS`
       lists, and let the sound gate, the narration's judgment and the review's measurement import
       them there (design decision 4). Done when `tests/graph/test_build.py` holds a `check-sound`

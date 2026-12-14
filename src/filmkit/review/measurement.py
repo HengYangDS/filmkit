@@ -5,9 +5,9 @@ boundary to the quiet inside the thoughts beside it, quiet edges, level continui
 chapter profile of rate, pitch and level, thought endings, voice clarity, recognition
 differences, loudness, captions and the picture checks. The review scores the audio from these
 measurements and its own analysis; taste remains its judgment, and human listening is
-a later acceptance. Thought endings are measured by `filmkit.review.endings`, on the takes
+a later acceptance. Thought endings are measured by `filmkit.soundtrack.endings`, on the takes
 the current narration receipts bind and, as delivered, on the soundtrack, and voice clarity by
-`filmkit.review.clarity` against the floors the film declares. The heard pause at every word
+`filmkit.soundtrack.clarity` against the floors the film declares. The heard pause at every word
 boundary, by the marks between its words, the rate, pitch and level steps between adjacent
 thoughts, and each thought's speaking rate, by the measure the judgment's `speaking_rate` line
 holds a take to, with the line the film declares for the edition and the edition's median, 95th
@@ -44,16 +44,17 @@ import filmkit.narration.recognition as narration_recognition
 import filmkit.narration.terms as narration_terms
 import filmkit.production as production
 import filmkit.repository as repository
-import filmkit.review.clarity as review_clarity
-import filmkit.review.endings as review_endings
 import filmkit.review.motion as review_motion
+import filmkit.soundtrack.clarity as review_clarity
+import filmkit.soundtrack.endings as review_endings
 import filmkit.soundtrack.level as soundtrack_level
 import filmkit.soundtrack.quiet as soundtrack_quiet
 from filmkit.film import FILM
 from filmkit.narration.narrate import evidence_paths
 from filmkit.picture.sync_audit import SUMMARY_KEYS
 from filmkit.review import ReviewError
-from filmkit.review.support import thought_spans, wav_frames
+from filmkit.soundtrack import SoundError
+from filmkit.soundtrack.support import thought_spans, wav_frames
 
 SCOPE = (
     "Automated measurements of the delivered media for the review; taste remains the "
@@ -600,7 +601,7 @@ def main(argv: list[str] | None = None) -> None:
     options = parser.parse_args(argv)
     try:
         report = write(options.out.resolve())
-    except ReviewError as error:
+    except (ReviewError, SoundError) as error:
         msg = f"measurement: {error}"
         raise SystemExit(msg) from None
     summary = {}

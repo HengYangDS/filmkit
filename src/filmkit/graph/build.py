@@ -80,6 +80,7 @@ from filmkit.narration.anchors import AnchorError
 from filmkit.picture.errors import PictureError
 from filmkit.production import UnassembledError
 from filmkit.review import ReviewError
+from filmkit.soundtrack import SoundError
 from filmkit.soundtrack.fit import REFUSALS as FIT_REFUSALS
 
 if TYPE_CHECKING:
@@ -95,6 +96,7 @@ REFUSALS = (
     MediaError,
     PackagingError,
     ReviewError,
+    SoundError,
     UnassembledError,
     AnchorError,
 )

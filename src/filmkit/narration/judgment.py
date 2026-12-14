@@ -27,7 +27,7 @@ edition, and its verdict on each line:
            record names each unit of the transcript that stood for a declared term in other
            letters (`terms_in_other_letters`, `recognition.stands_for`);
   clarity  it reads at or above the film's line for a single thought
-           (`review.clarity.under_its_line`, which the sound gate asks too). A take under
+           (`soundtrack.clarity.under_its_line`, which the sound gate asks too). A take under
            its line is not refused but named for the owner's ear (`FOR_THE_EAR`, decision D-46
            of 24 November 2026): it waits for his hearing and gets no candidate. A film that
            declares a floor and no line for a single thought has its takes' clarity recorded
@@ -60,7 +60,7 @@ Two lines are measured on another basis than the gates that judge the bound take
 caller that binds a take asks those gates too (`filmkit.narration.gates`): a take is aligned alone
 with its spoken text and its pauses are measured against its own speech, where the selection aligns
 the segment with its display text; and a take's clarity is the voice-clarity measure
-(`filmkit.review.clarity`) on the whole take, over the 16 frame grids a thought is measured on,
+(`filmkit.soundtrack.clarity`) on the whole take, over the 16 frame grids a thought is measured on,
 against the take's own loudness threshold, where the sound gate measures the thought from its first
 word to before its last on the assembled soundtrack against the soundtrack's threshold. `margin`
 therefore orders a choice. A take's cues are timed on the take alone, its last cue held only by the
@@ -96,8 +96,8 @@ import filmkit.narration.hearings as hearings
 import filmkit.narration.readings as readings
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
-import filmkit.review.clarity as clarity
 import filmkit.script as film_script
+import filmkit.soundtrack.clarity as clarity
 from filmkit.film import FILM
 from filmkit.narration import model_runtime
 from filmkit.narration.alignment import verify_aligner

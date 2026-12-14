@@ -209,7 +209,7 @@ def test_a_film_without_a_thought_line_records_each_thought_with_no_verdict(meas
 def test_a_film_with_a_thought_line_refuses_a_thought_the_measurement_marks_under_it(
     measured, monkeypatch
 ):
-    # The measurement reads the line from review.clarity's FILM and the gate from its own: both
+    # The measurement reads the line from soundtrack.clarity's FILM and the gate from its own: both
     # declare a margin of 1.0 dB, so the breath is marked under the floor and refused.
     edition, _ = measured
     clear_then_breath(edition, monkeypatch)

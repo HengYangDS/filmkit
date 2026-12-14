@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 import filmkit.narration.spoken_units as spoken_units
-from filmkit.review import ReviewError
+from filmkit.soundtrack import SoundError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -28,7 +28,7 @@ def aligned_thoughts(segment: dict) -> list[tuple[float, float, float]]:
         spans = spoken_units.thought_spans(segment["text"], words, segment["utterance_groups"])
     except spoken_units.AlignmentError as error:
         msg = f"{segment['id']}: {error}"
-        raise ReviewError(msg) from error
+        raise SoundError(msg) from error
     return [
         (words[span.first]["start"], words[span.last]["start"], words[span.last]["end"])
         for span in spans

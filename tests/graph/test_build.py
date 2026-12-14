@@ -15,6 +15,7 @@ from stand_ins import CODES, owner
 import filmkit.child_processes as child_processes
 import filmkit.repository as repository
 from filmkit.graph import build, chain, cli, nodes, plan, records, runs
+from filmkit.soundtrack import SoundError
 from filmkit.soundtrack.assembly import AssemblyError
 
 
@@ -179,6 +180,7 @@ def failing(table, monkeypatch, name, fault, judges=None):
 
 
 GATED = "check-sound:zh: the soundtrack has 1 gated finding"
+ALIGNMENT = "01: a thought spans words of another utterance group"
 
 
 def test_a_refused_gate_holds_what_follows_it_and_the_other_edition_is_built(table, monkeypatch):
@@ -191,6 +193,18 @@ def test_a_refused_gate_holds_what_follows_it_and_the_other_edition_is_built(tab
     assert {"render:zh", "compare:zh", "package-film:zh"} <= set(built.held)
     assert not ({"render:zh", "compare:zh"} & set(built.ran))
     assert keys(*EVERY, codes=("en",)) <= set(built.ran)
+    assert built.status == 1
+
+
+def test_a_sound_gate_whose_alignment_fails_is_refused_in_one_line(table, monkeypatch):
+    # The sound measures raise `SoundError` where an alignment fits no thought of its segment
+    # (design decision 4 of hold-the-film-skeleton-once): the build records the refusal in one
+    # line and exits 1, as where the gate itself refuses.
+    fault = SoundError(ALIGNMENT)
+    table = failing(table, monkeypatch, "check-sound", fault)
+    built = build.build(table, ["all"])
+    assert built.refused == [f"check-sound:zh: {ALIGNMENT}"]
+    assert records.read(records.place("check-sound", "zh")).outcome == "refuse"
     assert built.status == 1
 
 

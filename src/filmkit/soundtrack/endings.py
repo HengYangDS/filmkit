@@ -19,8 +19,8 @@ import filmkit.repository as repository
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.run_on import ALIGNER_STEP_SECONDS
 from filmkit.narration.take_edges import decay, ending, phrase_ends
-from filmkit.review.support import aligned_thoughts, wav_frames
 from filmkit.soundtrack.quiet import FRAME_SECONDS, HEARD_QUIET_DBFS
+from filmkit.soundtrack.support import aligned_thoughts, wav_frames
 
 if TYPE_CHECKING:
     from pathlib import Path

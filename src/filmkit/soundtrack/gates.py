@@ -34,8 +34,8 @@ import filmkit.narration.hearings as hearings
 import filmkit.narration.spoken_units as spoken_units
 import filmkit.released as released
 import filmkit.repository as repository
-import filmkit.review.clarity as clarity
-import filmkit.review.endings as endings
+import filmkit.soundtrack.clarity as clarity
+import filmkit.soundtrack.endings as endings
 import filmkit.soundtrack.quiet as quiet
 from filmkit.captions.timing import captions_above_rate, fast_cues, reading_rate
 from filmkit.film import FILM

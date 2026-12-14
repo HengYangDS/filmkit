@@ -5,7 +5,7 @@ import wave
 import numpy as np
 import pytest
 
-import filmkit.review.clarity as review_clarity
+import filmkit.soundtrack.clarity as review_clarity
 
 RATE = review_clarity.RATE
 

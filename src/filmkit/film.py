@@ -128,8 +128,9 @@ SpeakingRateLimit = Annotated[float, Field(gt=0, allow_inf_nan=False), AfterVali
 class EditionDeclaration(Declared):
     """One edition's own values, each marked with the table whose readers read it (`ReadWith`):
     the summary its player shows under the film, its caption terms, its voice-clarity floor
-    (`filmkit.review.clarity`), the line no take of its thoughts may be spoken faster than, by the
-    thought's speaking rate as the narration's flow measures it (`filmkit.narration.judgment`),
+    (`filmkit.soundtrack.clarity`), the line no take of its thoughts may be spoken faster
+    than, by the thought's speaking rate as the narration's flow measures it
+    (`filmkit.narration.judgment`),
     and how its uncaptioned picture is made. An edition without a floor has its voices' clarity
     recorded with no verdict, and one without a line has its takes' rates recorded and not
     judged. Its files stand at the places its code derives (`places`)."""

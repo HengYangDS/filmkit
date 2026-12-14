@@ -10,11 +10,11 @@ import numpy as np
 import pytest
 from declaring import edition_values
 
-import filmkit.review.endings as review_endings
 import filmkit.review.measurement as review_measurement
-import filmkit.review.support as review_support
+import filmkit.soundtrack.endings as review_endings
 import filmkit.soundtrack.quiet as soundtrack_quiet
-from filmkit.review import ReviewError
+import filmkit.soundtrack.support as review_support
+from filmkit.soundtrack import SoundError
 
 RATE = 48000
 # Each segment's words: text, start, end and the release that ends a thought.
@@ -325,7 +325,7 @@ def test_thought_spans_are_filled_by_their_aligned_words(narration):
     # A word past the last thought is refused by name rather than indexing past the thoughts.
     segment = timeline["segments"][1]
     segment["words"].append({"text": "Again.", "start": 5.7, "end": 5.9})
-    with pytest.raises(ReviewError, match="02: Alignment does not cover exact text"):
+    with pytest.raises(SoundError, match="02: Alignment does not cover exact text"):
         review_support.thought_spans(segment)
 
 

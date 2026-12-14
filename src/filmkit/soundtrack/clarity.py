@@ -43,7 +43,7 @@ import numpy as np
 
 import filmkit.repository as repository
 from filmkit.film import FILM
-from filmkit.review.support import thought_spans
+from filmkit.soundtrack.support import thought_spans
 
 if TYPE_CHECKING:
     from pathlib import Path
