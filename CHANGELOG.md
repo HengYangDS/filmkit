@@ -6,6 +6,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- **The register check runs Vale 3.31.0** (OpenSpec Change
+  `move-the-register-check-to-vale-3-31`). The engine's record of what it was released on states
+  Vale 3.31.0 instead of 3.30.0, the newest stable release at the repository's 24-hour age; the
+  check still refuses every other version, and the rule it follows is the one the spec states. A
+  film runs the new version by adopting this release, with no change of its own, and because the
+  record's digest is one input of every run key, that film builds each node again.
 - **The assembly record names each recording by its segment and its audio, so a pronunciation edit
   that keeps every take keeps every picture** (OpenSpec Change
   `keep-each-picture-a-pronunciation-edit-leaves`). After a pronunciation edit that changed no
