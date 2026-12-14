@@ -42,7 +42,7 @@ and 3 are independent of each other.
 
 ## 4. The Changelog
 
-- [ ] 4.1 Hold for the lane the bullets for `Unreleased` in `CHANGELOG.md`, under `Fixed`. Done when
+- [x] 4.1 Hold for the lane the bullets for `Unreleased` in `CHANGELOG.md`, under `Fixed`. Done when
       Prettier's check reads them formatted and
       `openspec validate answer-the-organization-reaudit --strict` passes:
   - design decision 2: a Latin word's syllables by the one class, the two `method` strings of the

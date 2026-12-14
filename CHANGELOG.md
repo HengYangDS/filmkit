@@ -55,6 +55,22 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   placed a cue or a take elsewhere silently. A zero-length span stands, as the aligner emits it for
   a word it cannot place. Measured on the 1,269 alignment records of the three films' caches: no
   record is refused, so no film rebuilds differently.
+- **A Latin word's syllables are counted by the one class of Latin letters** (OpenSpec Change
+  `answer-the-organization-reaudit`). The speaking-rate count took a Latin word's parts as runs of
+  ASCII letters and apostrophes, so a letter beyond ASCII parted the word and an accented vowel
+  counted as no vowel. A part is now a run of the classes `latin` and `apostrophes` that
+  `languages/scripts.json` defines, and each of its letters is read as its base letter: jalapeño
+  counts four syllables where it counted three, and the é of résumé counts as e. No thought of the
+  sample, `ddwg-film` or `ethos-film` holds such a letter, so none of their syllable counts, rates,
+  flow records or judgments changes. The review's measurement changes in two strings and in no
+  figure: the `method` of its `thought_rates` and of its `thought_continuity`, which now state this
+  measure. No record binds the measurement, so a film that adopts this release makes no new review
+  for them; its next review round's measurement states the new method.
+- **The page on a film's layout names the rate references, and a test holds it to the place
+  rule** (the same Change). `docs/film-layout.md` gains
+  `assets/audio/<code>/narration-reference-tempo-<tempo>.wav`, its cast row names
+  `rate_references`, and `tests/test_film_layout.py` derives every place that `filmkit.places`
+  derives and fails while the page lacks one.
 
 ## [0.46.0] - 2026-12-12
 
