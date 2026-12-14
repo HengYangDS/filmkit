@@ -130,17 +130,17 @@ def voiced():
 
 @pytest.fixture
 def declared(monkeypatch):
-    """Declare review settings, such as the clarity line of a thought, and each edition's clarity
-    floor (`clarity_minimum_db`, by its code), in the film the judgment reads."""
+    """Declare the sound gate's lines, such as the clarity line of a thought, and each edition's
+    clarity floor (`clarity_minimum_db`, by its code), in the film the judgment reads."""
 
     import filmkit.narration.judgment as narration_judgment
 
-    def declare(**review) -> None:
+    def declare(**sound) -> None:
         declared = film.FILM
-        if "clarity_minimum_db" in review:
-            floors = review.pop("clarity_minimum_db")
+        if "clarity_minimum_db" in sound:
+            floors = sound.pop("clarity_minimum_db")
             declared = edition_values(declared, "clarity_minimum_db", floors)
-        update = {"review": declared.review.model_copy(update=review)}
+        update = {"sound": declared.sound.model_copy(update=sound)}
         monkeypatch.setattr(narration_judgment, "FILM", declared.model_copy(update=update))
 
     return declare

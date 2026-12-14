@@ -56,14 +56,14 @@ def test_a_thought_under_the_floor_is_declared_and_none_stands_under_the_thought
         {"edition": "zh", "thought": "03.1", "reason": "an earlier build"},
         {"edition": "en", "thought": "02.1", "reason": "the other edition's"},
     ]
-    review = type(FILM.review)(
+    sound = type(FILM.sound)(
         **{
-            **FILM.review.model_dump(),
+            **FILM.sound.model_dump(),
             "clarity_thought_margin_db": 1.0,
             "clarity_exceptions": kept,
         }
     )
-    declaring(monkeypatch, review=review)
+    declaring(monkeypatch, sound=sound)
     assert said(edition, thoughts(**{"01.1": 18.4, "01.2": 17.62, "02.1": 16.9})) == (
         "thought 02.1 reads 16.9 dB, under the thought line of 17.0 dB; "
         "the declared thought 03.1 is stale: it does not read under the floor"
@@ -72,7 +72,7 @@ def test_a_thought_under_the_floor_is_declared_and_none_stands_under_the_thought
         edition, thoughts(**{"01.1": 18.4, "01.2": 17.62, "02.1": 17.0, "03.1": 17.99})
     ) == (
         "thought 02.1 reads 17.0 dB, under the floor of 18.0 dB, and is not declared in"
-        " review.clarity_exceptions"
+        " sound.clarity_exceptions"
     )
     assert said(edition, thoughts(**{"01.2": 17.62, "03.1": 17.99})) is None
     # A declaration keeps no thought under the thought line.
@@ -82,8 +82,8 @@ def test_a_thought_under_the_floor_is_declared_and_none_stands_under_the_thought
 
 
 def test_with_a_margin_of_zero_every_thought_is_held_to_the_floor_itself(edition, monkeypatch):
-    review = type(FILM.review)(**{**FILM.review.model_dump(), "clarity_thought_margin_db": 0})
-    declaring(monkeypatch, review=review)
+    sound = type(FILM.sound)(**{**FILM.sound.model_dump(), "clarity_thought_margin_db": 0})
+    declaring(monkeypatch, sound=sound)
     # A thought at the floor passes.
     assert said(edition, thoughts(**{"01.1": 18.0, "01.2": 18.4})) is None
     # A thought a hundredth of a decibel under it is refused, and no declaration could keep it.
@@ -95,8 +95,8 @@ def test_with_a_margin_of_zero_every_thought_is_held_to_the_floor_itself(edition
 
 
 def test_with_a_margin_of_zero_a_floor_of_three_decimals_is_the_line_itself(edition, monkeypatch):
-    review = type(FILM.review)(**{**FILM.review.model_dump(), "clarity_thought_margin_db": 0})
-    declaring(monkeypatch, review=review)
+    sound = type(FILM.sound)(**{**FILM.sound.model_dump(), "clarity_thought_margin_db": 0})
+    declaring(monkeypatch, sound=sound)
     # The line is the floor as declared, not the floor rounded to 0.01 dB, so 17.55 dB is under it.
     under = {"id": "01.1", "cpp_db": 17.55, "below_floor": True}
     assert said(edition, {"floor_db": 17.555, "thoughts": [under]}) == (
@@ -184,9 +184,9 @@ def heard_clear(monkeypatch, take: str) -> None:
         date="2026-11-24",
         note="Heard clear on the clip.",
     )
-    review = FILM.review.model_copy(update={"clarity_thought_margin_db": 0})
+    sound = FILM.sound.model_copy(update={"clarity_thought_margin_db": 0})
     narration = FILM.narration.model_copy(update={"heard": (record,)})
-    declaring(monkeypatch, review=review, narration=narration)
+    declaring(monkeypatch, sound=sound, narration=narration)
 
 
 UNDER = (

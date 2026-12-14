@@ -540,8 +540,8 @@ def test_the_sound_gate_binds_its_edition_s_hearings_only_where_the_film_declare
     # table, and no other part of it (design decision 4 of key-outputs-by-their-inputs).
     parts = {"narration", "narration.heard.zh", "narration.heard.en", "narration.flow_and_terms"}
     assert not parts & bound_tables(chain.table(), "check-sound:zh")
-    review = bindings.FILM.review.model_copy(update={"clarity_thought_margin_db": 1.0})
-    monkeypatch.setattr(bindings, "FILM", bindings.FILM.model_copy(update={"review": review}))
+    sound = bindings.FILM.sound.model_copy(update={"clarity_thought_margin_db": 1.0})
+    monkeypatch.setattr(bindings, "FILM", bindings.FILM.model_copy(update={"sound": sound}))
     assert parts & bound_tables(chain.table(), "check-sound:zh") == {"narration.heard.zh"}
 
 

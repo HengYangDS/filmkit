@@ -445,8 +445,8 @@ def test_a_hearing_of_an_english_take_reaches_the_source_check_and_the_english_s
 def test_a_hearing_reaches_the_sound_gate_where_the_film_holds_its_thoughts_to_a_line(
     judging, monkeypatch
 ):
-    review = bindings.FILM.review.model_copy(update={"clarity_thought_margin_db": 1.0})
-    monkeypatch.setattr(bindings, "FILM", bindings.FILM.model_copy(update={"review": review}))
+    sound = bindings.FILM.sound.model_copy(update={"clarity_thought_margin_db": 1.0})
+    monkeypatch.setattr(bindings, "FILM", bindings.FILM.model_copy(update={"sound": sound}))
     assert binding(engine_chain.table(), HEARING) == {"check", "select:en", "check-sound:en"}
 
 

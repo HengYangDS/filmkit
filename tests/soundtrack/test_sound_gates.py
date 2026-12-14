@@ -213,8 +213,8 @@ def test_a_film_with_a_thought_line_refuses_a_thought_the_measurement_marks_unde
     # declare a margin of 1.0 dB, so the breath is marked under the floor and refused.
     edition, _ = measured
     clear_then_breath(edition, monkeypatch)
-    review = sound_gates.FILM.review.model_copy(update={"clarity_thought_margin_db": 1.0})
-    declared = sound_gates.FILM.model_copy(update={"review": review})
+    sound = sound_gates.FILM.sound.model_copy(update={"clarity_thought_margin_db": 1.0})
+    declared = sound_gates.FILM.model_copy(update={"sound": sound})
     for module in (sound_gates, sound_gates.clarity):
         monkeypatch.setattr(module, "FILM", declared)
     with pytest.raises(AssemblyError, match=r"thought 01\.2 reads [0-9.]+ dB, under the thought"):

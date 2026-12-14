@@ -252,8 +252,8 @@ def clear_then_breathy(monkeypatch, tmp_path) -> dict:
 
 def declaring_a_line(monkeypatch, margin: float = 1.0) -> None:
     """The sample's declaration with a line for a single thought, its floor less `margin`."""
-    review = review_clarity.FILM.review.model_copy(update={"clarity_thought_margin_db": margin})
-    declared = review_clarity.FILM.model_copy(update={"review": review})
+    sound = review_clarity.FILM.sound.model_copy(update={"clarity_thought_margin_db": margin})
+    declared = review_clarity.FILM.model_copy(update={"sound": sound})
     monkeypatch.setattr(review_clarity, "FILM", declared)
 
 

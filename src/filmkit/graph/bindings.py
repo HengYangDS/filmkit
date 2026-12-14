@@ -70,10 +70,10 @@ SELECTED = (*NARRATED, FLOW_AND_TERMS)
 # (`film.timeline_values`), and the narration's flow and terms, which the assembled speech is held
 # to (`soundtrack.assembly`).
 ASSEMBLED = (*NARRATED, FLOW_AND_TERMS)
-# The sound gate's: the reading rate's exceptions and the clarity floors, line and exceptions
-# (`soundtrack.gates`, `review.clarity`); its own edition's hearings besides where it reads them
-# (`gated`).
-GATED = (*LOADED, "captions", "review")
+# The sound gate's: the reading rate's exceptions (`captions`) and its own lines, the margin and
+# the kept thoughts (`sound`), with each edition's floor in the edition's part (`soundtrack.gates`,
+# `review.clarity`); its own edition's hearings besides where it reads them (`gated`).
+GATED = (*LOADED, "captions", SOUND)
 # A stage's, a picture's and its checks': the fonts and the picture's exceptions and switches
 # (`picture.rendering`, `picture.gates`, `picture.derivation`, `chain.geometry_check`).
 PICTURED = (*LOADED, "picture")
@@ -122,7 +122,7 @@ def gated(edition: Edition) -> Places:
     (`soundtrack.gates.thought_findings`)."""
     held = clarity.thought_lines(edition.code, film=FILM).line is not None
     hearings = (heard(edition.code),) if held else ()
-    return declared(edition, (*GATED, *hearings), own=(SOUND,))
+    return declared(edition, (*GATED, *hearings))
 
 
 def narrated(edition: Edition) -> Places:

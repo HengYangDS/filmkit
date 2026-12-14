@@ -84,7 +84,7 @@ def thought_findings(edition: Edition, measured: dict) -> list[str]:
     nor one the owner heard clear on the selected take the soundtrack holds.
 
     The gate holds the floor for the soundtrack and its segments and records the thoughts. A
-    film that declares `review.clarity_thought_margin_db` holds every thought to the floor less
+    film that declares `sound.clarity_thought_margin_db` holds every thought to the floor less
     that margin and names each thought between the two lines; one that declares none is not
     judged here (`clarity.thought_lines`). With a margin of zero the line is the floor: every
     thought under it is refused and none is between the two.
@@ -126,7 +126,7 @@ def thought_findings(edition: Edition, measured: dict) -> list[str]:
     ]
     found += [
         f"thought {name} reads {value} dB, under the floor of {measured['floor_db']} dB, and is"
-        f" not declared in review.clarity_exceptions{ear[name]}"
+        f" not declared in sound.clarity_exceptions{ear[name]}"
         for name, value in refused.items()
         if value >= line
     ]

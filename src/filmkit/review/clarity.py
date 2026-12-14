@@ -31,7 +31,7 @@ knows how far its value scatters.
 A film may declare a floor in each edition's table (`editions.<code>.clarity_minimum_db`);
 the measurement records each value, rounded to 0.01 dB, and marks the soundtrack and each
 segment against it. It marks a thought against the floor only where the film declares a line for
-a single thought (`review.clarity_thought_margin_db`, read by `thought_lines`, whose `marked`
+a single thought (`sound.clarity_thought_margin_db`, read by `thought_lines`, whose `marked`
 names that floor); elsewhere a thought's value stands with no verdict.
 """
 
@@ -233,9 +233,9 @@ class ThoughtLines(NamedTuple):
     """What a film holds a single thought's clarity to in one edition.
 
     The edition's floor; the line no thought may read under, the floor less
-    `review.clarity_thought_margin_db` to 0.01 dB, the floor itself where that margin is 0, or
+    `sound.clarity_thought_margin_db` to 0.01 dB, the floor itself where that margin is 0, or
     None where the film declares no margin; and the thoughts the film keeps between the two
-    (`review.clarity_exceptions`).
+    (`sound.clarity_exceptions`).
     """
 
     floor: float | None
@@ -252,14 +252,14 @@ class ThoughtLines(NamedTuple):
 def thought_lines(code: str, *, floor: float | None = None, film=None) -> ThoughtLines:
     """The edition's lines for a single thought, from the film's floor or the one given."""
     film = film or FILM
-    review = film.review
+    sound = film.sound
     if floor is None and code in film.editions:
         floor = film.editions[code].clarity_minimum_db
-    margin = review.clarity_thought_margin_db
+    margin = sound.clarity_thought_margin_db
     line = None
     if floor is not None and margin is not None:
         line = floor if margin == 0 else round(floor - margin, 2)
-    kept = frozenset(e.thought for e in review.clarity_exceptions if e.edition == code)
+    kept = frozenset(e.thought for e in sound.clarity_exceptions if e.edition == code)
     return ThoughtLines(floor, line, kept)
 
 

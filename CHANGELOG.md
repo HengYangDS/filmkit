@@ -113,6 +113,13 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   stale, and a speaking-rate line, caption terms or clarity floor edited in one edition reaches
   the nodes of that edition alone. The check of what each run opens counts a part read with its
   table.
+- **The sound gate lines stand in `[sound]`, and each edition states its clarity floor in its own
+  table** (OpenSpec Change `hold-the-film-skeleton-once`). `[sound] clarity_thought_margin_db` and
+  `[[sound.clarity_exceptions]]` hold the line no kept thought may read under and the thoughts the
+  film keeps; `[review]` keeps the prompt, the floors of the scores, the dimensions, the levels and
+  the accepted severities. A film that declares the lines under `[review]` states them under
+  `[sound]` instead; the engine names the move in `filmkit check`. The sound gate binds `[sound]`
+  and its edition part, so an edit of a review dimension no longer runs the sound gate.
 
 ### Fixed
 

@@ -224,6 +224,22 @@ def test_an_edition_s_clarity_floor_edited_makes_its_narration_and_sound_gate_st
     assert changed(table, edit) == {"check", "narrate:zh", "check-sound:zh"}
 
 
+def test_a_review_dimension_s_words_edited_leave_every_sound_gate_fresh(sampled):
+    # The sound gate reads its lines from `[sound]` and its edition's floor, and no dimension of
+    # the review (design decision 4 of hold-the-film-skeleton-once): an edit of one leaves every
+    # check-sound fresh, and the source check alone stale.
+    table = engine_chain.table()
+
+    def edit():
+        return declaring.rewrite(
+            sampled,
+            "the stages appear in the order they run.",
+            "the stages run in the order stated.",
+        )
+
+    assert changed(table, edit) == {"check"}
+
+
 def test_the_selection_s_run_reads_the_skeleton_through_the_part_it_declares(built, monkeypatch):
     root, log = built
     monkeypatch.setattr(repository, "ROOT", root)

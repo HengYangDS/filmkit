@@ -118,7 +118,7 @@ Shown by `tests/soundtrack/test_clarity.py`, `tests/soundtrack/test_sound_gates.
 `tests/soundtrack/test_sound_thoughts.py`, `tests/narration/test_judgment.py` and
 `tests/review/test_measurement.py`.
 
-- [ ] 4.1 Add `[sound]` with `clarity_thought_margin_db` and `[[sound.clarity_exceptions]]`, with
+- [x] 4.1 Add `[sound]` with `clarity_thought_margin_db` and `[[sound.clarity_exceptions]]`, with
       their validators, remove the three clarity keys from `Review`, and let every node that task
       1.1 found reading the clarity lines bind `[sound]` and its edition's part
       `editions.<code>.sound`, the sound gate in place of `[review]` (design decision 4). Done when

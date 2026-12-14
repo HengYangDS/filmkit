@@ -180,12 +180,8 @@ class ClarityException(Declared):
 class Review(Declared):
     """The reviewer prompt, the verifier's floors and the scored dimensions.
 
-    The dimensions keep their record order. Each edition's clarity floor, in its table, holds for
-    a soundtrack and its segments (`review.clarity`). A single thought varies about its segment,
-    so a film may keep a thought under the floor by a `clarity_exceptions` entry, and with
-    `clarity_thought_margin_db` states the line no kept thought may read under, the floor less
-    that margin (`filmkit.soundtrack.gates`). A margin of zero holds every thought to the floor
-    itself, and such a film keeps none.
+    The dimensions keep their record order. The sound gate's own lines stand in `[sound]`
+    (`Sound`), beside each edition's clarity floor.
     The levels, 信, 达 and 雅 when the film declares them, each hold some of the dimensions,
     every dimension in exactly one; a review then passes level by level (`review.record`).
     `accepted_severities` lists the severities a review's findings may have, as the film's
@@ -199,8 +195,6 @@ class Review(Declared):
     overall_minimum: Floor
     dimension_minimum: Floor
     dimensions: dict[str, str] = Field(min_length=1)
-    clarity_thought_margin_db: Annotated[float, Field(ge=0, le=6)] | None = None
-    clarity_exceptions: tuple[ClarityException, ...] = ()
     levels: dict[LevelName, Level] | None = None
     accepted_severities: tuple[Stated, ...] | None = None
 
@@ -223,27 +217,6 @@ class Review(Declared):
         return severities
 
     @model_validator(mode="after")
-    def thoughts_judged_against_a_declared_line(self) -> Review:
-        """Refuse declared thoughts without a thought line or with a line that is the floor, and a
-        thought declared twice in one edition; the film refuses a line without floors
-        (`Film.editions_declared`)."""
-        if self.clarity_exceptions and self.clarity_thought_margin_db is None:
-            message = "review.clarity_exceptions needs review.clarity_thought_margin_db"
-            raise ValueError(message)
-        if self.clarity_exceptions and self.clarity_thought_margin_db == 0:
-            message = (
-                "review.clarity_exceptions keeps thoughts under the floor, and a "
-                "review.clarity_thought_margin_db of 0 holds every thought to the floor: no "
-                "thought can stand between the floor and itself"
-            )
-            raise ValueError(message)
-        names = [(e.edition, e.thought) for e in self.clarity_exceptions]
-        if len(set(names)) != len(names):
-            message = "review.clarity_exceptions names a thought of one edition twice"
-            raise ValueError(message)
-        return self
-
-    @model_validator(mode="after")
     def every_dimension_in_one_level(self) -> Review:
         """Refuse levels that are not all three, or that miss, repeat or invent a dimension."""
         if self.levels is None:
@@ -261,6 +234,41 @@ class Review(Declared):
         ]
         if problems:
             message = "review.levels: " + "; ".join(problems)
+            raise ValueError(message)
+        return self
+
+
+class Sound(Declared):
+    """The sound gate's lines: the margin under an edition's clarity floor that a single thought
+    may read, and the thoughts the film keeps under it.
+
+    A single thought varies about its segment, so a film may keep a thought under the edition's
+    floor by a `clarity_exceptions` entry, and with `clarity_thought_margin_db` states the line no
+    kept thought may read under, the floor less that margin (`filmkit.soundtrack.gates`). A
+    margin of zero holds every thought to the floor itself, and such a film keeps none.
+    """
+
+    clarity_thought_margin_db: Annotated[float, Field(ge=0, le=6)] | None = None
+    clarity_exceptions: tuple[ClarityException, ...] = ()
+
+    @model_validator(mode="after")
+    def thoughts_judged_against_a_declared_line(self) -> Sound:
+        """Refuse declared thoughts without a thought line or with a line that is the floor, and a
+        thought declared twice in one edition; the film refuses a line without floors
+        (`Film.editions_declared`)."""
+        if self.clarity_exceptions and self.clarity_thought_margin_db is None:
+            message = "sound.clarity_exceptions needs sound.clarity_thought_margin_db"
+            raise ValueError(message)
+        if self.clarity_exceptions and self.clarity_thought_margin_db == 0:
+            message = (
+                "sound.clarity_exceptions keeps thoughts under the floor, and a "
+                "sound.clarity_thought_margin_db of 0 holds every thought to the floor: no "
+                "thought can stand between the floor and itself"
+            )
+            raise ValueError(message)
+        names = [(e.edition, e.thought) for e in self.clarity_exceptions]
+        if len(set(names)) != len(names):
+            message = "sound.clarity_exceptions names a thought of one edition twice"
             raise ValueError(message)
         return self
 
@@ -519,7 +527,7 @@ class Pronunciation(Declared):
 
 class Film(Declared):
     """A film: its file prefix, delivery folder, entry page, sources, the length of its credits,
-    its editions, fonts, player colours and review.
+    its editions, fonts, player colours, the sound gate's lines and its review.
 
     Its editions are the languages its `[editions.<code>]` tables name, in their order, one or
     more, each a language the engine declares (`filmkit.languages`); every exception, floor and
@@ -544,6 +552,7 @@ class Film(Declared):
     picture: Picture
     player: Player
     review: Review
+    sound: Sound = Field(default_factory=Sound)
     pronunciation: Pronunciation
     narration: Narration = Field(default_factory=Narration)
     captions: Captions = Field(default_factory=Captions)
@@ -598,7 +607,7 @@ class Film(Declared):
                 self.picture.qualified_edition or next(iter(self.editions))
             ],
             "picture.native_uncaptioned": list(self.picture.native_uncaptioned),
-            "review.clarity_exceptions": [e.edition for e in self.review.clarity_exceptions],
+            "sound.clarity_exceptions": [e.edition for e in self.sound.clarity_exceptions],
             "narration.flow.exceptions": [e.edition for e in self.narration.flow.exceptions],
             "narration.terms": [code for t in self.narration.terms for code in t.reference],
             "narration.heard": [record.edition for record in self.narration.heard],
@@ -620,9 +629,9 @@ class Film(Declared):
             for code in self.editions
             if floored and code not in floored
         ]
-        if self.review.clarity_thought_margin_db is not None and not floored:
+        if self.sound.clarity_thought_margin_db is not None and not floored:
             problems.append(
-                "review.clarity_thought_margin_db needs a floor, clarity_minimum_db, in each "
+                "sound.clarity_thought_margin_db needs a floor, clarity_minimum_db, in each "
                 "edition's table"
             )
         if problems:

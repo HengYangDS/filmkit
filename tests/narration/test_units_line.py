@@ -304,10 +304,10 @@ def test_a_floor_without_a_thought_line_names_nothing_for_the_ear(declared):
 
 def clear_of(monkeypatch, values: dict, *records: film.Heard) -> None:
     """Declare an 18.0 dB floor and thought line, the records, and each take's clarity by file."""
-    review = film.FILM.review.model_copy(update={"clarity_thought_margin_db": 0})
+    sound = film.FILM.sound.model_copy(update={"clarity_thought_margin_db": 0})
     narration = film.FILM.narration.model_copy(update={"heard": records})
     floored = edition_values(film.FILM, "clarity_minimum_db", {"zh": 18.0, "en": 18.0})
-    declared = floored.model_copy(update={"review": review, "narration": narration})
+    declared = floored.model_copy(update={"sound": sound, "narration": narration})
     monkeypatch.setattr(narration_judgment, "FILM", declared)
 
     def take_clarity(path, _lines):

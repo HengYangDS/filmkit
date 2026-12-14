@@ -105,8 +105,8 @@ def test_a_floor_that_some_editions_state_and_others_do_not_is_refused(declared)
     ) in str(refusal.value)
     rewrite(declared, "clarity_minimum_db = 18.0\n", "")
     assert [e.clarity_minimum_db for e in film.load(declared).editions.values()] == [None, None]
-    rewrite(declared, "[review]\n", "[review]\nclarity_thought_margin_db = 1.0\n")
-    with pytest.raises(FilmError, match=r"review\.clarity_thought_margin_db needs a floor"):
+    rewrite(declared, "[review]\n", "[sound]\nclarity_thought_margin_db = 1.0\n\n[review]\n")
+    with pytest.raises(FilmError, match=r"sound\.clarity_thought_margin_db needs a floor"):
         film.load(declared)
 
 

@@ -431,9 +431,10 @@ def test_a_narration_term_is_a_word_of_every_latin_letter_joined_inside(declared
 
 # The line a single thought is judged against, one thought kept under the floor and one cue kept
 # above the reading rate.
-KEPT = """clarity_thought_margin_db = 1.0
+KEPT = """[sound]
+clarity_thought_margin_db = 1.0
 
-[[review.clarity_exceptions]]
+[[sound.clarity_exceptions]]
 edition = "en"
 thought = "05.3"
 reason = "thirty-two takes read under the floor; its reviewers accepted it"
@@ -447,37 +448,38 @@ reason = "a quoted line kept whole"
 
 
 def test_thoughts_under_the_floor_and_fast_cues_are_declared_by_identity(declared):
-    review, captions = film.FILM.review, film.FILM.captions
-    assert review.clarity_thought_margin_db is None and review.clarity_exceptions == ()
+    sound, captions = film.FILM.sound, film.FILM.captions
+    assert sound.clarity_thought_margin_db is None and sound.clarity_exceptions == ()
     assert captions == film.Captions()
     rewrite(declared, "# The scored dimensions", KEPT + "# The scored dimensions")
     loaded = film.load(declared)
-    assert loaded.review.clarity_thought_margin_db == 1.0
-    assert [(e.edition, e.thought) for e in loaded.review.clarity_exceptions] == [("en", "05.3")]
+    assert loaded.sound.clarity_thought_margin_db == 1.0
+    assert [(e.edition, e.thought) for e in loaded.sound.clarity_exceptions] == [("en", "05.3")]
     (cue,) = loaded.captions.rate_exceptions
     assert (cue.edition, cue.reason) == ("en", "a quoted line kept whole")
 
 
 def test_a_margin_of_zero_holds_every_thought_to_the_floor_and_keeps_none(declared):
-    rewrite(declared, "# The scored dimensions", "clarity_thought_margin_db = 0\n\n# The scored")
+    margin = "[sound]\nclarity_thought_margin_db = 0\n\n# The scored"
+    rewrite(declared, "# The scored dimensions", margin)
     loaded = film.load(declared)
-    assert loaded.review.clarity_thought_margin_db == 0
-    assert loaded.review.clarity_exceptions == ()
+    assert loaded.sound.clarity_thought_margin_db == 0
+    assert loaded.sound.clarity_exceptions == ()
 
 
 @pytest.mark.parametrize(
     ("old", "new", "refusal"),
     [
-        ("clarity_thought_margin_db = 1.0\n", "", "needs review.clarity_thought_margin_db"),
+        ("clarity_thought_margin_db = 1.0\n", "", "needs sound.clarity_thought_margin_db"),
         ("clarity_minimum_db = 18.0\n", "", "editions.zh.clarity_minimum_db states no floor"),
         ("clarity_thought_margin_db = 1.0", "clarity_thought_margin_db = -0.5", "margin_db"),
         (
             "clarity_thought_margin_db = 1.0",
             "clarity_thought_margin_db = 0",
-            "a review.clarity_thought_margin_db of 0 holds every thought to the floor: no thought "
+            "a sound.clarity_thought_margin_db of 0 holds every thought to the floor: no thought "
             "can stand between the floor and itself",
         ),
-        ('thought = "05.3"', 'thought = "5"', "review.clarity_exceptions.0.thought"),
+        ('thought = "05.3"', 'thought = "5"', "sound.clarity_exceptions.0.thought"),
         ('reason = "a quoted line kept whole"', 'reason = ""', "captions.rate_exceptions.0.reason"),
     ],
 )

@@ -426,7 +426,16 @@ def test_the_film_s_chapters_are_a_table_of_their_own_and_move_no_other_field(tm
     # A field that holds a list of tables is the table of its name (design decision 1 of
     # hold-the-film-skeleton-once); every other field keeps its table.
     own = ("slug", "delivery_folder", "author", "entry", "source_manifest", "credits_duration")
-    tables = ("editions", "picture", "player", "review", "pronunciation", "narration", "captions")
+    tables = (
+        "editions",
+        "picture",
+        "player",
+        "review",
+        "sound",
+        "pronunciation",
+        "narration",
+        "captions",
+    )
     assert records.table_names(film.Film) == {
         **dict.fromkeys((*own, "concepts"), records.IDENTITY),
         "chapters": "chapters",
