@@ -367,8 +367,27 @@ def test_a_latin_word_the_english_says_only_as_a_plural_needs_a_chinese_number_w
     ]
     assert concepts.number_parity(concepts.Number(), scripts) == flagged
     # A word the film declares carries the number as well.
-    declared = concepts.Number(words=("若干",))
+    declared = concepts.Number(words={"zh": ("若干",)})
     assert concepts.number_parity(declared, scripts) == flagged[:-3] + flagged[-2:]
+
+
+def test_a_number_exception_holds_for_the_edition_it_names_alone():
+    # Each exception names its edition beside its thought and term, and the check matches all
+    # three (design decision 5 of hold-the-film-skeleton-once).
+    scripts = editions(
+        ("01", ["运行 Agent 的应用。", "就这样。"], ["The apps Agents run. ", "That is all."])
+    )
+    (finding,) = concepts.number_parity(concepts.Number(), scripts)
+    serves = concepts.NumberException(
+        edition="zh", thought="01.1", term="Agent", reason="a generic use"
+    )
+    assert concepts.number_parity(concepts.Number(exceptions=(serves,)), scripts) == []
+    # An exception filed under another edition excuses nothing, and is stale itself.
+    elsewhere = serves.model_copy(update={"edition": "en"})
+    assert concepts.number_parity(concepts.Number(exceptions=(elsewhere,)), scripts) == [
+        finding,
+        "Number exception en 01.1 Agent is stale: it names no current occurrence",
+    ]
 
 
 def test_a_counted_term_is_a_word_of_every_latin_letter_joined_inside():
@@ -388,23 +407,23 @@ NUMBER = """
 words = {words}
 exceptions = [{exceptions}]
 """
-GENERIC = '{{ thought = "01.2", term = "Agent", reason = "{reason}" }}'
+GENERIC = '{{ edition = "zh", thought = "01.2", term = "Agent", reason = "{reason}" }}'
 
 
 def test_number_declarations_refuse_a_blank_word_or_reason_and_a_repeated_exception(root):
     entry = ENTRY.format(id="rebuild", path="README.md")
     for words, exceptions, field in (
-        ('[" "]', GENERIC.format(reason="Generic."), "number.words.0"),
-        ("[]", GENERIC.format(reason=" "), "number.exceptions.0.reason"),
+        ('{ zh = [" "] }', GENERIC.format(reason="Generic."), "number.words.zh.0"),
+        ("{}", GENERIC.format(reason=" "), "number.exceptions.0.reason"),
     ):
         path = write_contract(root, entry, NUMBER.format(words=words, exceptions=exceptions))
         with pytest.raises(ConceptError, match=rf"(?s)is not a concept contract: .*{field}\n"):
             concepts.load(path, PINNED)
     repeated = ", ".join([GENERIC.format(reason="Generic."), GENERIC.format(reason="Again.")])
-    path = write_contract(root, entry, NUMBER.format(words="[]", exceptions=repeated))
+    path = write_contract(root, entry, NUMBER.format(words="{}", exceptions=repeated))
     with pytest.raises(ConceptError) as refusal:
         concepts.load(path, PINNED)
-    assert str(refusal.value) == "Number exception 01.2 Agent is declared more than once"
+    assert str(refusal.value) == "Number exception zh 01.2 Agent is declared more than once"
 
 
 def test_the_check_refuses_an_unnumbered_term_until_it_is_declared_and_a_stale_exception(
@@ -438,7 +457,7 @@ def test_the_check_refuses_an_unnumbered_term_until_it_is_declared_and_a_stale_e
     contract = tmp_path / "content/concepts.toml"
     declared = contract.read_text(encoding="utf-8")
     generic = GENERIC.format(reason="Any Agent's apps: a generic use.")
-    contract.write_text(declared + NUMBER.format(words="[]", exceptions=generic), encoding="utf-8")
+    contract.write_text(declared + NUMBER.format(words="{}", exceptions=generic), encoding="utf-8")
     with pytest.raises(ConceptError, match="counterexample") as refused:
         concepts.check()
     assert "carries no number word" not in str(refused.value)
@@ -451,12 +470,13 @@ def test_the_check_refuses_an_unnumbered_term_until_it_is_declared_and_a_stale_e
     stale = generic.replace('"01.2"', '"01.1"')
     exceptions = f"{generic}, {stale}"
     contract.write_text(
-        declared + NUMBER.format(words="[]", exceptions=exceptions), encoding="utf-8"
+        declared + NUMBER.format(words="{}", exceptions=exceptions), encoding="utf-8"
     )
     with pytest.raises(ConceptError) as refused:
         concepts.check()
     assert (
-        str(refused.value) == "Number exception 01.1 Agent is stale: it names no current occurrence"
+        str(refused.value)
+        == "Number exception zh 01.1 Agent is stale: it names no current occurrence"
     )
 
 
@@ -504,7 +524,7 @@ def test_a_number_exception_at_a_thought_of_a_segment_whose_thoughts_do_not_read
     contract = tmp_path / "content/concepts.toml"
     generic = GENERIC.format(reason="Any Agent's apps: a generic use.")
     declared = contract.read_text(encoding="utf-8")
-    contract.write_text(declared + NUMBER.format(words="[]", exceptions=generic), encoding="utf-8")
+    contract.write_text(declared + NUMBER.format(words="{}", exceptions=generic), encoding="utf-8")
     # The exception at 01.2 excuses the term in segment 01's clauses, and is not stale.
     assert concepts.check()["number_exceptions"] == 1
 
@@ -519,12 +539,12 @@ def test_a_test_language_matches_and_numbers_as_its_source():
     segment["utterance_groups"] = ["可以互相替换的 Agent。", "另一句。"]
     english = {"id": "01", "text": "Interchangeable Agents. Another."}
     english["utterance_groups"] = ["Interchangeable Agents. ", "Another."]
-    found = concepts.unnumbered({"xa": {"segments": [segment]}, "xb": {"segments": [english]}}, ())
+    found = concepts.unnumbered({"xa": {"segments": [segment]}, "xb": {"segments": [english]}}, {})
     assert [(item.edition, item.other, item.thought, item.plural) for item in found] == [
         ("xa", "xb", "01.1", "Agents")
     ]
     assert (
-        concepts.unnumbered({"xb": {"segments": [english]}, "en": {"segments": [english]}}, ())
+        concepts.unnumbered({"xb": {"segments": [english]}, "en": {"segments": [english]}}, {})
         == []
     )
 

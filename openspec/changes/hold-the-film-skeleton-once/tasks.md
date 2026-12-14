@@ -140,7 +140,7 @@ Shown by `tests/test_concepts.py`, `tests/test_film_editions.py`,
 `tests/picture/test_uncaptioned_way.py`, `tests/graph/test_run_records.py` and
 `tests/test_film_picture.py`.
 
-- [ ] 5.1 Key `[number] words` by language and give each exception its `edition`, matched by
+- [x] 5.1 Key `[number] words` by language and give each exception its `edition`, matched by
       edition, thought and term; refuse the flat list by a row of kind `number`, which
       `withdrawn_problems` reads as TOML from the contract the declaration names, and an exception
       without an edition by the model (design decision 5). Done when `tests/test_film_editions.py` holds the

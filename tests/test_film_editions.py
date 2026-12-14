@@ -140,6 +140,28 @@ def test_a_flat_list_of_lead_words_is_refused_with_what_to_write_instead(declare
     assert film.problems(declared) == []
 
 
+def test_a_flat_list_of_number_words_is_refused_beside_the_declaration_s_other_problems(
+    declared,
+):
+    # The list form is a row of the one table of withdrawn keys (design decision 5 of
+    # hold-the-film-skeleton-once): the declaration question reads the [number] table of the
+    # concept contract the declaration names, so the flat list stands in one line beside the
+    # declaration's other problems, and the contract is then read without it.
+    contract = declared / "content/concepts.toml"
+    text = contract.read_text(encoding="utf-8")
+    contract.write_text(text + '\n\n[number]\nwords = ["若干"]\n', encoding="utf-8")
+    rewrite(declared, 'slug = "sample-reel"', 'slug = "Two Words"')
+    said = instead("number", "words")
+    first, other = film.problems(declared)
+    assert first == f"content/concepts.toml number declares words as a list; {said}"
+    assert said.startswith("key it by the code of the language it adds words to")
+    assert "\nslug\n" in other
+    # A table keyed by language is the current form.
+    contract.write_text(text + '\n\n[number]\nwords = { zh = ["若干"] }\n', encoding="utf-8")
+    rewrite(declared, 'slug = "Two Words"', 'slug = "sample-reel"')
+    assert film.problems(declared) == []
+
+
 def test_the_geometry_s_row_flag_is_refused_with_the_floor_to_declare_instead(declared):
     # The row rule reads in the frame audit by the floor the film declares (design decision 6 of
     # read-the-space-around-a-label): the flag is refused at load in one line, and set aside so

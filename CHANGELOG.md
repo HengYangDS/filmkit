@@ -120,6 +120,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   the accepted severities. A film that declares the lines under `[review]` states them under
   `[sound]` instead; the engine names the move in `filmkit check`. The sound gate binds `[sound]`
   and its edition part, so an edit of a review dimension no longer runs the sound gate.
+- **Number words are keyed by language, and each number exception names its edition** (OpenSpec
+  Change `hold-the-film-skeleton-once`). A concept contract declares `words = { <code> = [...] }`
+  instead of a flat list, and each `[[number.exceptions]]` states `edition` beside its `thought`,
+  `term` and `reason`; an exception holds for the edition it names alone, and one filed under
+  another edition excuses nothing. A contract that still declares the flat list is refused once,
+  with the keyed form.
 
 ### Fixed
 

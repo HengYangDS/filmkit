@@ -138,18 +138,20 @@ class Concept(Declared):
 
 
 class NumberException(Declared):
-    """A Chinese thought whose Latin-script term may stand without a number word, and why."""
+    """A thought of one edition whose Latin-script term may stand without a number word, and why.
+    It holds for the edition it names alone."""
 
+    edition: languages.Code
     thought: Words
     term: Words
     reason: Text
 
 
 class Number(Declared):
-    """The number words a film adds to those its languages declare (`filmkit.languages`), and its
-    reasoned exceptions."""
+    """The number words a film adds to those its languages declare (`filmkit.languages`), by the
+    code of the language they join, and its reasoned exceptions."""
 
-    words: tuple[Text, ...] = ()
+    words: dict[languages.Code, tuple[Text, ...]] = {}
     exceptions: tuple[NumberException, ...] = ()
 
 
@@ -228,11 +230,21 @@ class Unnumbered(NamedTuple):
     clause: str
 
 
+def set_aside(loaded: dict) -> dict:
+    """The contract's value with the withdrawn flat list of number words set aside, as the loader
+    sets aside a table's withdrawn keys: the declaration question names that form once
+    (`filmkit.withdrawn`), so the contract is read without it and refuses no other."""
+    number = loaded.get("number")
+    if not isinstance(number, dict) or not isinstance(number.get("words"), list):
+        return loaded
+    return {**loaded, "number": {**number, "words": {}}}
+
+
 def load(path: str, pinned: dict) -> Contract:
     """Read and check the contract at a path, refusing it with every failing entry."""
     try:
         text = (repository.ROOT / path).read_text(encoding="utf-8")
-        contract = Contract.model_validate(tomllib.loads(text))
+        contract = Contract.model_validate(set_aside(tomllib.loads(text)))
     except (OSError, tomllib.TOMLDecodeError, ValidationError) as error:
         message = f"{path} is not a concept contract: {error}"
         raise ConceptError(message) from error
@@ -257,10 +269,13 @@ def load(path: str, pinned: dict) -> Contract:
             for code in concept.renderings
             if code not in CODES
         ]
-    pairs = [(exception.thought, exception.term) for exception in contract.number.exceptions]
+    pairs = [
+        (exception.edition, exception.thought, exception.term)
+        for exception in contract.number.exceptions
+    ]
     failures += [
-        f"Number exception {thought} {term} is declared more than once"
-        for thought, term in dict.fromkeys(pair for pair in pairs if pairs.count(pair) > 1)
+        f"Number exception {edition} {thought} {term} is declared more than once"
+        for edition, thought, term in dict.fromkeys(pair for pair in pairs if pairs.count(pair) > 1)
     ]
     if failures:
         raise ConceptError("\n".join(failures))
@@ -449,7 +464,7 @@ def counted(
     return any(word in clause for word in (*number.words, *words))
 
 
-def unnumbered(scripts: dict[str, dict], words: tuple[str, ...]) -> list[Unnumbered]:
+def unnumbered(scripts: dict[str, dict], words: dict[str, tuple[str, ...]]) -> list[Unnumbered]:
     """Each clause of an edition whose language marks no number that says a term, a word of a
     script it reads as another's, that its counterpart in an edition whose language marks number
     names only by its plural, and holds no number word: every such pair of editions, in the
@@ -459,6 +474,7 @@ def unnumbered(scripts: dict[str, dict], words: tuple[str, ...]) -> list[Unnumbe
     clauses = []
     for code, other in ((c, o) for c in scripts for o in scripts if c != o):
         counted_by, marked_by = numbers[code], numbers[other]
+        added = words.get(code, ())
         if counted_by.kind != "counted-by-words" or marked_by.kind != "plural-suffix":
             continue
         # A language that reads no other script says no term of one.
@@ -485,7 +501,7 @@ def unnumbered(scripts: dict[str, dict], words: tuple[str, ...]) -> list[Unnumbe
                         for part in CLAUSE_MARKS.split(thought)
                         if form
                         and term in word.findall(part)
-                        and not counted(part, term, words, counted_by, word)
+                        and not counted(part, term, added, counted_by, word)
                     ]
     return clauses
 
@@ -500,7 +516,11 @@ def number_parity(number: Number, scripts: dict[str, dict]) -> list[str]:
 
     def excuses(exception: NumberException, item: Unnumbered) -> bool:
         stands = standing(exception.thought, names[item.edition])
-        return (stands, exception.term) == (item.thought, item.term)
+        return (exception.edition, stands, exception.term) == (
+            item.edition,
+            item.thought,
+            item.term,
+        )
 
     failures = [
         f"{item.edition} {item.thought}: {item.term!r} in {item.clause!r} carries no number word, "
@@ -509,8 +529,8 @@ def number_parity(number: Number, scripts: dict[str, dict]) -> list[str]:
         if not any(excuses(exception, item) for exception in number.exceptions)
     ]
     failures += [
-        f"Number exception {exception.thought} {exception.term} is stale: it names no current "
-        "occurrence"
+        f"Number exception {exception.edition} {exception.thought} {exception.term} is stale: it "
+        "names no current occurrence"
         for exception in number.exceptions
         if not any(excuses(exception, item) for item in clauses)
     ]

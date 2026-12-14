@@ -157,6 +157,21 @@ def _json(path: Path) -> object:
         return None
 
 
+def _toml(path: Path) -> object:
+    """A TOML file's value, or None where it cannot be read as TOML: a file that is missing or
+    malformed is a problem of the declaration or of the step that reads it, not of this one."""
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return None
+
+
+def _source(root: Path, path: str) -> object:
+    """A source's value by its form: TOML for the declaration and the concept contract, JSON for
+    the rest."""
+    return _toml(root / path) if path.endswith(".toml") else _json(root / path)
+
+
 def _held(where: str, value: object, kind: str) -> list[str]:
     """Each withdrawn key of a kind (`filmkit.withdrawn`) that a value holds in its withdrawn
     form, named where."""
@@ -181,7 +196,8 @@ class Place(NamedTuple):
 
 def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place]:
     """Each place the loader reads for withdrawn keys, in the order it names them: the
-    declaration and its review, picture and wrapping tables, and for each edition its table, its
+    declaration, its review, picture and wrapping tables, the [number] table of the concept
+    contract it names, and for each edition its table, its
     script with the script's voice performance and segments in either form (`_segments`), its
     cast as the loader reads one
     (`cast_loaded`), and its pronunciation part with its normalization rules (`_rules`). An
@@ -197,6 +213,10 @@ def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place]:
     yield Place(top, f"{top} review", "review", declared.get("review"), ("review",))
     yield Place(top, f"{top} picture", "picture", picture, ("picture",))
     yield Place(top, f"{top} picture.wrapping", "wrapping", wrapping, ("picture", "wrapping"))
+    contract = declared.get("concepts")
+    value = read(contract) if isinstance(contract, str) else None
+    number = value.get("number") if isinstance(value, dict) else None
+    yield Place(contract or top, f"{contract} number", "number", number, ("number",))
     editions = declared.get("editions")
     for code, table in (editions if isinstance(editions, dict) else {}).items():
         yield Place(top, f"{top} editions.{code}", "edition", table, ("editions", code))
@@ -252,7 +272,7 @@ def withdrawn_problems(root: Path, declared: dict, withdraw: bool = False) -> li
     With `withdraw`, the declaration's and its tables' withdrawn keys are then set aside, and a
     renamed key's value read under its new name where that is not declared too, so that they hide
     none of its other fields' problems."""
-    read = list(_places(declared, lambda path: _json(root / path)))
+    read = list(_places(declared, lambda path: _source(root, path)))
     found = []
     for place in read:
         found += _held(place.where, place.table, place.kind)

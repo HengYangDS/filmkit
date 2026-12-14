@@ -123,6 +123,12 @@ UNGROUPED = (
         shape=list,
     ),
     Withdrawn(
+        "number",
+        "words",
+        "key it by the code of the language it adds words to, as words = { <code> = [...] }",
+        shape=list,
+    ),
+    Withdrawn(
         "script",
         "duration",
         "remove it: an edition lasts as long as its narration, which the assembly counts",

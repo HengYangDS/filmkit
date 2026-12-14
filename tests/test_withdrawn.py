@@ -16,6 +16,7 @@ FORMER = {
     "declaration": ["documents_folder"],
     "picture": ["gate_row_gaps", "gate_row_gaps"],
     "wrapping": ["lead_words"],
+    "number": ["words"],
     "script": [
         "duration",
         "credits_duration",
