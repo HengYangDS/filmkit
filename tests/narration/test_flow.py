@@ -195,7 +195,7 @@ def test_an_exception_keeps_its_boundary_and_a_stale_one_is_refused():
 
 def test_a_take_records_its_longest_unmarked_pause_and_whether_it_is_fluent():
     words, recording = CLAUSES.words[:4], CLAUSES.recording
-    take = flow.take_flow("en", "08.1", "We commit and check. ", words, recording, Flow())
+    take = flow.take_flow("en", "08.1", "We commit and check. ", words, recording, Flow(), None)
     longest = {
         "thought": "08.1",
         "left": "commit",
@@ -214,14 +214,14 @@ def test_a_take_records_its_longest_unmarked_pause_and_whether_it_is_fluent():
         "fluent": True,
         "speaking_rate": {"rate": 4.03, "why": flow.NO_RATE_LINE},
     }
-    strict = Flow(unmarked_limit_s=0.3, speaking_rate_limit={"en": 4.0, "zh": 5.0})
-    halting = flow.take_flow("en", "08.1", "We commit and check. ", words, recording, strict)
+    strict = Flow(unmarked_limit_s=0.3)
+    halting = flow.take_flow("en", "08.1", "We commit and check. ", words, recording, strict, 4.0)
     assert halting["fluent"] is False
     assert halting["speaking_rate"] == {"rate": 4.03, "line": 4.0}
     # The pause above its limit is the longest and is not one of those within their limits.
     assert halting["longest_unmarked_pause"]["pause_s"] == 0.36
     assert halting["nearest_unmarked_pause"]["pause_s"] < 0.3
-    missed = flow.take_flow("en", "08.1", "Other words.", words, recording, Flow())
+    missed = flow.take_flow("en", "08.1", "Other words.", words, recording, Flow(), None)
     assert missed == {
         "longest_unmarked_pause": None,
         "nearest_unmarked_pause": None,
@@ -350,9 +350,10 @@ def test_a_thoughts_speaking_rate_is_its_syllables_over_its_aligned_words_second
     texts = ["tata"] * 8 + ["ta"] * 54
     words = [(text, k / 5, k / 5 + 0.16) for k, text in enumerate(texts)]
     narrated = segment([" ".join(texts) + "."], words)
-    policy = Flow(speaking_rate_limit={"en": 6.9})
-    stated = flow.rate_record("en", flow.thoughts("en", [narrated]), policy)["thoughts"]
-    take = flow.take_flow("en", "05.1", narrated.text, narrated.words, narrated.recording, policy)
+    stated = flow.rate_record(flow.thoughts("en", [narrated]), 6.9)["thoughts"]
+    take = flow.take_flow(
+        "en", "05.1", narrated.text, narrated.words, narrated.recording, Flow(), 6.9
+    )
     assert (stated, take["speaking_rate"]) == ({"05.1": 7.06}, {"rate": 7.06, "line": 6.9})
 
 

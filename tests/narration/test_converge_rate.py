@@ -10,6 +10,7 @@ import wave
 
 import pytest
 from converging import record_of, seed_of
+from declaring import edition_values
 from sourced import SAMPLE
 
 import filmkit.narration.converge as narration_converge
@@ -120,15 +121,11 @@ SECOND_ROUND = seed_of(14)
 
 
 def declare_line(monkeypatch, line: float) -> None:
-    """Declare the film's English speaking-rate line, `line`, as the judgment reads it."""
-    narration = narration_judgment.FILM.narration
-    flow = narration.flow.model_copy(update={"speaking_rate_limit": {"en": line}})
+    """Declare the English edition's speaking-rate line, `line`, as the judgment reads it."""
     monkeypatch.setattr(
         narration_judgment,
         "FILM",
-        narration_judgment.FILM.model_copy(
-            update={"narration": narration.model_copy(update={"flow": flow})}
-        ),
+        edition_values(narration_judgment.FILM, "speaking_rate_limit", {"en": line}),
     )
 
 

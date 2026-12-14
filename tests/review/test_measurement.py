@@ -8,6 +8,7 @@ import wave
 
 import numpy as np
 import pytest
+from declaring import edition_values
 
 import filmkit.review.endings as review_endings
 import filmkit.review.measurement as review_measurement
@@ -304,10 +305,8 @@ def test_the_review_states_each_thoughts_speaking_rate_with_the_line_and_its_spr
 ):
     # The film declares an English line of 4.5; 01.1 says four syllables in 0.85 s of words.
     path, timeline, _ = narration
-    film = review_measurement.FILM
-    flow = film.narration.flow.model_copy(update={"speaking_rate_limit": {"en": 4.5}})
-    update = {"narration": film.narration.model_copy(update={"flow": flow})}
-    monkeypatch.setattr(review_measurement, "FILM", film.model_copy(update=update))
+    lined = edition_values(review_measurement.FILM, "speaking_rate_limit", {"en": 4.5})
+    monkeypatch.setattr(review_measurement, "FILM", lined)
     rates = review_measurement.speech_flow("en", path, timeline)["thought_rates"]
     assert rates["thoughts"] == {"01.1": 4.71, "01.2": 3.0, "02.1": 2.5, "02.2": 2.06}
     assert [rates[key] for key in ("line", "median", "p95", "fastest")] == [4.5, 2.75, 4.45, 4.71]

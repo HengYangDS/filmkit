@@ -10,6 +10,7 @@ when they are asked for (`conftest.py`: `studio`, `engine`).
 import json
 
 import pytest
+from declaring import edition_values
 
 import filmkit.film as film
 import filmkit.narration.converge as narration_converge
@@ -99,12 +100,11 @@ def refused(*options: str) -> str:
 def clarity_by_take(monkeypatch, values: dict) -> None:
     """Declare an 18.0 dB floor and thought line, and read each take's clarity by its seed or
     its thought's place, `values` mapping either to dB, 18.4 for any other."""
-    review = film.FILM.review.model_copy(
-        update={"clarity_minimum_db": {"zh": 18.0, "en": 18.0}, "clarity_thought_margin_db": 0}
+    review = film.FILM.review.model_copy(update={"clarity_thought_margin_db": 0})
+    floored = edition_values(
+        narration_judgment.FILM, "clarity_minimum_db", {"zh": 18.0, "en": 18.0}
     )
-    monkeypatch.setattr(
-        narration_judgment, "FILM", narration_judgment.FILM.model_copy(update={"review": review})
-    )
+    monkeypatch.setattr(narration_judgment, "FILM", floored.model_copy(update={"review": review}))
 
     def take_clarity(path, _lines):
         fields = path.stem.split("-")

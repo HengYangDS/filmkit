@@ -129,11 +129,11 @@ def test_a_take_above_its_editions_speaking_rate_line_is_refused_and_one_at_it_p
 
 
 def test_a_take_of_an_edition_without_a_line_has_its_rate_recorded_and_not_judged():
-    # The film declares an English line and none for Chinese: four characters said in 0.8 s.
+    # The Chinese edition declares no line: four characters said in 0.8 s.
     words = [{"text": t, "start": k / 5, "end": (k + 1) / 5} for k, t in enumerate("先看数据")]
     recording = flow.Recording(np.zeros(24000, dtype=np.float32), 24000)
-    policy = film.Flow(speaking_rate_limit={"en": 6.9})
-    take = {**measured(), **flow.take_flow("zh", "26.1", "先看数据。", words, recording, policy)}
+    said = flow.take_flow("zh", "26.1", "先看数据。", words, recording, film.Flow(), None)
+    take = {**measured(), **said}
     judged = narration_judgment.judge(take, "26", 1, narration_judgment.Held({}))
     unjudged = {"passes": None, "why": flow.NO_RATE_LINE, "rate": 5.0}
     assert (judged["failed"], judged["lines"]["speaking_rate"]) == ([], unjudged)
@@ -143,14 +143,14 @@ def test_a_takes_speaking_rate_is_its_thoughts_in_the_flow_record(narrated, voic
     # The stand-in aligner places "Second" and "thought" 0.4 s each: three syllables in 0.8 s.
     record = narrated([voiced(), voiced()])
     bench, held = narration_judgment.studio("en", [record])
-    paced = dataclasses.replace(bench, flow=film.Flow(speaking_rate_limit={"en": 3.5}))
+    paced = dataclasses.replace(bench, rate_line=3.5)
     child = record["utterance_groups"]["records"][1]
     path, said = repository.ROOT / child["path"], child["spoken_text"]
     take = narration_judgment.measured(path, "26.2", said, paced)
     items = narrated.aligner.generate(path, text=said, language="English").items
     words = flow.timed([dataclasses.asdict(item) for item in items])
     kept = flow.Narrated("26", said, [said], words, flow.Recording.read(path), 2)
-    stated = flow.rate_record("en", flow.thoughts("en", [kept]), paced.flow)["thoughts"]
+    stated = flow.rate_record(flow.thoughts("en", [kept]), paced.rate_line)["thoughts"]
     assert take["speaking_rate"] == {"rate": stated["26.2"], "line": 3.5}
     assert stated["26.2"] == 3.75
     line = narration_judgment.judge(take, "26", 2, held)["lines"]["speaking_rate"]

@@ -13,6 +13,7 @@ a new film names its covers before they exist, and packaging requires them.
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import re
 import tomllib
@@ -64,7 +65,6 @@ Floor = Annotated[int, Field(ge=0, le=100)]
 Code = languages.Code
 # A voice-clarity floor in dB of cepstral peak prominence, and one for each edition.
 ClarityFloor = Annotated[float, Field(gt=0, le=60)]
-ClarityFloors = Annotated[dict[Code, ClarityFloor], Field(min_length=1)]
 # Declared words: text that holds more than whitespace, kept without its outer spaces.
 Stated = languages.Stated
 # A colour as CSS writes it in hexadecimal, #rrggbb.
@@ -94,12 +94,43 @@ class Chapter(Declared):
     segments: tuple[Segment, ...] = Field(min_length=1)
 
 
-class EditionDeclaration(Declared):
-    """One edition: the summary its player shows under the film, and its caption terms. Its files
-    stand at the places its code derives (`places`)."""
+@dataclasses.dataclass(frozen=True)
+class ReadWith:
+    """The table of the declaration whose readers read a key of an edition's table: a node that
+    binds that table binds, for its edition, the part `editions.<code>.<table>` (design decision 3
+    of hold-the-film-skeleton-once)."""
 
-    summary: Stated
-    caption_terms: tuple[str, ...] = ()
+    table: str
+
+
+def to_hundredth(value: float) -> float:
+    """Hold a value to two decimals."""
+    if round(value, 2) != value:
+        message = f"{value!r} states more than two decimals"
+        raise ValueError(message)
+    return value
+
+
+# The fastest a thought of an edition may be spoken, in syllables a second of its aligned words as
+# the narration's flow counts them (`filmkit.narration.flow.articulation_rate`): to the hundredth,
+# as a take's rate is stated and judged (`flow.stated_rate`).
+SpeakingRateLimit = Annotated[float, Field(gt=0, allow_inf_nan=False), AfterValidator(to_hundredth)]
+
+
+class EditionDeclaration(Declared):
+    """One edition's own values, each marked with the table whose readers read it (`ReadWith`):
+    the summary its player shows under the film, its caption terms, its voice-clarity floor
+    (`filmkit.review.clarity`), the line no take of its thoughts may be spoken faster than, by the
+    thought's speaking rate as the narration's flow measures it (`filmkit.narration.judgment`),
+    and how its uncaptioned picture is made. An edition without a floor has its voices' clarity
+    recorded with no verdict, and one without a line has its takes' rates recorded and not
+    judged. Its files stand at the places its code derives (`places`)."""
+
+    summary: Annotated[Stated, ReadWith("player")]
+    caption_terms: Annotated[tuple[str, ...], ReadWith("captions")] = ()
+    clarity_minimum_db: Annotated[ClarityFloor | None, ReadWith("sound")] = None
+    speaking_rate_limit: Annotated[SpeakingRateLimit | None, ReadWith("narration")] = None
+    uncaptioned_picture: Annotated[Literal["derived", "rendered"], ReadWith("picture")] = "rendered"
 
 
 class Player(Declared):
@@ -141,9 +172,8 @@ class ClarityException(Declared):
 class Review(Declared):
     """The reviewer prompt, the verifier's floors and the scored dimensions.
 
-    The dimensions keep their record order. The clarity floors, one for each edition,
-    are what the review's measurement records each voice's clarity against (`review.clarity`).
-    The floor holds for a soundtrack and its segments. A single thought varies about its segment,
+    The dimensions keep their record order. Each edition's clarity floor, in its table, holds for
+    a soundtrack and its segments (`review.clarity`). A single thought varies about its segment,
     so a film may keep a thought under the floor by a `clarity_exceptions` entry, and with
     `clarity_thought_margin_db` states the line no kept thought may read under, the floor less
     that margin (`filmkit.soundtrack.gates`). A margin of zero holds every thought to the floor
@@ -161,7 +191,6 @@ class Review(Declared):
     overall_minimum: Floor
     dimension_minimum: Floor
     dimensions: dict[str, str] = Field(min_length=1)
-    clarity_minimum_db: ClarityFloors | None = None
     clarity_thought_margin_db: Annotated[float, Field(ge=0, le=6)] | None = None
     clarity_exceptions: tuple[ClarityException, ...] = ()
     levels: dict[LevelName, Level] | None = None
@@ -187,11 +216,9 @@ class Review(Declared):
 
     @model_validator(mode="after")
     def thoughts_judged_against_a_declared_line(self) -> Review:
-        """Refuse a thought line without the floors it is taken from, declared thoughts without
-        that line or with a line that is the floor, and a thought declared twice in one edition."""
-        if self.clarity_thought_margin_db is not None and self.clarity_minimum_db is None:
-            message = "review.clarity_thought_margin_db needs review.clarity_minimum_db"
-            raise ValueError(message)
+        """Refuse declared thoughts without a thought line or with a line that is the floor, and a
+        thought declared twice in one edition; the film refuses a line without floors
+        (`Film.editions_declared`)."""
         if self.clarity_exceptions and self.clarity_thought_margin_db is None:
             message = "review.clarity_exceptions needs review.clarity_thought_margin_db"
             raise ValueError(message)
@@ -230,20 +257,8 @@ class Review(Declared):
         return self
 
 
-def to_hundredth(value: float) -> float:
-    """Hold a value to two decimals."""
-    if round(value, 2) != value:
-        message = f"{value!r} states more than two decimals"
-        raise ValueError(message)
-    return value
-
-
 # The longest heard pause a word boundary without a mark may hold, in seconds.
 PauseLimit = Annotated[float, Field(gt=0, le=2)]
-# The fastest a thought of an edition may be spoken, in syllables a second of its aligned words as
-# the narration's flow counts them (`filmkit.narration.flow.articulation_rate`): to the hundredth,
-# as a take's rate is stated and judged (`flow.stated_rate`).
-SpeakingRateLimit = Annotated[float, Field(gt=0, allow_inf_nan=False), AfterValidator(to_hundredth)]
 
 
 def latin_word(value: str) -> str:
@@ -274,21 +289,16 @@ class FlowException(Declared):
 
 
 class Flow(Declared):
-    """The longest pauses word boundaries without a mark may hold, the film's exceptions, and the
-    fastest each edition's thoughts may be spoken.
+    """The longest pauses word boundaries without a mark may hold, and the film's exceptions.
 
     `switch_limit_s` holds where the words switch between Chinese characters and Latin letters
-    or digits, and `unmarked_limit_s` elsewhere (`filmkit.narration.flow`).
-    `speaking_rate_limit` holds, for each edition it names, the line of the judgment's
-    `speaking_rate`: no take of a thought may be spoken faster, by the thought's speaking rate as
-    the narration's flow measures it; an edition it does not name has its takes' rates recorded
-    and not judged (`filmkit.narration.judgment`).
+    or digits, and `unmarked_limit_s` elsewhere (`filmkit.narration.flow`). The fastest each
+    edition's thoughts may be spoken is the edition's own (`EditionDeclaration`).
     """
 
     switch_limit_s: PauseLimit = 0.2
     unmarked_limit_s: PauseLimit = 0.4
     exceptions: tuple[FlowException, ...] = ()
-    speaking_rate_limit: dict[Code, SpeakingRateLimit] = Field(default_factory=dict)
 
     @field_validator("exceptions")
     @classmethod
@@ -565,9 +575,10 @@ class Film(Declared):
 
     @model_validator(mode="after")
     def editions_declared(self) -> Film:
-        """Refuse an exception, a floor, a term reference or a record of hearing that names an
-        edition the film does not declare, a record of hearing whose listener is not the film's
-        author, and clarity floors without one for each declared edition."""
+        """Refuse an exception, a term reference or a record of hearing that names an edition the
+        film does not declare, a record of hearing whose listener is not the film's author, a
+        film in which some editions state a clarity floor and others do not, and a thought line
+        without floors."""
         lit = self.picture.lit.exceptions if self.picture.lit else ()
         named = {
             "picture.wrapping.exceptions": [e.edition for e in self.picture.wrapping.exceptions],
@@ -580,9 +591,7 @@ class Film(Declared):
             ],
             "picture.native_uncaptioned": list(self.picture.native_uncaptioned),
             "review.clarity_exceptions": [e.edition for e in self.review.clarity_exceptions],
-            "review.clarity_minimum_db": list(self.review.clarity_minimum_db or {}),
             "narration.flow.exceptions": [e.edition for e in self.narration.flow.exceptions],
-            "narration.flow.speaking_rate_limit": list(self.narration.flow.speaking_rate_limit),
             "narration.terms": [code for t in self.narration.terms for code in t.reference],
             "narration.heard": [record.edition for record in self.narration.heard],
             "captions.rate_exceptions": [e.edition for e in self.captions.rate_exceptions],
@@ -596,12 +605,18 @@ class Film(Declared):
             if code not in self.editions
         ]
         problems += hearings.refusals(self.narration, self.author)
-        floors = self.review.clarity_minimum_db
+        floored = [c for c, edition in self.editions.items() if edition.clarity_minimum_db]
         problems += [
-            f"review.clarity_minimum_db states no floor for {code}"
+            f"editions.{code}.clarity_minimum_db states no floor, where {', '.join(floored)} "
+            "states one; state a floor in every edition's table or in none"
             for code in self.editions
-            if floors is not None and code not in floors
+            if floored and code not in floored
         ]
+        if self.review.clarity_thought_margin_db is not None and not floored:
+            problems.append(
+                "review.clarity_thought_margin_db needs a floor, clarity_minimum_db, in each "
+                "edition's table"
+            )
         if problems:
             raise ValueError("; ".join(problems))
         return self

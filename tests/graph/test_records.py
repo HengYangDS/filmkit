@@ -409,15 +409,17 @@ def test_the_narration_s_flow_and_terms_are_one_part_and_its_hearings_by_edition
     assert changed == {"narration", "narration.flow_and_terms"}
 
 
-def test_a_flow_without_a_speaking_rate_line_digests_as_before_the_line_was():
-    # A film that declares none keeps the records of its selection and its assembly fresh.
+def test_the_flow_holds_no_speaking_rate_line_and_its_part_is_the_one_before_the_line_was():
+    # Each edition's line stands in its table (design decision 3 of hold-the-film-skeleton-once),
+    # so the flow and terms part is the one a declaration of 0.44.0 gave, its flow holding no
+    # line, and no special case reads a line out of a flow.
     flow = film.FILM.model_dump(mode="json")["narration"]["flow"]
-    former = {key: value for key, value in flow.items() if key != "speaking_rate_limit"}
-    parts = [
+    assert list(flow) == ["switch_limit_s", "unmarked_limit_s", "exceptions"]
+    part, lined = (
         records.narration_parts({"flow": table, "terms": []}, [])[records.FLOW_AND_TERMS]
-        for table in (flow, former, flow | {"speaking_rate_limit": {"en": 6.9}})
-    ]
-    assert parts[0] == parts[1] != parts[2]
+        for table in (flow, flow | {"speaking_rate_limit": {}})
+    )
+    assert part == {"flow": flow, "terms": []} != lined
 
 
 def test_the_film_s_chapters_are_a_table_of_their_own_and_move_no_other_field(tmp_path):

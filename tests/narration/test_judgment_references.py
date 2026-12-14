@@ -5,6 +5,7 @@ settles no line (design decisions 2 and 3 of record-the-hearing-of-a-term-refere
 import json
 
 import pytest
+from declaring import edition_values
 
 import filmkit.film as film
 import filmkit.narration.gates as gates
@@ -24,10 +25,9 @@ CLOSE = narration_terms.Vowel(250.0, 2750.0, 6)
 def declare(monkeypatch, *heard: film.Heard) -> None:
     """The film the judgment reads declares the term, a clarity floor and no line for a single
     thought, and records `heard`; each take reads above the floor, and says the term alike."""
-    declared = narration_judgment.FILM
-    review = declared.review.model_copy(update={"clarity_minimum_db": {"zh": 18.0, "en": 17.0}})
-    narration = film.Narration(terms=(THOUGHT,), heard=heard)
-    update = {"narration": narration, "review": review}
+    floors = {"zh": 18.0, "en": 17.0}
+    declared = edition_values(narration_judgment.FILM, "clarity_minimum_db", floors)
+    update = {"narration": film.Narration(terms=(THOUGHT,), heard=heard)}
     monkeypatch.setattr(narration_judgment, "FILM", declared.model_copy(update=update))
     monkeypatch.setattr(narration_judgment, "take_clarity", lambda *_: {"cpp_db": 20.0})
     monkeypatch.setattr(narration_terms, "first_vowel", lambda *_: CLOSE)

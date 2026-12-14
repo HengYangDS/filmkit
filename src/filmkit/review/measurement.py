@@ -509,7 +509,9 @@ def speech_flow(code: str, soundtrack: Path, timeline: dict) -> dict:
     return {
         "narration_flow": narration_flow.flow_record(code, narrated, FILM.narration.flow),
         "thought_continuity": narration_flow.continuity_record(measured),
-        "thought_rates": narration_flow.rate_record(code, measured, FILM.narration.flow),
+        "thought_rates": narration_flow.rate_record(
+            measured, FILM.editions[code].speaking_rate_limit
+        ),
         "narration_terms": narration_terms.records(code, FILM.narration.terms, narrated),
     }
 

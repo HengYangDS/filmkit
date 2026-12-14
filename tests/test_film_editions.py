@@ -58,11 +58,6 @@ def test_a_declaration_whose_english_table_comes_first_lists_english_first(decla
 
 def test_a_film_of_one_edition_loads(declared):
     without(declared, "editions.zh")
-    rewrite(
-        declared,
-        "clarity_minimum_db = { zh = 18.0, en = 16.0 }",
-        "clarity_minimum_db = { en = 16.0 }",
-    )
     rewrite(declared, 'native_uncaptioned = ["zh"]\n', "")
     # Its entry page links its one edition alone.
     page = declared / film.FILM.entry
@@ -98,15 +93,37 @@ def test_an_exception_of_an_undeclared_edition_is_refused(declared):
     ) in str(refusal.value)
 
 
-def test_floors_for_an_undeclared_edition_or_without_a_declared_one_are_refused(declared):
-    rewrite(declared, "{ zh = 18.0, en = 16.0 }", "{ zh = 18.0, en = 16.0, ja = 17.0 }")
+def test_a_floor_that_some_editions_state_and_others_do_not_is_refused(declared):
+    # Each edition states its floor in its table, every edition or none (design decision 3 of
+    # hold-the-film-skeleton-once); a thought line then needs them.
+    rewrite(declared, "clarity_minimum_db = 16.0\n", "")
     with pytest.raises(FilmError) as refusal:
         film.load(declared)
-    assert "review.clarity_minimum_db names the edition ja" in str(refusal.value)
-    rewrite(declared, "{ zh = 18.0, en = 16.0, ja = 17.0 }", "{ zh = 18.0 }")
+    assert (
+        "editions.en.clarity_minimum_db states no floor, where zh states one; state a floor in "
+        "every edition's table or in none"
+    ) in str(refusal.value)
+    rewrite(declared, "clarity_minimum_db = 18.0\n", "")
+    assert [e.clarity_minimum_db for e in film.load(declared).editions.values()] == [None, None]
+    rewrite(declared, "[review]\n", "[review]\nclarity_thought_margin_db = 1.0\n")
+    with pytest.raises(FilmError, match=r"review\.clarity_thought_margin_db needs a floor"):
+        film.load(declared)
+
+
+@pytest.mark.parametrize(
+    ("line", "said"),
+    [
+        ("0", "Input should be greater than 0"),
+        ("6.905", "Value error, 6.905 states more than two decimals"),
+        ("inf", "Input should be a finite number"),
+        ("{ en = 6.9 }", "Input should be a valid number"),
+    ],
+)
+def test_an_edition_s_speaking_rate_line_of_another_kind_is_refused(declared, line, said):
+    rewrite(declared, "[editions.en]\n", f"[editions.en]\nspeaking_rate_limit = {line}\n")
     with pytest.raises(FilmError) as refusal:
         film.load(declared)
-    assert "review.clarity_minimum_db states no floor for en" in str(refusal.value)
+    assert f"editions.en.speaking_rate_limit\n  {said}" in str(refusal.value)
 
 
 def test_a_flat_list_of_lead_words_is_refused_with_what_to_write_instead(declared):

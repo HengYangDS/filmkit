@@ -5,6 +5,7 @@ import json
 
 import pronounced
 import pytest
+from declaring import edition_values
 
 import filmkit.film as film
 import filmkit.narration.cmudict as narration_cmudict
@@ -303,11 +304,10 @@ def test_a_floor_without_a_thought_line_names_nothing_for_the_ear(declared):
 
 def clear_of(monkeypatch, values: dict, *records: film.Heard) -> None:
     """Declare an 18.0 dB floor and thought line, the records, and each take's clarity by file."""
-    review = film.FILM.review.model_copy(
-        update={"clarity_minimum_db": {"zh": 18.0, "en": 18.0}, "clarity_thought_margin_db": 0}
-    )
+    review = film.FILM.review.model_copy(update={"clarity_thought_margin_db": 0})
     narration = film.FILM.narration.model_copy(update={"heard": records})
-    declared = film.FILM.model_copy(update={"review": review, "narration": narration})
+    floored = edition_values(film.FILM, "clarity_minimum_db", {"zh": 18.0, "en": 18.0})
+    declared = floored.model_copy(update={"review": review, "narration": narration})
     monkeypatch.setattr(narration_judgment, "FILM", declared)
 
     def take_clarity(path, _lines):

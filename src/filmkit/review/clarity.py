@@ -28,7 +28,7 @@ own grid, the lowest and highest of the 16, its kept frames on the soundtrack's 
 whether they are fewer than 150, about 2.4 s of voice, which marks it short: a reader then
 knows how far its value scatters.
 
-A film may declare a floor for each edition in its declaration (`review.clarity_minimum_db`);
+A film may declare a floor in each edition's table (`editions.<code>.clarity_minimum_db`);
 the measurement records each value, rounded to 0.01 dB, and marks the soundtrack and each
 segment against it. It marks a thought against the floor only where the film declares a line for
 a single thought (`review.clarity_thought_margin_db`, read by `thought_lines`, whose `marked`
@@ -251,9 +251,10 @@ class ThoughtLines(NamedTuple):
 
 def thought_lines(code: str, *, floor: float | None = None, film=None) -> ThoughtLines:
     """The edition's lines for a single thought, from the film's floor or the one given."""
-    review = (film or FILM).review
-    if floor is None:
-        floor = (review.clarity_minimum_db or {}).get(code)
+    film = film or FILM
+    review = film.review
+    if floor is None and code in film.editions:
+        floor = film.editions[code].clarity_minimum_db
     margin = review.clarity_thought_margin_db
     line = None
     if floor is not None and margin is not None:

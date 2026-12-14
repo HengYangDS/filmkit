@@ -32,7 +32,7 @@ least -40 dBFS voiced: its pitch is the median F0 of its voiced windows by autoc
 70-400 Hz at a clarity of at least 0.45, and its level the mean RMS of its voiced windows, in dB.
 
 A take of one thought records its speaking rate by the same measure, on its own aligned words,
-with its edition's line where the film declares one (`[narration.flow] speaking_rate_limit`),
+with its edition's line where the edition declares one (`editions.<code>.speaking_rate_limit`),
 which the judgment's `speaking_rate` line judges (`take_flow`, `rate_line`); the review's
 measurement states each thought's rate with that line and the edition's median, 95th percentile
 and fastest rate (`rate_record`). Each states the rate to the hundredth (`stated_rate`): one
@@ -360,7 +360,13 @@ def refusals(code: str, judged: Judged) -> list[str]:
 
 
 def take_flow(
-    code: str, thought: str, text: str, words: list[dict], recording: Recording, policy: Flow
+    code: str,
+    thought: str,
+    text: str,
+    words: list[dict],
+    recording: Recording,
+    policy: Flow,
+    line: float | None,
 ) -> dict:
     """How a take of one thought flows: its unmarked pauses against their limits, and its speaking
     rate with its edition's line.
@@ -370,8 +376,8 @@ def take_flow(
     longest unmarked pause stands the one nearest its limit of those within theirs, as a share of
     that limit: a short pause at a script switch can stand nearer its limit than a longer one
     elsewhere. Its speaking rate is its thought's (`articulation_rate`), on its own aligned
-    words, as a record states it (`stated_rate`), with the line the film declares for the edition
-    or why none judges it.
+    words, as a record states it (`stated_rate`), with `line`, the edition's
+    (`editions.<code>.speaking_rate_limit`), or why none judges it.
     """
     segment, number = thought.rsplit(".", 1)
     try:
@@ -396,7 +402,6 @@ def take_flow(
         return (bound - boundary.pause_s) / bound
 
     within = [boundary for boundary in unmarked if boundary.pause_s <= limit(boundary, policy)]
-    line = policy.speaking_rate_limit.get(code)
     return {
         "longest_unmarked_pause": row(
             max(unmarked, key=lambda boundary: boundary.pause_s, default=None)
@@ -589,12 +594,11 @@ def stated_rate(rate: float) -> float:
     return round(rate, 2)
 
 
-def rate_record(code: str, measured: list[Thought], policy: Flow) -> dict:
+def rate_record(measured: list[Thought], line: float | None) -> dict:
     """Each thought's speaking rate as a record states it (`stated_rate`), by name, the line the
-    film declares for the edition, or that it declares none, and the median, the 95th percentile
-    and the fastest of the rates."""
+    edition declares (`editions.<code>.speaking_rate_limit`), or that it declares none, and the
+    median, the 95th percentile and the fastest of the rates."""
     rates = {thought.name: stated_rate(thought.rate) for thought in measured}
-    line = policy.speaking_rate_limit.get(code)
     values = list(rates.values())
     spread = (
         {

@@ -79,7 +79,7 @@ Shown by `tests/test_film.py`, `tests/test_film_editions.py`, `tests/test_script
 Shown by `tests/test_film_editions.py`, `tests/graph/test_records.py`, `tests/graph/test_plan.py`
 and `tests/graph/test_opens.py`.
 
-- [ ] 3.1 Hold `summary`, `caption_terms`, `clarity_minimum_db`, `speaking_rate_limit` and
+- [x] 3.1 Hold `summary`, `caption_terms`, `clarity_minimum_db`, `speaking_rate_limit` and
       `uncaptioned_picture` in `EditionDeclaration`, each marked with the table whose readers read
       it; refuse a film in which some editions state a floor and others do not; reduce
       `Film.editions_declared` to its 11 entries; remove the special case of

@@ -147,16 +147,14 @@ def test_an_unknown_field_refuses(declared):
         film.load(declared)
 
 
-def test_clarity_floors_name_both_editions_in_decibels(declared):
-    assert film.FILM.review.clarity_minimum_db == {"zh": 18.0, "en": 16.0}
-    floors = "clarity_minimum_db = { zh = 18.0, en = 16.0 }"
-    for wrong in ("{ zh = 18.0 }", "{ zh = 18.0, fr = 17.0 }", "{ zh = 0, en = 17.0 }"):
-        rewrite(declared, floors, f"clarity_minimum_db = {wrong}")
-        with pytest.raises(FilmError, match=r"review\.clarity_minimum_db"):
+def test_each_edition_states_its_clarity_floor_in_decibels(declared):
+    floors = {code: edition.clarity_minimum_db for code, edition in film.FILM.editions.items()}
+    assert floors == {"zh": 18.0, "en": 16.0}
+    for wrong in ("0", "60.5", '"loud"'):
+        rewrite(declared, "clarity_minimum_db = 18.0", f"clarity_minimum_db = {wrong}")
+        with pytest.raises(FilmError, match=r"editions\.zh\.clarity_minimum_db"):
             film.load(declared)
-        floors = f"clarity_minimum_db = {wrong}"
-    rewrite(declared, floors + "\n", "")
-    assert film.load(declared).review.clarity_minimum_db is None
+        rewrite(declared, f"clarity_minimum_db = {wrong}", "clarity_minimum_db = 18.0")
 
 
 def test_both_editions_are_declared(declared):
@@ -380,33 +378,10 @@ def test_two_exceptions_of_one_boundary_refuse(declared):
         film.load(declared)
 
 
-RATE_LINE = "\n[narration.flow]\nspeaking_rate_limit = { en = 7.6 }\n"
-NOT_ABOVE_ZERO = r"narration\.flow\.speaking_rate_limit\.en\n  Input should be greater than 0"
-
-
-def test_a_speaking_rate_line_is_declared_for_an_edition_and_none_by_default(declared):
-    assert film.FILM.narration.flow.speaking_rate_limit == {}
-    declare_flow(declared, RATE_LINE)
-    assert film.load(declared).narration.flow.speaking_rate_limit == {"en": 7.6}
-
-
-@pytest.mark.parametrize(
-    ("line", "field"),
-    [
-        ("en = 0", NOT_ABOVE_ZERO),
-        ("en = -7.6", NOT_ABOVE_ZERO),
-        ("en = 6.905", r"6\.905 states more than two decimals"),
-        (
-            "en = inf",
-            r"narration\.flow\.speaking_rate_limit\.en\n  Input should be a finite number",
-        ),
-        ("fr = 7.6", r"narration\.flow\.speaking_rate_limit names the edition fr"),
-    ],
-)
-def test_a_speaking_rate_line_at_or_below_zero_or_of_no_edition_refuses(declared, line, field):
-    declare_flow(declared, RATE_LINE.replace("en = 7.6", line))
-    with pytest.raises(FilmError, match=field):
-        film.load(declared)
+def test_an_edition_states_its_speaking_rate_line_in_its_table_and_none_by_default(declared):
+    assert [edition.speaking_rate_limit for edition in film.FILM.editions.values()] == [None, None]
+    rewrite(declared, "[editions.en]\n", "[editions.en]\nspeaking_rate_limit = 7.6\n")
+    assert film.load(declared).editions["en"].speaking_rate_limit == 7.6
 
 
 TERMS = """
@@ -494,7 +469,7 @@ def test_a_margin_of_zero_holds_every_thought_to_the_floor_and_keeps_none(declar
     ("old", "new", "refusal"),
     [
         ("clarity_thought_margin_db = 1.0\n", "", "needs review.clarity_thought_margin_db"),
-        ("clarity_minimum_db = { zh = 18.0, en = 16.0 }\n", "", "needs review.clarity_minimum_db"),
+        ("clarity_minimum_db = 18.0\n", "", "editions.zh.clarity_minimum_db states no floor"),
         ("clarity_thought_margin_db = 1.0", "clarity_thought_margin_db = -0.5", "margin_db"),
         (
             "clarity_thought_margin_db = 1.0",

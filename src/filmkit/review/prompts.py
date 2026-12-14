@@ -269,8 +269,8 @@ def boundary(policy: dict) -> str:
 def clarity_floors() -> str:
     """The voice-clarity floors the film declares, in dB for each edition in the declared order,
     each by its language's name."""
-    floors = FILM.review.clarity_minimum_db
-    if not floors:
+    floors = {code: FILM.editions[code].clarity_minimum_db for code in CODES}
+    if not any(floors.values()):
         return NOT_DECLARED
     return ", ".join(f"{floors[code]:g} dB {Edition(code).language}" for code in CODES)
 

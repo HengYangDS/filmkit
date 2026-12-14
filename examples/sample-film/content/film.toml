@@ -55,11 +55,19 @@ concepts = ["rebuild"]
 # assets/cover/<slug>-cover-<code>.png.
 [editions.zh]
 summary = "这部一分钟的短片演示一部影片怎样从源文件重建出来。片中的步骤依据 ddwg-film 的 README。"
+# The voice-clarity floor: the median cepstral peak prominence, in dB, that the edition's voice
+# should reach over its loud speech frames. The review's measurement records the soundtrack's and
+# each segment's clarity against it, and check-sound refuses a soundtrack or a segment below it.
+clarity_minimum_db = 18.0
 
 [editions.en]
 summary = "A one-minute film that shows how a film is rebuilt from its sources. The steps it names follow the ddwg-film README."
 # A term that reads as one name stays on one caption line.
 caption_terms = ["reference recording", "build folder"]
+# The sample's English narration is its cast's first takes, with no audition: its soundtrack reads
+# 16.68 dB and its lowest segment 16.27 dB, so the sample declares 16 dB, the floor its voice
+# holds. A film that auditions its takes for clarity declares more, as the DDWG films declare 17.
+clarity_minimum_db = 16.0
 
 # The fonts the picture stages below fonts/, in this order: Noto Sans CJK SC, subset to the
 # characters the film draws, for any text with a Chinese character, and IBM Plex Sans, unmodified,
@@ -146,13 +154,6 @@ prompt = "content/review/prompt.md"
 # The verifier's floor: the overall score and every dimension at least this.
 overall_minimum = 95
 dimension_minimum = 95
-# The voice-clarity floors: the median cepstral peak prominence, in dB, that each edition's voice
-# should reach over its loud speech frames. The review's measurement records each soundtrack's
-# and each segment's clarity against them, and check-sound refuses a soundtrack or a segment below
-# them. The sample's English narration is its cast's first takes, with no audition: its soundtrack
-# reads 16.68 dB and its lowest segment 16.27 dB, so the sample declares 16 dB, the floor its voice
-# holds. A film that auditions its takes for clarity declares more, as the DDWG films declare 17.
-clarity_minimum_db = { zh = 18.0, en = 16.0 }
 
 # The scored dimensions in record order, with what each one asks reviewers to judge.
 [review.dimensions]

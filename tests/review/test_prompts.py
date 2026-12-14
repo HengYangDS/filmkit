@@ -3,6 +3,7 @@
 import re
 
 import pytest
+from declaring import edition_values
 from still_records import REQUIRE_FILM_SCAN
 
 import filmkit.picture.still_scan as still_scan
@@ -282,12 +283,10 @@ def test_a_first_round_states_that_no_earlier_review_exists(root, put, monkeypat
         assert "previous review is in" not in text
         assert "working files are in" not in text
         assert not re.search(r"\{[a-z_]+\}", text)
-        # The floors come from the declaration's clarity_minimum_db.
+        # The floors come from each edition's clarity_minimum_db.
         assert "Voice clarity floors the film declares: 18 dB Chinese, 16 dB English." in text
-    review = review_prompts.FILM.review.model_copy(update={"clarity_minimum_db": None})
-    monkeypatch.setattr(
-        review_prompts, "FILM", review_prompts.FILM.model_copy(update={"review": review})
-    )
+    unfloored = edition_values(review_prompts.FILM, "clarity_minimum_db", None)
+    monkeypatch.setattr(review_prompts, "FILM", unfloored)
     review_prompts.prompts(None, out)
     assert "floors the film declares: none declared." in (out / "prompt-zh.md").read_text()
 

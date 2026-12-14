@@ -39,7 +39,7 @@ edition, and its verdict on each line:
   speaking_rate
            its speaking rate, its syllables over the summed durations of its aligned words as
            the narration's flow measures a thought (`flow.take_flow`), is at or under the line
-           the film declares for the edition (`[narration.flow] speaking_rate_limit`). No hearing
+           the edition declares (`editions.<code>.speaking_rate_limit`). No hearing
            settles it; an edition without a line has it recorded and not judged.
 
 A take's phrase ends and its caption cues are measured on the take as the assembly decodes a
@@ -202,6 +202,7 @@ class Bench:
     standards: list
     words: tuple = ()
     flow: object = None
+    rate_line: float | None = None
     names: Names = NO_NAMES
     pronounced: dict | None = None
     captions: caption_rate.Plan = caption_rate.NO_PLAN
@@ -266,6 +267,7 @@ def bench(code: str, references: list, *, asr, aligner: dict, film=None, pronoun
         measured_standards,
         words,
         flows,
+        film.editions[code].speaking_rate_limit,
         names,
         named,
         captions=captions,
@@ -443,7 +445,9 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
         "differing_units_by_reading": by_reading.distance,
         **({"terms_in_other_letters": stood} if stood else {}),
         **_heard_otherwise(by_reading.places, spoken_text, items, len(pcm) / rate),
-        **flow.take_flow(bench.code, thought, spoken_text, words, recording, bench.flow),
+        **flow.take_flow(
+            bench.code, thought, spoken_text, words, recording, bench.flow, bench.rate_line
+        ),
         **terms.take_terms(bench.standards, words, recording, thought),
         "short": too_short(len(pcm), rate),
         "endless": endless(len(pcm), bench.most_tokens),

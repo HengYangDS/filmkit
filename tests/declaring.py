@@ -28,6 +28,17 @@ def declare_subsets(monkeypatch, *subsets: film_picture.Subset) -> None:
     monkeypatch.setattr(film, "FILM", film.FILM.model_copy(update={"picture": picture}))
 
 
+def edition_values(declared: film.Film, key: str, by_code: dict | None) -> film.Film:
+    """The loaded film `declared` with a key of its editions' tables set to the value `by_code`
+    gives each edition by its code, and unset in every edition it names not or where it is
+    None."""
+    editions = {
+        code: edition.model_copy(update={key: (by_code or {}).get(code)})
+        for code, edition in declared.editions.items()
+    }
+    return declared.model_copy(update={"editions": editions})
+
+
 def rewrite(root: Path, old: str, new: str) -> None:
     """Replace the first `old` in the declaration below `root` with `new`; it must hold `old`."""
     path = root / film.DECLARATION

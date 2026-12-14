@@ -16,6 +16,7 @@ import numpy as np
 import pronounced
 import pytest
 import speech_models
+from declaring import edition_values
 
 import filmkit.film as film
 import filmkit.media as media
@@ -129,13 +130,18 @@ def voiced():
 
 @pytest.fixture
 def declared(monkeypatch):
-    """Declare review settings, such as clarity lines, in the film the judgment reads."""
+    """Declare review settings, such as the clarity line of a thought, and each edition's clarity
+    floor (`clarity_minimum_db`, by its code), in the film the judgment reads."""
 
     import filmkit.narration.judgment as narration_judgment
 
     def declare(**review) -> None:
-        update = {"review": film.FILM.review.model_copy(update=review)}
-        monkeypatch.setattr(narration_judgment, "FILM", film.FILM.model_copy(update=update))
+        declared = film.FILM
+        if "clarity_minimum_db" in review:
+            floors = review.pop("clarity_minimum_db")
+            declared = edition_values(declared, "clarity_minimum_db", floors)
+        update = {"review": declared.review.model_copy(update=review)}
+        monkeypatch.setattr(narration_judgment, "FILM", declared.model_copy(update=update))
 
     return declare
 

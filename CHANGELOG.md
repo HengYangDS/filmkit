@@ -97,6 +97,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   the declaration's, naming each missing and each extra id, a script that still lists them, and a
   declaration without `[[chapters]]`; the concept check reads each segment's concepts once and
   refuses one an edition's narration does not say for that edition alone.
+- **Each edition states its clarity floor and its speaking-rate line in its own table** (OpenSpec
+  Change `hold-the-film-skeleton-once`). `[editions.<code>]` holds `clarity_minimum_db` and
+  `speaking_rate_limit` beside `summary` and `caption_terms`; `[review] clarity_minimum_db` and
+  `[narration.flow] speaking_rate_limit` leave their tables. The engine refuses a film in which some
+  editions state a floor and others do not, naming the edition without one, and a thought line
+  without floors.
 
 ### Fixed
 
