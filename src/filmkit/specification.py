@@ -1,30 +1,11 @@
 """The delivery format of every edition: rates, levels, limits, tags and the credits' length that
 the film's declaration states; each edition's runtime is its own timeline's
-(`filmkit.production.Edition.runtime`)."""
+(`filmkit.production.Edition.runtime`), and its chapters the declaration's (`filmkit.film`)."""
 
 from __future__ import annotations
 
-import json
-from typing import TYPE_CHECKING, Any
-
 import filmkit.film as film
-import filmkit.repository as repository
 from filmkit.film import FILM
-from filmkit.production import CODES, Edition
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-
-def declared(key: str, read: Callable[[Any], Any]) -> Any:
-    """The value that every edition's script declares alike for a key, as `read` takes it."""
-    scripts = [json.loads((repository.ROOT / Edition(code).script).read_text()) for code in CODES]
-    values = {read(script[key]) for script in scripts}
-    if len(values) != 1:
-        message = f"The editions' scripts declare different {key} values: {sorted(values)}"
-        raise ValueError(message)
-    return values.pop()
-
 
 RATE = 48000
 # The frame rate the engine renders and encodes (`filmkit.film.FPS`); the H.264 levels below are set
@@ -34,8 +15,7 @@ FPS: int = film.FPS
 CREDITS_DURATION: int = FILM.credits_duration
 # The films' author, artist and copyright holder, which the film's declaration states once.
 AUTHOR: str = FILM.author
-# The films' chapter count; each edition titles the chapters in its own language.
-CHAPTERS: int = declared("chapters", len)
+
 # Every edition plays at one spoken-word level; a single gain reaches it without dynamics
 # processing, and the true-peak ceiling caps that gain.
 PROGRAM_LEVEL = {"integrated_lufs": -16.5, "true_peak_ceiling_dbtp": -1.0}

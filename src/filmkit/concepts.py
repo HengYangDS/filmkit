@@ -471,10 +471,7 @@ def unnumbered(scripts: dict[str, dict], words: tuple[str, ...]) -> list[Unnumbe
             for segment in scripts[other]["segments"]
         }
         for segment in scripts[code]["segments"]:
-            counterparts = others.get(segment["id"])
-            if counterparts is None:
-                continue
-            said = thoughts(segment)
+            counterparts, said = others[segment["id"]], thoughts(segment)
             for index, (name, thought) in enumerate(said):
                 counterpart = (
                     counterparts[index]

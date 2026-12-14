@@ -23,6 +23,7 @@ import filmkit.repository as repository
 import filmkit.specification as specification
 from filmkit.delivery.packaging import PackagingError
 from filmkit.delivery.verification import VerificationError
+from filmkit.film import FILM
 from filmkit.media import MediaError
 from filmkit.picture.rendering import PictureError
 
@@ -110,10 +111,10 @@ def pair(tmp_path_factory):
             sound.setsampwidth(2)
             sound.setframerate(specification.RATE)
             sound.writeframes(b"\0\0\0\0" * SECONDS * specification.RATE)
-        step = SECONDS * 1000 // specification.CHAPTERS
+        step = SECONDS * 1000 // len(FILM.chapters)
         chapters = "".join(
             f"\n[CHAPTER]\nTIMEBASE=1/1000\nSTART={n * step}\nEND={(n + 1) * step}\ntitle={n}\n"
-            for n in range(specification.CHAPTERS)
+            for n in range(len(FILM.chapters))
         )
         (edition.artifacts / "chapters.ffmeta").write_text(";FFMETADATA1\n" + chapters)
         cover = Image.new("RGB", (160, 90), (15, 21, 25))

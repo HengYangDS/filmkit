@@ -70,7 +70,6 @@ from filmkit.production import RENDITIONS
 from filmkit.repository import read, run, sha, write
 from filmkit.specification import (
     AUTHOR,
-    CHAPTERS,
     FPS,
     H264_LEVELS,
     RATE,
@@ -248,8 +247,8 @@ def package_metadata(edition: Edition) -> None:
         raise PackagingError(msg)
     refresh_shot_plan(edition, timeline)
     chapters = read(edition.chapters)["chapters"]
-    if len(chapters) != CHAPTERS:
-        msg = f"The films have {CHAPTERS} chapters, not {len(chapters)}"
+    if len(chapters) != len(FILM.chapters):
+        msg = f"The films have {len(FILM.chapters)} chapters, not {len(chapters)}"
         raise PackagingError(msg)
     with Image.open(output(COVER_PNG)) as cover:
         if cover.width * 9 != cover.height * 16:
@@ -266,7 +265,7 @@ def package_metadata(edition: Edition) -> None:
             "player": player_binding(edition),
             "author": AUTHOR,
             "version": version,
-            "chapters": CHAPTERS,
+            "chapters": len(FILM.chapters),
             "members": [{"path": name, "sha256": sha(output(name))} for name in members],
             "scope": "Metadata and player derivation; actual playback checked separately",
         },

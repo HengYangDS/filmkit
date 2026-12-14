@@ -10,6 +10,7 @@ import filmkit.production as production
 import filmkit.repository as repository
 import filmkit.specification as specification
 from filmkit.delivery.verification import VerificationError
+from filmkit.film import FILM
 
 # The runtime the edition's timeline states: an odd number of seconds, so the 1080p film's last
 # keyframe group is half a group.
@@ -59,7 +60,7 @@ def probe(changes: dict) -> dict:
             chapters,
         ],
         "format": {"duration": seconds, "tags": {**release, "author": specification.AUTHOR}},
-        "chapters": [{}] * delivery_packaging.CHAPTERS,
+        "chapters": [{}] * len(FILM.chapters),
     }
     for keys, value in changes.items():
         place = data

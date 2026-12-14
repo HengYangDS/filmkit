@@ -67,7 +67,7 @@ Shown by `tests/test_film.py`, `tests/test_film_editions.py`, `tests/test_script
       `tests/narration/test_synthesis.py` holds each of the sample's requests equal before and after
       the move, `tests/narration/test_pronunciation.py` the spoken part's digest unchanged by a
       reordering of the script's keys, and they pass.
-- [ ] 2.5 Retire `specification.declared` and `CHAPTERS`, let packaging compare a chapters file with
+- [x] 2.5 Retire `specification.declared` and `CHAPTERS`, let packaging compare a chapters file with
       the skeleton's count, and retire the concept check's comparison with the first declared
       edition and the skip of an id one edition lacks (design decision 2). Done when
       `tests/test_concepts.py` holds a concept declared in the skeleton and missing from the English

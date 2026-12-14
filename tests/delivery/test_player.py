@@ -400,6 +400,15 @@ def test_packaging_writes_the_engines_player_and_records_what_it_shows(tmp_path,
     entry = (tmp_path / delivery_packaging.LANGUAGE_INDEX).read_text()
     assert '<span lang="en">Version</span> 1.3.0</p>' in entry
     assert "player_source_sha256" not in record
+    # The record counts the declaration's chapters, and a chapters file of another count is
+    # refused (design decision 2 of hold-the-film-skeleton-once).
+    assert record["chapters"] == len(FILM.chapters) == 3
+    chapters = repository.read(edition.chapters)
+    repository.write(edition.chapters, {**chapters, "chapters": chapters["chapters"][:2]})
+    with pytest.raises(
+        delivery_packaging.PackagingError, match="^The films have 3 chapters, not 2$"
+    ):
+        delivery_packaging.package_metadata(edition)
 
 
 def test_packaging_refuses_a_player_page_left_in_the_sources(tmp_path, monkeypatch):

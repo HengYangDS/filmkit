@@ -353,7 +353,7 @@ def packages(inputs: Inputs) -> None:
             "player": delivery_player.player_binding(edition),
             "author": specification.AUTHOR,
             "version": VERSION,
-            "chapters": delivery_packaging.CHAPTERS,
+            "chapters": len(FILM.chapters),
             "members": [
                 {"path": name, "sha256": sha(output / name)}
                 for name in delivery_packaging.viewing_members(edition)

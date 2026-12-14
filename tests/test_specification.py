@@ -9,21 +9,9 @@ import pytest
 from declaring import rewrite
 
 import filmkit.film as film
-import filmkit.repository as repository
 import filmkit.specification as specification
 from filmkit.film import FILM, FilmError
-from filmkit.production import CODES, Edition
-
-
-def test_scripts_that_disagree_refuse(tmp_path, monkeypatch):
-    monkeypatch.setattr(repository, "ROOT", tmp_path)
-    for code, title in zip(CODES, ("One Title", "Another Title"), strict=True):
-        script = tmp_path / Edition(code).script
-        script.parent.mkdir(parents=True, exist_ok=True)
-        script.write_text(json.dumps({"title": title, "chapters": [{}, {}]}))
-    assert specification.declared("chapters", len) == 2
-    with pytest.raises(ValueError, match="different title values"):
-        specification.declared("title", str)
+from filmkit.production import Edition
 
 
 def test_the_frame_rate_is_the_engines_and_the_author_the_declarations():

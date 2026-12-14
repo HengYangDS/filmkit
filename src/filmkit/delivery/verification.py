@@ -46,6 +46,7 @@ import filmkit.repository as repository
 import filmkit.review.record as review_record
 import filmkit.script as film_script
 import filmkit.specification as specification
+from filmkit.film import FILM
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 
 if TYPE_CHECKING:
@@ -242,7 +243,7 @@ def verify_media(edition: production.Edition, path: Path, rendition: production.
         )
         and video.get("tags", {}).get("handler_name") == names["picture"]
         and audio.get("tags", {}).get("handler_name") == names["narration"]
-        and len(data["chapters"]) == specification.CHAPTERS
+        and len(data["chapters"]) == len(FILM.chapters)
     ):
         msg = f"Movie differs from the delivery contract: {path.name}"
         raise VerificationError(msg)
