@@ -52,15 +52,18 @@ and 3 are independent of each other.
 
 ## 5. Acceptance
 
-- [ ] 5.1 **Light, on the real consumers.** Count every thought of each edition with the head's
+- [x] 5.1 **Light, on the real consumers.** Count every thought of each edition with the head's
       `flow.syllables` and with the base's, read-only. Done when `acceptance.md` states each
-      edition's count of thoughts and that no thought's syllables differ, over these scripts:
+      edition's count of thoughts and that no thought's syllables differ, over these scripts, read
+      at the commit named beside it and with its `content/film-script.json` at an edition of `zh`:
   - the sample's;
   - `ddwg-film`'s at its `dev` head;
   - `ethos-film`'s at its `dev` head and, where it can be read, its December lane.
-- [ ] 5.2 Compare each of the Change's commits with its parent by path. Done when `acceptance.md`
+- [x] 5.2 Compare each of the Change's commits with its parent by path. Done when `acceptance.md`
       lists them, `git diff --name-only <commit>^ <commit> -- examples` prints nothing for any, and
       every path they change is named in the proposal's Impact or is an OpenSpec file of the Change.
-- [ ] 5.3 One independent review of the whole Change by a reader that has not seen it, its findings
+- [x] 5.3 One independent review of the whole Change by a reader that has not seen it, its findings
       answered in the code, the tests or the design. Done when the review's verdict and each
-      finding's answer stand in `acceptance.md`.
+      finding's answer stand in `acceptance.md`, and the tests it added or changed pass with
+      `tests/narration/test_flow.py`, `tests/test_film_layout.py` and `tests/graph/test_places.py`
+      in one run.
