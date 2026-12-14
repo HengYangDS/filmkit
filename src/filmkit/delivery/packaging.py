@@ -46,6 +46,7 @@ from PIL import Image
 import filmkit.graph.runs as seam
 import filmkit.media as media
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.captions.timing import typeset
 from filmkit.declared_sources import copied_players
 from filmkit.delivery.player import (
@@ -166,7 +167,7 @@ def package_entry() -> None:
 
 def refresh_shot_plan(edition: Edition, timeline: dict) -> None:
     """Derive scene bindings without assigning capture or artistic acceptance."""
-    source = read(edition.script)
+    source = film_script.read(edition.code)
     scenes = source["segments"]
     segments = timeline["segments"]
     if len(scenes) != len(segments) or len({s["id"] for s in scenes}) != len(scenes):
@@ -318,7 +319,7 @@ def release_tags(edition: Edition, rendition: Rendition) -> list[tuple[str, str]
 
     A media type of 9 marks a movie; the 1080p film is also marked as HD video of 1080 lines.
     """
-    script, code = read(edition.script), edition.code
+    script, code = film_script.read(edition.code), edition.code
     release = script["release"]
     tags = [
         ("title", typeset(script["title"], code)),
@@ -344,7 +345,7 @@ def declared_release_date(edition: Edition) -> str:
     container carries is the edition's own declaration. A script that declares none, or one that
     is no ISO date, is refused before any encode begins, naming the script and the key.
     """
-    value = read(edition.script)["release"].get("date")
+    value = film_script.read(edition.code)["release"].get("date")
     try:
         parsed = date.fromisoformat(value) if isinstance(value, str) else None
     except ValueError:
@@ -362,7 +363,7 @@ def declared_release_date(edition: Edition) -> str:
 
 def track_names(edition: Edition) -> dict[str, str]:
     """The names of the film's picture and narration tracks."""
-    return dict(read(edition.script)["release"]["tracks"])
+    return dict(film_script.read(edition.code)["release"]["tracks"])
 
 
 def quicktime_keys(edition: Edition) -> dict[str, str]:
@@ -375,7 +376,7 @@ def quicktime_keys(edition: Edition) -> dict[str, str]:
     Spotlight keeps a space after a comma at the start of the next keyword of a mostly Chinese
     value (`filmkit.delivery.spotlight`).
     """
-    script, code = read(edition.script), edition.code
+    script, code = film_script.read(edition.code), edition.code
     release = script["release"]
     return {
         "Author": AUTHOR,

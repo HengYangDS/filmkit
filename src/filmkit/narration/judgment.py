@@ -97,6 +97,7 @@ import filmkit.narration.readings as readings
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
 import filmkit.review.clarity as clarity
+import filmkit.script as film_script
 from filmkit.film import FILM
 from filmkit.narration import model_runtime
 from filmkit.narration.alignment import verify_aligner
@@ -256,7 +257,7 @@ def bench(code: str, references: list, *, asr, aligner: dict, film=None, pronoun
     found, named = (pronounced.pronunciations, pronounced.record) if pronounced else (None, None)
     names = edition_names(film.narration.terms, texts, embedded=embeds, pronounced=found)
     flows = film.narration.flow
-    captions = caption_rate.plan(code, repository.read(edition.script), film)
+    captions = caption_rate.plan(code, film_script.read(edition.code), film)
     return Bench(
         code,
         edition.language,

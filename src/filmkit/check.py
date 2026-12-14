@@ -422,13 +422,14 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
     # read: `filmkit.specification`, which several of them import, reads every script as it loads.
     import filmkit.concepts as concepts
     import filmkit.register as register
+    import filmkit.script as film_script
     import filmkit.sources as sources
     import filmkit.tools as tools
     from filmkit.captions import CaptionError, phrasing
     from filmkit.narration import anchors, readings
     from filmkit.picture import anchor_reads, subsets
 
-    scripts = {code: repository.read(Edition(code).script) for code in CODES}
+    scripts = {code: film_script.read(code) for code in CODES}
     source, held = answer(lambda: sources.check(scripts), sources.SourceError)
     quoted, contract = answer(concepts.check, concepts.ConceptError, sources.SourceError)
     read = None

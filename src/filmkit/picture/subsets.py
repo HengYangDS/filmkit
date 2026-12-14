@@ -24,10 +24,11 @@ from fontTools.subset import Options, Subsetter, load_font, save_font
 from fontTools.ttLib import TTFont
 
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.captions.timing import typeset
 from filmkit.picture.browser import TOOL_CACHE
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
-from filmkit.production import CODES, Edition
+from filmkit.production import CODES
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -69,7 +70,7 @@ def strings(value: object) -> Iterator[str]:
 def written(code: str) -> set[str]:
     """Every character of every string of an edition's script as `captions.timing.typeset` sets
     it, line breaks and tabs aside."""
-    texts = strings(repository.read(Edition(code).script))
+    texts = strings(film_script.read(code))
     return {character for text in texts for character in typeset(text, code)} - SET_APART
 
 

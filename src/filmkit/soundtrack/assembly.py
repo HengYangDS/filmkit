@@ -34,6 +34,7 @@ import filmkit.narration.anchors as anchors
 import filmkit.narration.flow as flow
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.captions.documents import require_metadata_values, subtitle_files
 from filmkit.captions.phrasing import segment_caption_phrases
 from filmkit.captions.timing import caption_receipt_fields, timed_caption_cues
@@ -526,7 +527,7 @@ def _receipt(
 
 def assemble(edition: Edition) -> None:
     """Lay out the edition's selected recordings with designed pauses at program level."""
-    script = read(edition.script)
+    script = film_script.read(edition.code)
     anchors.require(script, edition.code)
     policy = designed_pause_policy(script.get("voice_performance", {}))
     segments = script["segments"]

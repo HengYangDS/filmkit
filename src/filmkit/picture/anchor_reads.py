@@ -28,12 +28,13 @@ import tempfile
 from pathlib import Path
 
 import filmkit.repository as repository
+import filmkit.script as film_script
 import filmkit.tools as tools
 from filmkit.narration import anchors
 from filmkit.narration.anchors import AnchorError
 from filmkit.narration.pronunciation import PronunciationError
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
-from filmkit.production import CODES, Edition
+from filmkit.production import CODES
 
 # The seconds between the frames the check before narration draws.
 STEP = 0.25
@@ -82,7 +83,7 @@ def check(*, rules: bool = True) -> dict | str:
     with tempfile.TemporaryDirectory() as folder:
         for code in CODES:
             try:
-                timeline = anchors.derived_timeline(repository.read(Edition(code).script), code)
+                timeline = anchors.derived_timeline(film_script.read(code), code)
             except AnchorError:
                 unjudged[code], unloaded[code] = [], BROKEN
                 continue

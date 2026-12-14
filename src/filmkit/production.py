@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import filmkit.languages as languages
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.film import FILM
 from filmkit.graph import target
 from filmkit.places import Places, places
@@ -454,7 +455,7 @@ class Edition:
     @property
     def release(self) -> dict:
         """The release metadata the edition's script declares for its films."""
-        return repository.read(self.script)["release"]
+        return film_script.read(self.code)["release"]
 
     @property
     def comment(self) -> str:

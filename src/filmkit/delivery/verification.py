@@ -44,6 +44,7 @@ import filmkit.picture.still_scan as picture_still_scan
 import filmkit.production as production
 import filmkit.repository as repository
 import filmkit.review.record as review_record
+import filmkit.script as film_script
 import filmkit.specification as specification
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 
@@ -90,7 +91,7 @@ def verify_narration(edition: production.Edition) -> dict:
     text of the script, the timeline and the selection, each selected take's digest and voice
     record, and the caption contract. The run records bind the script, the selection, the
     assembly, the soundtrack and the timeline to each other."""
-    script = repository.read(repository.ROOT / edition.script)
+    script = film_script.read(edition.code)
     cast = repository.read(repository.ROOT / edition.cast)
     selected = repository.read(edition.narration_selected)
     assembly = repository.read(edition.audio_assembly)
@@ -275,7 +276,7 @@ def verify_spotlight(edition: production.Edition, files: list[Path]) -> dict:
     Each film records the keywords and authors imported and the declared keywords the importer
     split into words (`filmkit.delivery.spotlight`).
     """
-    declared = repository.read(repository.ROOT / edition.script)["release"]["keywords"]
+    declared = film_script.read(edition.code)["release"]["keywords"]
     films = []
     for path in files:
         imported = spotlight.imported(path)

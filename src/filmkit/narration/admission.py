@@ -31,6 +31,7 @@ import filmkit.narration.hearings as hearings
 import filmkit.narration.jobs as jobs
 import filmkit.narration.recognition as recognition
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.film import FILM
 from filmkit.narration import processes
 from filmkit.narration.narrate import evidence_paths
@@ -190,7 +191,7 @@ def without_stale_retakes(code: str) -> tuple[dict, list[str]]:
     edition = Edition(code)
     cast = repository.read(edition.cast)
     contract, _ = pronunciation(code)
-    stale = stale_retakes(cast, script_thoughts(repository.read(edition.script), contract))
+    stale = stale_retakes(cast, script_thoughts(film_script.read(edition.code), contract))
     for sid, key in stale:
         del cast["retakes"][sid]["groups"][key]
     return cast, [f"{sid}.{key}" for sid, key in stale]

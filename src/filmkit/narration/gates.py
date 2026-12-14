@@ -17,7 +17,7 @@ import filmkit.narration.caption_rate as caption_rate
 import filmkit.narration.flow as flow
 import filmkit.narration.selection as selection
 import filmkit.narration.terms as terms
-import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.production import Edition
 
 NOT_ASKED = "not asked: no alignment of the receipt's recordings stands beside it"
@@ -63,7 +63,7 @@ def ask(code: str, script: dict, records: list[dict], aligned: dict, film) -> As
                 refused.setdefault(occurrence["thought"], []).append("terms")
     if lost:
         raise SystemExit("\n".join(lost))
-    plan = caption_rate.plan(code, repository.read(edition.script), film)
+    plan = caption_rate.plan(code, film_script.read(edition.code), film)
     for name in caption_rate.refused(plan, ordered, aligned):
         refused.setdefault(name, []).append("rate")
     return Asked(

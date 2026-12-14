@@ -17,6 +17,7 @@ from pathlib import Path
 
 import filmkit.film as _film
 import filmkit.repository as _repository
+import filmkit.script as _film_script
 from filmkit.captions.timing import typeset
 from filmkit.delivery.reproduction import Release
 from filmkit.delivery.reproduction import changed_sources as _changed_sources
@@ -59,7 +60,7 @@ def editions() -> tuple[str, ...]:
 def derived_timeline(code: str) -> dict:
     """The timeline that the checks before narration draw the edition's picture over, derived
     from its script and its pronunciation (`filmkit.narration.anchors.derived_timeline`)."""
-    script = _repository.read(Edition(code).script)
+    script = _film_script.read(code)
     return _anchors.derived_timeline(script, code)
 
 

@@ -52,11 +52,12 @@ import filmkit.captions.phrasing as phrasing
 import filmkit.edition_texts as edition_texts
 import filmkit.languages as languages
 import filmkit.repository as repository
+import filmkit.script as film_script
 import filmkit.sources as sources
 from filmkit.declared import Declared
 from filmkit.film import FILM
 from filmkit.narration.thought_groups import segment_words
-from filmkit.production import CODES, Edition
+from filmkit.production import CODES
 
 # The folder of picture sources, and the files below it that hold words a viewer may see.
 PICTURE = "picture"
@@ -303,7 +304,7 @@ def places(scripts: dict[str, dict] | None = None) -> dict[str, list[Place]]:
     (read unless given), and under `ENTRY` the entry page's: one page for every edition, each
     run of its shown text and each of its labels a place of that one name."""
     if scripts is None:
-        scripts = {code: repository.read(Edition(code).script) for code in CODES}
+        scripts = {code: film_script.read(code) for code in CODES}
     gathered = {code: edition_places(code, script) for code, script in scripts.items()}
     try:
         page = (repository.ROOT / FILM.entry).read_text(encoding="utf-8")
@@ -545,7 +546,7 @@ def check() -> dict:
     pinned = sources.manifest()
     contract = load(FILM.concepts, pinned)
     compared, failures = quotations(contract, pinned)
-    scripts = {code: repository.read(Edition(code).script) for code in CODES}
+    scripts = {code: film_script.read(code) for code in CODES}
     failures += declarations(contract, scripts)
     failures += counterexamples(contract, {**places(scripts), "picture": picture_places()})
     failures += number_parity(contract.number, scripts)

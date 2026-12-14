@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING
 
 import filmkit.media as media
 import filmkit.repository as repository
+import filmkit.script as film_script
 import filmkit.sources as sources
 from filmkit.film import CHAPTER_VALUES, FILM
 from filmkit.graph import target
@@ -106,7 +107,7 @@ def candidate_picture_inputs(edition: Edition) -> tuple[dict, dict]:
     assembly records for that script.
     """
     places = stage_places(edition)
-    script, script_sha256 = read_bound(places["script"])
+    script, script_sha256 = film_script.read_bound(edition.code)
     timeline, timeline_sha256 = read_bound(places["timeline"])
     try:
         anchors.require(script, edition.code)

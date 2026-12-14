@@ -51,6 +51,7 @@ import re
 from dataclasses import dataclass
 
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.film import FILM, timeline_values
 from filmkit.graph import target
 from filmkit.languages import pattern
@@ -283,7 +284,7 @@ def require_editions() -> dict[str, dict[str, list[Anchor]]]:
     found, refusals = {}, []
     for code in CODES:
         try:
-            found[code] = require(repository.read(Edition(code).script), code)
+            found[code] = require(film_script.read(code), code)
         except AnchorError as error:
             refusals.append(str(error))
     if refusals:
@@ -418,7 +419,7 @@ def main(argv: list[str] | None = None) -> None:
         marked = require_editions()
     except AnchorError as error:
         raise SystemExit(str(error)) from None
-    listed = report(marked, {code: repository.read(Edition(code).script) for code in CODES})
+    listed = report(marked, {code: film_script.read(code) for code in CODES})
     print(json.dumps(listed, ensure_ascii=False) if options.json else "\n".join(printed(listed)))
 
 

@@ -34,6 +34,7 @@ import json
 from typing import TYPE_CHECKING
 
 import filmkit.repository as repository
+import filmkit.script as film_script
 import filmkit.soundtrack.assembly as assembly
 from filmkit.captions import CaptionError
 from filmkit.narration.selection import SelectionError
@@ -177,7 +178,7 @@ def _each(
     edition: Edition, variants: dict[str, dict] | None
 ) -> Iterator[tuple[dict, Exception | None]]:
     """Each policy's report with its refusal as it is measured, the script's own first."""
-    script = repository.read(edition.script)
+    script = film_script.read(edition.code)
     designed = policies(script, variants or {})
     bound = _bound(script, edition)
     for name, (policy, releases) in designed.items():

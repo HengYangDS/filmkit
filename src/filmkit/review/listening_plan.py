@@ -42,6 +42,7 @@ import filmkit.narration.readings as readings
 import filmkit.narration.terms as narration_terms
 import filmkit.narration.voice_readings as voice_readings
 import filmkit.repository as repository
+import filmkit.script as film_script
 import filmkit.soundtrack.gates as sound_gates
 import filmkit.sources as sources
 from filmkit.declared import named_fields
@@ -525,7 +526,7 @@ def listening_plan(out: Path) -> dict:
         except PronunciationError as error:
             raise ReviewError(str(error)) from None
         script_path, cast_path = edition.script, edition.cast
-        script, cast = repository.read(script_path), repository.read(cast_path)
+        script, cast = film_script.read(edition.code), repository.read(cast_path)
         found = derivation(code, part, script)
         parts[edition.language] = found.part
         entries += found.entries

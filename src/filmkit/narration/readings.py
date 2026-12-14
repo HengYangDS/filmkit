@@ -91,6 +91,7 @@ import filmkit.languages as languages
 import filmkit.narration.hearings as hearings
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.film import FILM, Heard
 from filmkit.graph import places as place_rule
 from filmkit.narration import anchors
@@ -473,7 +474,7 @@ def plan_rows(code: str) -> list[dict]:
         return []
     contract, _ = pronunciation(code)
     words, _ = declared_words(contract)
-    written = edition_thoughts(repository.read(Edition(code).script), contract, "text")
+    written = edition_thoughts(film_script.read(code), contract, "text")
     rows, _ = respelled_rows(written, words, contract, code)
     voice_readings.voiced(rows, written, contract, words, heard_readings(code))
     return rows
@@ -558,7 +559,7 @@ def propose() -> list[dict]:
     reports = []
     for code in (code for code in CODES if languages.checks(code, languages.PINYIN_READINGS)):
         edition = Edition(code)
-        script = repository.read(edition.script)
+        script = film_script.read(edition.code)
         contract, digest = pronunciation(code)
         words, _failures = declared_words(contract)
         rows = proposals(edition_thoughts(script, contract, "text"), words, code)
@@ -608,7 +609,7 @@ def check(code: str, *, write: bool = True) -> dict:
     from filmkit.review.listening_plan import UnreadableReadings, derivation
 
     edition = Edition(code)
-    script = repository.read(edition.script)
+    script = film_script.read(edition.code)
     path = edition.places.pronunciation
     try:
         contract, digest = pronunciation(code)

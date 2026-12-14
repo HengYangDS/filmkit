@@ -45,12 +45,13 @@ from pydantic import Field
 
 import filmkit.edition_texts as edition_texts
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.captions.phrasing import segment_caption_phrases
 from filmkit.film import FILM, Declared
 from filmkit.narration import script_edits
 from filmkit.narration.anchors import Thought
 from filmkit.narration.text_map import TextMap
-from filmkit.production import CODES, Edition
+from filmkit.production import CODES
 
 # A run of ellipses, which parts a cell's pieces; a table cell's bound, a bar that no backslash
 # escapes; and the bold marks a cell loses.
@@ -101,7 +102,7 @@ def apply_sheets(path: str, *, dry_run: bool = False) -> dict:
             apply; nothing is written on a refusal.
     """
     table = Sheets.model_validate(tomllib.loads((repository.ROOT / path).read_text("utf-8")))
-    scripts = {code: repository.read(Edition(code).script) for code in CODES}
+    scripts = {code: film_script.read(code) for code in CODES}
     texts = _texts(scripts)
     entered = _Entered(dict(texts))
     for sheet in table.sheets:

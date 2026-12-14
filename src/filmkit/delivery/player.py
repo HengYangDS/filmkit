@@ -52,6 +52,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import filmkit.languages as languages
 import filmkit.repository as repository
+import filmkit.script as film_script
 from filmkit.captions.documents import clock, transcript_parts
 from filmkit.captions.timing import shown_text, typeset
 from filmkit.film import FILM
@@ -396,7 +397,7 @@ def player_page(edition: Edition, version: str) -> str:
     files."""
     code = edition.code
     words = player_words(code)
-    title = escape(typeset(repository.read(edition.script)["title"], code))
+    title = escape(typeset(film_script.read(edition.code)["title"], code))
     timeline = repository.read(edition.timeline)
     runtime = runtime_label(edition.runtime_in(timeline))
     parts = transcript_parts(timeline["segments"], code)

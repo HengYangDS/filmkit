@@ -55,6 +55,7 @@ from pathlib import Path
 import filmkit.picture.still_scan as still_scan
 import filmkit.register as register
 import filmkit.repository as repository
+import filmkit.script as film_script
 import filmkit.sources as sources
 import filmkit.specification as specification
 from filmkit.film import FILM
@@ -314,7 +315,7 @@ def prompt_context(out_dir: Path, previous: Path | None, changes: Path | None) -
     current scripts, assemblies and declaration hold; the previous round's directory only when
     there is one.
     """
-    policies = {code: repository.read(Edition(code).script)["voice_performance"] for code in CODES}
+    policies = {code: film_script.read(code)["voice_performance"] for code in CODES}
 
     def each(value) -> str:
         """A policy's value for every edition in the declared order, by its language's name."""
