@@ -183,7 +183,12 @@ def test_an_audit_only_preview_stages_a_chapter_and_judges_it_as_the_gate_does(
         name: records.stated(part).sha256 for name, part in bindings.pictured(edition).items()
     }
     named |= tables
-    assert {"declaration.identity", "declaration.editions", "declaration.picture"} == set(tables)
+    assert set(tables) == {
+        "declaration.identity",
+        "declaration.editions.codes",
+        "declaration.picture",
+        "declaration.editions.zh.picture",
+    }
     assert {key: judged[key] for key in named} == named
     assert "declaration_sha256" not in judged
     assert json.loads(out.splitlines()[-1]) == {

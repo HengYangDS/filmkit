@@ -194,6 +194,56 @@ NARRATION = "narration"
 FLOW_AND_TERMS = f"{NARRATION}.flow_and_terms"
 
 
+# The skeleton's table and its two parts: the chapter ids each with its segment ids, in order,
+# which every reader of a script joins it with, and each segment's source sections by its id,
+# which the shot plan states (design decision 3 of hold-the-film-skeleton-once).
+CHAPTERS = "chapters"
+ORDER = f"{CHAPTERS}.order"
+SECTIONS = f"{CHAPTERS}.sections"
+# The editions' table and its part every node binds: the declared codes, in order.
+EDITIONS = "editions"
+CODES = f"{EDITIONS}.codes"
+# The sound gate's table, whose clarity lines the gate and the judgment around a narration read
+# (design decision 4 of hold-the-film-skeleton-once).
+SOUND = "sound"
+
+
+def edition_part(code: str, table: str) -> str:
+    """The name of the part of the editions' table that holds an edition's keys marked with a
+    table (`film.ReadWith`), which a node that binds that table binds for its edition."""
+    return f"{EDITIONS}.{code}.{table}"
+
+
+def chapters_parts(table: object) -> dict[str, object]:
+    """The parts of the skeleton's table as its JSON holds them (`ORDER`, `SECTIONS`)."""
+    chapters = [c for c in table if isinstance(c, dict)] if isinstance(table, list) else []
+
+    def segments(chapter: dict) -> list[dict]:
+        held = chapter.get("segments")
+        return [s for s in held if isinstance(s, dict)] if isinstance(held, list) else []
+
+    return {
+        ORDER: [[c.get("id"), [s.get("id") for s in segments(c)]] for c in chapters],
+        SECTIONS: {s.get("id"): s.get("source_sections") for c in chapters for s in segments(c)},
+    }
+
+
+def editions_parts(table: object) -> dict[str, object]:
+    """The parts of the editions' table as its JSON holds them: the codes in order (`CODES`), and
+    for each edition, by each table that marks its keys, those of its keys that it states."""
+    import filmkit.film as film
+
+    editions = table if isinstance(table, dict) else {}
+    marked = film.read_with()
+    found: dict[str, object] = {CODES: list(editions)}
+    for code, values in editions.items():
+        held = values if isinstance(values, dict) else {}
+        for name in dict.fromkeys(marked.values()):
+            stated = {key: held[key] for key in held if marked.get(key) == name}
+            found[edition_part(code, name)] = stated
+    return found
+
+
 def heard(code: str) -> str:
     """The name of the part of the narration table that holds an edition's hearings."""
     return f"{NARRATION}.heard.{code}"
@@ -201,7 +251,8 @@ def heard(code: str) -> str:
 
 def table_of(name: str) -> str:
     """The table of the declaration that holds a part of it by the part's name: the narration
-    table for each of its parts, and a table itself for a table."""
+    table, the skeleton's or the editions' for each of its parts, and a table itself for a
+    table."""
     return name.partition(".")[0]
 
 
@@ -221,10 +272,12 @@ def narration_parts(table: dict, codes: Iterable[str]) -> dict[str, object]:
 
 def digests_of(tables: dict[str, object]) -> dict[str, str]:
     """The digest of each table of a declaration's JSON, and of each part of its narration table
-    (`narration_parts`), over the editions its `editions` table names."""
-    narration, editions = tables.get(NARRATION), tables.get("editions")
+    (`narration_parts`), over the editions its `editions` table names, of its skeleton
+    (`chapters_parts`) and of its editions' table (`editions_parts`)."""
+    narration, editions = tables.get(NARRATION), tables.get(EDITIONS)
     codes = editions if isinstance(editions, dict) else {}
     found = narration_parts(narration, codes) if isinstance(narration, dict) else {}
+    found |= chapters_parts(tables.get(CHAPTERS)) | editions_parts(editions)
     return {name: canonical(value) for name, value in {**tables, **found}.items()}
 
 

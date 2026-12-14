@@ -103,6 +103,16 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   `[narration.flow] speaking_rate_limit` leave their tables. The engine refuses a film in which some
   editions state a floor and others do not, naming the edition without one, and a thought line
   without floors.
+- **Each node binds the parts of the declaration it reads, so an edit reaches only the nodes that
+  read it** (OpenSpec Change `hold-the-film-skeleton-once`). The skeleton is bound by its parts:
+  `chapters.order`, the chapter and segment ids in order, wherever a node binds a script, and
+  `chapters.sections`, the source sections of each segment, by `package-film`. The editions table is
+  bound by its codes and, for each table a node binds, the keys of its edition marked with that
+  table. An edit of a segment title or an anchor mark now leaves `filmkit narrate` and
+  `filmkit select` fresh, a summary edited in one edition makes only the package of that edition
+  stale, and a speaking-rate line, caption terms or clarity floor edited in one edition reaches
+  the nodes of that edition alone. The check of what each run opens counts a part read with its
+  table.
 
 ### Fixed
 

@@ -30,9 +30,8 @@ import filmkit.tools as tools
 from filmkit.film import FILM
 from filmkit.graph import build_command, key, runs
 from filmkit.graph.bindings import (
-    ASSEMBLED,
     LOADED,
-    NARRATED,
+    assembled,
     authored,
     caches,
     check_outputs,
@@ -47,6 +46,7 @@ from filmkit.graph.bindings import (
     gated,
     metadata,
     named,
+    narrated,
     narration,
     native,
     only,
@@ -186,7 +186,7 @@ TABLE = (
     ),
     Node(
         "narrate",
-        {"default": lambda e: declared(e, NARRATED) | sources(e)},
+        {"default": lambda e: narrated(e) | sources(e)},
         lambda e: narration(e) | caches(e),
         "gpu",
         gpu=True,
@@ -211,7 +211,7 @@ TABLE = (
         "assemble",
         {
             "default": lambda e: (
-                declared(e, ASSEMBLED)
+                assembled(e)
                 | authored(e)
                 | {"pronunciation": sources(e)["pronunciation"]}
                 | {

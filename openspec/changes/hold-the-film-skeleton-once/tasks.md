@@ -87,7 +87,7 @@ and `tests/graph/test_opens.py`.
       the floors refused for an edition without one and an edition's speaking-rate line of another
       kind refused, `tests/graph/test_records.py` holds the flow and terms part of a declaration
       without a speaking-rate line equal to one written before 0.45.0, and they pass.
-- [ ] 3.2 Bind `chapters.order` wherever a script is bound, `chapters.sections` for `package-film`,
+- [x] 3.2 Bind `chapters.order` wherever a script is bound, `chapters.sections` for `package-film`,
       `editions.codes` for every node in place of `editions`, for each node that binds a table the
       part `editions.<code>.<table>` of its edition, every edition for a film-wide node, and for
       `narrate` its edition's parts `narration`, `captions` and `sound` and the table `sound`, for
@@ -104,7 +104,7 @@ and `tests/graph/test_opens.py`.
       `tests/narration/test_converge_rate.py` holds the narration after the speaking-rate line
       edited reusing every take, keeping a take the new line passes and giving candidates to one it
       refuses; and they pass.
-- [ ] 3.3 Let the check of what each run opens take a read of `chapters` or `editions` as a read of
+- [x] 3.3 Let the check of what each run opens take a read of `chapters` or `editions` as a read of
       each part of it that a node declares, as it takes the narration table, and count
       `editions.codes` among the parts every run reads (design decision 3). Done when
       `tests/graph/test_opens.py` holds `select:zh`'s run of the sample's stand-ins reporting no

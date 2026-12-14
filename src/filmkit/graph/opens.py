@@ -366,8 +366,9 @@ class Report:
     """What the check found: each read or write outside a node's declaration; each exemption,
     by its reason, with the nodes it covered; the nodes whose tools are seen only through their
     arguments; the nodes that ran; the labels that name no node of the table; and, by node, the
-    tables of the declaration it declares that its run did not read, beyond those every run
-    reads as the engine loads (`bindings.LOADED`)."""
+    tables of the declaration and parts of them it declares that its run did not read, a part
+    read with its table (`records.table_of`), beyond the tables every run reads as the engine
+    loads (`bindings.LOADED`), the identity and the editions', every part of it with it."""
 
     findings: list[str] = field(default_factory=list)
     exempted: dict[str, set[str]] = field(default_factory=dict)
@@ -608,7 +609,11 @@ def check(log: Path, table=None) -> Report:
         )
     for name, judging in judged.items():
         read = judging.read | set(bindings.LOADED)
-        unread = sorted(part for part in judging.tables if records.table_of(part) not in read)
+        unread = sorted(
+            part
+            for part in judging.tables
+            if part not in read and records.table_of(part) not in read
+        )
         if unread:
             report.unread[name] = unread
     return report

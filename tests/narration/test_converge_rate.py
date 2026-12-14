@@ -292,3 +292,25 @@ def test_a_thought_takes_the_nearest_tempo_whose_candidates_are_not_all_too_fast
 
 def test_a_cast_without_rate_references_narrates_from_the_editions_reference():
     assert narration_converge.rate_for({}, "a/reference.wav", {}, fast=True, takes=[]) is None
+
+
+def test_a_line_declared_since_keeps_every_take_it_passes_and_gets_candidates_for_one_it_refuses(
+    timed, studio, voiced, monkeypatch
+):
+    # The line is the edition's own value, in its table (design decision 3 of
+    # hold-the-film-skeleton-once): a narration after it is declared reuses every take, keeps the
+    # one it passes and makes candidates for the one it refuses alone.
+    timed([voiced(), voiced()])
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    assert studio.said == []
+    declare_line(monkeypatch, LINE)
+    bind_rates(0.92)
+    studio.aligner.generate = paced
+    studio.sound = lambda seed, _text: voiced(seconds=SLOW_SECONDS if seed == seed_of(11) else 2.0)
+    cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    (entry,) = record_of()["thoughts"]
+    assert (entry["thought"], entry["first"]["failed"]) == ("26.1", ["speaking_rate"])
+    assert [take["failed"] for take in entry["candidates"]] == [[]]
+    # The second thought's take the line passes was kept: no candidate was made for it.
+    assert studio.said == [(seed_of(11), "First thought.")]
+    assert list(repository.read(Edition("en").cast)["retakes"]["26"]["groups"]) == ["1"]

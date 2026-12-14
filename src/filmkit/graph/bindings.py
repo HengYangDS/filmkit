@@ -22,9 +22,20 @@ import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
 import filmkit.review.clarity as clarity
 from filmkit.declared_sources import CAST_LOADED, citations, holds_identity, rate_references
-from filmkit.film import FILM
+from filmkit.film import FILM, read_with
 from filmkit.graph.nodes import Places, stands
-from filmkit.graph.records import FLOW_AND_TERMS, Folder, Part, heard
+from filmkit.graph.records import CODES as EDITION_CODES
+from filmkit.graph.records import (
+    FLOW_AND_TERMS,
+    ORDER,
+    SECTIONS,
+    SOUND,
+    Folder,
+    Part,
+    edition_part,
+    heard,
+    table_of,
+)
 from filmkit.narration import alignment_records, readings, transcript_records
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import SPOKEN
@@ -42,10 +53,12 @@ if TYPE_CHECKING:
 # (`opens.Report.unread`), but the source check, which binds the declaration whole as a file and
 # which it holds only to the tables it declares and did not read; the others are read from their
 # owners' code (2026-11-25). Every run reads the film's identity, by the file prefix
-# that every place takes (`production.Edition`), and its editions, which every engine process
-# derives as it loads (`production.CODES`). No node reads the release's sources, which
-# `filmkit release` reads (decision 15).
-LOADED = ("identity", "editions")
+# that every place takes (`production.Edition`), and its editions' codes, which every engine
+# process derives as it loads (`production.CODES`); a node that binds a table binds, for its
+# edition, the part of the editions' table marked with it (`declared`; design decision 3 of
+# hold-the-film-skeleton-once). No node reads the release's sources, which `filmkit release` reads
+# (decision 15).
+LOADED = ("identity", EDITION_CODES)
 # The narration's: the pronunciation the editions share (`narration.synthesis`,
 # `narration.pronunciation`), so that an edit of the composition, of another edition's script or
 # of the narration's table leaves it fresh (design decision 9).
@@ -64,11 +77,9 @@ GATED = (*LOADED, "captions", "review")
 # A stage's, a picture's and its checks': the fonts and the picture's exceptions and switches
 # (`picture.rendering`, `picture.gates`, `picture.derivation`, `chain.geometry_check`).
 PICTURED = (*LOADED, "picture")
-# The player page's: its colours (`delivery.player`).
-PLAYED = (*LOADED, "player")
-# What every reader of an edition's script joins it with: the film's chapters and segments in
-# their order (`filmkit.script`; design decision 3 of hold-the-film-skeleton-once).
-ORDER = "chapters"
+# The player page's: its colours (`delivery.player`), and the shot plan's: each segment's source
+# sections (`delivery.packaging.refresh_shot_plan`).
+PLAYED = (*LOADED, "player", SECTIONS)
 
 
 def root(path: str | Path) -> Path:
@@ -84,12 +95,18 @@ def named(bindings: dict[str, Path]) -> Places:
     return Places({name.removesuffix("_sha256"): path for name, path in bindings.items()})
 
 
-def declared(edition: Edition | None, tables: tuple[str, ...]) -> Places:
+def declared(edition: Edition | None, tables: tuple[str, ...], own: tuple[str, ...] = ()) -> Places:
     """What a node reads of the film's declaration, which every command loads: the tables its run
-    reads."""
-    del edition
+    reads, and of the editions' table, for its edition, or for every edition where it is
+    film-wide, the part marked with each of those tables (`film.ReadWith`) and with each table
+    `own` names, whose keys its run reads through its edition (design decision 3 of
+    hold-the-film-skeleton-once)."""
     path = root(repository.DECLARATION)
-    return Places({f"declaration.{t}": Part(path, t) for t in tables})
+    marked = set(read_with().values())
+    bound = [t for t in dict.fromkeys([*map(table_of, tables), *own]) if t in marked]
+    codes = [edition.code] if edition else CODES
+    parts = [*tables, *(edition_part(code, t) for code in codes for t in bound)]
+    return Places({f"declaration.{t}": Part(path, t) for t in parts})
 
 
 def selected(edition: Edition) -> Places:
@@ -105,7 +122,21 @@ def gated(edition: Edition) -> Places:
     (`soundtrack.gates.thought_findings`)."""
     held = clarity.thought_lines(edition.code, film=FILM).line is not None
     hearings = (heard(edition.code),) if held else ()
-    return declared(edition, (*GATED, *hearings))
+    return declared(edition, (*GATED, *hearings), own=(SOUND,))
+
+
+def narrated(edition: Edition) -> Places:
+    """What the narration reads of the declaration (`NARRATED`), with the sound gate's table, whose
+    lines the judgment around the run reads and its run does not, and its edition's parts that the
+    judgment reads: its speaking-rate line, its caption terms and its clarity floor (design
+    decision 3 of hold-the-film-skeleton-once)."""
+    return declared(edition, (*NARRATED, SOUND), own=("narration", "captions", "sound"))
+
+
+def assembled(edition: Edition) -> Places:
+    """What the assembly reads of the declaration (`ASSEMBLED`), with its edition's caption terms,
+    which its caption phrasing reads."""
+    return declared(edition, ASSEMBLED, own=("captions",))
 
 
 def pictured(edition: Edition | None) -> Places:

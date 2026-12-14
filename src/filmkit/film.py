@@ -103,6 +103,14 @@ class ReadWith:
     table: str
 
 
+def read_with() -> dict[str, str]:
+    """Each key of an edition's table by the table whose readers read it (`ReadWith`)."""
+    return {
+        name: next(mark.table for mark in field.metadata if isinstance(mark, ReadWith))
+        for name, field in EditionDeclaration.model_fields.items()
+    }
+
+
 def to_hundredth(value: float) -> float:
     """Hold a value to two decimals."""
     if round(value, 2) != value:

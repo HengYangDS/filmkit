@@ -52,8 +52,7 @@ def film(tmp_path, monkeypatch):
     (root / "secret.txt").write_text("secret")
     monkeypatch.setattr(repository, "ROOT", root)
     table = nodes.load(
-        [stand_in("stand", ["in.txt"], ["out.json"]), stand_in("other", ["out.json"])],
-        ("zh",),
+        [stand_in("stand", ["in.txt"], ["out.json"]), stand_in("other", ["out.json"])], ("zh",)
     )
     return root, tmp_path / "opens.jsonl", table
 
@@ -272,8 +271,16 @@ def test_every_node_the_light_suite_runs_reads_and_writes_only_what_it_declares(
     # The seam reads and writes the run records with the recorder quiet, so no run reads one
     # under an exemption.
     assert not any(reason.startswith("records") for reason in report.exempted)
-    # Each node binds the tables of the declaration its run reads, and no other.
-    assert report.unread == {}
+    # Each node binds the tables of the declaration its run reads, and no other. The log holds
+    # the light suite's chain alone: the narration's runs, which bind the sound gate's table
+    # (design decision 3 of hold-the-film-skeleton-once), are not among them. The selection and
+    # the stage bind their edition's part marked with a table they bind without reading it, the
+    # over-binding decision 3 states: the check reports it and no table.
+    assert report.unread == {
+        "select:en": ["editions.en.narration"],
+        "select:zh": ["editions.zh.narration"],
+        "stage-picture:zh": ["editions.zh.picture"],
+    }
 
 
 @pytest.mark.ffmpeg
@@ -554,3 +561,43 @@ def test_an_edit_of_the_player_s_colours_reaches_the_two_packages_alone():
     table = chain.table()
     readers = {key for key in table.edges if "player" in bound_tables(table, key)}
     assert readers == {f"package-film:{code}" for code in table.codes}
+
+
+def test_a_read_of_the_skeleton_is_a_read_of_the_part_the_node_declares(declared_film):
+    # A node that binds `chapters.order` reads the skeleton through the order (`script.read`),
+    # and the recorder sees the table read: a table read is a read of each part of it the node
+    # declares (design decision 3 of hold-the-film-skeleton-once).
+    root, log, _ = declared_film
+    order = records.Part(root / repository.DECLARATION, records.ORDER)
+    reader = nodes.Node(
+        "reader",
+        {"default": lambda e: {"declaration.chapters.order": order}},
+        lambda e: {},
+        "light",
+    )
+    python_child(root, log, "from filmkit.film import FILM\nFILM.chapters\n", "reader:zh")
+    report = opens.check(log, nodes.load([reader], ("zh",)))
+    assert (report.ok, report.unread) == (True, {}), report.findings
+
+
+def test_a_node_that_reads_the_skeleton_and_binds_no_part_of_it_fails(declared_film):
+    root, log, _ = declared_film
+    reader = nodes.Node("reader", {"default": lambda e: {}}, lambda e: {}, "light")
+    python_child(root, log, "from filmkit.film import FILM\nFILM.chapters\n", "reader:zh")
+    report = opens.check(log, nodes.load([reader], ("zh",)))
+    (finding,) = report.findings
+    assert "read the declaration's table chapters, which its declaration does not name" in finding
+
+
+def test_a_part_of_the_editions_table_declared_and_not_read_is_reported(declared_film):
+    root, log, _ = declared_film
+    part = records.Part(root / repository.DECLARATION, records.edition_part("zh", "picture"))
+    reader = nodes.Node(
+        "reader",
+        {"default": lambda e: {"declaration.editions.zh.picture": part}},
+        lambda e: {},
+        "light",
+    )
+    python_child(root, log, "from filmkit.film import FILM\nFILM.picture\n", "reader:zh")
+    report = opens.check(log, nodes.load([reader], ("zh",)))
+    assert report.unread == {"reader:zh": ["editions.zh.picture"]}
