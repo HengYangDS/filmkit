@@ -116,8 +116,6 @@ GENERATED = RELEASE.parts[0]
 # The owners' refusals that the command reports in one line, as the manifest's error; any other
 # exception keeps its traceback.
 OWNERS = (*verification.REFUSALS, delivery_folder.DeliveryRefusedError, packaging.PackagingError)
-# How many differing members of the delivery folder a refusal names before it counts the rest.
-NAMED = 5
 
 
 @contextmanager
@@ -166,8 +164,10 @@ def require_delivered() -> None:
     differing = delivery_folder.differing_members(repository.ROOT, folder)
     if differing:
         named = [f"{path} {found}" for path, found in differing.items()]
-        rest = len(named) - NAMED
-        listed = ", ".join(named[:NAMED]) + (f", and {rest} more" if rest > 0 else "")
+        rest = len(named) - delivery_folder.NAMED
+        listed = ", ".join(named[: delivery_folder.NAMED]) + (
+            f", and {rest} more" if rest > 0 else ""
+        )
         msg = (
             f"The film's delivery folder {folder}, which {rule} gave, does not hold the build: "
             f"{listed}; deliver the build, then record the release"

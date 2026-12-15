@@ -102,6 +102,8 @@ PLAYERS = Path("build/evidence/delivery/player-check.json")
 # The destination entries a delivery preserves: Finder's files and the app-managed folder.
 FINDER_METADATA = ".DS_Store"
 APP_FOLDER = ".claude"
+# How many entries a refusal names before it counts the rest.
+NAMED = 5
 # macOS's own cp with its option that clones a file where the file system clones and copies it
 # elsewhere. It is named by its path: a cp that PATH holds first may be another's, as GNU's,
 # which refuses the option.
@@ -259,7 +261,7 @@ def refuse_unfit(root: Path, destination: Path, rule: str) -> None:
         preserved = (FINDER_METADATA, APP_FOLDER)
         others = sorted(entry.name for entry in place.iterdir() if entry.name not in preserved)
         if others:
-            listed = ", ".join(others[:5]) + (", ..." if len(others) > 5 else "")
+            listed = ", ".join(others[:NAMED]) + (", ..." if len(others) > NAMED else "")
             found = (
                 f"it holds {len(others)} entries ({listed}) and no {LANGUAGE_INDEX.name} of an "
                 "earlier delivery"
