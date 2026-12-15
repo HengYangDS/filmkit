@@ -234,6 +234,21 @@ def test_a_folder_that_does_not_stand_is_refused_naming_it_before_the_records(
 
 
 @pytest.mark.usefixtures("unleveled")
+def test_a_film_without_a_release_record_is_refused_naming_it_before_any_decode(
+    release, decodes, table_of
+):
+    table_of()
+    (repository.ROOT / reproduction.MANIFEST).unlink()
+    said = (
+        f"{reproduction.MANIFEST} cannot be read (No such file or directory): record the "
+        "release with filmkit release, or name the folder that holds one"
+    )
+    with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
+        cli.main(["verify", "--release"])
+    assert decodes == []
+
+
+@pytest.mark.usefixtures("unleveled")
 def test_a_comparison_that_passes_writes_its_whole_report_where_it_is_asked(
     release, table_of, capsys, tmp_path_factory
 ):

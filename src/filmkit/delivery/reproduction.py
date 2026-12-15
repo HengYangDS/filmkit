@@ -236,7 +236,15 @@ def check(release: Release) -> Release:
 def load() -> Release:
     """The release manifest, refused unless it records exactly what the editions publish."""
     try:
-        release = Release.model_validate_json((repository.ROOT / MANIFEST).read_bytes())
+        stated = (repository.ROOT / MANIFEST).read_bytes()
+    except OSError as error:
+        msg = (
+            f"{MANIFEST} cannot be read ({error.strerror}): record the release with filmkit "
+            "release, or name the folder that holds one"
+        )
+        raise ReproductionError(msg) from None
+    try:
+        release = Release.model_validate_json(stated)
     except ValidationError as error:
         msg = f"{MANIFEST} is not a release manifest: {error}"
         raise ReproductionError(msg) from None
