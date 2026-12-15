@@ -266,6 +266,39 @@ def test_a_kept_key_whose_output_differs_is_removed_and_its_node_run(table, monk
     assert key_of("assemble") == first
 
 
+def qualified(table, monkeypatch, codes):
+    """The table with `qualify`, which applies to the editions `codes` names and writes each
+    edition's qualification beside its timeline; the table."""
+
+    def writes(root, code):
+        return {"qualified": "qualified of " + stand_ins.read(root, f"{code}/timeline.json")}
+
+    node = replace(
+        stand_ins.stand_in(
+            "qualify", {"timeline": "{code}/timeline.json"}, {"qualified": "{code}/qualified.txt"}
+        ),
+        editions=lambda _codes: tuple(codes),
+        run=stand_ins.owner("qualify"),
+    )
+    monkeypatch.setitem(stand_ins.WRITES, "qualify", writes)
+    held = {**table.nodes, "qualify": node}
+    monkeypatch.setattr(runs, "table", lambda: held)
+    return nodes.load(held.values(), CODES)
+
+
+def test_a_node_that_leaves_an_edition_retires_that_edition_s_record_and_keys(table, monkeypatch):
+    # Finding 12: records were retired by name alone, so a node that stopped applying to one
+    # edition kept that edition's record and key folders answering for it.
+    in_zh = qualified(table, monkeypatch, ("zh",))
+    assert build.build(in_zh, ["all"]).status == 0
+    assert keys_of("qualify", "zh/qualified.txt")
+    in_en = qualified(table, monkeypatch, ("en",))
+    assert build.build(in_en, ["all"]).status == 0
+    assert not records.place("qualify", "zh").exists()
+    assert keys_of("qualify", "zh/qualified.txt") == []
+    assert records.place("qualify", "en").is_file()
+
+
 def test_a_kept_narration_is_adopted_only_where_its_store_holds_what_its_record_states(table):
     stand_ins.ran("narrate", "zh")
     first = key_of("narrate")

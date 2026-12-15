@@ -55,8 +55,8 @@
 
 ## 12. A record outside the plan is retired
 
-- [ ] 12.1 Red: in `tests/graph/test_keep.py`, moving `[picture] qualified` from `zh` to `en` retires the `zh` record and its key folders and keeps the node's `en` record.
-- [ ] 12.2 Compare `(name, code)` sets in `src/filmkit/graph/keep.py`; 12.1 passes.
+- [x] 12.1 Red: in `tests/graph/test_keep.py`, moving `[picture] qualified` from `zh` to `en` retires the `zh` record and its key folders and keeps the node's `en` record.
+- [x] 12.2 Compare `(name, code)` sets in `src/filmkit/graph/keep.py`; 12.1 passes.
 
 ## 13. A build's cleanup never changes its outcome
 
