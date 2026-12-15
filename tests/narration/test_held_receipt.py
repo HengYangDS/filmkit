@@ -10,6 +10,9 @@ import filmkit.narration.processes as narration_processes
 import filmkit.narration.synthesis as narration_synthesis
 import filmkit.repository as repository
 
+# The fixture that stands in for the voice model, as the synthesis's tests use it.
+voice = voice
+
 
 def test_a_receipt_another_run_holds_is_refused_in_one_line(tmp_path, voice):
     # A second run of one receipt while the first still runs is refused in one line that begins
