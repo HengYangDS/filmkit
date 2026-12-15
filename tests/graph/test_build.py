@@ -91,6 +91,30 @@ def test_an_edited_input_reruns_only_the_nodes_whose_inputs_then_change(table):
     assert build.build(table, ["all"]).ran == []
 
 
+def test_a_build_holds_a_node_the_plan_reports_not_ready_with_the_plan_s_reason(table, monkeypatch):
+    # A node whose input is missing is no work a build runs: it holds the node as waiting with
+    # the plan's reason (run-records, finding 10). The render here reads a file no node writes.
+    reads = stand_ins.stand_in(
+        "render",
+        {"stage": "{code}/stage.txt", "required": "{code}/never.txt"},
+        {"picture": "{code}/picture"},
+        "heavy",
+    )
+    held = {**table.nodes, "render": replace(table.nodes["render"], ways=reads.ways)}
+    monkeypatch.setattr(runs, "table", lambda: held)
+    table = nodes.load(held.values(), CODES)
+    for code in CODES:
+        (repository.ROOT / code / "never.txt").write_text(f"the {code} requirement")
+    build.build(table, ["all"])
+    (repository.ROOT / "zh/never.txt").unlink()
+    before = records.place("render", "zh").read_bytes()
+    built = build.build(table, ["render:zh"])
+    assert built.ran == []
+    assert records.place("render", "zh").read_bytes() == before
+    assert built.waiting == ["render:zh: held, not ready: input required missing: zh/never.txt"]
+    assert built.status == child_processes.REFUSED
+
+
 def test_a_gate_run_again_with_unchanged_inputs_downstream_leaves_the_waiting_node_unrun(
     table,
 ):

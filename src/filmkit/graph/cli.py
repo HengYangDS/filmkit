@@ -537,6 +537,8 @@ def built(targets: list[str]) -> int:
         print(f"adopted {key}")
     if done.held:
         print(f"held, behind a node that did not pass: {' '.join(done.held)}")
+    for line in done.waiting:
+        print(line)
     for said in (*done.refused, *done.failed):
         print(said, file=sys.stderr)
     return done.status

@@ -110,13 +110,15 @@ class Built:
     held: list[str] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
+    # The nodes the plan reported not ready, each with the plan's reasons in one line.
+    waiting: list[str] = field(default_factory=list)
 
     @property
     def status(self) -> int:
         """The command's exit status: a failure first, then a refusal or a node held."""
         if self.failed:
             return child_processes.UNFINISHED
-        held = self.refused or self.held
+        held = self.refused or self.held or self.waiting
         return child_processes.REFUSED if held else child_processes.FINISHED
 
 
@@ -190,6 +192,12 @@ def standing_line(key: str, line: str) -> str:
     line, named by its key, and why it was not run."""
     named = line if line.startswith(f"{key}: ") else f"{key}: {line}"
     return f"{named} (its last run's refusal; nothing it reads has changed, so it was not run)"
+
+
+def waiting_line(key: str, entry: plan.Entry) -> str:
+    """Why a node the plan reports not ready is held as waiting: the plan's reasons, which the
+    build states before it would run the node."""
+    return f"{key}: held, not ready: {'; '.join(reason.text for reason in entry.reasons)}"
 
 
 def heavy(entry: plan.Entry) -> bool:
@@ -328,6 +336,10 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
         if entry.standing is not None:
             stopped.add(key)
             built.refused.append(standing_line(key, entry.standing))
+            continue
+        if not entry.ready:
+            stopped.add(key)
+            built.waiting.append(waiting_line(key, entry))
             continue
         status, said = run_node(table, key)
         built.ran.append(key)

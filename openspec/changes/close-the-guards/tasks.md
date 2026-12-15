@@ -5,18 +5,18 @@
 
 ## 2. A narration holds its receipt's work folder
 
-- [ ] 2.1 Red: in `tests/narration/test_processes.py`, a second run of one receipt while the first holds the folder is refused naming the first's process, and a holder whose process ended does not refuse.
-- [ ] 2.2 Add the holder to `src/filmkit/narration/processes.py` above `clear_work`; 2.1 passes and `tests/narration/` passes.
+- [x] 2.1 Red: in `tests/narration/test_processes.py`, a second run of one receipt while the first holds the folder is refused naming the first's process, and a holder whose process ended does not refuse.
+- [x] 2.2 Add the holder to `src/filmkit/narration/processes.py` above `clear_work`; 2.1 passes and `tests/narration/` passes.
 
 ## 3. One build of a film at a time
 
-- [ ] 3.1 Red: in `tests/graph/test_build.py`, a second build of one film refuses in one line naming the first's process, and no file below `build/` changes.
-- [ ] 3.2 Take the film's build holder in `src/filmkit/graph/build.py` before the first node; 3.1 passes.
+- [x] 3.1 Red: in `tests/graph/test_build.py`, a second build of one film refuses in one line naming the first's process, and no file below `build/` changes.
+- [x] 3.2 Take the film's build holder in `src/filmkit/graph/build.py` before the first node; 3.1 passes.
 
 ## 4. The comparison survives what it cannot decode
 
-- [ ] 4.1 Red: in `tests/delivery/test_reproduction.py`, a truncated rebuilt film yields a failed layer naming the decoder's error, the report is written, and the command exits non-zero without a traceback.
-- [ ] 4.2 Catch the decode error where `reproduction.py` decodes and return the failed layer; 4.1 passes.
+- [x] 4.1 Red: in `tests/delivery/test_reproduction.py`, a truncated rebuilt film yields a failed layer naming the decoder's error, the report is written, and the command exits non-zero without a traceback.
+- [x] 4.2 Catch the decode error where `reproduction.py` decodes and return the failed layer; 4.1 passes.
 
 ## 5. A missing release record is the release command's refusal
 
@@ -45,8 +45,8 @@
 
 ## 10. The build runs what the plan says is ready
 
-- [ ] 10.1 Red: in `tests/graph/test_build.py`, a build told a node whose input is missing holds it as waiting with the plan's reason and runs no part of it.
-- [ ] 10.2 Hold a not-ready entry before `run_node` in `src/filmkit/graph/build.py`; 10.1 passes.
+- [x] 10.1 Red: in `tests/graph/test_build.py`, a build told a node whose input is missing holds it as waiting with the plan's reason and runs no part of it.
+- [x] 10.2 Hold a not-ready entry before `run_node` in `src/filmkit/graph/build.py`; 10.1 passes.
 
 ## 11. A refused retained recording is one line
 
