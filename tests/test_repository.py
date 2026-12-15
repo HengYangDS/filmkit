@@ -123,6 +123,31 @@ def test_a_text_is_written_beside_its_target_and_then_replaces_it(tmp_path, monk
     assert len(seen) == 3 and (tmp_path / "build/font.otf").read_bytes() == b"OTTO\x00"
 
 
+def test_a_sibling_an_ended_process_left_does_not_refuse_the_write(tmp_path, monkeypatch):
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    page = tmp_path / "build/page.html"
+    repository.write_text("build/page.html", "the first page\n")
+    # A writer ended after filling the sibling and before replacing its target.
+    left = page.with_name(f".{page.name}.{os.getpid()}.partial")
+    left.write_text("half a page\n")
+    repository.write_text("build/page.html", "the second page\n")
+    assert page.read_text() == "the second page\n"
+    assert not left.exists()
+
+
+def test_a_link_at_the_siblings_name_is_not_written_through(tmp_path, monkeypatch):
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    template = tmp_path / "template.html"
+    template.write_text("the template\n")
+    page = tmp_path / "build/page.html"
+    page.parent.mkdir()
+    left = page.with_name(f".{page.name}.{os.getpid()}.partial")
+    left.symlink_to(template)
+    repository.write_text("build/page.html", "the page\n")
+    assert page.read_text() == "the page\n"
+    assert template.read_text() == "the template\n"
+
+
 def test_an_entry_is_read_only_when_it_is_a_json_object_with_every_field(tmp_path, monkeypatch):
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     repository.write("entry.json", {"id": "01", "heard": "数据"})

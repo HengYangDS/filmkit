@@ -1,6 +1,7 @@
 """Narration in several processes: the count, the division of segments, the children's commands,
 and what a failed child leaves for the refusal."""
 
+import re
 import signal
 import sys
 
@@ -127,8 +128,7 @@ def test_each_child_is_the_synthesis_itself_on_its_segments_with_a_receipt_of_it
     started = starting(monkeypatch)
     receipt = root / RECEIPT
     ended = processes.narrate(SOURCES, [["01", "04"], ["02", "03"]], receipt)
-    work = "build/runtime/work/narration-processes"
-    work += "/build-evidence-editions-zh-ear-first-narration-receipt"
+    work = processes.work_folder(receipt).relative_to(root)
     synthesis = [sys.executable, "-B", "-m", "filmkit.narration.synthesis", "--language", "zh"]
     synthesis += ["--script", SOURCES[1], "--cast", SOURCES[2], "--folder", SOURCES[3]]
     assert [command for command, _ in started] == [
@@ -148,13 +148,20 @@ def test_each_child_is_the_synthesis_itself_on_its_segments_with_a_receipt_of_it
 
 def test_the_work_folder_is_named_after_the_receipts_whole_path_from_the_root(root):
     work = root / processes.WORK
-    assert processes.work_folder(root / RECEIPT) == (
-        work / "build-evidence-editions-zh-ear-first-narration-receipt"
+    named = processes.work_folder(root / RECEIPT)
+    assert named.parent == work
+    assert re.fullmatch(
+        r"build-evidence-editions-zh-ear-first-narration-receipt-[0-9a-f]{8}", named.name
     )
     # Two receipts that differ only high in their paths do not share a folder.
     first = processes.work_folder(root / "build/one/a/b/c/d/e/receipt.json")
     second = processes.work_folder(root / "build/two/a/b/c/d/e/receipt.json")
-    assert first == work / "build-one-a-b-c-d-e-receipt" != second
+    assert first != second
+    # Nor do two whose paths differ only by where a separator stands.
+    hyphenated = processes.work_folder(root / "build/one/a-b/c/receipt.json")
+    separated = processes.work_folder(root / "build/one/a/b-c/receipt.json")
+    assert hyphenated.name.startswith(separated.name.split("-")[0])
+    assert hyphenated != separated
     # A receipt outside the root, which the synthesis refuses, names no folder.
     with pytest.raises(ValueError, match="is not in the subpath"):
         processes.work_folder(root.parent / "receipt.json")

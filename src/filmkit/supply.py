@@ -27,7 +27,6 @@ the order of the table of parts (`PARTS`), or every part where it names none.
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 import tempfile
@@ -180,7 +179,7 @@ def supply_pinned(what: str, pin: Pin, file: str) -> dict:
     if place.is_file() and repository.sha(place) == pin.sha256:
         return {**said, "kept": True}
     place.parent.mkdir(parents=True, exist_ok=True)
-    partial = place.with_name(f".{place.name}.{os.getpid()}.partial")
+    partial = repository.partial_beside(place)
     try:
         try:
             fetch(pin.url, partial, deadline=DEADLINE)

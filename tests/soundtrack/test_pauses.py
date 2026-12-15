@@ -127,6 +127,13 @@ def test_pause_shapes_refuse_a_mean_their_range_cannot_keep():
     assert sum(shaped) / len(shaped) == pytest.approx(0.5)
 
 
+def test_no_pauses_take_no_floors():
+    assert soundtrack_pauses.mean_preserving_pauses([], 0.45, 0.45, 0.6) == []
+    # Floors that are no floors are refused even where there are no pauses.
+    with pytest.raises(soundtrack_pauses.PauseError, match="Every pause requires one floor"):
+        soundtrack_pauses.mean_preserving_pauses([], 0.45, 0.45, 0.6, floors=[0.3])
+
+
 def test_designed_quiet_enters_the_heard_part_of_a_join():
     rate = 1000
     voiced = np.full((200, 2), 5000, dtype=np.int16)

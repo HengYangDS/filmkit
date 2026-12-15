@@ -77,12 +77,12 @@ def mean_preserving_pauses(
     mean, so the shape changes while the total does not. Floors that the declared mean
     cannot fund are refused, as is a shape whose range cannot keep the mean.
     """
-    if not lengths:
-        return []
     floors = [0.0] * len(lengths) if floors is None else floors
     if len(floors) != len(lengths):
         msg = "Every pause requires one floor"
         raise PauseError(msg)
+    if not lengths:
+        return []
     if sum(max(low, floor) for floor in floors) > mean * len(lengths) + 1e-9:
         msg = "Thought boundaries need a larger declared statement pause"
         raise PauseError(msg)

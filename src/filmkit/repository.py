@@ -100,16 +100,27 @@ def read_entry(path: str | Path, fields: tuple[str, ...]) -> dict | None:
 UNREADABLE_ENTRY = "an entry that cannot be read; made again"
 
 
+def partial_beside(target: Path) -> Path:
+    """The sibling a write fills before it replaces `target`, named after the writer's process.
+
+    A file of that name is removed first: a writer ended before it replaced its target leaves
+    one, and the process number it named may come round again. The caller creates the sibling
+    anew, so nothing standing at the name is written through."""
+    partial = target.with_name(f".{target.name}.{os.getpid()}.partial")
+    partial.unlink(missing_ok=True)
+    return partial
+
+
 def write_bytes(path: str | Path, data: bytes) -> None:
     """Write a file's bytes whole, creating its folder.
 
-    The bytes go to a new sibling file that then replaces the target, so a reader never sees
-    a partial file and an interrupted write leaves the previous one in place. The file is
-    created like `Path.write_bytes` creates one, so its mode follows the umask.
+    The bytes go to a new sibling file (`partial_beside`) that then replaces the target, so a
+    reader never sees a partial file and an interrupted write leaves the previous one in place.
+    The file is created like `Path.write_bytes` creates one, so its mode follows the umask.
     """
     target = ROOT / path
     target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_name(f".{target.name}.{os.getpid()}.partial")
+    partial = partial_beside(target)
     descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     try:
         with os.fdopen(descriptor, "wb") as stream:
