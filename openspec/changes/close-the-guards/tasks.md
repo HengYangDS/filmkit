@@ -68,4 +68,4 @@
 - [x] 14.1 `openspec validate --changes close-the-guards` passes and `openspec status --change close-the-guards` reports four of four artifacts. Non-strict: a restated requirement longer than 500 characters warns under `--strict`, and each block this change restates is that long in the main spec.
 - [x] 14.2 `mise run check` passes on the change: the Node tests, the Markdown check and the Python suite.
 - [x] 14.3 A full proof passes under one host ticket on the landed head. Proven on `6cad303f`: thirteen gates pass,
-  `native-behavior` 391 s and `sample-sources` 7.9 s among them, exit 0.
+      `native-behavior` 391 s and `sample-sources` 7.9 s among them, exit 0.
