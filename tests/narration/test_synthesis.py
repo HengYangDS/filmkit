@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import shutil
 import wave
 from pathlib import Path
@@ -360,7 +361,8 @@ def test_a_place_below_the_root_is_inside_however_the_root_or_the_place_is_spell
     linked = narration_synthesis.below_root("--folder", "build/audio")
     assert linked == root / "build/audio"
     # The work of a narration's processes is filed by the receipt's path from the root.
-    assert narration_synthesis.processes.work_folder(spelled).name == "records-zh"
+    named = narration_synthesis.processes.work_folder(spelled)
+    assert re.fullmatch(r"records-zh-[0-9a-f]{8}", named.name)
     # A path that only passes through the root's other spelling lies outside.
     with pytest.raises(ValueError, match="which lies outside the film's root"):
         narration_synthesis.below_root("--folder", f"{alias}/../elsewhere/audio")

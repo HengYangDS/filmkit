@@ -24,6 +24,7 @@ None: each requirement this change states extends a capability the engine alread
 
 - `film-engine`: a file the engine writes whole is replaced from a sibling, and a sibling an ended process left does not refuse the write.
 - `narration-convergence`: a receipt's work folder is named after its whole path from the root, and no two receipts share one.
+- `run-records`: the check counts a write's `.partial` sibling as no access of the node, so removing a survivor is no undeclared removal.
 
 ## Impact
 

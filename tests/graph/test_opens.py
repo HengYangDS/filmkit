@@ -99,6 +99,22 @@ def test_a_record_written_through_repository_write_counts_as_its_target(film):
     assert "wrote else.json, which its outputs do not name" in finding
 
 
+def test_a_survivor_at_the_siblings_name_is_no_removal_of_the_node(film):
+    """A write fills its `.partial` sibling and removes the one an ended process left at that
+    name (`repository.partial_beside`): the fill, the removal and the rename are the engine's
+    own bookkeeping, and the target alone is the node's write."""
+    root, log, table = film
+    python_child(
+        root,
+        log,
+        "import os\n"
+        "sibling = repository.ROOT / f'.out.json.{os.getpid()}.partial'\n"
+        "sibling.write_text('left')\n"
+        "repository.write(repository.ROOT / 'out.json', {})\n",
+    )
+    assert opens.check(log, table).ok
+
+
 # Two keys of one node's runs, as two builds of other inputs give them.
 KEYS = ("0123456789abcdef", "fedcba9876543210")
 

@@ -14,6 +14,8 @@ import signal
 import pytest
 from real_processes import alive, gone
 
+import filmkit.narration.processes as narration_processes
+
 # Every test here has the deadline of a test that starts real processes, and their end.
 pytestmark = pytest.mark.usefixtures("processes")
 
@@ -84,7 +86,6 @@ def asking(command, log):
     return child
 processes.start = asking
 """
-WORK = "build/runtime/work/narration-processes/build-evidence-narration-receipt"
 SLOW = {"seconds": 60}
 
 
@@ -93,6 +94,10 @@ class Narration:
 
     def __init__(self, processes):
         self.processes, self.root = processes, processes.folder
+        # The folder of the children, named as the engine names it for the receipt PARENT narrates.
+        self.work = narration_processes.work_folder(
+            self.root / "build/evidence/narration-receipt.json", self.root
+        ).relative_to(self.root)
         (self.root / "content").mkdir()
         (self.root / "content/film.toml").write_text("")
         self.child = processes.script("child", CHILD)
@@ -141,12 +146,12 @@ def test_a_failing_child_is_named_once_the_other_has_run_to_its_end(narration):
     printed, refusal = parent.communicate(timeout=40)
     assert (parent.returncode, printed) == (1, "")
     assert refusal.strip() == (
-        f"A narration process failed: segments 01, 04 exited 3 ({WORK}/process-1.log: "
+        f"A narration process failed: segments 01, 04 exited 3 ({narration.work}/process-1.log: "
         "Traceback (most recent call last): | RuntimeError: no take)"
     )
     # The other child was not stopped: it wrote its line and ended by itself, and both logs stay.
-    assert (narration.root / WORK / "process-2.log").read_text() == '{"id": "02"}\n'
-    assert (narration.root / WORK / "process-1.log").read_text().endswith("no take\n")
+    assert (narration.root / narration.work / "process-2.log").read_text() == '{"id": "02"}\n'
+    assert (narration.root / narration.work / "process-1.log").read_text().endswith("no take\n")
     assert gone(narration.everyone(["01", "04"], ["02", "03"]), 5)
 
 
@@ -157,7 +162,10 @@ def test_a_child_that_is_killed_is_named_by_its_signal(narration):
     narration.processes.kill(slow["pid"])
     _, refusal = parent.communicate(timeout=40)
     assert parent.returncode == 1
-    assert f"A narration process failed: segments 02 exited -9 ({WORK}/process-2.log" in refusal
+    assert (
+        f"A narration process failed: segments 02 exited -9 ({narration.work}/process-2.log"
+        in refusal
+    )
     assert "segments 01" not in refusal
 
 
@@ -180,7 +188,7 @@ def test_a_narration_asked_to_end_ends_every_child_and_what_each_started(
     assert parent.returncode == 128 + number
     assert refusal.strip() == (
         f"The narration was stopped by {request_}; every narration process it had started (2) "
-        f"was ended with it; their logs are in {WORK}"
+        f"was ended with it; their logs are in {narration.work}"
     )
     assert not any(alive(pid) for pid in everyone)
 

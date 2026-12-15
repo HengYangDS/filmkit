@@ -25,7 +25,7 @@ SEGMENTS = {"01": GROUPS, "02": LONG, "03": GROUPS, "04": ["短句。", "又一�
 
 def work_of(root):
     """The folder of the children that narrate for the tests' receipt."""
-    return root / "build/runtime/work/narration-processes/receipt"
+    return processes.work_folder(root / "receipt.json", root)
 
 
 class Child:
@@ -87,7 +87,8 @@ def test_segments_to_generate_are_divided_and_the_one_receipt_is_in_segment_orde
     assert [child["ids"] for child in started] == ["02,04", "01,03"]
     for child in started:
         receipt = child["arguments"][child["arguments"].index("--receipt") + 1]
-        assert receipt.startswith("build/runtime/work/narration-processes/receipt/process-")
+        assert (tmp_path / receipt).parent == work_of(tmp_path)
+        assert (tmp_path / receipt).name.startswith("process-")
         assert child["arguments"][:6] == ARGUMENTS[:6]
     records = repository.read("receipt.json")["records"]
     assert [record["id"] for record in records] == ["01", "02", "03", "04"]

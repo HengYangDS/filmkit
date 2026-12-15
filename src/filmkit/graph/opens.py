@@ -532,9 +532,9 @@ def check(log: Path, table=None) -> Report:
     """A log compared with the table, the engine's by default, each access by the place of today
     it stands for (`stood_for`): each read outside a node's inputs of the way its record states,
     or of its default way, and outputs, each write outside its outputs and each write of a run in
-    its node's key folder of another run (`other_run`); a `.partial` sibling renamed over its
-    target is no write, the target is, and a rename's source that the same process did not write
-    is a removal from its place."""
+    its node's key folder of another run (`other_run`); a `.partial` sibling is no access of its
+    own, whether it is filled, renamed over its target or removed, and the target is the write; a
+    rename's source that the same process did not write is a removal from its place."""
     import filmkit.repository as repository
     from filmkit.graph import bindings, chain, records
 
@@ -557,6 +557,11 @@ def check(log: Path, table=None) -> Report:
         if judging.node.tools:
             report.unseen[access.node] = judging.node.tools
         kind, named = access.kind, (access.pid, access.path)
+        # The sibling a whole write fills (`repository.partial_beside`) is the engine's own
+        # bookkeeping: filling it, renaming it over its target and removing the one an ended
+        # process left are none of them the node's access.
+        if access.path.name.startswith(".") and access.path.name.endswith(".partial"):
+            continue
         if kind == "source" and named in wrote or kind == "write" and named in renamed:
             continue
         kind = "remove" if kind == "source" else kind

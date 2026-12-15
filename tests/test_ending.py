@@ -21,6 +21,8 @@ from pathlib import Path
 import pytest
 from real_processes import TAKEN, alive, gone, twice
 
+import filmkit.narration.processes as narration_processes
+
 # Every test here has the deadline of a test that starts real processes, and their end.
 pytestmark = pytest.mark.usefixtures("processes")
 
@@ -216,10 +218,20 @@ time.sleep(30)
 """
 SHARES = [["01", "04"], ["02", "03"]]
 CHILDREN = ("process-01-04", "process-02-03")
-STOPPED = (
-    "The narration was stopped by {request}; every narration process it had started (2) was "
-    "ended with it; their logs are in build/runtime/work/narration-processes/build-receipt"
-)
+
+
+def stopped(processes, request):
+    """The one line a narration stopped by `request` prints, naming the work folder as the
+    engine names it for the receipt the narration writes."""
+    work = narration_processes.work_folder(
+        processes.folder / "build/receipt.json", processes.folder
+    )
+    return (
+        f"The narration was stopped by {request}; every narration process it had started (2) was "
+        f"ended with it; their logs are in {work.relative_to(processes.folder)}"
+    )
+
+
 REQUESTS = {
     signal.SIGINT: "an interrupt",
     signal.SIGTERM: "a request to end (SIGTERM)",
@@ -251,7 +263,7 @@ def test_a_request_to_end_ends_the_children_and_the_command_with_one_line(proces
     command, children = narration(processes)
     command.send_signal(number)
     status, said = processes.ended(command)
-    assert said == [STOPPED.format(request=REQUESTS[number])]
+    assert said == [stopped(processes, REQUESTS[number])]
     assert status == exit_of(number)
     assert gone(children)
 
@@ -261,7 +273,7 @@ def test_the_synthesis_command_itself_ends_the_same_way(processes):
     command, children = narration(processes, "synthesis")
     command.send_signal(signal.SIGTERM)
     status, said = processes.ended(command)
-    assert (status, said) == (143, [STOPPED.format(request=REQUESTS[signal.SIGTERM])])
+    assert (status, said) == (143, [stopped(processes, REQUESTS[signal.SIGTERM])])
     assert gone(children)
 
 
@@ -524,7 +536,7 @@ def test_a_second_request_at_any_interval_changes_nothing_for_a_narration(proces
         twice(command.pid, signal.SIGTERM, signal.SIGTERM, delay)
         status, said = processes.ended(command)
         left = not gone(children, 5)
-        if left or status != 143 or said != [STOPPED.format(request=REQUESTS[signal.SIGTERM])]:
+        if left or status != 143 or said != [stopped(processes, REQUESTS[signal.SIGTERM])]:
             failed.append({"trial": trial, "microseconds": delay, "status": status, "left": left})
     assert failed == []
 
@@ -547,7 +559,7 @@ def test_a_request_while_the_children_are_being_ended_does_not_cut_their_end_sho
     # both had ended, by the request it had acted on.
     assert [processes.noted(f"{name}-ended")["parent"] for name in CHILDREN] == [command.pid] * 2
     assert not any(alive(child) for child in children)
-    assert processes.ended(command) == (143, [STOPPED.format(request=REQUESTS[signal.SIGTERM])])
+    assert processes.ended(command) == (143, [stopped(processes, REQUESTS[signal.SIGTERM])])
 
 
 def test_two_different_requests_end_the_command_once_by_the_one_it_acted_on(processes):
@@ -560,7 +572,7 @@ def test_two_different_requests_end_the_command_once_by_the_one_it_acted_on(proc
         twice(command.pid, signal.SIGTERM, signal.SIGINT, delay)
         status, said = processes.ended(command)
         acted = {exit_of(number): number for number in (signal.SIGINT, signal.SIGTERM)}[status]
-        assert said == [STOPPED.format(request=REQUESTS[acted])]
+        assert said == [stopped(processes, REQUESTS[acted])]
         assert gone(children, 5)
 
 
@@ -573,7 +585,7 @@ def test_a_request_to_the_narrations_group_which_the_narration_relays_leaves_no_
     narrate = processes.script("narrate", NARRATE)
     root = str(processes.folder)
     expected = [
-        STOPPED.format(request=REQUESTS[signal.SIGTERM]),
+        stopped(processes, REQUESTS[signal.SIGTERM]),
         "The narration was stopped by a request to end (SIGTERM); its running step was ended "
         "with it",
     ]
