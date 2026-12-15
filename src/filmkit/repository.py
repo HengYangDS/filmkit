@@ -92,7 +92,7 @@ def read_entry(path: str | Path, fields: tuple[str, ...]) -> dict | None:
     body nested deeper than the reader can follow is one that cannot be read."""
     try:
         entry = json.loads((ROOT / path).read_text())
-    except (OSError, ValueError, RecursionError):
+    except OSError, ValueError, RecursionError:
         return None
     return entry if isinstance(entry, dict) and all(field in entry for field in fields) else None
 
@@ -145,6 +145,50 @@ def write_bytes(path: str | Path, data: bytes) -> None:
 def write_text(path: str | Path, text: str) -> None:
     """Write a text file whole in UTF-8, creating its folder, as `write_bytes` writes bytes."""
     write_bytes(path, text.encode("utf-8"))
+
+
+class HeldError(RuntimeError):
+    """A folder that another live process holds."""
+
+
+def started(pid: int) -> str:
+    """When a process began, as `ps` states it, or nothing when no process of that number runs."""
+    completed = subprocess.run(
+        ["ps", "-o", "lstart=", "-p", str(pid)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return completed.stdout.strip() if completed.returncode == 0 else ""
+
+
+def hold(folder: Path) -> Path:
+    """Take a folder's holder: the file beside it that names the process which holds it.
+
+    The holder is created new with O_EXCL, and the process that takes it writes its number and
+    when it began (`started`). A holder that stands is read: its process gone, it is removed and
+    the holder taken again; its process running, it is refused in one line naming that process.
+    """
+    holder = folder.with_name(f".{folder.name}.holder")
+    holder.parent.mkdir(parents=True, exist_ok=True)
+    while True:
+        try:
+            descriptor = os.open(holder, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+        except FileExistsError:
+            try:
+                number, began = holder.read_text().splitlines()[:2]
+            except OSError, ValueError:
+                holder.unlink(missing_ok=True)
+                continue
+            if began and started(int(number)) == began:
+                if int(number) == os.getpid():
+                    return holder
+                raise HeldError(f"{folder} is held by process {number}")
+            holder.unlink(missing_ok=True)
+            continue
+        with os.fdopen(descriptor, "w") as stream:
+            stream.write(f"{os.getpid()}\n{started(os.getpid())}\n")
+        return holder
 
 
 def serialized(value: object) -> str:

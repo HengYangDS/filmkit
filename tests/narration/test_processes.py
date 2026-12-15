@@ -3,6 +3,7 @@ and what a failed child leaves for the refusal."""
 
 import re
 import signal
+import subprocess
 import sys
 
 import pytest
@@ -207,6 +208,48 @@ def test_clearing_the_work_of_a_receipt_removes_what_an_earlier_run_left(root, m
     assert not work.exists()
     assert [path.name for path in other.iterdir()] == ["process-1.log"]
     processes.clear_work(root / RECEIPT)
+
+
+def test_a_second_run_of_one_receipt_while_the_first_holds_it_is_refused(root):
+    receipt = root / RECEIPT
+    work = processes.work_folder(receipt)
+    code = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "import filmkit.repository as repository\n"
+        "repository.ROOT = Path(sys.argv[1])\n"
+        "repository.hold(Path(sys.argv[2]))\n"
+        "print('held', flush=True)\n"
+        "sys.stdin.read()\n"
+    )
+    child = subprocess.Popen(
+        [sys.executable, "-B", "-c", code, str(root), str(work)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert child.stdout.readline().strip() == "held"
+        with pytest.raises(repository.HeldError, match=rf"process {child.pid}"):
+            processes.clear_work(receipt)
+    finally:
+        child.stdin.close()
+        child.wait(timeout=30)
+        child.stdout.close()
+
+
+def test_a_holder_whose_process_ended_does_not_refuse(root):
+    receipt = root / RECEIPT
+    work = processes.work_folder(receipt)
+    work.mkdir(parents=True)
+    (work / "process-1.log").write_text("an earlier run's child\n")
+    ended = subprocess.Popen([sys.executable, "-c", "pass"])
+    ended.wait(timeout=30)
+    holder = work.with_name(f".{work.name}.holder")
+    holder.write_text(f"{ended.pid}\n{repository.started(ended.pid)}\n")
+    processes.clear_work(receipt)
+    assert not work.exists()
+    holder.unlink()
 
 
 @pytest.fixture

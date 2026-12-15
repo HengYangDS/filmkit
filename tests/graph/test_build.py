@@ -4,6 +4,8 @@ build-a-film-by-its-verbs)."""
 
 import json
 import signal
+import subprocess
+import sys
 from dataclasses import replace
 
 import pytest
@@ -27,7 +29,9 @@ def states(table):
     return {entry.key: entry.state for entry in plan.plan(table).entries}
 
 
-def test_a_chain_is_built_from_nothing_in_the_derived_order_and_a_second_build_runs_nothing(table):
+def test_a_chain_is_built_from_nothing_in_the_derived_order_and_a_second_build_runs_nothing(
+    table,
+):
     built = build.build(table, ["all"])
     assert set(built.ran) == keys(*EVERY) | {"entry"}
     assert built.ran == [key for key in table.order if key in built.ran]
@@ -37,6 +41,36 @@ def test_a_chain_is_built_from_nothing_in_the_derived_order_and_a_second_build_r
     assert records.read(records.place("assemble", "zh")).host_class == "light"
     again = build.build(table, ["all"])
     assert (again.ran, again.refused, again.status) == ([], [], 0)
+
+
+def test_a_second_build_of_one_film_while_the_first_runs_is_refused(table):
+    folder = repository.ROOT / build.HOLDER
+    code = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "import filmkit.repository as repository\n"
+        "repository.hold(Path(sys.argv[1]))\n"
+        "print('held', flush=True)\n"
+        "sys.stdin.read()\n"
+    )
+    child = subprocess.Popen(
+        [sys.executable, "-B", "-c", code, str(folder)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert child.stdout.readline().strip() == "held"
+        below = {path for path in folder.parent.parent.parent.rglob("*") if path.is_file()}
+        built = build.build(table, ["all"])
+        assert built.ran == []
+        assert len(built.refused) == 1 and f"process {child.pid}" in built.refused[0]
+        after = {path for path in folder.parent.parent.parent.rglob("*") if path.is_file()}
+        assert after == below
+    finally:
+        child.stdin.close()
+        child.wait(timeout=30)
+        child.stdout.close()
 
 
 def test_a_build_that_names_no_target_builds_all(table):
@@ -57,7 +91,9 @@ def test_an_edited_input_reruns_only_the_nodes_whose_inputs_then_change(table):
     assert build.build(table, ["all"]).ran == []
 
 
-def test_a_gate_run_again_with_unchanged_inputs_downstream_leaves_the_waiting_node_unrun(table):
+def test_a_gate_run_again_with_unchanged_inputs_downstream_leaves_the_waiting_node_unrun(
+    table,
+):
     build.build(table, ["all"])
     before = records.place("check-sound", "zh").read_bytes()
     stand_ins.ran("check-sound", "zh")
@@ -162,7 +198,10 @@ def test_a_refusal_answered_outside_a_node_s_inputs_runs_again_once_answered(tab
             raise build.REFUSALS[0]("a tool the package needs is not on the host")
         owner("package-film")(edition)
 
-    held = {**table.nodes, "package-film": replace(table.nodes["package-film"], run=packaged)}
+    held = {
+        **table.nodes,
+        "package-film": replace(table.nodes["package-film"], run=packaged),
+    }
     monkeypatch.setattr(runs, "table", lambda: held)
     table = nodes.load(held.values(), CODES)
     (line,) = build.build(table, ["all"]).refused
@@ -179,8 +218,16 @@ def test_a_refusal_answered_outside_a_node_s_inputs_runs_again_once_answered(tab
 @pytest.mark.parametrize(
     ("fault", "said", "traced"),
     [
-        (RuntimeError("the disk is gone"), "stage:zh: RuntimeError: the disk is gone", True),
-        (child_processes.MissingToolError("No node on PATH"), "stage:zh: No node on PATH", False),
+        (
+            RuntimeError("the disk is gone"),
+            "stage:zh: RuntimeError: the disk is gone",
+            True,
+        ),
+        (
+            child_processes.MissingToolError("No node on PATH"),
+            "stage:zh: No node on PATH",
+            False,
+        ),
         (
             FileNotFoundError(2, "No such file or directory", "ffmpeg"),
             "stage:zh: No ffmpeg on the path; install it as Homebrew does: brew install ffmpeg",
@@ -245,4 +292,11 @@ def test_a_build_writes_its_nodes_outputs_and_records_alone(table):
         for _, edition in node.instances(table.codes)
         for path in [*node.outputs(edition).values(), *node.inputs(edition).values()]
     }
-    assert {name for name in written if not name.startswith("build/evidence/records/")} <= declared
+    # The build's holder of the film's build folder names the process that built; it is the
+    # claim itself, not a node's output.
+    assert {
+        name
+        for name in written
+        if not name.startswith("build/evidence/records/")
+        and name != "build/runtime/work/.build.holder"
+    } <= declared

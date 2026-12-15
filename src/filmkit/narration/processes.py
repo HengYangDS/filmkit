@@ -74,7 +74,7 @@ def host_memory() -> int | None:
     be read."""
     try:
         return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-    except (AttributeError, OSError, ValueError):
+    except AttributeError, OSError, ValueError:
         return None
 
 
@@ -126,8 +126,12 @@ def clear_work(receipt: Path) -> None:
     """Remove the work folder an earlier run for this receipt left: its children's logs and
     receipts. Every run of the synthesis for a receipt does this first, whether it divides or
     narrates in its own process, and leaves its own work after it, so a failed run's logs can be
-    read until the next run and no child's receipt of an earlier run stands beside a later one."""
+    read until the next run and no child's receipt of an earlier run stands beside a later one.
+
+    A holder beside the folder names the run that holds it (`repository.hold`), so a second run
+    of the same receipt while the first still runs is refused, naming the first's process."""
     work = work_folder(receipt)
+    repository.hold(work)
     if work.is_dir():
         shutil.rmtree(work)
 

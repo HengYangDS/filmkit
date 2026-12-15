@@ -447,7 +447,11 @@ def test_an_unresolved_recording_is_refused_before_any_effect(tmp_path, voice, c
     assert refused["refusal"].startswith("An unresolved recording exists")
     with pytest.raises(RuntimeError, match="An unresolved recording exists"):
         narration_synthesis.main(ARGUMENTS)
-    assert files(tmp_path) == before
+    # The run's holder of its receipt's work folder names the claiming process; a refusal
+    # before any narration leaves that claim behind and nothing else.
+    assert {path: data for path, data in files(tmp_path).items() if ".holder" not in path.name} == {
+        path: data for path, data in before.items() if ".holder" not in path.name
+    }
     assert voice.calls == []
     assert voice.snapshots == []
 

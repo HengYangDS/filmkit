@@ -56,9 +56,11 @@ import shutil
 import sys
 import traceback
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import filmkit.child_processes as child_processes
+import filmkit.repository as repository
 import filmkit.tools as tools
 from filmkit.captions import CaptionError
 from filmkit.delivery.packaging import PackagingError
@@ -149,7 +151,10 @@ def run_node(table: nodes.Table, key: str) -> tuple[int, str | None]:
         if cause is not None:
             return child_processes.UNFINISHED, f"{key}: {cause}"
         traceback.print_exc(file=sys.stderr)
-        return child_processes.UNFINISHED, f"{key}: {type(error).__name__}: {error}".rstrip(": ")
+        return (
+            child_processes.UNFINISHED,
+            f"{key}: {type(error).__name__}: {error}".rstrip(": "),
+        )
     return child_processes.FINISHED, None
 
 
@@ -270,6 +275,11 @@ def scope(table: nodes.Table, targets: Iterable[str]) -> tuple[list[str], set[st
     return asked, plan.wanted(table, asked)
 
 
+# The folder whose holder makes one build of a film run at a time: a second build while the
+# first holds it is refused, naming the first's process.
+HOLDER = Path("build/runtime/work/build")
+
+
 def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
     """Make the targets fresh, `all` where none is named (`scope`): each stale node of their
     closure run and each kept node adopted in the derived order, a node downstream of one that
@@ -277,6 +287,14 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
     nothing runs where the closure must be scheduled otherwise (`refusals`) or the host lacks a
     program its heavy work's tools name (`missing_tools`)."""
     _, closure = scope(table, targets)
+    try:
+        repository.hold(repository.ROOT / HOLDER)
+    except repository.HeldError as held:
+        return Built(refused=[f"another build of this film runs now: {held}"])
+    except OSError:
+        # A tree that cannot hold the claim cannot hold the build either: its own first write
+        # fails in one line, and the claim is no part of that failure.
+        pass
     with records.once():
         judged = plan.judge_all(table, closure, False)
         refused = refusals(table, judged)
