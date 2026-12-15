@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 
 import pytest
 from reproducing import ANOTHER, RECORDED, drawn_digest, listing, packaged_anew
@@ -32,9 +33,12 @@ def test_a_film_that_holds_the_published_bytes_passes_every_layer_and_is_not_dec
     # Nothing was decoded: the report counts no frame and measures no PSNR.
     unmeasured = dict.fromkeys(("identical_frames", "minimum_db", "mean_db"))
     assert (uhd["frames"], uhd["failing"], uhd["verdict"]) == (None, [], "pass")
-    assert uhd["psnr"] == {"floor_db": 30.0, "measured": False, "lowest": [], "below_floor": []} | (
-        unmeasured
-    )
+    assert uhd["psnr"] == {
+        "floor_db": 30.0,
+        "measured": False,
+        "lowest": [],
+        "below_floor": [],
+    } | (unmeasured)
 
 
 @pytest.mark.parametrize(
@@ -50,9 +54,45 @@ def test_a_film_that_differs_by_one_byte_is_decoded(release, decodes, change):
     films = release.compare()["editions"]["zh"]["films"]
     assert decodes == ["sample-reel-zh-uhd.mp4"]
     assert (films[0]["identical_file"], films[0]["frames"]) == (False, 6)
-    assert (films[0]["psnr"]["measured"], films[0]["psnr"]["identical_frames"]) == (True, 6)
+    assert (films[0]["psnr"]["measured"], films[0]["psnr"]["identical_frames"]) == (
+        True,
+        6,
+    )
     assert "sha256" not in films[0]
     assert [film["identical_file"] for film in films[1:]] == [True, True, True]
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_a_rebuilt_film_that_does_not_decode_is_a_failed_layer(
+    release, decodes, table_of, tmp_path_factory, monkeypatch
+):
+    named = tmp_path_factory.mktemp("reports") / "report.json"
+    table_of()
+    film = production.Edition("zh").film("uhd")
+    data = film.read_bytes()
+    film.write_bytes(data[: len(data) // 2])
+
+    def refused(_rebuilt, _published, _timeout):
+        raise subprocess.CalledProcessError(
+            1,
+            ["ffmpeg", "-i", "sample-reel-zh-uhd.mp4"],
+            stderr=(
+                b"[mov,mp4,m4a,3gp,3g2,mj2 @ 0x7f00] moov atom not found\n"
+                b"sample-reel-zh-uhd.mp4: Invalid data found when processing input"
+            ),
+        )
+
+    monkeypatch.setattr(reproduction.media, "frame_psnr", refused)
+    with pytest.raises(SystemExit, match=r"^zh: sample-reel-zh-uhd\.mp4: picture$"):
+        cli.main(["verify", "--release", "--report", str(named)])
+    written = json.loads(named.read_text())
+    rebuilt = written["editions"]["zh"]["films"][0]
+    assert written["verdict"] == "fail"
+    assert rebuilt["failing"] == ["picture"]
+    assert rebuilt["note"] == (
+        "The rebuilt film does not decode: "
+        "sample-reel-zh-uhd.mp4: Invalid data found when processing input"
+    )
 
 
 @pytest.mark.usefixtures("unleveled")
@@ -66,7 +106,11 @@ def test_without_a_floor_a_film_that_holds_the_published_bytes_calibrates_none(
     uhd = report["editions"]["zh"]["films"][0]
     assert (uhd["identical_file"], uhd["verdict"]) == (True, "calibrating")
     psnr = uhd["psnr"]
-    assert (psnr["floor_db"], psnr["measured"], psnr["minimum_db"]) == (None, False, None)
+    assert (psnr["floor_db"], psnr["measured"], psnr["minimum_db"]) == (
+        None,
+        False,
+        None,
+    )
     assert "calibrates no floor" in uhd["note"]
     with pytest.raises(SystemExit, match="calibrating"):
         released()
@@ -80,9 +124,11 @@ def test_a_faithful_rebuild_passes_and_reports_every_layer(release):
     assert report["verdict"] == "pass"
     assert report["release"] == "1.0.0"
     zh = report["editions"]["zh"]
-    assert {zh["soundtrack"]["verdict"], zh["stage"]["verdict"], zh["review"]["verdict"]} == {
-        "pass"
-    }
+    assert {
+        zh["soundtrack"]["verdict"],
+        zh["stage"]["verdict"],
+        zh["review"]["verdict"],
+    } == {"pass"}
     assert [document["asset"] for document in zh["documents"]] == [
         "sample-reel-zh.srt",
         "sample-reel-zh.vtt",
@@ -91,7 +137,11 @@ def test_a_faithful_rebuild_passes_and_reports_every_layer(release):
     ]
     uhd = zh["films"][0]
     assert uhd["asset"] == "sample-reel-zh-uhd.mp4"
-    assert (uhd["frames"], uhd["audio"], uhd["container"]) == (6, "identical", "identical")
+    assert (uhd["frames"], uhd["audio"], uhd["container"]) == (
+        6,
+        "identical",
+        "identical",
+    )
     assert (uhd["identical_file"], uhd["psnr"]["measured"]) == (False, True)
     assert uhd["psnr"]["identical_frames"] == 6
     assert uhd["psnr"]["minimum_db"] is None
@@ -161,7 +211,10 @@ def test_an_asset_that_differs_in_the_named_folder_is_refused_by_its_name(
 @pytest.mark.usefixtures("unleveled")
 def test_the_release_alone_reads_the_release_folder(release, released, tmp_path_factory):
     status, lines = released()
-    assert (status, json.loads(lines[1])) == (0, {"verdict": "pass", "release": "1.0.0"})
+    assert (status, json.loads(lines[1])) == (
+        0,
+        {"verdict": "pass", "release": "1.0.0"},
+    )
     kept_outside(release, tmp_path_factory)
     said = f"No folder of release assets at {release.folder}"
     with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
@@ -303,7 +356,10 @@ def test_under_the_recorded_ffmpeg_a_film_is_compared_as_before(release, decodes
     packaged_anew(release, "zh")
     uhd = release.compare()["editions"]["zh"]["films"][0]
     assert uhd["encoders"] == {"recorded": RECORDED, "running": RECORDED}
-    assert uhd["compared"] == {"audio": "decoded", "picture": "decoded frames against the floor"}
+    assert uhd["compared"] == {
+        "audio": "decoded",
+        "picture": "decoded frames against the floor",
+    }
     assert (uhd["psnr"]["measured"], uhd["verdict"]) == (True, "pass")
     assert sorted(decodes) == sorted(film.name for film in production.Edition("zh").films)
 
@@ -400,7 +456,11 @@ def test_a_record_without_encoders_compares_films_of_an_unknown_encoder(release,
 def test_a_film_packaged_later_differs_only_in_its_creation_date(release):
     shutil.copyfile(release.films["later"], production.Edition("zh").film("uhd"))
     film = release.compare()["editions"]["zh"]["films"][0]
-    assert (film["container"], film["audio"], film["verdict"]) == ("identical", "identical", "pass")
+    assert (film["container"], film["audio"], film["verdict"]) == (
+        "identical",
+        "identical",
+        "pass",
+    )
 
 
 def test_different_decoded_audio_fails(release):
@@ -412,7 +472,10 @@ def test_different_decoded_audio_fails(release):
 @pytest.mark.parametrize(
     ("change", "layer"),
     [
-        (lambda edition: edition.soundtrack.write_bytes(b"another soundtrack"), "soundtrack"),
+        (
+            lambda edition: edition.soundtrack.write_bytes(b"another soundtrack"),
+            "soundtrack",
+        ),
         (
             lambda edition: edition.rendered().page.write_text("<html></html>"),
             "stage",
@@ -438,7 +501,9 @@ def test_a_rebuilt_byte_that_differs_fails_naming_the_edition_and_layer(
 
 
 @pytest.mark.usefixtures("unleveled")
-def test_a_release_without_the_films_without_captions_compares_the_films_it_published(release):
+def test_a_release_without_the_films_without_captions_compares_the_films_it_published(
+    release,
+):
     # A release published before the films without captions existed holds each edition's two
     # films with captions, and its reviews bind those.
     for code in production.CODES:

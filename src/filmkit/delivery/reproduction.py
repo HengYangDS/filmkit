@@ -44,13 +44,20 @@ from __future__ import annotations
 import json
 import math
 import os
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, NonNegativeInt, PositiveFloat, StringConstraints, ValidationError
+from pydantic import (
+    Field,
+    NonNegativeInt,
+    PositiveFloat,
+    StringConstraints,
+    ValidationError,
+)
 
 import filmkit.child_processes as child_processes
 import filmkit.delivery.packaging as packaging
@@ -74,7 +81,6 @@ LOWEST = 10
 # How many film pairs are compared at the same time: each pair is two complete decodes.
 PAIR_POOL = 2
 # The container tags that name the encoder or the time a film was packaged, not the film.
-PACKAGING_TAGS = ("encoder", "creation_time", "com.apple.quicktime.creationdate")
 
 Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 AssetName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")]
@@ -82,7 +88,8 @@ AssetName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-
 Version = Annotated[str, StringConstraints(pattern=r"^\d+\.\d+\.\d+$")]
 # A tracked file's path below the root, each of its names an asset name.
 SourcePath = Annotated[
-    str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$")
+    str,
+    StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$"),
 ]
 
 
@@ -212,7 +219,10 @@ def check(release: Release) -> Release:
         raise ReproductionError(msg)
     for code, record in release.editions.items():
         films = {film.name for film in production.Edition(code).films} & set(names)
-        for said, named in (("a floor", record.picture_floor_db), ("an FFmpeg", record.ffmpeg)):
+        for said, named in (
+            ("a floor", record.picture_floor_db),
+            ("an FFmpeg", record.ffmpeg),
+        ):
             if not set(named) <= films:
                 msg = f"{MANIFEST} records {said} for an asset that is not a film of {code}"
                 raise ReproductionError(msg)
@@ -312,59 +322,6 @@ def review(edition: production.Edition, assets: dict[str, Path]) -> dict:
     return {"verdict": "pass", "asset": name, **accepted}
 
 
-def decoded_audio(path: Path) -> str:
-    """The SHA-256 of a film's first audio stream, decoded."""
-    hashed = repository.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-nostdin",
-            "-i",
-            str(path),
-            "-map",
-            "0:a:0",
-            "-f",
-            "hash",
-            "-hash",
-            "sha256",
-            "-",
-        ],
-        timeout=DECODE_DEADLINE,
-    ).stdout.decode()
-    return hashed.strip().removeprefix("SHA256=")
-
-
-def container(path: Path) -> dict:
-    """A film's streams, duration, chapters and tags, apart from its packaging labels."""
-    data = media.probe(path)
-    keys = ("codec_type", "codec_name", "width", "height", "sample_rate", "channels", "nb_frames")
-    return {
-        "streams": [
-            {key: stream.get(key) for key in keys}
-            | {
-                "cover": bool(stream.get("disposition", {}).get("attached_pic")),
-                "tags": {
-                    key: value
-                    for key, value in stream.get("tags", {}).items()
-                    if key in ("language", "handler_name")
-                },
-            }
-            for stream in data["streams"]
-        ],
-        "duration": data["format"].get("duration"),
-        "chapters": [
-            (chapter["start_time"], chapter["end_time"], chapter.get("tags", {}).get("title"))
-            for chapter in data.get("chapters", [])
-        ],
-        "tags": {
-            key: value
-            for key, value in data["format"].get("tags", {}).items()
-            if key not in PACKAGING_TAGS
-        },
-    }
-
-
 @dataclass(frozen=True)
 class Encoded:
     """What a film's encoded layers are compared through: the FFmpeg the record states for the
@@ -457,6 +414,17 @@ def identical_film(asset: Asset, floor: float | None) -> dict:
     }
 
 
+def decode_failure(error: Exception) -> str:
+    """The last line a decoder or probe left, or the error's own text when it left none."""
+    stderr = getattr(error, "stderr", b"") or b""
+    lines = [
+        line.strip()
+        for line in f"{error}\n{stderr.decode(errors='replace')}".splitlines()
+        if line.strip()
+    ]
+    return lines[-1]
+
+
 def film(
     asset: Asset, rebuilt: Path, published: Path, floor: float | None, encoded: Encoded
 ) -> dict:
@@ -478,24 +446,38 @@ def film(
         return {**identical_film(asset, floor), "encoders": stated["encoders"]}
     head = {"asset": asset.name, **stated}
     frames = media.video_stream(media.probe(published)).get("nb_frames")
-    if encoded.digests:
-        probed = media.video_stream(media.probe(rebuilt)).get("nb_frames")
-        counted = int(probed) if str(probed).isdigit() else probed
-        psnr, picture = unmeasured(floor), encoded.drawn[0] == encoded.drawn[1]
-        head["drawn_sha256"] = dict(zip(("recorded", "rebuilt"), encoded.drawn, strict=True))
-    else:
-        decoded = media.frame_psnr(rebuilt, published, DECODE_DEADLINE)
-        counted, psnr = len(decoded), measured(decoded, floor)
-        picture = not psnr["below_floor"]
+    try:
+        if encoded.digests:
+            probed = media.video_stream(media.probe(rebuilt)).get("nb_frames")
+            counted = int(probed) if str(probed).isdigit() else probed
+            psnr, picture = unmeasured(floor), encoded.drawn[0] == encoded.drawn[1]
+            head["drawn_sha256"] = dict(zip(("recorded", "rebuilt"), encoded.drawn, strict=True))
+        else:
+            decoded = media.frame_psnr(rebuilt, published, DECODE_DEADLINE)
+            counted, psnr = len(decoded), measured(decoded, floor)
+            picture = not psnr["below_floor"]
+        rebuilt_audio = media.decoded_audio(rebuilt, DECODE_DEADLINE) if encoded.same else None
+    except (media.MediaError, subprocess.CalledProcessError, OSError) as error:
+        return {
+            **head,
+            "identical_file": False,
+            "failing": ["picture"],
+            "verdict": "fail",
+            "note": f"The rebuilt film does not decode: {decode_failure(error)}",
+        }
     audio = (
-        decoded_audio(rebuilt) == decoded_audio(published) if encoded.same else encoded.soundtrack
+        rebuilt_audio == media.decoded_audio(published, DECODE_DEADLINE)
+        if encoded.same
+        else encoded.soundtrack
     )
     result = {
         **head,
         "identical_file": False,
         "frames": counted,
         "audio": "identical" if audio else "differs",
-        "container": "identical" if container(rebuilt) == container(published) else "differs",
+        "container": "identical"
+        if media.container(rebuilt) == media.container(published)
+        else "differs",
         "psnr": psnr,
     }
     failing = [

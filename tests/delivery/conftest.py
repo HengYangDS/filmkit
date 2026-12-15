@@ -551,6 +551,6 @@ def decodes(monkeypatch) -> list[str]:
         return [float("inf")] * 6
 
     monkeypatch.setattr(reproduction.media, "frame_psnr", frames)
-    monkeypatch.setattr(reproduction, "decoded_audio", lambda _path: "audio")
-    monkeypatch.setattr(reproduction, "container", lambda _path: {})
+    monkeypatch.setattr(reproduction.media, "decoded_audio", lambda _path, _timeout: "audio")
+    monkeypatch.setattr(reproduction.media, "container", lambda _path: {})
     return decoded

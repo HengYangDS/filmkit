@@ -169,6 +169,74 @@ def decoded_audio_frames(path: Path) -> int:
     return len(pcm) // 4
 
 
+PACKAGING_TAGS = ("encoder", "creation_time", "com.apple.quicktime.creationdate")
+
+
+def decoded_audio(path: Path, timeout: int) -> str:
+    """The SHA-256 of a film's first audio stream, decoded."""
+    hashed = repository.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-i",
+            str(path),
+            "-map",
+            "0:a:0",
+            "-f",
+            "hash",
+            "-hash",
+            "sha256",
+            "-",
+        ],
+        timeout=timeout,
+    ).stdout.decode()
+    return hashed.strip().removeprefix("SHA256=")
+
+
+def container(path: Path) -> dict:
+    """A film's streams, duration, chapters and tags, apart from its packaging labels."""
+    data = probe(path)
+    keys = (
+        "codec_type",
+        "codec_name",
+        "width",
+        "height",
+        "sample_rate",
+        "channels",
+        "nb_frames",
+    )
+    return {
+        "streams": [
+            {key: stream.get(key) for key in keys}
+            | {
+                "cover": bool(stream.get("disposition", {}).get("attached_pic")),
+                "tags": {
+                    key: value
+                    for key, value in stream.get("tags", {}).items()
+                    if key in ("language", "handler_name")
+                },
+            }
+            for stream in data["streams"]
+        ],
+        "duration": data["format"].get("duration"),
+        "chapters": [
+            (
+                chapter["start_time"],
+                chapter["end_time"],
+                chapter.get("tags", {}).get("title"),
+            )
+            for chapter in data.get("chapters", [])
+        ],
+        "tags": {
+            key: value
+            for key, value in data["format"].get("tags", {}).items()
+            if key not in PACKAGING_TAGS
+        },
+    }
+
+
 def decoded_recording(path: Path, work: Path) -> np.ndarray:
     """Decode a recording through FFmpeg to 16-bit stereo at the film's rate, through the WAV
     file `work`, and return its samples."""
@@ -274,5 +342,5 @@ def _parsed(kind: type, value: object) -> object | None:
     """A probe field read as `kind`, or None when it is absent or not of that kind."""
     try:
         return kind(value)
-    except (TypeError, ValueError, ZeroDivisionError):
+    except TypeError, ValueError, ZeroDivisionError:
         return None
