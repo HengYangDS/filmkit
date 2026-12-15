@@ -8,7 +8,7 @@ import pytest
 import filmkit.api as api
 import filmkit.repository as repository
 from filmkit.captions.timing import typeset
-from filmkit.delivery.reproduction import Release
+from filmkit.delivery.reproduction import Release, ReproductionError
 from filmkit.film import FILM
 from filmkit.production import CODES, Edition
 
@@ -62,9 +62,9 @@ def test_the_typesetter_the_composition_and_the_test_entry():
 
 
 def test_the_release_record_and_its_changed_sources():
-    # The sample records no release: there is no record beside its declaration to read.
-    with pytest.raises(FileNotFoundError) as unread:
+    # The sample records no release: the loader refuses the missing record in one line naming it,
+    # as `filmkit verify --release` does, rather than letting the read's own error escape.
+    with pytest.raises(ReproductionError, match="^content/release.json cannot be read"):
         api.release()
-    assert unread.value.filename == str(repository.ROOT / "content/release.json")
     stated = Release.model_construct(sources={"content/zh/film-script.json": "0" * 64})
     assert api.changed_sources(stated) == ["content/zh/film-script.json"]

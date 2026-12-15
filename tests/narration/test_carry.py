@@ -230,8 +230,10 @@ def test_a_carried_take_its_job_does_not_reuse_is_refused_with_its_former_files_
     monkeypatch.setattr(jobs, "reuse_or_refuse", refusing)
     kept = files(tmp_path / "audio-zh")
     former = before["01"]["fingerprint"][:12]
-    refusal = f"^01: the take carried from {former} is not reused by its job: Retained utterance"
-    with pytest.raises(RetainedUtteranceError, match=refusal):
+    refusal = (
+        f"^zh: 01: the take carried from {former} is not reused by its job: Retained utterance"
+    )
+    with pytest.raises(SystemExit, match=refusal):
         synthesis.main(arguments("zh"))
     assert files(tmp_path / "audio-zh") == kept
 
@@ -248,7 +250,7 @@ def test_a_renamed_former_take_left_without_its_recording_refuses_the_narration(
     capsys.readouterr()
     synthesis.main(arguments("zh", "--dry-run"))
     assert states(capsys.readouterr().out) == {"01": "refuse", "02": "carry"}
-    with pytest.raises(RetainedUtteranceError, match="^An unresolved recording exists"):
+    with pytest.raises(SystemExit, match="^zh: An unresolved recording exists"):
         synthesis.main(arguments("zh"))
     assert (files(tmp_path / "audio-zh"), len(voice.calls)) == (kept, calls)
 
