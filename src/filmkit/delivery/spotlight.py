@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import subprocess
 from typing import TYPE_CHECKING
 
 import filmkit.languages as languages
@@ -65,11 +66,17 @@ def parse(report: str) -> dict[str, list[str]]:
 
 def imported(path: Path) -> dict[str, list[str]] | None:
     """The keywords and authors Spotlight imports from a file, or None where the host has no
-    `mdimport`."""
+    `mdimport`; refused in one line naming the tool and its last line where it fails."""
+    from filmkit.delivery.verification import VerificationError
+
     tool = shutil.which("mdimport")
     if tool is None:
         return None
-    report = repository.run([tool, "-t", "-d2", str(path)])
+    try:
+        report = repository.run([tool, "-t", "-d2", str(path)])
+    except subprocess.CalledProcessError as error:
+        msg = f"mdimport did not import {path.name}: {repository.last_line(error)}"
+        raise VerificationError(msg) from None
     return parse(report.stdout.decode("utf-8"))
 
 

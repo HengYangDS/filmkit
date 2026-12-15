@@ -231,3 +231,15 @@ def run(command: list[str], timeout: int = 120) -> subprocess.CompletedProcess:
         check=True,
         timeout=timeout,
     )
+
+
+def last_line(error: Exception) -> str:
+    """The last line a failed command stated on its error stream, or the error's own text where
+    it stated none."""
+    stderr = getattr(error, "stderr", b"") or b""
+    lines = [
+        line.strip()
+        for line in f"{error}\n{stderr.decode(errors='replace')}".splitlines()
+        if line.strip()
+    ]
+    return lines[-1]

@@ -69,13 +69,19 @@ def report_of(value: str, authors: int) -> str:
     return printed.replace(authors_array(1), authors_array(authors))
 
 
-def importer(folder: Path, printed: str) -> None:
-    """A stand-in `mdimport` that records its arguments beside it and prints a report."""
+def importer(folder: Path, printed: str, fails: bool = False) -> None:
+    """A stand-in `mdimport` that records its arguments beside it and prints a report, or with
+    `fails` states on its error stream that the importer is unavailable and exits 1."""
+    said = (
+        'sys.stderr.write("kMDItemKeywords: importer unavailable\\n"); sys.exit(1)'
+        if fails
+        else f"sys.stdout.write({printed!r})"
+    )
     body = f"""
         import sys
         with open({str(folder / "calls.txt")!r}, "a", encoding="utf-8") as calls:
             calls.write(" ".join(sys.argv[1:]) + "\\n")
-        sys.stdout.write({printed!r})
+        {said}
         """
     tool = folder / "mdimport"
     tool.write_text(f"#!{sys.executable}\n{textwrap.dedent(body)}", encoding="utf-8")
@@ -96,11 +102,13 @@ def verify(tmp_path, monkeypatch):
     tools.mkdir()
     monkeypatch.setenv("PATH", str(tools))
 
-    def verified(code: str, keywords: list[str], value: str | None, authors: int = 1):
+    def verified(
+        code: str, keywords: list[str], value: str | None, authors: int = 1, fails: bool = False
+    ):
         edition = production.Edition(code)
         repository.write(edition.script, {"release": {"keywords": keywords}})
         if value is not None:
-            importer(tools, report_of(value, authors))
+            importer(tools, report_of(value, authors), fails)
         qualified = delivery_verification.qualify(edition, edition.films)
         calls = tools / "calls.txt"
         return qualified, calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
@@ -152,6 +160,15 @@ def test_a_film_whose_keywords_import_none_is_refused(verify):
     # With no keyword read back, a viewer finds the film by none of its declared keywords.
     with pytest.raises(VerificationError, match="no keyword imports"):
         verify("en", ["DDWG", "authority to act"], "")
+
+
+def test_a_failing_importer_is_refused_naming_the_tool_and_its_last_line(verify):
+    keywords = ["DDWG", "数据质量", "人与人工智能的协作"]
+    with pytest.raises(
+        VerificationError,
+        match=r"^mdimport did not import \S+: kMDItemKeywords: importer unavailable$",
+    ):
+        verify("zh", keywords, "DDWG,数据质量,人与人工智能的协作", fails=True)
 
 
 def test_the_declared_author_imported_once_passes_and_is_recorded(verify):

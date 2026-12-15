@@ -422,17 +422,6 @@ def identical_film(asset: Asset, floor: float | None) -> dict:
     }
 
 
-def decode_failure(error: Exception) -> str:
-    """The last line a decoder or probe left, or the error's own text when it left none."""
-    stderr = getattr(error, "stderr", b"") or b""
-    lines = [
-        line.strip()
-        for line in f"{error}\n{stderr.decode(errors='replace')}".splitlines()
-        if line.strip()
-    ]
-    return lines[-1]
-
-
 def film(
     asset: Asset, rebuilt: Path, published: Path, floor: float | None, encoded: Encoded
 ) -> dict:
@@ -471,7 +460,7 @@ def film(
             "identical_file": False,
             "failing": ["picture"],
             "verdict": "fail",
-            "note": f"The rebuilt film does not decode: {decode_failure(error)}",
+            "note": f"The rebuilt film does not decode: {repository.last_line(error)}",
         }
     audio = (
         rebuilt_audio == media.decoded_audio(published, DECODE_DEADLINE)
