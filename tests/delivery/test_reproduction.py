@@ -303,6 +303,18 @@ def test_a_report_that_cannot_be_written_is_refused_before_the_records(
     assert (capsys.readouterr().out, decodes) == ("", [])
 
 
+@pytest.mark.usefixtures("unleveled")
+def test_a_report_cannot_take_the_release_record_s_place(release, decodes, table_of, capsys):
+    table_of()
+    record = repository.ROOT / reproduction.MANIFEST
+    before = record.read_bytes()
+    said = f"The report cannot be written at {record}: it is the release record"
+    with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
+        cli.main(["verify", "--release", "--report", str(reproduction.MANIFEST)])
+    # The records were not read: their verdict's line was never printed, and the record stands.
+    assert (capsys.readouterr().out, decodes, record.read_bytes()) == ("", [], before)
+
+
 def test_records_that_refuse_write_no_report(release, decodes, tmp_path_factory):
     named = tmp_path_factory.mktemp("reports") / "report.json"
     before = listing(release.root)

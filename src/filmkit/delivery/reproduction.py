@@ -663,6 +663,8 @@ def report_file(named: str) -> Path:
     relative; refused as the command's one line, before the records are read, where a folder
     stands there or the nearest folder above it that stands cannot hold it."""
     file = repository.ROOT / named
+    if file.resolve() == (repository.ROOT / MANIFEST).resolve():
+        raise SystemExit(f"The report cannot be written at {file}: it is the release record")
     holder = next(folder for folder in file.parents if folder.exists())
     if file.is_dir():
         raise SystemExit(f"The report cannot be written at {file}: a folder stands there")
