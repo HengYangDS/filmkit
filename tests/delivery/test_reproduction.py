@@ -90,7 +90,34 @@ def test_a_rebuilt_film_that_does_not_decode_is_a_failed_layer(
     assert written["verdict"] == "fail"
     assert rebuilt["failing"] == ["picture"]
     assert rebuilt["note"] == (
-        "The rebuilt film does not decode: "
+        "The rebuilt film's picture does not decode: "
+        "sample-reel-zh-uhd.mp4: Invalid data found when processing input"
+    )
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_a_soundtrack_that_does_not_decode_is_the_audio_layer(
+    release, decodes, table_of, tmp_path_factory, monkeypatch
+):
+    named = tmp_path_factory.mktemp("reports") / "report.json"
+    table_of()
+    film = production.Edition("zh").film("uhd")
+    film.write_bytes(film.read_bytes() + b"\x00")
+
+    def refused(_path, _timeout):
+        raise subprocess.CalledProcessError(
+            1,
+            ["ffmpeg", "-i", "sample-reel-zh-uhd.mp4"],
+            stderr=b"sample-reel-zh-uhd.mp4: Invalid data found when processing input",
+        )
+
+    monkeypatch.setattr(reproduction.media, "decoded_audio", refused)
+    with pytest.raises(SystemExit, match=r"^zh: sample-reel-zh-uhd\.mp4: audio$"):
+        cli.main(["verify", "--release", "--report", str(named)])
+    rebuilt = json.loads(named.read_text())["editions"]["zh"]["films"][0]
+    assert rebuilt["failing"] == ["audio"]
+    assert rebuilt["note"] == (
+        "The rebuilt film's audio does not decode: "
         "sample-reel-zh-uhd.mp4: Invalid data found when processing input"
     )
 

@@ -86,15 +86,21 @@ def main(argv: list[str] | None = None) -> None:
     """Narrate as the command line asks. A request to end while the narration's processes run,
     an interrupt, SIGTERM or a hang-up, ends them first and then the command, with one line
     (`filmkit.child_processes.ending`). A run-on thought whose cut does not hold on the take its
-    seed makes (`group_generation.RefusedCutError`), and narration processes that fail or whose
-    wait is cut short (`processes.ProcessesError`), refuse the narration in one line on standard
-    error that begins with the edition's code; a failed process's line quotes the last lines of
-    its log, the line it ended with among them."""
+    seed makes (`group_generation.RefusedCutError`), narration processes that fail or whose wait
+    is cut short (`processes.ProcessesError`), and a receipt whose work folder another run holds
+    (`repository.HeldError`), refuse the narration in one line on standard error that begins
+    with the edition's code; a failed process's line quotes the last lines of its log, the line
+    it ended with among them."""
     with child_processes.ending("The narration was stopped by {request}"):
         request = load_request(argv)
         try:
             narrate(request)
-        except (RefusedCutError, processes.ProcessesError, RetainedUtteranceError) as refused:
+        except (
+            RefusedCutError,
+            processes.ProcessesError,
+            RetainedUtteranceError,
+            repository.HeldError,
+        ) as refused:
             raise SystemExit(f"{request.sources[0]}: {refused}") from None
 
 

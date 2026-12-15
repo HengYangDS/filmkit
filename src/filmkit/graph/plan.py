@@ -98,7 +98,7 @@ class Entry:
     ready: bool
     # When the node's last whole run started and ended, where one is recorded.
     span: tuple[datetime, datetime] | None = None
-    # The gates that hold the node, each with its state: none unless it is waiting.
+    # The gates that hold the node, each with its state.
     held: dict[str, str] = field(default_factory=dict)
     # The line its last run refused with, for a node whose refusal stands (`Node.judges`) where
     # that refusal alone makes it stale.
@@ -525,7 +525,7 @@ def judge_all(
                 whole.seconds if whole else None,
                 ready,
                 (datetime.fromisoformat(whole.started_at), ended(whole)) if whole else None,
-                held[key] if states[key] == WAITING else {},
+                held[key],
                 refusal,
                 adoptable,
             )

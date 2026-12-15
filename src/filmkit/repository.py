@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 import filmkit.child_processes as child_processes
@@ -151,43 +152,72 @@ class HeldError(RuntimeError):
     """A folder that another live process holds."""
 
 
+# How long and how often a holder whose text cannot be read is read again before its writer is
+# taken as ended: a writer has the text in hand before it creates the file.
+HOLDER_READS = 20
+HOLDER_WAIT = 0.01
+
+
 def started(pid: int) -> str:
-    """When a process began, as `ps` states it, or nothing when no process of that number runs."""
+    """When a process began, as `ps` states it, or nothing when no process of that number runs.
+
+    `ps` states it in the reader's time zone and language, so both are pinned: a holder written
+    under one setting must be read as live under another."""
     completed = subprocess.run(
         ["ps", "-o", "lstart=", "-p", str(pid)],
         capture_output=True,
         text=True,
         check=False,
+        env={**os.environ, "TZ": "UTC", "LC_ALL": "C"},
     )
     return completed.stdout.strip() if completed.returncode == 0 else ""
+
+
+def holder_who(holder: Path) -> tuple[int, str] | None:
+    """The process a holder names and when it began, or None while its text cannot be read.
+
+    The holder's writer has the text in hand before it creates the file, so a holder unreadable
+    only for a moment is being written; one still unreadable after `HOLDER_READS` reads is taken
+    as one whose writer ended."""
+    for read in range(HOLDER_READS + 1):
+        try:
+            first, *rest = holder.read_text().splitlines()
+            return int(first), rest[0] if rest else ""
+        except OSError, ValueError:
+            if read < HOLDER_READS:
+                time.sleep(HOLDER_WAIT)
+    return None
 
 
 def hold(folder: Path) -> Path:
     """Take a folder's holder: the file beside it that names the process which holds it.
 
-    The holder is created new with O_EXCL, and the process that takes it writes its number and
-    when it began (`started`). A holder that stands is read: its process gone, it is removed and
-    the holder taken again; its process running, it is refused in one line naming that process.
-    """
+    The holder's text is in hand before the file is created new with `O_EXCL`, so a holder that
+    stands names its process and when it began (`started`). A holder that stands is read: its
+    process gone, it is removed and the holder taken again; its process running, it is refused
+    in one line naming that process. A holder that names a process still running but records no
+    start time is refused too, since a reused number cannot be told from the same one."""
     holder = folder.with_name(f".{folder.name}.holder")
     holder.parent.mkdir(parents=True, exist_ok=True)
+    mine = f"{os.getpid()}\n{started(os.getpid())}\n"
     while True:
         try:
             descriptor = os.open(holder, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
         except FileExistsError:
-            try:
-                number, began = holder.read_text().splitlines()[:2]
-            except OSError, ValueError:
+            who = holder_who(holder)
+            if who is None:
                 holder.unlink(missing_ok=True)
                 continue
-            if began and started(int(number)) == began:
-                if int(number) == os.getpid():
+            number, began = who
+            running = started(number)
+            if running and (not began or running == began):
+                if number == os.getpid():
                     return holder
                 raise HeldError(f"{folder} is held by process {number}") from None
             holder.unlink(missing_ok=True)
             continue
         with os.fdopen(descriptor, "w") as stream:
-            stream.write(f"{os.getpid()}\n{started(os.getpid())}\n")
+            stream.write(mine)
         return holder
 
 

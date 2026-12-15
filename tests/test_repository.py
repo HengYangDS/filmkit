@@ -157,3 +157,46 @@ def test_an_entry_is_read_only_when_it_is_a_json_object_with_every_field(tmp_pat
     for damaged in (b'{"id": "01", "heard": ', b"[]", b'"01"', b"\xff\xfe", b""):
         (tmp_path / "entry.json").write_bytes(damaged)
         assert repository.read_entry("entry.json", ("id",)) is None
+
+
+def test_a_holder_stands_beside_its_folder_and_names_this_process(tmp_path):
+    holder = repository.hold(tmp_path / "work")
+    assert holder == tmp_path / ".work.holder"
+    assert holder.read_text().splitlines() == [str(os.getpid()), repository.started(os.getpid())]
+
+
+def test_a_holder_whose_process_runs_without_a_start_time_is_refused(tmp_path):
+    # A holder written when `ps` failed states a number alone: a process of that number running
+    # may be the holder's or a reuse of its number, so it is refused rather than taken.
+    running = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        holder = tmp_path / ".work.holder"
+        holder.write_text(f"{running.pid}\n")
+        with pytest.raises(repository.HeldError, match=rf"process {running.pid}"):
+            repository.hold(tmp_path / "work")
+    finally:
+        running.kill()
+        running.wait(timeout=30)
+
+
+def test_a_holder_read_before_its_writer_wrote_the_text_is_taken_once_it_stays_unreadable(
+    tmp_path,
+):
+    # A writer has the text in hand before it creates the holder, so an empty holder is its
+    # create and write not yet both seen; one still unreadable after the reads ended is taken.
+    holder = tmp_path / ".work.holder"
+    holder.write_text("")
+    assert repository.hold(tmp_path / "work") == holder
+    assert holder.read_text().splitlines()[0] == str(os.getpid())
+    holder.write_text("not a number\nwhenever\n")
+    assert repository.hold(tmp_path / "work") == holder
+    assert holder.read_text().splitlines()[0] == str(os.getpid())
+
+
+def test_a_process_begins_at_one_time_whatever_the_readers_settings(tmp_path, monkeypatch):
+    monkeypatch.setenv("TZ", "Asia/Shanghai")
+    monkeypatch.setenv("LC_ALL", "zh_CN.UTF-8")
+    first = repository.started(os.getpid())
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
+    assert first and repository.started(os.getpid()) == first

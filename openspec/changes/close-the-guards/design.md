@@ -18,7 +18,7 @@ the audit rejected are not reopened.
 
 ### 1. Two kinds of holder, one naming rule
 
-`narration.processes` and `graph.build` each need an exclusive holder for a folder, naming the process that holds it, and neither may refuse a run whose holder has ended. One helper in `repository` (beside `partial_beside`, which already owns a process-numbered name) returns a holder path and takes it with `O_EXCL`; the caller writes `pid` and its start time, and a present holder whose process is gone is removed and retaken.
+`narration.processes` and `graph.build` each need an exclusive holder for a folder, naming the process that holds it, and neither may refuse a run whose holder has ended. One helper in `repository` (beside `partial_beside`, which already owns a process-numbered name) returns a holder path and takes it with `O_EXCL`; the caller writes `pid` and its start time, and a present holder whose process is gone is removed and retaken. The text is in hand before the file is created, so a holder that stands names its process; a holder whose text cannot be read yet is read again for a moment before its writer is taken as ended. The start time is read in one time zone and language (`started` pins both), so two readers of one process agree.
 
 Alternative: a lock file keyed by directory inside `build/`. Rejected: `build/` is the tree the build replaces, and a holder inside it would be removed by the very step it guards.
 
@@ -30,11 +30,11 @@ Alternative: a marker file the delivery writes (`.filmkit-delivery`). Rejected: 
 
 ### 3. The decode's failure is a layer
 
-`reproduction.compared` already turns a missing film into a failed layer. A decode error is the same kind of fact: the film cannot be compared, and the reason is the decoder's last line. The catch is placed where the decoder runs, not around the whole comparison, so a refusal keeps its own type.
+`reproduction.compared` already turns a missing film into a failed layer. A decode error is the same kind of fact: the film cannot be compared, and the reason is the decoder's last line. The catch is placed where the decoder runs, not around the whole comparison, so a refusal keeps its own type, and the failed layer is the one whose decoder returned the error: the picture's for a video that does not decode, the audio's for a soundtrack.
 
 ### 4. Ready is asked where it is answered
 
-`graph.plan` computes `ready`; `cli` prints it and `narrate` obeys it; `build` ignores it. The build holds a not-ready node as waiting with the plan's reason, which is the state `graph.build` already has for a gate's refusal (`held`). No new state.
+`graph.plan` computes `ready`; `cli` prints it and `narrate` obeys it; `build` ignores it. The build holds a not-ready node as waiting with the plan's reasons and the gates that hold it, which is the state `graph.build` already has for a gate's refusal (`held`). No new state.
 
 ### 5. Retirement compares the pair
 
@@ -51,7 +51,7 @@ Alternative: a marker file the delivery writes (`.filmkit-delivery`). Rejected: 
 ## Risks / Trade-offs
 
 - The holder adds a file beside `build/` for each film. A film whose build is killed leaves it; the ended-process rule removes it on the next run. A machine whose clock jumps backwards could read a live holder as ended; the holder records a start time and the check requires the process to be absent, so a clock jump alone does not.
-- The delivery's page comparison refuses a destination that holds a page the film cannot read (a hand-edited file). The refusal names the folder, and a person may empty it; that is the behaviour the guard exists for.
+- The delivery's page comparison refuses a destination that holds a page the film cannot read (a hand-edited file). The refusal names the folder, and a person may empty it; that is the behaviour the guard exists for. A film whose title changed is refused its own earlier folder for the same reason: its page states the title it had, and a delivery that cannot tell a change of title from another film's page refuses rather than overwrite. A person empties the folder or names another.
 - A failing `mdimport` now refuses a delivery that would have passed silently when the tool errored. That is the intent: an unreadable import is not an absent importer.
 
 ## Migration Plan

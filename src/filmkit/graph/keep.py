@@ -130,10 +130,10 @@ def clean(table: nodes.Table, closure: Iterable[str]) -> None:
         record = places.standing(node.name, edition.code if edition else None)
         if record is not None:
             sweep(node, edition, record, table, kept)
-    for name, node in table.nodes.items():
-        for code in table.codes:
-            if (name, code) not in held:
-                sweep(node, Edition(code), None, table, kept)
+    for node in table.nodes.values():
+        for _, edition in node.instances(table.codes):
+            if (node.name, edition.code if edition else None) not in held:
+                sweep(node, edition, None, table, kept)
 
 
 def sweep(

@@ -115,6 +115,25 @@ def test_a_build_holds_a_node_the_plan_reports_not_ready_with_the_plan_s_reason(
     assert built.status == child_processes.REFUSED
 
 
+def test_a_waiting_line_names_the_reasons_and_the_gates_that_hold_the_node():
+    # A stale node that a gate also holds states both: the plan's reasons, and each gate with
+    # the state it holds the node in.
+    entry = plan.Entry(
+        "render:zh",
+        "stale",
+        [plan.Reason("input", "input zh/script.txt changed: zh/script.txt")],
+        "heavy",
+        "heavy",
+        None,
+        False,
+        held={"check-sound": "stale"},
+    )
+    assert build.waiting_line("render:zh", entry) == (
+        "render:zh: held, not ready: input zh/script.txt changed: zh/script.txt; "
+        "waits on check-sound (stale)"
+    )
+
+
 def test_a_gate_run_again_with_unchanged_inputs_downstream_leaves_the_waiting_node_unrun(
     table,
 ):
@@ -332,11 +351,6 @@ def test_a_build_writes_its_nodes_outputs_and_records_alone(table):
         for _, edition in node.instances(table.codes)
         for path in [*node.outputs(edition).values(), *node.inputs(edition).values()]
     }
-    # The build's holder of the film's build folder names the process that built; it is the
-    # claim itself, not a node's output.
-    assert {
-        name
-        for name in written
-        if not name.startswith("build/evidence/records/")
-        and name != "build/runtime/work/.build.holder"
-    } <= declared
+    # The build's holder of the film's build folder is released when the build ends: no file
+    # outside the declared places is left.
+    assert {name for name in written if not name.startswith("build/evidence/records/")} <= declared

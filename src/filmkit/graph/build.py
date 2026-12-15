@@ -195,9 +195,11 @@ def standing_line(key: str, line: str) -> str:
 
 
 def waiting_line(key: str, entry: plan.Entry) -> str:
-    """Why a node the plan reports not ready is held as waiting: the plan's reasons, which the
-    build states before it would run the node."""
-    return f"{key}: held, not ready: {'; '.join(reason.text for reason in entry.reasons)}"
+    """Why a node the build does not run is held as waiting: the plan's reasons, and the gates
+    that hold it, which the build states before it would run the node."""
+    reasons = [reason.text for reason in entry.reasons]
+    reasons += [f"waits on {gate} ({state})" for gate, state in entry.held.items()]
+    return f"{key}: held, not ready: {'; '.join(reasons)}"
 
 
 def heavy(entry: plan.Entry) -> bool:
@@ -294,15 +296,24 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
     refused or failed, or held by a gate that did not pass, left as it stands (`Built.held`);
     nothing runs where the closure must be scheduled otherwise (`refusals`) or the host lacks a
     program its heavy work's tools name (`missing_tools`)."""
-    _, closure = scope(table, targets)
     try:
-        repository.hold(repository.ROOT / HOLDER)
+        holder = repository.hold(repository.ROOT / HOLDER)
     except repository.HeldError as held:
         return Built(refused=[f"another build of this film runs now: {held}"])
     except OSError:
         # A tree that cannot hold the claim cannot hold the build either: its own first write
         # fails in one line, and the claim is no part of that failure.
-        pass
+        holder = None
+    try:
+        return held_build(table, targets)
+    finally:
+        if holder is not None:
+            holder.unlink(missing_ok=True)
+
+
+def held_build(table: nodes.Table, targets: Iterable[str]) -> Built:
+    """The build itself, while this process holds the film's build folder."""
+    _, closure = scope(table, targets)
     with records.once():
         judged = plan.judge_all(table, closure, False)
         refused = refusals(table, judged)
@@ -331,7 +342,7 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
             continue
         if entry.state not in (plan.STALE, plan.KEPT):
             stopped.add(key)
-            built.held.append(key)
+            built.waiting.append(waiting_line(key, entry))
             continue
         if entry.standing is not None:
             stopped.add(key)

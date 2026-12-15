@@ -8,15 +8,16 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 - **A run holds the work another run would take** (OpenSpec Change `close-the-guards`). A build holds
   the film's build folder and a narration holds its receipt's work folder, each with an exclusive
-  holder that names its process; a second run of the same work refuses in one line, and a holder
-  whose process has ended does not refuse the next run. A delivery refuses a folder whose player
-  page states another film's title, naming that folder before it writes, removes or moves anything.
+  holder that names its process and is released when the run ends; a second run of the same work
+  refuses in one line, and a holder whose process has ended does not refuse the next run. A
+  delivery refuses a folder whose player page states another film's title, naming that folder
+  before it writes, removes or moves anything.
 - **A reported failure is the command's one line, and the report is still written.** A rebuilt film
-  that does not decode becomes a failed layer carrying the decoder's last line, so `verify --release`
-  finishes and writes its report; a missing or unreadable `content/release.json` is refused in the
-  release command's own line; `--report` cannot name that record; a failing `mdimport` is a refusal
-  naming the tool; and a refused retained recording prints one line that begins with the edition's
-  code.
+  that does not decode becomes a failed layer named for the decoder that failed, carrying the
+  decoder's last line, so `verify --release` finishes and writes its report; a missing or unreadable
+  `content/release.json` is refused in the release command's own line; `--report` cannot name that
+  record; a failing `mdimport` is a refusal naming the tool; and a refused retained recording prints
+  one line that begins with the edition's code.
 - **Each verdict is read from its own place.** The picture gate judges each outside stretch by its
   own speed, and the `(scene, text)` speed table is gone; it refuses a still run at 3.5 s of speech
   or more, the limit the film scan already applies, with the value stated once. A build runs only

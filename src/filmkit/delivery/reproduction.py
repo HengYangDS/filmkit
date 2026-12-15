@@ -443,6 +443,7 @@ def film(
         return {**identical_film(asset, floor), "encoders": stated["encoders"]}
     head = {"asset": asset.name, **stated}
     frames = media.video_stream(media.probe(published)).get("nb_frames")
+    layer = "picture"
     try:
         if encoded.digests:
             probed = media.video_stream(media.probe(rebuilt)).get("nb_frames")
@@ -453,14 +454,15 @@ def film(
             decoded = media.frame_psnr(rebuilt, published, DECODE_DEADLINE)
             counted, psnr = len(decoded), measured(decoded, floor)
             picture = not psnr["below_floor"]
+        layer = "audio"
         rebuilt_audio = media.decoded_audio(rebuilt, DECODE_DEADLINE) if encoded.same else None
     except (media.MediaError, subprocess.CalledProcessError, OSError) as error:
         return {
             **head,
             "identical_file": False,
-            "failing": ["picture"],
+            "failing": [layer],
             "verdict": "fail",
-            "note": f"The rebuilt film does not decode: {repository.last_line(error)}",
+            "note": f"The rebuilt film's {layer} does not decode: {repository.last_line(error)}",
         }
     audio = (
         rebuilt_audio == media.decoded_audio(published, DECODE_DEADLINE)
