@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -98,6 +99,14 @@ def read_entry(path: str | Path, fields: tuple[str, ...]) -> dict | None:
 
 # What a cache prints for an entry that `read_entry` could not read and that it then replaces.
 UNREADABLE_ENTRY = "an entry that cannot be read; made again"
+
+# The shape `partial_beside` gives a write's sibling, so that a reader of a log tells one.
+PARTIAL = re.compile(r"\A\..+\.[0-9]+\.partial\Z")
+
+
+def is_partial(name: str) -> bool:
+    """Whether a file's name is the shape `partial_beside` gives a write's sibling."""
+    return PARTIAL.match(name) is not None
 
 
 def partial_beside(target: Path) -> Path:

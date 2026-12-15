@@ -115,6 +115,15 @@ def test_a_survivor_at_the_siblings_name_is_no_removal_of_the_node(film):
     assert opens.check(log, table).ok
 
 
+def test_a_partial_name_of_another_shape_is_still_a_write(film):
+    """`repository.is_partial` states the shape `partial_beside` gives a sibling; a name that
+    only looks like one, with no process number, stays the node's undeclared write."""
+    root, log, table = film
+    python_child(root, log, "(repository.ROOT / '.notes.partial').write_text('x')\n")
+    (finding,) = opens.check(log, table).findings
+    assert "wrote .notes.partial, which its outputs do not name" in finding
+
+
 # Two keys of one node's runs, as two builds of other inputs give them.
 KEYS = ("0123456789abcdef", "fedcba9876543210")
 

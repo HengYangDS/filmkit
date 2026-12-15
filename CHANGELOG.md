@@ -4,7 +4,7 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [0.47.1] - 2026-12-15
+## [0.47.1] - 2026-12-16
 
 ### Fixed
 
@@ -1149,7 +1149,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.47.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.47.1...HEAD
+[0.47.1]: https://github.com/HengYangDS/filmkit/compare/v0.47.0...v0.47.1
 [0.47.0]: https://github.com/HengYangDS/filmkit/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/HengYangDS/filmkit/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/HengYangDS/filmkit/compare/v0.44.2...v0.45.0

@@ -18,3 +18,4 @@
 - [x] 4.1 `openspec validate --strict` passes and `openspec status --change harden-the-writes-and-work-folders` reports four of four artifacts.
 - [x] 4.2 The repository's declared checks pass on the change: its format, lint and unit gates, `source-format`, `native-static` and `native-behavior` (the repository declares no type gate).
 - [x] 4.3 A full proof passes under one host ticket on the landed head; ETHOS's Attestation is the record and the checklist keeps no copy of it.
+- [x] 4.4 One independent review of the whole Change by a reader that has not seen it; its findings are answered in the code, the tests and `design.md`.

@@ -112,12 +112,13 @@ def divide(segments: list[tuple[str, int]], processes: int) -> list[list[str]]:
 
 def work_folder(receipt: Path, root: Path | None = None) -> Path:
     """The folder of the children that narrate for a receipt, named after the receipt's path
-    from the film's root and a short digest of it, so that no two receipts share one. The
-    synthesis refuses a receipt outside the root before it comes here. `root` is the film's
+    from the film's root with its suffix read off for the stem, and a short digest of the whole
+    path, so that two receipts whose paths differ, by their suffix alone too, share no folder.
+    The synthesis refuses a receipt outside the root before it comes here. `root` is the film's
     root, the engine's own unless the caller names another."""
     root = repository.ROOT if root is None else root
-    place = receipt.relative_to(root).with_suffix("")
-    stem = "-".join(place.parts)
+    place = receipt.relative_to(root)
+    stem = "-".join(place.with_suffix("").parts)
     return root / WORK / f"{stem}-{repository.content_sha(str(place))[:8]}"
 
 

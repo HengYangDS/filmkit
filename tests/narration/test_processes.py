@@ -157,11 +157,16 @@ def test_the_work_folder_is_named_after_the_receipts_whole_path_from_the_root(ro
     first = processes.work_folder(root / "build/one/a/b/c/d/e/receipt.json")
     second = processes.work_folder(root / "build/two/a/b/c/d/e/receipt.json")
     assert first != second
-    # Nor do two whose paths differ only by where a separator stands.
+    # Nor do two whose paths differ only by where a separator stands: their stems read the
+    # same, and the digest alone keeps them apart.
     hyphenated = processes.work_folder(root / "build/one/a-b/c/receipt.json")
     separated = processes.work_folder(root / "build/one/a/b-c/receipt.json")
-    assert hyphenated.name.startswith(separated.name.split("-")[0])
+    assert hyphenated.name.rsplit("-", 1)[0] == separated.name.rsplit("-", 1)[0]
     assert hyphenated != separated
+    # Nor do two whose paths differ only by the receipt's suffix.
+    assert processes.work_folder(root / "build/one/receipt.json") != processes.work_folder(
+        root / "build/one/receipt.yaml"
+    )
     # A receipt outside the root, which the synthesis refuses, names no folder.
     with pytest.raises(ValueError, match="is not in the subpath"):
         processes.work_folder(root.parent / "receipt.json")

@@ -557,10 +557,11 @@ def check(log: Path, table=None) -> Report:
         if judging.node.tools:
             report.unseen[access.node] = judging.node.tools
         kind, named = access.kind, (access.pid, access.path)
-        # The sibling a whole write fills (`repository.partial_beside`) is the engine's own
-        # bookkeeping: filling it, renaming it over its target and removing the one an ended
-        # process left are none of them the node's access.
-        if access.path.name.startswith(".") and access.path.name.endswith(".partial"):
+        # The sibling a whole write fills (`repository.partial_beside`, whose shape
+        # `repository.is_partial` states) is the engine's own bookkeeping: filling it, renaming
+        # it over its target and removing the one an ended process left are none of them the
+        # node's access.
+        if repository.is_partial(access.path.name):
             continue
         if kind == "source" and named in wrote or kind == "write" and named in renamed:
             continue
