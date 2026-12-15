@@ -20,28 +20,28 @@
 
 ## 5. A missing release record is the release command's refusal
 
-- [ ] 5.1 Red: in `tests/delivery/test_reproduction.py`, a film with no `content/release.json` is refused in one line naming the path and no film is decoded.
-- [ ] 5.2 Read the record through the release command's loader, or catch `FileNotFoundError` beside `ValidationError`; 5.1 passes.
+- [x] 5.1 Red: in `tests/delivery/test_reproduction.py`, a film with no `content/release.json` is refused in one line naming the path and no film is decoded.
+- [x] 5.2 Read the record through the release command's loader, or catch `FileNotFoundError` beside `ValidationError`; 5.1 passes.
 
 ## 6. An importer that fails is a refusal
 
-- [ ] 6.1 Red: in `tests/delivery/test_verification.py`, a failing `mdimport` is refused in one line naming the tool and its last line.
-- [ ] 6.2 Wrap the import in `src/filmkit/delivery/spotlight.py` in a `VerificationError`; 6.1 passes.
+- [x] 6.1 Red: in `tests/delivery/test_verification_spotlight.py` (the suite the importer's checks are split into), a failing `mdimport` is refused in one line naming the tool and its last line.
+- [x] 6.2 Wrap the import in `src/filmkit/delivery/spotlight.py` in a `VerificationError`; 6.1 passes.
 
 ## 7. A report cannot overwrite the release record
 
-- [ ] 7.1 Red: in `tests/delivery/test_reproduction.py`, `--report content/release.json` is refused and the record is unchanged.
-- [ ] 7.2 Refuse that path in `reproduction.report_file`; 7.1 passes.
+- [x] 7.1 Red: in `tests/delivery/test_reproduction.py`, `--report content/release.json` is refused and the record is unchanged.
+- [x] 7.2 Refuse that path in `reproduction.report_file`; 7.1 passes.
 
 ## 8. Each outside stretch by its own speed
 
-- [ ] 8.1 Red: in `tests/picture/test_detail_gates.py`, one text moving at 380 then 1,150 px/s in one scene under a 900 px/s limit is recorded, then refused.
-- [ ] 8.2 Carry the row's speed through `detail_gates.rows()` and delete the `(scene, text)` table; 8.1 passes and `tests/picture/` passes.
+- [x] 8.1 Red: in `tests/picture/test_detail_gates.py`, one text moving at 380 then 1,150 px/s in one scene under a 900 px/s limit is recorded, then refused.
+- [x] 8.2 Carry the row's speed through `detail_gates.rows()` and delete the `(scene, text)` table; 8.1 passes and `tests/picture/` passes.
 
 ## 9. The still limit is the scan's
 
-- [ ] 9.1 Red: in `tests/picture/test_gates.py`, a still run of 3.50 s of speech is refused and one of 3.49 s is recorded.
-- [ ] 9.2 Compare at or above the limit in `src/filmkit/picture/gates.py`; 9.1 passes.
+- [x] 9.1 Red: in `tests/picture/test_gates.py`, a still run of 3.50 s of speech is refused and one of 3.49 s is recorded.
+- [x] 9.2 Compare at or above the limit in `src/filmkit/picture/gates.py`; 9.1 passes.
 
 ## 10. The build runs what the plan says is ready
 
