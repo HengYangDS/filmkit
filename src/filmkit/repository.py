@@ -183,7 +183,7 @@ def hold(folder: Path) -> Path:
             if began and started(int(number)) == began:
                 if int(number) == os.getpid():
                     return holder
-                raise HeldError(f"{folder} is held by process {number}")
+                raise HeldError(f"{folder} is held by process {number}") from None
             holder.unlink(missing_ok=True)
             continue
         with os.fdopen(descriptor, "w") as stream:

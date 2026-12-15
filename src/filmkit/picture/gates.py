@@ -68,9 +68,9 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import filmkit.graph.runs as seam
 import filmkit.languages as languages
+import filmkit.picture.still_scan as still_scan
 import filmkit.released as released
 import filmkit.repository as repository
-import filmkit.picture.still_scan as still_scan
 import filmkit.tools as tools
 from filmkit.film import FILM
 from filmkit.graph import places as place_rule

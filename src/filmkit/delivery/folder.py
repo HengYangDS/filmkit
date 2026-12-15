@@ -238,10 +238,11 @@ def refuse_unfit(root: Path, destination: Path, rule: str) -> None:
     A delivery moves every entry of its destination that is no member into the predecessors. So
     the destination is not the film's root, a folder that holds it or one inside it; and a
     folder that exists holds nothing but the preserved entries, or the entry page of an earlier
-    delivery of this film; a page that states another film's title is refused. The root and the destination are compared by what they are, not by how their
-    paths are spelled (`same_folder`): the destination and each folder above it against the
-    root, and each folder above the root against the destination. The destination itself need
-    not exist; the folders above it that do are compared.
+    delivery of this film; a page that states another film's title is refused. The root and the
+    destination are compared by what they are, not by how their paths are spelled
+    (`same_folder`): the destination and each folder above it against the root, and each folder
+    above the root against the destination. The destination itself need not exist; the folders
+    above it that do are compared.
     """
     place, film = destination.resolve(), root.resolve()
     found = None
