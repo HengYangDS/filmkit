@@ -280,6 +280,15 @@ def test_a_gated_finding_writes_a_refused_record_and_refuses(film, monkeypatch, 
     assert len(record["gated_findings"]) == 1 and named in record["gated_findings"][0]
 
 
+def test_a_still_run_at_the_scans_limit_refuses_and_one_under_it_does_not():
+    # The delivered film's scan allows no still picture of 3.5 s of speech or more.
+    held = {"start": 4.0, "end": 7.5, "seconds": 3.5}
+    motion = {**CLEAN["motion"], "still": [held]}
+    assert gates.gated_findings({}, CLEAN["sync"], motion) == ["motion still 4.00-7.50 s (3.5 s)"]
+    under = {**held, "end": 7.49, "seconds": 3.49}
+    assert gates.gated_findings({}, CLEAN["sync"], {**CLEAN["motion"], "still": [under]}) == []
+
+
 def test_a_held_picture_is_recorded_and_refuses_nothing(film, monkeypatch):
     # A deliberate index may stay while the first new name arrives; the reviewers judge it from
     # the record.

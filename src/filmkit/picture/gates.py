@@ -70,6 +70,7 @@ import filmkit.graph.runs as seam
 import filmkit.languages as languages
 import filmkit.released as released
 import filmkit.repository as repository
+import filmkit.picture.still_scan as still_scan
 import filmkit.tools as tools
 from filmkit.film import FILM
 from filmkit.graph import places as place_rule
@@ -133,8 +134,6 @@ FRAME_GATES = (
     "touching_marks",
     "mixed_case",
 )
-# Seconds a still picture may hold under speech: the reviewers' limit for a held picture.
-STILL_LIMIT = 3.5
 # Seconds of the frames before the first word that show every word of the declared title.
 TITLE_SECONDS = 1.0
 # The frame audit's sampling step and the motion audit's frame rate. The detail audit follows
@@ -206,7 +205,7 @@ def gated_findings(frame: dict, sync: dict, motion: dict) -> list[str]:
     findings += [
         f"motion still {run['start']:.2f}-{run['end']:.2f} s ({run['seconds']} s)"
         for run in motion["still"]
-        if run["seconds"] > STILL_LIMIT
+        if run["seconds"] >= still_scan.LIMIT_SECONDS
     ]
     return findings
 
@@ -536,7 +535,7 @@ def refused(report: Path) -> list[str]:
     states none or cannot be read as one."""
     try:
         stated = json.loads(report.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return []
     reason = stated.get("refused") if isinstance(stated, dict) else None
     return [reason] if isinstance(reason, str) else []
