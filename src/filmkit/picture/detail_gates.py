@@ -53,9 +53,12 @@ def side(run: str) -> str:
     return "left" if run.split()[1].startswith("-") else "right"
 
 
-def rows(detail: dict, frame: dict) -> Iterator[tuple[str, str, tuple[str, ...], str]]:
+def rows(
+    detail: dict, frame: dict
+) -> Iterator[tuple[str, str, tuple[str, ...], str, float | None]]:
     """Each finding of the two reports as its kind, its scene, the sources that name it within
-    its scene and its words in the record."""
+    its scene, its words in the record and the pace it moves at where the frame audit
+    measured one."""
     lines = detail["lines"]
     for row in detail["ink_drops"]:
         yield (
@@ -64,6 +67,7 @@ def rows(detail: dict, frame: dict) -> Iterator[tuple[str, str, tuple[str, ...],
             tuple(v for v in (row["origin"], row["module"]) if v),
             f"detail ink_drop {row['scene']} {row['t']:.2f} s: a line loses {row['lost']} of its"
             f" {row['of']} px within one frame, drawn at {drawn(row)}",
+            None,
         )
     for row in detail["outside_runs"]:
         yield (
@@ -74,6 +78,7 @@ def rows(detail: dict, frame: dict) -> Iterator[tuple[str, str, tuple[str, ...],
             f" {row['text']!r}, outside every scene, moves {row['way']} px at up to"
             f" {row['speed']} px/s at {row['at']:.2f} s, over the pace of {lines['pace']} px/s"
             f" for {row['frames']} frames",
+            row["speed"],
         )
     for row in detail["part_drawn"]:
         yield (
@@ -83,6 +88,7 @@ def rows(detail: dict, frame: dict) -> Iterator[tuple[str, str, tuple[str, ...],
             f"detail part_drawn {row['scene']} {row['rest']:.2f}-{row['resume']:.2f} s: the"
             f" stroke keyed at {row['cue']:.2f} s stands {row['share']:.0%} drawn through the"
             f" quiet after thought {row['quiet']}",
+            None,
         )
     for row in detail["racing_tips"]:
         yield (
@@ -92,6 +98,7 @@ def rows(detail: dict, frame: dict) -> Iterator[tuple[str, str, tuple[str, ...],
             f"detail racing_tip {row['scene']}: the tip of the stroke keyed at {row['cue']:.2f} s"
             f" draws at {row['pace']} px/s, at or over the {lines['race']} px/s at which a mark"
             " races",
+            None,
         )
     for row in detail["rails"]:
         if row["clear"] >= lines["rail_clear"]:
@@ -104,10 +111,17 @@ def rows(detail: dict, frame: dict) -> Iterator[tuple[str, str, tuple[str, ...],
             f"detail rail {row['scene']} {row['set']} at the rest of thought {row['at']}:"
             f" {first!r} and {second!r} on its two baselines stand {row['clear']:g} px apart,"
             f" under {lines['rail_clear']} px",
+            None,
         )
     for scene, runs in sorted(frame.get("off_centre_far", {}).items()):
         for run in runs:
-            yield "off_centre_far", scene, (side(run),), f"frame off_centre_far {scene}: {run}"
+            yield (
+                "off_centre_far",
+                scene,
+                (side(run),),
+                f"frame off_centre_far {scene}: {run}",
+                None,
+            )
 
 
 def detail_findings(
@@ -129,8 +143,7 @@ def detail_findings(
     """
     exceptions = [e for e in policy.exceptions if e.edition == code]
     matched, gated, recorded = set(), [], []
-    speeds = {(row["scene"], row["text"]): row["speed"] for row in detail["outside_runs"]}
-    for kind, scene, sources, named in rows(detail, frame):
+    for kind, scene, sources, named, speed in rows(detail, frame):
         kept = next(
             (
                 e
@@ -142,10 +155,10 @@ def detail_findings(
         if kept is not None:
             matched.add(kept)
             recorded.append(f"{named}; declared: {kept.reason}")
-        elif kind == "outside_pace" and speeds[scene, sources[0]] < detail["lines"]["race"]:
+        elif kind == "outside_pace" and speed is not None and speed < detail["lines"]["race"]:
             if pace_limit is None:
                 recorded.append(f"{named}; recorded: the film declares no pace limit")
-            elif speeds[scene, sources[0]] > pace_limit:
+            elif speed > pace_limit:
                 gated.append(named)
             else:
                 recorded.append(

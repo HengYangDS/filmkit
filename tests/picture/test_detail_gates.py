@@ -203,6 +203,20 @@ def test_a_text_outside_scenes_under_the_race_is_judged_by_the_films_pace_limit(
     assert found(report(outside_runs=[{**TITLE, "speed": 900}]), pace_limit=899)[1] == []
 
 
+def test_each_stretch_of_one_text_in_a_scene_is_judged_by_its_own_speed():
+    # One text leaves its scene and comes back: two stretches, one gliding and one racing.
+    glide = {**TITLE, "speed": 380}
+    race = {**TITLE, "start": 62.0, "end": 62.5, "at": 62.25, "speed": 1150}
+    raced = TITLE_FINDING.replace("61.02-61.50", "62.00-62.50").replace("61.25", "62.25")
+    raced = raced.replace("1198", "1150")
+    gated, recorded = found(report(outside_runs=[glide, race]), pace_limit=900)
+    assert gated == [raced]
+    assert recorded == [
+        f"{TITLE_FINDING.replace('1198', '380')}; recorded: within the film's pace limit of "
+        "900 px/s"
+    ]
+
+
 def test_a_composition_that_publishes_no_strokes_is_recorded_as_not_judged():
     assert found(report(draws_published=False)) == ([], [NO_DRAWS])
 
