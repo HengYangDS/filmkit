@@ -348,5 +348,10 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
             unfinished = status >= child_processes.UNFINISHED
             (built.failed if unfinished else built.refused).append(said)
     if built.status == child_processes.FINISHED:
-        keep.clean(table, closure)
+        try:
+            keep.clean(table, closure)
+        except (OSError, ValueError, KeyError) as error:
+            # A record the cleanup cannot read ends the cleanup alone: the build's own outcome
+            # stands, and the file it could not read stays as it was.
+            print(f"build complete; the cleanup did not finish: {error}", file=sys.stderr)
     return built

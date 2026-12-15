@@ -60,8 +60,8 @@
 
 ## 13. A build's cleanup never changes its outcome
 
-- [ ] 13.1 Red: in `tests/graph/test_build.py`, an unreadable `outputs.json` leaves the build at exit 0, says the cleanup did not finish, and the file stays.
-- [ ] 13.2 Guard the cleanup call in `src/filmkit/graph/build.py` and the read in `src/filmkit/graph/keep.py`; 13.1 passes.
+- [x] 13.1 Red: in `tests/graph/test_build.py`, an unreadable `outputs.json` leaves the build at exit 0, says the cleanup did not finish, and the file stays.
+- [x] 13.2 Guard the cleanup call in `src/filmkit/graph/build.py` and the read in `src/filmkit/graph/keep.py`; 13.1 passes.
 
 ## 14. Acceptance
 

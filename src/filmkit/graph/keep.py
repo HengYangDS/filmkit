@@ -65,13 +65,21 @@ def named_by_rounds() -> set[Path]:
     for round_dir in open_rounds():
         listed = round_dir / files.OUTPUTS
         if listed.is_file():
-            outputs = repository.read(listed)["outputs"]
+            try:
+                outputs = repository.read(listed)["outputs"]
+            except (OSError, ValueError, KeyError) as error:
+                msg = f"{repository.relative(listed)} cannot be read as a round's outputs: {error}"
+                raise ValueError(msg) from None
             found |= {repository.ROOT / item["path"] for item in outputs}
             continue
         binding = round_dir / files.BINDING
         if binding.is_file():
-            bound = repository.read(binding)
-            found |= {Path(bound["destination"]) / m["path"] for m in bound.get("members", [])}
+            try:
+                bound = repository.read(binding)
+                found |= {Path(bound["destination"]) / m["path"] for m in bound.get("members", [])}
+            except (OSError, ValueError, KeyError) as error:
+                msg = f"{repository.relative(binding)} cannot be read as a round's binding: {error}"
+                raise ValueError(msg) from None
         for code in CODES:
             prompt = round_dir / files.PROMPT.format(code=code)
             text = prompt.read_text(encoding="utf-8") if prompt.is_file() else ""

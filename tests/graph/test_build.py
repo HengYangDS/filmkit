@@ -303,6 +303,22 @@ def test_an_interrupt_runs_no_further_node(table, monkeypatch):
     assert recorded <= set(table.order[: table.order.index(first) + 1])
 
 
+def test_a_cleanup_that_cannot_read_a_round_s_list_leaves_the_build_at_zero(table, capsys):
+    # Finding 12: the cleanup after a successful build was unguarded, so an open round's file
+    # that this version cannot read failed the build. It ends the cleanup alone (run-records).
+    assert build.build(table, ["all"]).status == 0
+    listed = repository.ROOT / "build/evidence/reviews/round-9/outputs.json"
+    listed.parent.mkdir(parents=True)
+    listed.write_text("not a round's outputs")
+    (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
+    capsys.readouterr()
+    assert build.build(table, ["all"]).status == 0
+    err = capsys.readouterr().err
+    assert "cleanup did not finish" in err
+    assert "build/evidence/reviews/round-9/outputs.json" in err
+    assert listed.read_text() == "not a round's outputs"
+
+
 def test_a_build_writes_its_nodes_outputs_and_records_alone(table):
     build.build(table, ["all"])
     written = {
