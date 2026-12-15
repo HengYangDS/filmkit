@@ -484,3 +484,18 @@ def test_a_folder_is_compared_with_the_builds_members_and_each_that_differs_is_n
     assert delivery_folder.differing_members(root, destination)["index.html"] == (
         "has no file in the build"
     )
+
+
+def test_a_destination_that_holds_another_films_page_is_refused(film, tmp_path):
+    root, _ = film
+    own = root / delivery_folder.LANGUAGE_INDEX
+    own.parent.mkdir(parents=True, exist_ok=True)
+    own.write_text("<html><head><title>本部影片 · 选择语言</title></head></html>", encoding="utf-8")
+    elsewhere = tmp_path / "another-film-delivery"
+    elsewhere.mkdir()
+    (elsewhere / delivery_folder.LANGUAGE_INDEX.name).write_text(
+        "<html><head><title>另一部影片 · 选择语言 / Choose a language</title></head></html>",
+        encoding="utf-8",
+    )
+    with pytest.raises(DeliveryRefusedError, match="another film's page"):
+        delivery_folder.refuse_unfit(root, elsewhere, "--destination")

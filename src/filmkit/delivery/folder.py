@@ -209,6 +209,26 @@ def same_folder(one: Path, other: Path) -> bool:
         return False
 
 
+def page_title(path: Path) -> str:
+    """The title a player page states in its `<title>`, or "" when it states none."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    match = re.search(r"<title>(.*?)</title>", text, re.S | re.I)
+    return match.group(1).strip() if match else ""
+
+
+def other_page_title(page: Path, own: Path) -> str:
+    """The title a destination's page states when this film's page states another one.
+
+    Two titles that both read and differ mean the destination's page is another film's; a page
+    that states no title tells nothing, and is not refused on that ground.
+    """
+    theirs, ours = page_title(page), page_title(own)
+    return theirs if theirs and ours and theirs != ours else ""
+
+
 def refuse_unfit(root: Path, destination: Path, rule: str) -> None:
     """Refuse a destination that a delivery must not fill, naming the folder, the rule that gave
     it and what was found there.
@@ -216,7 +236,7 @@ def refuse_unfit(root: Path, destination: Path, rule: str) -> None:
     A delivery moves every entry of its destination that is no member into the predecessors. So
     the destination is not the film's root, a folder that holds it or one inside it; and a
     folder that exists holds nothing but the preserved entries, or the entry page of an earlier
-    delivery. The root and the destination are compared by what they are, not by how their
+    delivery of this film; a page that states another film's title is refused. The root and the destination are compared by what they are, not by how their
     paths are spelled (`same_folder`): the destination and each folder above it against the
     root, and each folder above the root against the destination. The destination itself need
     not exist; the folders above it that do are compared.
@@ -231,6 +251,10 @@ def refuse_unfit(root: Path, destination: Path, rule: str) -> None:
         found = f"it lies inside the film's root, {film}"
     elif place.exists() and not place.is_dir():
         found = "it is no folder"
+    elif place.is_dir() and (
+        other := other_page_title(place / LANGUAGE_INDEX.name, film / LANGUAGE_INDEX)
+    ):
+        found = f"it holds another film's page, {other}"
     elif place.is_dir() and not (place / LANGUAGE_INDEX.name).is_file():
         preserved = (FINDER_METADATA, APP_FOLDER)
         others = sorted(entry.name for entry in place.iterdir() if entry.name not in preserved)
