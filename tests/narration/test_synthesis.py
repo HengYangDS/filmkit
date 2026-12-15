@@ -149,7 +149,7 @@ def test_complete_thought_narration_preserves_source_native_tails_and_provenance
     assert len(voice.calls) == 2
     child_path = tmp_path / record["utterance_groups"]["records"][0]["path"]
     child_path.write_bytes(b"changed retained recording")
-    with pytest.raises(RuntimeError, match="Retained utterance input changed"):
+    with pytest.raises(SystemExit, match="^zh: Retained utterance input changed"):
         narration_synthesis.main(ARGUMENTS)
     assert len(voice.calls) == 2
 
@@ -445,7 +445,7 @@ def test_an_unresolved_recording_is_refused_before_any_effect(tmp_path, voice, c
     (refused,) = dry_run(capsys)
     assert refused["state"] == "refuse"
     assert refused["refusal"].startswith("An unresolved recording exists")
-    with pytest.raises(RuntimeError, match="An unresolved recording exists"):
+    with pytest.raises(SystemExit, match="^zh: An unresolved recording exists"):
         narration_synthesis.main(ARGUMENTS)
     # The run's holder of its receipt's work folder names the claiming process; a refusal
     # before any narration leaves that claim behind and nothing else.
@@ -461,9 +461,25 @@ def test_a_changed_reference_treatment_refuses_reuse(tmp_path, voice, capsys):
     narration_synthesis.main(ARGUMENTS)
     cast = repository.read("cast.json")
     repository.write("cast.json", {**cast, "reference_treatment": {"pitch_shift": 0}})
-    with pytest.raises(RuntimeError, match="Reference treatment differs from retained receipt"):
+    with pytest.raises(SystemExit, match="^zh: Reference treatment differs from retained receipt"):
         narration_synthesis.main(ARGUMENTS)
     assert dry_run(capsys)[0]["refusal"] == "Reference treatment differs from retained receipt"
+    assert len(voice.calls) == 2
+
+
+def test_a_retained_take_whose_request_differs_refuses_in_one_line_naming_the_edition(
+    tmp_path, voice
+):
+    # A retained take whose request no longer matches its job refuses the narration in one line,
+    # beginning with the edition's code, and no model loads (narration, finding 11).
+    write_sources(tmp_path, {"01": GROUPS})
+    narration_synthesis.main(ARGUMENTS)
+    (record,) = repository.read("receipt.json")["records"]
+    take = (tmp_path / record["path"]).with_suffix(".json")
+    repository.write(take, {**repository.read(take), "text_sha256": "0" * 64})
+    with pytest.raises(SystemExit) as ended:
+        narration_synthesis.main(ARGUMENTS)
+    assert str(ended.value) == "zh: Existing audio does not match retained input"
     assert len(voice.calls) == 2
 
 

@@ -50,8 +50,8 @@
 
 ## 11. A refused retained recording is one line
 
-- [ ] 11.1 Red: in `tests/narration/test_synthesis.py`, a retained take whose request differs exits 1 with one line beginning in the edition's code.
-- [ ] 11.2 Add `RetainedUtteranceError` to the caught tuple in `src/filmkit/narration/synthesis.py`; 11.1 passes.
+- [x] 11.1 Red: in `tests/narration/test_synthesis.py`, a retained take whose request differs exits 1 with one line beginning in the edition's code.
+- [x] 11.2 Add `RetainedUtteranceError` to the caught tuple in `src/filmkit/narration/synthesis.py`; 11.1 passes.
 
 ## 12. A record outside the plan is retired
 

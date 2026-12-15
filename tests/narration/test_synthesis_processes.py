@@ -240,7 +240,10 @@ def test_a_child_that_ends_well_without_its_recording_is_refused(sources, monkey
         return Child(0)
 
     monkeypatch.setattr(processes, "start", start)
-    with pytest.raises(RuntimeError, match="ended without the recordings of 01, 02, 03, 04"):
+    with pytest.raises(
+        SystemExit,
+        match="^zh: The narration processes ended without the recordings of 01, 02, 03, 04",
+    ):
         narration_synthesis.main(ARGUMENTS)
     assert not (repository.ROOT / "receipt.json").exists()
 

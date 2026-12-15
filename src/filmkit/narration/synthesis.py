@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> None:
         request = load_request(argv)
         try:
             narrate(request)
-        except (RefusedCutError, processes.ProcessesError) as refused:
+        except (RefusedCutError, processes.ProcessesError, RetainedUtteranceError) as refused:
             raise SystemExit(f"{request.sources[0]}: {refused}") from None
 
 
