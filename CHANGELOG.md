@@ -4,6 +4,23 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.47.1] - 2026-12-15
+
+### Fixed
+
+- **Three writes hold where an earlier run was interrupted** (OpenSpec Change
+  `harden-the-writes-and-work-folders`). A file the engine writes whole is filled beside its target
+  and then replaces it; a process ended between the two left that sibling behind, and when the
+  system reused its process number the next write of the same file was refused by its own survivor.
+  `repository.partial_beside` now names that sibling for `write_bytes` and for the supply's
+  download, removing a survivor first and creating the sibling anew, so nothing standing at the
+  name is written through. A receipt's narration work folder kept its path with separators joined,
+  so two receipts whose paths differed only by where a separator stood shared one folder and
+  `clear_work` removed the other's logs; the name now adds eight hexadecimal characters of the
+  path's SHA-256. `soundtrack.pauses` refused floors of another length than its pauses except when
+  it had no pauses; the check now runs first. No delivered byte changes, and a film's narration
+  work folders are named differently after it rebuilds on this release.
+
 ## [0.47.0] - 2026-12-14
 
 ### Changed
