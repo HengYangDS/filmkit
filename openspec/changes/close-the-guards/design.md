@@ -40,6 +40,8 @@ Alternative: a marker file the delivery writes (`.filmkit-delivery`). Rejected: 
 
 `keep.retired` compares node names and `keep.others` compares instances. Both become `(name, code)` sets derived from the plan's nodes. One derived set, used twice.
 
+The cleanup's second pass still walks every edition the table declares, though those are not the node's instances: that pass is what retires the record and keys of an edition a node has left, and a walk over the node's own instances would keep them answering for it (`tests/graph/test_keep.py::test_a_node_that_leaves_an_edition_retires_that_edition_s_record_and_keys`). The review proposed the narrower walk; it is declined for that reason.
+
 ### 6. The still limit has one value
 
 `final-film-scan` states 3.5 s of speech, and `scan-film` refuses at `>=`. `picture.gates.STILL_LIMIT` states the number a second time and refuses at `>`. The gate takes the same comparison; the number stays where it already is until a film declares otherwise.
