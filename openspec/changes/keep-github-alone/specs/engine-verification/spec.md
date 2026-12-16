@@ -79,7 +79,7 @@ GitHub's CI file SHALL be generated from the repository's CI declaration by ETHO
 #### Scenario: One peer
 
 - **WHEN** the repository's release record and its projection policy are read
-- **THEN** they name GitHub alone, and the tree holds no `.gitlab-ci.yml`
+- **THEN** they name GitHub alone, and the tree's one CI file is GitHub's
 
 ### Requirement: The engine is checked on GitHub's Apple-silicon macOS runner alone
 

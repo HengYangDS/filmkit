@@ -12,7 +12,7 @@ from filmkit.places import WRITTEN, places
 
 ENGINE = Path(__file__).resolve().parents[1]
 REGISTRY = ENGINE / "system/gates.toml"
-# The CI declaration, which gives both forges' jobs their one deadline.
+# The CI declaration, which gives the hosted job its one deadline.
 CI = ENGINE / ".config/ci/verification.toml"
 BEHAVIOUR = "provider.code-behavior"
 # The engine's format policy, the page that states a film's layout, and the sample's folder.
@@ -70,7 +70,7 @@ def test_the_python_suite_s_gate_runs_under_a_deadline_of_its_own_inside_the_hos
     """`native-behavior` declares a deadline of its own, and every declared one is inside the job's.
 
     ETHOS runs a gate under its `timeout_seconds`. Each deadline that a gate declares is shorter
-    than the hosted job's, the CI declaration's `timeout_minutes`, which both forges' jobs run
+    than the hosted job's, the CI declaration's `timeout_minutes`, which the hosted job runs
     under; the design derives the budget (design decision 6 of
     give-the-behaviour-gate-its-hosted-time).
     """

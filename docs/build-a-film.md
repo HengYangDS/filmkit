@@ -24,7 +24,7 @@ A film's hosted run checks its sources the same way and needs no model: `filmkit
 
 ## Rebuilding a release
 
-A release is rebuilt from its tag in a clean clone, right after `filmkit release` records it and its tag stands on the forges, while the staged assets in `build/artifacts/release` are the release's one full set: the next `filmkit release` replaces them only with `--replace`. The rebuild is the film's own build, run by the tag's engine, and the comparison then holds it to the release under the reproduction standard. Each heavy command below runs as the child of a host ticket, which the engine does not take, and light work runs outside any ticket at nice 10 or more.
+A release is rebuilt from its tag in a clean clone, right after `filmkit release` records it and its tag stands on the forge, while the staged assets in `build/artifacts/release` are the release's one full set: the next `filmkit release` replaces them only with `--replace`. The rebuild is the film's own build, run by the tag's engine, and the comparison then holds it to the release under the reproduction standard. Each heavy command below runs as the child of a host ticket, which the engine does not take, and light work runs outside any ticket at nice 10 or more.
 
 1. Clone the tag into an empty folder from the address of a forge that publishes it: `git clone --branch <tag> --depth 1 <address> <folder>`, with Git in the environment that the engine's Git runner gives it, which `src/filmkit/git.py` states for a clone made by hand. The clone is then the anonymous one any reader of the forge can make.
 2. Run the film's bootstrap in the clone; it installs the tag's engine from its lock.

@@ -6,10 +6,10 @@
 
 ## 2. The spec and the guides say one forge
 
-- [ ] 2.1 Apply the change's spec delta to `openspec/specs/engine-verification/spec.md` at archive; `openspec validate keep-github-alone --strict` passes.
+- [ ] 2.1 Apply the change's spec delta to `openspec/specs/engine-verification/spec.md` at archive, and edit its Purpose in this lane to name GitHub's one check; `openspec validate keep-github-alone --strict` passes.
 - [x] 2.2 Rewrite the forge sentences in `CONTRIBUTING.md` (hosted verification, the release's budget rule and its publication) and `AGENTS.md` (Host Tools) for GitHub alone; record the change under `[Unreleased]` in `CHANGELOG.md`; the Markdown format check passes.
 
 ## 3. Acceptance
 
-- [ ] 3.1 `git grep -il gitlab` outside `CHANGELOG.md`'s released entries, archived Changes and tests' text fixtures lists only this Change's own files.
+- [ ] 3.1 On the archived head, no tracked file names GitLab as a remote, peer, runner, CI file or projection the engine runs or publishes on; `git grep -il gitlab` lists only `CHANGELOG.md`, the archived Changes, the live `decide-before-heavy-work`'s recorded owner words and the three tests' text fixtures.
 - [ ] 3.2 The full proof passes on the archived head under a host ticket, and `ethos publish` names GitHub as its only peer.

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Check every head of the engine the same way wherever it is checked: on Apple-silicon macOS alone, by one check projected to each forge from one declaration, and with the same check and proof whatever remotes a checkout has.
+Check every head of the engine the same way wherever it is checked: on Apple-silicon macOS alone, by one check projected from one declaration to GitHub, and with the same check and proof whatever remotes a checkout has.
 
 ## Requirements
 

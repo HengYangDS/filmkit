@@ -2,7 +2,7 @@ schema_version = 1
 id = "filmkit-gate-registry"
 source_refs = ["system/gates.toml"]
 
-# The proof sets hold the gates that both forges' jobs run, the sample film's source check among
+# The proof sets hold the gates that the hosted job runs, the sample film's source check among
 # them, after each job's bootstrap supplies the sample's pinned source and the pinned CMUdict
 # (`mise run bootstrap`). The behaviour gates' marked tests run Homebrew's FFmpeg, ExifTool and
 # rsync 3 from the launch path, which GitHub's job installs first. The sample film's build needs
