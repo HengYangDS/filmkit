@@ -206,7 +206,7 @@ Shown by `build/evidence/hold-the-film-skeleton-once/`.
       `filmkit verify --technical-only` exiting 0 at both.
 - [ ] 8.2 **Heavy.** Run `mise run check` on the Change's head as the child of one host ticket, and
       `openspec validate hold-the-film-skeleton-once --strict`. Done when both pass.
-- [ ] 8.3 On a scratch copy of `ddwg-film` at its `dev` head and of `ethos-film` at its December
+- [x] 8.3 On a scratch copy of `ddwg-film` at its `dev` head and of `ethos-film` at its December
       lane's head, outside the films' checkouts, write this Change's moves (design, Migration Plan,
       steps 4 and 5) with the engine at this Change's head. Done when `films.md` holds, for each
       copy: `filmkit check --read-only` before the moves naming every row of this Change that the
