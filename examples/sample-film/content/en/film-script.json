@@ -20,7 +20,6 @@
       "narration": "English narration"
     }
   },
-  "source": "content/source-manifest.json",
   "chapters": {
     "sources": {
       "title": "Where a film begins"
@@ -79,7 +78,6 @@
     "short_cue_lead_seconds": 0.1,
     "hold_mode": "full-interval"
   },
-  "timing_state": "Unrecorded ear-first script; timing is derived after narration.",
   "segments": {
     "01": {
       "title": "Three kinds of source",

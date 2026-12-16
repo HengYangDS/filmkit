@@ -11,6 +11,7 @@ import pytest
 import filmkit.declared_sources as declared_sources
 import filmkit.film as film
 import filmkit.repository as repository
+import filmkit.withdrawn as withdrawn
 
 CHINESE = "content/zh/pronunciation.json"
 # Each source's former spellings as it writes them, each with its successor's.
@@ -188,5 +189,50 @@ def test_the_removal_writes_the_script_in_the_engine_s_form_and_the_film_loads(d
     assert all(line.endswith("filmkit edit --successors removes it") for line in refused)
     said = declared_sources.successors(declared)
     assert said == {"dry_run": False, "renamed": [], "removed": report}
+    assert tree(declared) == removed
+    assert film.problems(declared) == []
+
+
+# The scripts whose `source` and `timing_state` this Change withdraws as removable.
+SCRIPTS = ("content/zh/film-script.json", "content/en/film-script.json")
+STATED = {
+    "source": "content/source-manifest.json",
+    "timing_state": "Unrecorded ear-first script; timing is derived after narration.",
+}
+
+
+def sourced_scripts(root: Path) -> tuple[dict[str, bytes], list[dict]]:
+    """Write both scripts of the film below a root with `source` and `timing_state` declared, in
+    the engine's form; the film's files as the removal is to leave them, and what it reports it
+    removes."""
+    removed = tree(root)
+    for name in SCRIPTS:
+        path = root / name
+        script = json.loads(path.read_text())
+        path.write_text(repository.serialized({**script, **STATED}))
+    report = [{"file": name, "place": name, "key": key} for key in STATED for name in SCRIPTS]
+    return removed, report
+
+
+def test_the_removal_takes_source_and_timing_state_from_both_scripts(declared):
+    removed, report = sourced_scripts(declared)
+    refused = film.problems(declared)
+    (source, timing) = (
+        next(row for row in withdrawn.rows("script") if row.key == key) for key in STATED
+    )
+    assert refused == [
+        f"{name} declares {row.refusal}" for name in SCRIPTS for row in (source, timing)
+    ]
+    assert all(line.endswith("filmkit edit --successors removes it") for line in refused)
+    assert declared_sources.successors(declared, dry_run=True) == {
+        "dry_run": True,
+        "renamed": [],
+        "removed": report,
+    }
+    assert declared_sources.successors(declared) == {
+        "dry_run": False,
+        "renamed": [],
+        "removed": report,
+    }
     assert tree(declared) == removed
     assert film.problems(declared) == []

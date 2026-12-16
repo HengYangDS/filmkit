@@ -196,8 +196,8 @@ class Place(NamedTuple):
 
 def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place]:
     """Each place the loader reads for withdrawn keys, in the order it names them: the
-    declaration, its review, picture and wrapping tables, the [number] table of the concept
-    contract it names, and for each edition its table, its
+    declaration, its review, picture, wrapping and narration.flow tables, the [number] table of
+    the concept contract it names, and for each edition its table, its
     script with the script's voice performance and segments in either form (`_segments`), its
     cast as the loader reads one
     (`cast_loaded`), and its pronunciation part with its normalization rules (`_rules`). An
@@ -213,6 +213,9 @@ def _places(declared: dict, read: Callable[[str], object]) -> Iterator[Place]:
     yield Place(top, f"{top} review", "review", declared.get("review"), ("review",))
     yield Place(top, f"{top} picture", "picture", picture, ("picture",))
     yield Place(top, f"{top} picture.wrapping", "wrapping", wrapping, ("picture", "wrapping"))
+    narration = declared.get("narration")
+    flow = narration.get("flow") if isinstance(narration, dict) else None
+    yield Place(top, f"{top} narration.flow", "flow", flow, ("narration", "flow"))
     contract = declared.get("concepts")
     value = read(contract) if isinstance(contract, str) else None
     number = value.get("number") if isinstance(value, dict) else None

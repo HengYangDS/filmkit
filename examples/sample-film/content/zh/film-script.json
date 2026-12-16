@@ -20,7 +20,6 @@
       "narration": "中文旁白"
     }
   },
-  "source": "content/source-manifest.json",
   "chapters": {
     "sources": {
       "title": "从源文件开始"
@@ -85,7 +84,6 @@
     "tail_seconds": 0.25,
     "short_cue_lead_seconds": 0.1
   },
-  "timing_state": "Unrecorded ear-first script; timing is derived after narration.",
   "segments": {
     "01": {
       "title": "三类源文件",

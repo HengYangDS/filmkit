@@ -163,7 +163,7 @@ Shown by `tests/test_concepts.py`, `tests/test_film_editions.py`,
 Shown by `tests/test_film_editions.py`, `tests/test_check_runtime.py` and
 `tests/test_successors.py`.
 
-- [ ] 6.1 Add the twelve rows of design decision 7 to `withdrawn.py`, with the kinds `flow` and
+- [x] 6.1 Add the twelve rows of design decision 7 to `withdrawn.py`, with the kinds `flow` and
       `number` and `source` and `timing_state` removable, and say in the rows of `chapter_index` and
       `chapter_title` that the engine takes them from the chapter of `[[chapters]]` the segment
       stands in; let `withdrawn_problems` read `[narration.flow]`, the contract's `[number]` and a

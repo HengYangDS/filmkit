@@ -34,10 +34,11 @@ REMOVES = "filmkit edit --successors removes it"
 
 class Withdrawn(NamedTuple):
     """A key a film may no longer declare: the kind of place that held it (`declaration`, an
-    `edition`'s table there, its `review`, `picture` or `wrapping` table, its `script`, a script's
-    `performance` table `voice_performance`, a `segment` of it, its `cast` or its pronunciation
-    `part`, a normalization `rule` of a part, or the values a `normalization-kind` rule of a part
-    may take), the key, and what to do
+    `edition`'s table there, its `review`, `picture`, `wrapping` or `[narration.flow]` table, the
+    concept contract's `[number]` table, its `script`, a script's `performance` table
+    `voice_performance`, a `segment` of it, its `cast` or its pronunciation `part`, a normalization
+    `rule` of a part, or the values a `normalization-kind` rule of a part may take), the key, and
+    what to do
     instead; the name the loader reads its value under where it was `renamed`, the `shape` of a
     value withdrawn in one form alone, the one value `when` a row refuses, for a flag whose two
     values each say another thing, whether it is `removable`: the key goes with nothing to
@@ -117,6 +118,22 @@ UNGROUPED = (
         when=False,
     ),
     Withdrawn(
+        "picture",
+        "capture",
+        'remove it, and state uncaptioned_picture = "derived" in [editions.<code>] for each '
+        "edition whose picture is derived",
+    ),
+    Withdrawn(
+        "picture",
+        "native_uncaptioned",
+        "remove it: an edition that states no uncaptioned_picture renders its own",
+    ),
+    Withdrawn(
+        "flow",
+        "speaking_rate_limit",
+        "state each edition's line as speaking_rate_limit in [editions.<code>]",
+    ),
+    Withdrawn(
         "wrapping",
         "lead_words",
         "key it by the code of the language its words lead in, as lead_words = { <code> = [...] }",
@@ -141,6 +158,18 @@ UNGROUPED = (
     Withdrawn("script", "language", BY_CODE),
     Withdrawn(
         "script",
+        "source",
+        "remove it: the declaration's source_manifest names the source",
+        removable=True,
+    ),
+    Withdrawn(
+        "script",
+        "timing_state",
+        "remove it: the assembly states the timeline's timing",
+        removable=True,
+    ),
+    Withdrawn(
+        "script",
         "author",
         f"remove it and state the films' author once, as author in {DECLARATION}",
     ),
@@ -154,10 +183,25 @@ UNGROUPED = (
         Withdrawn(
             "segment",
             key,
-            "remove it: the engine takes a segment's chapter index and title from the script's "
-            "chapters, through the segment's chapter",
+            "remove it: the engine takes a segment's chapter index and title from the chapter of "
+            "[[chapters]] the segment stands in and the script's title for it",
         )
         for key in ("chapter_index", "chapter_title")
+    ),
+    Withdrawn(
+        "segment",
+        "chapter",
+        "move the segment into its chapter's [[chapters.segments]] in content/film.toml",
+    ),
+    Withdrawn(
+        "segment",
+        "source_sections",
+        "move them to the segment's entry of [[chapters.segments]], once for every edition",
+    ),
+    Withdrawn(
+        "segment",
+        "concepts",
+        "move them to the segment's entry of [[chapters.segments]], once for every edition",
     ),
     Withdrawn("segment", "language", BY_CODE),
     Withdrawn(
@@ -246,6 +290,13 @@ UNGROUPED = (
         f"remove it and move each edition's analyst readings to {PLACE.readings}, the "
         "place its code derives",
     ),
+    Withdrawn(
+        "review",
+        "clarity_minimum_db",
+        "state each edition's floor as clarity_minimum_db in [editions.<code>]",
+    ),
+    Withdrawn("review", "clarity_thought_margin_db", "move it to [sound]"),
+    Withdrawn("review", "clarity_exceptions", "move them to [[sound.clarity_exceptions]]"),
     Withdrawn(
         "edition",
         "sources",
