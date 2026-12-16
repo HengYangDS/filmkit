@@ -10,22 +10,34 @@ import filmkit.film as film
 import filmkit.withdrawn as withdrawn
 
 # The keys of each kind of place that the table holds outside its groups, in its order: those it
-# held at 0.38.0, a segment's spoken_text since derive-each-segments-spoken-text, and a rule's
-# reading since carry-each-reading-to-the-voice.
+# held at 0.38.0, a segment's spoken_text since derive-each-segments-spoken-text, a rule's
+# reading since carry-each-reading-to-the-voice, and the rows hold-the-film-skeleton-once adds to
+# the picture, the flow, the script, the segment and the review.
 FORMER = {
     "declaration": ["documents_folder"],
-    "picture": ["gate_row_gaps", "gate_row_gaps"],
+    "picture": ["gate_row_gaps", "gate_row_gaps", "capture", "native_uncaptioned"],
+    "flow": ["speaking_rate_limit"],
     "wrapping": ["lead_words"],
     "number": ["words"],
     "script": [
         "duration",
         "credits_duration",
         "language",
+        "source",
+        "timing_state",
         "author",
         "fps",
         "pronunciation_contract",
     ],
-    "segment": ["chapter_index", "chapter_title", "language", "spoken_text"],
+    "segment": [
+        "chapter_index",
+        "chapter_title",
+        "chapter",
+        "source_sections",
+        "concepts",
+        "language",
+        "spoken_text",
+    ],
     "performance": ["performance_intent", "energy_curve", "pacing_profile", "provider_notes"],
     "cast": [
         "runtime_fit",
@@ -43,7 +55,7 @@ FORMER = {
     ],
     "part": ["language", "occurrence_plan"],
     "rule": ["reading"],
-    "review": ["readings"],
+    "review": ["readings", "clarity_minimum_db", "clarity_thought_margin_db", "clarity_exceptions"],
     "edition": ["sources", "cover"],
 }
 
@@ -75,8 +87,8 @@ def test_the_renamed_key_of_the_delivery_folder_is_a_row_of_the_withdrawn_table(
 
 
 def test_every_kind_of_place_is_read_for_its_withdrawn_keys(declared, monkeypatch):
-    # The table names no key of a segment yet; each later withdrawal adds its row, and the loader
-    # reads every kind of place for it, a value of a normalization rule's kind among them.
+    # Each withdrawal adds its rows, and the loader reads every kind of place for them, a value of
+    # a normalization rule's kind among them.
     rows = [
         withdrawn.Withdrawn(kind, "held", "remove it")
         for kind in ("declaration", "review", "edition", "segment", "part", "normalization-kind")
@@ -142,7 +154,11 @@ def test_a_rule_that_states_its_reading_is_refused_naming_its_place_and_its_word
 
 def test_each_removable_row_s_refusal_names_the_verb_that_removes_it():
     removable = [(row.kind, row.key) for row in withdrawn.WITHDRAWN if row.removable]
-    assert removable == [("segment", "spoken_text")]
+    assert removable == [
+        ("script", "source"),
+        ("script", "timing_state"),
+        ("segment", "spoken_text"),
+    ]
     for row in withdrawn.WITHDRAWN:
         assert ("filmkit edit --successors removes it" in row.refusal) == row.removable
 
