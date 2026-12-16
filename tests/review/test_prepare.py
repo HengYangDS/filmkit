@@ -29,6 +29,7 @@ from filmkit.narration.spoken_units import AlignmentError
 from filmkit.picture.errors import PictureError
 from filmkit.production import CODES, Edition
 from filmkit.review import ReviewError
+from filmkit.soundtrack import SoundError
 
 # Each edition's files that the prompts write: its sentences and its prompt.
 PROMPTED = (("sentences", "json"), ("prompt", "md"))
@@ -480,6 +481,7 @@ def test_a_round_without_vale_cannot_finish_and_derives_nothing(previous, ready,
         media.MediaError("Loudness measurement returned no input_i"),
         AlignmentError("03: the aligned words do not cover the text"),
         soundtrack_level.LevelError("K-weighting is declared for 48 kHz audio"),
+        SoundError("02: Alignment does not cover exact text"),
         sources.SourceError("Source manifest pins no canonical document"),
         PictureError("The renderer is not built"),
         delivery_folder.DeliveryRefusedError("The players fail their readback:\n  zh/index.html"),

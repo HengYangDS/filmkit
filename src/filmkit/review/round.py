@@ -66,6 +66,7 @@ from filmkit.review.files import (
     round_films,
 )
 from filmkit.review.record import DIMENSIONS, SCHEMA_VERSION, overall
+from filmkit.soundtrack import SoundError
 
 # The round's files that a preparation names besides those the prompts name and write
 # (`filmkit.review.prompts`): the players' readback and the copies of the changes note and the
@@ -84,6 +85,7 @@ OWNER_REFUSALS = (
     AlignmentError,
     sources.SourceError,
     register.RegisterError,
+    SoundError,
     UnassembledError,
 )
 
