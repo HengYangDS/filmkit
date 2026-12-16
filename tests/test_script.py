@@ -2,11 +2,15 @@
 readers read it joined with the film's order (`filmkit.script`; design decision 2 of
 hold-the-film-skeleton-once)."""
 
-import pytest
+import json
 
+import pytest
+from declaring import rewrite
+
+import filmkit.film as film
 import filmkit.repository as repository
 import filmkit.script as film_script
-from filmkit.film import FILM
+from filmkit.film import FILM, FilmError
 from filmkit.production import CODES, Edition
 
 # The SHA-256 of each sample script in the engine's form at 0.46.0, before the film's skeleton
@@ -61,4 +65,41 @@ def test_a_script_keyed_by_other_ids_is_refused_by_its_reader_naming_them(tmp_pa
     assert str(refused.value) == (
         "content/en/film-script.json holds other ids than [[chapters]]: lacks segment 03; "
         "holds segment 99"
+    )
+
+
+def test_an_inner_id_and_chapter_left_in_a_keyed_segment_do_not_override_the_film_s():
+    own = repository.read(Edition("en").script)
+    listed = film_script.join(own)
+    own["segments"]["03"] |= {"id": "99", "chapter": "other"}
+    own["chapters"]["build"] |= {"id": "99"}
+    assert film_script.join(own)["segments"] == listed["segments"]
+    assert film_script.join(own)["chapters"] == listed["chapters"]
+    clean = repository.read(Edition("en").script)["segments"]
+    assert film_script.ordered(own["segments"]) == film_script.ordered(clean)
+
+
+def test_a_script_where_its_edition_still_names_its_folder_is_read_there(declared):
+    # A film whose edition still declares `sources` has its script read at that folder, the place
+    # the loader reads, so the skeleton's refusal names the file the film holds.
+    for name in film.EDITION_FILES:
+        (declared / "content/zh" / name).rename(declared / "content" / name)
+    rewrite(declared, "[editions.zh]\n", '[editions.zh]\nsources = "content"\n')
+    path = declared / "content" / film.SCRIPT
+    listed = film_script.join(json.loads(path.read_text(encoding="utf-8")))
+    path.write_text(json.dumps(listed, ensure_ascii=False))
+    problems = film.problems(declared)
+    assert (
+        "content/film-script.json holds its chapters and segments as lists; key each by its id, "
+        'as "chapters": {"<id>": {"title": ...}} and "segments": {"<id>": {"title": ..., "text": '
+        '..., "utterance_groups": [...]}}, in the order of [[chapters]]'
+    ) in problems
+
+
+def test_a_segment_that_names_no_source_section_is_refused_at_load(declared):
+    rewrite(declared, 'source_sections = ["README:Layout"]', "source_sections = []")
+    with pytest.raises(FilmError) as refusal:
+        film.load(declared)
+    assert "source_sections\n  Tuple should have at least 1 item after validation" in str(
+        refusal.value
     )

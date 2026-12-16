@@ -22,7 +22,7 @@ import json
 from typing import TYPE_CHECKING
 
 import filmkit.repository as repository
-from filmkit.places import places
+from filmkit.places import SCRIPT, places
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -94,6 +94,12 @@ def _held(script: dict, key: str, skeleton: Order) -> dict:
     return held
 
 
+def _own(held: dict) -> dict:
+    """A chapter's or a segment's own fields, without any `id` or `chapter` a keyed script still
+    holds: the join gives those from the film's skeleton, so the skeleton's always win."""
+    return {key: value for key, value in held.items() if key not in JOINED}
+
+
 def join(script: dict, skeleton: Order | None = None) -> dict:
     """A keyed script as its readers read it: its `chapters` and `segments`, where it holds them,
     as lists in the film's order (the film at the engine's root unless `skeleton` is given), each
@@ -111,11 +117,11 @@ def join(script: dict, skeleton: Order | None = None) -> dict:
     joined = dict(script)
     if "chapters" in keyed:
         chapters = _held(script, "chapters", skeleton)
-        joined["chapters"] = [{"id": chapter, **chapters[chapter]} for chapter, _ in skeleton]
+        joined["chapters"] = [{"id": chapter, **_own(chapters[chapter])} for chapter, _ in skeleton]
     if "segments" in keyed:
         segments = _held(script, "segments", skeleton)
         joined["segments"] = [
-            {"id": segment, "chapter": chapter, **segments[segment]}
+            {"id": segment, "chapter": chapter, **_own(segments[segment])}
             for chapter, ids in skeleton
             for segment in ids
         ]
@@ -134,7 +140,7 @@ def ordered(segments: dict | list, skeleton: Order | None = None) -> list[dict]:
         return segments
     skeleton = _film_order() if skeleton is None else skeleton
     held = _held({"segments": segments}, "segments", skeleton)
-    return [{"id": segment, **held[segment]} for segment in _ids(skeleton, "segments")]
+    return [{"id": segment, **_own(held[segment])} for segment in _ids(skeleton, "segments")]
 
 
 def split(joined: dict) -> dict:
@@ -206,8 +212,12 @@ def problems(root: Path, declared: dict) -> list[str]:
 
     editions = declared.get("editions")
     scripts = {}
-    for code in editions if isinstance(editions, dict) else ():
-        path = places(code, str(declared.get("slug"))).script
+    for code, table in (editions if isinstance(editions, dict) else {}).items():
+        sources = table.get("sources") if isinstance(table, dict) else None
+        folder = (
+            sources if isinstance(sources, str) else places(code, str(declared.get("slug"))).folder
+        )
+        path = f"{folder}/{SCRIPT}"
         try:
             value = json.loads((root / path).read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, ValueError):
