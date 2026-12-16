@@ -198,7 +198,7 @@ Shown by the files named.
 
 Shown by `build/evidence/hold-the-film-skeleton-once/`.
 
-- [ ] 8.1 **Heavy.** Build the sample at the base's head and at this Change's head, each from an
+- [x] 8.1 **Heavy.** Build the sample at the base's head and at this Change's head, each from an
       empty `build/` and each heavy invocation in its own ticket. Done when `sample.md` holds every
       delivered file's SHA-256 equal at both heads, each edition's timeline equal but for the
       script's `source` and each segment's `source_sections` and `concepts`, which it no longer
