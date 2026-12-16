@@ -146,7 +146,7 @@ def test_a_repair_writes_the_records_of_the_renders_and_the_comparison_it_runs(r
     for record, captions in ((captioned, True), (uncaptioned, False)):
         assert record.outputs["picture"].sha256 == records.digest(edition.rendered(captions).file)
         assert record.outcome == "pass"
-    assert uncaptioned.settings["way"] == "native"
+    assert uncaptioned.settings["way"] == "rendered"
     assert compared.outcome == "pass"
     assert compared.outputs["caption_equivalence"].sha256 == records.digest(
         edition.caption_equivalence

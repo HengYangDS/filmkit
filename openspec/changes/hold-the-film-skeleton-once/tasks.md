@@ -147,7 +147,7 @@ Shown by `tests/test_concepts.py`, `tests/test_film_editions.py`,
       flat list named once with the keyed form beside the declaration's other problems,
       `tests/test_concepts.py` a Chinese exception excusing the Chinese thought and not another
       edition's, and they pass.
-- [ ] 5.2 Read `uncaptioned_picture` of each edition in `uncaptioned_way` and the nodes of the
+- [x] 5.2 Read `uncaptioned_picture` of each edition in `uncaptioned_way` and the nodes of the
       uncaptioned picture, `rendered` where an edition states none, a `derived` one rendered and
       saying why where its captioned picture is no render by the pinned build; name the node's way
       `rendered` for `native`; let the refusals of `picture/derivation.py` and `picture/faults.py`

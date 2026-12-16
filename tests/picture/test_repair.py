@@ -38,8 +38,8 @@ RENDER = f"filmkit build render-picture:zh, after removing {PICTURE}.mp4"
 def native(removed=f"{PICTURE}-uncaptioned.mp4"):
     """The command a refusal names to render the uncaptioned picture again, its file removed."""
     return (
-        "filmkit build render-picture-uncaptioned:zh with zh in [picture] native_uncaptioned, "
-        f"after removing {removed}"
+        'filmkit build render-picture-uncaptioned:zh with uncaptioned_picture = "rendered" in '
+        f"[editions.zh], after removing {removed}"
     )
 
 
@@ -159,9 +159,9 @@ def test_an_injected_fault_is_repaired_in_one_attempt_of_its_picture(pair, film_
     assert attempt["rendered"] == {"uncaptioned": repository.read(repaired.receipt)}
     assert (attempt["verdict"], attempt["findings"]) == ("pass", [])
     assert not (repository.ROOT / REPAIRS / "2").exists()
-    # The repair's render states, as `render-picture --uncaptioned --native` does, why the
-    # picture is rendered and not derived, and the passing record carries the statement.
-    asked = {"way": "rendered", "reason": "a render of its own stage was asked for"}
+    # The repair's render states, as `render-picture-uncaptioned` does, why the picture is
+    # rendered and not derived, and the passing record carries the statement.
+    asked = {"way": "rendered", "reason": 'the edition declares uncaptioned_picture = "rendered"'}
     assert repository.read(repaired.receipt)["uncaptioned"] == asked
     assert passed["uncaptioned"] == asked
 

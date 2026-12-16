@@ -62,6 +62,16 @@ def pair(film_root, monkeypatch):
     """The Chinese edition with its captioned picture rendered by the stand-in, the Node tools
     and the derivation's encode replaced, and media checks that pass."""
     edition = Edition("zh")
+    # The sample declares its English edition derived; here the Chinese one is too.
+    editions = {
+        name: declared.model_copy(update={"uncaptioned_picture": "derived"})
+        if name == "zh"
+        else declared
+        for name, declared in picture_rendering.FILM.editions.items()
+    }
+    monkeypatch.setattr(
+        picture_rendering, "FILM", picture_rendering.FILM.model_copy(update={"editions": editions})
+    )
     film_root.staged(edition)
     picture_rendering.render_picture(edition, 60)
     monkeypatch.setattr(media, "probe", lambda path: {})
@@ -99,7 +109,8 @@ def test_a_derivation_writes_the_picture_and_a_receipt_that_binds_its_source(pai
     assert (receipt["picture"], receipt["exit"], receipt["timed_out"]) == ("uncaptioned", 0, False)
     assert receipt["uncaptioned"] == {
         "way": "derived",
-        "reason": "the film declares software capture, which the engine's release qualifies",
+        "reason": 'the edition declares uncaptioned_picture = "derived", which the engine\'s '
+        "release qualifies",
     }
     derived = receipt["derived"]
     assert derived["from"] == "captioned"
@@ -139,7 +150,7 @@ def test_a_derivation_writes_the_picture_and_a_receipt_that_binds_its_source(pai
                 intruding_instants=4,
                 intrusions=[{"time": 1.5, "kind": "stroke", "scene": "03"}],
             ),
-            "a stroke of scene 03 reaches the rows at 1.500 s .* native_uncaptioned",
+            'a stroke of scene 03 reaches the rows at 1.500 s .* uncaptioned_picture = "rendered"',
         ),
         (
             lambda tools: tools.audit.update(
@@ -149,25 +160,25 @@ def test_a_derivation_writes_the_picture_and_a_receipt_that_binds_its_source(pai
         ),
         (
             lambda tools: tools.composition.update(differing_instants=3),
-            "differs beyond its captions at 3 instants; .* native_uncaptioned",
+            'differs beyond its captions at 3 instants; .* uncaptioned_picture = "rendered"',
         ),
         (lambda tools: tools.composition.update(band=None), "paints no caption"),
         (lambda tools: tools.audit.update(free=[[1.0, 1.1]]), "a caption at every instant"),
         (
             lambda tools: tools.audit.update(caption_rows=[936, 1024]),
             "leaves no row free of captions at either edge of the painted rows, beyond which "
-            "the picture continues; .* native_uncaptioned",
+            'the picture continues; .* uncaptioned_picture = "rendered"',
         ),
         # One side alone without a row to measure, where the picture continues beyond it.
         (
             lambda tools: tools.audit.update(caption_rows=[936, 1000]),
             "leaves no row free of captions at the top edge of the painted rows, beyond which "
-            "the picture continues; .* native_uncaptioned",
+            'the picture continues; .* uncaptioned_picture = "rendered"',
         ),
         (
             lambda tools: tools.audit.update(caption_rows=[960, 1024]),
             "leaves no row free of captions at the bottom edge of the painted rows, "
-            ".* native_uncaptioned",
+            '.* uncaptioned_picture = "rendered"',
         ),
     ],
 )
@@ -328,7 +339,7 @@ def test_a_ground_refusal_of_the_encode_names_the_native_render(pair, monkeypatc
 
     monkeypatch.setattr(derivation, "derive", refuse)
     named = "not the ground at frame 40; render the uncaptioned picture from its own stage: "
-    named += "declare zh in [picture] native_uncaptioned and run "
+    named += 'declare uncaptioned_picture = "rendered" in [editions.zh] and run '
     named += "filmkit build render-picture-uncaptioned:zh"
     with pytest.raises(PictureError, match=re.escape(named)):
         derivation.derive_uncaptioned(edition)

@@ -1,7 +1,7 @@
 """The declaration's `[picture]` table: the wrapping, motion and detail exceptions, the spacing
-floors and the pairs kept closer, the capture, the drafts, the editions whose uncaptioned picture
-is rendered natively, the lead of a name over its words, and the lit floor and the thoughts kept
-under it, each with its refusals."""
+floors and the pairs kept closer, the drafts, the lead of a name over its words, and the lit floor
+and the thoughts kept under it, and each edition's way of its uncaptioned picture, each with its
+refusals."""
 
 import re
 
@@ -115,29 +115,30 @@ def test_two_exceptions_of_one_motion_finding_refuse(declared):
         film.load(declared)
 
 
-# The sample film's own capture, as its declaration writes it.
-SAMPLE_CAPTURE = 'capture = "software"\n'
+# The sample film's English way for its uncaptioned picture, as its declaration writes it.
+SAMPLE_WAY = 'uncaptioned_picture = "derived"\n'
 
 
-def test_a_film_without_a_capture_captures_fast(declared):
-    rewrite(declared, SAMPLE_CAPTURE, "")
-    assert film.load(declared).picture.capture == "fast"
+def test_an_edition_that_declares_no_way_renders_its_own_stage(declared):
+    rewrite(declared, SAMPLE_WAY, "")
+    assert film.load(declared).editions["en"].uncaptioned_picture == "rendered"
 
 
-def test_the_sample_film_declares_the_capture_under_which_pictures_are_derived(declared):
-    assert film.FILM.picture.capture == "software"
-    assert film.load(declared).picture.capture == "software"
+def test_the_sample_film_declares_english_derived_and_chinese_rendered(declared):
+    assert film.FILM.editions["en"].uncaptioned_picture == "derived"
+    assert film.load(declared).editions["en"].uncaptioned_picture == "derived"
+    assert film.load(declared).editions["zh"].uncaptioned_picture == "rendered"
 
 
-@pytest.mark.parametrize("capture", ["fast", "screenshot", "software"])
-def test_a_film_may_declare_its_capture(declared, capture):
-    rewrite(declared, SAMPLE_CAPTURE, f'capture = "{capture}"\n')
-    assert film.load(declared).picture.capture == capture
+@pytest.mark.parametrize("way", ["derived", "rendered"])
+def test_a_film_may_declare_its_editions_way(declared, way):
+    rewrite(declared, SAMPLE_WAY, f'uncaptioned_picture = "{way}"\n')
+    assert film.load(declared).editions["en"].uncaptioned_picture == way
 
 
-def test_another_capture_is_refused_naming_its_field(declared):
-    rewrite(declared, SAMPLE_CAPTURE, 'capture = "drawelement"\n')
-    named = r"picture\.capture\s+Input should be 'fast', 'screenshot' or 'software'"
+def test_another_way_is_refused_naming_its_field(declared):
+    rewrite(declared, SAMPLE_WAY, 'uncaptioned_picture = "drawn"\n')
+    named = r"editions\.en\.uncaptioned_picture\s+Input should be 'derived' or 'rendered'"
     with pytest.raises(FilmError, match=named):
         film.load(declared)
 
@@ -248,19 +249,6 @@ def test_a_film_makes_drafts_only_when_it_declares_them(declared):
     assert film.load(declared).picture.drafts is True
     rewrite(declared, "drafts = true\n", "")
     assert film.load(declared).picture.drafts is False
-
-
-def test_the_native_uncaptioned_editions_are_declared(declared):
-    # The sample renders its Chinese uncaptioned picture natively.
-    assert film.load(declared).picture.native_uncaptioned == ("zh",)
-    rewrite(declared, 'native_uncaptioned = ["zh"]\n', "")
-    assert film.load(declared).picture.native_uncaptioned == ()
-
-
-def test_a_native_uncaptioned_edition_the_film_does_not_declare_is_refused(declared):
-    rewrite(declared, 'native_uncaptioned = ["zh"]', 'native_uncaptioned = ["fr"]')
-    with pytest.raises(film.FilmError, match="picture.native_uncaptioned"):
-        film.load(declared)
 
 
 def test_the_lead_of_a_name_defaults_and_is_declared(declared):

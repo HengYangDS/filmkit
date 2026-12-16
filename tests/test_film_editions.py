@@ -58,7 +58,6 @@ def test_a_declaration_whose_english_table_comes_first_lists_english_first(decla
 
 def test_a_film_of_one_edition_loads(declared):
     without(declared, "editions.zh")
-    rewrite(declared, 'native_uncaptioned = ["zh"]\n', "")
     # Its entry page links its one edition alone.
     page = declared / film.FILM.entry
     lines = page.read_text(encoding="utf-8").splitlines(keepends=True)

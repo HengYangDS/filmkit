@@ -84,15 +84,16 @@ DECODE = ["ffmpeg", "-v", "error", "-nostdin"]
 RAW = ["-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"]
 # The command that renders the captioned picture again, what it takes to render the other one,
 # and the command that renders again each picture that holds a fault and compares the two again.
-# Only a rendered pair is scanned here, and without --native the uncaptioned picture's command
-# may derive it (`filmkit.picture.derivation`), which would replace the rendered picture.
+# Only a rendered pair is scanned here, and its uncaptioned picture's edition declares
+# `uncaptioned_picture = "rendered"` or its captioned picture no render by the pinned build, so
+# the node renders it rather than deriving it (`filmkit.picture.derivation`).
 REPAIR = "python -m filmkit.picture.repair --language {code}"
 
 
 def render_again(code: str, picture: str) -> str:
     """What renders one picture of a rendered pair again: the picture's file removed, since a
-    build runs nothing for a node that is fresh, and then the node built; the uncaptioned one from
-    its own stage, which the film declares in `[picture] native_uncaptioned`."""
+    build runs nothing for a node that is fresh, and then the node built; the uncaptioned one
+    from its own stage, which the edition's table declares as `uncaptioned_picture = "rendered"`."""
     from filmkit.production import Edition
 
     captions = picture == "captioned"
@@ -100,8 +101,8 @@ def render_again(code: str, picture: str) -> str:
     if captions:
         command = target("render-picture", code)
     else:
-        native = f"{code} in [picture] native_uncaptioned"
-        command = f"{target('render-picture-uncaptioned', code)} with {native}"
+        declared = f'uncaptioned_picture = "rendered" in [editions.{code}]'
+        command = f"{target('render-picture-uncaptioned', code)} with {declared}"
     return f"{command}, after removing {removed}"
 
 

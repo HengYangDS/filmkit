@@ -165,7 +165,9 @@ def render_and_compare(edition: Edition, attempt: dict, deadline: float, number:
             else:
                 # The uncaptioned picture's render states why it is rendered and not derived.
                 node = "render-picture-uncaptioned"
-                with seam.node(edition.code, node, way="native", attempt=number, refusals=REFUSALS):
+                with seam.node(
+                    edition.code, node, way="rendered", attempt=number, refusals=REFUSALS
+                ):
                     derivation.render_uncaptioned(edition, deadline)
         finally:
             receipt = edition.rendered(captions).receipt

@@ -28,8 +28,8 @@ CUES = [{"start": 0.5, "end": 1.0, "text": "One."}]
 PICTURE = "build/artifacts/film/zh/sample-reel-final-picture"
 RENDER = f"filmkit build render-picture:zh, after removing {PICTURE}.mp4"
 NATIVE = (
-    "filmkit build render-picture-uncaptioned:zh with zh in [picture] native_uncaptioned, "
-    f"after removing {PICTURE}-uncaptioned.mp4"
+    'filmkit build render-picture-uncaptioned:zh with uncaptioned_picture = "rendered" in '
+    f"[editions.zh], after removing {PICTURE}-uncaptioned.mp4"
 )
 # The next step a refusal names when repair-pictures can answer each of its findings.
 NEXT = "; next: python -m filmkit.picture.repair --language zh"

@@ -68,6 +68,9 @@ caption_terms = ["reference recording", "build folder"]
 # 16.68 dB and its lowest segment 16.27 dB, so the sample declares 16 dB, the floor its voice
 # holds. A film that auditions its takes for clarity declares more, as the DDWG films declare 17.
 clarity_minimum_db = 16.0
+# The English uncaptioned picture is derived from its captioned picture. The Chinese one declares
+# no way, so it is rendered from its own stage.
+uncaptioned_picture = "derived"
 
 # The fonts the picture stages below fonts/, in this order: Noto Sans CJK SC, subset to the
 # characters the film draws, for any text with a Chinese character, and IBM Plex Sans, unmodified,
@@ -76,12 +79,6 @@ clarity_minimum_db = 16.0
 # audits of every frame declares no drafts.
 [picture]
 drafts = true
-# No render reads a capture: a native canvas draws the picture. The declaration says how the
-# uncaptioned picture is made, and `software` is the one under which it is derived from the
-# captioned picture, as the films this engine builds make theirs.
-capture = "software"
-# The Chinese uncaptioned picture is rendered from its own stage; the English one is derived.
-native_uncaptioned = ["zh"]
 fonts = [
   "assets/fonts/noto-sans-cjk-sc-subset-regular.otf",
   "assets/fonts/noto-sans-cjk-sc-subset-bold.otf",

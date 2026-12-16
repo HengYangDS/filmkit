@@ -1,8 +1,8 @@
 """The film declaration's `[picture]` table, which `filmkit.film` reads as `Film.picture`: the fonts
 the picture stages and the subsets among them, how its wrapped labels break, the motion, detail and
 spacing findings it keeps, how far a name may lead its words, the least lit picture it holds under
-speech and the thoughts it keeps under it, whether it makes drafts, and how its uncaptioned picture
-is made."""
+speech and the thoughts it keeps under it, whether it makes drafts, and the edition whose captioned
+stage the renderer's qualification renders again."""
 
 from __future__ import annotations
 
@@ -259,7 +259,8 @@ class Picture(Declared):
     """The font files the picture stages below fonts/, in their order, how its wrapped labels
     break, the motion and the detail findings it keeps, the space it keeps around a label, how far
     a name may lead its words (`Sync`), the least lit picture it holds under speech where it
-    declares one (`Lit`), whether it makes drafts, and how the renderer captures its frames.
+    declares one (`Lit`), whether it makes drafts, and the edition whose captioned stage the
+    renderer's qualification renders again (`qualified_edition`).
 
     `subsets` names each declared font that is a subset of a whole font, with that font's pin;
     `filmkit subset` cuts it, and `filmkit check` asks that it map every character the film draws
@@ -269,20 +270,13 @@ class Picture(Declared):
     pictures (`filmkit.picture.draft`): every render waits for that scan only in a film that
     declares them, since `check-picture` audits every frame.
 
-    `native_uncaptioned` names the editions whose uncaptioned picture is rendered from its own
-    stage, never derived; its node reads it (design decision 14 of build-a-film-by-its-verbs),
-    and it retires with the derived picture.
-
     `qualified_edition` names the edition whose captioned stage the renderer's qualification
     renders again (`filmkit.picture.qualification`), once a build: every engine release qualifies
     the canvas build it pins, so one edition does. It is the film's first declared edition where
     the declaration names none (`Film.qualified_edition`).
 
-    `capture` is `fast`, the default, `screenshot` or `software`. It named how a browser
-    captured the frames while a browser drew them. No render reads it now: the engine draws on
-    a native canvas (`filmkit.picture.renderer`). It decides only how the uncaptioned picture is
-    made: derived from the captioned one under `software`, rendered from its own stage under
-    the others (`filmkit.picture.derivation.uncaptioned_way`).
+    How each edition's uncaptioned picture is made is that edition's `uncaptioned_picture`
+    (`filmkit.picture.derivation.uncaptioned_way`).
     """
 
     fonts: tuple[str, ...] = Field(min_length=1)
@@ -295,8 +289,6 @@ class Picture(Declared):
     lit: Lit | None = None
     drafts: bool = False
     qualified_edition: Code | None = None
-    capture: Literal["fast", "screenshot", "software"] = "fast"
-    native_uncaptioned: tuple[Code, ...] = ()
 
     @field_validator("fonts")
     @classmethod

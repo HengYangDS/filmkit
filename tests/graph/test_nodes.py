@@ -199,15 +199,15 @@ def test_every_command_the_seam_measures_is_a_node_or_named_with_its_reason(tabl
 
 def test_the_uncaptioned_picture_reads_the_inputs_of_its_way(table):
     node, edition = table.node("render-picture-uncaptioned:zh")
-    derived, native = node.inputs(edition, "derived"), node.inputs(edition, "native")
+    derived, rendered = node.inputs(edition, "derived"), node.inputs(edition, "rendered")
     assert derived["captioned_picture"] == edition.picture
     # The derived way reads the captioned picture's stage, which its validation reads, and no
     # stage of its own.
     assert derived["stage"] == Folder(edition.rendered().stage, "**/*")
     own = edition.rendered(captions=False).stage
     assert nodes.place(own) not in {nodes.place(path) for path in derived.values()}
-    assert native["stage"] == Folder(own, "**/*")
-    assert node.way(edition, "native") == "native"
+    assert rendered["stage"] == Folder(own, "**/*")
+    assert node.way(edition, "rendered") == "rendered"
 
 
 def test_the_occurrence_plans_are_outputs_of_the_source_check_alone(table):
@@ -309,9 +309,9 @@ def test_each_node_s_run_calls_its_owner_with_the_edition(name, monkeypatch):
     called = []
     monkeypatch.setattr(importlib.import_module(module), owner, lambda *a, **o: called.append(a))
 
-    # The sample derives its uncaptioned pictures (`capture = "software"`), and a stage is as
+    # The sample declares its English edition's uncaptioned picture derived, and a stage is as
     # long as the runtime its timeline gives.
-    monkeypatch.setattr(derivation, "uncaptioned_way", lambda e, native: {"way": "derived"})
+    monkeypatch.setattr(derivation, "uncaptioned_way", lambda e: {"way": "derived"})
     monkeypatch.setattr(Edition, "runtime", property(lambda edition: 9))
     node = {node.name: node for node in chain.TABLE}[name]
     node.run(Edition("en"))
@@ -416,25 +416,22 @@ def test_a_check_whose_tool_cannot_finish_fails_and_does_not_refuse(monkeypatch,
     assert not isinstance(failed.value, build.REFUSALS)
 
 
-@pytest.mark.parametrize(("native", "way"), [(("zh",), "native"), ((), "derived")])
-def test_the_uncaptioned_picture_takes_the_way_the_film_declares_for_its_edition(
-    monkeypatch, native, way
-):
-    # The sample declares Chinese native: the undeclared case holds only where the declaration
-    # that the bindings read is the one patched.
-    declaring(monkeypatch, native_uncaptioned=native)
+@pytest.mark.parametrize("way", ["rendered", "derived"])
+def test_the_uncaptioned_picture_takes_the_way_the_film_declares_for_its_edition(monkeypatch, way):
     asked, made = [], []
     monkeypatch.setattr(
         derivation,
         "uncaptioned_way",
-        lambda e, native: asked.append(native) or {"way": "native" if native else "derived"},
+        lambda e: asked.append(e.code) or {"way": way},
     )
     monkeypatch.setattr(
-        derivation, "render_uncaptioned", lambda e, deadline, asked: made.append("rendered")
+        derivation, "render_uncaptioned", lambda e, deadline: made.append("rendered")
     )
-    monkeypatch.setattr(derivation, "derive_uncaptioned", lambda e, deadline: made.append(way))
+    monkeypatch.setattr(
+        derivation, "derive_uncaptioned", lambda e, deadline: made.append("derived")
+    )
     chain.render_uncaptioned(Edition("zh"))
-    assert (asked, made) == ([bool(native)], ["rendered" if native else "derived"])
+    assert (asked, made) == (["zh"], [way])
     assert bindings.uncaptioned_way(Edition("zh")) == way
 
 

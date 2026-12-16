@@ -318,19 +318,14 @@ def derived_uncaptioned(edition: Edition) -> bool:
     return isinstance(found, dict) and derivation.is_derived(found)
 
 
-def native(edition: Edition) -> bool:
-    """Whether the film renders the edition's uncaptioned picture from its own stage
-    (`[picture] native_uncaptioned`)."""
-    return edition.code in FILM.picture.native_uncaptioned
-
-
 def uncaptioned_way(edition: Edition) -> str:
-    """The way the uncaptioned picture takes: `derived` or `native`."""
+    """The way the uncaptioned picture takes: `derived` or `rendered`, by the edition's declared
+    `uncaptioned_picture` (`filmkit.picture.derivation.uncaptioned_way`)."""
     try:
-        way = derivation.uncaptioned_way(edition, native=native(edition))["way"]
+        way = derivation.uncaptioned_way(edition)["way"]
     except (OSError, ValueError, KeyError):
         way = "rendered"
-    return "derived" if way == "derived" else "native"
+    return "derived" if way == "derived" else "rendered"
 
 
 def derived_from(edition: Edition) -> Places:

@@ -48,7 +48,6 @@ from filmkit.graph.bindings import (
     named,
     narrated,
     narration,
-    native,
     only,
     packaged,
     pictured,
@@ -152,11 +151,10 @@ def staged(edition: Edition, captions: bool) -> object:
 
 def render_uncaptioned(edition: Edition) -> object:
     """Make the uncaptioned picture: derived from the captioned one where its way is derived,
-    rendered from its own stage otherwise, and always where the film declares it native."""
-    asked = native(edition)
-    if derivation.uncaptioned_way(edition, native=asked)["way"] == "derived":
+    rendered from its own stage otherwise."""
+    if derivation.uncaptioned_way(edition)["way"] == "derived":
         return derivation.derive_uncaptioned(edition, derivation.DEADLINE)
-    return derivation.render_uncaptioned(edition, renderer.DEADLINE, asked=asked)
+    return derivation.render_uncaptioned(edition, renderer.DEADLINE)
 
 
 # The gates a render and a package wait for (design decision 4 of build-a-film-by-its-verbs):
@@ -326,7 +324,7 @@ TABLE = (
     Node(
         "render-picture-uncaptioned",
         {
-            "native": lambda e: (
+            "rendered": lambda e: (
                 staged_picture(e, captions=False) | {"picture_gates": e.picture_gates}
             ),
             "derived": derived_from,
@@ -349,12 +347,12 @@ TABLE = (
     Node(
         "validate-picture-uncaptioned",
         {
-            "native": lambda e: staged_picture(e, captions=False) | rendered(e, captions=False),
+            "rendered": lambda e: staged_picture(e, captions=False) | rendered(e, captions=False),
             "derived": lambda e: derived_from(e) | rendered(e, captions=False),
         },
         lambda e: {},
         "light",
-        default_way=lambda e: "derived" if derived_uncaptioned(e) else "native",
+        default_way=lambda e: "derived" if derived_uncaptioned(e) else "rendered",
         tools=MEDIA,
         run=lambda e: rendering.validate_picture(e, captions=False),
     ),

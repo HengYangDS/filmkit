@@ -1,5 +1,7 @@
-"""How an uncaptioned picture is made: derived under software capture, rendered under any other
-capture or when asked for, each receipt and comparison record saying which way and why."""
+"""How an uncaptioned picture is made: derived where the edition's table declares
+`uncaptioned_picture = "derived"` and its captioned picture is a render by the pinned build, and
+rendered from its own stage otherwise, each receipt and comparison record saying which way and
+why."""
 
 import pytest
 
@@ -11,29 +13,27 @@ import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
 import filmkit.repository as repository
 from filmkit.film import FILM
-from filmkit.graph import bindings, chain
+from filmkit.graph import chain
 from filmkit.picture.rendering import PictureError
 from filmkit.production import Edition
 from filmkit.specification import FPS
 
 
-def declaring(monkeypatch, capture: str) -> None:
-    """Declare the film's capture as `[picture] capture` would."""
-    picture = FILM.picture.model_copy(update={"capture": capture})
-    monkeypatch.setattr(picture_rendering, "FILM", FILM.model_copy(update={"picture": picture}))
-
-
-def declared_native(film, *codes: str):
-    """The film with the editions' uncaptioned pictures declared native, and no other."""
-    picture = film.picture.model_copy(update={"native_uncaptioned": codes})
-    return film.model_copy(update={"picture": picture})
+def declaring(monkeypatch, code: str, way: str) -> None:
+    """Declare the edition's uncaptioned picture way, as `[editions.<code>] uncaptioned_picture`
+    would."""
+    editions = {
+        name: edition.model_copy(update={"uncaptioned_picture": way}) if name == code else edition
+        for name, edition in FILM.editions.items()
+    }
+    monkeypatch.setattr(picture_rendering, "FILM", FILM.model_copy(update={"editions": editions}))
 
 
 @pytest.fixture
 def edition(film_root, monkeypatch):
     """The Chinese edition staged and checked, with media checks that pass and derivations
-    recorded instead of encoded, of a film that declares no uncaptioned picture native."""
-    monkeypatch.setattr(bindings, "FILM", declared_native(bindings.FILM))
+    recorded instead of encoded; the sample's Chinese edition declares no way, so its uncaptioned
+    picture is rendered."""
     edition = Edition("zh")
     film_root.staged(edition)
     monkeypatch.setattr(media, "probe", lambda path: {})
@@ -52,36 +52,33 @@ def uncaptioned(code="zh"):
     chain.render_uncaptioned(Edition(code))
 
 
-@pytest.mark.parametrize("capture", ["fast", "screenshot"])
-def test_a_film_of_another_capture_gets_a_render_of_its_own_stage_without_asking(
-    edition, monkeypatch, capture
-):
+def test_an_edition_that_declares_rendered_renders_its_own_stage(edition):
     edition, film_root, derived = edition
-    declaring(monkeypatch, capture)
     uncaptioned()
     assert derived == []
     (run,) = film_root.runs()
     assert run["argv"][1] == str(edition.rendered(False).stage)
     receipt = repository.read(edition.rendered(False).receipt)
-    assert receipt["uncaptioned"]["way"] == "rendered"
-    assert receipt["uncaptioned"]["reason"] == (
-        f"the film declares {capture} capture, and a picture is derived only under software "
-        "capture, which the engine's release qualifies"
-    )
+    assert receipt["uncaptioned"] == {
+        "way": "rendered",
+        "reason": 'the edition declares uncaptioned_picture = "rendered"',
+    }
     assert receipt["picture"] == "uncaptioned"
     assert not derivation.is_derived(receipt)
     # The receipt still validates as the render it is.
     picture_rendering.validate_picture_binding(edition, receipt, captions=False)
 
 
-def test_a_film_of_software_capture_derives_and_native_still_renders(edition, monkeypatch):
+def test_an_edition_that_declares_derived_derives_and_declared_rendered_renders(
+    edition, monkeypatch
+):
     edition, film_root, derived = edition
-    assert picture_rendering.FILM.picture.capture == "software"
+    declaring(monkeypatch, "zh", "derived")
     uncaptioned()
     assert derived == [(edition, derivation.DEADLINE)]
     assert film_root.runs() == []
-    # The film declares the edition's uncaptioned picture native (`[picture] native_uncaptioned`).
-    monkeypatch.setattr(bindings, "FILM", declared_native(bindings.FILM, "zh"))
+    # Declared rendered, the same edition renders its own stage instead.
+    declaring(monkeypatch, "zh", "rendered")
     uncaptioned()
     assert len(derived) == 1
     (run,) = film_root.runs()
@@ -89,7 +86,7 @@ def test_a_film_of_software_capture_derives_and_native_still_renders(edition, mo
     receipt = repository.read(edition.rendered(False).receipt)
     assert receipt["uncaptioned"] == {
         "way": "rendered",
-        "reason": "a render of its own stage was asked for",
+        "reason": 'the edition declares uncaptioned_picture = "rendered"',
     }
 
 
@@ -113,11 +110,12 @@ def test_a_render_receipt_names_the_canvas_that_drew_the_picture(edition):
     assert (binary["sha256"], binary["path"]) == ("ee" * 32, loaded["path"])
 
 
-def test_a_picture_drawn_by_another_canvas_build_is_not_derived_from(edition):
+def test_a_picture_drawn_by_another_canvas_build_is_not_derived_from(edition, monkeypatch):
     edition, film_root, derived = edition
+    declaring(monkeypatch, "zh", "derived")
     film_root.installs("sha512-another-build")
     picture_rendering.render_picture(edition, 60)
-    # The film declares software capture, and its captioned picture was not drawn by the pinned
+    # The edition declares `derived`, and its captioned picture was not drawn by the pinned
     # build: the uncaptioned stage is rendered, and the receipt says why.
     uncaptioned()
     assert derived == []
@@ -163,40 +161,40 @@ def test_a_picture_drawn_by_another_canvas_build_is_not_derived_from(edition):
 
 
 @pytest.mark.parametrize(
-    ("capture", "native", "way"),
+    ("declared", "way", "reason"),
     [
-        ("software", False, "derived"),
-        ("software", True, "rendered"),
-        ("fast", False, "rendered"),
-        ("fast", True, "rendered"),
-        ("screenshot", False, "rendered"),
+        (
+            "derived",
+            "derived",
+            'the edition declares uncaptioned_picture = "derived", which the engine\'s release '
+            "qualifies",
+        ),
+        ("rendered", "rendered", 'the edition declares uncaptioned_picture = "rendered"'),
     ],
 )
-def test_the_way_follows_the_declared_capture_and_the_request(monkeypatch, capture, native, way):
-    declaring(monkeypatch, capture)
-    answer = derivation.uncaptioned_way(native=native)
-    assert answer["way"] == way
-    assert answer["reason"]
-    if way == "derived":
-        assert answer["reason"] == (
-            "the film declares software capture, which the engine's release qualifies"
-        )
+def test_the_way_follows_the_edition_s_declared_way(monkeypatch, declared, way, reason):
+    declaring(monkeypatch, "zh", declared)
+    assert derivation.uncaptioned_way(Edition("zh")) == {"way": way, "reason": reason}
 
 
-def test_a_derivation_itself_refuses_a_film_of_another_capture(film_root, monkeypatch):
+def test_a_derivation_itself_refuses_an_edition_that_declares_rendered(film_root, monkeypatch):
     edition = Edition("zh")
     film_root.staged(edition)
-    declaring(monkeypatch, "fast")
-    with pytest.raises(PictureError, match="not derived: the film declares fast capture"):
+    declaring(monkeypatch, "zh", "rendered")
+    refused = 'not derived: the edition declares uncaptioned_picture = "rendered"'
+    with pytest.raises(PictureError, match=refused):
         derivation.derive_uncaptioned(edition)
     assert film_root.runs() == []
 
 
-def test_a_derived_picture_does_not_stand_under_another_capture(film_root, monkeypatch):
+def test_a_derived_picture_does_not_stand_under_an_edition_that_declares_rendered(
+    film_root, monkeypatch
+):
     edition = Edition("zh")
     receipt = {"picture": "uncaptioned", "derived": {"rows": [0, 16]}, "exit": 0}
-    declaring(monkeypatch, "screenshot")
-    with pytest.raises(PictureError, match="is derived, and the film declares screenshot capture"):
+    declaring(monkeypatch, "zh", "rendered")
+    refused = 'is derived, and the edition declares uncaptioned_picture = "rendered"'
+    with pytest.raises(PictureError, match=refused):
         derivation.validate_binding(edition, receipt)
 
 
@@ -205,7 +203,7 @@ def test_a_rendered_pairs_comparison_record_says_why_the_picture_was_rendered(
 ):
     monkeypatch.setattr(repository, "ROOT", tmp_path.resolve())
     edition = Edition("zh")
-    way = {"way": "rendered", "reason": "the film declares fast capture"}
+    way = {"way": "rendered", "reason": 'the edition declares uncaptioned_picture = "rendered"'}
     receipts = {
         True: {"picture": "captioned"},
         False: {"picture": "uncaptioned", "uncaptioned": way},

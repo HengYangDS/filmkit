@@ -1,6 +1,6 @@
 """The commands a refusal of a rendered pair names: the uncaptioned picture is rendered again from
-its own stage, which the film declares in `[picture] native_uncaptioned`, since without it the
-node may derive the picture."""
+its own stage, which the edition's table declares as `uncaptioned_picture = "rendered"`, since
+without it the node may derive the picture."""
 
 import filmkit.picture.faults as faults
 
@@ -12,8 +12,8 @@ def test_the_uncaptioned_picture_of_a_rendered_pair_is_rendered_again_natively()
         f"filmkit build render-picture:en, after removing {picture}.mp4"
     )
     assert faults.render_again("en", "uncaptioned") == (
-        "filmkit build render-picture-uncaptioned:en with en in [picture] native_uncaptioned, "
-        f"after removing {picture}-uncaptioned.mp4"
+        'filmkit build render-picture-uncaptioned:en with uncaptioned_picture = "rendered" in '
+        f"[editions.en], after removing {picture}-uncaptioned.mp4"
     )
 
 
@@ -23,7 +23,7 @@ def test_a_fault_of_the_uncaptioned_picture_names_the_native_render():
     report = {"faults": [row], "fault_frames": 1, "lasting": [], "lasting_runs": 0}
     found = faults.findings(report, "zh")[0]
     assert found.endswith(
-        "render it again with filmkit build render-picture-uncaptioned:zh with zh in [picture] "
-        "native_uncaptioned, after removing build/artifacts/film/zh/"
-        "sample-reel-final-picture-uncaptioned.mp4"
+        "render it again with filmkit build render-picture-uncaptioned:zh with "
+        'uncaptioned_picture = "rendered" in [editions.zh], after removing '
+        "build/artifacts/film/zh/sample-reel-final-picture-uncaptioned.mp4"
     )

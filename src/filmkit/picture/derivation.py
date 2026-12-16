@@ -1,14 +1,13 @@
 """Derive an edition's uncaptioned picture from its captioned one, and prove what that relies on.
 
-A picture is derived only for a film that declares `DERIVING_CAPTURE`, and only from a captioned
-picture that the canvas build the engine pins drew: a derived picture relies on the renderer
-drawing a stage the same way every time, which the engine qualifies for that build at each
-release (`filmkit.picture.qualification`). The declaration dates from the browser's renders,
-of which the software capture was the one a release qualified; no render reads it now.
-`uncaptioned_way` says which way an edition's uncaptioned picture is made and why: derived
-under that declaration from a picture of the pinned build, and rendered from its own stage
-under any other declaration, from any other build or when `--native` asks for it. Each receipt
-carries that answer as `uncaptioned`, and the comparison record repeats it.
+A picture is derived only for an edition that declares `uncaptioned_picture = "derived"` in its
+table, and only from a captioned picture that the canvas build the engine pins drew: a derived
+picture relies on the renderer drawing a stage the same way every time, which the engine
+qualifies for that build at each release (`filmkit.picture.qualification`). `uncaptioned_way`
+says which way an edition's uncaptioned picture is made and why: derived for such an edition
+from a picture of the pinned build, and rendered from its own stage for an edition that declares
+`rendered`, for a captioned picture of any other build or a receipt that names no canvas. Each
+receipt carries that answer as `uncaptioned`, and the comparison record repeats it.
 
 The uncaptioned picture is the captioned picture with the rows of its caption band painted in the
 ground: `derive_uncaptioned` encodes every frame of the valid captioned picture once more with
@@ -33,19 +32,19 @@ A derivation proves four things, in work it does anyway:
   is a one-frame fault of the captioned picture, in the text every viewer reads. That rule
   needs no twin, so a derived pair, whose comparison decodes nothing, keeps it.
 
-A refusal leaves no uncaptioned picture or receipt in place and names `--native`, which renders
-the uncaptioned stage instead (`filmkit.picture.rendering.render_picture`); a one-frame fault in
-the band is the captioned picture's own, and its refusal (`BandFault`) names the command that
-renders that picture again. The receipt, at the
-uncaptioned picture's own place, says `derived` and binds the captioned picture, its receipt, the
-composition, the timeline and the engine, with the rows, the ground and the proofs; validation
-reads either kind of receipt (`validate`, `validate_binding`), and `compare_derived` writes the
-comparison record of a derived pair from the receipt, decoding no picture. Packaging asks
-`film_source` which picture each film reads: the 1080p uncaptioned film of a derived pair is
-painted and scaled from the captioned picture in one pass.
+A refusal leaves no uncaptioned picture or receipt in place and tells the edition to declare
+`uncaptioned_picture = "rendered"` in its table, which renders the uncaptioned stage instead
+(`filmkit.picture.rendering.render_picture`); a one-frame fault in the band is the captioned
+picture's own, and its refusal (`BandFault`) names the command that renders that picture again.
+The receipt, at the uncaptioned picture's own place, says `derived` and binds the captioned
+picture, its receipt, the composition, the timeline and the engine, with the rows, the ground and
+the proofs; validation reads either kind of receipt (`validate`, `validate_binding`), and
+`compare_derived` writes the comparison record of a derived pair from the receipt, decoding no
+picture. Packaging asks `film_source` which picture each film reads: the 1080p uncaptioned film
+of a derived pair is painted and scaled from the captioned picture in one pass.
 
-Run by `filmkit build render-picture-uncaptioned:<code>`, natively for an edition that
-`[picture] native_uncaptioned` names.
+Run by `filmkit build render-picture-uncaptioned:<code>`, as a render for an edition whose way is
+`rendered`.
 """
 
 from __future__ import annotations
@@ -82,9 +81,6 @@ from filmkit.specification import FPS
 if TYPE_CHECKING:
     from filmkit.production import Edition, Rendition
 
-# The declared capture under which the uncaptioned picture is derived. It named the browser's
-# capture a release qualified; a release now qualifies the pinned canvas build.
-DERIVING_CAPTURE = "software"
 # The work of a derivation, below the film's root, in a folder for each edition.
 WORK = Path("build/runtime/work/derivation")
 ENCODER = encoder(FPS)  # the pictures' encoding, at the films' frame rate
@@ -101,45 +97,44 @@ class BandFault(PictureError):
 
 def from_its_stage(code: str) -> str:
     """How an edition's uncaptioned picture is rendered from its own stage instead of derived:
-    the declaration's key and the build that renders it (`filmkit.graph.target`)."""
+    the edition's key and the build that renders it (`filmkit.graph.target`)."""
     return (
-        f"from its own stage: declare {code} in [picture] native_uncaptioned and run "
-        f"{target('render-picture-uncaptioned', code)}"
+        f'from its own stage: declare uncaptioned_picture = "rendered" in [editions.{code}] '
+        f"and run {target('render-picture-uncaptioned', code)}"
     )
 
 
-def uncaptioned_way(edition: Edition | None = None, *, native: bool = False) -> dict:
-    """How an uncaptioned picture is made, `derived` or `rendered`, and why: by the request, by
-    the film's declared capture and, for an edition whose captioned picture is rendered, by the
-    canvas its receipt names, since a release qualifies the pinned build alone."""
-    declared = rendering.FILM.picture.capture
-    qualified = f"{DERIVING_CAPTURE} capture, which the engine's release qualifies"
-    if native:
-        return {"way": "rendered", "reason": "a render of its own stage was asked for"}
-    if declared != DERIVING_CAPTURE:
-        reason = f"the film declares {declared} capture, and a picture is derived only under "
-        return {"way": "rendered", "reason": reason + qualified}
-    captioned = edition.rendered(True).receipt if edition else None
-    drawn = repository.read(captioned) if captioned and captioned.is_file() else None
+def uncaptioned_way(edition: Edition) -> dict:
+    """How an edition's uncaptioned picture is made, `derived` or `rendered`, and why: by the
+    edition's declared `uncaptioned_picture` and, where it declares `derived`, by the canvas its
+    captioned picture's receipt names, since a release qualifies the pinned build alone. An
+    edition that declares none declares `rendered`."""
+    declared = rendering.FILM.editions[edition.code].uncaptioned_picture
+    if declared != "derived":
+        return {
+            "way": "rendered",
+            "reason": 'the edition declares uncaptioned_picture = "rendered"',
+        }
+    qualified = 'uncaptioned_picture = "derived", which the engine\'s release qualifies'
+    captioned = edition.rendered(True).receipt
+    drawn = repository.read(captioned) if captioned.is_file() else None
     why = renderer.unqualified(drawn) if drawn else None
     if why:
         reason = "the captioned picture is no render by the pinned build that the engine's release "
         return {"way": "rendered", "reason": f"{reason}qualifies: {why}"}
-    return {"way": "derived", "reason": f"the film declares {qualified}"}
+    return {"way": "derived", "reason": f"the edition declares {qualified}"}
 
 
-def render_uncaptioned(edition: Edition, deadline: float, *, asked: bool = False) -> dict:
+def render_uncaptioned(edition: Edition, deadline: float) -> dict:
     """Render the edition's uncaptioned picture from its own stage and state in its receipt why
     it is rendered and not derived; the receipt.
 
     Every render of an uncaptioned picture goes through here, the command's and a repair's, so
     every rendered receipt carries the statement and the comparison record after it. The reason
-    is the film's capture, or, with `asked` or for a film whose pictures are otherwise derived,
-    that a render was asked for: a rendered picture of such a film exists only because one was.
-    """
-    way = uncaptioned_way(edition, native=asked)
-    if way["way"] == "derived":
-        way = uncaptioned_way(native=True)
+    is the edition's declared way, or, where it declares `derived`, the captioned picture's
+    canvas: a picture is rendered for an edition declaring `derived` only where that picture is
+    no render by the pinned build."""
+    way = uncaptioned_way(edition)
     rendering.render_picture(edition, deadline, captions=False)
     path = edition.rendered(False).receipt
     receipt = {**repository.read(path), "uncaptioned": way}
@@ -163,8 +158,9 @@ def source_bindings(edition: Edition) -> dict:
 def band_audit(edition: Edition, rows: tuple[int, int], work: Path) -> dict:
     """Run the band audit on the painted rows, given in the composition's frame; its report.
 
-    Refused, naming the first escape or intrusion and `--native`, unless the rows hold caption
-    paints and nothing else at every instant.
+    Refused, naming the first escape or intrusion and the edition's declared way that renders
+    the picture from its own stage, unless the rows hold caption paints and nothing else at every
+    instant.
     """
     scale = PICTURE_SIZE[1] / equivalence.COMPOSITION_HEIGHT
     report = work / "band-audit.json"
@@ -341,7 +337,8 @@ def require_derived_media(path: Path, runtime: int) -> None:
 def derive_uncaptioned(edition: Edition, deadline: float = DEADLINE) -> dict:
     """Derive the edition's uncaptioned picture from its valid captioned picture and write its
     receipt; an earlier uncaptioned picture and receipt are removed first, so a refusal leaves
-    none in place. Refused for a film whose declared capture is not the deriving one."""
+    none in place. Refused for an edition that does not declare `uncaptioned_picture = "derived"`
+    or whose captioned picture is no render by the pinned build."""
     way = uncaptioned_way(edition)
     if way["way"] != "derived":
         msg = f"The {edition.code} uncaptioned picture is not derived: {way['reason']}"
@@ -483,11 +480,11 @@ def validate_binding(edition: Edition, receipt: dict) -> None:
     require_receipt_picture(receipt, rendered)
     derived = receipt["derived"]
     again = f"run {target('render-picture-uncaptioned', edition.code)}"
-    declared = rendering.FILM.picture.capture
-    if declared != DERIVING_CAPTURE:
+    declared = rendering.FILM.editions[edition.code].uncaptioned_picture
+    if declared != "derived":
         msg = (
-            f"The {edition.code} uncaptioned picture is derived, and the film declares {declared} "
-            f"capture, under which it is rendered; {again}"
+            f"The {edition.code} uncaptioned picture is derived, and the edition declares "
+            f'uncaptioned_picture = "rendered", under which it is rendered; {again}'
         )
         raise PictureError(msg)
     # The picture it was derived from must itself stand: its stage, with the stylesheet, fonts,

@@ -607,7 +607,6 @@ class Film(Declared):
             "picture.qualified_edition": [
                 self.picture.qualified_edition or next(iter(self.editions))
             ],
-            "picture.native_uncaptioned": list(self.picture.native_uncaptioned),
             "sound.clarity_exceptions": [e.edition for e in self.sound.clarity_exceptions],
             "narration.flow.exceptions": [e.edition for e in self.narration.flow.exceptions],
             "narration.terms": [code for t in self.narration.terms for code in t.reference],
