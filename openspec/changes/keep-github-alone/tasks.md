@@ -11,5 +11,5 @@
 
 ## 3. Acceptance
 
-- [ ] 3.1 On the archived head, no tracked file names GitLab as a remote, peer, runner, CI file or projection the engine runs or publishes on; `git grep -il gitlab` lists only `CHANGELOG.md`, the archived Changes, the live `decide-before-heavy-work`'s recorded owner words and the three tests' text fixtures.
-- [ ] 3.2 The full proof passes on the archived head under a host ticket, and `ethos publish` names GitHub as its only peer.
+- [ ] 3.1 `git grep -il gitlab` lists only `CHANGELOG.md`, the archived Changes, the live `decide-before-heavy-work`'s recorded owner words, the three tests' text fixtures, this Change's own files and the live spec's one-remote scenario, which the delta replaces at archive; no other tracked file names GitLab as a remote, peer, runner, CI file or projection.
+- [ ] 3.2 The full proof passes under a host ticket on the head this lane archives.
