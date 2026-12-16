@@ -25,10 +25,15 @@
 
 ## 2. Record and check
 
-- [ ] 2.1 Record under `Changed` in the Changelog's `Unreleased` section that the selection is the
+- [x] 2.1 Record under `Changed` in the Changelog's `Unreleased` section that the selection is the
       bare GitHub pin with `locked_verify_provenance`, the table form that adoption now reports as a
       conflict, and what the install verified. Done when `npm run format:markdown:check` passes.
-- [ ] 2.2 Run the repository's check on the lane head. Done when `mise run check` passes.
+      The entry is under `Changed`; the check's format step on `bdc6d7d8` reported "All matched files
+      use Prettier code style!".
+- [x] 2.2 Run the repository's check on the lane head. Done when `mise run check` passes.
+      `mise run check` on `bdc6d7d8` under host ticket `ethos-github-pin-check` exited 0 at
+      2026-12-16 16:59 (+08:00): dependencies clean, `npm test` 343 tests (342 pass, 1 skip),
+      the Markdown check clean, pytest 3618 passed. Log `build/evidence/ethos-github-pin/log-check-1.txt`.
 
 ## Workflow follow-up
 
