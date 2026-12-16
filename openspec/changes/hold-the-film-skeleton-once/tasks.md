@@ -175,7 +175,7 @@ Shown by `tests/test_film_editions.py`, `tests/test_check_runtime.py` and
       names every one of them with what to do instead and exits 1, `tests/test_successors.py`
       `filmkit edit --successors` removing `source` and `timing_state` from both scripts, and they
       pass.
-- [ ] 6.2 Move the sample to the new form: its skeleton into `[[chapters]]`, its two scripts keyed
+- [x] 6.2 Move the sample to the new form: its skeleton into `[[chapters]]`, its two scripts keyed
       by id without `source` and `timing_state`, its floors into `[editions.zh]` and
       `[editions.en]`, and `uncaptioned_picture = "derived"` in `[editions.en]`. Done when
       `filmkit check --read-only` at the sample refuses nothing and the engine's suite passes in its
