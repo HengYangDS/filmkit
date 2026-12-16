@@ -4,8 +4,3 @@
 forge = "github"
 executables = ["brew", "mise", "mkdir"]
 references = ["github"]
-
-[[runner]]
-forge = "gitlab"
-executables = ["brew", "mise", "mkdir"]
-references = ["gitlab"]

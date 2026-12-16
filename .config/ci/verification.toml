@@ -7,29 +7,14 @@ timeout_minutes = 45
 mise_version = "2026.12.4"
 
 # GitHub's job, on a runner that ends with it, installs Homebrew's FFmpeg, ExifTool and rsync 3,
-# which the behaviour gates' marked tests run, before the bootstrap. GitLab's job runs on a
-# long-lived guest that holds the three from its own provisioning, and checks before the bootstrap
-# that they are there; `brew list --versions` exits 1 when one is absent (design decision 1 of
-# one-proof-per-head). The bootstrap ends by supplying the sample's pinned source, the pinned
-# CMUdict and the voice's pinned tokenizer, which the proof reads (design decision 3 of
-# run-the-cmudict-test-in-every-proof, 1 of carry-each-reading-to-the-voice).
+# which the behaviour gates' marked tests run, before the bootstrap. The bootstrap ends by
+# supplying the sample's pinned source, the pinned CMUdict and the voice's pinned tokenizer, which
+# the proof reads (design decision 3 of run-the-cmudict-test-in-every-proof, 1 of
+# carry-each-reading-to-the-voice).
 [supply.checks]
 github = ["brew install ffmpeg exiftool rsync", "mise run bootstrap"]
-gitlab = ["brew list --versions ffmpeg exiftool rsync", "mise run bootstrap"]
 
+# CI runs only on Apple-silicon macOS, on GitHub's hosted `macos-latest` (the owner's decision of
+# 2026-11-25); GitHub is the one forge since the owner's decision of 2026-12-16.
 [github]
 runners = ["macos-latest"]
-
-[gitlab.variables]
-MISE_CONFIG_DIR = "$CI_PROJECT_DIR/build/runtime/work/mise-config"
-MISE_CEILING_PATHS = "$CI_PROJECT_DIR/.."
-MISE_TRUSTED_CONFIG_PATHS = "$CI_PROJECT_DIR/.config/mise/config.toml"
-MISE_YES = "1"
-
-# CI runs only on Apple-silicon macOS, and both forges select it by one label: GitHub's hosted
-# `macos-latest`, and on GitLab the project-locked macOS guest's runners, which carry the same
-# label beside `review` or `protected` (the owner's decision of 2026-11-25).
-[gitlab.runners.macos]
-system = "macos"
-review_tags = ["macos-latest", "review"]
-protected_tags = ["macos-latest", "protected"]
