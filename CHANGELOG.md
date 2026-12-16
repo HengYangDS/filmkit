@@ -13,6 +13,68 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   `provenance = "github-attestations"` and the digests the table held, and a forced install verified
   the release's GitHub artifact attestation. Adoption no longer reads the selection as a conflict.
   No engine code and no delivered byte changes.
+- **A film declares its chapters and segments once** (OpenSpec Change
+  `hold-the-film-skeleton-once`). `content/film.toml` holds `[[chapters]]` and
+  `[[chapters.segments]]` in the film's order, each segment with its `source_sections` and
+  `concepts`; each edition's script keys its `chapters` and `segments` by those ids and holds its
+  titles and words for them. The engine joins the two into the list its readers read before, so
+  no reader of a script changes what it reads. The loader refuses a script whose ids differ from
+  the declaration's, naming each missing and each extra id, a script that still lists them, and a
+  declaration without `[[chapters]]`; the concept check reads each segment's concepts once and
+  refuses one an edition's narration does not say for that edition alone.
+- **Each edition states its clarity floor and its speaking-rate line in its own table** (OpenSpec
+  Change `hold-the-film-skeleton-once`). `[editions.<code>]` holds `clarity_minimum_db` and
+  `speaking_rate_limit` beside `summary` and `caption_terms`; `[review] clarity_minimum_db` and
+  `[narration.flow] speaking_rate_limit` leave their tables. The engine refuses a film in which some
+  editions state a floor and others do not, naming the edition without one, and a thought line
+  without floors.
+- **Each node binds the parts of the declaration it reads, so an edit reaches only the nodes that
+  read it** (OpenSpec Change `hold-the-film-skeleton-once`). The skeleton is bound by its parts:
+  `chapters.order`, the chapter and segment ids in order, wherever a node binds a script, and
+  `chapters.sections`, the source sections of each segment, by `package-film`. The editions table is
+  bound by its codes and, for each table a node binds, the keys of its edition marked with that
+  table. An edit of a segment title or an anchor mark now leaves `filmkit narrate` and
+  `filmkit select` fresh, a summary edited in one edition makes only the package of that edition
+  stale, and a speaking-rate line, caption terms or clarity floor edited in one edition reaches
+  the nodes of that edition alone. The check of what each run opens counts a part read with its
+  table.
+- **The sound gate lines stand in `[sound]`, and each edition states its clarity floor in its own
+  table** (OpenSpec Change `hold-the-film-skeleton-once`). `[sound] clarity_thought_margin_db` and
+  `[[sound.clarity_exceptions]]` hold the line no kept thought may read under and the thoughts the
+  film keeps; `[review]` keeps the prompt, the floors of the scores, the dimensions, the levels and
+  the accepted severities. A film that declares the lines under `[review]` states them under
+  `[sound]` instead; the engine names the move in `filmkit check`. The sound gate binds `[sound]`
+  and its edition part, so an edit of a review dimension no longer runs the sound gate.
+- **Number words are keyed by language, and each number exception names its edition** (OpenSpec
+  Change `hold-the-film-skeleton-once`). A concept contract declares `words = { <code> = [...] }`
+  instead of a flat list, and each `[[number.exceptions]]` states `edition` beside its `thought`,
+  `term` and `reason`; an exception holds for the edition it names alone, and one filed under
+  another edition excuses nothing. A contract that still declares the flat list is refused once,
+  with the keyed form.
+- **Adoption of the layout release: this Change's part of the lane** (OpenSpec Change
+  `hold-the-film-skeleton-once`). The release is adopted by `ddwg-film` and `ethos-film`, each
+  with its next edition: `ddwg-film` first declares `release.date` in each edition's script, which
+  0.46.0 asks before a film packages, then pins the release; `ethos-film` releases its December
+  edition first on its own lane, then its next edition pins the release. `ddwg-essentials-film`
+  is retired and takes no step. The film's lane follows the Migration Plan's order: pin the
+  release and run `filmkit check --read-only`, whose `declaration` question names every withdrawn
+  key and each script in the former form; run `filmkit edit --successors`, which removes each
+  script's `source` and `timing_state`; move the skeleton into `[[chapters]]` from one script and
+  key both scripts by id; move the floors, the capture and the speaking-rate line into the
+  editions' tables; and run `filmkit narrate --edition all`, which reuses every take and
+  synthesizes none. The keys withdrawn are `[review] clarity_minimum_db`,
+  `clarity_thought_margin_db` and `clarity_exceptions`; `[picture] capture` and
+  `native_uncaptioned`; `[narration.flow] speaking_rate_limit`; each script's `source` and
+  `timing_state`; each segment's `chapter`, `source_sections` and `concepts`; and the concept
+  contract's `[number] words` as a list. A segment's `chapter_index` and `chapter_title` stay
+  refused, and the engine takes a segment's chapter index and title from the chapter of
+  `[[chapters]]` the segment stands in and the script's title for it. No delivered byte changes by
+  this Change alone, but the bytes a release compares do: the assembled timeline loses the
+  script's `source` and each segment's source sections and concepts, and with it the stage layers
+  that inline it change; the scripts, which both films list among their film-bound sources in
+  `[release] sources`, change; and the review round binds the script's new digest. So
+  `filmkit verify --release` refuses a rebuild against the last release, and each film compares
+  its delivered files instead (Migration Plan, step 8).
 
 ### Removed
 
@@ -88,44 +150,6 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   name from `VERSION`, so the next release runs it without one. The docs pages state `canonical`,
   the lifecycle value the paradigm now requires, and the Changelog preamble names no format version
   (OpenSpec Change `rebind-ethos-beta-15`).
-- **A film declares its chapters and segments once** (OpenSpec Change
-  `hold-the-film-skeleton-once`). `content/film.toml` holds `[[chapters]]` and
-  `[[chapters.segments]]` in the film's order, each segment with its `source_sections` and
-  `concepts`; each edition's script keys its `chapters` and `segments` by those ids and holds its
-  titles and words for them. The engine joins the two into the list its readers read before, so
-  no reader of a script changes what it reads. The loader refuses a script whose ids differ from
-  the declaration's, naming each missing and each extra id, a script that still lists them, and a
-  declaration without `[[chapters]]`; the concept check reads each segment's concepts once and
-  refuses one an edition's narration does not say for that edition alone.
-- **Each edition states its clarity floor and its speaking-rate line in its own table** (OpenSpec
-  Change `hold-the-film-skeleton-once`). `[editions.<code>]` holds `clarity_minimum_db` and
-  `speaking_rate_limit` beside `summary` and `caption_terms`; `[review] clarity_minimum_db` and
-  `[narration.flow] speaking_rate_limit` leave their tables. The engine refuses a film in which some
-  editions state a floor and others do not, naming the edition without one, and a thought line
-  without floors.
-- **Each node binds the parts of the declaration it reads, so an edit reaches only the nodes that
-  read it** (OpenSpec Change `hold-the-film-skeleton-once`). The skeleton is bound by its parts:
-  `chapters.order`, the chapter and segment ids in order, wherever a node binds a script, and
-  `chapters.sections`, the source sections of each segment, by `package-film`. The editions table is
-  bound by its codes and, for each table a node binds, the keys of its edition marked with that
-  table. An edit of a segment title or an anchor mark now leaves `filmkit narrate` and
-  `filmkit select` fresh, a summary edited in one edition makes only the package of that edition
-  stale, and a speaking-rate line, caption terms or clarity floor edited in one edition reaches
-  the nodes of that edition alone. The check of what each run opens counts a part read with its
-  table.
-- **The sound gate lines stand in `[sound]`, and each edition states its clarity floor in its own
-  table** (OpenSpec Change `hold-the-film-skeleton-once`). `[sound] clarity_thought_margin_db` and
-  `[[sound.clarity_exceptions]]` hold the line no kept thought may read under and the thoughts the
-  film keeps; `[review]` keeps the prompt, the floors of the scores, the dimensions, the levels and
-  the accepted severities. A film that declares the lines under `[review]` states them under
-  `[sound]` instead; the engine names the move in `filmkit check`. The sound gate binds `[sound]`
-  and its edition part, so an edit of a review dimension no longer runs the sound gate.
-- **Number words are keyed by language, and each number exception names its edition** (OpenSpec
-  Change `hold-the-film-skeleton-once`). A concept contract declares `words = { <code> = [...] }`
-  instead of a flat list, and each `[[number.exceptions]]` states `edition` beside its `thought`,
-  `term` and `reason`; an exception holds for the edition it names alone, and one filed under
-  another edition excuses nothing. A contract that still declares the flat list is refused once,
-  with the keyed form.
 
 ### Fixed
 

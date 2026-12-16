@@ -185,7 +185,7 @@ Shown by `tests/test_film_editions.py`, `tests/test_check_runtime.py` and
 
 Shown by the files named.
 
-- [ ] 7.1 State in `CHANGELOG.md`, as the release's adoption paragraph, this Change's part of the
+- [x] 7.1 State in `CHANGELOG.md`, as the release's adoption paragraph, this Change's part of the
       layout lane (design, Migration Plan) with every withdrawn key, which films take the lane with
       which edition, and the bytes a release compares that change: the timeline and the stage
       layers that inline it, the scripts among the film-bound sources and the review's script
