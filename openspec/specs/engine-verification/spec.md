@@ -6,49 +6,9 @@ Check every head of the engine the same way wherever it is checked: on Apple-sil
 
 ## Requirements
 
-### Requirement: The engine is checked on Apple-silicon macOS alone
-
-The repository SHALL declare hosted verification on Apple-silicon macOS alone: on GitHub one job on the hosted runner `macos-latest`, on GitLab a review job on runners tagged `macos-latest` and `review` and a protected job on runners tagged `macos-latest` and `protected`, and no job for another system. Neither its Mise pins and lock nor uv's lock SHALL name a Windows archive or a package only Windows needs; npm's lock MAY keep the optional builds that npm records for every platform.
-
-#### Scenario: GitHub's job
-
-- **WHEN** the CI projection of the repository's declaration is checked
-- **THEN** GitHub's one verification job runs on `macos-latest` and on no other runner
-
-#### Scenario: GitLab's jobs by trust
-
-- **WHEN** a proposal push or a merge request starts a GitLab pipeline
-- **THEN** only the job tagged `macos-latest` and `review` runs
-- **AND WHEN** `dev`, `main` or a version tag starts one
-- **THEN** only the job tagged `macos-latest` and `protected` runs
-
-#### Scenario: The Mise lock is regenerated
-
-- **WHEN** the Mise lock is regenerated with Mise's own `mise lock`
-- **THEN** it holds no table for a Windows platform, and every other platform table it held before stays
-
-#### Scenario: uv's lock is regenerated
-
-- **WHEN** uv's lock is regenerated with the pinned uv's `uv lock`
-- **THEN** it holds no Windows wheel and no package that only a Windows marker brings in
-
-### Requirement: Both forges run one check from one declaration
-
-Both forges' CI files SHALL be generated from the repository's CI declaration by ETHOS's projection, and SHALL NOT be edited by hand. Every job of both SHALL install the same locked supply, run `mise run bootstrap`, run the full proof `ethos prove --host --execute --full` under the declaration's one deadline and keep its report for the same number of days, which the projection sets; every other part of a job SHALL be its forge's projection of that declaration.
-
-#### Scenario: A hand edit of a CI file
-
-- **WHEN** either CI file differs from what the projection generates from the declaration
-- **THEN** the projection check refuses it, naming the file
-
-#### Scenario: One deadline for both
-
-- **WHEN** the declaration's deadline changes and both files are generated again
-- **THEN** every job of both files carries the new deadline
-
 ### Requirement: The engine is checked and proved whatever remotes a checkout has
 
-A checkout that differs from the canonical checkout only in having no Git remote SHALL pass the whole check (`mise run check`) and the full proof at a head with the canonical checkout's verdicts there. With only one declared peer's remote, ETHOS's status and the proof's readiness SHALL report no required gap for the absent peer. No gate of the repository's proof sets SHALL contact a remote; the bootstrap MAY reach the package registries and what its supply reaches.
+A checkout that differs from the canonical checkout only in having no Git remote SHALL pass the whole check (`mise run check`) and the full proof at a head with the canonical checkout's verdicts there. With the declared peer's remote absent, ETHOS's status and the proof's readiness SHALL report no required gap for it. No gate of the repository's proof sets SHALL contact a remote; the bootstrap MAY reach the package registries and what its supply reaches.
 
 #### Scenario: A checkout with no remote
 
@@ -57,7 +17,7 @@ A checkout that differs from the canonical checkout only in having no Git remote
 
 #### Scenario: A checkout with one remote
 
-- **WHEN** a clone of a head has only the remote `gitlab`, or only `github`, fetched
+- **WHEN** a clone of a head has one remote fetched, and its name is not `github`, such as a fork's
 - **THEN** ETHOS's status and the proof's readiness at that head report no required gap for the absent peer
 
 ### Requirement: The Python suite runs in two workers wherever the engine is checked
@@ -85,7 +45,7 @@ The whole check (`mise run check`) and the proof's behaviour gate `native-behavi
 
 #### Scenario: The sample's source before the proof
 
-- **WHEN** a job of either forge runs
+- **WHEN** the hosted job runs
 - **THEN** its bootstrap places the sample's source, its CMUdict and the voice's tokenizer before the full proof starts, and installs no browser build, whole font or model's weights
 
 #### Scenario: A second bootstrap
@@ -121,30 +81,6 @@ The repository's proof sets SHALL hold the engine's Python suite and its Node su
 
 - **WHEN** the repository's gate declarations are read
 - **THEN** every gate that names the code-behaviour provider names it as a verification provider of a declared command, and no gate names it as a provider of its own
-
-### Requirement: The marked tests run with the launch path's tools
-
-The Python suite's command SHALL run each test marked `ffmpeg`, `exiftool` or `rsync` with the tool that the launch path resolves, and a test of either suite that runs one of the three, a marked Python test or a render test of the Node suite, SHALL fail where its tool is absent. Every job of both forges SHALL have FFmpeg, ExifTool and rsync 3 from Homebrew before its proof: GitHub's job installs them, and GitLab's job checks the guest's.
-
-#### Scenario: The proof on a host with Homebrew's tools
-
-- **WHEN** the full proof runs the behaviour gates on a host whose launch path holds Homebrew's FFmpeg, ExifTool and rsync 3
-- **THEN** every test marked `ffmpeg`, `exiftool` or `rsync` passes or fails there, none of them skipped
-
-#### Scenario: A run without a tool
-
-- **WHEN** a test marked with a tool, or a render test of the Node suite, runs where its tool is not on the path
-- **THEN** the test fails, naming the tool
-
-#### Scenario: GitHub's job
-
-- **WHEN** GitHub's job runs its supply checks and the full proof
-- **THEN** it installs FFmpeg, ExifTool and rsync 3 with Homebrew before the proof, and its behaviour gates name no test skipped under them
-
-#### Scenario: A guest without a tool
-
-- **WHEN** GitLab's job runs on a guest whose Homebrew lacks FFmpeg, ExifTool or rsync
-- **THEN** its supply checks fail before the proof, and the job installs none of the three on the guest
 
 ### Requirement: A run names the modules and tests that an absent speech runtime or Metal evaluation leaves out
 
@@ -197,3 +133,60 @@ The proof's gate `native-behavior` SHALL declare its own deadline, `timeout_seco
 
 - **WHEN** the repository's gate declarations and its CI declaration are read
 - **THEN** every deadline that a gate declares is shorter than the hosted job's deadline
+
+### Requirement: The hosted check is projected from one declaration
+
+GitHub's CI file SHALL be generated from the repository's CI declaration by ETHOS's projection and SHALL NOT be edited by hand. Its job SHALL install the locked supply, run `mise run bootstrap` and run the full proof `ethos prove --host --execute --full` under the declaration's deadline. The repository SHALL declare GitHub as its one publication peer and no other forge's CI file.
+
+#### Scenario: A hand edit of the CI file
+
+- **WHEN** GitHub's CI file differs from what the projection generates from the declaration
+- **THEN** the projection check refuses it, naming the file
+
+#### Scenario: The deadline changes
+
+- **WHEN** the declaration's deadline changes and the file is generated again
+- **THEN** the job carries the new deadline
+
+#### Scenario: One peer
+
+- **WHEN** the repository's release record and its projection policy are read
+- **THEN** they name GitHub alone, and the tree's one CI file is GitHub's
+
+### Requirement: The engine is checked on GitHub's Apple-silicon macOS runner alone
+
+The repository SHALL declare hosted verification on Apple-silicon macOS alone: one job on GitHub's hosted runner `macos-latest`, and no job for another system. Neither its Mise pins and lock nor uv's lock SHALL name a Windows archive or a package only Windows needs; npm's lock MAY keep the optional builds that npm records for every platform.
+
+#### Scenario: GitHub's job
+
+- **WHEN** the CI projection of the repository's declaration is checked
+- **THEN** GitHub's one verification job runs on `macos-latest` and on no other runner
+
+#### Scenario: The Mise lock is regenerated
+
+- **WHEN** the Mise lock is regenerated with Mise's own `mise lock`
+- **THEN** it holds no table for a Windows platform, and every other platform table it held before stays
+
+#### Scenario: uv's lock is regenerated
+
+- **WHEN** uv's lock is regenerated with the pinned uv's `uv lock`
+- **THEN** it holds no Windows wheel and no package that only a Windows marker brings in
+
+### Requirement: The marked tests run with the launch path's tools, which the hosted job installs
+
+The Python suite's command SHALL run each test marked `ffmpeg`, `exiftool` or `rsync` with the tool that the launch path resolves, and a test of either suite that runs one of the three, a marked Python test or a render test of the Node suite, SHALL fail where its tool is absent. The hosted job SHALL install FFmpeg, ExifTool and rsync 3 with Homebrew before its proof.
+
+#### Scenario: The proof on a host with Homebrew's tools
+
+- **WHEN** the full proof runs the behaviour gates on a host whose launch path holds Homebrew's FFmpeg, ExifTool and rsync 3
+- **THEN** every test marked `ffmpeg`, `exiftool` or `rsync` passes or fails there, none of them skipped
+
+#### Scenario: A run without a tool
+
+- **WHEN** a test marked with a tool, or a render test of the Node suite, runs where its tool is not on the path
+- **THEN** the test fails, naming the tool
+
+#### Scenario: GitHub's job
+
+- **WHEN** GitHub's job runs its supply checks and the full proof
+- **THEN** it installs FFmpeg, ExifTool and rsync 3 with Homebrew before the proof, and its behaviour gates name no test skipped under them
