@@ -6,9 +6,9 @@ Measure how clear each edition's narrator sounds by one stated computation that 
 
 ## Requirements
 
-### Requirement: The review measures voice clarity by one stated method
+### Requirement: Voice clarity is measured by one stated method
 
-The review's measurement SHALL record each edition's cepstral peak prominence over its soundtrack: the median, over the 1024-sample frames every 256 samples of the 16 kHz mono decode whose energy lies within 18 dB of their 95th percentile, of the peak of each Hann-windowed frame's cepstral level over quefrency bins 40 to 266 minus that level's least-squares line at the peak's bin.
+The engine SHALL measure each edition's cepstral peak prominence over its soundtrack by one method, which the sound gate, the narration's judgment and the review's measurement read from `soundtrack/clarity.py`: the median, over the 1024-sample frames every 256 samples of the 16 kHz mono decode whose energy lies within 18 dB of their 95th percentile, of the peak of each Hann-windowed frame's cepstral level over quefrency bins 40 to 266 minus that level's least-squares line at the peak's bin.
 
 #### Scenario: A clear voice and a breathy one
 
@@ -27,7 +27,7 @@ The review's measurement SHALL record each edition's cepstral peak prominence ov
 
 ### Requirement: A film declares its voice-clarity floors
 
-A film MAY declare `review.clarity_minimum_db`, a floor in dB for each edition; the engine SHALL refuse a table that omits an edition, names another or holds a value outside 0 to 60. The measurement SHALL record each value to 0.01 dB beside its edition's floor and, for the soundtrack and each segment, whether that value stands below it, list the segments below it, and the prompts SHALL state the floors in `{clarity}`.
+Each edition MAY declare `clarity_minimum_db` in its table, its floor in dB; the engine SHALL refuse a film in which some editions declare a floor and others do not, and a value outside 0 to 60. The measurement SHALL record each value to 0.01 dB beside its edition's floor and, for the soundtrack and each segment, whether that value stands below it, list the segments below it, and the prompts SHALL state the floors in `{clarity}`.
 
 #### Scenario: A segment below its floor
 
@@ -36,12 +36,12 @@ A film MAY declare `review.clarity_minimum_db`, a floor in dB for each edition; 
 
 #### Scenario: A malformed floor table
 
-- **WHEN** the declaration gives a floor for the Chinese edition only, for an edition the film does not have, or of 0 dB
-- **THEN** the engine refuses the declaration, naming `review.clarity_minimum_db`
+- **WHEN** the Chinese edition declares a floor and the English does not, an edition declares 0 dB, or the declaration states `review.clarity_minimum_db`
+- **THEN** the engine refuses the declaration, naming `editions.en.clarity_minimum_db`, the value, or the withdrawn key with the editions' tables
 
 #### Scenario: A film without floors
 
-- **WHEN** the declaration names no floors
+- **WHEN** no edition declares a floor
 - **THEN** the measurement records each value with no floor and no verdict, and the prompts state none declared
 
 ### Requirement: A segment's clarity takes the soundtrack's threshold and grid
@@ -84,14 +84,14 @@ The measurement SHALL record each thought's clarity as the median of its medians
 
 ### Requirement: A thought is judged only where the film declares a line for it
 
-The measurement SHALL mark whether a thought stands below its edition's floor, and list it among the thoughts below the floor, only where the film declares a line for a single thought, `review.clarity_thought_margin_db`. Where the film declares none, each thought SHALL record its value with no verdict, as narration and the sound gate then judge none.
+The measurement SHALL mark whether a thought stands below its edition's floor, and list it among the thoughts below the floor, only where the film declares a line for a single thought, `sound.clarity_thought_margin_db`. Where the film declares none, each thought SHALL record its value with no verdict, as narration and the sound gate then judge none.
 
 #### Scenario: A film without a line for a single thought
 
-- **WHEN** the Chinese floor is 18 dB, the film declares no `review.clarity_thought_margin_db`, and one Chinese segment and one of its thoughts measure below 18 dB
+- **WHEN** the Chinese floor is 18 dB, the film declares no `sound.clarity_thought_margin_db`, and one Chinese segment and one of its thoughts measure below 18 dB
 - **THEN** the measurement marks the segment below its floor, records the thought's value with no verdict, and lists no thought below the floor
 
 #### Scenario: A film with a line for a single thought
 
-- **WHEN** the same film declares `review.clarity_thought_margin_db = 1.0`
+- **WHEN** the same film declares `sound.clarity_thought_margin_db = 1.0`
 - **THEN** the measurement marks that thought below its floor and lists it among the thoughts below the floor

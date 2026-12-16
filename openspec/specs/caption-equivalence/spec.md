@@ -8,7 +8,7 @@ Give each edition a picture without its captions that is, apart from the caption
 
 ### Requirement: Each edition renders a picture without its captions
 
-`stage-picture --uncaptioned` SHALL stage the composition and timeline of the captioned picture with the timeline's captions replaced by none, in a stage of its own, and `render-picture --uncaptioned --native` SHALL render it with the captioned picture's renderer settings to its own picture file and receipt. Each stage record and receipt SHALL name its picture, and validation SHALL refuse a receipt read for the other picture.
+`stage-picture-uncaptioned` SHALL stage the composition and timeline of the captioned picture with the timeline's captions replaced by none, in a stage of its own, and `render-picture-uncaptioned`, for an edition whose uncaptioned picture is rendered, SHALL render it with the captioned picture's renderer settings to its own picture file and receipt. Each stage record and receipt SHALL name its picture, and validation SHALL refuse a receipt read for the other picture.
 
 #### Scenario: The uncaptioned stage
 
@@ -98,7 +98,7 @@ When `compare-pictures` refuses a one-frame difference, or passes as residue one
 #### Scenario: A fault in the uncaptioned picture
 
 - **WHEN** the uncaptioned picture holds a one-frame fragment that the captioned picture does not
-- **THEN** the record names the uncaptioned picture and the refusal names `render-picture --uncaptioned --native` for its edition, the command that renders that picture and never derives it
+- **THEN** the record names the uncaptioned picture and the refusal names `render-picture-uncaptioned` for its edition, with `uncaptioned_picture = "rendered"` in the edition's table where it declares `derived`, the command that renders that picture and never derives it
 
 ### Requirement: Attributed one-frame faults are rendered again within a limit
 
@@ -187,7 +187,7 @@ Before it renders a picture again, `repair-pictures` SHALL move the faulty pictu
 
 ### Requirement: The uncaptioned picture is derived from the captioned one
 
-For a film that declares `software` capture, `render-picture --uncaptioned` SHALL, unless `--native` is given, derive the uncaptioned picture from the edition's valid captioned picture: every frame encoded again, without B-frames, with the rows of the caption band painted in the ground the captioned picture holds there. Its receipt SHALL say that the picture is derived and name the captioned picture's SHA-256, the painted rows, the ground and the command.
+For an edition that declares `uncaptioned_picture = "derived"`, `render-picture-uncaptioned` SHALL derive the uncaptioned picture from the edition's valid captioned picture: every frame encoded again, without B-frames, with the rows of the caption band painted in the ground the captioned picture holds there. Its receipt SHALL say that the picture is derived and name the captioned picture's SHA-256, the painted rows, the ground and the command.
 
 #### Scenario: A derived picture
 
@@ -202,16 +202,16 @@ For a film that declares `software` capture, `render-picture --uncaptioned` SHAL
 #### Scenario: A stylesheet changed after the derivation
 
 - **WHEN** the stylesheet, a font, the template, the script or the soundtrack changes after an uncaptioned picture was derived
-- **THEN** `validate-picture --uncaptioned` refuses the derived picture as it refuses the captioned one
+- **THEN** `validate-picture-uncaptioned` refuses the derived picture as it refuses the captioned one
 
 ### Requirement: A derivation proves that the band holds only captions on the ground
 
-Before it encodes, a derivation SHALL run the composition headlessly at every thirtieth of a second and refuse unless every caption paint lies within the painted rows and no other paint reaches them. It SHALL then refuse, leaving no uncaptioned picture in place and naming `--native`, unless the captioned picture stood within 3 levels of the ground in its band at every frame without a caption, and in the painted rows' edge rows, which no caption reaches, at every frame.
+Before it encodes, a derivation SHALL run the composition headlessly at every thirtieth of a second and refuse unless every caption paint lies within the painted rows and no other paint reaches them. It SHALL then refuse, leaving no uncaptioned picture in place and naming `uncaptioned_picture`, unless the captioned picture stood within 3 levels of the ground in its band at every frame without a caption, and in the painted rows' edge rows, which no caption reaches, at every frame.
 
 #### Scenario: A mark that reaches the band
 
 - **WHEN** a scene of the composition draws a stroke into the rows the derivation would paint
-- **THEN** the derivation refuses before it encodes, naming the instant and the mark, and names `--native`
+- **THEN** the derivation refuses before it encodes, naming the instant and the mark, and names the edition's key that renders its uncaptioned picture
 
 #### Scenario: A caption that leaves the band
 
@@ -221,12 +221,12 @@ Before it encodes, a derivation SHALL run the composition headlessly at every th
 #### Scenario: A ground that changes while a caption shows
 
 - **WHEN** the captioned picture's whole ground is another colour on exactly the frames that show a caption
-- **THEN** the derivation refuses on the edge rows, naming the first such frame and `--native`, though every frame without a caption holds the ground
+- **THEN** the derivation refuses on the edge rows, naming the first such frame and the edition's key that renders its uncaptioned picture, though every frame without a caption holds the ground
 
 #### Scenario: A side of the painted rows without a row to measure
 
 - **WHEN** the captions come so close to one edge of the painted rows that no edge row is left there, and the picture continues beyond that edge
-- **THEN** the derivation refuses before it encodes, naming that side and `--native`, though the other side has edge rows
+- **THEN** the derivation refuses before it encodes, naming that side and the edition's key that renders its uncaptioned picture, though the other side has edge rows
 
 #### Scenario: Painted rows at the frame's own edge
 
@@ -250,7 +250,7 @@ While it encodes, a derivation SHALL judge the captioned picture's caption band 
 #### Scenario: A fragment for one frame in the band
 
 - **WHEN** the captioned picture shows a fragment inside its caption for exactly one frame
-- **THEN** the derivation refuses, naming that frame, its time and box and `render-picture` of the captioned picture, and names no native uncaptioned render
+- **THEN** the derivation refuses, naming that frame, its time and box and `render-picture` of the captioned picture, and names no render of the uncaptioned stage
 
 #### Scenario: Captions that appear, change and leave
 
@@ -264,7 +264,7 @@ While it encodes, a derivation SHALL judge the captioned picture's caption band 
 
 ### Requirement: A derived pair is compared by its derivation's record
 
-For a pair whose uncaptioned picture is derived, `compare-pictures` SHALL decode no picture. It SHALL pass only when the composition report finds no difference beyond the captions and the derivation's receipt binds the current captioned picture, composition, timeline and engine, names the report's band and records its proofs as passed; its record SHALL say that the pair is derived. The requirements on two rendered pictures hold for a `--native` pair.
+For a pair whose uncaptioned picture is derived, `compare-pictures` SHALL decode no picture. It SHALL pass only when the composition report finds no difference beyond the captions and the derivation's receipt binds the current captioned picture, composition, timeline and engine, names the report's band and records its proofs as passed; its record SHALL say that the pair is derived. The requirements on two rendered pictures hold for a pair whose uncaptioned picture is rendered.
 
 #### Scenario: A current derived pair
 
@@ -274,36 +274,36 @@ For a pair whose uncaptioned picture is derived, `compare-pictures` SHALL decode
 #### Scenario: A captioned picture rendered again after the derivation
 
 - **WHEN** the captioned picture is rendered again after its uncaptioned picture was derived
-- **THEN** `compare-pictures` refuses and asks for `render-picture --uncaptioned`
+- **THEN** `compare-pictures` refuses and asks for `render-picture-uncaptioned`
 
-### Requirement: A picture is derived only from a render by the pinned canvas
+### Requirement: A picture is derived only where its edition asks, from a render by the pinned canvas
 
-For a film that declares another capture than `software`, for a captioned picture whose receipt does not name the pinned canvas build with `system` text, and with `--native`, `render-picture --uncaptioned` SHALL draw the uncaptioned stage, and `compare-pictures` SHALL then compare the pair at every frame. The uncaptioned picture's receipt and the comparison record SHALL each say whether it was derived or rendered, and why.
+For an edition that declares its uncaptioned picture `rendered`, as one that declares none does, and for a derived edition whose captioned picture's receipt does not name the pinned canvas build with `system` text, `render-picture-uncaptioned` SHALL draw the uncaptioned stage, and `compare-pictures` SHALL then compare the pair at every frame. The uncaptioned picture's receipt and the comparison record SHALL each say whether it was derived or rendered, and why.
 
-#### Scenario: A film that declares no capture
+#### Scenario: An edition that declares no way
 
-- **WHEN** a film that declares no capture, and so declares `fast`, runs `render-picture --uncaptioned`
-- **THEN** its uncaptioned stage is drawn, and the receipt says that the picture was rendered because the film declares `fast` capture
+- **WHEN** an edition that declares no `uncaptioned_picture` runs `render-picture-uncaptioned`
+- **THEN** its uncaptioned stage is drawn, and the receipt says that the picture was rendered because the edition declares it rendered
 
-#### Scenario: A native render asked for under software capture
+#### Scenario: Editions that declare different ways
 
-- **WHEN** a film that declares `software` capture runs `render-picture --uncaptioned --native`
-- **THEN** its uncaptioned stage is drawn, and the receipt says that a render was asked for
+- **WHEN** the Chinese edition declares `uncaptioned_picture = "rendered"` and the English edition declares `derived`
+- **THEN** the Chinese uncaptioned stage is drawn and the English picture derived, and each receipt says which way and why
 
-#### Scenario: A derived picture under another capture
+#### Scenario: A derived picture under another way
 
-- **WHEN** a film changes its declared capture from `software` to `screenshot` after its uncaptioned picture was derived
-- **THEN** validation refuses the derived picture and asks for `render-picture --uncaptioned`
+- **WHEN** an edition changes `uncaptioned_picture` from `derived` to `rendered` after its uncaptioned picture was derived
+- **THEN** validation refuses the derived picture and asks for `render-picture-uncaptioned`
 
 #### Scenario: A captioned picture drawn by another canvas build
 
-- **WHEN** a film that declares `software` capture rendered its captioned picture with a canvas package whose recorded integrity is not the pinned build's, or whose processes loaded another native library than the pinned one
-- **THEN** the captioned receipt names that integrity and that library's SHA-256, `render-picture --uncaptioned` draws the uncaptioned stage, and its receipt says that the captioned picture is no render by the pinned build, naming what differs
+- **WHEN** a derived edition rendered its captioned picture with a canvas package whose recorded integrity is not the pinned build's, or whose processes loaded another native library than the pinned one
+- **THEN** the captioned receipt names that integrity and that library's SHA-256, `render-picture-uncaptioned` draws the uncaptioned stage, and its receipt says that the captioned picture is no render by the pinned build, naming what differs
 
 #### Scenario: A captioned receipt that names no canvas
 
-- **WHEN** the captioned picture's receipt names no canvas
-- **THEN** `render-picture --uncaptioned` draws the uncaptioned stage and says so
+- **WHEN** a derived edition's captioned picture's receipt names no canvas
+- **THEN** `render-picture-uncaptioned` draws the uncaptioned stage and says so
 
 #### Scenario: A repair's render of the uncaptioned picture
 
@@ -312,5 +312,5 @@ For a film that declares another capture than `software`, for a captioned pictur
 
 #### Scenario: The comparison record of a rendered pair
 
-- **WHEN** `compare-pictures` passes a pair whose uncaptioned picture was rendered under `fast` capture
-- **THEN** its record holds every level's measures and says that the picture was rendered because the film declares `fast` capture
+- **WHEN** `compare-pictures` passes a pair whose uncaptioned picture was rendered because its edition declares it rendered
+- **THEN** its record holds every level's measures and says that the picture was rendered because the edition declares it rendered

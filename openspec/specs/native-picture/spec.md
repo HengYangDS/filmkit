@@ -8,7 +8,7 @@ Draw a film's pictures on a native canvas from the composition the film already 
 
 ### Requirement: A render draws the staged composition on a native canvas
 
-`render-picture`, `render-picture-uncaptioned` in its native way, `render-draft` and `qualify-renderer` SHALL draw a stage with the engine's own Node module on a canvas of the `@napi-rs/canvas` package that the film's npm packages install, running the staged composition unchanged, with the canvas's text renderer set to `system` and each face the stage's record names registered from the staged fonts. No render SHALL start a browser.
+`render-picture`, `render-picture-uncaptioned` in its rendered way, `render-draft` and `qualify-renderer` SHALL draw a stage with the engine's own Node module on a canvas of the `@napi-rs/canvas` package that the film's npm packages install, running the staged composition unchanged, with the canvas's text renderer set to `system` and each face the stage's record names registered from the staged fonts. No render SHALL start a browser.
 
 #### Scenario: A picture is rendered
 

@@ -41,7 +41,7 @@ Each node SHALL take its inputs from one function of paths, the owner's where th
 
 #### Scenario: What the engine reads as it starts is judged alike in every process
 
-- **WHEN** a child of a node's run starts the engine, whose film loader validates every file the declaration names and whose modules read every script for the chapter count
+- **WHEN** a child of a node's run starts the engine, whose film loader validates every file the declaration names, every edition's script among them
 - **THEN** the check reports those reads as the exemption `start-up` with the node, as a command's own start-up before its run opens is not recorded, and fails none of them
 
 #### Scenario: A file looked for and not found
@@ -79,8 +79,8 @@ A node SHALL be fresh when its record passed, binds the running engine and pins 
 
 #### Scenario: The uncaptioned picture's inputs follow its way
 
-- **WHEN** the Chinese uncaptioned picture was rendered with `--native` and the English one derived
-- **THEN** the Chinese record states the way `native` and binds its own stage, the English states `derived` and binds the captioned picture, and each is judged by its own way's inputs
+- **WHEN** the Chinese edition declares its uncaptioned picture rendered and the English edition declares it derived, as the sample declares
+- **THEN** the Chinese record states the way `rendered` and binds its own stage, the English states `derived` and binds the captioned picture, and each is judged by its own way's inputs
 
 ### Requirement: Each node's host class is measured as the host rules measure it
 
@@ -297,7 +297,7 @@ A node SHALL state whether it runs once for the film or once for each edition it
 
 ### Requirement: A node binds the tables of the declaration it reads
 
-A node SHALL bind each top-level table of the film's declaration that its run reads, the `narration` table by its parts, each by the SHA-256 of its canonical JSON, and no other part of the declaration. When `FILMKIT_OPENS` names a file, the check of what each run opens SHALL also fail a read of a table that the node does not declare, and SHALL report each table a node declares that its run did not read, beyond the film's identity and editions, which every run reads as the engine loads.
+A node SHALL bind each top-level table of the film's declaration that its run reads, the `narration`, `chapters` and `editions` tables by part, each by the SHA-256 of its canonical JSON, and no other part of the declaration. When `FILMKIT_OPENS` names a file, the check of what each run opens SHALL also fail a read of a table the node does not declare, and SHALL report each table a node declares that its run did not read, beyond the film's identity and editions, which every run reads at load.
 
 #### Scenario: A hearing recorded reaches the readers of the narration table
 
@@ -373,7 +373,7 @@ A run record SHALL state the engine's version, the SHA-256 of the engine's `rele
 
 #### Scenario: A whole build verifies
 
-- **WHEN** every node of the sample's table and `check` have run and passed, the Chinese uncaptioned picture rendered natively and a repair run
+- **WHEN** every node of the sample's table and `check` have run and passed, the Chinese uncaptioned picture rendered from its own stage and a repair run
 - **THEN** `filmkit verify` exits 0
 
 #### Scenario: An edited script refuses
@@ -722,7 +722,7 @@ A node that drives the browser, `check-picture`, `geometry-check` or `player-che
 
 - **WHEN** `FILM_CHROMIUM_PATH` names another browser build after a whole build
 - **THEN** `check-picture`, `geometry-check` and `player-check-cover` of each edition are stale, each naming the build it recorded and the other build's SHA-256, and no node that drives no browser is stale by the build
-- **AND** once `check-picture` of an edition has run under that build, its gate record, which names each report in the run's key folder, has changed, and `render-picture` of that edition, and `render-picture-uncaptioned` in its native way, are stale by that record
+- **AND** once `check-picture` of an edition has run under that build, its gate record, which names each report in the run's key folder, has changed, and `render-picture` of that edition, and `render-picture-uncaptioned` in its rendered way, are stale by that record
 
 ### Requirement: The plan states what the build and the narration of its targets refuse
 
@@ -827,3 +827,65 @@ A build whose nodes all finished SHALL exit 0 even when it cannot read a record 
 
 - **WHEN** a key folder holds an `outputs.json` that this version cannot read as its own
 - **THEN** the build exits 0, says the cleanup did not finish and names the file, and the file stays
+
+### Requirement: A script's spoken part holds each segment by its id
+
+The part of a script that the narration and the selection bind SHALL hold the script's pause policy and each segment's text and thoughts under the segment's id, and SHALL hold no order: the order of the segments SHALL be bound by the declaration's part `chapters.order`, which every node that binds a script, whole or by a part, binds with it.
+
+#### Scenario: A script's segments written in another order
+
+- **WHEN** the Chinese script's segments are written in another key order after the same runs, and no word, thought or mark changes
+- **THEN** the plan calls `narrate:zh` and `select:zh` fresh
+
+#### Scenario: The segments' order changed
+
+- **WHEN** two segments of a chapter of the declaration's skeleton change places after a whole build
+- **THEN** every node that binds an edition's script is stale by `chapters.order`, `narrate:zh` and `select:zh` among them, and the narration reuses every take
+
+### Requirement: The skeleton and the editions' tables are bound by their parts
+
+The declaration's `[[chapters]]` SHALL be the table `chapters`, with the parts `chapters.order`, the chapter ids each with its segment ids in order, and `chapters.sections`, each segment's source sections. `editions` SHALL have the part `editions.codes`, the codes in order, which every node binds, and for each edition the part `editions.<code>.<table>`, its keys of the table named, which each node that binds that table binds for its edition, a film-wide node for every edition.
+
+#### Scenario: One edition's summary
+
+- **WHEN** the English edition's `summary` is edited after a whole build
+- **THEN** of the nodes that bind parts of the declaration, only `package-film:en` is stale by it
+
+#### Scenario: A concept edited in the skeleton
+
+- **WHEN** a segment's concepts are edited in `[[chapters]]` after a whole build
+- **THEN** only the source check, which binds the declaration whole, is stale by it, and no narration, assembly, stage, render or package
+
+#### Scenario: A source section edited in the skeleton
+
+- **WHEN** a segment's source sections are edited in `[[chapters]]` after a whole build
+- **THEN** of the nodes that bind parts of the declaration, only each edition's `package-film`, which binds `chapters.sections`, is stale by it, and no narration, assembly, stage or render
+
+#### Scenario: One edition's floor
+
+- **WHEN** the Chinese edition's `clarity_minimum_db` is edited after a whole build
+- **THEN** of the nodes that bind parts of the declaration, only Chinese nodes that bind the sound table are stale by it, `narrate:zh` and `check-sound:zh` among them, and no render and no package
+
+#### Scenario: One edition's speaking-rate line
+
+- **WHEN** the English edition's `speaking_rate_limit` is edited after a whole build
+- **THEN** of the nodes that bind parts of the declaration, only English nodes are stale by it, `narrate:en`, `select:en` and `assemble:en` among them
+
+#### Scenario: A read of the skeleton's order
+
+- **WHEN** `select:zh` runs with `FILMKIT_OPENS` set, binding `chapters.order` and not the table `chapters`
+- **THEN** the check finds its read of the skeleton declared and reports no table unread
+
+### Requirement: The narration and the assembly bind the edition's lines they read
+
+`narrate` SHALL bind its edition's parts `narration`, `captions` and `sound` and the table `sound`, whose speaking-rate line, caption terms and clarity lines the judgment of `filmkit narrate` reads, so that a change of one makes that edition's narration stale and `filmkit build` names `filmkit narrate` before any node runs. `assemble` SHALL bind its edition's part `captions`, whose caption terms its caption phrasing reads.
+
+#### Scenario: A speaking-rate line edited
+
+- **WHEN** the English edition's `speaking_rate_limit` is edited after a whole build
+- **THEN** `narrate:en` is stale by `editions.en.narration`, `filmkit build` names `filmkit narrate --edition en` before any node runs, and the narration that follows reuses every take and judges each again
+
+#### Scenario: Caption terms edited
+
+- **WHEN** the English edition's `caption_terms` are edited after a whole build
+- **THEN** `narrate:en`, `assemble:en` and `check-sound:en` are stale by `editions.en.captions`, and no Chinese node

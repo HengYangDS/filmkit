@@ -106,7 +106,7 @@ The sample film's build SHALL make and validate each edition's picture with and 
 
 ### Requirement: The sample build qualifies the canvas the engine pins
 
-The sample film SHALL declare `software` capture. Its build SHALL render the Chinese captioned stage a second time with `qualify-renderer`, in another count of spans than the first, and refuse unless the two renders state one digest of their drawn frames and pass the comparison of a rendered pair with no row left out, and SHALL render the Chinese uncaptioned picture natively and compare that pair at every frame. A release of the engine requires this qualification to pass.
+The sample's English edition SHALL derive its uncaptioned picture. Its build SHALL render the Chinese captioned stage a second time with `qualify-renderer`, in another count of spans than the first, and refuse unless the two renders state one digest of their drawn frames and pass the comparison of a rendered pair with no row left out, and SHALL render the Chinese uncaptioned picture from its stage and compare that pair at every frame. A release of the engine requires this qualification to pass.
 
 #### Scenario: Two renders of one stage
 
