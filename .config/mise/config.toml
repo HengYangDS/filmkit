@@ -3,6 +3,7 @@ min_version = "2026.10.14"
 [settings]
 locked = true
 minimum_release_age = "24h"
+locked_verify_provenance = true
 # Apple-silicon macOS (the owner) and the lock's Linux ones (ETHOS's governance), both 2026-11-25.
 lockfile_platforms = ["linux-arm64", "linux-arm64-musl", "linux-x64", "linux-x64-musl", "macos-arm64"]
 
@@ -94,11 +95,6 @@ python = "3.14.10"
 uv = "0.13.13"
 "github:vale-cli/vale" = "3.31.0"
 
-# The ETHOS release declaration published with v0.2.0-beta.15: its linux-arm64, linux-x64 and macos-arm64 rows.
-[tools."http:ethos"]
-version = "0.2.0-beta.15"
-
-[tools."http:ethos".platforms]
-linux-arm64 = { url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.15/ethos-0.2.0-beta.15-linux-arm64.tar.gz", checksum = "sha256:a3d4ab95ae2f0b2e490d4370bce0a373b1a53c0bd979e292c8785d12480897eb", bin_path = "ethos/bin" }
-linux-x64 = { url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.15/ethos-0.2.0-beta.15-linux-x64.tar.gz", checksum = "sha256:265bceefff428d1c96dd66a5a14ac406624b39d7c45d2c37a631e77f6bdd0dd8", bin_path = "ethos/bin" }
-macos-arm64 = { url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.15/ethos-0.2.0-beta.15-macos-arm64.tar.gz", checksum = "sha256:e6a500004ebed434f71bc3c35f8a9356fd4689430f1f77aac217dcd62b030b28", bin_path = "ethos/bin" }
+# ETHOS, the governance release, through the one pin its distribution names: an install checks
+# each archive against the release's GitHub artifact attestation as well as its SHA256SUMS digest.
+"github:HengYangDS/ethos" = "0.2.0-beta.15"

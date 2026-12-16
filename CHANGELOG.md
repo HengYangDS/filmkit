@@ -4,6 +4,16 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **ETHOS is selected through its GitHub pin** (OpenSpec Change `ethos-github-pin`). The
+  `http:ethos` table copied from the release packet leaves `.config/mise/config.toml`, and
+  `"github:HengYangDS/ethos" = "0.2.0-beta.15"` with `locked_verify_provenance = true` takes its
+  place. The version does not move; a full `mise lock` wrote each platform's entry with
+  `provenance = "github-attestations"` and the digests the table held, and a forced install verified
+  the release's GitHub artifact attestation. Adoption no longer reads the selection as a conflict.
+  No engine code and no delivered byte changes.
+
 ### Removed
 
 - **GitLab is no longer a forge of the engine** (OpenSpec Change `keep-github-alone`). The release
