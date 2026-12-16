@@ -4,6 +4,14 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Removed
+
+- **GitLab is no longer a forge of the engine** (OpenSpec Change `keep-github-alone`). The release
+  record declares GitHub as its one publication peer, the CI declaration projects GitHub's job
+  alone, and `.gitlab-ci.yml` and the GitLab runner's prerequisites are gone. The verification
+  spec and the guides state one hosted job on `macos-latest`. No engine code and no delivered byte
+  changes; films already fetch the engine from GitHub.
+
 ### Fixed
 
 - **A run holds the work another run would take** (OpenSpec Change `close-the-guards`). A build holds
