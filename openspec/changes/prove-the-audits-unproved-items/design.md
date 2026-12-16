@@ -18,22 +18,23 @@ at a time, smallest first, and proves each in the engine's own tests.
 its margin, reaches the top or bottom of the picture, the rows outside it hold no sample. `frame_measures`
 currently answers `mse = 0.0` and `psnr = None` for such a frame, and `differs` treats both as equal.
 
-Decision: `frame_measures` returns the number of samples it compared, `samples`, alongside its measures. A frame
-with zero samples is reported as different — `differs` returns true when `samples == 0`. The refusal is at the
-measurement, not at `excluded_rows`, because `derivation.py` calls `excluded_rows` for a band it intends to cover
-rows and must keep its answer.
+Decision: `compare_pictures` refuses in one line naming the band and the picture's height when the rows leave none
+outside it. The check sits where the rows are read for this comparison, because only there are both the band and
+the picture's height known.
 
-Why not a `PictureError` from `excluded_rows`: a band may legitimately cover most of the frame in a derivation
-path, and the error would land before the comparison knows how many rows it has.
+Why not in `excluded_rows`: `derivation.py` calls it for a band it narrows further through `band_audit` and
+`ground_rows`, which already refuse a band that leaves nothing; a second refusal there would judge its callers'
+use of the answer. Why not a zero-sample mark on each frame's measures: the frame would be reported as "differing
+beyond its captions", which is untrue — nothing was compared.
 
 ### The count the frame audit states
 
 `frameReport` computes `frames_checked` from the range. The loop already knows which frames it rendered and which
 threw.
 
-Decision: the loop counts the frames it exercised — one per rendered frame and one per probe time — and passes
-the count to `frameReport`. A frame whose render threw is not counted, because the audit did not check it. A
-`--at` probe reports `1`.
+Decision: the loop counts the frames it rendered and passes the count to `frameReport`, which no longer takes
+the range. A frame whose render threw is not counted, because the audit did not check it; a `--at` probe prints
+its texts and strokes and no report, so it states no count either way.
 
 ### A recognition outside the selection
 
@@ -48,8 +49,8 @@ the id and the command that writes the ASR evidence again.
 `placed_before` compares each file's `st_birthtime` with the first source change. On a filesystem that records
 none, `os.lstat` has no such field and the check raises `AttributeError`.
 
-Decision: the check asks once whether the field exists; when it does not, it refuses with one line naming the
-tree, rather than returning an answer it cannot support.
+Decision: the check asks each file it compares for its birth time; a file that records none is refused in one
+line naming it, rather than the check answering on a time it could not read.
 
 ### A member path the filter cannot express
 
@@ -63,8 +64,8 @@ read through `rsync_version()` as the code already does.
 
 ## Risks / Trade-offs
 
-- `frames_checked` in a new gate record falls for `--at` and for a stretch with failed frames. That is the
-  intended change: the old number was the range's size. No film reads an old record's count as a floor.
+- `frames_checked` in a new gate record falls where a stretch's frames failed to render. That is the intended
+  change: the old number was the range's size. No film reads an old record's count as a floor.
 - A comparison that now refuses needs the band narrowed. No film's caption band reaches the frame's edge; the
   sample film passes unchanged.
 

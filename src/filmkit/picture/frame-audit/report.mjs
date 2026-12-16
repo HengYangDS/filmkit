@@ -45,8 +45,7 @@ const layoutByScene = (runs) =>
   );
 
 export function frameReport({
-  from,
-  to,
+  checked,
   step,
   errors,
   overlaps,
@@ -100,7 +99,7 @@ export function frameReport({
     v.kind === "list_leaving_early" ? "early" : "dimmed",
   );
   return {
-    frames_checked: Math.ceil((to - from) / step),
+    frames_checked: checked,
     errors: [...errors].map(([message, t]) => ({ message, t: +t.toFixed(2) })),
     overlaps: [...overlaps].map(([pair, t]) => ({ pair, t })),
     outside_safe_area: [...outside].map(([text, v]) => ({ text, ...v })),

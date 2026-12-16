@@ -168,6 +168,11 @@ def run_starts(root: Path) -> dict[str, datetime]:
     return found
 
 
+def born(path: Path) -> float | None:
+    """A file's birth time, where its file system records one."""
+    return getattr(os.lstat(path), "st_birthtime", None)
+
+
 def placed_before(root: Path, first: datetime | None) -> tuple[list[str], list[str]]:
     """Below `build/`, the tool cache's folder aside: each symbolic link, to a folder or a file,
     by its path below the root and its target; and each other file, by its path, born before the
@@ -185,7 +190,18 @@ def placed_before(root: Path, first: datetime | None) -> tuple[list[str], list[s
         for path in (here / name for name in files):
             if path in linked:
                 continue
-            if first is None or os.lstat(path).st_birthtime < first.timestamp():
+            if first is None:
+                early.append(path.relative_to(root).as_posix())
+                continue
+            birth = born(path)
+            if birth is None:
+                msg = (
+                    f"{path.relative_to(root).as_posix()} records no birth time, so a clean "
+                    "clone's build cannot be told from one the checkout placed; deliver from a "
+                    "file system that records one"
+                )
+                raise CleanCloneError(msg)
+            if birth < first.timestamp():
                 early.append(path.relative_to(root).as_posix())
     return sorted(links), sorted(early)
 

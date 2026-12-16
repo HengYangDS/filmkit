@@ -416,7 +416,14 @@ def recognition(edition: production.Edition) -> dict:
     joiner = " " if edition.declaration.spaced else ""
     differences, script_units, differing = [], 0, 0
     for record in asr["records"]:
-        chosen = selected[record["id"]]
+        chosen = selected.get(record["id"])
+        if chosen is None:
+            msg = (
+                f"Recognition names a recording the current selection does not hold: "
+                f"{record['id']}; run filmkit narrate to write the selection and its "
+                "recognition again"
+            )
+            raise ReviewError(msg)
         if record["wav_sha256"] != chosen["wav_sha256"]:
             msg = f"Recognition does not bind the selected recording: {record['id']}"
             raise ReviewError(msg)

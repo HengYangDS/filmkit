@@ -438,6 +438,7 @@ function* frameTimes() {
   else for (let t = from; t < to; t += step) yield t;
 }
 let frame;
+let checked = 0;
 for (const t of frameTimes()) {
   try {
     frame = renderedFrame(t);
@@ -451,6 +452,7 @@ for (const t of frameTimes()) {
     // What film.js declared wrongly in the frame, a frame that threw included (headless-composition.mjs).
     for (const key of film.declarationErrors()) if (!errors.has(key)) errors.set(key, t);
   }
+  checked += 1;
   for (const measure of measures) measure(frame);
 }
 composition.finish();
@@ -479,8 +481,7 @@ if (probe !== null) {
   process.exit(0);
 }
 const report = frameReport({
-  from,
-  to,
+  checked,
   step,
   errors,
   overlaps,

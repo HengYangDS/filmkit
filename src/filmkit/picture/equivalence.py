@@ -506,6 +506,13 @@ def compare_pictures(edition: Edition) -> dict:
     if composition["differing_instants"] == 0:
         files = {r.name: r.file for r in (edition.rendered(True), edition.rendered(False))}
         rows = excluded_rows(composition["band"], PICTURE_SIZE[1])
+        if rows == (0, PICTURE_SIZE[1]):
+            msg = (
+                f"The {edition.code} caption band {composition['band']} leaves no row of its "
+                f"{PICTURE_SIZE[1]}-row picture outside it, so its pictures cannot be compared; "
+                "narrow the band in the composition's captions"
+            )
+            raise PictureError(msg)
         frames = edition.runtime_in(timeline) * FPS
         sampled = sampled_frames(timeline, frames)
         encoded = encoded_comparison(files, PICTURE_SIZE, frames, sampled, rows, work)

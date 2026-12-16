@@ -355,7 +355,16 @@ def rsync_version() -> str:
 
 
 def rules(paths: list[str]) -> str:
-    """The rsync filter: protect the foreign entries, include the members, exclude the rest."""
+    """The rsync filter: protect the foreign entries, include the members, exclude the rest.
+    A member path holding a newline or carriage return is refused, naming it: one line of a
+    filter file cannot hold it."""
+    for path in paths:
+        if "\n" in path or "\r" in path:
+            msg = (
+                f"The member {path!r} holds a newline or carriage return, which an rsync filter "
+                "file cannot write; rename it"
+            )
+            raise DeliveryRefusedError(msg)
     folders = dict.fromkeys(Path(path).parent.as_posix() for path in paths if "/" in path)
     return "".join(
         f"{rule}\n"

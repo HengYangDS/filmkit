@@ -330,3 +330,15 @@ def test_a_report_of_assets_kept_outside_a_local_clone_holds_no_folder_of_the_ho
 )
 def test_an_address_is_stated_without_its_user_part(cloned_from, stated):
     assert clean_clone.address(cloned_from) == stated
+
+
+def test_a_tree_that_records_no_birth_time_is_refused(tmp_path, monkeypatch):
+    """A file system that keeps no birth time cannot tell a clean clone's build from one placed."""
+    folder = tmp_path / "film"
+    (folder / "build").mkdir(parents=True)
+    (folder / "build/placed.txt").write_text("x")
+    monkeypatch.setattr(clean_clone, "born", lambda path: None)
+    with pytest.raises(clean_clone.CleanCloneError, match="placed.txt records no birth time"):
+        clean_clone.placed_before(folder, datetime.now(UTC))
+    # Where every file below build/ is refused anyway, no birth time is asked for.
+    assert clean_clone.placed_before(folder, None) == ([], ["build/placed.txt"])

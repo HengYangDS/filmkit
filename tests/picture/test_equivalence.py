@@ -37,7 +37,7 @@ def encode(path, *boxes, seconds=SECONDS):
     )
 
 
-def composition_report(differing=0):
+def composition_report(differing=0, band=BAND):
     """The caption-equivalence tool's report, with as many differing instants as named."""
     findings = [
         {"time": 1.5, "captioned": {"kind": "fill", "scene": None}, "uncaptioned": None}
@@ -48,7 +48,7 @@ def composition_report(differing=0):
         "cues": 1,
         "cues_shown_at_their_middle": 1,
         "caption_paints": 3,
-        "band": BAND,
+        "band": band,
         "differing_instants": differing,
         "findings": findings,
         "verdict": "differs" if differing else "equivalent",
@@ -76,10 +76,11 @@ def pictures(tmp_path, monkeypatch):
 
     def run(tool, arguments, *, stdout, environment=None):
         reports.append((tool, arguments))
-        repository.write(stdout, composition_report(run.differing))
+        repository.write(stdout, composition_report(run.differing, run.band))
         return 0
 
     run.differing = 0
+    run.band = BAND
     monkeypatch.setattr(equivalence.tools, "run", run)
     return edition, run, reports
 
@@ -94,6 +95,16 @@ def test_the_caption_band_is_widened_and_aligned_to_the_encoder_s_blocks():
     assert equivalence.excluded_rows({"top": 971, "bottom": 1008}, 2160) == (1888, 2064)
     assert equivalence.excluded_rows({"top": 10, "bottom": 1079}, 2160) == (0, 2160)
     assert equivalence.excluded_rows(None, 2160) == (0, 0)
+
+
+@pytest.mark.ffmpeg
+def test_a_band_that_leaves_no_row_outside_it_refuses_the_comparison(pictures):
+    edition, run, _ = pictures
+    # A band widened to the whole picture leaves nothing to compare, so the pair cannot pass.
+    run.band = {"left": 0, "top": 10, "right": 1920, "bottom": 1079}
+    with pytest.raises(PictureError, match="leaves no row of its 54-row picture outside it"):
+        equivalence.compare_pictures(edition)
+    assert not edition.caption_equivalence.exists()
 
 
 def test_the_selection_stays_shallow_for_any_number_of_frames():

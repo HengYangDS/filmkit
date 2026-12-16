@@ -499,3 +499,36 @@ def test_a_destination_that_holds_another_films_page_is_refused(film, tmp_path):
     )
     with pytest.raises(DeliveryRefusedError, match="another film's page"):
         delivery_folder.refuse_unfit(root, elsewhere, "--destination")
+
+
+def test_a_member_path_the_filter_cannot_express_is_refused():
+    for path in ("en/a\nb.mp4", "en/a\rb.mp4"):
+        with pytest.raises(DeliveryRefusedError, match="holds a newline or carriage return"):
+            delivery_folder.rules([path])
+
+
+def test_a_member_name_holding_a_space_round_trips_through_rsync(tmp_path):
+    """rsync 3 matches a filter rule written literally, a trailing space included."""
+    source, target = tmp_path / "source", tmp_path / "target"
+    (source / "en").mkdir(parents=True)
+    members = ["en/a b.mp4", "en/end.mp4 "]
+    for name in (*members, "en/other.mp4"):
+        (source / name).write_text(name, encoding="utf-8")
+    filter_file = tmp_path / "members.filter"
+    filter_file.write_text(delivery_folder.rules(members), encoding="utf-8")
+    target.mkdir()
+    version = subprocess.run(
+        ["rsync", "--version"], capture_output=True, text=True, check=True
+    ).stdout.splitlines()[0]
+    assert version.startswith(delivery_folder.RSYNC_3), version
+    completed = subprocess.run(
+        ["rsync", "-a", f"--filter=merge {filter_file}", f"{source}/", f"{target}/"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert (
+        sorted(path.relative_to(target).as_posix() for path in target.rglob("*") if path.is_file())
+        == members
+    )
