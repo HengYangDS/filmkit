@@ -107,10 +107,12 @@ and `tests/graph/test_opens.py`.
 - [x] 3.3 Let the check of what each run opens take a read of `chapters` or `editions` as a read of
       each part of it that a node declares, as it takes the narration table, and count
       `editions.codes` among the parts every run reads (design decision 3). Done when
-      `tests/graph/test_opens.py` holds `select:zh`'s run of the sample's stand-ins reporting no
-      finding and no unread table while it binds `chapters.order` and not `chapters`, a node that
-      reads `chapters` and declares no part of it failing, `narrate:zh`'s run reporting the table
-      `sound` as declared and not read, as decision 3 expects, and passes.
+      `tests/graph/test_parts.py` holds `select:zh`'s run of the sample's stand-ins reporting no
+      finding and no unread part of the skeleton while it binds `chapters.order` and not
+      `chapters` (its only unread part is its edition's narration, the over-binding decision 3
+      expects), `tests/graph/test_opens.py` holds the light suite's runs reporting the same unread
+      parts and no table, a node that reads `chapters` and declares no part of it failing, and
+      passes.
 
 ## 4. The sound gate's lines and measures
 
