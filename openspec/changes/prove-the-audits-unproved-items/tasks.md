@@ -25,4 +25,4 @@
 
 ## 6. Proof
 
-- [ ] 6.1 The five packages' tests pass; `mise run check` passes; `ethos prove` passes
+- [x] 6.1 The five packages' tests pass; `ethos prove --full` passes (13 gates)
