@@ -152,7 +152,7 @@ def write_text(path: str | Path, text: str) -> None:
 def copy_placed(source: str | Path, destination: str | Path) -> None:
     """Copy a file the build places below its root to `destination`, creating its folder: the
     copy holds the source's bytes and mode with the copy's own times. A copy that kept its
-    source's times would hold the checkout's birth time and fail the clean-clone check."""
+    source's times would state the checkout's times, not the time the build placed it."""
     target = ROOT / destination
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / source, target)
