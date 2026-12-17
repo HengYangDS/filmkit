@@ -332,13 +332,18 @@ def test_an_address_is_stated_without_its_user_part(cloned_from, stated):
     assert clean_clone.address(cloned_from) == stated
 
 
-def test_a_tree_that_records_no_birth_time_is_refused(tmp_path, monkeypatch):
-    """A file system that keeps no birth time cannot tell a clean clone's build from one placed."""
-    folder = tmp_path / "film"
-    (folder / "build").mkdir(parents=True)
-    (folder / "build/placed.txt").write_text("x")
-    monkeypatch.setattr(clean_clone, "born", lambda path: None)
-    with pytest.raises(clean_clone.CleanCloneError, match="placed.txt records no birth time"):
-        clean_clone.placed_before(folder, datetime.now(UTC))
-    # Where every file below build/ is refused anyway, no birth time is asked for.
-    assert clean_clone.placed_before(folder, None) == ([], ["build/placed.txt"])
+@pytest.mark.usefixtures("unleveled")
+def test_a_copy_born_before_the_first_run_and_last_changed_after_it_is_accepted(
+    made, cloned, table_of, capsys
+):
+    """A copy the build places with its source's times is born at the checkout, before the first
+    run, and its inode last changes at the copy, after it."""
+    rebuilt(made, table_of)
+    placed = cloned / "build/runtime/work/placed/copy.txt"
+    placed.parent.mkdir(parents=True)
+    shutil.copy2(cloned / ".gitignore", placed)
+    starts = [records.read(path).started_at for path in (cloned / records.FOLDER).rglob("*.json")]
+    first = min(datetime.fromisoformat(start) for start in starts).timestamp()
+    info = os.lstat(placed)
+    assert info.st_birthtime < first <= info.st_ctime
+    passes(capsys)
