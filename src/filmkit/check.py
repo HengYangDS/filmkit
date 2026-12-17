@@ -45,6 +45,9 @@ It asks, in one run and whatever an earlier question found:
   (`filmkit.picture.subsets`).
 - `npm_packages`, `python_lock`: the film's npm manifest and lock and its Python pin and lock
   against the engine's record of what it was released on (`filmkit.released`).
+- `documents`: each version the film's `NOTICE`, `README.md` and `CONTRIBUTING.md` state for a
+  package its npm manifest or Python lock holds at another version, named with the document,
+  line, package and both versions.
 - `template`: what staging would refuse in the film's picture template (`filmkit.picture.template`).
 - `runtime`: each line of the review prompt that cites the runtime's field and does not say "This
   edition", since each prompt fills it with its own edition's runtime, read as text.
@@ -99,6 +102,7 @@ QUESTIONS = (
     "subsets",
     "npm_packages",
     "python_lock",
+    "documents",
     "template",
     "runtime",
 )
@@ -116,6 +120,11 @@ REWRITE = (
 )
 # How many characters of a line a finding of `written` quotes.
 QUOTED = 72
+# The documents at a film's root whose stated versions are held to its pins, and the form a
+# stated version takes: the package's name, bare or in backticks, one space, three numbers.
+DOCUMENTS = ("NOTICE", "README.md", "CONTRIBUTING.md")
+STATED = r"(?<![\w@/-])(`?{name}`? )(\d+\.\d+\.\d+)"
+THREE_PART = re.compile(r"\d+\.\d+\.\d+")
 
 
 class UnreadableError(ValueError):
@@ -354,6 +363,78 @@ def python_lock(root: Path, not_read: list[str]) -> list[str]:
     return found
 
 
+def held_versions(root: Path) -> dict[str, tuple[str, str]]:
+    """Each package the film's package.json and uv.lock hold at a three-part version, by its
+    lowercased name: the file that holds it and the version. npm packages are every package of
+    the manifest's tables; Python packages are the engine and its runtime as `filmkit.released`
+    records it. A manifest or lock that its own question names as unreadable holds none here."""
+    held_at: dict[str, tuple[str, str]] = {}
+    manifest = held(root, released.MANIFEST)
+    if manifest is not None:
+        try:
+            stated = read_json(manifest)
+        except UnreadableError:
+            stated = None
+        if stated is not None:
+            for name in ("dependencies", "devDependencies", "overrides"):
+                declared = table(stated.get(name), f"package.json: {name}")
+                for package, version in declared.items():
+                    if isinstance(version, str) and THREE_PART.fullmatch(version):
+                        held_at[package.lower()] = (released.MANIFEST, version)
+    lock = held(root, released.PYTHON_LOCK)
+    if lock is not None:
+        try:
+            packages = read_toml(lock).get("package") or []
+            if not isinstance(packages, list) or not all(isinstance(e, dict) for e in packages):
+                raise UnreadableError("uv.lock holds no list of package tables")
+        except UnreadableError:
+            packages = []
+        runtime = {released.ENGINE, *released.load()["python"]}
+        for package in packages:
+            name, version = package.get("name"), package.get("version")
+            if isinstance(name, str) and name in runtime and isinstance(version, str):
+                if THREE_PART.fullmatch(version):
+                    held_at[name.lower()] = (released.PYTHON_LOCK, version)
+    return held_at
+
+
+def documents(root: Path) -> list[str]:
+    """Each version a document at the film's root states for a package its manifest or lock holds
+    at another version, named with the document, line, package and both versions. A document's
+    absence is no finding; one that cannot be read is this question's finding."""
+    stated_at = [
+        (re.compile(STATED.format(name=re.escape(name)), re.IGNORECASE), name, holding, version)
+        for name, (holding, version) in held_versions(root).items()
+    ]
+    found: list[str] = []
+    for document in DOCUMENTS:
+        path = root / document
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            message = f"{document} cannot be read: {error}"
+            raise UnreadableError(message) from error
+        lines = []
+        for pattern, name, holding, version in stated_at:
+            for stated in pattern.finditer(text):
+                if stated.group(2) == version:
+                    continue
+                line = text.count("\n", 0, stated.start()) + 1
+                spelled = stated.group(1).strip().strip("`")
+                lines.append(
+                    (
+                        line,
+                        name,
+                        f"{document}:{line} names {spelled} {stated.group(2)}; "
+                        f"{holding} holds {name} {version}",
+                    )
+                )
+        found += [text for _, _, text in sorted(lines)]
+    return found
+
+
 def picture_template(root: Path) -> list[str]:
     """What staging would refuse in the film's picture template, all of it."""
     from filmkit.picture import template
@@ -461,12 +542,14 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
 
 def tracked(root: Path, not_read: list[str]) -> dict[str, list[str]]:
     """The questions of the film's tracked files that no loaded declaration answers, each with
-    its findings: the npm packages, the Python lock and the engine's pin, the picture template
-    and the runtime's citation in the review prompt. A file that cannot be read as what it is,
-    is its question's finding; what was not compared is added to `not_read`."""
+    its findings: the npm packages, the Python lock and the engine's pin, the versions its
+    documents state, the picture template and the runtime's citation in the review prompt. A
+    file that cannot be read as what it is, is its question's finding; what was not compared is
+    added to `not_read`."""
     others = {
         "npm_packages": lambda: npm_packages(root),
         "python_lock": lambda: python_lock(root, not_read),
+        "documents": lambda: documents(root),
         "template": lambda: picture_template(root),
         "runtime": lambda: runtime(root),
     }

@@ -104,7 +104,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     monkeypatch.setattr(anchors, "require_editions", refusing(anchors.AnchorError, "anchor rule"))
     monkeypatch.setattr(anchor_reads, "check", refusing(anchors.AnchorError, "unmarked read"))
     monkeypatch.setattr(subsets, "check", refusing(subsets.SubsetError, "subset finding"))
-    for name in ("written", "npm_packages", "picture_template", "runtime"):
+    for name in ("written", "npm_packages", "documents", "picture_template", "runtime"):
         monkeypatch.setattr(check, name, lambda _root, n=name: [f"{n} finding"])
     monkeypatch.setattr(check, "python_lock", lambda _root, read: ["python_lock finding"])
     verdict = check.asked(repository.ROOT, write=False)
@@ -122,6 +122,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
         "subsets": ["subset finding"],
         "npm_packages": ["npm_packages finding"],
         "python_lock": ["python_lock finding"],
+        "documents": ["documents finding"],
         "template": ["picture_template finding"],
         "runtime": ["runtime finding"],
     }
@@ -129,7 +130,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     with pytest.raises(SystemExit) as refused:
         check.run()
     line = str(refused.value.code)
-    assert "\n" not in line and line.startswith("check: 17 findings: declaration: ")
+    assert "\n" not in line and line.startswith("check: 18 findings: declaration: ")
     assert "| runtime: runtime finding" in line
 
 

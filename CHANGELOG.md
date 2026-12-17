@@ -15,6 +15,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   assets the page holds at their digests. It carries the viewing set by default, or every asset
   with `--set all`; `--dry-run` prints the notes and the set and sends nothing. `gh` joins the host
   tools. The kit's `ghrelease.sh` stays until the films' edition flow calls the verb.
+- **`filmkit check` holds its documents to the film's pins** (OpenSpec Change
+  `check-documented-versions`). A new question, `documents`, names each version the film's
+  `NOTICE`, `README.md` or `CONTRIBUTING.md` states for a package its `package.json` or `uv.lock`
+  holds at another version, with the document, line, package and both versions. It replaces the
+  kit's `edition/docs-versions.py`, reading the film's own pins where the kit kept a list of
+  package names. No check verdict of a film whose documents state its held versions changes.
 
 ## [0.48.0] - 2026-12-17
 

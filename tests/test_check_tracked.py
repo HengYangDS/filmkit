@@ -1,6 +1,7 @@
 """`filmkit check`'s questions of a film's tracked files, listed at once: its npm packages, its
-Python lock and pin of the engine, its picture template and the review prompt's runtime, each
-against the engine's record of what it was released on (`filmkit.check.tracked`)."""
+Python lock and pin of the engine, the versions its documents state, its picture template and
+the review prompt's runtime, each against the engine's record of what it was released on
+(`filmkit.check.tracked`)."""
 
 import json
 import re
@@ -18,7 +19,7 @@ import filmkit.repository as repository
 from filmkit.picture import renderer
 
 ENGINE = Path(__file__).resolve().parents[1]
-QUESTIONS = ("npm_packages", "python_lock", "template", "runtime")
+QUESTIONS = ("npm_packages", "python_lock", "documents", "template", "runtime")
 
 
 @pytest.fixture
@@ -98,6 +99,7 @@ def test_every_finding_of_every_question_is_listed_in_one_run(project):
     )
     prompt = project / "content/review/prompt.md"
     rewrite(prompt, "This edition: exactly {duration} s", "Each edition: exactly {duration} s")
+    (project / "NOTICE").write_text(f"- {DRIVER} 0.0.1, from npm\n")
     findings = found(project)
     assert all(findings[name] for name in QUESTIONS), findings
     assert "prompt.md:9 cites {duration}" in " ".join(findings["runtime"])
@@ -105,6 +107,7 @@ def test_every_finding_of_every_question_is_listed_in_one_run(project):
     assert asked in " ".join(findings["npm_packages"])
     assert f"transformers 0.0.1 (the engine: {held})" in " ".join(findings["python_lock"])
     assert "node_modules/gsap/dist/gsap.min.js" in " ".join(findings["template"])
+    assert f"NOTICE:1 names {DRIVER} 0.0.1" in " ".join(findings["documents"])
 
 
 def test_a_package_the_film_alone_holds_is_no_finding(project):
@@ -188,6 +191,7 @@ def test_a_film_outside_any_repository_is_asked_at_its_root_alone(tmp_path, proj
         ("package-lock.json", "npm_packages"),
         ("uv.lock", "python_lock"),
         ("pyproject.toml", "python_lock"),
+        ("NOTICE", "documents"),
         (film.DECLARATION, "runtime"),
     ],
 )
@@ -280,3 +284,40 @@ def test_a_lock_of_another_engine_release_is_a_finding_when_the_pin_is_this_one(
     rewrite(project / "pyproject.toml", f'tag = "v{released.version()}"', 'tag = "v0.0.0"')
     (finding,) = found(project)["python_lock"]
     assert "pins filmkit v0.0.0" in finding
+
+
+def test_a_document_that_states_the_held_versions_has_no_finding(project):
+    package = json.loads((project / "package.json").read_text())
+    python = released.load()["python"]
+    (project / "NOTICE").write_text(
+        f"- puppeteer-core {released.load()['npm']['puppeteer-core']['version']} and "
+        f"`Prettier` {package['devDependencies']['prettier']}, from npm;\n"
+        f"- fontTools {python['fonttools']} and MLX {python['mlx']}, under the MIT License.\n"
+    )
+    assert found(project)["documents"] == []
+
+
+def test_a_document_naming_another_version_is_named_with_its_line(project):
+    driver = released.load()["npm"][DRIVER]["version"]
+    prettier = json.loads((project / "package.json").read_text())["devDependencies"]["prettier"]
+    (project / "NOTICE").write_text(
+        f"first line\n- {DRIVER} 0.0.1, from npm\n- `Prettier` 9.9.9, from npm\n"
+    )
+    assert found(project)["documents"] == [
+        f"NOTICE:2 names {DRIVER} 0.0.1; package.json holds {DRIVER} {driver}",
+        f"NOTICE:3 names Prettier 9.9.9; package.json holds prettier {prettier}",
+    ]
+
+
+def test_a_python_package_in_a_document_is_held_to_the_lock(project):
+    python = released.load()["python"]
+    (project / "README.md").write_text(f"fontTools {python['fonttools']} and MLX 0.0.1\n")
+    assert found(project)["documents"] == [
+        f"README.md:1 names MLX 0.0.1; uv.lock holds mlx {python['mlx']}"
+    ]
+
+
+def test_a_name_the_film_does_not_hold_or_a_changelog_is_no_finding(project):
+    (project / "CONTRIBUTING.md").write_text("Node 22.0.0 and Python 3.12\n")
+    (project / "CHANGELOG.md").write_text("Prettier 1.0.0 and MLX 0.0.1\n")
+    assert found(project)["documents"] == []
