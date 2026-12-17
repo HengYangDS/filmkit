@@ -26,7 +26,8 @@ def test_the_notes_are_the_intro_the_tagged_section_and_a_link():
     assert body == (
         "Sample Reel 1.2.3 is out.\n\n"
         "### Added\n\n- A release page.\n\n### Fixed\n\n- A defect.\n\n"
-        f"See [CHANGELOG.md](https://github.com/{SLUG}/blob/{TAG}/CHANGELOG.md) for the full entry.\n"
+        f"See [CHANGELOG.md](https://github.com/{SLUG}/blob/{TAG}/CHANGELOG.md) for the full "
+        "entry.\n"
     )
 
 

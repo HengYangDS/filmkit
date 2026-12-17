@@ -169,7 +169,10 @@ def slug_of(home: Path, root: Path) -> str:
     url = done.stdout.decode("utf-8", "replace").strip() if done.returncode == 0 else ""
     match = re.search(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?\s*$", url)
     if match is None:
-        msg = f"No {REMOTE} remote names a GitHub repository; add it as: git remote add {REMOTE} <url>"
+        msg = (
+            f"No {REMOTE} remote names a GitHub repository; add it as: "
+            f"git remote add {REMOTE} <url>"
+        )
         raise PublishError(msg)
     return f"{match.group(1)}/{match.group(2)}"
 
@@ -366,7 +369,10 @@ def readback(
         name: asset.sha256 for name, asset in manifest.items() if name != reproduction.CHECKSUMS
     }
     if listed != expected:
-        msg = f"The downloaded {reproduction.CHECKSUMS} does not list every other asset at its manifest digest"
+        msg = (
+            f"The downloaded {reproduction.CHECKSUMS} does not list every other asset at its "
+            "manifest digest"
+        )
         raise PublishError(msg)
     return len(got)
 
@@ -426,7 +432,10 @@ def publish(
         remote = remote_commit(home, root, tag)
         if remote != local:
             standing = remote[:12] if remote else "no tag"
-            msg = f"The GitHub tag {tag} is not the local tag: {standing} on GitHub, {local[:12]} locally"
+            msg = (
+                f"The GitHub tag {tag} is not the local tag: {standing} on GitHub, "
+                f"{local[:12]} locally"
+            )
             raise PublishError(msg)
         notes_file = work / "notes.md"
         notes_file.write_text(body, encoding="utf-8")
