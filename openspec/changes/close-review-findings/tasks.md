@@ -38,4 +38,4 @@
 - [x] 8.1 `openspec validate --changes close-review-findings` passes and `openspec status --change close-review-findings` reports every artifact complete.
 - [x] 8.2 `mise run check` passes on the change: the Node tests, the Markdown check and the Python suite.
 - [x] 8.3 The light suite of the touched tests passes: `pytest` on `tests/test_media.py`, `tests/delivery/test_reproduction.py`, `tests/delivery/test_reproduction_report.py`, `tests/delivery/test_verification_media.py`, `tests/graph/test_plan.py`, `tests/soundtrack/test_assembly.py`, `tests/test_supply.py`, `tests/test_supply_source.py`, `tests/captions/test_phrasing.py` and `tests/picture/test_renders.py`; its record is kept under `build/evidence/close-review-findings/`.
-- [ ] 8.4 A full proof passes under one host ticket on the landed head; its record is kept under `build/evidence/close-review-findings/`.
+- [x] 8.4 A full proof passes under one host ticket on the landed head; its record is kept under `build/evidence/close-review-findings/`.
