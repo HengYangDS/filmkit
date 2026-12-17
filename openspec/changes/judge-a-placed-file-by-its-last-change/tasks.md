@@ -15,5 +15,5 @@
 ## 4. Proof
 
 - [x] 4.1 `tests/delivery/test_clean_clone.py` and `tests/test_repository.py` pass; `mise run check` passes
-- [ ] 4.2 `ethos prove --full` passes
+- [x] 4.2 `ethos prove --full` passes
 - [x] 4.3 Acceptance on the real consumer: `filmkit verify --release --clean-clone` run on `ethos-film` v2.1.0's clean clone built in place accepts the clone's files and stops only at the unreleased declaration format this line carries; record under `build/evidence/judge-a-placed-file-by-its-last-change/`
