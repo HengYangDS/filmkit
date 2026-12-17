@@ -20,4 +20,4 @@
 - [x] 3.1 `openspec validate refuse-stale-review-citations --strict` passes.
 - [x] 3.2 The check runs on the released films' latest changes notes, `ddwg-film` and
       `ethos-film`, and records its findings under `build/evidence/refuse-stale-review-citations/`.
-- [ ] 3.3 The full proof passes under a host ticket on the head the lane takes to landing.
+- [x] 3.3 The full proof passes under a host ticket on the head the lane takes to landing.
