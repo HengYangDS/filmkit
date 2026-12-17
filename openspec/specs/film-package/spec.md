@@ -732,12 +732,17 @@ The release record SHALL stand at `content/release.json`, beside the film's decl
 
 ### Requirement: A comparison asked of a clean clone refuses any other checkout
 
-With `--clean-clone`, `filmkit verify --release` SHALL refuse, before it hashes any file, unless the film's Git checkout has HEAD at a commit that a tag points at, no changed or untracked path, Git's clone entry alone in HEAD's reflog, no run record started before that entry, and, below `build/` but the tool cache, no symbolic link and no file born before the earliest run record started. It SHALL name each failing condition in one line and leave the tool cache to the supply's checks.
+With `--clean-clone`, `filmkit verify --release` SHALL refuse, before it hashes any file, unless the film's Git checkout has HEAD at a commit that a tag points at, no changed or untracked path, Git's clone entry alone in HEAD's reflog, no run record started before that entry, and, below `build/` but the tool cache, no symbolic link and no file last changed before the earliest run record started. It SHALL name each failing condition in one line and leave the tool cache to the supply's checks.
 
 #### Scenario: A clone of a tag, built in place
 
 - **WHEN** a film is cloned at its tag, supplied and built in the clone, and the comparison runs there with `--clean-clone`
 - **THEN** the checkout is accepted and the records and the comparison follow as without the option
+
+#### Scenario: A copy the build places with its source's times
+
+- **WHEN** a clean clone is built in place and the build copies a tracked file of the clone below `build/` with its source's modification and birth times, which are earlier than the earliest run record's start
+- **THEN** the checkout is accepted
 
 #### Scenario: A tool cache copied before the supply
 
