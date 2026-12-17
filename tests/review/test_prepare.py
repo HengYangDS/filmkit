@@ -433,6 +433,16 @@ def no_register_field(root, put, previous, monkeypatch):
     )
 
 
+def note_citing_missing_evidence(root, put, previous, monkeypatch):
+    note = put(
+        root / "notes/changes.md", "- Repairs: see `build/evidence/picture/ink-scan-zh.txt`.\n"
+    )
+    return (*previous, "--changes", note), (
+        "the changes note cites evidence that is missing or not current: "
+        "build/evidence/picture/ink-scan-zh.txt: cited and missing"
+    )
+
+
 def refused_words(root, put, previous, monkeypatch):
     def refuse():
         line = "zh 01.1: '你们' addresses the audience (R1)"
@@ -452,6 +462,7 @@ def refused_words(root, put, previous, monkeypatch):
         other_program_level,
         missing_timeline,
         no_register_field,
+        note_citing_missing_evidence,
         refused_words,
     ],
 )

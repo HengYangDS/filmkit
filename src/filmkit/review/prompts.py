@@ -55,6 +55,7 @@ from pathlib import Path
 import filmkit.picture.still_scan as still_scan
 import filmkit.register as register
 import filmkit.repository as repository
+import filmkit.review.citations as citations
 import filmkit.script as film_script
 import filmkit.sources as sources
 import filmkit.specification as specification
@@ -514,10 +515,11 @@ def read_round(
     a first round's template cites no previous review, each edition's 1080p captioned film holds its
     passing still scan (`still_scan.require_film_scan`, whose refusal is raised as that owner's
     own), a later round disposes of every previous finding (`stated_dispositions`), the previous
-    round holds each edition's review and report, the changes note is text, the soundtracks declare
-    one program level, the standard gives its rules (`filmkit.register.rules`, whose refusal is its
-    own too), the template cites no field the engine does not fill, and each edition of a film with
-    levels has its timeline.
+    round holds each edition's review and report, the changes note is text and cites evidence
+    that exists and is bound to the current build (`filmkit.review.citations`), the soundtracks
+    declare one program level, the standard gives its rules (`filmkit.register.rules`, whose
+    refusal is its own too), the template cites no field the engine does not fill, and each
+    edition of a film with levels has its timeline.
     """
     named = set(cited_fields(TEMPLATE))
     gaps = contract_gaps(TEMPLATE, DIMENSIONS)
@@ -546,6 +548,7 @@ def read_round(
         still_scan.require_film_scan(Edition(code))
     stated = stated_dispositions(previous, dispositions)
     context = prompt_context(out_dir, previous, changes)
+    citations.refuse(context["changes"])
     films = round_films(out_dir)
     fields = {}
     for code in CODES:

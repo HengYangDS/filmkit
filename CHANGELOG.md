@@ -21,6 +21,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   holds at another version, with the document, line, package and both versions. It replaces the
   kit's `edition/docs-versions.py`, reading the film's own pins where the kit kept a list of
   package names. No check verdict of a film whose documents state its held versions changes.
+- **`filmkit review prepare` holds a round's changes note to the evidence it cites** (OpenSpec Change
+  `refuse-stale-review-citations`). A note that cites a path under `build/evidence/` which is
+  missing from the film, or whose first line binds `picture/film.js` or an edition's
+  `build/artifacts/film/<code>/timeline.json` to another build, is refused in one line before the
+  round's directory is written. The kit's `edition/cited-evidence.py` stays until the films' edition
+  flow stops calling it.
 
 ## [0.48.0] - 2026-12-17
 
