@@ -1,4 +1,4 @@
-"""The `filmkit` console command: its twelve verbs and their options, `deliver`'s order of
+"""The `filmkit` console command: its thirteen verbs and their options, `deliver`'s order of
 asking, one-line refusals, and `plan` on the sample's sound chain (design decision 10 of
 record-every-run, 17 of build-a-film-by-its-verbs, 7 of preview-a-stretch, 6 of
 cut-a-films-font-subsets)."""
@@ -39,12 +39,14 @@ VERBS = (
     "review",
     "deliver",
     "release",
+    "publish",
 )
 # Each verb's options as design decision 17 states them, preview's as decision 1 of
 # preview-a-stretch does, edit's `--sheets` as decision 8 of edit-from-an-approved-sheet does,
 # subset's as decision 6 of cut-a-films-font-subsets does, verify's `--clean-clone` and
 # `--report` as decisions 2 and 4 of rebuild-a-release-from-a-clean-clone do, and supply's parts
-# as decisions 1 and 2 of run-the-cmudict-test-in-every-proof do.
+# as decisions 1 and 2 of run-the-cmudict-test-in-every-proof do, and publish's as decision 1 of
+# publish-the-release-assets does.
 OPTIONS = {
     "supply": ["PART"],
     "check": ["--read-only"],
@@ -58,6 +60,7 @@ OPTIONS = {
     "review": ["{prepare,record}"],
     "deliver": ["--to", "--dry-run"],
     "release": ["--replace", "--dry-run"],
+    "publish": ["TAG", "--title", "--intro", "--set", "--dry-run"],
 }
 
 
@@ -70,7 +73,7 @@ def ended(capsys, *argv: str) -> tuple[int | str | None, str]:
     return 0, capsys.readouterr().out
 
 
-def test_the_help_lists_its_twelve_verbs(capsys):
+def test_the_help_lists_its_thirteen_verbs(capsys):
     status, said = ended(capsys, "--help")
     assert status == 0
     # Each verb begins a line of the listing, indented by four; its wrapped help, by more.
