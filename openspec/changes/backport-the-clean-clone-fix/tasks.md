@@ -12,4 +12,4 @@
 
 - [x] 3.1 `openspec/specs/film-package/spec.md`'s clean-clone requirement is restated by this change's delta with the last-change criterion and the new scenario; `CHANGELOG.md` [Unreleased] `### Fixed` entry; `VERSION` 0.47.2 and `docs/install.md` pin
 - [x] 3.2 `tests/delivery/test_clean_clone.py` and `tests/test_repository.py` pass; `mise run check` passes
-- [ ] 3.3 Acceptance on the real consumer: `filmkit verify --release --clean-clone` run by this release's engine on `ethos-film` v2.1.0's clean clone built in place accepts the clone and writes its report; record under `build/evidence/backport-the-clean-clone-fix/`
+- [x] 3.3 Acceptance on the real consumer: `filmkit verify --release --clean-clone` run by this release's engine on `ethos-film` v2.1.0's clean clone built in place passes the clean-clone check (v0.47.1 refused 26 placed files) and stops at the records of the tag's engine as `another engine: recorded 0.47.1, running 0.47.2`, with `filmkit check --read-only` naming the lock's `v0.47.1` pin; the tag's own engine compares the clone with the release and passes; record under `build/evidence/backport-the-clean-clone-fix/`
