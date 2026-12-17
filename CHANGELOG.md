@@ -4,6 +4,21 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.47.2] - 2026-12-17
+
+### Fixed
+
+- **The clean-clone check judges a placed file by its inode's last change, and the build places a
+  copy with the copy's own time** (OpenSpec Change `backport-the-clean-clone-fix`). A copy the build
+  makes from a tracked file of the clone — a staged composition script, style or font, the packaged
+  cover, a repaired edition's kept record — kept its source's birth time, so a clean clone built in
+  place was refused for files the build itself placed (`ethos-film` v2.1.0's rebuild named 26).
+  `repository.copy_placed` places those copies with `shutil.copy`, keeping their bytes and mode and
+  the copy's own times, and the clean-clone check refuses a file below `build/` whose inode last
+  changed before the earliest run record started, which the kernel sets and no write of times moves
+  back. A file copied into the clone before its first run is still refused. No delivered byte
+  changes. This release carries the fix on the 0.47 line, for a film pinned to v0.47.1.
+
 ## [0.47.1] - 2026-12-16
 
 ### Fixed
@@ -1149,7 +1164,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.47.1...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.47.2...HEAD
+[0.47.2]: https://github.com/HengYangDS/filmkit/compare/v0.47.1...v0.47.2
 [0.47.1]: https://github.com/HengYangDS/filmkit/compare/v0.47.0...v0.47.1
 [0.47.0]: https://github.com/HengYangDS/filmkit/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/HengYangDS/filmkit/compare/v0.45.0...v0.46.0

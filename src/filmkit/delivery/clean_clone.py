@@ -1,17 +1,20 @@
 """Whether the film's checkout is a clean clone of a tag, built in place: read from what Git
-records of it, from the run records' starts and from the birth time of each file the build placed
-(design decision 2 of rebuild-a-release-from-a-clean-clone), and asked by
+records of it, from the run records' starts and from the last change of each file's inode the
+build placed (design decision 2 of rebuild-a-release-from-a-clean-clone, and the decision "The
+check reads the inode's last change" of backport-the-clean-clone-fix), and asked by
 `filmkit verify --release --clean-clone` before any file is hashed.
 
 The checkout is held to five conditions, each refused in one line that names what fails it: HEAD
 is at a commit that a tag points at; Git reports no changed or untracked path; HEAD's reflog holds
 Git's clone entry alone; no run record below `build/evidence/records/` started before that entry's
 time; and below `build/`, the tool cache aside, no symbolic link stands, whatever its time, since
-a build in place makes none, and no file was born before the earliest run record started, nor at
-all where no record stands. The supply's pins and the source check hold the tool cache. Git runs
-through the engine's one Git runner (`filmkit.git`), in the repository that holds the film's
-root, with a home folder of its own that holds nothing, a deadline of the check's own and no
-optional lock, so that it writes nothing in the checkout.
+a build in place makes none, and no file last changed before the earliest run record started, nor
+at all where no record stands. The kernel sets the inode's last change on every change to the file
+and no write of times moves it back, so a copy placed before the first run keeps its place however
+its times are set, while a copy the build places after it passes. The supply's pins and the source
+check hold the tool cache. Git runs through the engine's one Git runner (`filmkit.git`), in the
+repository that holds the film's root, with a home folder of its own that holds nothing, a deadline
+of the check's own and no optional lock, so that it writes nothing in the checkout.
 """
 
 from __future__ import annotations
@@ -170,10 +173,10 @@ def run_starts(root: Path) -> dict[str, datetime]:
 
 def placed_before(root: Path, first: datetime | None) -> tuple[list[str], list[str]]:
     """Below `build/`, the tool cache's folder aside: each symbolic link, to a folder or a file,
-    by its path below the root and its target; and each other file, by its path, born before the
-    earliest run record started at `first`, or every such file where `first` is None. A walk does
-    not descend a linked folder, so a link is refused whatever its time; one that stands where the
-    tool cache's folder would is refused as any other."""
+    by its path below the root and its target; and each other file, by its path, whose inode last
+    changed before the earliest run record started at `first`, or every such file where `first` is
+    None. A walk does not descend a linked folder, so a link is refused whatever its time; one
+    that stands where the tool cache's folder would is refused as any other."""
     cache, links, early = root / TOOL_CACHE, [], []
     for folder, names, files in os.walk(root / "build"):
         here = Path(folder)
@@ -185,7 +188,7 @@ def placed_before(root: Path, first: datetime | None) -> tuple[list[str], list[s
         for path in (here / name for name in files):
             if path in linked:
                 continue
-            if first is None or os.lstat(path).st_birthtime < first.timestamp():
+            if first is None or os.lstat(path).st_ctime < first.timestamp():
                 early.append(path.relative_to(root).as_posix())
     return sorted(links), sorted(early)
 

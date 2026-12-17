@@ -7,6 +7,7 @@ declaration, so no film is loaded here and the module runs without the shared fi
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -157,3 +158,18 @@ def test_an_entry_is_read_only_when_it_is_a_json_object_with_every_field(tmp_pat
     for damaged in (b'{"id": "01", "heard": ', b"[]", b'"01"', b"\xff\xfe", b""):
         (tmp_path / "entry.json").write_bytes(damaged)
         assert repository.read_entry("entry.json", ("id",)) is None
+
+
+def test_a_placed_copy_keeps_none_of_its_source_s_times(tmp_path, monkeypatch):
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    source = tmp_path / "picture/film.js"
+    source.parent.mkdir(parents=True)
+    source.write_text("/* film */\n")
+    was = time.time() - 86400
+    os.utime(source, (was, was))
+    placed = tmp_path / "build/runtime/work/stage/film.js"
+    repository.copy_placed("picture/film.js", placed)
+    assert placed.read_text() == "/* film */\n"
+    info = os.lstat(placed)
+    assert info.st_mtime > was + 3600
+    assert getattr(info, "st_birthtime", info.st_mtime) > was + 3600

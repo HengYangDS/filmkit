@@ -330,3 +330,20 @@ def test_a_report_of_assets_kept_outside_a_local_clone_holds_no_folder_of_the_ho
 )
 def test_an_address_is_stated_without_its_user_part(cloned_from, stated):
     assert clean_clone.address(cloned_from) == stated
+
+
+@pytest.mark.usefixtures("unleveled")
+def test_a_copy_born_before_the_first_run_and_last_changed_after_it_is_accepted(
+    made, cloned, table_of, capsys
+):
+    """A copy the build places with its source's times is born at the checkout, before the first
+    run, and its inode last changes at the copy, after it."""
+    rebuilt(made, table_of)
+    placed = cloned / "build/runtime/work/placed/copy.txt"
+    placed.parent.mkdir(parents=True)
+    shutil.copy2(cloned / ".gitignore", placed)
+    starts = [records.read(path).started_at for path in (cloned / records.FOLDER).rglob("*.json")]
+    first = min(datetime.fromisoformat(start) for start in starts).timestamp()
+    info = os.lstat(placed)
+    assert info.st_birthtime < first <= info.st_ctime
+    passes(capsys)

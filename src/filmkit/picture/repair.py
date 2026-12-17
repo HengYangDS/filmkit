@@ -105,7 +105,7 @@ def next_attempt(edition: Edition) -> Path:
 def keep(edition: Edition, named: dict[str, list[dict]], folder: Path) -> dict[str, str]:
     """Copy the refused record and move each named picture and its receipt into an attempt
     folder; each kept file's SHA-256 by its path below the root."""
-    shutil.copy2(edition.caption_equivalence, folder / edition.caption_equivalence.name)
+    repository.copy_placed(edition.caption_equivalence, folder / edition.caption_equivalence.name)
     for name in named:
         rendered = edition.rendered(name == "captioned")
         for path in (rendered.file, rendered.receipt):

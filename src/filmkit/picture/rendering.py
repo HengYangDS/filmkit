@@ -20,7 +20,6 @@ its picture; one that names none is the captioned picture's.
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -231,8 +230,7 @@ def staged_members() -> tuple[tuple[str, Path], ...]:
 def copy_member(stage: Path, path: str, source: Path) -> dict:
     """Copy one member into the stage and bind its copy to its source by SHA-256."""
     destination = stage / path
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(repository.ROOT / source, destination)
+    repository.copy_placed(source, destination)
     digest = sha(destination)
     if digest != sha(source):
         msg = f"Staged member differs: {path}"
