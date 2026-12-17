@@ -2,7 +2,6 @@
 measure of a rendered pair, on small real clips that the stand-in renderer writes."""
 
 import json
-import subprocess
 
 import pytest
 from test_faults import CAPTION, FRAGMENT, LABEL, SECONDS, encode
@@ -215,7 +214,7 @@ def test_a_failed_pass_over_every_frame_leaves_the_record_of_a_comparison_that_d
     renders([CAPTION, LABEL], [CAPTION, LABEL])
 
     def failed(*_):
-        raise subprocess.CalledProcessError(1, ["ffmpeg"], stderr=b"")
+        raise qualification.equivalence.media.MediaError("no such filter")
 
     monkeypatch.setattr(qualification.equivalence.media, "frame_psnr", failed)
     capsys.readouterr()
@@ -224,7 +223,7 @@ def test_a_failed_pass_over_every_frame_leaves_the_record_of_a_comparison_that_d
     assert (record["verdict"], record["findings"]) == ("pass", [])
     assert record["comparison"]["every_frame"]["frames"] == FRAMES
     assert record["identical_frames"] is None
-    assert record["psnr_unmeasured"] == "FFmpeg's PSNR pass exited with 1"
+    assert record["psnr_unmeasured"] == "no such filter"
     printed = json.loads(capsys.readouterr().out.splitlines()[-1])
     assert printed["identical_frames"] is None and printed["verdict"] == "pass"
 

@@ -28,16 +28,19 @@ stale holder is not changed.
 ### 1. The media module is the one place a tool's failure becomes a refusal
 
 `media.py` reads through FFmpeg and FFprobe; its callers catch `MediaError` — `verify` prints
-`<edition>: <reason>` and the release comparison records a failed layer. Today `probe`,
-`video_cadence`, `decoded_audio_frames`, `decoded_audio`, `frame_psnr`, `decoded_recording` and
-`loudness` call `repository.run` (which raises `CalledProcessError` or `TimeoutExpired`) and
-`json.loads` unguarded, and `decoded_video_frames` calls `subprocess.run` with `timeout`.
+`<edition>: <reason>`, the release comparison records a failed layer, and the narration's fit
+answers it as the edition's refusal beside its other unreadable inputs (`UNREADABLE`). Today
+`probe`, `video_cadence`, `decoded_audio_frames`, `decoded_audio`, `frame_psnr`,
+`decoded_recording` and `loudness` call `repository.run` (which raises `CalledProcessError` or
+`TimeoutExpired`) and `json.loads` unguarded, and `decoded_video_frames` calls `subprocess.run`
+with `timeout`.
 
 One private helper in `media.py` runs a tool's command and turns `CalledProcessError` and
 `TimeoutExpired` into `MediaError`, naming the tool's last line or the deadline; one helper
 parses the JSON FFprobe prints and turns a decode error into `MediaError`. `decoded_video_frames`
 catches `TimeoutExpired` from its own `subprocess.run`. The callers keep their own error types
-and add nothing.
+and answer `MediaError` where they already answer their own failures; they catch
+`CalledProcessError` and `TimeoutExpired` nowhere else.
 
 Alternative: wrap each caller (`verification.py`, `reproduction.py`, `equivalence.py`) with its
 own `except`. Rejected: the same conversion would be written at three boundaries and missed at

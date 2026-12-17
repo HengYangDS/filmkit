@@ -356,8 +356,10 @@ def test_a_recording_that_ffmpeg_cannot_decode_is_refused_with_ffmpeg_s_own_erro
     refused = fitting.read("zh")
     assert refused["verdict"] == "refused"
     line = fitting.said("zh", refused)
-    assert line.startswith("zh: the settled narration is refused by the assembly: Command ")
-    assert "\n" not in line and line.endswith("Invalid data found when processing input")
+    assert line == (
+        "zh: the settled narration is refused by the assembly: "
+        "Error opening input files: Invalid data found when processing input"
+    )
 
 
 def test_each_policy_is_printed_as_it_is_measured(two_chapters, capsys, monkeypatch):

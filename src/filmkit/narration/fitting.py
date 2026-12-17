@@ -43,6 +43,7 @@ from pathlib import Path
 import filmkit.graph.runs as seam
 import filmkit.repository as repository
 import filmkit.soundtrack.fit as soundtrack_fit
+from filmkit.media import MediaError
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import read_spoken
 from filmkit.narration.selection import select
@@ -58,10 +59,10 @@ NO_RECORDING = "not asked: the edition has no narration receipt with its alignme
 NO_POLICY = "not asked: the script declares no pause policy (voice_performance)"
 # What reading the edition's files or decoding its recordings may fail with, beside the
 # refusals that the count names: a file that is missing or cannot be read, a decoder that
-# ends with an error or passes its deadline, and a recording that is no WAV or ends early.
-# Answered as the edition's refusal, like those, unless the error is the host's
-# (`refusal_of`).
-UNREADABLE = (OSError, subprocess.SubprocessError, wave.Error, EOFError)
+# ends with an error or passes its deadline, a recording that the media module refuses, is
+# no WAV or ends early. Answered as the edition's refusal, like those, unless the error is
+# the host's (`refusal_of`).
+UNREADABLE = (OSError, subprocess.SubprocessError, MediaError, wave.Error, EOFError)
 # What the reading answers of the count's owners: their refusals and the errors above.
 ANSWERED = (*soundtrack_fit.REFUSALS, *UNREADABLE)
 
