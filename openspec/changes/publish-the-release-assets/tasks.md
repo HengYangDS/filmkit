@@ -11,12 +11,15 @@
 
 ## 2. Tests
 
-- [x] 2.1 `tests/delivery/test_publish.py` covers the notes, the viewing and all sets, the
+- [x] 2.1 `tests/delivery/test_publish.py` and `tests/delivery/test_publish_page.py` cover the
+      notes, the viewing and all sets, the
       refusals (a tag that differs on GitHub, a staged asset that differs, a missing changelog section,
       published notes that differ, a remote asset that differs), the rerun that skips held assets, the
       upload sent again on HTTP 408, the readback and `--dry-run`, against a fake `gh` on the path and
       a local repository with a tagged commit and a `github` remote.
-- [ ] 2.2 `tests/delivery/test_publish.py` passes and the sample film's check is unchanged.
+- [x] 2.2 `tests/delivery/test_publish.py` and `tests/delivery/test_publish_page.py` pass (36
+      tests) and the sample film's check is unchanged: `filmkit check --read-only` passes on
+      the lane's code (`build/evidence/publish-the-release-assets/sample-check.txt`).
 
 ## 3. Acceptance
 
