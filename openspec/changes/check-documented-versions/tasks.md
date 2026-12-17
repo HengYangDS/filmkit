@@ -20,6 +20,6 @@
 ## 3. Acceptance
 
 - [x] 3.1 `openspec validate check-documented-versions --strict` passes.
-- [x] 3.2 The question runs on the released films, ddwg-film and ethos-film, and its findings are
-      recorded under `build/evidence/check-documented-versions/`.
+- [x] 3.2 The question runs on the released films, `ddwg-film` and `ethos-film`, and its
+      findings are recorded under `build/evidence/check-documented-versions/`.
 - [ ] 3.3 The full proof passes under a host ticket on the head the lane takes to landing.
