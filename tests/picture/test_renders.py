@@ -187,6 +187,10 @@ def failing(error):
             failing(subprocess.TimeoutExpired(["ffmpeg"], 7200)),
             f"FFmpeg's PSNR pass did not end within {equivalence.DECODE_DEADLINE} s",
         ),
+        (
+            failing(media.MediaError("FFmpeg's PSNR pass reported no frame's PSNR")),
+            "FFmpeg's PSNR pass reported no frame's PSNR",
+        ),
     ],
 )
 def test_a_pass_that_fails_decides_nothing_and_is_recorded_as_a_missing_fact(

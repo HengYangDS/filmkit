@@ -124,21 +124,33 @@ def supply_source() -> dict:
         raise SupplyError(msg)
     cache = repository.ROOT / sources.SUPPLIED
     cache.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".fetch-", dir=cache) as work:
-        documents = fetched(Path(work), repo, commit, paths)
-        staged = Path(work) / "documents"
-        for path, data in documents.items():
-            (staged / path).parent.mkdir(parents=True, exist_ok=True)
-            (staged / path).write_bytes(data)
-        (repository.ROOT / sources.receipt_path(commit)).unlink(missing_ok=True)
-        shutil.rmtree(repository.ROOT / sources.folder(commit), ignore_errors=True)
-        staged.replace(repository.ROOT / sources.folder(commit))
-    members = [{"path": path, "sha256": repository.content_sha(documents[path])} for path in paths]
-    receipt = {"repository": repo, "commit": commit, "members": members}
-    repository.write(sources.receipt_path(commit), receipt)
-    for other in cache.iterdir():
-        if other.name not in {commit, f"{commit}.json"}:
+    try:
+        holder = repository.hold(cache / "supply")
+    except repository.HeldError as error:
+        raise SupplyError(str(error)) from None
+    try:
+        with tempfile.TemporaryDirectory(prefix=".fetch-", dir=cache) as work:
+            documents = fetched(Path(work), repo, commit, paths)
+            staged = Path(work) / "documents"
+            for path, data in documents.items():
+                (staged / path).parent.mkdir(parents=True, exist_ok=True)
+                (staged / path).write_bytes(data)
+            (repository.ROOT / sources.receipt_path(commit)).unlink(missing_ok=True)
+            shutil.rmtree(repository.ROOT / sources.folder(commit), ignore_errors=True)
+            staged.replace(repository.ROOT / sources.folder(commit))
+        members = [
+            {"path": path, "sha256": repository.content_sha(documents[path])} for path in paths
+        ]
+        receipt = {"repository": repo, "commit": commit, "members": members}
+        repository.write(sources.receipt_path(commit), receipt)
+        # Dot-prefixed names are another process's while it runs (its holder, a fetch's work
+        # folder), so only an earlier supply's commit folder and receipt are removed.
+        for other in list(cache.iterdir()):
+            if other.name in {commit, f"{commit}.json"} or other.name.startswith("."):
+                continue
             shutil.rmtree(other) if other.is_dir() else other.unlink()
+    finally:
+        holder.unlink(missing_ok=True)
     return {**said, "kept": False}
 
 

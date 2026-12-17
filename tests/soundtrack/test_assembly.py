@@ -312,6 +312,24 @@ def test_natural_thought_takes_assemble_the_same_soundtrack(two_chapters):
 
 
 @pytest.mark.ffmpeg
+def test_assembly_refused_for_a_clipping_peak_leaves_the_soundtrack_that_stood(
+    two_chapters, monkeypatch
+):
+    soundtrack_assembly.assemble(two_chapters)
+    standing = two_chapters.soundtrack.read_bytes()
+    beside = sorted(path.name for path in two_chapters.soundtrack.parent.iterdir())
+    monkeypatch.setattr(
+        soundtrack_assembly,
+        "apply_gain",
+        lambda samples, gain_db, name: np.where(samples >= 0, 32767, samples).astype(np.int16),
+    )
+    with pytest.raises(soundtrack_assembly.AssemblyError, match="Narration clips"):
+        soundtrack_assembly.assemble(two_chapters)
+    assert two_chapters.soundtrack.read_bytes() == standing
+    assert sorted(path.name for path in two_chapters.soundtrack.parent.iterdir()) == beside
+
+
+@pytest.mark.ffmpeg
 def test_an_assembly_run_again_on_the_same_inputs_writes_the_same_soundtrack(two_chapters):
     # It reads no clock and no random source (design decision 3 of key-outputs-by-their-inputs).
     soundtrack_assembly.assemble(two_chapters)

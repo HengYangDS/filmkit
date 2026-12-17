@@ -456,7 +456,16 @@ def film(
             picture = not psnr["below_floor"]
         layer = "audio"
         rebuilt_audio = media.decoded_audio(rebuilt, DECODE_DEADLINE) if encoded.same else None
-    except (media.MediaError, subprocess.CalledProcessError, OSError) as error:
+        layer = "container"
+        held_container = (
+            "identical" if media.container(rebuilt) == media.container(published) else "differs"
+        )
+    except (
+        media.MediaError,
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+        OSError,
+    ) as error:
         return {
             **head,
             "identical_file": False,
@@ -474,9 +483,7 @@ def film(
         "identical_file": False,
         "frames": counted,
         "audio": "identical" if audio else "differs",
-        "container": "identical"
-        if media.container(rebuilt) == media.container(published)
-        else "differs",
+        "container": held_container,
         "psnr": psnr,
     }
     failing = [

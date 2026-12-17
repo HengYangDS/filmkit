@@ -471,6 +471,8 @@ def every_frame_psnr(
         )
     except subprocess.TimeoutExpired:
         return None, f"FFmpeg's PSNR pass did not end within {DECODE_DEADLINE} s"
+    except media.MediaError as error:
+        return None, str(error)
     if len(psnr) != count:
         return None, f"the PSNR of {len(psnr)} of the renders' {count} frames was measured"
     return psnr, None

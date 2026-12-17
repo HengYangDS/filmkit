@@ -467,24 +467,32 @@ def _write_pcm(path: Path, samples: np.ndarray) -> None:
 def _reach_program_level(soundtrack: np.ndarray, target: Path) -> tuple[np.ndarray, dict, int]:
     """Bring the whole soundtrack to the program level by one linear gain, and write it.
 
-    Return the leveled soundtrack, its program-level record and its peak.
+    The audio is leveled and measured in a work file beside `target`, which replaces it only
+    after the clipping check passes: a refusal leaves the soundtrack that stood. Return the
+    leveled soundtrack, its program-level record and its peak.
     """
-    _write_pcm(target, soundtrack)
-    before = measure_program_level(target)
-    gain_db = program_gain(before)
-    soundtrack = apply_gain(soundtrack, gain_db, "Program level")
-    peak = int(np.abs(soundtrack.astype(np.int32)).max())
-    if peak >= 32767:
-        msg = "Narration clips; repair owning recording before assembly"
-        raise AssemblyError(msg)
-    _write_pcm(target, soundtrack)
-    level = {
-        "policy": PROGRAM_LEVEL,
-        "measurement": "FFmpeg ebur128 (ITU-R BS.1770) with true peak",
-        "before": before,
-        "gain_db": gain_db,
-        "after": measure_program_level(target),
-    }
+    work = repository.partial_beside(target)
+    try:
+        _write_pcm(work, soundtrack)
+        before = measure_program_level(work)
+        gain_db = program_gain(before)
+        soundtrack = apply_gain(soundtrack, gain_db, "Program level")
+        peak = int(np.abs(soundtrack.astype(np.int32)).max())
+        if peak >= 32767:
+            msg = "Narration clips; repair owning recording before assembly"
+            raise AssemblyError(msg)
+        _write_pcm(work, soundtrack)
+        level = {
+            "policy": PROGRAM_LEVEL,
+            "measurement": "FFmpeg ebur128 (ITU-R BS.1770) with true peak",
+            "before": before,
+            "gain_db": gain_db,
+            "after": measure_program_level(work),
+        }
+        work.replace(target)
+    except BaseException:
+        work.unlink(missing_ok=True)
+        raise
     return soundtrack, level, peak
 
 

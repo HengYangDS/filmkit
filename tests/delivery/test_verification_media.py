@@ -1,5 +1,7 @@
 """The verifier's complete decode of a delivered film against its delivery contract."""
 
+import subprocess
+
 import pytest
 
 import filmkit.delivery.packaging as delivery_packaging
@@ -211,3 +213,59 @@ def test_a_film_with_only_a_cover_picture_is_refused(decoded):
     _, check = decoded
     with pytest.raises(VerificationError, match="no video stream besides a cover picture"):
         check({"streams/0/codec_type": "data"})
+
+
+def test_a_probe_that_fails_is_a_media_refusal_naming_its_last_line(decoded, monkeypatch):
+    film, _ = decoded
+
+    def refused(command, timeout=120):
+        raise subprocess.CalledProcessError(
+            command,
+            command,
+            stderr=b"moov atom not found\nsample-reel-zh-uhd.mp4: Invalid data found\n",
+        )
+
+    monkeypatch.setattr(repository, "run", refused)
+    with pytest.raises(media.MediaError, match=r"^sample-reel-zh-uhd\.mp4: Invalid data found$"):
+        delivery_verification.verify_media(
+            production.Edition("zh"), film, production.RENDITIONS["uhd"]
+        )
+
+
+def test_a_probe_that_runs_past_its_deadline_is_a_media_refusal(decoded, monkeypatch):
+    film, _ = decoded
+
+    def ran_out(command, timeout=120):
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    monkeypatch.setattr(repository, "run", ran_out)
+    with pytest.raises(media.MediaError, match=r"^ffprobe did not end within 240 s$"):
+        delivery_verification.verify_media(
+            production.Edition("zh"), film, production.RENDITIONS["uhd"]
+        )
+
+
+def test_a_failed_media_read_refuses_the_edition_in_one_line(decoded, monkeypatch):
+    film, _ = decoded
+    monkeypatch.setattr(delivery_verification, "verify_bindings", lambda edition: {})
+    monkeypatch.setattr(
+        delivery_verification,
+        "verify_films",
+        lambda edition, files, renditions: delivery_verification.verify_media(
+            edition, film, renditions[film.name]
+        ),
+    )
+
+    def refused(command, timeout=120):
+        raise subprocess.CalledProcessError(
+            command,
+            command,
+            stderr=b"sample-reel-zh-uhd.mp4: Invalid data found when processing input\n",
+        )
+
+    monkeypatch.setattr(repository, "run", refused)
+    with pytest.raises(SystemExit) as stopped:
+        list(delivery_verification.qualified(technical_only=True))
+    assert (
+        stopped.value.code == "zh: sample-reel-zh-uhd.mp4: Invalid data found when processing input"
+    )

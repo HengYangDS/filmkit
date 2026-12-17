@@ -169,17 +169,21 @@ HOLDER_WAIT = 0.01
 
 
 def started(pid: int) -> str:
-    """When a process began, as `ps` states it, or nothing when no process of that number runs.
+    """When a process began, as `ps` states it, or nothing when no process of that number runs
+    or `ps` cannot be run.
 
     `ps` states it in the reader's time zone and language, so both are pinned: a holder written
     under one setting must be read as live under another."""
-    completed = subprocess.run(
-        ["ps", "-o", "lstart=", "-p", str(pid)],
-        capture_output=True,
-        text=True,
-        check=False,
-        env={**os.environ, "TZ": "UTC", "LC_ALL": "C"},
-    )
+    try:
+        completed = subprocess.run(
+            ["ps", "-o", "lstart=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "TZ": "UTC", "LC_ALL": "C"},
+        )
+    except OSError:
+        return ""
     return completed.stdout.strip() if completed.returncode == 0 else ""
 
 

@@ -45,6 +45,14 @@ def test_chinese_caption_cues_count_visible_punctuation():
     assert all(cue[-1] in "，。；：！？、" for cue in cues)
 
 
+def test_a_run_of_consecutive_full_width_marks_stays_on_one_line():
+    assert chinese_phrases("真的吗？！真的。") == ["真的吗？！", "真的。"]
+    passage = "他说：“好！！”然后走了。"
+    phrases = chinese_phrases(passage)
+    assert "".join(phrases) == passage
+    assert any(line.endswith("“好！！”") for line in phrases)
+
+
 def test_chinese_captions_keep_closing_quotes_on_the_line_they_close():
     # A closing quote stays on the line its mark ends, after a sentence end or a comma, and
     # never begins the next line.

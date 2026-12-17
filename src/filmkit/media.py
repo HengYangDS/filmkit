@@ -25,10 +25,32 @@ class MediaError(ValueError):
     """A media file differs from what its check requires."""
 
 
+def _run(command: list[str], timeout: int = 120) -> subprocess.CompletedProcess:
+    """Run a media tool's command from the repository root, its failure a `MediaError` naming the
+    tool's last line, or the deadline it ran past."""
+    try:
+        return repository.run(command, timeout=timeout)
+    except subprocess.CalledProcessError as error:
+        raise MediaError(repository.last_line(error)) from None
+    except subprocess.TimeoutExpired:
+        msg = f"{command[0]} did not end within {timeout} s"
+        raise MediaError(msg) from None
+
+
+def _json(command: list[str], timeout: int) -> dict:
+    """FFprobe's JSON output for a command, refused in `MediaError` where it is not JSON."""
+    stdout = _run(command, timeout).stdout
+    try:
+        return json.loads(stdout)
+    except ValueError as error:
+        msg = f"ffprobe printed output that is not JSON: {error}"
+        raise MediaError(msg) from None
+
+
 def probe(path: Path) -> dict:
     """The file's streams, format and chapters as FFprobe reports them."""
     command = ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-show_chapters"]
-    return json.loads(repository.run([*command, "-of", "json", str(path)], timeout=240).stdout)
+    return _json([*command, "-of", "json", str(path)], 240)
 
 
 def video_cadence(path: Path, expected_frames: int, fps: int) -> dict:
@@ -37,24 +59,22 @@ def video_cadence(path: Path, expected_frames: int, fps: int) -> dict:
     Each frame must start within one tick of its place on the fps grid and last one frame. The
     record names the frames whose packets are keyframes, in presentation order.
     """
-    data = json.loads(
-        repository.run(
-            [
-                "ffprobe",
-                "-v",
-                "error",
-                "-select_streams",
-                "v:0",
-                "-show_packets",
-                "-show_streams",
-                "-show_entries",
-                "stream=time_base:packet=pts,duration,flags",
-                "-of",
-                "json",
-                str(path),
-            ],
-            timeout=240,
-        ).stdout
+    data = _json(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_packets",
+            "-show_streams",
+            "-show_entries",
+            "stream=time_base:packet=pts,duration,flags",
+            "-of",
+            "json",
+            str(path),
+        ],
+        240,
     )
     time_base = Fraction(data["streams"][0]["time_base"])
     step = Fraction(1, fps) / time_base
@@ -88,31 +108,35 @@ def decoded_video_frames(path: Path, expected_frames: int, timeout: int) -> int:
     Any decoder message or exit status refuses the file, as does a count other than the
     expected one.
     """
-    decode = subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-xerror",
-            "-nostdin",
-            "-i",
-            str(path),
-            "-map",
-            "0:v:0",
-            "-map",
-            "0:a:0",
-            "-progress",
-            "pipe:1",
-            "-f",
-            "null",
-            "-",
-        ],
-        cwd=repository.ROOT,
-        capture_output=True,
-        check=False,
-        stdin=subprocess.DEVNULL,
-        timeout=timeout,
-    )
+    try:
+        decode = subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-xerror",
+                "-nostdin",
+                "-i",
+                str(path),
+                "-map",
+                "0:v:0",
+                "-map",
+                "0:a:0",
+                "-progress",
+                "pipe:1",
+                "-f",
+                "null",
+                "-",
+            ],
+            cwd=repository.ROOT,
+            capture_output=True,
+            check=False,
+            stdin=subprocess.DEVNULL,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        msg = f"ffmpeg did not end within {timeout} s"
+        raise MediaError(msg) from None
     if decode.returncode != 0 or decode.stderr:
         msg = f"Decoding failed: {decode.stderr.decode()[:600]}"
         raise MediaError(msg)
@@ -126,7 +150,7 @@ def decoded_video_frames(path: Path, expected_frames: int, timeout: int) -> int:
 def frame_psnr(first: Path, second: Path, timeout: int) -> list[float]:
     """Each decoded frame's PSNR between two files' pictures, in one FFmpeg pass over both;
     infinite where the two frames are equal in every sample."""
-    stats = repository.run(
+    stats = _run(
         [
             "ffmpeg",
             "-v",
@@ -144,12 +168,16 @@ def frame_psnr(first: Path, second: Path, timeout: int) -> list[float]:
         ],
         timeout=timeout,
     ).stdout.decode()
-    return [float(value) for value in re.findall(r"psnr_avg:(\S+)", stats)]
+    values = [float(value) for value in re.findall(r"psnr_avg:(\S+)", stats)]
+    if not values:
+        msg = "FFmpeg's PSNR pass reported no frame's PSNR"
+        raise MediaError(msg)
+    return values
 
 
 def decoded_audio_frames(path: Path) -> int:
     """Decode the first audio stream to 16-bit stereo and count its sample frames."""
-    pcm = repository.run(
+    pcm = _run(
         [
             "ffmpeg",
             "-v",
@@ -164,7 +192,7 @@ def decoded_audio_frames(path: Path) -> int:
             "pcm_s16le",
             "-",
         ],
-        timeout=240,
+        240,
     ).stdout
     return len(pcm) // 4
 
@@ -174,7 +202,7 @@ PACKAGING_TAGS = ("encoder", "creation_time", "com.apple.quicktime.creationdate"
 
 def decoded_audio(path: Path, timeout: int) -> str:
     """The SHA-256 of a film's first audio stream, decoded."""
-    hashed = repository.run(
+    hashed = _run(
         [
             "ffmpeg",
             "-v",
@@ -240,7 +268,7 @@ def container(path: Path) -> dict:
 def decoded_recording(path: Path, work: Path) -> np.ndarray:
     """Decode a recording through FFmpeg to 16-bit stereo at the film's rate, through the WAV
     file `work`, and return its samples."""
-    repository.run(
+    _run(
         [
             "ffmpeg",
             "-v",
@@ -274,7 +302,7 @@ def decoded(path: Path) -> np.ndarray:
 
 def loudness(path: Path, timeout: int) -> dict:
     """Integrated loudness, loudness range and true peak by FFmpeg's EBU R128 meter."""
-    log = repository.run(
+    log = _run(
         ["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
         timeout=timeout,
     ).stderr.decode()

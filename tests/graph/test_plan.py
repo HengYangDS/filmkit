@@ -489,6 +489,29 @@ def test_a_group_s_target_lists_its_nodes_and_every_node_upstream_by_path_and_wa
     assert {"render-picture:zh", "render-picture:en"} <= set(entries(table, "picture:all"))
 
 
+@pytest.mark.parametrize("target", ["package:all", "package:zh"])
+def test_a_package_target_names_the_film_wide_entry_by_its_own_name(judging, target):
+    table, _ = judging
+    found = entries(table, target)
+    assert {"entry", "package-film:zh"} <= set(found)
+    assert "entry:zh" not in found and "entry:en" not in found
+
+
+def test_a_build_of_one_edition_s_package_runs_the_film_wide_entry(table, monkeypatch, capsys):
+    loaded = nodes.load(
+        table.nodes.values(), stand_ins.CODES, {"package": ("package-film", "entry")}
+    )
+    monkeypatch.setattr(engine_chain, "table", lambda: loaded)
+    cli.main(["build", "package:zh"])
+    ran = [
+        line.removeprefix("ran ")
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("ran ")
+    ]
+    assert "entry" in ran and "package-film:zh" in ran
+    assert "entry:zh" not in ran
+
+
 def test_all_lists_every_node_but_the_narration(judging):
     table, _ = judging
     listed = set(entries(table, "all"))

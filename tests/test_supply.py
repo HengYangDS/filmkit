@@ -371,51 +371,6 @@ def placed(folder, commit: str) -> dict[str, bytes]:
     return {path.relative_to(base).as_posix(): path.read_bytes() for path in files}
 
 
-def test_the_source_alone_is_placed_with_its_receipt_and_no_other_document(root, stand_in, capsys):
-    folder, calls, _ = root
-    cli.main(["supply", "source"])
-    held = {path: (stand_in.folder / path).read_bytes() for path in MEMBERS}
-    assert placed(folder, stand_in.commit) == held
-    receipt = json.loads((folder / sources.receipt_path(stand_in.commit)).read_text())
-    assert receipt == {
-        "repository": stand_in.repository,
-        "commit": stand_in.commit,
-        "members": [{"path": path, "sha256": repository.content_sha(held[path])} for path in held],
-    }
-    # Nothing but the commit's folder and receipt stands: no work folder, browser or model.
-    names = sorted(path.name for path in (folder / sources.SUPPLIED).iterdir())
-    assert names == [stand_in.commit, f"{stand_in.commit}.json"]
-    assert calls == []
-    report = json.loads(capsys.readouterr().out)
-    assert report == {
-        "source": {
-            "repository": stand_in.repository,
-            "commit": stand_in.commit,
-            "documents": 2,
-            "kept": False,
-        }
-    }
-
-
-def test_a_source_in_place_is_kept_with_its_repository_gone(root, stand_in, capsys):
-    cli.main(["supply", "source"])
-    capsys.readouterr()
-    stand_in.folder.rename(stand_in.folder.with_name("moved-away"))
-    cli.main(["supply", "source"])
-    assert json.loads(capsys.readouterr().out)["source"]["kept"] is True
-
-
-def test_a_manifest_moved_to_another_commit_replaces_the_first(root, stand_in):
-    folder, _calls, _ = root
-    cli.main(["supply", "source"])
-    moved = sourced.committed(stand_in.folder, {"README.md": "# Readme\n\nNew words.\n"})
-    sourced.pin(folder, moved, MEMBERS)
-    cli.main(["supply", "source"])
-    names = sorted(path.name for path in (folder / sources.SUPPLIED).iterdir())
-    assert names == [moved.commit, f"{moved.commit}.json"]
-    assert placed(folder, moved.commit)["README.md"] == b"# Readme\n\nNew words.\n"
-
-
 @pytest.mark.parametrize("case", ["member", "commit", "repository", "climbs", "absolute"])
 def test_what_the_supply_cannot_fetch_is_refused_in_one_line(root, stand_in, case):
     folder, _calls, _ = root

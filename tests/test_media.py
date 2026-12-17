@@ -6,6 +6,7 @@ import pytest
 from PIL import Image
 
 import filmkit.media as media
+import filmkit.repository as repository
 
 
 @pytest.mark.ffmpeg
@@ -269,3 +270,71 @@ def test_the_video_contract_reads_the_film_stream_not_the_cover():
             media.require_video(probed(**change), **contract)
     with pytest.raises(media.MediaError, match="no video stream besides a cover picture"):
         media.video_stream({"streams": probed()["streams"][:1]})
+
+
+def finished(stdout: bytes) -> subprocess.CompletedProcess:
+    return subprocess.CompletedProcess(["ffprobe"], 0, stdout=stdout, stderr=b"")
+
+
+def test_a_command_that_fails_is_a_media_refusal_naming_its_last_line(monkeypatch, tmp_path):
+    def refused(command, timeout=120):
+        raise subprocess.CalledProcessError(
+            command,
+            command,
+            stderr=b"opening line\nsample-reel.mp4: Invalid data found when processing input\n",
+        )
+
+    monkeypatch.setattr(repository, "run", refused)
+    film = tmp_path / "sample-reel.mp4"
+    reads = (
+        media.probe,
+        lambda path: media.video_cadence(path, 120, 60),
+        lambda path: media.decoded_audio_frames(path),
+        lambda path: media.decoded_audio(path, 30),
+        lambda path: media.frame_psnr(path, path, 30),
+        lambda path: media.loudness(path, 30),
+        lambda path: media.decoded_recording(path, tmp_path / "work.wav"),
+    )
+    for read in reads:
+        with pytest.raises(
+            media.MediaError, match=r"^sample-reel\.mp4: Invalid data found when processing input$"
+        ):
+            read(film)
+
+
+def test_a_command_that_runs_past_its_deadline_is_a_media_refusal(monkeypatch, tmp_path):
+    def ran_out(command, timeout=120):
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    monkeypatch.setattr(repository, "run", ran_out)
+    film = tmp_path / "sample-reel.mp4"
+    for read, said in (
+        (media.probe, "ffprobe did not end within 240 s"),
+        (lambda path: media.video_cadence(path, 120, 60), "ffprobe did not end within 240 s"),
+        (lambda path: media.frame_psnr(path, path, 30), "ffmpeg did not end within 30 s"),
+        (lambda path: media.loudness(path, 30), "ffmpeg did not end within 30 s"),
+    ):
+        with pytest.raises(media.MediaError, match=f"^{said}$"):
+            read(film)
+
+
+def test_a_decode_that_runs_past_its_deadline_is_a_media_refusal(monkeypatch, tmp_path):
+    def ran_out(command, *, timeout, **options):
+        raise subprocess.TimeoutExpired(command, timeout)
+
+    monkeypatch.setattr(media.subprocess, "run", ran_out)
+    with pytest.raises(media.MediaError, match=r"^ffmpeg did not end within 7200 s$"):
+        media.decoded_video_frames(tmp_path / "film.mp4", 72000, 7200)
+
+
+def test_output_that_is_not_the_json_a_read_parses_is_a_media_refusal(monkeypatch, tmp_path):
+    monkeypatch.setattr(repository, "run", lambda command, timeout=120: finished(b"not json"))
+    for read in (media.probe, lambda path: media.video_cadence(path, 120, 60)):
+        with pytest.raises(media.MediaError, match=r"^ffprobe printed output that is not JSON"):
+            read(tmp_path / "film.mp4")
+
+
+def test_a_psnr_pass_that_prints_no_value_is_refused(monkeypatch, tmp_path):
+    monkeypatch.setattr(repository, "run", lambda command, timeout=120: finished(b"frame:0\n"))
+    with pytest.raises(media.MediaError, match=r"^FFmpeg's PSNR pass reported no frame's PSNR$"):
+        media.frame_psnr(tmp_path / "first.mp4", tmp_path / "second.mp4", 7200)

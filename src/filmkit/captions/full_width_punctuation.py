@@ -34,9 +34,11 @@ LINE_COST = 100
 ENUMERATION_COST = 150
 BRIEF_COST = 200
 WIDE_COST = 20
-# A clause runs to its mark and keeps the closing quotes and brackets after that mark.
+# A clause runs to its marks and keeps the closing quotes and brackets after them; a run of
+# marks, such as ？！, stays in the clause it closes, and a leading mark opens its own clause.
 _CLAUSE = re.compile(
-    f"[^{re.escape(CLAUSE_MARKS)}]+[{re.escape(CLAUSE_MARKS)}]?[{re.escape(CLOSING_MARKS)}]*"
+    f"[^{re.escape(CLAUSE_MARKS)}]*(?:[{re.escape(CLAUSE_MARKS)}][{re.escape(CLOSING_MARKS)}]*)+"
+    f"|[^{re.escape(CLAUSE_MARKS)}]+"
 )
 
 

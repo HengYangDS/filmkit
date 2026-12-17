@@ -295,15 +295,20 @@ def named(table: nodes.Table, target: str) -> list[str]:
     for `all` of them, `<name>:<code>`; a film-wide node by its name alone; none where it names
     nothing of the table."""
     name, code = nodes.split(target)
+    grouped = name in table.groups
     members = table.groups.get(name, (name,))
     found = []
     for member in members:
         node = table.nodes.get(member)
         if node is None:
             return []
+        if node.per == nodes.FILM:
+            if grouped or code is None:
+                found.append(member)
+            continue
         every = node.codes(table.codes)
         found += [nodes.key(member, c) for c in every] if code == ALL else [nodes.key(member, code)]
-    return [key for key in found if key in table.edges] if name in table.groups else found
+    return [key for key in found if key in table.edges] if grouped else found
 
 
 def unlisted(table: nodes.Table, targets: Iterable[str]) -> set[str]:
