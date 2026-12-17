@@ -8,7 +8,11 @@ Read a film's canonical source at the commit its manifest pins, everywhere the f
 
 ### Requirement: The supply fetches the pinned source at its commit
 
-`filmkit supply` SHALL fetch with Git, from the repository the film's source manifest names, each member document at the pinned commit and no other document, place each at its path below `build/runtime/tool-cache/source/<commit>/`, and then write beside that folder the receipt `<commit>.json`, each member's SHA-256 as fetched, and refuse in one line what it cannot fetch. The part `source`, named alone (`filmkit supply source`), SHALL supply the source alone.
+`filmkit supply` SHALL fetch with Git, from the repository the film's source manifest names,
+each member document at the pinned commit and no other document, place each at its path below
+`build/runtime/tool-cache/source/<commit>/`, and then write beside that folder the receipt
+`<commit>.json`, each member's SHA-256 as fetched, and refuse in one line what it cannot fetch.
+The part `source`, named alone (`filmkit supply source`), SHALL supply the source alone.
 
 #### Scenario: The source fetched
 
@@ -165,3 +169,20 @@ The engine SHALL read the source only from the folder the supply placed for the 
 
 - **WHEN** `filmkit verify --technical-only` runs after a passing source check
 - **THEN** the verifier reads no source document, and its report names no source
+
+### Requirement: The supply holds the source cache while it places the source
+
+`filmkit supply` SHALL hold the source cache while it places the source, and SHALL refuse in
+one line naming the holding process while another live process holds it. Its cleanup SHALL
+remove only what an earlier supply placed — the former commit's folder and receipt — and leave
+dot-prefixed entries, the holder and a fetch's work folder among them, as they are.
+
+#### Scenario: Two supplies of one film at once
+
+- **WHEN** a supply of the source runs while another live process holds the source cache
+- **THEN** it exits 1 with one line that names the process holding the cache, and no entry of the source cache changes
+
+#### Scenario: A fetch's work folder left in the cache
+
+- **WHEN** the supply runs where the source cache holds a work folder whose name begins with `.fetch-`
+- **THEN** that folder is left as it is, and the former commit's folder and receipt are removed

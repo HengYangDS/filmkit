@@ -460,3 +460,19 @@ A caption cue shown under a second SHALL join an adjacent cue of its own thought
 
 - **WHEN** a Chinese segment's thoughts are 它停了。 and ——团队核对每个值，再存入档案。, it authors the lines 它停了。——, 团队核对每个值， and 再存入档案。, and the first line is shown 0.7 s and ends 0.1 s before the second starts
 - **THEN** its cues hold those three lines, the first from 1.0 to 1.8 s, where the second starts on its first word
+
+### Requirement: A run of consecutive full-width marks stays on the line it closes
+
+The Chinese caption phrasing SHALL keep a run of consecutive full-width punctuation marks, with
+any closing quotes or brackets after them, in one clause and on one line. Every character of a
+passage SHALL belong to a clause, so the lines hold the passage's exact text in order.
+
+#### Scenario: A question and an exclamation together
+
+- **WHEN** a segment reads 真的吗？！真的。
+- **THEN** its lines are 真的吗？！ and 真的。
+
+#### Scenario: A closing quote after a run of marks
+
+- **WHEN** a segment reads 他说：“好！！”然后走了。
+- **THEN** a line ends with “好！！, and the lines hold the passage's exact text in order
