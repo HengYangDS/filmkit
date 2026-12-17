@@ -4,6 +4,18 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **`filmkit publish` puts a release on its GitHub release page** (OpenSpec Change
+  `publish-the-release-assets`). `filmkit publish TAG --title TITLE --intro FILE [--set viewing|all]
+[--dry-run]` reads the manifest the tag holds and checks the staged assets against it, composes
+  the notes from the intro, the tagged changelog's section of the version and a link to it, creates
+  or reuses the draft release, uploads the assets the page lacks in ascending size, publishes the
+  draft as the latest release, and reads the page and its text assets back; a rerun skips the
+  assets the page holds at their digests. It carries the viewing set by default, or every asset
+  with `--set all`; `--dry-run` prints the notes and the set and sends nothing. `gh` joins the host
+  tools. The kit's `ghrelease.sh` stays until the films' edition flow calls the verb.
+
 ### Changed
 
 - **ETHOS is selected through its GitHub pin** (OpenSpec Change `ethos-github-pin`). The

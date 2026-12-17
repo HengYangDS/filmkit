@@ -1,0 +1,24 @@
+## 1. The publish module and its verb
+
+- [x] 1.1 Add `filmkit.delivery.publish`: compose the notes, choose the asset set, verify the tag's
+      record and the staged assets, drive `gh` with a deadline, a closed standard input and no prompt,
+      and read the page back; `--dry-run` sends nothing.
+- [x] 1.2 Add `gh` to `child_processes.HOST_TOOLS` and the verb
+      `filmkit publish TAG --title TITLE --intro FILE [--set viewing|all] [--dry-run]` to
+      `filmkit.graph.cli`.
+- [x] 1.3 Add the `publish` row to `docs/verbs.md`, the `AGENTS.md` network sentence, and the entry
+      under `[Unreleased]` in `CHANGELOG.md`.
+
+## 2. Tests
+
+- [x] 2.1 `tests/delivery/test_publish.py` covers the notes, the viewing and all sets, the
+      refusals (a tag that differs on GitHub, a staged asset that differs, a missing changelog section,
+      published notes that differ, a remote asset that differs), the rerun that skips held assets, the
+      upload sent again on HTTP 408, the readback and `--dry-run`, against a fake `gh` on the path and
+      a local repository with a tagged commit and a `github` remote.
+- [ ] 2.2 `tests/delivery/test_publish.py` passes and the sample film's check is unchanged.
+
+## 3. Acceptance
+
+- [x] 3.1 `openspec validate publish-the-release-assets --strict` passes.
+- [ ] 3.2 The full proof passes under a host ticket on the head the lane takes to landing.

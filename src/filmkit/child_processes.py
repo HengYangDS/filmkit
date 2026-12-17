@@ -150,6 +150,8 @@ HOST_TOOLS = {
     # Not a build's: the stretch a rate reference is made by, one command at a time
     # (`filmkit.narration.references.make`).
     "rubberband": HostTool("brew install rubberband"),
+    # Not a build's: the GitHub release page a release is published on (`filmkit.delivery.publish`).
+    "gh": HostTool("brew install gh"),
 }
 
 

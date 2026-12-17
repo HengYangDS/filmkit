@@ -13,6 +13,7 @@ Usage: filmkit supply [PART...]
        filmkit review prepare|record ...
        filmkit deliver [--to DIR] [--dry-run]
        filmkit release [--replace] [--dry-run]
+       filmkit publish TAG --title TITLE --intro FILE [--set viewing|all] [--dry-run]
 
 Run in a film's folder, where the engine finds the film. Each verb calls the owner of what it
 does:
@@ -81,6 +82,11 @@ does:
   (`filmkit.delivery.folder`).
 - `release` records the release of the reviewed, delivered build and stages its assets, its
   sources from the declaration (`filmkit.delivery.release`).
+- `publish` publishes the release that `TAG` names on the GitHub release page, from the record the
+  tag holds and the assets `filmkit release` staged, verifies every remote asset against the
+  manifest, and reads the page back (`filmkit.delivery.publish`); the page carries the viewing set
+  by default, or every asset with `--set all`, and `--dry-run` asks the local facts and sends
+  nothing.
 
 A refusal is one line on standard error, and the command exits 1, a declaration that the loader
 refuses among them (`declaration_refused`). A command that cannot finish exits 2: a tool the
@@ -98,6 +104,7 @@ import argparse
 import json
 import sys
 import traceback
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import filmkit.child_processes as child_processes
@@ -247,6 +254,30 @@ def arguments() -> argparse.ArgumentParser:
         "--replace", action="store_true", help="replace a release folder that holds other bytes"
     )
     releasing.add_argument("--dry-run", action="store_true", help="print the record only")
+    publishing = verbs.add_parser(
+        "publish", help="publish a release's assets on its GitHub release page"
+    )
+    publishing.add_argument("tag", metavar="TAG", help="the release tag to publish, as v2.0.1")
+    publishing.add_argument("--title", required=True, help="the release page's title")
+    publishing.add_argument(
+        "--intro",
+        required=True,
+        metavar="FILE",
+        help="a Markdown file that opens the release notes",
+    )
+    publishing.add_argument(
+        "--set",
+        dest="chosen",
+        default="viewing",
+        metavar="SET",
+        help="the assets the page carries: viewing (the default: every asset that is not a film, "
+        "and each edition's 1080p captioned film) or all",
+    )
+    publishing.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="check the local facts and print the notes and the asset set; send nothing",
+    )
     for verb, withdrawn in WITHDRAWN.items():
         for option in withdrawn:
             verbs.choices[verb].add_argument(
@@ -601,6 +632,24 @@ def released(replace: bool, dry_run: bool) -> int:
     return 0
 
 
+def published(tag: str, title: str, intro: str, chosen: str, dry_run: bool) -> int:
+    """`filmkit publish`: the release published on its GitHub release page and read back, or the
+    first refusal."""
+    import filmkit.delivery.publish as publish
+    import filmkit.repository as repository
+
+    try:
+        text = Path(intro).read_text(encoding="utf-8")
+    except OSError as error:
+        sys.exit(f"The intro file {intro} cannot be read: {error.strerror}")
+    try:
+        report = publish.publish(repository.ROOT, tag, title, text, chosen=chosen, dry_run=dry_run)
+    except publish.PublishError as error:
+        sys.exit(str(error))
+    print(json.dumps(report, ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     """Run the verb asked and exit with the status that says how it ended
     (`child_processes.FINISHED`, `REFUSED`, `UNFINISHED`), or refuse a withdrawn option
@@ -662,6 +711,9 @@ def ran(options: argparse.Namespace) -> int:
         ),
         "deliver": lambda: delivered(options.to, options.dry_run),
         "release": lambda: released(options.replace, options.dry_run),
+        "publish": lambda: published(
+            options.tag, options.title, options.intro, options.chosen, options.dry_run
+        ),
     }.get(verb)
     if done is not None:
         return done()
