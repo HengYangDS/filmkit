@@ -180,6 +180,27 @@ def test_a_holder_whose_process_runs_without_a_start_time_is_refused(tmp_path):
         running.wait(timeout=30)
 
 
+def test_a_holder_another_process_names_is_refused_where_ps_cannot_be_run(tmp_path, monkeypatch):
+    # Without `ps` the holder's process cannot be told from a gone one, so it is taken as live:
+    # two supplies without `ps` would otherwise each take the other's holder.
+    holder = tmp_path / ".work.holder"
+    held = "999999\n"
+    holder.write_text(held)
+    monkeypatch.setattr(repository, "started", lambda pid: "")
+    with pytest.raises(repository.HeldError, match="process 999999"):
+        repository.hold(tmp_path / "work")
+    assert holder.read_text() == held
+
+
+def test_a_holder_this_process_names_stands_where_ps_cannot_be_run(tmp_path, monkeypatch):
+    holder = tmp_path / ".work.holder"
+    held = f"{os.getpid()}\n"
+    holder.write_text(held)
+    monkeypatch.setattr(repository, "started", lambda pid: "")
+    assert repository.hold(tmp_path / "work") == holder
+    assert holder.read_text() == held
+
+
 def test_a_holder_read_before_its_writer_wrote_the_text_is_taken_once_it_stays_unreadable(
     tmp_path,
 ):

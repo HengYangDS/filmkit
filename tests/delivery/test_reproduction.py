@@ -72,13 +72,8 @@ def test_a_rebuilt_film_that_does_not_decode_is_a_failed_layer(
     film.write_bytes(data[: len(data) // 2])
 
     def refused(_rebuilt, _published, _timeout):
-        raise subprocess.CalledProcessError(
-            1,
-            ["ffmpeg", "-i", "sample-reel-zh-uhd.mp4"],
-            stderr=(
-                b"[mov,mp4,m4a,3gp,3g2,mj2 @ 0x7f00] moov atom not found\n"
-                b"sample-reel-zh-uhd.mp4: Invalid data found when processing input"
-            ),
+        raise reproduction.media.MediaError(
+            "sample-reel-zh-uhd.mp4: Invalid data found when processing input"
         )
 
     monkeypatch.setattr(reproduction.media, "frame_psnr", refused)
@@ -104,10 +99,8 @@ def test_a_soundtrack_that_does_not_decode_is_the_audio_layer(
     film.write_bytes(film.read_bytes() + b"\x00")
 
     def refused(_path, _timeout):
-        raise subprocess.CalledProcessError(
-            1,
-            ["ffmpeg", "-i", "sample-reel-zh-uhd.mp4"],
-            stderr=b"sample-reel-zh-uhd.mp4: Invalid data found when processing input",
+        raise reproduction.media.MediaError(
+            "sample-reel-zh-uhd.mp4: Invalid data found when processing input"
         )
 
     monkeypatch.setattr(reproduction.media, "decoded_audio", refused)

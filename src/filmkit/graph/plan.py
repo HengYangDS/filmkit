@@ -303,7 +303,7 @@ def named(table: nodes.Table, target: str) -> list[str]:
         if node is None:
             return []
         if node.per == nodes.FILM:
-            if grouped or code is None:
+            if code is None or (grouped and (code == ALL or code in table.codes)):
                 found.append(member)
             continue
         every = node.codes(table.codes)

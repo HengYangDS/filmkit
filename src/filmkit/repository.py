@@ -210,7 +210,9 @@ def hold(folder: Path) -> Path:
     stands names its process and when it began (`started`). A holder that stands is read: its
     process gone, it is removed and the holder taken again; its process running, it is refused
     in one line naming that process. A holder that names a process still running but records no
-    start time is refused too, since a reused number cannot be told from the same one."""
+    start time is refused too, since a reused number cannot be told from the same one. Where
+    `ps` cannot be run, whether the holder's process lives cannot be told either, so a holder
+    another process names is refused as a running one is."""
     holder = folder.with_name(f".{folder.name}.holder")
     holder.parent.mkdir(parents=True, exist_ok=True)
     mine = f"{os.getpid()}\n{started(os.getpid())}\n"
@@ -224,7 +226,10 @@ def hold(folder: Path) -> Path:
                 continue
             number, began = who
             running = started(number)
-            if running and (not began or running == began):
+            live = running and (not began or running == began)
+            # `ps` cannot be run: whether the holder's process lives cannot be told.
+            unknowable = not running and not started(os.getpid())
+            if live or unknowable:
                 if number == os.getpid():
                     return holder
                 raise HeldError(f"{folder} is held by process {number}") from None

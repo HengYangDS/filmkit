@@ -461,16 +461,9 @@ def every_frame_psnr(
     first: Path, second: Path, count: int
 ) -> tuple[list[float] | None, str | None]:
     """Every frame's PSNR between two renders of `count` frames, or else None and why it was
-    not measured: FFmpeg's failure, its deadline, or a count of measures other than the frames."""
+    not measured: FFmpeg's failure or deadline, or a count of measures other than the frames."""
     try:
         psnr = media.frame_psnr(first, second, DECODE_DEADLINE)
-    except subprocess.CalledProcessError as error:
-        said = (error.stderr or b"").decode(errors="replace").strip()[:300]
-        return None, f"FFmpeg's PSNR pass exited with {error.returncode}" + (
-            f": {said}" if said else ""
-        )
-    except subprocess.TimeoutExpired:
-        return None, f"FFmpeg's PSNR pass did not end within {DECODE_DEADLINE} s"
     except media.MediaError as error:
         return None, str(error)
     if len(psnr) != count:

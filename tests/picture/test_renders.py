@@ -180,12 +180,12 @@ def failing(error):
             f"the PSNR of {FRAMES - 1} of the renders' {FRAMES} frames was measured",
         ),
         (
-            failing(subprocess.CalledProcessError(187, ["ffmpeg"], stderr=b"no such filter\n")),
-            "FFmpeg's PSNR pass exited with 187: no such filter",
+            failing(media.MediaError("no such filter")),
+            "no such filter",
         ),
         (
-            failing(subprocess.TimeoutExpired(["ffmpeg"], 7200)),
-            f"FFmpeg's PSNR pass did not end within {equivalence.DECODE_DEADLINE} s",
+            failing(media.MediaError("ffmpeg did not end within 7200 s")),
+            f"ffmpeg did not end within {equivalence.DECODE_DEADLINE} s",
         ),
         (
             failing(media.MediaError("FFmpeg's PSNR pass reported no frame's PSNR")),

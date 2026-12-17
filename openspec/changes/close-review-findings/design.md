@@ -19,9 +19,9 @@ floor.
 - A target names every node it names in the table, and a passage's clauses hold every character.
 - No delivered film's bytes change.
 
-**Non-Goals:** no new command, option or configuration value; the review's Should-fix and
-Nice-to-have findings are not taken here; `repository.hold`'s own retaking of a stale holder is
-not changed.
+**Non-Goals:** no new command, option or configuration value; the 17 December review's
+Should-fix and Nice-to-have findings are not taken here; `repository.hold`'s own retaking of a
+stale holder is not changed.
 
 ## Decisions
 
@@ -50,13 +50,14 @@ check raises `MediaError`.
 any returns `[]`; `reproduction.measured([])` then reports `measured: True`, no minimum and no
 frame below the floor, and the picture layer passes. `frame_psnr` refuses a pass with no value
 with `MediaError`, the refusal Decision 1 already carries to the comparison and to
-`equivalence.every_frame_psnr`, which catches `MediaError` beside `CalledProcessError` and
-`TimeoutExpired` and records the PSNR as unmeasured with the reason.
+`equivalence.every_frame_psnr`, which catches `MediaError` and records the PSNR as unmeasured
+with the reason. `CalledProcessError` and `TimeoutExpired` are turned into `MediaError` in
+`media` and not caught again by its callers.
 
-`reproduction.film` reads `media.container(rebuilt)` after its decode guard and does not catch
-`TimeoutExpired`. The container read moves inside the guard with its own layer name
-`container`, so a probe that fails there is reported as the container layer, and
-`TimeoutExpired` joins the caught errors.
+`reproduction.film` reads `media.container(rebuilt)` after its decode guard and does not catch a
+probe's failure. The container read moves inside the guard with its own layer name `container`,
+so a probe that fails there is reported as the container layer, and `MediaError` and `OSError`
+are the errors caught there.
 
 Alternative: in `reproduction.measured`, treat an empty list as unmeasured. Rejected: the
 comparison would still count zero frames against the published film's count and could not tell
@@ -66,7 +67,9 @@ an unmeasured pass from a one-frame film; the empty result has no owner but the 
 
 `plan.named` expands each member through `node.codes(table.codes)`; a film-wide node returns no
 codes, and a target with a code builds `entry:zh`, which no edge holds. A member whose `per` is
-`FILM` is added by its own name, with no code, for an edition's target and for `all` alike.
+`FILM` is added by its own name, with no code, for an edition's target and for `all` alike. A
+target whose code is not an edition's names no member: `package:zz` and `entry:zh` expand to no
+node, and `plan.plan` refuses them in one line as it refuses an unknown group.
 
 Alternative: add `entry` to the table's edges by edition. Rejected: the node runs once for the
 film and its record stands at `records/film/entry.json`; a per-edition key would give it several
@@ -94,8 +97,10 @@ and unlinks the holder when it ends; a holder another live process holds becomes
 in one line, as the rest of the supply's refusals are. The cleanup removes only the entries an
 earlier supply placed: the committed folder and receipt alone, leaving dot-prefixed names (the
 holder and a fetch's work folder) as they are. `repository.started` returns nothing where `ps`
-cannot be run, as it does where the process is gone, so a holder written without `ps` names the
-process alone instead of failing the supply.
+cannot be run, so a holder written without `ps` names the process alone. `hold` takes a holder
+another process names as live whenever the start time cannot be told at all (`started` returns
+nothing for this process too), so two supplies on a host without `ps` cannot each unlink the
+other's holder; a holder this process names stands.
 
 Alternative: make the cleanup skip `.fetch-*` and leave the holder out. Rejected: two supplies
 would still replace the same commit's folder and unlink the same receipt at once. The holder

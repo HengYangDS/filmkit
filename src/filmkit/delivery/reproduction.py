@@ -44,7 +44,6 @@ from __future__ import annotations
 import json
 import math
 import os
-import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -460,12 +459,7 @@ def film(
         held_container = (
             "identical" if media.container(rebuilt) == media.container(published) else "differs"
         )
-    except (
-        media.MediaError,
-        subprocess.CalledProcessError,
-        subprocess.TimeoutExpired,
-        OSError,
-    ) as error:
+    except (media.MediaError, OSError) as error:
         return {
             **head,
             "identical_file": False,

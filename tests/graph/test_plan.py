@@ -497,6 +497,14 @@ def test_a_package_target_names_the_film_wide_entry_by_its_own_name(judging, tar
     assert "entry:zh" not in found and "entry:en" not in found
 
 
+@pytest.mark.parametrize("target", ["package:zz", "entry:zh"])
+def test_a_film_wide_member_is_refused_for_a_code_that_names_no_edition(judging, target):
+    table, _ = judging
+    assert plan.named(table, target) == []
+    with pytest.raises(ValueError, match=f"{target} names no node or group of the plan"):
+        plan.plan(table, [target])
+
+
 def test_a_build_of_one_edition_s_package_runs_the_film_wide_entry(table, monkeypatch, capsys):
     loaded = nodes.load(
         table.nodes.values(), stand_ins.CODES, {"package": ("package-film", "entry")}
