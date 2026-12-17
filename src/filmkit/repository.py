@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -146,6 +147,15 @@ def write_bytes(path: str | Path, data: bytes) -> None:
 def write_text(path: str | Path, text: str) -> None:
     """Write a text file whole in UTF-8, creating its folder, as `write_bytes` writes bytes."""
     write_bytes(path, text.encode("utf-8"))
+
+
+def copy_placed(source: str | Path, destination: str | Path) -> None:
+    """Copy a file the build places below its root to `destination`, creating its folder: the
+    copy holds the source's bytes and mode with the copy's own times. A copy that kept its
+    source's times would hold the checkout's birth time and fail the clean-clone check."""
+    target = ROOT / destination
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ROOT / source, target)
 
 
 class HeldError(RuntimeError):

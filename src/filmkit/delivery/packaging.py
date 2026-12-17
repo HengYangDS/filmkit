@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import subprocess
 from datetime import date
 from pathlib import Path
@@ -237,7 +236,7 @@ def package_metadata(edition: Edition) -> None:
     version = film_version()
     target_cover = output(COVER_PNG)
     if not target_cover.exists() or sha(target_cover) != sha(source_cover):
-        shutil.copy2(source_cover, target_cover)
+        repository.copy_placed(edition.cover, target_cover)
     timeline = read(edition.timeline)
     # The timeline states the runtime; refused here, before anything is written, where it
     # states none in whole seconds.

@@ -86,6 +86,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **The clean-clone check judges a placed file by its inode's last change, and the build places a
+  copy with the copy's own time** (OpenSpec Change `judge-a-placed-file-by-its-last-change`). A
+  copy the build makes from a tracked file of the clone — a staged composition script, style or
+  font, the packaged cover, a repaired edition's kept record — kept its source's birth time, so a
+  clean clone built in place was refused for files the build itself placed (`ethos-film` v2.1.0's
+  rebuild named 26). `repository.copy_placed` places those copies with `shutil.copy`, keeping
+  their bytes and mode and the copy's own times, and the clean-clone check refuses a file below
+  `build/` whose inode last changed before the earliest run record started, which the kernel sets
+  and no write of times moves back. A file copied into the clone before its first run is still
+  refused, and the refusal of a tree that records no birth time is withdrawn. No delivered byte
+  changes.
 - **A run holds the work another run would take** (OpenSpec Change `close-the-guards`). A build holds
   the film's build folder and a narration holds its receipt's work folder, each with an exclusive
   holder that names its process and is released when the run ends; a second run of the same work

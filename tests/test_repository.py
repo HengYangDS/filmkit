@@ -7,6 +7,7 @@ declaration, so no film is loaded here and the module runs without the shared fi
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -200,3 +201,18 @@ def test_a_process_begins_at_one_time_whatever_the_readers_settings(tmp_path, mo
     monkeypatch.setenv("TZ", "America/Los_Angeles")
     monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
     assert first and repository.started(os.getpid()) == first
+
+
+def test_a_placed_copy_keeps_none_of_its_source_s_times(tmp_path, monkeypatch):
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    source = tmp_path / "picture/film.js"
+    source.parent.mkdir(parents=True)
+    source.write_text("/* film */\n")
+    was = time.time() - 86400
+    os.utime(source, (was, was))
+    placed = tmp_path / "build/runtime/work/stage/film.js"
+    repository.copy_placed("picture/film.js", placed)
+    assert placed.read_text() == "/* film */\n"
+    info = os.lstat(placed)
+    assert info.st_mtime > was + 3600
+    assert getattr(info, "st_birthtime", info.st_mtime) > was + 3600
