@@ -234,7 +234,7 @@ def test_both_runtimes_give_each_edge_the_same_answer(tmp_path):
 
 def test_every_python_site_counts_a_character_of_extension_a_as_han():
     import filmkit.delivery.spotlight as spotlight
-    import filmkit.narration.flow as flow
+    import filmkit.languages as languages
     import filmkit.narration.pronunciation as pronunciation
     import filmkit.narration.recognition as recognition
     import filmkit.narration.spoken_units as spoken_units
@@ -244,7 +244,7 @@ def test_every_python_site_counts_a_character_of_extension_a_as_han():
 
     character = "㐀"
     assert spoken_units.units(f"A{character}") == f"a{character}"
-    assert flow.HAN_CHARACTER.fullmatch(character)
+    assert languages.compiled("han").fullmatch(character)
     assert recognition.HAN_UNIT.fullmatch(character)
     assert measurement.units(character, "zh") == [character]
     assert re.fullmatch(pronunciation.HAN, character)

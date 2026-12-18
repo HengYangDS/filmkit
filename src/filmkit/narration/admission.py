@@ -148,7 +148,11 @@ def entries(former: dict, rows: list[dict]) -> dict[str, dict]:
     names its thought by a list or an object, is skipped; the readable entries are returned."""
     spoken = {row["thought"]: row["spoken_sha256"] for row in rows}
     found = {}
-    for entry in former["thoughts"]:
+    try:
+        thoughts = iter(former["thoughts"])
+    except TypeError:
+        return found
+    for entry in thoughts:
         try:
             thought = entry["thought"]
             digest = entry["spoken_sha256"]
@@ -171,15 +175,24 @@ def left(code: str) -> dict:
     path = Edition(code).ear_first / RECORD
     if not path.exists():
         return {"edition": code, "thoughts": []}
-    former = repository.read_entry(path, ("thoughts",))
-    if former is None:
+    record = repository.read_entry(path, ("thoughts",))
+    if (
+        not isinstance(record, dict)
+        or not isinstance(record["thoughts"], list)
+        or not all(
+            isinstance(entry, dict)
+            and isinstance(entry.get("thought"), str)
+            and isinstance(entry.get("spoken_sha256"), str)
+            for entry in record["thoughts"]
+        )
+    ):
         msg = (
             f"{code}: the record that a former run left cannot be read: "
             f"{repository.relative(path)} is no JSON object whose thoughts each name their "
             "thought and its spoken text; inspect and remove it, then run the command again"
         )
         raise SystemExit(msg)
-    return former
+    return record
 
 
 def without_stale_retakes(code: str) -> tuple[dict, list[str]]:

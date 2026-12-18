@@ -473,7 +473,9 @@ def lines(ask: Callable[[], object], *refusals: type[Exception]) -> list[str]:
     return answer(ask, *refusals)[0]
 
 
-def words(root: Path, write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
+def words(
+    root: Path | None = None, write: bool = True
+) -> tuple[dict[str, list[str]], object, dict | None]:
     """The questions of the film's words, each with its findings; what the picture reads judged,
     or why it was not asked; and what the check read of the source where the questions `source`
     and `concepts` pass: the commit, and how many documents, section names and quotations. Where
@@ -484,6 +486,9 @@ def words(root: Path, write: bool) -> tuple[dict[str, list[str]], object, dict |
     from filmkit.declared_sources import unreadable
     from filmkit.narration import references
     from filmkit.production import CODES, Edition
+
+    if root is None:
+        root = repository.ROOT
 
     def referenced() -> list[str]:
         """The findings of `references`, each with its edition."""
