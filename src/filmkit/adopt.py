@@ -148,14 +148,13 @@ def retagged(text: str, repo: str, old: str, tag: str) -> str:
         raise AdoptError(refused)
     found = lines[0]
     line, count = re.subn(
-        r"(tag[ \t]*=[ \t]*)([\"\'])" + re.escape(old) + r"\2",
+        r"(?<![\w-])(tag[ \t]*=[ \t]*)([\"\'])" + re.escape(old) + r"\2",
         lambda match: f"{match.group(1)}{match.group(2)}{tag}{match.group(2)}",
         found.group(),
         count=1,
     )
     if count != 1:
         raise AdoptError(refused)
-    line += "\n" if found.group().endswith("\n") else ""
     return text[: found.start()] + line + text[found.end() :]
 
 
@@ -205,12 +204,12 @@ def pinned_packages(stated: dict, npm: dict[str, str]) -> tuple[dict, list[dict]
     return edited, changed
 
 
-def stated_versions(tag: str, recorded: dict, manifest: dict) -> dict[str, str]:
+def stated_versions(tag: str, recorded: dict, stated_manifest: dict) -> dict[str, str]:
     """Each package whose adopted version is known, by its lowercased name: the film's manifest
     tables as edited, the record's npm packages and Python runtime, and filmkit at the tag."""
     versions: dict[str, str] = {}
     for holding in ("dependencies", "devDependencies", "overrides"):
-        table = manifest.get(holding)
+        table = stated_manifest.get(holding)
         if isinstance(table, dict):
             for package, version in table.items():
                 if isinstance(version, str) and check.THREE_PART.fullmatch(version):
@@ -279,14 +278,14 @@ def adopt(root: Path, tag: str, *, dry_run: bool = False) -> dict:
     text, repo, pinned = project(project_path)
     manifest_path = root / released.MANIFEST
     stated = manifest(manifest_path)
-    recorded = record(repo, tag)
-    edited, manifest_changes = pinned_packages(stated, recorded["npm"])
     new_project, project_changes = text, []
     if pinned != tag:
         new_project = retagged(text, repo, pinned, tag)
         project_changes.append(
             {"file": project_path.name, "package": released.ENGINE, "from": pinned, "to": tag}
         )
+    recorded = record(repo, tag)
+    edited, manifest_changes = pinned_packages(stated, recorded["npm"])
     texts, document_changes = documents(root, stated_versions(tag, recorded, edited))
     changes = [*project_changes, *manifest_changes, *document_changes]
     if not dry_run:

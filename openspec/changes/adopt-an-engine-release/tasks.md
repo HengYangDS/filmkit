@@ -23,7 +23,7 @@
 ## 3. Acceptance
 
 - [x] 3.1 `openspec validate adopt-an-engine-release --strict` passes.
-- [ ] 3.2 An independent review of the whole change runs on a disposable clone before the
+- [x] 3.2 An independent review of the whole change runs on a disposable clone before the
       archive, and its findings are answered in code or in the design.
 - [x] 3.3 `filmkit adopt --dry-run` runs read-only on the released films `ddwg-film` and
       `ethos-film`, and its report is recorded under `build/evidence/adopt-an-engine-release/`.
