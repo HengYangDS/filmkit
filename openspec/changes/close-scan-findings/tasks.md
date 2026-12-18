@@ -100,8 +100,8 @@
 
 ## 21. An `arpabet` is validated wherever it is stated
 
-- [x] 21.1 Red: in `tests/narration/test_pronunciation.py`, a `lexical_stress` entry holding `arpabet` without `syllable_count` is refused with `PronunciationError`.
-- [x] 21.2 Refuse `arpabet` without `syllable_count` in `pronunciation._check_stress`; 21.1 passes.
+- [x] 21.1 Red: in `tests/narration/test_pronunciation.py`, a `lexical_stress` entry whose `arpabet` is a string or holds a non-string phone is refused with `PronunciationError`, and one that states valid phones without `syllable_count` passes, as the bench test of `tests/narration/test_units_line.py` requires.
+- [x] 21.2 Check the phones' form wherever `arpabet` is stated (`pronunciation._phones`) and their agreement with the syllables only where they are declared; 21.1 and the bench test pass.
 
 ## 22. Shaping that raises `PauseError` leaves the thought unplaced
 

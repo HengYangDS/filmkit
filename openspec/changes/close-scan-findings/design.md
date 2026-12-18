@@ -184,9 +184,13 @@ for more. Test: `tests/narration/test_pronunciation.py`.
 
 `pronunciation._check_stress` runs `_check_arpabet` only inside `if "syllable_count" in value`,
 so an `arpabet` stated without a count skips validation and reaches `declared_readings`, where a
-non-string phone raises `TypeError` or a string is split into single characters. A target that
-states `arpabet` without `syllable_count` is refused as an invalid lexical stress target. Test:
-`tests/narration/test_pronunciation.py`.
+non-string phone raises `TypeError` or a string is split into single characters. The phones'
+form, a list of strings, is checked wherever `arpabet` is stated, and their agreement with the
+syllables only where the target declares them: a target that states its phones alone is one the
+bench hears by (`tests/narration/test_units_line.py`), so it stays valid. The first form of this
+fix refused every `arpabet` without `syllable_count`; the full proof of 19 December failed on that
+bench test, and the fix was narrowed. Tests: `tests/narration/test_pronunciation.py`,
+`tests/narration/test_units_line.py`.
 
 ### 22. Shaping that raises `PauseError` leaves the thought unplaced
 
@@ -322,8 +326,8 @@ reported as not among its level's findings. Test: `tests/review/test_levels.py`.
   proof and the sample-film check show no delivered byte changes.
 - Decision 4 changes how `check.loaded` treats a second root in one process: the existing tests
   that call `asked` twice on the same root are unaffected, and a test covers two roots.
-- Decision 21 refuses a target that states `arpabet` without `syllable_count`; no film's
-  pronunciation contract states one today, and the refusal names the term.
+- Decision 21 refuses phones that are not a list of strings; no film's pronunciation contract
+  states such a target today, and the refusal names the term.
 - Decision 28 refuses face rules the reader took before; `ethos-film`, `ddwg-film` and the
   sample film each declare four single, unquoted names, distinct without case.
 - Decision 30 adds the end sample to the continuity audit's report on the spans it dropped; the

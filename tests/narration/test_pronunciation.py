@@ -117,8 +117,14 @@ def test_each_edition_s_reviewed_pronunciation_passes_its_target_checks(code):
             "Contradictory lexical stress phones for use",
         ),
         (
-            lambda performance: target(performance, "use")["lexical_stress"]["noun"].pop(
-                "syllable_count"
+            lambda performance: target(performance, "use")["lexical_stress"].update(
+                noun={"arpabet": ["Y", 1, "S"]}
+            ),
+            "Invalid lexical stress target for use",
+        ),
+        (
+            lambda performance: target(performance, "use")["lexical_stress"].update(
+                noun={"arpabet": "Y UW1 S"}
             ),
             "Invalid lexical stress target for use",
         ),
@@ -540,4 +546,10 @@ def test_a_segment_whose_thoughts_do_not_read_is_named_by_its_thoughts_alone(sec
 def test_a_single_syllable_that_states_no_primary_stress_is_held_to_its_vowel_alone(performance):
     # Leaving the primary out is allowed for one syllable; stating none is held to the phones.
     target(performance, "use")["lexical_stress"]["noun"].pop("primary_syllable")
+    narration_pronunciation.validate_part("en", performance, PART)
+
+
+def test_a_target_that_states_its_phones_alone_is_read_by_them(performance):
+    # Phones without syllables are a target the bench hears by; only their form is checked.
+    target(performance, "use")["lexical_stress"]["noun"] = {"arpabet": ["Y", "UW1", "S"]}
     narration_pronunciation.validate_part("en", performance, PART)
