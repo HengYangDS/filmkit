@@ -194,15 +194,28 @@ def test_narration_entrypoint_preserves_vendor_decoder(tmp_path, voice, capsys):
     plan = json.loads(capsys.readouterr().out)
     assert plan["decoder"] == NATIVE_DECODER
     assert plan["stream"] is False
-    assert "streaming_interval" not in plan
+    assert set(plan) == set(
+        "id state fingerprint path text spoken_text reference reference_sha256 "
+        "reference_text_sha256 decoder stream language pronunciation_contract "
+        "pronunciation_contract_sha256 seed temperature folder receipt utterance_plan".split()
+    )
     narration_synthesis.main(english)
     result = repository.read("receipt.json")["records"][0]
     assert [call["ref_text"] for call in voice.calls] == ["A retained reference thought."] * 2
-    assert all("streaming_interval" not in call for call in voice.calls)
+    call_keys = set(
+        "text ref_audio ref_text lang_code temperature top_p max_tokens stream verbose".split()
+    )
+    assert all(set(call) == call_keys for call in voice.calls)
     assert result["duration"] == 4.3
     assert result["decoder"] == plan["decoder"]
     assert result["stream"] is False
-    assert "streaming_interval" not in result
+    assert set(result) == set(
+        "id path text spoken_text text_sha256 model revision reference_sha256 reference_mode "
+        "duration sample_rate elapsed wav_sha256 scope fingerprint decoder stream chunks seed "
+        "temperature reference_text_sha256 language reference_audio pronunciation_contract "
+        "pronunciation_contract_sha256 reference_treatment post_pitch_transform "
+        "post_tempo_transform utterance_groups".split()
+    )
     assert result["chunks"] == 2
     assert result["wav_sha256"] == sha256((tmp_path / result["path"]).read_bytes())
     assert voice.speech_tokenizer.decode.__func__ is Tokenizer.decode

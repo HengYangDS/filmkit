@@ -13,5 +13,4 @@ def test_retiring_a_table_that_dropped_an_edition_leaves_that_edition_s_records_
     deleted = records.place("assemble", "zh")
     repository.write(deleted, {"node": deleted.stem})
     dropped = nodes.load(table.nodes.values(), ("en",))
-    assert deleted in keep.retired(dropped)
-    assert records.place("assemble", "en") not in keep.retired(dropped)
+    assert keep.retired(dropped) == [deleted]

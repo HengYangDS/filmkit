@@ -46,7 +46,6 @@ def test_on_macos_the_destination_lies_in_the_users_movies_folder(home):
     folder, rule = delivery_folder.delivery_destination()
     assert folder == (home / "Movies" / NAME).resolve()
     assert rule == "the macOS videos folder ~/Movies"
-    assert "Documents" not in folder.parts
 
 
 def test_elsewhere_the_xdg_videos_directory_is_read_in_its_order(home, tmp_path, monkeypatch):

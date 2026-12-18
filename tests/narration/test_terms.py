@@ -409,7 +409,8 @@ def test_a_term_said_once_asks_nothing_more_of_its_reference(monkeypatch):
     vowel_at(monkeypatch, (420, 2200))
     narrated, term = said_by((420, 2200))
     record = terms.term_record("en", term, [narrated])
-    assert (record["failures"], "median" in record) == ([], False)
+    assert record["failures"] == []
+    assert set(record) == {"term", "spoken", "ipa", "reference", "occurrences", "failures"}
     assert record["occurrences"][0]["passes"] is True
 
 
@@ -419,7 +420,7 @@ def test_other_occurrences_that_show_no_two_formants_ask_nothing_more_of_the_ref
     vowel_at(monkeypatch, (420, 2200), None, None, None)
     narrated, term = said_by((420, 2200), None, None, None)
     record = terms.term_record("en", term, [narrated])
-    assert "median" not in record
+    assert set(record) == {"term", "spoken", "ipa", "reference", "occurrences", "failures"}
     assert [row["passes"] for row in record["occurrences"]] == [True, False, False, False]
     assert [failure.split(":")[1] for failure in record["failures"]] == [
         " its first vowel shows no two formants to compare with the reference 03.1 #0, F1 420 Hz "

@@ -124,7 +124,11 @@ def test_a_fetch_work_folder_left_in_the_cache_is_left_by_the_cleanup(root, stan
     (cache / f"{former}.json").write_text("{}")
     cli.main(["supply", "source"])
     assert (left / "partial").read_text() == "work"
-    assert not (cache / former).exists() and not (cache / f"{former}.json").exists()
+    assert sorted(path.name for path in cache.iterdir()) == [
+        ".fetch-left",
+        stand_in.commit,
+        f"{stand_in.commit}.json",
+    ]
     assert placed(folder, stand_in.commit) == {
         path: (stand_in.folder / path).read_bytes() for path in MEMBERS
     }

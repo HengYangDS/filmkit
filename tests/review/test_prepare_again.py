@@ -89,10 +89,12 @@ def test_a_second_preparation_replaces_every_file_of_the_first(root, put, ready,
     # its previous round it holds no dispositions either: every file a preparation can write
     # went, whether this run writes it or not.
     prepare(*previous)
-    assert "changes.md" not in names(folder)
+    assert names(folder) == [name for name in first if name != "changes.md"]
     assert "Repairs" not in prompt.read_text()
     prepare()
-    assert "dispositions.json" not in names(folder)
+    assert names(folder) == [
+        name for name in first if name not in ("changes.md", "dispositions.json")
+    ]
     assert "Dispositions of round" not in prompt.read_text()
 
 
@@ -115,7 +117,13 @@ def test_a_second_preparation_that_stops_keeps_the_round_s_own_note_and_disposit
     )
     assert (folder / "changes.md").read_bytes() == note
     assert (folder / "dispositions.json").read_bytes() == disposed
-    assert not list(folder.glob("prompt-*.md"))
+    assert names(folder) == [
+        "changes.md",
+        "dispositions.json",
+        "player-check-artifacts.json",
+        "pronunciation-listening-plan.json",
+        "register.json",
+    ]
 
 
 def test_an_entry_that_bears_a_prepared_name_and_is_no_file_is_refused_by_name(ready):

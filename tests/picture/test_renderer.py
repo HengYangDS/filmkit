@@ -222,24 +222,41 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
     film_root.staged(edition)
     picture_rendering.render_picture(edition, 60)
     receipt = repository.read(edition.render_receipt)
-    # The command is the one every film runs, and neither it nor the receipt names a capture.
+    # The command is the one every film runs, and the receipt holds exactly the render's fields.
     stage, picture = edition.picture_stage, edition.picture
-    assert receipt["command"][1:7] == [
-        "render",
-        str(stage),
-        "--output",
-        str(picture),
-        "--fps",
-        "60",
-    ]
-    assert "capture" not in receipt and "browser" not in receipt
-    assert not any("capture" in word or "gpu" in word for word in receipt["command"][7:])
-    # Nor does a draft, which is drawn by the same renderer in one process.
+    assert receipt["command"] == picture_renderer.command(
+        stage, picture, FPS, picture_renderer.spans()
+    )
+    receipt_keys = {
+        "picture",
+        "command",
+        "renderer",
+        "operating_system",
+        "spans",
+        "frames",
+        "drawn_sha256",
+        "exit",
+        "timed_out",
+        "deadline_seconds",
+        "started_at",
+        "elapsed_seconds",
+        "source_sha256",
+        "output_path",
+        "output_sha256",
+    }
+    assert set(receipt) == receipt_keys
+    # So does a draft, which is drawn by the same renderer in one process.
     scanned = {"longest_fine_speech": 0.0, "over_limit": [], "limit_seconds": 3.5}
     monkeypatch.setattr(picture_draft.still_scan, "record_draft", lambda *_: scanned)
     picture_draft.render_draft(edition, 60)
     draft = repository.read(edition.draft_receipt)
-    assert "capture" not in draft and draft["command"][3:5] == [str(film_root.renderer), "render"]
+    assert draft["command"][3:] == picture_renderer.command(
+        edition.draft_stage,
+        edition.draft_picture,
+        picture_draft.DRAFT_FPS,
+        picture_renderer.DRAFT_SPANS,
+    )
+    assert set(draft) == receipt_keys
 
 
 def test_a_render_without_ffmpeg_names_it_before_the_renderer_starts(monkeypatch):

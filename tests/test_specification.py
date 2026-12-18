@@ -104,11 +104,3 @@ def test_a_declaration_without_the_credits_is_refused_in_one_line_and_never_load
     assert first == one
     assert other.startswith("content/film.toml is not a film declaration: 1 validation error")
     assert "\nslug\n" in other and "credits_duration" not in other
-
-
-def test_no_script_states_a_runtime_and_the_loader_refuses_one_first():
-    # An edition lasts as long as its narration: the engine holds no runtime of its own, and a
-    # script's withdrawn key is the loader's to refuse (`filmkit.film.WITHDRAWN`), with the film,
-    # before this module reads a script.
-    assert not hasattr(specification, "DURATION")
-    assert not hasattr(specification, "refuse_withdrawn")

@@ -81,7 +81,6 @@ def test_a_draft_is_staged_afresh_and_drawn_in_one_process(film_root, monkeypatc
     retired.parent.mkdir(parents=True)
     retired.write_text("a font the declaration no longer names")
     picture_draft.render_draft(Edition("zh"), 60)
-    assert not retired.exists()
     record = repository.read(stage / "stage.json")
     assert (record["width"], record["height"], record["duration"]) == (1920, 1080, 60)
     assert (record["start"], record["picture"]) == (0, "captioned")

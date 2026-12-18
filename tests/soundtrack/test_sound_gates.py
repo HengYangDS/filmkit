@@ -120,7 +120,17 @@ def test_a_record_binds_the_assembly_it_was_measured_on_and_not_the_declaration(
     edition, _ = measured
     record = sound_gates.check_sound(edition)
     assert record["assembly_sha256"] == repository.sha(edition.audio_assembly)
-    assert "declaration_sha256" not in record
+    assert set(record) == {
+        "soundtrack_sha256",
+        "timeline_sha256",
+        "assembly_sha256",
+        "engine_version",
+        "clarity",
+        "endings",
+        "sentence_onsets",
+        "gated_findings",
+        "verdict",
+    }
 
 
 def test_a_gated_finding_is_recorded_and_refused(measured):

@@ -228,9 +228,17 @@ def test_a_record_of_a_node_the_table_does_not_name_goes_once_every_node_is_fres
     assert build.build(table, ["check-sound:zh"]).status == 0
     assert all(path.is_file() for path in retired)
     assert build.build(table, ["all"]).status == 0
-    assert not any(path.exists() for path in retired)
     built = [key for key in table.order if not key.startswith("narrate:")]
-    assert all(records.place(*nodes.split(key)).is_file() for key in built)
+    expected = sorted(
+        records.place(*nodes.split(key)).relative_to(repository.ROOT) for key in built
+    )
+    present = sorted(
+        path.relative_to(repository.ROOT)
+        for folder in (records.FOLDER, records.FILM_FOLDER)
+        for path in (repository.ROOT / folder).rglob("*")
+        if path.is_file()
+    )
+    assert present == expected
 
 
 def test_a_round_of_an_earlier_engine_keeps_what_its_binding_and_prompts_name(table):

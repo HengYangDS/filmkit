@@ -16,5 +16,8 @@ def test_chapter_measures_omits_pitch_key_for_a_chapter_with_no_voiced_frames():
         "levels": [],
     }
     result = review_measurement.chapter_measures("zh", np.zeros(8000), 8000, chapter)
-    assert "median_f0_hz" not in result
-    assert "median_level_dbfs" not in result
+    assert result == {
+        "units_per_articulated_second": 5.0,
+        "acoustic_syllables_per_articulated_second": 2.0,
+        "acoustic_per_written_syllable": 0.4,
+    }

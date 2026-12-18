@@ -97,7 +97,11 @@ def test_a_record_binds_no_declaration_and_the_pre_render_check_holds_it_to_none
     edition = Edition("zh")
     audits(monkeypatch, CLEAN)
     record = gates.check_picture(edition)
-    assert "declaration_sha256" not in record
+    assert set(record) == set(
+        "composition_sha256 timeline_sha256 uncaptioned_stage_sha256 engine_version "
+        "stylesheet_sha256 fonts_sha256 frames_checked reports gated_findings "
+        "recorded_findings verdict".split()
+    )
     rendering.require_passing_gates(edition)
     (film / repository.DECLARATION).write_text('slug = "edited"\n')
     rendering.require_passing_gates(edition)

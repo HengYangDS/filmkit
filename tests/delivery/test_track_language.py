@@ -66,8 +66,11 @@ def test_a_version_one_header_is_written_and_other_tracks_are_kept(tmp_path):
     film.write_bytes(box(b"ftyp", b"isom") + moov + box(b"mdat", b"\0" * 32))
     set_chapter_language(film, "zho")
     written = film.read_bytes()
-    assert written.count(packed("zho")) == 2 and packed("eng") not in written
-    assert len(written) == 12 + len(moov) + 40
+    assert written == (
+        box(b"ftyp", b"isom")
+        + box(b"moov", track(b"vide", 0, "zho") + track(b"text", 1, "zho"))
+        + box(b"mdat", b"\0" * 32)
+    )
 
 
 @pytest.mark.parametrize(

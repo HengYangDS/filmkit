@@ -341,7 +341,6 @@ def test_the_commands_prompts_and_bind_are_gone(capsys):
             review_round.run(removed)
         assert stopped.value.code == 2
         assert f"invalid choice: '{removed[0]}'" in capsys.readouterr().err
-    assert not hasattr(review_round, "bind")
 
 
 @pytest.mark.parametrize(

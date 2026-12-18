@@ -492,9 +492,11 @@ def test_a_group_s_target_lists_its_nodes_and_every_node_upstream_by_path_and_wa
 @pytest.mark.parametrize("target", ["package:all", "package:zh"])
 def test_a_package_target_names_the_film_wide_entry_by_its_own_name(judging, target):
     table, _ = judging
-    found = entries(table, target)
-    assert {"entry", "package-film:zh"} <= set(found)
-    assert "entry:zh" not in found and "entry:en" not in found
+    roots = {"entry", "package-film:zh", "scan-film:zh"}
+    if target == "package:all":
+        roots |= {"package-film:en", "scan-film:en"}
+    expected = roots | {up for key in roots for up in table.closure(key)}
+    assert set(entries(table, target)) == expected
 
 
 @pytest.mark.parametrize("target", ["package:zz", "entry:zh"])

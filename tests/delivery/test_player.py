@@ -404,7 +404,16 @@ def test_packaging_writes_the_engines_player_and_records_what_it_shows(
     delivery_packaging.package_entry()
     entry = (tmp_path / delivery_packaging.LANGUAGE_INDEX).read_text()
     assert '<span lang="en">Version</span> 1.3.0</p>' in entry
-    assert "player_source_sha256" not in record
+    assert set(record) == {
+        "script_sha256",
+        "timeline_sha256",
+        "player",
+        "author",
+        "version",
+        "chapters",
+        "members",
+        "scope",
+    }
     # The record counts the declaration's chapters, and a chapters file of another count is
     # refused (design decision 2 of hold-the-film-skeleton-once).
     assert record["chapters"] == len(FILM.chapters) == 3

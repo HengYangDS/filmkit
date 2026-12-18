@@ -293,16 +293,18 @@ def removed_file_held(tmp_path_factory):
     release removes and the loader refuses."""
     root = sourced.copy_film((tmp_path_factory.mktemp("removed") / "film").resolve())
     (root / "content/voice-performance.json").write_text("{}\n")
-    return root
+    before = sorted(path.relative_to(root) for path in root.rglob("*"))
+    return root, before
 
 
 @pytest.mark.parametrize("argv", [["plan"], ["build", "check"], ["verify"], ["check"]])
 def test_a_declaration_the_loader_refuses_is_a_refusal_of_every_verb(removed_file_held, argv):
-    environment = {**os.environ, repository.ROOT_VARIABLE: str(removed_file_held)}
+    root, before = removed_file_held
+    environment = {**os.environ, repository.ROOT_VARIABLE: str(root)}
     ran = subprocess.run(
         [sys.executable, "-I", "-B", "-c", f"from filmkit.graph import cli; cli.main({argv!r})"],
         env=environment,
-        cwd=removed_file_held,
+        cwd=root,
         capture_output=True,
         text=True,
         timeout=60,
@@ -314,7 +316,7 @@ def test_a_declaration_the_loader_refuses_is_a_refusal_of_every_verb(removed_fil
     # every other verb refuses with the loader's line.
     said = ran.stdout if argv == ["check"] else line
     assert "content/voice-performance.json: this release removes it" in said
-    assert not (removed_file_held / "build/evidence/records").exists()
+    assert sorted(path.relative_to(root) for path in root.rglob("*")) == before
 
 
 # Each verb but supply, the one step that reaches the network, which no test runs unstubbed.
