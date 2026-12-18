@@ -1,8 +1,9 @@
-"""The `filmkit` console command: its fourteen verbs and their options, `deliver`'s order of
+"""The `filmkit` console command: its verbs and their options, `deliver`'s order of
 asking, one-line refusals, and `plan` on the sample's sound chain (design decision 10 of
 record-every-run, 17 of build-a-film-by-its-verbs, 7 of preview-a-stretch, 6 of
 cut-a-films-font-subsets)."""
 
+import argparse
 import hashlib
 import json
 import os
@@ -26,44 +27,35 @@ from filmkit.delivery.reproduction import ReproductionError
 from filmkit.graph import cli, verify
 from filmkit.narration.snapshots import RECOGNIZER
 
-VERBS = (
-    "supply",
-    "check",
-    "adopt",
-    "edit",
-    "subset",
-    "narrate",
-    "plan",
-    "build",
-    "preview",
-    "verify",
-    "review",
-    "deliver",
-    "release",
-    "publish",
-)
-# Each verb's options as design decision 17 states them, preview's as decision 1 of
-# preview-a-stretch does, edit's `--sheets` as decision 8 of edit-from-an-approved-sheet does,
-# subset's as decision 6 of cut-a-films-font-subsets does, verify's `--clean-clone` and
-# `--report` as decisions 2 and 4 of rebuild-a-release-from-a-clean-clone do, and supply's parts
-# as decisions 1 and 2 of run-the-cmudict-test-in-every-proof do, and publish's as decision 1 of
-# publish-the-release-assets does.
-OPTIONS = {
-    "supply": ["PART"],
-    "check": ["--read-only"],
-    "adopt": ["TAG", "--dry-run"],
-    "edit": ["--edits", "--sheets", "--successors", "--dry-run"],
-    "subset": ["--dry-run"],
-    "narrate": ["--edition", "--rounds", "--takes"],
-    "plan": ["TARGET", "--json"],
-    "build": ["TARGET"],
-    "preview": ["CODE", "--chapter", "--span", "--audit-only"],
-    "verify": ["--technical-only", "--release", "--clean-clone", "--report"],
-    "review": ["{prepare,record}"],
-    "deliver": ["--to", "--dry-run"],
-    "release": ["--replace", "--dry-run"],
-    "publish": ["TAG", "--title", "--intro", "--set", "--dry-run"],
-}
+
+def stated(parser: argparse.ArgumentParser) -> dict[str, list[str]]:
+    """Each verb the parser lists and the words its help states, in the parser's order: an
+    option's names, a positional's choices as argparse prints them, else its metavar or its
+    destination in capitals; no suppressed option, no `REMAINDER` positional, no `--help`."""
+    subparsers = next(
+        action for action in parser._actions if isinstance(action, argparse._SubParsersAction)
+    )
+    table: dict[str, list[str]] = {}
+    for verb, sub in subparsers.choices.items():
+        words: list[str] = []
+        for action in sub._actions:
+            if action.help == argparse.SUPPRESS or isinstance(action, argparse._HelpAction):
+                continue
+            if action.option_strings:
+                words.extend(action.option_strings)
+            elif action.nargs == argparse.REMAINDER:
+                continue
+            elif action.choices:
+                words.append("{" + ",".join(action.choices) + "}")
+            else:
+                words.append(action.metavar or action.dest.upper())
+        table[verb] = words
+    return table
+
+
+# Each verb's words as its help states them, read from the one parser that prints the help.
+OPTIONS = stated(cli.arguments())
+VERBS = tuple(OPTIONS)
 
 
 def ended(capsys, *argv: str) -> tuple[int | str | None, str]:
@@ -75,7 +67,7 @@ def ended(capsys, *argv: str) -> tuple[int | str | None, str]:
     return 0, capsys.readouterr().out
 
 
-def test_the_help_lists_its_fourteen_verbs(capsys):
+def test_the_help_lists_its_verbs(capsys):
     status, said = ended(capsys, "--help")
     assert status == 0
     # Each verb begins a line of the listing, indented by four; its wrapped help, by more.
@@ -91,6 +83,16 @@ def test_each_verb_states_its_options(verb, capsys):
     assert set(OPTIONS[verb]) <= words
     stated = {word for word in words if word.startswith("--")} - {"--help"}
     assert stated == {option for option in OPTIONS[verb] if option.startswith("--")}
+
+
+def test_a_verb_the_parser_gains_is_listed_with_its_stated_words():
+    parser = cli.arguments()
+    verbs = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    invent = verbs.add_parser("invent", help="a verb the parser has just gained")
+    invent.add_argument("place", metavar="PLACE", help="where it happens")
+    invent.add_argument("--pretend", action="store_true", help="say so and change nothing")
+    invent.add_argument("--withdrawn", action="store_true", help=argparse.SUPPRESS)
+    assert stated(parser)["invent"] == ["PLACE", "--pretend"]
 
 
 def test_a_review_command_states_its_own_options_under_the_verb(capsys):

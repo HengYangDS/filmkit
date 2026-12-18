@@ -17,7 +17,7 @@
 
 ## Decisions
 
-1. **The parser is the one source; the test derives its table from it.** A function `stated(parser)` in `tests/graph/test_cli.py` walks the parser's subparsers in their defined order and, for each verb, its actions in order: an option's names (`--edits`, ...); a positional's choices as argparse prints them (`{prepare,record}`); otherwise a positional's metavar (`TAG`, `TARGET`, `CODE`, `PART`) or its destination in capitals. An action whose help is `argparse.SUPPRESS` is left out, as a `REMAINDER` positional is. `OPTIONS` is that table read once from `cli.arguments()`, and `VERBS` its keys.
+1. **The parser is the one source; the test derives its table from it.** A function `stated(parser)` in `tests/graph/test_cli.py` walks the parser's subparsers in their defined order and, for each verb, its actions in order: an option's names (`--edits`, ...); a positional's choices as argparse prints them (`{prepare,record}`); otherwise a positional's metavar (`TAG`, `TARGET`, `CODE`, `PART`) or its destination in capitals. An action whose help is `argparse.SUPPRESS` and the parser's own `-h`/`--help` action are left out, as a `REMAINDER` positional is. `OPTIONS` is that table read once from `cli.arguments()`, and `VERBS` its keys.
    - **Considered:** (a) a public `cli.verbs()` returning the table; (b) a declarative table in `cli.py` from which both the parser and the test are built; (c) the function in the test.
    - **Chosen because:** (c) leaves the product module's surface as it is and adds no product code that only tests call; (b) rewrites the construction of fourteen verbs' parsers for a test concern; (a) gives the product a public name that no caller in it uses.
    - **Applies to:** `tests/graph/test_cli.py`.
@@ -27,5 +27,5 @@
 
 ## Risks / Trade-offs
 
-- The derivation reads `argparse`'s own attributes (`parser._actions`, `argparse._SubParsersAction`, a subparser's `_actions`), because `argparse` exposes no public iterator over subparsers. → The repository's locked Python 3.14 has them; a Python that dropped them fails the test at once rather than letting it pass.
+- The derivation reads `argparse`'s own attributes (`parser._actions`, `argparse._SubParsersAction`, `argparse._HelpAction`, a subparser's `_actions`), because `argparse` exposes no public iterator over subparsers. → The repository's locked Python 3.14 has them; a Python that dropped them fails the test at once rather than letting it pass.
 - Expected words now come from the parser that prints the help, so the test checks what help renders, not what the design decisions intend. → Intent stays with the specs and `docs/verbs.md`, which this test never held; in practice the hand copy missed a verb, and the derived one cannot.
