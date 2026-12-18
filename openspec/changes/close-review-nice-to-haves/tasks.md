@@ -68,7 +68,7 @@ REPORTED_SPEECH_SECONDS`; 5.1 passes.
 
 ## 11. Light checks, suite, and proof
 
-- [ ] 11.1 `openspec validate --strict` on `close-review-nice-to-haves` passes.
-- [ ] 11.2 `mise run check` passes.
+- [x] 11.1 `openspec validate --strict` on `close-review-nice-to-haves` passes.
+- [x] 11.2 `mise run check` passes (3773 passed, 2026-12-18).
 - [ ] 11.3 Independent review; no must-fix finding remains unanswered.
 - [ ] 11.4 Full proof passes.
