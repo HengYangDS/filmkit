@@ -444,7 +444,8 @@ def unnamed_runs(
     """The runs of a thought's samples longer than `limit` at which its scene shows no name."""
     a, b = span
     runs, run = [], None
-    for t in (round(a + k * step, 3) for k in range(int((b - a) / step) + 1)):
+    # The epsilon keeps the end sample where floating point puts the span a hair short of a step.
+    for t in (round(a + k * step, 3) for k in range(int((b - a) / step + 1e-9) + 1)):
         if nearest_frame(frames, times, t, step).get(scene):
             if run and run[1] - run[0] > limit:
                 runs.append(run)

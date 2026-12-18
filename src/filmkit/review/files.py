@@ -75,9 +75,11 @@ def review_files(directory: Path, code: str) -> tuple[Path, Path]:
 
 
 def edition_review(path: Path, code: str) -> tuple[dict, dict]:
-    """A round's review file and its entry for one edition, refused when either is absent."""
+    """A round's review file and its entry for one edition, refused when either is absent or is
+    no object."""
     review = repository.read(present([path])[0])
-    entry = review.get("editions", {}).get(code)
+    editions = review.get("editions") if isinstance(review, dict) else None
+    entry = editions.get(code) if isinstance(editions, dict) else None
     if not isinstance(entry, dict):
         msg = f"{repository.relative(path)} reviews no {code} edition"
         raise ReviewError(msg)
@@ -88,16 +90,21 @@ def round_findings(directory: Path) -> dict[str, list[str]]:
     """Each edition's finding identifiers in a round's reviews, in the order its review gives them.
 
     They are every `findings[].id` of each edition's review (`review_files`). Refused unless both
-    reviews exist and each identifier names one finding, so that a disposition keyed by an
-    identifier answers one finding.
+    reviews exist, each lists its findings as objects with a string `id`, and each identifier
+    names one finding, so that a disposition keyed by an identifier answers one finding.
     """
-    findings = {
-        code: [
-            finding["id"]
-            for finding in edition_review(review_files(directory, code)[0], code)[1]["findings"]
-        ]
-        for code in CODES
-    }
+    findings = {}
+    for code in CODES:
+        listed = edition_review(review_files(directory, code)[0], code)[1].get("findings")
+        if not isinstance(listed, list) or not all(
+            isinstance(finding, dict) and isinstance(finding.get("id"), str) for finding in listed
+        ):
+            msg = (
+                f"{repository.relative(directory)} lists the {code} edition's findings without a "
+                "string id for each"
+            )
+            raise ReviewError(msg)
+        findings[code] = [finding["id"] for finding in listed]
     counts = Counter(name for names in findings.values() for name in names)
     repeated = ", ".join(name for name, count in counts.items() if count > 1)
     if repeated:

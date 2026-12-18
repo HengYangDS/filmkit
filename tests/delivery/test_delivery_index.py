@@ -225,3 +225,18 @@ def test_an_entry_page_that_links_an_edition_twice_or_an_undeclared_one_is_refus
     nav = swapped.index("</nav>")
     twice = swapped[:nav] + '<a href="en/index.html" lang="en">English</a>' + swapped[nav:]
     assert "not in the declared order" in "\n".join(delivery_entry.problems(twice, tags, "x"))
+
+
+def test_a_data_attribute_is_not_read_as_a_link_or_its_language():
+    sample = (repository.ROOT / FILM.entry).read_text(encoding="utf-8")
+    tags, zh = {"zh": "zh-CN", "en": "en"}, '<a href="zh/index.html" lang="zh-CN">'
+    spoofed = sample.replace(zh, '<a data-href="zh/index.html" href="x/index.html" lang="zh-CN">')
+    assert "index.html links no zh/index.html in its <nav>" in delivery_entry.problems(
+        spoofed, tags, "index.html"
+    )
+    unstated = sample.replace(zh, '<a href="zh/index.html" data-lang="zh-CN">')
+    unstated = unstated.replace('<html lang="mul">', '<html data-lang="mul">')
+    assert delivery_entry.problems(unstated, tags, "index.html") == [
+        'index.html opens with no lang; its root is <html lang="mul">',
+        'index.html links zh/index.html with no lang, not lang="zh-CN"',
+    ]

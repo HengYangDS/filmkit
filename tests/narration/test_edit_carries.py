@@ -150,6 +150,15 @@ def test_a_segment_that_authors_no_lines_is_broken_again_from_its_languages_own(
     ]
 
 
+def test_a_segment_that_authors_an_empty_list_of_lines_is_edited_as_one_that_authors_none(film):
+    # An empty list authors no lines, as the captions read it (`segment_caption_phrases`).
+    author([])
+    edits = {"replace": {"en": [["03.2", "None of these steps", "No step"]]}}
+    report = script_edits.apply_edits(edits)
+    assert "No step" in repository.read(SCRIPT)["segments"]["03"]["text"]
+    assert entries(report)["03"].get("caption_lines", []) == []
+
+
 def test_lines_joined_beyond_the_limit_are_refused_until_the_same_file_breaks_them_again(film):
     author(LINES)
     replace = {"en": [["03.2", "every file they make stays", "every output stays"]]}

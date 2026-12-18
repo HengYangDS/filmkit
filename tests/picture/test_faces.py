@@ -61,6 +61,8 @@ def test_a_rule_is_read_however_it_is_written(stylesheet):
         ("font-family:B;src:url(fonts/b.ttf);font-stretch:50%", "declares font-stretch"),
         ("font-family:B;src:url(fonts/b.ttf);src:url(fonts/a.otf)", "declares src twice"),
         ("font-family:B;src url(fonts/b.ttf)", "twice or badly"),
+        ('font-family:"B", sans-serif;src:url(fonts/b.ttf)', "does not declare one family"),
+        ('font-family:"B;src:url(fonts/b.ttf)', "does not declare one family and one source"),
     ],
 )
 def test_a_rule_the_canvas_cannot_be_held_to_is_refused_and_named(rule, why):
@@ -76,6 +78,9 @@ def test_two_rules_of_one_family_and_a_rule_that_is_no_block_are_refused():
     twice = first + "@font-face{font-family:A;src:url(fonts/b.ttf)}"
     with pytest.raises(PictureError, match="Two face rules declare the family A"):
         faces.rules(twice)
+    # A browser reads family names without case, so `a` is the family `A`.
+    with pytest.raises(PictureError, match="Two face rules declare the family a"):
+        faces.rules(first + "@font-face{font-family:a;src:url(fonts/b.ttf)}")
     with pytest.raises(PictureError, match="not one block of declarations"):
         faces.rules("@font-face{font-family:A;src:url(fonts/a.otf)")
 

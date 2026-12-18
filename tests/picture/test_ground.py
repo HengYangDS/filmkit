@@ -1,6 +1,9 @@
 """The ground's measures: the edge rows a derivation measures at every frame, and the reader of
 the measures its decode writes."""
 
+import subprocess
+from pathlib import Path
+
 import pytest
 
 import filmkit.picture.ground as ground
@@ -79,3 +82,14 @@ def test_a_measure_without_all_six_extremes_is_not_readable(tmp_path):
     stats.write_text(measured(range(3), (1, ("lavfi.signalstats.VMAX=125\n", ""))))
     with pytest.raises(PictureError, match="measure of frame 1 is not readable"):
         list(ground.departures(stats, GROUND, 60))
+
+
+def test_a_band_read_that_does_not_end_in_time_is_a_picture_refusal(monkeypatch):
+    def hung(command, **options):
+        raise subprocess.TimeoutExpired(command, options["timeout"])
+
+    monkeypatch.setattr(ground.repository, "run", hung)
+    with pytest.raises(
+        PictureError, match="^Reading the band of frame 7 did not end within 600 s$"
+    ):
+        ground.read_ground(Path("film.mp4"), (900, 1000), (1920, 1080), 7)

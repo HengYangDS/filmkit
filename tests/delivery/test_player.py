@@ -363,7 +363,9 @@ def test_an_absent_film_is_listed_without_a_size_and_the_binding_names_what_the_
     assert {"path": "sample-reel-zh.vtt", "bytes": vtt} in binding["files"]
 
 
-def test_packaging_writes_the_engines_player_and_records_what_it_shows(tmp_path, monkeypatch):
+def test_packaging_writes_the_engines_player_and_records_what_it_shows(
+    tmp_path, monkeypatch, capsys
+):
     edition = production.Edition("zh")
     sample = repository.ROOT
     script = film_script.read(edition.code)
@@ -390,6 +392,9 @@ def test_packaging_writes_the_engines_player_and_records_what_it_shows(tmp_path,
     captions_documents.subtitle_files(timeline, edition)
     (tmp_path / "VERSION").write_text("1.3.0\n")
     delivery_packaging.package_metadata(edition)
+    # It names the record it wrote, by its place below the root.
+    said = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert said["package"] == repository.relative(edition.viewing_package)
     page = (edition.artifacts / "index.html").read_text()
     assert page == delivery_player.player_page(edition, "1.3.0")
     record = repository.read(edition.viewing_package)

@@ -558,7 +558,7 @@ def main(argv: list[str] | None = None) -> None:
             record = record_draft(Edition(options.language), movie, options.limit)
         else:
             record = record_scan(movie, Path(options.timeline), Path(options.out), options.limit)
-    except (StillScanError, PictureError) as error:
+    except (StillScanError, PictureError, OSError) as error:
         sys.exit(f"still_scan: {error}")
     failing = record["over_limit"]
     print(

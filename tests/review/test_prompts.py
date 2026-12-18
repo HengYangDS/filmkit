@@ -459,6 +459,16 @@ def test_the_dispositions_answer_each_previous_finding_once(root, review, put, m
     assert (
         str(refusal.value) == "build/evidence/reviews/round-0 gives R0-1 to more than one finding"
     )
+    # Findings that are no list or hold one without a string id, and a review whose top level or
+    # editions are no object, are refused by name.
+    for findings in ([{"severity": "minor"}], {"R0-1": {}}, [{"id": 1}]):
+        review(previous, "en", findings=findings)
+        with pytest.raises(ReviewError, match="lists the en edition's findings without a string"):
+            review_prompts.prompts(previous, out, dispositions=disposed)
+    for broken in ("[]", '{"editions": null}'):
+        put(previous / "review-en.json", broken)
+        with pytest.raises(ReviewError, match="reviews no en edition"):
+            review_prompts.prompts(previous, out, dispositions=disposed)
     assert not list(out.glob("prompt-*.md"))
 
 

@@ -1,11 +1,11 @@
 ## Context
 
-The ocr review of 18 December 2026 (`build/evidence/audit-2026-12-18-ocr/`) commented on three
-finished batches of the engine's source files: core, narration and register, 74 comments in all.
-A re-read at each named line left 28 findings (5 high, 23 medium) that stand; the triage table
-`triage-b1-b2-b5.md` in the same folder records each comment's verdict and reason. This change
-fixes each at its one semantic owner, with the smallest change that meets it and a test that
-fails without it.
+The ocr review of 18 December 2026 (`build/evidence/audit-2026-12-18-ocr/`) commented on five
+batches of the engine's source files: core, narration and register (74 comments), and picture
+and delivery (53, finished on a retry on 19 December). A re-read at each named line left 28 and
+13 findings that stand; the triage tables `triage-b1-b2-b5.md` and `triage-b3-b4.md` in the same
+folder record each comment's verdict and reason. This change fixes each at its one semantic
+owner, with the smallest change that meets it and a test that fails without it.
 
 ## Goals / Non-Goals
 
@@ -13,10 +13,11 @@ fails without it.
 - No command, option or configuration value is added; no delivered film's bytes change.
 - The triage's 3 open comments and 36 low or stylistic comments are not taken here.
 
-**Non-Goals:** the picture and delivery batches, whose scans failed with a provider refusal on
-18 December; the 3 comments left open (a removed output in `runs.write`, the formant bandwidth in
+**Non-Goals:** the overlapping cuts of one quiet run in `soundtrack.quiet._cap_cuts` (delivery
+#24), whose fix changes the bytes of a film that holds the case and so takes its own Change, with
+its release note and each film's rebuild; the 3 comments left open (a removed output in `runs.write`, the formant bandwidth in
 `narration.terms`, and「两」in the Chinese number words); and any new abstraction beyond the one
-helper this change adds (`sources`' manifest read).
+helper this change adds (`audition.proposed_run_on`, beside `proposed_for_the_ear`).
 
 ## Decisions
 
@@ -32,7 +33,7 @@ frames. The call gains `-ac 2`. Test: `tests/test_media.py`.
 `declared_sources` builds the set of former folders with `{table.get("sources") for ...}`
 before validation filters for strings; a declaration whose `sources` is a list or a table raises
 `TypeError: unhashable type` out of the loader where the loader's contract is to return its
-problems. The set holds only string values. Test: `tests/test_declared_sources.py`.
+problems. The set holds only string values. Test: `tests/test_film_prompt.py`.
 
 ### 3. A check writes the verdict under the root it asked
 
@@ -138,14 +139,15 @@ returns them only for that same table; a new table recomputes. Test: `tests/grap
 `admission.without_refused_run_ons` deletes refused run-on groups from `cast` in place, while
 its docstring says nothing is written and the cast returned is the answer; a caller that keeps
 its own cast finds it changed. A cast passed in is copied before the deletions. Test:
-`tests/narration/test_admission.py` (or the narration test that holds this function; named in
-the task).
+`tests/narration/test_converge_run_ons.py`.
 
 ### 18. A take without `run_on` proposes none
 
 `audition` proposes a run-on take with `take["run_on"]`; a run-on take that
 `judgment.run_on_judged` returned as a plain measurement has no such key, and the audition raises
-`KeyError`. The key is read with `.get`. Test: `tests/narration/test_audition.py`.
+`KeyError`. The proposed take's key is read with `.get` in `proposed_run_on`, beside
+`proposed_for_the_ear`. Test: `tests/narration/test_audition_proposals.py`, where the proposal
+tests move from `tests/narration/test_audition.py`, which stood at the size ceiling.
 
 ### 19. An overlapping declared word covers every offset
 
@@ -201,14 +203,96 @@ object reads as none, so the comparison refuses as it does for a missing one. Te
 
 `bind` lists `[rate["tempo"] for rate in slower or []]`; a malformed `rate_references` entry
 raises `KeyError` or `TypeError` after the edit has passed validation. The released list names
-the tempo of each entry that is an object holding one. Test: `tests/narration/test_reference_edits.py`.
+the tempo of each entry that is an object holding one. Test: `tests/narration/test_references.py`.
 
 ### 27. `references.make` reads a missing or malformed derivation as no steps
 
 `make` computes `[*(cast.get("derivation") or {}).get("steps", []), step]`; a truthy non-object
 derivation raises `AttributeError`, and a non-list `steps` raises `TypeError`. A derivation that
 is not an object reads as no derivation, and steps that are not a list read as none. Test:
-`tests/narration/test_reference_edits.py`.
+`tests/narration/test_references.py`.
+
+### 28. A face rule declares one family name, compared without case
+
+`faces.rules` strips quotes and spaces from the `font-family` value and takes the rest:
+`"Plex", sans-serif` becomes the family `Plex", sans-serif` and an unbalanced `"Plex` becomes
+`Plex`. A browser drops a rule whose `font-family` is not one name, so the cover and the
+geometry check fall back to a host font while the canvas registers an alias that the composition
+never names. The value must be one quoted name or one run of identifiers apart by white space;
+anything else is refused as "does not declare one family and one source". A browser compares
+family names without case, so `Film` and `film` are one family: the duplicate check compares
+`casefold()` names. Test: `tests/picture/test_faces.py`.
+
+### 29. An empty list of authored lines is carried as none
+
+`script_edits._carry_lines` carries a segment's authored lines whenever the key
+`caption_phrases` is present and the edit changed its text; `phrasing.carried([])` then indexes
+`lines[0]` and raises `IndexError`. The captions read an empty list as no authored lines
+(`segment_caption_phrases`), and so does the carry now. Test:
+`tests/narration/test_edit_carries.py`.
+
+### 30. The continuity audit reads a thought's end sample
+
+`sync_audit.unnamed_runs` samples a thought at `range(int((b - a) / step) + 1)`; a span of 4.1 s
+at a thirtieth of a second is 122.999… steps in floating point, so the sample at 4.1 s is never
+read and the "unnamed speech" gate misses a run that ends less than a frame past its limit. An
+epsilon of 1e-9 before truncating keeps the end sample. It is the one sample count of this kind
+in the engine. Test: `tests/picture/test_sync_audit.py`.
+
+### 31. A still scan of a file it cannot read is a one-line refusal
+
+`still_scan.main` turns `StillScanError` and `PictureError` into `still_scan: <reason>`, but a
+movie or timeline that is missing or unreadable raises `OSError` from `repository.sha` and
+leaves as a traceback. `OSError` joins the caught errors. Test:
+`tests/picture/test_still_scan.py`.
+
+### 32. An entry page's link and language are read from their own attributes
+
+`entry._LANG` and `entry._HREF` begin with `\b`, which matches after the hyphen of `data-lang`
+and `data-href`: `<a data-href="zh/index.html" href="x/index.html" lang="zh-CN">` passes as the
+Chinese link, and `data-lang` stands in for a missing `lang`. The name must not follow a word
+character or a hyphen. Test: `tests/delivery/test_delivery_index.py`.
+
+### 33. A Spotlight readback past its deadline is refused in one line
+
+`spotlight.imported` runs `mdimport` through `repository.run`, whose deadline is 120 s, but
+catches only `CalledProcessError`; a hung importer's `TimeoutExpired` leaves `filmkit verify` as
+a traceback. It is caught beside it, with the tool's last line. Test:
+`tests/delivery/test_verification_spotlight.py`.
+
+### 34. A band read past its deadline is a picture refusal
+
+`ground.read_ground`, the one other caller of `repository.run` with a deadline that catches only
+`CalledProcessError`, lets a hung FFmpeg's `TimeoutExpired` escape the picture's refusal; it is
+refused as `PictureError` naming the frame and the deadline. Test: `tests/picture/test_ground.py`.
+
+### 35. The viewing package's log names the record it wrote
+
+`package_metadata` prints `{"package": str(output), ...}`, where `output` is the function that
+places a member, so the log line holds `<function ...output at 0x...>`, different on every run.
+It prints the viewing package record's place below the root. Test: `tests/delivery/test_player.py`.
+
+### 36. A review file or an edition entry that is no object is refused
+
+`files.edition_review` calls `review.get("editions", {}).get(code)`; a review file whose top
+level is a list, or whose `editions` is `null`, raises `AttributeError` where the callers expect
+`ReviewError`. A top level or `editions` that is no object reads as no entry, refused as "reviews
+no <code> edition". Test: `tests/review/test_prompts.py`.
+
+### 37. Findings without a string id are refused
+
+`files.round_findings` reads `entry["findings"]` and each `finding["id"]`; findings that are no
+list, a finding without `id`, or an `id` that is no string raise `KeyError` or `TypeError` (the
+last in the `", ".join` of repeated ids). Each edition's findings must be a list of objects with
+a string `id`, refused by the round's folder otherwise. Test: `tests/review/test_prompts.py`.
+
+### 38. Each level's findings are read as the first loop reads them
+
+`record.level_problems` checks each level's verdict with `isinstance(verdict, dict)` in its
+first loop but reads `(verdicts.get(level) or {}).get("findings", ())` in its second: a verdict
+that is a string raises `AttributeError`, and `"findings": null` raises `TypeError`. The second
+loop reads a verdict that is no object, or null findings, as holding none, so the finding is
+reported as not among its level's findings. Test: `tests/review/test_levels.py`.
 
 ## Risks / Trade-offs
 
@@ -218,6 +302,10 @@ is not an object reads as no derivation, and steps that are not a list read as n
   that call `asked` twice on the same root are unaffected, and a test covers two roots.
 - Decision 21 refuses a target that states `arpabet` without `syllable_count`; no film's
   pronunciation contract states one today, and the refusal names the term.
+- Decision 28 refuses face rules the reader took before; `ethos-film`, `ddwg-film` and the
+  sample film each declare four single, unquoted names, distinct without case.
+- Decision 30 adds the end sample to the continuity audit's report on the spans it dropped; the
+  picture's bytes do not change, and the release names the report's change.
 
 ## Migration Plan
 
@@ -225,5 +313,6 @@ No data or format changes. All fixes land together; no command changes its inter
 
 ## Out of scope
 
-The picture and delivery batches whose scans failed with a provider refusal on 18 December; the
-triage's 3 open comments and 36 low or stylistic comments; the audit plan's other tracks.
+The overlapping cuts of one quiet run in `soundtrack.quiet` (a Change of its own); the triage's
+3 open comments and 66 low, stylistic or internal-invariant comments; the audit plan's other
+tracks.

@@ -285,6 +285,9 @@ def read_ground(source: Path, rows: tuple[int, int], size: tuple[int, int], fram
         said = error.stderr.decode(errors="replace")[:600]
         msg = f"Reading the band of frame {frame} failed: {said}"
         raise PictureError(msg) from error
+    except subprocess.TimeoutExpired:
+        msg = f"Reading the band of frame {frame} did not end within 600 s"
+        raise PictureError(msg) from None
     luma = width * height
     if data.size != luma * 3 // 2:
         msg = f"Reading the band of frame {frame} gave {data.size} of {luma * 3 // 2} samples"

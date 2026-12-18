@@ -270,7 +270,8 @@ def package_metadata(edition: Edition) -> None:
             "scope": "Metadata and player derivation; actual playback checked separately",
         },
     )
-    print(json.dumps({"package": str(output), "members": members}), flush=True)
+    package = repository.relative(edition.viewing_package)
+    print(json.dumps({"package": package, "members": members}), flush=True)
 
 
 def film_inputs(edition: Edition) -> dict[str, Path]:

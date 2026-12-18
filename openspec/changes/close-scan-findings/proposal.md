@@ -2,10 +2,13 @@
 
 The ocr review of the engine's source files on 18 December 2026 (evidence:
 `build/evidence/audit-2026-12-18-ocr/` in the films session) returned comments in five batches
-over 168 files. Three batches finished — core (39 files), narration (44) and register (17) — and
-each of their 74 comments was re-read at the line it names: 7 do not stand, 3 stay open for a
-later look, 36 are stylistic or low and are not taken, and 28 stand as defects. They fall in five
-groups:
+over 168 files. The core (39 files), narration (44) and register (17) batches finished that day
+and each of their 74 comments was re-read at the line it names: 7 do not stand, 3 stay open for a
+later look, 36 are stylistic or low and are not taken, and 28 stand as defects. The picture (34)
+and delivery (34) batches, refused by the provider that evening, finished on a retry early on
+19 December; of their 53 comments 10 do not stand, 30 are not taken and 13 stand as defects, one
+of which (cuts of one quiet run that overlap in `soundtrack.quiet`) changes a film's bytes and is
+left to a Change of its own. The defects fall in five groups:
 
 - **A value or a refusal computed off its own contract.** The audio frame count divides by four
   bytes (16-bit stereo) without asking FFmpeg for stereo, so a mono stream counts twice its
@@ -25,11 +28,20 @@ groups:
   `AttributeError`; a missing reference recording raises `FileNotFoundError`; a malformed cast
   `derivation` raises `TypeError` or `AttributeError` in three checks of `references`; a
   `PauseError` from shaping escapes `caption_rate._segment`; a malformed dependency table escapes
-  `check.held_versions`; the host sampler dies on a `ps` line it cannot parse.
+  `check.held_versions`; the host sampler dies on a `ps` line it cannot parse; an empty list of
+  authored caption lines raises `IndexError` when an edit changes the segment's text; a still scan
+  of a file it cannot read, an `mdimport` or a band read that runs past its deadline, and a review
+  file whose top level, editions, findings or level verdicts are not the objects it reads leave
+  as tracebacks; the viewing package's log names a function, not the record it wrote.
 - **A write or a read that touches what it should not.** `admission.without_refused_run_ons`
   deletes from the cast its caller passed; `Run.measured` reads the phase map without its lock;
   `supply_source` returns before pruning other commits' folders when the pinned commit is kept.
-- **A word count that misses what its rule covers.** `readings.coverage` counts only
+- **A name read as another.** A face rule's `font-family` that is a family list or holds an
+  unbalanced quote is taken as a family the browser drops, and two rules that name one family in
+  different case pass; an entry page's `data-href` and `data-lang` are read as `href` and `lang`.
+- **A word count that misses what its rule covers.** The picture's continuity audit drops the
+  last sample of a thought whose span floating point puts a hair short of a whole step;
+  `readings.coverage` counts only
   non-overlapping occurrences of a declared word; `pronunciation` skips the primary-stress
   comparison for one syllable and validates `arpabet` only when `syllable_count` is present.
 
@@ -60,6 +72,14 @@ groups:
   `narration.selection` refuses a missing reference recording as `SelectionError` and checks a
   recording's path containment before opening it; `narration.references` reads a cast's
   `derivation` as an object in `_rated`, `bind` and `make`.
+- `picture.faces` reads one family name, quoted or not, and compares families without case;
+  `narration.script_edits` carries authored lines only from a non-empty list;
+  `picture.sync_audit.unnamed_runs` reads a thought's end sample; `picture.still_scan.main`,
+  `delivery.spotlight.imported` and `picture.ground.read_ground` turn an unreadable file or a
+  deadline into their one-line refusals; `delivery.entry` reads `lang` and `href` only as whole
+  attribute names; `delivery.packaging.package_metadata` names the record it wrote;
+  `review.files` refuses a review file, an edition entry or findings that are not the objects it
+  reads; `review.record.level_problems` reads each level's findings as its first loop does.
 
 Each slice carries a test that fails without it.
 
@@ -88,12 +108,24 @@ None: every requirement this change states corrects a capability the engine alre
 - `narration-convergence`: a missing reference recording and an out-of-root recording path are
   selection refusals; a take without `run_on` proposes none; a cast with a malformed derivation
   gets its refusal lines, not crashes; a supplied cast is not modified.
-- `script-edits`: a missing or malformed cast derivation contributes no steps.
+- `script-edits`: a missing or malformed cast derivation contributes no steps; an empty list of
+  authored lines is carried as none.
+- `font-subsets`: a face rule declares one family name, compared without case.
+- `picture-gates`: the continuity audit reads a thought's last sample; a still scan of a file it
+  cannot read, and a band read past its deadline, are one-line refusals.
+- `film-package`: an entry page's links and languages are read from their own attributes; the
+  viewing package's log names its record; a Spotlight readback past its deadline is refused in
+  one line.
+- `review-rounds`: a review file, an edition entry, findings or a level verdict that is not the
+  object it reads is a `ReviewError` or a problem line, not a crash.
 
 ## Impact
 
 - No delivered byte changes: each fix either refuses earlier, corrects a value on a case no film
-  has produced, or writes the same bytes more safely.
-- Out of scope: the 3 open comments, the 36 low or stylistic ones, the two batches whose scans
-  did not finish on 18 December (picture, delivery; a later Change), and the audit's other
-  tracks.
+  has produced, or writes the same bytes more safely. The continuity audit's report gains the
+  last sample of a thought on the spans it dropped, which a release names; the stylesheets of
+  `ethos-film`, `ddwg-film` and the sample film each declare single unquoted family names,
+  distinct without case, which the stricter face reader accepts.
+- Out of scope: the 3 open comments, the 66 low, stylistic or internal-invariant ones, the cut of
+  overlapping quiet runs in `soundtrack.quiet` (a Change of its own, since it changes a film's
+  bytes), and the audit's other tracks.

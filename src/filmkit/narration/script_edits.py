@@ -627,7 +627,7 @@ def _carry_lines(code: str, former: dict, script: dict, rebreaks: list, entries:
     lines, notes = {}, {}
     for sid, segment in segments.items():
         old = before[sid]
-        if "caption_phrases" in old and old["text"] != segment["text"]:
+        if old.get("caption_phrases") and old["text"] != segment["text"]:
             mapped = TextMap.of(old["text"], segment["text"], code)
             lines[sid], notes[sid] = phrasing.carried(
                 old["caption_phrases"], mapped, segment["text"]

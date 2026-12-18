@@ -658,3 +658,8 @@ def test_a_part_before_its_clause_is_out_of_sync_at_any_lead():
     # 1.2 s before it is before its clause, however far the declared lead reaches.
     report = picture_sync_audit.audit(rate("."), two_lines(1.8), lead=8)[0]
     assert verdicts(report) == [("at least one", "before-clause")]
+
+
+def test_a_thoughts_last_sample_is_read_at_its_end():
+    # 4.1 s is 122.999… thirtieths of a second in floating point; the sample at 4.1 is still read.
+    assert picture_sync_audit.unnamed_runs({}, [], "01", (0.0, 4.1), 1 / 30, 1.0) == [(0.0, 4.1)]

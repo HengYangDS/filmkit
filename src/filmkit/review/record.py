@@ -101,9 +101,11 @@ def level_problems(entry: dict, scores: dict[str, float], findings: list[dict]) 
         ]
     for finding in findings:
         level = finding.get("level")
+        verdict = verdicts.get(level)
+        held = (verdict.get("findings") if isinstance(verdict, dict) else None) or ()
         if level not in LEVELS:
             problems.append(f"finding {finding.get('id')} names no level")
-        elif finding.get("id") not in (verdicts.get(level) or {}).get("findings", ()):
+        elif finding.get("id") not in held:
             problems.append(
                 f"finding {finding.get('id')} is not among the findings of level {level}"
             )

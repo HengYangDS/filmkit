@@ -2,12 +2,14 @@
 the host has `mdimport`."""
 
 import re
+import subprocess
 import sys
 import textwrap
 from pathlib import Path
 
 import pytest
 
+import filmkit.delivery.spotlight as spotlight
 import filmkit.delivery.verification as delivery_verification
 import filmkit.picture.still_scan as picture_still_scan
 import filmkit.production as production
@@ -195,3 +197,13 @@ def test_a_host_without_mdimport_records_the_readback_as_unavailable(verify):
     report, calls = verify("zh", ["DDWG", "数据质量"], None)
     assert report["spotlight"] == {"readback": "unavailable"}
     assert (report["verdict"], calls) == ("pass", [])
+
+
+def test_an_importer_that_does_not_answer_in_time_is_refused_in_one_line(monkeypatch, tmp_path):
+    def hung(argv, **_):
+        raise subprocess.TimeoutExpired(argv, 120)
+
+    monkeypatch.setattr(spotlight.shutil, "which", lambda _: "/usr/bin/mdimport")
+    monkeypatch.setattr(spotlight.repository, "run", hung)
+    with pytest.raises(VerificationError, match=r"^mdimport did not import film\.mp4: .*120"):
+        spotlight.imported(tmp_path / "film.mp4")

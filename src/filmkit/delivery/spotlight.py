@@ -74,7 +74,7 @@ def imported(path: Path) -> dict[str, list[str]] | None:
         return None
     try:
         report = repository.run([tool, "-t", "-d2", str(path)])
-    except subprocess.CalledProcessError as error:
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         msg = f"mdimport did not import {path.name}: {repository.last_line(error)}"
         raise VerificationError(msg) from None
     return parse(report.stdout.decode("utf-8"))

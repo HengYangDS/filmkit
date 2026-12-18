@@ -7,11 +7,12 @@ canvas that draws the film (`filmkit.picture.renderer`) and the audits' text tab
 the same file. The reader takes the rules it can hold a canvas to and refuses the rest by name: a
 rule it left out would be drawn in a font of the host, and no gate would see it.
 
-A rule is read when it declares one family and one source, `url(<file>)` with or without a
-`format(...)`, and beside them only `font-weight`, `font-style` or `font-display`. Those three
-choose nothing where every family names one file, so two rules may not declare one family. A
-source list, a `local(...)` source, a `unicode-range` or any other descriptor is refused: the
-canvas registers one file under one family and follows none of them.
+A rule is read when it declares one family, one quoted name or one unquoted name, and one source,
+`url(<file>)` with or without a `format(...)`, and beside them only `font-weight`, `font-style` or
+`font-display`. Those three choose nothing where every family names one file, so two rules may not
+declare one family, which a browser compares without case. A family list, a source list, a
+`local(...)` source, a `unicode-range` or any other descriptor is refused: the canvas registers
+one file under one family and follows none of them.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ RULE = re.compile(r"@font-face\s*\{([^{}]*)\}", re.IGNORECASE)
 SOURCE = re.compile(
     r"url\(\s*(['\"]?)([^'\")]+)\1\s*\)(?:\s*format\(\s*(['\"]?)[\w-]+\3\s*\))?", re.IGNORECASE
 )
+# One family name: quoted, or one or more identifiers apart by white space.
+FAMILY = re.compile(r"(['\"])([^'\"]+)\1|([\w-]+(?:\s+[\w-]+)*)")
 # Descriptors that choose nothing where each family names one file.
 CARRIED = {"font-weight", "font-style", "font-display"}
 
@@ -56,7 +59,8 @@ def rules(stylesheet: str) -> list[tuple[str, str]]:
             declared[name] = value.strip()
         other = sorted(set(declared) - CARRIED - {"font-family", "src"})
         source = SOURCE.fullmatch(declared.get("src", ""))
-        family = declared.get("font-family", "").strip("'\" ")
+        named = FAMILY.fullmatch(declared.get("font-family", "").strip())
+        family = " ".join((named.group(2) or named.group(3)).split()) if named else ""
         if other or not source or not family:
             why = (
                 f"declares {', '.join(other)}, which the canvas does not follow"
@@ -65,7 +69,7 @@ def rules(stylesheet: str) -> list[tuple[str, str]]:
             )
             msg = f"The face rule {shown(body)} {why}"
             raise PictureError(msg)
-        if family in {held for held, _ in faces}:
+        if family.casefold() in {held.casefold() for held, _ in faces}:
             msg = f"Two face rules declare the family {family}; the canvas takes one file a family"
             raise PictureError(msg)
         faces.append((family, source.group(2).strip()))

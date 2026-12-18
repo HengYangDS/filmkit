@@ -76,6 +76,16 @@ def test_a_review_passes_only_level_by_level():
     assert review_record.level_problems(passing(), scores, [finding("R5", "美")]) == [
         "finding R5 names no level"
     ]
+    # A level whose verdict is no object, or whose findings are null, holds no finding.
+    bare = passing()["levels"] | {"信": "pass"}
+    assert review_record.level_problems(passing(levels=bare), scores, [finding("R6", "信")]) == [
+        "no verdict for level 信",
+        "finding R6 is not among the findings of level 信",
+    ]
+    null = passing()["levels"] | {"信": {"verdict": "pass", "findings": None}}
+    assert review_record.level_problems(passing(levels=null), scores, [finding("R7", "信")]) == [
+        "finding R7 is not among the findings of level 信"
+    ]
 
 
 @pytest.mark.usefixtures("leveled")

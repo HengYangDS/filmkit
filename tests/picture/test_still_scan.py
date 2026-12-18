@@ -610,3 +610,11 @@ def test_a_film_that_cannot_be_read_is_the_action_s_refusal_and_leaves_no_record
     with pytest.raises(PictureError, match="FFmpeg read no frames from the film"):
         still_scan.scan_film(packaged.edition)
     assert not packaged.edition.film_stills.exists()
+
+
+def test_a_film_that_cannot_be_read_is_a_one_line_refusal(tmp_path, monkeypatch):
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    with pytest.raises(SystemExit) as refused:
+        still_scan.main(["missing.mp4", "timeline.json", "--out", "scan.json"])
+    assert str(refused.value.code).startswith("still_scan: ")
+    assert "missing.mp4" in str(refused.value.code)
