@@ -128,12 +128,13 @@ def clear_work(receipt: Path) -> None:
     narrates in its own process, and leaves its own work after it, so a failed run's logs can be
     read until the next run and no child's receipt of an earlier run stands beside a later one.
 
-    A holder beside the folder names the run that holds it (`repository.hold`), so a second run
-    of the same receipt while the first still runs is refused, naming the first's process."""
+    A holder beside the folder names the run that holds it (`repository.held`), so a second run
+    of the same receipt while the first still runs is refused, naming the first's process, and
+    the holder is removed after the folder is cleared."""
     work = work_folder(receipt)
-    repository.hold(work)
-    if work.is_dir():
-        shutil.rmtree(work)
+    with repository.held(work):
+        if work.is_dir():
+            shutil.rmtree(work)
 
 
 def child_command(sources: tuple[str, str, str, str], ids: list[str], receipt: Path) -> list[str]:

@@ -52,6 +52,7 @@ takes no host ticket.
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 import sys
 import traceback
@@ -298,19 +299,16 @@ def build(table: nodes.Table, targets: Iterable[str] = ()) -> Built:
     refused or failed, or held by a gate that did not pass, left as it stands (`Built.held`);
     nothing runs where the closure must be scheduled otherwise (`refusals`) or the host lacks a
     program its heavy work's tools name (`missing_tools`)."""
-    try:
-        holder = repository.hold(repository.ROOT / HOLDER)
-    except repository.HeldError as held:
-        return Built(refused=[f"another build of this film runs now: {held}"])
-    except OSError:
-        # A tree that cannot hold the claim cannot hold the build either: its own first write
-        # fails in one line, and the claim is no part of that failure.
-        holder = None
-    try:
+    with contextlib.ExitStack() as stack:
+        try:
+            stack.enter_context(repository.held(repository.ROOT / HOLDER))
+        except repository.HeldError as held:
+            return Built(refused=[f"another build of this film runs now: {held}"])
+        except OSError:
+            # A tree that cannot hold the claim cannot hold the build either: its own first write
+            # fails in one line, and the claim is no part of that failure.
+            pass
         return held_build(table, targets)
-    finally:
-        if holder is not None:
-            holder.unlink(missing_ok=True)
 
 
 def held_build(table: nodes.Table, targets: Iterable[str]) -> Built:

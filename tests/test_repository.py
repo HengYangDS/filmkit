@@ -8,10 +8,134 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
 import filmkit.repository as repository
+
+# A child process that holds a folder, delaying its check of one process number by `delay`
+# seconds, so two children that find the same stale holder meet at the claim.
+CLAIM = """
+import sys, time
+from pathlib import Path
+import filmkit.repository as repository
+
+folder, dead, delay = Path(sys.argv[1]), sys.argv[2], float(sys.argv[3])
+original = repository.started
+
+def delayed(pid):
+    answer = original(pid)
+    if str(pid) == dead and delay:
+        time.sleep(delay)
+    return answer
+
+repository.started = delayed
+try:
+    holder = repository.hold(folder)
+except repository.HeldError as refused:
+    print("REFUSED", refused, flush=True)
+else:
+    print("HELD", holder.read_text().splitlines()[0], flush=True)
+    sys.stdin.read()
+"""
+
+# A child process that writes a holder the way an earlier writer did: create the file first,
+# then stall a second before writing its text, so the holder reads unreadable while it stands.
+STALLED_WRITER = """
+import os, sys, time
+from pathlib import Path
+import filmkit.repository as repository
+
+folder = Path(sys.argv[1])
+real_fdopen, real_link = os.fdopen, os.link
+
+def slow_fdopen(*args, **kwargs):
+    time.sleep(1.0)
+    return real_fdopen(*args, **kwargs)
+
+def slow_link(src, dst, *args, **kwargs):
+    if Path(dst).name.endswith(".holder"):
+        time.sleep(1.0)
+    return real_link(src, dst, *args, **kwargs)
+
+os.fdopen, os.link = slow_fdopen, slow_link
+print("STARTED", flush=True)
+try:
+    holder = repository.hold(folder)
+except repository.HeldError as refused:
+    print("REFUSED", refused, flush=True)
+else:
+    print("HELD", holder.read_text().splitlines()[0], flush=True)
+    sys.stdin.read()
+"""
+
+
+def test_two_processes_finding_a_stale_holder_let_one_take_it(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    ended = subprocess.Popen([sys.executable, "-c", "pass"])
+    ended.wait(timeout=30)
+    folder = tmp_path / "work"
+    holder = tmp_path / ".work.holder"
+    holder.write_text(f"{ended.pid}\n{repository.started(ended.pid)}\n")
+
+    def claim(delay: float) -> subprocess.Popen:
+        return subprocess.Popen(
+            [sys.executable, "-B", "-c", CLAIM, str(folder), str(ended.pid), str(delay)],
+            cwd=root,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+
+    first, second = claim(0.0), claim(0.5)
+    try:
+        answers = [first.stdout.readline().split()[0], second.stdout.readline().split()[0]]
+    finally:
+        for child in (first, second):
+            if child.stdin:
+                child.stdin.close()
+            child.wait(timeout=30)
+            if child.stdout:
+                child.stdout.close()
+    assert sorted(answers) == ["HELD", "REFUSED"]
+
+
+def test_a_writer_delayed_before_its_holder_is_readable_is_not_overtaken(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    folder = tmp_path / "work"
+    child = subprocess.Popen(
+        [sys.executable, "-B", "-c", STALLED_WRITER, str(folder)],
+        cwd=root,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert child.stdout.readline().strip() == "STARTED"
+        time.sleep(0.1)
+        holder = repository.hold(folder)
+        answer = child.stdout.readline().strip()
+    finally:
+        if child.stdin:
+            child.stdin.close()
+        child.wait(timeout=30)
+        if child.stdout:
+            child.stdout.close()
+    assert answer.startswith("REFUSED")
+    assert holder.read_text().splitlines()[0] == str(os.getpid())
+
+
+def test_held_removes_the_holder_when_the_outermost_block_ends(tmp_path):
+    folder = tmp_path / "work"
+    with repository.held(folder) as holder:
+        assert holder.exists()
+        with repository.held(folder) as nested:
+            assert nested == holder
+            assert holder.exists()
+        assert holder.exists()
+    assert not holder.exists()
+
 
 DECLARATION = "content/film.toml"
 

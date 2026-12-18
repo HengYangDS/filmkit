@@ -249,7 +249,7 @@ def test_a_holder_whose_process_ended_does_not_refuse(root):
     holder.write_text(f"{ended.pid}\n{repository.started(ended.pid)}\n")
     processes.clear_work(receipt)
     assert not work.exists()
-    holder.unlink()
+    assert not holder.exists()
 
 
 @pytest.fixture

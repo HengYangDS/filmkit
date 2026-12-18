@@ -112,34 +112,36 @@ def narrate(request: Request) -> None:
             print(json.dumps(_planned(job, request), ensure_ascii=False))
         return
     # What an earlier run for this receipt left of its processes goes before anything else.
-    processes.clear_work(request.receipt)
-    retained = [reuse_or_refuse(job) for job in jobs]
-    # A take whose request differs from its job's only by the part's digest, as after a rename of
-    # the part's keys or an edit that leaves the spoken text, is carried before the jobs still to
-    # make are gathered, so none reaches the narration's processes (`filmkit.narration.carry`).
-    retained, carried_from = carry.carried(request, jobs, retained)
-    # Each heard take of a segment to generate is placed at its thought's planned name before the
-    # processes are given the segments, so that each process reuses it as this run does.
-    for job, record in zip(jobs, retained, strict=True):
-        if record is None:
-            carry.kept(request, job)
-    made = {
-        segment: {"state": "carried", "carried_from": fingerprint}
-        for segment, fingerprint in carried_from.items()
-    }
-    pending = [job for job, record in zip(jobs, retained, strict=True) if record is None]
-    if len(pending) > 1 and processes.count() > 1:
-        retained, made_by = narrated_in_processes(request, jobs, pending)
-        made |= {
-            segment: {"state": "generated", "process": number}
-            for segment, number in made_by.items()
+    with repository.held(processes.work_folder(request.receipt)):
+        processes.clear_work(request.receipt)
+        retained = [reuse_or_refuse(job) for job in jobs]
+        # A take whose request differs from its job's only by the part's digest, as after a rename
+        # of the part's keys or an edit that leaves the spoken text, is carried before the jobs
+        # still to make are gathered, so none reaches the narration's processes
+        # (`filmkit.narration.carry`).
+        retained, carried_from = carry.carried(request, jobs, retained)
+        # Each heard take of a segment to generate is placed at its thought's planned name before
+        # the processes are given the segments, so that each process reuses it as this run does.
+        for job, record in zip(jobs, retained, strict=True):
+            if record is None:
+                carry.kept(request, job)
+        made = {
+            segment: {"state": "carried", "carried_from": fingerprint}
+            for segment, fingerprint in carried_from.items()
         }
-    model = load_voice_model() if any(record is None for record in retained) else None
-    records = [
-        _narrated(model, job, record, made.get(job.segment["id"]))
-        for job, record in zip(jobs, retained, strict=True)
-    ]
-    write_receipt(request.receipt, records, merge=request.merge)
+        pending = [job for job, record in zip(jobs, retained, strict=True) if record is None]
+        if len(pending) > 1 and processes.count() > 1:
+            retained, made_by = narrated_in_processes(request, jobs, pending)
+            made |= {
+                segment: {"state": "generated", "process": number}
+                for segment, number in made_by.items()
+            }
+        model = load_voice_model() if any(record is None for record in retained) else None
+        records = [
+            _narrated(model, job, record, made.get(job.segment["id"]))
+            for job, record in zip(jobs, retained, strict=True)
+        ]
+        write_receipt(request.receipt, records, merge=request.merge)
 
 
 def narrated_in_processes(
