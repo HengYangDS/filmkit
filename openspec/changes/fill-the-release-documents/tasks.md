@@ -20,4 +20,4 @@
 
 - [x] 5.1 The owner's answer on the README rule (design decision 8) is recorded, and the rule is built or left out as answered: left out (D-252).
 - [x] 5.2 An independent review of the whole change is answered in code or in this design.
-- [ ] 5.3 The archive's full proof passes at the archived head.
+- [x] 5.3 The archive's full proof passes at the archived head.
