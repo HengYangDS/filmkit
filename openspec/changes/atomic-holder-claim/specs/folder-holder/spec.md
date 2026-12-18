@@ -1,3 +1,8 @@
+## Purpose
+
+Hold a folder for one run at a time: a holder's claim is atomic, a stale holder is taken by
+one process, and a held folder's holder is removed when its run ends.
+
 ## ADDED Requirements
 
 ### Requirement: A stale holder is claimed by one process at a time
