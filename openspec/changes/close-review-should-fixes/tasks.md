@@ -103,6 +103,6 @@
 ## 21. Acceptance
 
 - [x] 21.1 The bundled `openspec validate --changes close-review-should-fixes --strict` passes and `openspec status --change close-review-should-fixes` reports every artifact complete.
-- [ ] 21.2 `mise run check` passes on the change: the Node tests, the Markdown check and the Python suite.
+- [x] 21.2 `mise run check` passes on the change: the Node tests, the Markdown check and the Python suite.
 - [x] 21.3 The light suite of the touched tests passes: `pytest` on `tests/captions/test_phrasing.py`, `tests/delivery/test_packaging.py`, `tests/graph/test_build.py`, `tests/graph/test_keep.py`, `tests/graph/test_preview.py`, `tests/narration/test_audition.py`, `tests/narration/test_judgment.py`, `tests/narration/test_pronunciation.py`, `tests/narration/test_references.py`, `tests/narration/test_run_on.py`, `tests/narration/test_script_edits.py`, `tests/narration/test_selection.py`, `tests/narration/test_take_edges.py`, `tests/picture/test_derived_pair.py`, `tests/picture/test_sync_audit.py`, `tests/review/test_measurement.py`, `tests/review/test_measurement_frames.py`, `tests/soundtrack/test_assembly.py`, `tests/soundtrack/test_level.py`, `tests/test_media.py` and `tests/test_supply.py`; its record is kept under `build/evidence/close-review-should-fixes/`.
 - [ ] 21.4 A full proof passes under one host ticket on the landed head; its record is kept under `build/evidence/close-review-should-fixes/`.
