@@ -3,6 +3,8 @@ shot plan, all read from the runtime its edition's timeline states."""
 
 import test_packaging
 
+import pytest
+
 import filmkit.delivery.packaging as delivery_packaging
 import filmkit.production as production
 import filmkit.repository as repository
@@ -45,3 +47,23 @@ def test_the_shot_plan_states_the_runtime_of_its_timeline(packaging_root):
     delivery_packaging.refresh_shot_plan(edition, timeline)
     plan = repository.read(edition.shot_plan)
     assert (plan["duration"], plan["fps"]) == (1477, 60)
+
+
+def test_a_wrong_fps_refuses_before_the_cover_is_written(tmp_path, monkeypatch):
+    # Finding 26: package_metadata copied the cover before it checked the fps, so a wrong-fps
+    # timeline left a cover file on disk after the refusal; the cover must not be written.
+    # (packaging_root stubs out package_metadata; call it directly on a plain root.)
+    from filmkit.delivery.packaging import PackagingError
+    from filmkit.graph import places as place_rule
+
+    edition = production.Edition("zh")
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    source_cover = tmp_path / edition.cover
+    source_cover.parent.mkdir(parents=True, exist_ok=True)
+    source_cover.write_text("cover source")
+    (tmp_path / "VERSION").write_text("1.3.0\n")
+    repository.write(edition.timeline, {"duration": RUNTIME, "fps": specification.FPS + 1})
+    target = place_rule.resolve(edition.artifacts / delivery_packaging.COVER_PNG)
+    with pytest.raises(PackagingError, match="must be at"):
+        delivery_packaging.package_metadata(edition)
+    assert not target.exists()
