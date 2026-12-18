@@ -7,4 +7,4 @@
 
 - [x] 2.1 `tests/graph/test_cli.py` passes.
 - [x] 2.2 `openspec validate derive-cli-verb-lists --strict` passes.
-- [ ] 2.3 The full proof passes under a host ticket on the head the lane takes to landing.
+- [x] 2.3 The full proof passes under a host ticket on the head the lane takes to landing.
