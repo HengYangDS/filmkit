@@ -20,4 +20,4 @@
 - [x] 2.1 The affected test files pass in the lane after `mise run bootstrap`.
 - [x] 2.2 The Markdown format check and the Vale prose check pass on the Change documents.
 - [x] 2.3 `openspec validate state-test-contracts-positively --strict` passes.
-- [ ] 2.4 The full proof passes under a host ticket on the head the lane takes to landing.
+- [x] 2.4 The full proof passes under a host ticket on the head the lane takes to landing.
