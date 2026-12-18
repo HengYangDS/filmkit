@@ -27,4 +27,4 @@
       archive, and its findings are answered in code or in the design.
 - [x] 3.3 `filmkit adopt --dry-run` runs read-only on the released films `ddwg-film` and
       `ethos-film`, and its report is recorded under `build/evidence/adopt-an-engine-release/`.
-- [ ] 3.4 The full proof passes under a host ticket on the head the lane takes to landing.
+- [x] 3.4 The full proof passes under a host ticket on the head the lane takes to landing.
