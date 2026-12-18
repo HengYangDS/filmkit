@@ -214,8 +214,24 @@ def test_a_run_that_removes_an_output_of_its_standing_keys_folder_fails(
     monkeypatch.setattr(stand_ins, "wrote", lambda name, code: timeline.unlink())
     ran("assemble")
     record = standing("assemble")
-    assert record.outcome == "error"
-    assert f"removed {records.below_root(timeline)}" in record.refusal
+    assert (record.outcome, record.refusal) == (
+        "error",
+        "the run did not leave its key's folder as its record states: "
+        f"{records.below_root(timeline)} removed",
+    )
+
+
+def test_a_held_run_that_refuses_keeps_its_own_refusal(stand_in_table):
+    keyed()
+    ran("assemble")
+    timeline = stated("assemble", "timeline")
+    with pytest.raises(SystemExit), runs.run("zh", "assemble"):
+        timeline.unlink()
+        raise SystemExit("the stand-in refuses")
+    assert (standing("assemble").outcome, standing("assemble").refusal) == (
+        "refuse",
+        "the stand-in refuses",
+    )
 
 
 def test_a_build_makes_again_in_its_key_an_output_a_person_removed(table, monkeypatch):

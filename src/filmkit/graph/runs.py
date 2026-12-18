@@ -377,21 +377,23 @@ class NodeRun:
         known = self.before.outputs if self.before else {}
         declared = self.node.outputs(self.edition)
         outputs = stated(declared, known)
-        if self.held and self.before:
+        # A run that did not pass keeps its own line; its key's folder is emptied before the next.
+        if result == "pass" and self.held and self.before:
             left = [
-                state.path
+                f"{state.path} changed"
                 for name, state in outputs.items()
                 if name in self.before.outputs and self.before.outputs[name].sha256 != state.sha256
             ]
             # `stated` keeps only what stands, so an output the run removed is named here.
             left += [
-                f"removed {state.path}"
+                f"{state.path} removed"
                 for name, state in self.before.outputs.items()
                 if name in declared and name not in outputs
             ]
             if left:
                 result = "error"
-                line = f"the run left other bytes in its key's folder: {', '.join(left)}"
+                named = ", ".join(left)
+                line = f"the run did not leave its key's folder as its record states: {named}"
         common = {
             "node": self.node.name,
             "edition": self.code,

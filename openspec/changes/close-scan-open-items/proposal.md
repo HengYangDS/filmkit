@@ -5,7 +5,7 @@ The ocr review of 18 December 2026 left three comments open after its triage
 on 19 December and stand as defects:
 
 - **b1 #38.** A run of the standing key must leave its key's folder as the standing record states
-  it. `Run.write` compares only the outputs that still stand, because `runs.stated` drops a place
+  it. `NodeRun.write` compares only the outputs that still stand, because `runs.stated` drops a place
   that is gone, so a run of that key that removes one of its outputs is recorded as passing. The
   next plan builds the output again, so no wrong bytes stay, but the record says the run kept a
   key it broke.
@@ -20,9 +20,12 @@ films' recordings first and is not in this Change.
 
 ## What Changes
 
-- `Run.write` also refuses a run of the standing key that removes an output its standing record
-  states, naming each place, in the same line as the other bytes it left.
-- `languages/zh.toml` moves 两 from `number.words` to `number.numerals`.
+- `NodeRun.write` also refuses a run of the standing key that removes an output its standing
+  record states; its line names each place as changed or removed, and a run that did not pass
+  keeps its own line.
+- `languages/zh.toml` moves 两 from `number.words` to `number.numerals`, and lists 双方 in place of
+  双, which counted inside 双语 and 双击.
+- `CHANGELOG.md` records this Change and `close-scan-findings` under `[Unreleased]`.
 
 ## Capabilities
 
@@ -34,13 +37,13 @@ None.
 
 - `run-records`: a run of the standing key fails where it removes one of the outputs that its
   standing record states.
-- `concept-contract`: a numeral carries a term's number in Chinese only with a classifier before
-  the term; 两 is such a numeral.
+- `concept-contract`: the clause carries the word's number, by the new requirement that a Chinese
+  clause carries it by a number word or by a numeral other than the singular counting with a
+  classifier before the word; 两 is such a numeral.
 
 ## Impact
 
 `src/filmkit/graph/runs.py`, `src/filmkit/languages/zh.toml` and their tests. No command, option or
-declaration field changes. The two films' Chinese texts hold no clause where 两 and a Latin-script
-term with a plural counterpart meet outside 两 + classifier before the term (read from their
-canonical texts on 19 December), so their concept checks pass alike; each film confirms this when it
-adopts the release.
+declaration field changes. The independent review ran the concept check's own function on both films'
+scripts under the old and the new table and found no clause refused under either; each film
+confirms it through `filmkit check` when it adopts the release.

@@ -59,6 +59,31 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   asset; the page is read once more before the remote check and the publish. The kit's
   `ghlane.sh` and `ghparallel.sh` stay until the films' edition flow calls the verb.
 
+### Fixed
+
+- **A run of the standing key that removes one of its outputs fails** (OpenSpec Change
+  `close-scan-open-items`). A run of a passing record's key must leave its folder as the record
+  states it, but an output the run removed was not compared and the run passed. Its line now
+  names each place as changed or removed, as in "the run did not leave its key's folder as its
+  record states: <path> removed"; a run that refused or failed keeps its own line.
+- **Chinese carries a term's number by 两 only where it counts the term** (OpenSpec Change
+  `close-scan-open-items`). 两 is a numeral, so 两个 Agent carries a number and 「Agent 分两步完成」
+  no longer does; 双方 replaces 双 among the number words, since a number word counts wherever it
+  stands and 双 counted inside 双语 and 双击. The concept check of neither film's scripts refuses a
+  clause under the new table.
+- **Forty defects that the source review of 18 December found** (OpenSpec Change
+  `close-scan-findings`). Most were refusals that left as a traceback or as the wrong error and now
+  leave as their module's one-line refusal: a malformed source manifest, review file, cast
+  derivation, script entry, dependency table or stress entry, a still scan of an unreadable file,
+  or a readback that runs past its deadline. Others now read a value as their contract states it:
+  an audio frame count is a stereo decode; `filmkit check` writes its verdict under the root it
+  asked and reads that root's film; a `**/` folder pattern covers only the names it matches; a
+  code fence closes only on a line with nothing after its marks; a quotation that opens with a
+  one-letter word keeps its opening mark; a declared reading covers every place its word occurs,
+  overlapping ones included; a face rule declares one family name, quoted or not, compared without
+  case; an entry page's `lang` and `href` are read only as attributes of their own; the continuity
+  audit reads a thought's last sample. No film's output bytes change.
+
 ## [0.48.0] - 2026-12-17
 
 ### Changed
