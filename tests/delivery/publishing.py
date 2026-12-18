@@ -47,15 +47,32 @@ CHANGELOG = """# Changelog
 - Before.
 """
 
-FAKE_GH = """import fnmatch, hashlib, json, os, shutil, sys
+FAKE_GH = """import fcntl, fnmatch, hashlib, json, os, shutil, sys, time
 from pathlib import Path
 
 state_file = Path(os.environ["FAKE_GH_STATE"])
 store = Path(os.environ["FAKE_GH_STORE"])
 log_file = Path(os.environ["FAKE_GH_LOG"])
 args = sys.argv[1:]
+command, rest = args[1], args[2:]
+name = Path(rest[1]).name if command == "upload" else ""
+# With FAKE_GH_BARRIER set, the named uploads wait until all of them have started, so a test
+# sees them overlap; sequential uploads would time out here.
+barrier = json.loads(os.environ.get("FAKE_GH_BARRIER") or "{}")
+if name and name in barrier.get("names", []):
+    marks = Path(barrier["dir"])
+    marks.mkdir(parents=True, exist_ok=True)
+    (marks / f"started-{name}").write_text("")
+    deadline = time.time() + barrier.get("wait", 15)
+    while not all((marks / f"started-{other}").exists() for other in barrier["names"]):
+        if time.time() > deadline:
+            print("barrier not met", file=sys.stderr)
+            sys.exit(1)
+        time.sleep(0.02)
 with log_file.open("a", encoding="utf-8") as log:
     log.write(json.dumps(args) + "\\n")
+lock = state_file.with_suffix(".lock").open("a")
+fcntl.flock(lock, fcntl.LOCK_EX)
 state = json.loads(state_file.read_text()) if state_file.exists() else {"releases": {}}
 state.setdefault("releases", {})
 
@@ -68,7 +85,6 @@ def option(name):
     return args[args.index(name) + 1]
 
 
-command, rest = args[1], args[2:]
 tag = rest[0]
 release = state["releases"].get(tag)
 
@@ -313,7 +329,7 @@ class Site:
 
 
 def smallest(site: Site) -> str:
-    """The first asset of the viewing set that the command uploads: the smallest by bytes."""
+    """The smallest asset of the viewing set by bytes."""
     names = set(publish.asset_names(site.release, publish.VIEWING))
     return min(
         (asset for asset in site.release.assets if asset.name in names),

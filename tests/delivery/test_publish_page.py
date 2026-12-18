@@ -2,6 +2,8 @@
 rerun that skips what the page holds, and an upload the server ends for inactivity sent again."""
 
 import json
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -19,9 +21,7 @@ def site(tmp_path, monkeypatch) -> Site:
 # The journey, a rerun, and the readback.
 
 
-def test_a_publish_creates_the_draft_uploads_in_ascending_size_publishes_and_reads_back(
-    site, capsys
-):
+def test_a_publish_creates_the_draft_uploads_the_set_publishes_and_reads_back(site, capsys):
     cli.main(["publish", TAG, "--title", TITLE, "--intro", str(site.intro)])
     report = json.loads(capsys.readouterr().out)
     release = site.release
@@ -45,8 +45,6 @@ def test_a_publish_creates_the_draft_uploads_in_ascending_size_publishes_and_rea
     assert "--draft" in calls[1] and "--verify-tag" in calls[1] and TITLE in calls[1]
     uploads = [call for call in calls if call[1] == "upload"]
     uploaded = [Path(call[3]).name for call in uploads]
-    sizes = {asset.name: asset.bytes for asset in release.assets}
-    assert [sizes[name] for name in uploaded] == sorted(sizes[name] for name in uploaded)
     assert set(uploaded) == set(names)
     assert all("--clobber" in call for call in uploads)
     assert calls[-3][1] == "edit" and "--draft=false" in calls[-3] and "--latest" in calls[-3]
@@ -206,3 +204,71 @@ def test_a_readback_whose_download_fails_is_refused(site):
     assert refused(lambda: publish.publish(site.root, TAG, TITLE, INTRO)) == (
         "The text assets cannot be downloaded: HTTP 502 Bad Gateway"
     )
+
+
+# Several connections at once.
+
+
+def two_largest(site: Site) -> tuple[str, str]:
+    """The two largest assets of the viewing set, the first uploads."""
+    names = set(publish.asset_names(site.release, publish.VIEWING))
+    largest = sorted(
+        (asset for asset in site.release.assets if asset.name in names),
+        key=lambda asset: asset.bytes,
+        reverse=True,
+    )
+    return largest[0].name, largest[1].name
+
+
+def test_pending_assets_upload_on_several_connections_at_once(site, monkeypatch):
+    first, second = two_largest(site)
+    marks = site.base / "marks"
+    block = {"names": [first, second], "dir": str(marks), "wait": 10}
+    monkeypatch.setenv("FAKE_GH_BARRIER", json.dumps(block))
+    report = publish.publish(site.root, TAG, TITLE, INTRO)
+    assert report["published"] is True
+    assert (marks / f"started-{first}").is_file()
+    assert (marks / f"started-{second}").is_file()
+
+
+def test_a_single_lane_uploads_the_largest_assets_first(site, monkeypatch):
+    monkeypatch.setattr(publish, "UPLOAD_LANES", 1)
+    publish.publish(site.root, TAG, TITLE, INTRO)
+    uploaded = [Path(call[3]).name for call in site.calls() if call[1] == "upload"]
+    sizes = {asset.name: asset.bytes for asset in site.release.assets}
+    assert [sizes[name] for name in uploaded] == sorted(
+        (sizes[name] for name in uploaded), reverse=True
+    )
+
+
+def test_a_failed_upload_cancels_the_uploads_not_yet_started(site, monkeypatch):
+    largest, second = two_largest(site)
+    monkeypatch.setattr(publish, "UPLOAD_LANES", 2)
+    real_upload = publish.upload
+    started: dict[str, threading.Event] = {}
+    attempted: list[str] = []
+    lock = threading.Lock()
+
+    def gated_upload(program, slug, tag, path):
+        name = path.name
+        with lock:
+            attempted.append(name)
+            event = started.setdefault(name, threading.Event())
+        event.set()
+        if name in (largest, second):
+            other = second if name == largest else largest
+            assert started.setdefault(other, threading.Event()).wait(10)
+        if name == largest:
+            raise publish.PublishError(f"Upload of {name} failed: HTTP 500 Internal Server Error")
+        if name == second:
+            time.sleep(0.3)
+        return real_upload(program, slug, tag, path)
+
+    monkeypatch.setattr(publish, "upload", gated_upload)
+    with pytest.raises(publish.PublishError) as refusal:
+        publish.publish(site.root, TAG, TITLE, INTRO)
+    assert str(refusal.value) == f"Upload of {largest} failed: HTTP 500 Internal Server Error"
+    assert set(attempted) == {largest, second}
+    page = site.page()
+    assert page["isDraft"] is True
+    assert {entry["name"] for entry in page["assets"]} == {second}

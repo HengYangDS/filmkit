@@ -10,7 +10,7 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   `publish-the-release-assets`). `filmkit publish TAG --title TITLE --intro FILE [--set viewing|all]
 [--dry-run]` reads the manifest the tag holds and checks the staged assets against it, composes
   the notes from the intro, the tagged changelog's section of the version and a link to it, creates
-  or reuses the draft release, uploads the assets the page lacks in ascending size, publishes the
+  or reuses the draft release, uploads the assets the page lacks, publishes the
   draft as the latest release, and reads the page and its text assets back; a rerun skips the
   assets the page holds at their digests. It carries the viewing set by default, or every asset
   with `--set all`; `--dry-run` prints the notes and the set and sends nothing. `gh` joins the host
@@ -27,6 +27,13 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   `build/artifacts/film/<code>/timeline.json` to another build, is refused in one line before the
   round's directory is written. The kit's `edition/cited-evidence.py` stays until the films' edition
   flow stops calling it.
+- **`filmkit publish` uploads a release's pending assets on several connections at once**
+  (OpenSpec Change `publish-uploads-in-parallel`). The assets the page lacks go up on four
+  connections at once, the largest first; each connection reads the page once its upload ends
+  and requires the asset at the manifest's size and SHA-256 digest. An upload that fails
+  cancels the uploads not yet started, lets the ones in progress end, and refuses naming its
+  asset; the page is read once more before the remote check and the publish. The kit's
+  `ghlane.sh` and `ghparallel.sh` stay until the films' edition flow calls the verb.
 
 ## [0.48.0] - 2026-12-17
 

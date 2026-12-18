@@ -20,11 +20,12 @@ The page carries the viewing set by default — every asset that is not a film, 
 1080p captioned film — or every asset of the manifest with `--set all`. The command creates the
 draft release where the tag has none, or reuses the draft it finds (bringing its notes to the
 notes composed now) and refuses a published page whose notes differ. Each asset of the set that
-the page does not already hold at the manifest's size and SHA-256 digest is uploaded in ascending
-size; an upload the server ends for inactivity (HTTP 408) is sent again, twice at most. The page
-is read after each upload, the draft is published as the latest release only when the remote
-assets are exactly the set at the manifest's sizes and digests, and the published page is read
-back: the release is not a draft, its body equals the notes, its assets are the set, and the text
+the page does not already hold at the manifest's size and SHA-256 digest is uploaded, the largest
+first, on `UPLOAD_LANES` connections at once; an upload the server ends for inactivity (HTTP 408)
+is sent again, twice at most. The page is read when each upload ends, a failed upload cancels the
+uploads not yet started, and the draft is published as the latest release only when the remote
+assets are exactly the set at the manifest's sizes and digests. The published page is read back:
+the release is not a draft, its body equals the notes, its assets are the set, and the text
 assets downloaded into a temporary folder hold the manifest's bytes, the checksums file listing
 every other asset at its manifest digest.
 
@@ -41,7 +42,9 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +75,9 @@ DOWNLOAD_DEADLINE = 600
 # How many times an upload is sent at most, and the seconds it waits before it is sent again.
 UPLOAD_TRIES = 3
 RETRY_SECONDS = 30
+# The connections that upload the pending assets at once: GitHub paces each connection, and
+# several add up; four keeps the largest films and the next assets moving.
+UPLOAD_LANES = 4
 # The text assets the readback downloads: the checksums file and the documents of every edition.
 TEXT_PATTERNS = ("SHA256SUMS", "*.srt", "*.vtt", "*.md", "*.png", "*.json")
 # The JSON fields a page is read with.
@@ -305,6 +311,43 @@ def upload(program: str, slug: str, tag: str, path: Path) -> None:
         raise PublishError(msg)
 
 
+def upload_and_verify(program: str, slug: str, tag: str, asset: Asset, path: Path) -> None:
+    """Upload one asset and require the page to hold it at the manifest's size and digest."""
+    upload(program, slug, tag, path)
+    current = page(program, slug, tag)
+    if current is None or not held(asset, current):
+        msg = f"{asset.name} is not on GitHub at the manifest's size and digest"
+        raise PublishError(msg)
+
+
+def upload_pending(
+    program: str, slug: str, tag: str, assets: list[Asset], staging: dict[str, Path]
+) -> None:
+    """Upload the assets on `UPLOAD_LANES` connections at once, each verified once it ends; a
+    failed upload stops the lanes from taking another asset."""
+    stop = threading.Event()
+
+    def lane(asset: Asset) -> None:
+        if stop.is_set():
+            return
+        try:
+            upload_and_verify(program, slug, tag, asset, staging[asset.name])
+        except BaseException:
+            stop.set()
+            raise
+
+    with ThreadPoolExecutor(
+        max_workers=min(UPLOAD_LANES, len(assets)), thread_name_prefix="filmkit-publish"
+    ) as pool:
+        futures = [pool.submit(lane, asset) for asset in assets]
+        try:
+            for future in as_completed(futures):
+                future.result()
+        except BaseException:
+            pool.shutdown(wait=True, cancel_futures=True)
+            raise
+
+
 def readback(
     program: str,
     work: Path,
@@ -488,18 +531,14 @@ def publish(
                 msg = f"The draft release {tag} cannot be read after its notes were edited"
                 raise PublishError(msg)
         by_name = {asset.name: asset for asset in release.assets}
-        ordered = sorted((by_name[name] for name in names), key=lambda asset: asset.bytes)
-        uploaded = skipped = 0
-        for asset in ordered:
-            if held(asset, current):
-                skipped += 1
-                continue
-            upload(program, slug, tag, staged[asset.name])
-            uploaded += 1
+        ordered = sorted(
+            (by_name[name] for name in names), key=lambda asset: asset.bytes, reverse=True
+        )
+        pending = [asset for asset in ordered if not held(asset, current)]
+        uploaded, skipped = len(pending), len(ordered) - len(pending)
+        if pending:
+            upload_pending(program, slug, tag, pending, staged)
             current = page(program, slug, tag)
-            if current is None or not held(asset, current):
-                msg = f"{asset.name} is not on GitHub at the manifest's size and digest"
-                raise PublishError(msg)
         if current is None:
             msg = f"The release {tag} cannot be read"
             raise PublishError(msg)
