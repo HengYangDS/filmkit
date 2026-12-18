@@ -509,14 +509,14 @@ def reported(planned: Plan, dry_run: bool) -> dict:
 
 def plan(edits: dict) -> Plan:
     """An edits file's edits applied to copies of every edition's sources, nothing written."""
-    if set(edits) - set(KINDS) or any(set(lists) - set(CODES) for lists in edits.values()):
-        msg = f"An edits file maps {', '.join(KINDS)} to editions"
-        raise ValueError(msg)
     if any(not isinstance(v, dict) for v in edits.values()):
         bad = next(k for k, v in edits.items() if not isinstance(v, dict))
         msg = (
             f"An edits file maps {bad} to a non-mapping value; each kind must map editions to lists"
         )
+        raise ValueError(msg)
+    if set(edits) - set(KINDS) or any(set(lists) - set(CODES) for lists in edits.values()):
+        msg = f"An edits file maps {', '.join(KINDS)} to editions"
         raise ValueError(msg)
     declared = former = None
     if any(edits.get("text", {}).values()):

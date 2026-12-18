@@ -2,7 +2,6 @@
 
 import filmkit.check as check
 import filmkit.picture.anchor_reads as anchor_reads
-import filmkit.repository as repository
 
 
 def test_the_check_s_questions_are_asked_of_the_root_the_caller_names(copied, monkeypatch):
@@ -17,8 +16,10 @@ def test_the_check_s_questions_are_asked_of_the_root_the_caller_names(copied, mo
 
     monkeypatch.setattr(check, "written", spy_written)
     monkeypatch.setattr(anchor_reads, "check", lambda **_: [])
-    real_root = repository.ROOT
-    check.asked(real_root, write=True)
-    assert all(r == real_root for r in roots_seen), (
+    # Pass a root different from repository.ROOT so the spy distinguishes them.
+    caller_root = copied
+    check.asked(caller_root, write=True)
+    assert roots_seen, "written() was never called by words(); spy did not fire"
+    assert all(r == caller_root for r in roots_seen), (
         f"words() passed a root other than the caller's to written(): {roots_seen}"
     )

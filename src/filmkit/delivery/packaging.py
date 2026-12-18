@@ -241,18 +241,19 @@ def package_metadata(edition: Edition) -> None:
     if timeline["fps"] != FPS:
         msg = f"The timeline must be at {FPS} fps"
         raise PackagingError(msg)
-    target_cover = output(COVER_PNG)
-    if not target_cover.exists() or sha(target_cover) != sha(source_cover):
-        repository.copy_placed(edition.cover, target_cover)
-    refresh_shot_plan(edition, timeline)
     chapters = read(edition.chapters)["chapters"]
     if len(chapters) != len(FILM.chapters):
         msg = f"The films have {len(FILM.chapters)} chapters, not {len(chapters)}"
         raise PackagingError(msg)
-    with Image.open(output(COVER_PNG)) as cover:
-        if cover.width * 9 != cover.height * 16:
-            msg = f"The cover must be 16:9, not {cover.width}x{cover.height}"
+    with Image.open(source_cover) as painted:
+        if painted.width * 9 != painted.height * 16:
+            msg = f"The cover must be 16:9, not {painted.width}x{painted.height}"
             raise PackagingError(msg)
+    target_cover = output(COVER_PNG)
+    if not target_cover.exists() or sha(target_cover) != sha(source_cover):
+        repository.copy_placed(edition.cover, target_cover)
+    refresh_shot_plan(edition, timeline)
+    with Image.open(output(COVER_PNG)) as cover:
         cover.convert("RGB").save(output(COVER_JPEG), quality=95)
     output(PAGE).write_text(player_page(edition, version), encoding="utf-8")
     members = viewing_members(edition)
