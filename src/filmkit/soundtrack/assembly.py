@@ -72,6 +72,7 @@ from filmkit.soundtrack.quiet import (
     shape_inner_quiet,
     thought_inner_quiet,
 )
+from filmkit.soundtrack.support import mono_frames
 from filmkit.specification import CREDITS_DURATION, PROGRAM_LEVEL, RATE
 
 if TYPE_CHECKING:
@@ -169,9 +170,7 @@ def _abrupt_thoughts(
     """
 
     def natural(group: dict) -> bool:
-        with wave.open(str(repository.ROOT / group["path"])) as audio:
-            rate = audio.getframerate()
-            pcm = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2")
+        pcm, rate = mono_frames(repository.ROOT / group["path"])
         return ending(pcm, rate)["natural"]
 
     abrupt = []

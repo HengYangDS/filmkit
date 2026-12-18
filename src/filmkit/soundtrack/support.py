@@ -21,6 +21,14 @@ def wav_frames(path: Path) -> tuple[np.ndarray, int]:
         return pcm.reshape(-1, audio.getnchannels()), audio.getframerate()
 
 
+def mono_frames(path: Path) -> tuple[np.ndarray, int]:
+    """16-bit PCM of a WAV file as one int16 mono array, its channels averaged to the nearest
+    sample, and its sample rate."""
+    pcm, rate = wav_frames(path)
+    mean = np.rint(pcm.mean(axis=1)).astype("<i2") if pcm.shape[1] > 1 else pcm[:, 0]
+    return mean, rate
+
+
 def aligned_thoughts(segment: dict) -> list[tuple[float, float, float]]:
     """Each thought's aligned first word start, last word start and last word end."""
     words = segment["words"]

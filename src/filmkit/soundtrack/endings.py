@@ -20,7 +20,7 @@ from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.run_on import ALIGNER_STEP_SECONDS
 from filmkit.narration.take_edges import decay, ending, phrase_ends
 from filmkit.soundtrack.quiet import FRAME_SECONDS, HEARD_QUIET_DBFS
-from filmkit.soundtrack.support import aligned_thoughts, wav_frames
+from filmkit.soundtrack.support import aligned_thoughts, mono_frames, wav_frames
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -68,9 +68,9 @@ def thought_endings(edition: production.Edition) -> dict:
     thoughts, abrupt = 0, []
     for record in receipt["records"]:
         for group in record["utterance_groups"]["records"]:
-            pcm, rate = wav_frames(repository.ROOT / group["path"])
+            pcm, rate = mono_frames(repository.ROOT / group["path"])
             thoughts += 1
-            if not ending(pcm[:, 0], rate)["natural"]:
+            if not ending(pcm, rate)["natural"]:
                 abrupt.append(f"{record['id']}.{group['index']}")
     return {
         "criterion": ENDING,

@@ -157,7 +157,7 @@ def segment_caption_phrases(
         raise CaptionError(msg)
     for line in phrases:
         if not units(line):
-            msg = f"Authored captions require a spoken unit on every line: {line}"
+            msg = f"Every caption line requires a spoken unit: {line}"
             raise CaptionError(msg)
         if "\n" in line or len(line) > limit:
             msg = (

@@ -19,6 +19,7 @@ import filmkit.soundtrack.assembly as soundtrack_assembly
 from filmkit.captions import CaptionError
 from filmkit.captions.timing import caption_receipt_fields
 from filmkit.film import FILM
+from filmkit.soundtrack.support import mono_frames
 
 REPOSITORY = repository.ROOT
 RATE = 48000
@@ -272,6 +273,36 @@ def test_assembly_refuses_thought_takes_cut_inside_their_last_syllable(two_chapt
         match=r"^Thought takes end abruptly without a declared release: 01\.1, 02\.2$",
     ):
         soundtrack_assembly.assemble(two_chapters)
+
+
+def test_assembly_reads_a_stereo_thought_take_as_the_mean_of_its_channels(
+    two_chapters, monkeypatch
+):
+    # The take's last 30 ms are anti-phase: the mean of its channels is the silence the mono take
+    # ends in, while the samples read flat, or one channel alone, end in a loud tone.
+    bind_thought_takes(two_chapters)
+    path = repository.ROOT / "take-01-1.wav"
+    with wave.open(str(path)) as audio:
+        mono = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2").copy()
+    stereo = np.stack([mono, mono], axis=1)
+    stereo[-round(0.03 * RATE) :] = (1000, -1000)
+    with wave.open(str(path), "wb") as audio:
+        audio.setnchannels(2)
+        audio.setsampwidth(2)
+        audio.setframerate(RATE)
+        audio.writeframes(stereo.astype("<i2").tobytes())
+    monkeypatch.setattr(media, "decoded_recording", decoding)
+    with pytest.raises(Decoded):
+        soundtrack_assembly.assemble(two_chapters)
+
+
+def test_the_mean_of_two_channels_is_rounded_to_the_nearest_sample(tmp_path):
+    with wave.open(str(tmp_path / "stereo.wav"), "wb") as audio:
+        audio.setnchannels(2)
+        audio.setsampwidth(2)
+        audio.setframerate(RATE)
+        audio.writeframes(np.array([(1, 2), (3, 4)], dtype="<i2").tobytes())
+    assert mono_frames(tmp_path / "stereo.wav")[0].tolist() == [2, 4]
 
 
 def test_a_declared_release_lets_its_thought_take_end_abruptly(two_chapters, monkeypatch):

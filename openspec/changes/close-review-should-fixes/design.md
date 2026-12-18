@@ -122,9 +122,12 @@ and tests read.
 ### 13. A take is read channel-aware
 
 `judgment.measured` and `run_on_judged` read a WAV as mono whatever `getnchannels()` says, so a
-stereo take is read as interleaved samples at double length. Both read through one helper that
-reshapes by channel and averages the channels to one int16 mono array, the form
-`take_edges` reads.
+stereo take is read as interleaved samples at double length. The assembly's `_abrupt_thoughts`
+and the review's `endings.thought_endings` read a take's ending the same way. All four read
+through one helper, `soundtrack.support.mono_frames`, that reshapes by channel and averages the
+channels to the nearest int16 sample, the form `take_edges` reads. The average is rounded to the
+nearest sample: truncating it shifts a take's quiet ending by half a sample. Tests:
+`tests/narration/test_judgment.py`, `tests/soundtrack/test_assembly.py`.
 
 ### 14. A missing cast reference is a cast refusal
 
@@ -134,8 +137,9 @@ raises `RuntimeError` naming the reference.
 
 ### 15. Audition writes its proposals whole
 
-`audition` writes `proposals` with `write_text`. It now calls `repository.write(proposals, rows)`,
-which writes the same serialized JSON through a partial file replaced whole; the existing
+`audition` writes `proposals` with `write_text`. It now calls `repository.write_text(proposals,
+repository.serialized(rows))`, which writes the same serialized JSON through a partial file
+replaced whole; `repository.write` takes a JSON object, and these proposals are an array. The existing
 `FileExistsError` guard for an existing file stays.
 
 ### 16. Every changed thought says a spoken unit

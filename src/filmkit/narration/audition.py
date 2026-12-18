@@ -215,7 +215,7 @@ def audition(
                 None,
             )
         rows.append(row)
-    repository.write(proposals, rows)
+    repository.write_text(proposals, repository.serialized(rows))
     proposed = {f"{row['segment']}.{row['index']}": row["proposed_seed"] for row in rows}
     ear = [f"{row['segment']}.{row['index']}" for row in rows if row["for_the_ear"]]
     said = {"proposals": str(proposals.relative_to(repository.ROOT)), "proposed": proposed}
