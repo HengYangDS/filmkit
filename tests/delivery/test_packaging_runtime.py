@@ -1,9 +1,8 @@
 """Packaging a film of an odd number of seconds: its keyframe grid, its finished-film check and its
 shot plan, all read from the runtime its edition's timeline states."""
 
-import test_packaging
-
 import pytest
+import test_packaging
 
 import filmkit.delivery.packaging as delivery_packaging
 import filmkit.production as production
