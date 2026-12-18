@@ -527,6 +527,9 @@ def compare_derived(edition: Edition, receipt: dict) -> dict:
     bound = equivalence.current_bindings(edition)
     with seam.phase("composition"):
         composition = equivalence.composition_report(edition, work)
+    if equivalence.current_bindings(edition) != bound:
+        msg = "A picture, the composition or the timeline changed while they were compared"
+        raise PictureError(msg)
     derived = receipt["derived"]
     findings = equivalence.findings_of(composition, None, edition.code)
     if not findings and composition["band"] != derived["band"]:

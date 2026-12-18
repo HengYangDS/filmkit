@@ -329,7 +329,7 @@ class NodeRun:
             )
             self.held = self.key is not None and intact(self.before, self.key)
             if self.key:
-                key_folders(node, edition, self.key)
+                key_folders(node, edition, self.key, self.before)
         self.label, self.outer = nodes.key(node.name, code), os.environ.get(opens.NODE)
         self.outer_key = os.environ.get(places.KEY)
         self.meter = host.start()
@@ -409,14 +409,21 @@ def intact(record: records.RunRecord | None, run_key: str) -> bool:
     return all(compared.result in ("same", "touched") for compared in found)
 
 
-def key_folders(node: nodes.Node, edition: Edition | None, run_key: str) -> None:
+def key_folders(
+    node: nodes.Node,
+    edition: Edition | None,
+    run_key: str,
+    before: records.RunRecord | None,
+) -> None:
     """Make the run's key folder of each output but a store, where its owner writes as it wrote
     at the place of today. Before a run into the key of a replaced record, which a refused or
-    interrupted build left and an undo returns to, each folder is emptied first and the replaced
-    record removed: a run there writes anew, and a package states when it was made."""
+    interrupted build left and an undo returns to, or into the key of a record of this key that
+    did not pass, each folder is emptied first and the replaced record removed: a run there
+    writes anew, and a package states when it was made."""
     code = edition.code if edition else None
     kept = records.replaced(node.name, code, run_key)
-    again = kept.is_file()
+    failed = before is not None and before.key == run_key and before.outcome != "pass"
+    again = kept.is_file() or failed
     with places.today():
         outputs = node.outputs(edition)
     for name, place in outputs.items():

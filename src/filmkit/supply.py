@@ -163,7 +163,18 @@ def supply_browser() -> dict:
         "install",
         f"{product}@{version}",
     ]
-    repository.run([*installer, "--path", str(folder)], timeout=DEADLINE)
+    try:
+        repository.run([*installer, "--path", str(folder)], timeout=DEADLINE)
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        if isinstance(error, OSError):
+            why = " ".join(str(error).split())
+        else:
+            why = repository.last_line(error)
+        msg = (
+            f"The {product}@{version} browser build could not be installed to "
+            f"{repository.relative(folder)}: {why}"
+        )
+        raise SupplyError(msg) from None
     executable = picture_browser.supplied_browser()
     if not executable.is_file() or repository.sha(executable) != picture_browser.BROWSER_SHA256:
         msg = f"The {product}@{version} browser build differs from the pinned SHA-256"
@@ -262,12 +273,21 @@ def supply_models() -> list[dict]:
     """Download each pinned model snapshot into its folder and check its weights."""
     models = []
     for snapshot in SNAPSHOTS:
-        snapshot_download(
-            snapshot.repo,
-            revision=snapshot.revision,
-            allow_patterns=list(snapshot.files),
-            local_dir=repository.ROOT / snapshot.folder,
-        )
+        address = f"{constants.ENDPOINT}/{snapshot.repo} at {snapshot.revision}"
+        try:
+            snapshot_download(
+                snapshot.repo,
+                revision=snapshot.revision,
+                allow_patterns=list(snapshot.files),
+                local_dir=repository.ROOT / snapshot.folder,
+            )
+        except OSError as error:
+            why = " ".join(str(error).split())
+            msg = (
+                f"The {snapshot.name} model could not be downloaded from {address} to "
+                f"{snapshot.folder}: {why}"
+            )
+            raise SupplyError(msg) from None
         try:
             snapshot.verify()
         except SnapshotError as error:

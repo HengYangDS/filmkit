@@ -363,7 +363,7 @@ def held_build(table: nodes.Table, targets: Iterable[str]) -> Built:
     if built.status == child_processes.FINISHED:
         try:
             keep.clean(table, closure)
-        except (OSError, ValueError, KeyError) as error:
+        except (OSError, ValueError, KeyError, TypeError) as error:
             # A record the cleanup cannot read ends the cleanup alone: the build's own outcome
             # stands, and the file it could not read stays as it was.
             print(f"build complete; the cleanup did not finish: {error}", file=sys.stderr)

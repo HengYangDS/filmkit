@@ -140,6 +140,20 @@ def test_a_build_of_one_edition_keeps_what_the_other_left_in_a_folder_both_write
     assert "cover:en" in built.adopted
 
 
+def test_a_rerun_into_the_key_of_a_refused_record_starts_with_its_folder_empty(table, monkeypatch):
+    refused = covering(table, monkeypatch, refuse="zh")
+    assert build.build(refused, ["all"]).status == 1
+    key = key_of("cover", "zh")
+    assert records.read(records.place("cover", "zh")).outcome == "refuse"
+    put(f"covers/cover/{key}/stale.txt", "partial output of the refused run")
+    allowed = covering(table, monkeypatch)
+    assert build.build(allowed, ["all"]).status == 0
+    assert key_of("cover", "zh") == key
+    folder = repository.ROOT / f"covers/cover/{key}"
+    assert not (folder / "stale.txt").exists()
+    assert (folder / "zh.txt").read_text() == "cover of timeline of the zh script"
+
+
 def test_a_refused_build_removes_nothing(table, monkeypatch):
     assert build.build(table, ["all"]).status == 0
     first = key_of("assemble")

@@ -137,11 +137,12 @@ def _toleranced_gain(offset: float, tolerance_db: float, limit_db: float, peak: 
     """The static gain that moves a level offset to the edge of its tolerance, in dB.
 
     The gain moves by at most the limit, and a raised level keeps its peak, as a fraction of
-    full scale, below -1 dBFS.
+    full scale, below -1 dBFS: a peak already over the ceiling leaves the gain at zero.
     """
     gain = max(-limit_db, min(limit_db, offset - math.copysign(tolerance_db, offset)))
     if gain > 0 and peak > 0:
-        gain = min(gain, 20 * math.log10(10 ** (PEAK_CEILING_DBFS / 20) / peak))
+        ceiling = 20 * math.log10(10 ** (PEAK_CEILING_DBFS / 20) / peak)
+        gain = max(0.0, min(gain, ceiling))
     return round(max(gain, -limit_db), 2)
 
 

@@ -157,6 +157,30 @@ def test_a_takes_speaking_rate_is_its_thoughts_in_the_flow_record(narrated, voic
     assert line == {"passes": False, "rate": 3.75, "line": 3.5}
 
 
+def test_a_stereo_take_is_measured_at_its_true_length_and_as_the_mean_of_its_channels(
+    narrated, voiced
+):
+    record = narrated([voiced(seconds=0.8), voiced()])
+    bench, _held = narration_judgment.studio("en", [record])
+    child = record["utterance_groups"]["records"][0]
+    path, said = repository.ROOT / child["path"], child["spoken_text"]
+    with wave.open(str(path)) as source:
+        mono = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
+    # One channel one above the take's waveform and the other one below: their mean is the take.
+    delta = np.where(np.arange(len(mono)) % 2, -1, 1).astype(np.int32)
+    stereo = np.stack([mono + delta, mono - delta], axis=1).astype("<i2")
+    stereo_path = path.with_name("26-01-stereo.wav")
+    with wave.open(str(stereo_path), "wb") as stereo_file:
+        stereo_file.setparams((2, 2, 24000, 0, "NONE", "not compressed"))
+        stereo_file.writeframes(stereo.tobytes())
+    mono_take = narration_judgment.measured(path, "26.1", said, bench)
+    stereo_take = narration_judgment.measured(stereo_path, "26.1", said, bench)
+    assert (mono_take["seconds"], mono_take["short"]) == (len(mono) / 24000, True)
+    for take in mono_take, stereo_take:
+        take.pop("path"), take.pop("wav_sha256")
+    assert stereo_take == mono_take
+
+
 def test_a_take_that_holds_a_sound_after_its_last_word_is_refused():
     held = narration_judgment.Held({})
     take = {**measured(), "sound_after_last_word": BREATH}

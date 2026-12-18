@@ -106,6 +106,25 @@ def test_a_take_recorded_under_the_whole_former_contract_is_selected_after_the_s
     assert selected["records"] == edition["receipt"]["records"]
 
 
+def test_selection_refuses_an_alignment_without_a_segment_record(edition):
+    edition["alignment"]["records"].clear()
+    write_edition(edition)
+    sid = edition["script"]["segments"][0]["id"]
+    named = f"{PERFORMANCE['alignment']}: the alignment holds no record of segment {sid}"
+    with pytest.raises(narration_selection.SelectionError, match=named):
+        narration_selection.select(Edition("en"))
+    assert not Edition("en").narration_selected.exists()
+
+
+def test_narrated_names_a_segment_without_an_alignment_record(edition):
+    sid = edition["script"]["segments"][0]["id"]
+    with pytest.raises(
+        narration_selection.SelectionError,
+        match=f"{sid}: the alignment holds no record of the segment",
+    ):
+        narration_selection.narrated(edition["script"], edition["receipt"]["records"], {})
+
+
 @pytest.mark.parametrize(
     ("tamper", "error", "message"),
     [

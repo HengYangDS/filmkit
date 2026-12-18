@@ -148,6 +148,20 @@ def test_a_chapter_away_from_the_film_level_is_brought_within_tolerance():
     )
 
 
+def test_a_peak_over_the_ceiling_never_lowers_a_quiet_chapter_or_segment():
+    # A raised soft chapter whose peak is over the ceiling is not lowered: the tolerance
+    # asks to raise it, so the ceiling leaves its gain at zero.
+    quiet = {"loud": [-21.0, -21.0], "soft": [-22.0, -22.0]}
+    assert soundtrack_level.chapter_level_gains(quiet, {"loud": 0.5, "soft": 0.99}, 0.3) == {
+        "loud": -0.2,
+        "soft": 0.0,
+    }
+    levels = {"01": [-21.0, -21.0], "02": [-22.0, -22.0]}
+    assert soundtrack_level.segment_level_gains(
+        levels, {"01": "body", "02": "body"}, {"01": 0.5, "02": 0.99}, 0.3
+    ) == {"01": -0.2, "02": 0.0}
+
+
 def test_a_segment_away_from_its_chapter_is_brought_within_tolerance():
     # Three segments of one chapter and the one segment of another. The first chapter's
     # median thought is -21.0 LUFS; segment 03 stands 0.8 dB under it.

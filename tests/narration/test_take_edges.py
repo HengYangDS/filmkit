@@ -285,3 +285,10 @@ def test_what_ends_the_last_word_is_no_sound_after_it():
     # A voice that only decays.
     fading, end = after_word(voiced(0.25) * np.exp(-np.arange(round(0.25 * RATE)) / 480))
     assert narration_take_edges.sound_after(fading, RATE, end) is None
+
+
+def test_a_take_shorter_than_one_ten_ms_frame_does_not_end_naturally():
+    measured = narration_take_edges.ending(np.zeros(100, "<i2"), RATE)
+    assert measured["end_ratio"] == 0
+    assert measured["seconds"] == round(100 / RATE, 3)
+    assert measured["natural"] is False

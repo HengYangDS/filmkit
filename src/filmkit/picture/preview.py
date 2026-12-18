@@ -77,41 +77,52 @@ def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) 
     timeline = repository.read(edition.timeline)
     start, end = stretch(timeline, edition.runtime_in(timeline), chapter, span)
     folder = repository.ROOT / WORK / f"{code}-{start}-{end}"
-    if folder.exists():
-        shutil.rmtree(folder)
-    picture = Rendered(True, folder / "stage", folder / "picture.mp4", folder / "render.json")
-    bound = judged_inputs(edition)
-    stages = [(folder / "stage-uncaptioned", False)] + [(picture.stage, True)] * (not audit_only)
-    for stage, captions in stages:
-        rendering.stage_picture(
-            edition, stage, end - start, *VIEWING.size, start, captions=captions
-        )
-    with measured("audits"):
-        gates.audited(edition, folder / "audits", folder / "stage-uncaptioned", (start, end))
-        judged = gates.audit_findings(edition, folder / "audits", (start, end))
-    again = judged_inputs(edition)
-    changed = [now.path for name, now in again.items() if bound[name].sha256 != now.sha256]
-    if changed:
-        raise PictureError(f"{', '.join(changed)} changed while the {code} preview judged it")
-    judgement(folder, (start, end), {name: state.sha256 for name, state in bound.items()}, judged)
-    if audit_only:
-        return 1 if judged.gated else 0
-    with measured("draw"):
-        draw(picture, end - start)
-    movie = folder / "preview.mp4"
-    mux(edition, picture.file, movie, start, end - start)
     try:
-        record = still_scan.judged(movie, edition.timeline, start=start)
-    except still_scan.StillScanError as error:
-        raise PictureError(str(error)) from error
-    repository.write(folder / "stills.json", record)
-    if record["over_limit"]:
-        print(
-            f"The {code} preview holds a still picture with "
-            f"{still_scan.limit_words(record['limit_seconds'])}: "
-            f"{still_scan.still_pictures(record['over_limit'])}"
+        holder = repository.hold(folder)
+    except repository.HeldError as error:
+        raise PictureError(str(error)) from None
+    try:
+        if folder.exists():
+            shutil.rmtree(folder)
+        picture = Rendered(True, folder / "stage", folder / "picture.mp4", folder / "render.json")
+        bound = judged_inputs(edition)
+        stages = [(folder / "stage-uncaptioned", False)] + [(picture.stage, True)] * (
+            not audit_only
         )
-    return 1 if judged.gated or record["over_limit"] else 0
+        for stage, captions in stages:
+            rendering.stage_picture(
+                edition, stage, end - start, *VIEWING.size, start, captions=captions
+            )
+        with measured("audits"):
+            gates.audited(edition, folder / "audits", folder / "stage-uncaptioned", (start, end))
+            judged = gates.audit_findings(edition, folder / "audits", (start, end))
+        again = judged_inputs(edition)
+        changed = [now.path for name, now in again.items() if bound[name].sha256 != now.sha256]
+        if changed:
+            raise PictureError(f"{', '.join(changed)} changed while the {code} preview judged it")
+        judgement(
+            folder, (start, end), {name: state.sha256 for name, state in bound.items()}, judged
+        )
+        if audit_only:
+            return 1 if judged.gated else 0
+        with measured("draw"):
+            draw(picture, end - start)
+        movie = folder / "preview.mp4"
+        mux(edition, picture.file, movie, start, end - start)
+        try:
+            record = still_scan.judged(movie, edition.timeline, start=start)
+        except still_scan.StillScanError as error:
+            raise PictureError(str(error)) from error
+        repository.write(folder / "stills.json", record)
+        if record["over_limit"]:
+            print(
+                f"The {code} preview holds a still picture with "
+                f"{still_scan.limit_words(record['limit_seconds'])}: "
+                f"{still_scan.still_pictures(record['over_limit'])}"
+            )
+        return 1 if judged.gated or record["over_limit"] else 0
+    finally:
+        holder.unlink(missing_ok=True)
 
 
 def holding(edition: Edition) -> str | None:

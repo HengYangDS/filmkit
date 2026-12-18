@@ -220,7 +220,6 @@ def verify_media(edition: production.Edition, path: Path, rendition: production.
     tags = data["format"]["tags"]
     language = edition.declaration.iso639_2
     release, names = packaging.delivered_tags(edition, rendition), packaging.track_names(edition)
-    tolerance = media.DURATION_TOLERANCE
     if not (
         audio is not None
         and video.get("field_order", "progressive") in ("progressive", "unknown")
@@ -230,7 +229,7 @@ def verify_media(edition: production.Edition, path: Path, rendition: production.
         )
         and video.get("level") == specification.H264_LEVELS[size[1]]
         and (int(audio["sample_rate"]), audio["channels"]) == (RATE, 2)
-        and abs(float(audio["duration"]) - runtime) < tolerance
+        and media.durations_hold(data, runtime)
         and any(s.get("disposition", {}).get("attached_pic") for s in data["streams"])
         and tags.get("artist") == specification.AUTHOR
         and tags.get("author", tags.get("com.apple.quicktime.author")) == specification.AUTHOR

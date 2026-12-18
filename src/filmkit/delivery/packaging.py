@@ -575,7 +575,7 @@ def check_delivered_film(path: Path, edition: Edition, rendition: Rendition) -> 
         sounds
         and int(movie["nb_frames"]) == runtime * FPS
         and (movie["avg_frame_rate"], movie.get("has_b_frames")) == (f"{FPS}/1", 0)
-        and float(info["format"]["duration"]) == float(sounds[0]["duration"]) == runtime
+        and media.durations_hold(info, runtime)
         and any(stream.get("disposition", {}).get("attached_pic") for stream in streams)
         and all(tags.get(key) == expected.get(key) for key in {*expected, "hd_video"})
         and only_release_keys(tags, expected)

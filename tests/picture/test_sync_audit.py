@@ -41,6 +41,15 @@ def frames(a, b, label, scene="01"):
     return [line(a + k / 10, label, scene=scene) for k in range(round((b - a) * 10) + 1)]
 
 
+def test_a_trace_time_written_to_hundredths_matches_its_frame():
+    # The trace sampled 8/30 s as 0.2667 and printed it to hundredths, 0.27; the grid time
+    # 0.251 lies within half a step of the sample and beyond it of the printed time.
+    frames = {0.27: {"01": {"name"}}}
+    step = 1 / 30
+    assert picture_sync_audit.nearest_frame(frames, [0.27], 0.251, step) == frames[0.27]
+    assert picture_sync_audit.nearest_frame(frames, [0.27], 0.295, step) == {}
+
+
 def test_labels_are_judged_against_their_spoken_clause():
     trace = [
         line(1.1, "Test the judgment"),

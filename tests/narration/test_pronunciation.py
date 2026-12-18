@@ -99,6 +99,15 @@ def test_each_edition_s_reviewed_pronunciation_passes_its_target_checks(code):
             stress("acquisition", arpabet=["AE2", "K", "W", "Z", "IH1", "SH", "AH0", "N"]),
             "Contradictory lexical stress phones for acquisition",
         ),
+        (stress("acquisition", arpabet=5), "Invalid lexical stress target for acquisition"),
+        (
+            stress("acquisition", arpabet="AE2 K W AH0"),
+            "Invalid lexical stress target for acquisition",
+        ),
+        (
+            stress("acquisition", arpabet=["AE2", "K", 5, "AH0"]),
+            "Invalid lexical stress target for acquisition",
+        ),
         (stress("acquisition", primary_syllable=2), "Contradictory lexical stress phones"),
         (stress("acquisition", secondary_syllables=[]), "Contradictory lexical stress phones"),
         (

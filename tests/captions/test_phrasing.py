@@ -22,6 +22,18 @@ def test_chinese_captions_preserve_the_exact_source():
     assert all("\n" not in phrase and len(phrase) <= 33 for phrase in phrases)
 
 
+def test_a_closing_mark_alone_stays_with_the_sentence_it_closes():
+    # A closing quote after white space joins the sentence before it, never a line of its own.
+    passage = "你好。 ”"
+    assert chinese_phrases(passage) == ["你好。 ”"]
+
+
+def test_a_caption_line_without_a_spoken_unit_is_refused():
+    segment = {"text": "你好。 ”", "caption_phrases": ["你好。", " ”"]}
+    with pytest.raises(CaptionError, match="spoken unit"):
+        captions_phrasing.segment_caption_phrases(segment, "zh")
+
+
 def test_authored_captions_preserve_complete_semantic_sentence():
     segment = {
         "text": ("工作应解决问题、检验判断及限度、改善下一次，这是三种结果，不是三份报告。"),

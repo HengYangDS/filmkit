@@ -188,15 +188,23 @@ def decode_recordings(
     edition: Edition, segments: list[dict], records: dict[str, dict]
 ) -> dict[str, np.ndarray]:
     """Decode each segment's selected recording, through a work file below the edition's
-    assembly work folder."""
+    assembly work folder: each decode fills its process's partial file, reads it back, and then
+    replaces `<segment>-source.wav` with it, so two processes decoding one segment read their
+    own bytes and the folder keeps only the final files."""
     work = repository.ROOT / "build/runtime/work/audio-assembly" / edition.code
     work.mkdir(parents=True, exist_ok=True)
-    return {
-        segment["id"]: media.decoded_recording(
-            repository.ROOT / records[segment["id"]]["path"], work / f"{segment['id']}-source.wav"
-        )
-        for segment in segments
-    }
+    decoded = {}
+    for segment in segments:
+        final = work / f"{segment['id']}-source.wav"
+        partial = repository.partial_beside(final)
+        try:
+            decoded[segment["id"]] = media.decoded_recording(
+                repository.ROOT / records[segment["id"]]["path"], partial
+            )
+            partial.replace(final)
+        finally:
+            partial.unlink(missing_ok=True)
+    return decoded
 
 
 def _boundary_measures(

@@ -352,6 +352,28 @@ def test_a_cleanup_that_cannot_read_a_round_s_list_leaves_the_build_at_zero(tabl
     assert listed.read_text() == "not a round's outputs"
 
 
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("outputs.json", '{"outputs": null}'),
+        ("player-check-artifacts.json", '{"destination": null, "members": [{"path": "m.png"}]}'),
+    ],
+)
+def test_a_cleanup_that_cannot_read_a_round_s_file_of_another_type_leaves_the_build_at_zero(
+    table, capsys, name, text
+):
+    assert build.build(table, ["all"]).status == 0
+    listed = repository.ROOT / "build/evidence/reviews/round-9" / name
+    listed.parent.mkdir(parents=True)
+    listed.write_text(text)
+    (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
+    capsys.readouterr()
+    assert build.build(table, ["all"]).status == 0
+    err = capsys.readouterr().err
+    assert "cleanup did not finish" in err and f"round-9/{name}" in err
+    assert listed.read_text() == text
+
+
 def test_a_build_writes_its_nodes_outputs_and_records_alone(table):
     build.build(table, ["all"])
     written = {

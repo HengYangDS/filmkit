@@ -245,8 +245,12 @@ def _check_syllables(value: dict, term: str) -> None:
 
 def _check_arpabet(value: dict, term: str) -> None:
     """Check that the phones' vowels and stress marks agree with the declared syllables."""
+    phones = value.get("arpabet")
+    if not isinstance(phones, list) or not all(isinstance(phone, str) for phone in phones):
+        msg = f"Invalid lexical stress target for {term}"
+        raise PronunciationError(msg)
     count = value["syllable_count"]
-    vowels = [phone for phone in value["arpabet"] if phone[-1:].isdigit()]
+    vowels = [phone for phone in phones if phone[-1:].isdigit()]
     primary = [index for index, phone in enumerate(vowels, 1) if phone.endswith("1")]
     secondary = [index for index, phone in enumerate(vowels, 1) if phone.endswith("2")]
     if (

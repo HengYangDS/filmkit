@@ -152,6 +152,14 @@ def phrases(text: str, limit: int, _code: str, _terms: tuple[str, ...] = ()) -> 
     """
     result, run = [], []
     for clause in (clause for clause in _CLAUSE.findall(text) if clause.strip()):
+        if not units(clause):
+            if run:
+                run[-1] += clause
+            elif result:
+                result[-1] += clause
+            else:
+                run.append(clause)
+            continue
         run.append(clause)
         if _mark_end(clause).endswith(tuple(LINE_ENDS)):
             result.extend(_settle(run, limit))

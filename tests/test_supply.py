@@ -311,6 +311,37 @@ def test_a_browser_build_of_other_bytes_is_refused(monkeypatch):
         cli.main(["supply"])
 
 
+def test_a_model_download_that_fails_is_refused_in_one_line(root, monkeypatch):
+    def unreachable(repo, *, revision, allow_patterns, local_dir):
+        raise OSError("network unreachable")
+
+    monkeypatch.setattr(supply, "snapshot_download", unreachable)
+    with pytest.raises(SystemExit) as refusal:
+        cli.main(["supply", "models"])
+    said = str(refusal.value)
+    voice = supply.SNAPSHOTS[0]
+    assert "\n" not in said and voice.repo in said and voice.folder in said
+    assert said.endswith("network unreachable")
+
+
+@pytest.mark.parametrize("error", ["failed", "deadline"])
+def test_a_browser_install_that_fails_is_refused_in_one_line(root, monkeypatch, error):
+    product, version = picture_browser.BROWSER
+
+    def refused(command, **_options):
+        if error == "failed":
+            raise subprocess.CalledProcessError(1, command, stderr=b"installer stopped\n")
+        raise subprocess.TimeoutExpired(command, 3600)
+
+    monkeypatch.setattr(repository, "run", refused)
+    with pytest.raises(SystemExit) as refusal:
+        cli.main(["supply", "browser"])
+    said = str(refusal.value)
+    assert "\n" not in said and f"{product}@{version}" in said
+    assert "build/runtime/tool-cache/browsers" in said
+    assert "installer stopped" in said if error == "failed" else "timed out" in said
+
+
 def test_a_download_that_fails_is_refused_in_one_line_that_names_the_file(root, monkeypatch):
     folder, calls, _ = root
 

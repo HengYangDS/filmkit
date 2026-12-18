@@ -67,6 +67,8 @@ BEFORE_CLAUSE = 0.3
 AFTER_WORDS = 0.5
 # Seconds into a thought within which the previous picture gives way.
 HOLD_WINDOW = 4
+# frame-audit.mjs writes each trace time to hundredths of a second, at most this far from it.
+TRACE_ROUNDING = 0.005
 # The verdicts of a label out of sync, and the report's counts that reviews read.
 VERDICTS = ("before-clause", "ahead-in-clause", "after-words")
 SUMMARY_KEYS = ("tolerance", "labels_judged", "labels_unmatched", "out_of_sync", *VERDICTS)
@@ -419,14 +421,16 @@ def legible_frames(trace_lines: Iterable[str]) -> dict[float, dict[str, set[str]
 def nearest_frame(
     frames: dict[float, dict[str, set[str]]], times: list[float], t: float, step: float
 ) -> dict[str, set[str]]:
-    """The names legible at the sample nearest `t`; none without a sample within half a step."""
+    """The names legible at the sample nearest `t`; none without a sample within half a step and
+    the trace's rounding of `t`."""
     i = bisect.bisect_left(times, t)
     near = min(
         (times[j] for j in (i - 1, i) if 0 <= j < len(times)),
         default=None,
         key=lambda v: abs(v - t),
     )
-    return frames[near] if near is not None and abs(near - t) <= step / 2 + 1e-9 else {}
+    within = step / 2 + TRACE_ROUNDING + 1e-9
+    return frames[near] if near is not None and abs(near - t) <= within else {}
 
 
 def unnamed_runs(

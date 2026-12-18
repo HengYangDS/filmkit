@@ -244,6 +244,13 @@ def english_found(*rates: dict) -> list[str]:
     return []
 
 
+def test_a_cast_whose_reference_recording_is_absent_is_refused_naming_it(root):
+    assert not (root / EN.places.reference).exists()
+    named = f"reference recording {EN.places.reference} cannot be read"
+    with pytest.raises(RuntimeError, match=named):
+        jobs.check_cast(cast(), EN.places.reference)
+
+
 def test_a_rate_reference_bound_by_its_tempo_digest_and_stretch_passes(english):
     # The cast binds it by its tempo, its SHA-256, and the reference's chain with one step more,
     # which names Rubber Band 4.0.0, its options, the tempo and that SHA-256.

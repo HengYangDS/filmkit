@@ -17,6 +17,7 @@ from filmkit.picture.rendering import PictureError
 # The runtime the edition's timeline states: an odd number of seconds, which ends the 1080p
 # films' keyframe grid on half a group.
 RUNTIME = 1477
+UHD = production.RENDITIONS["uhd"]
 
 
 def probe(
@@ -27,16 +28,11 @@ def probe(
     kind="uhd",
     changes=None,
     chapters="zho",
+    seconds=RUNTIME,
 ):
-    """A probe of a finished film, as FFprobe reports one that meets the delivery contract.
-
-    Its tags are the zh edition's release tags for the rendition of the given kind, and
-    `changes` replaces or, with None, removes some of them; its chapter track's language is
-    `chapters`.
-    """
-    edition = production.Edition("zh")
-    rendition = production.RENDITIONS[kind]
-    duration = f"{RUNTIME:.6f}"
+    """A probe of a film that meets the delivery contract; changes edits its tags."""
+    edition, rendition = production.Edition("zh"), production.RENDITIONS[kind]
+    duration = f"{seconds:.6f}"
     tags = {**delivery_packaging.delivered_tags(edition, rendition)}
     tags["com.apple.quicktime.author"] = author
     for key, value in (changes or {}).items():
@@ -411,9 +407,14 @@ def test_a_finished_film_needs_every_frame_its_author_and_release(
     root, edition, _ = packaging_root
     monkeypatch.setattr(media, "probe", lambda _path: probe(**change))
     with pytest.raises(PackagingError, match="differs from the delivery contract"):
-        delivery_packaging.check_delivered_film(
-            root / "film.mp4", edition, production.RENDITIONS["uhd"]
-        )
+        delivery_packaging.check_delivered_film(root / "film.mp4", edition, UHD)
+
+
+def test_a_film_within_the_duration_tolerance_is_accepted(packaging_root, monkeypatch):
+    root, edition, _ = packaging_root
+    seconds = RUNTIME + media.DURATION_TOLERANCE / 2
+    monkeypatch.setattr(media, "probe", lambda _path: probe(seconds=seconds))
+    delivery_packaging.check_delivered_film(root / "film.mp4", edition, UHD)
 
 
 def test_a_finished_film_may_carry_its_creation_date_beside_its_release_keys(
@@ -422,9 +423,7 @@ def test_a_finished_film_may_carry_its_creation_date_beside_its_release_keys(
     root, edition, _ = packaging_root
     changes = {"com.apple.quicktime.creationdate": "2026-11-09T22:00:00+00:00"}
     monkeypatch.setattr(media, "probe", lambda _path: probe(changes=changes))
-    delivery_packaging.check_delivered_film(
-        root / "film.mp4", edition, production.RENDITIONS["uhd"]
-    )
+    delivery_packaging.check_delivered_film(root / "film.mp4", edition, UHD)
 
 
 @pytest.mark.parametrize(("every", "passes"), [(2 * specification.FPS, True), (12, False)])

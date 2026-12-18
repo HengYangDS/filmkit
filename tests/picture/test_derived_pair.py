@@ -289,6 +289,22 @@ def test_a_derived_pair_is_compared_by_its_record_without_decoding(compared):
     assert equivalence.require_equivalence(edition) == record
 
 
+def test_a_derived_pair_comparison_rechecks_its_bindings_after_the_composition(
+    compared, monkeypatch
+):
+    edition, _ = compared
+    report = equivalence.composition_report
+
+    def changed(edition, work):
+        found = report(edition, work)
+        edition.timeline.write_text(edition.timeline.read_text() + "\n")
+        return found
+
+    monkeypatch.setattr(equivalence, "composition_report", changed)
+    with pytest.raises(PictureError, match="changed while they were compared"):
+        equivalence.compare_pictures(edition)
+
+
 def test_a_captioned_picture_rendered_again_asks_for_the_derivation_again(compared):
     edition, _ = compared
     equivalence.compare_pictures(edition)

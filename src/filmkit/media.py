@@ -282,6 +282,8 @@ def decoded_recording(path: Path, work: Path) -> np.ndarray:
             "2",
             "-c:a",
             "pcm_s16le",
+            "-f",
+            "wav",
             str(work),
         ]
     )
@@ -323,6 +325,21 @@ def loudness(path: Path, timeout: int) -> dict:
 
 # Two durations agree when they differ by less than this many seconds.
 DURATION_TOLERANCE = 1e-6
+
+
+def durations_hold(info: dict, runtime: float) -> bool:
+    """Whether the container and every sound stream last `runtime` within DURATION_TOLERANCE,
+    and the file holds at least one sound stream."""
+    container = info.get("format", {}).get("duration")
+    sounds = [
+        stream.get("duration")
+        for stream in info.get("streams", [])
+        if stream.get("codec_type") == "audio"
+    ]
+    values = [_parsed(float, value) for value in (container, *sounds)]
+    return bool(sounds) and all(
+        value is not None and abs(value - runtime) < DURATION_TOLERANCE for value in values
+    )
 
 
 def video_stream(info: dict) -> dict:

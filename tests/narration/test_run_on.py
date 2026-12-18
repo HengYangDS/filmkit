@@ -60,7 +60,11 @@ def test_a_cut_keeps_the_float_samples_before_it_when_they_end_naturally():
     assert np.array_equal(kept, audio[: 24000 + 1200])
 
 
-@pytest.mark.parametrize("cut", [0, 24000 + 2400 + 24000, 12000], ids=["start", "end", "voiced"])
+@pytest.mark.parametrize(
+    "cut",
+    [0, 24000 + 2400 + 24000, 12000, 100],
+    ids=["start", "end", "voiced", "shorter than a frame"],
+)
 def test_a_cut_outside_the_take_or_inside_its_voice_does_not_hold(cut):
     # Synthesis then records the thought's request refused (`test_group_generation.py`).
     audio = np.concatenate([dying(1.0), np.zeros(2400, dtype=np.float32), dying(1.0)])

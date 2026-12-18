@@ -5,6 +5,7 @@ refused before anything is staged while the plan holds what it reads."""
 
 import json
 import math
+import os
 import re
 import resource
 import shutil
@@ -262,6 +263,21 @@ def test_a_rerun_of_a_stretch_writes_its_folder_whole(film, monkeypatch, capsys)
 
 
 @pytest.mark.ffmpeg
+def test_a_preview_refuses_a_stretch_folder_another_live_process_holds(film, monkeypatch, capsys):
+    folder = film / "build/runtime/work/preview/zh-2-7"
+    folder.mkdir(parents=True)
+    (folder / "stale.json").write_text("{}")
+    holder = folder.with_name(f".{folder.name}.holder")
+    parent = os.getppid()
+    holder.write_text(f"{parent}\n{repository.started(parent)}\n")
+    audits(monkeypatch)
+    status, _, _ = ended(capsys, "zh", "--span", "2-7", "--audit-only")
+    assert status == f"{folder} is held by process {parent}"
+    assert (folder / "stale.json").read_text() == "{}"
+    assert holder.read_text().startswith(f"{parent}\n")
+
+
+@pytest.mark.ffmpeg
 def test_an_edit_while_previewing_is_refused_naming_the_file(film, monkeypatch, capsys):
     composition = gates.bound_inputs(Edition("zh"))["composition_sha256"]
     audits(monkeypatch)
@@ -327,8 +343,8 @@ def test_a_preview_draws_its_captioned_stage_muxes_its_sound_and_scans_it_from_i
     edition, folder = Edition("zh"), film / "build/runtime/work/preview/zh-2-7"
     audits(monkeypatch)
     given = drawing(monkeypatch)
-    status, out, _ = ended(capsys, "zh", "--span", "2-7")
-    assert status == 0
+    status, out, err = ended(capsys, "zh", "--span", "2-7")
+    assert status == 0, err
     (command,) = given["drawn"]
     assert command[command.index("render") + 1] == str(folder / "stage")
     assert command[command.index("--spans") + 1] == str(renderer.spans())

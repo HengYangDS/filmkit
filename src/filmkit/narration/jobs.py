@@ -191,7 +191,12 @@ def check_cast(cast: dict, reference: str) -> None:
     if not cast.get("reference_text"):
         msg = "A cast conditions the narrator in ICL mode on its reference transcript"
         raise ValueError(msg)
-    held, stated = repository.sha(reference), cast.get("reference_sha256")
+    try:
+        held = repository.sha(reference)
+    except OSError as error:
+        msg = f"the cast's reference recording {reference} cannot be read: {error}"
+        raise RuntimeError(msg) from error
+    stated = cast.get("reference_sha256")
     if refusal := recording_against_digest(reference, held, stated, "the cast"):
         raise RuntimeError(refusal)
     if found := rate_refusals(cast, reference, "the cast") + unheld_tempos(cast, reference):

@@ -215,10 +215,10 @@ def ending(pcm: np.ndarray, rate: int, gains: tuple[float, ...] = FALL_GAINS) ->
     tail = pcm[-round(0.3 * rate) :].astype(np.float64) / 32768
     levels = np.sqrt(np.mean(tail[: len(tail) // window * window].reshape(-1, window) ** 2, axis=1))
     last = float(np.sqrt(np.mean((pcm[-round(0.03 * rate) :].astype(np.float64) / 32768) ** 2)))
-    ratio = float(levels[-1] / max(levels.max(), 1e-6))
+    ratio = float(levels[-1] / max(levels.max(), 1e-6)) if len(levels) else 0.0
     tail_decay = decay(pcm, rate)
     fall = final_fall(pcm, rate, gains)
-    quiet = last <= 0.01 or (last <= 0.02 and ratio <= 0.12)
+    quiet = len(levels) > 0 and (last <= 0.01 or (last <= 0.02 and ratio <= 0.12))
     stops = fall["final_fall_ms"] is not None and fall["final_fall_ms"] < FALL_MS
     return {
         "end_ratio": round(ratio, 3),

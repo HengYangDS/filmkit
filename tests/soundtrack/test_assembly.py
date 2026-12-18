@@ -46,6 +46,36 @@ def edition(tmp_path, monkeypatch):
     return performance, stage
 
 
+def test_a_decode_reads_its_own_bytes_and_leaves_one_work_file(tmp_path, monkeypatch):
+    # Two processes decoding one segment write the same fixed work file: each reads the bytes
+    # its own decode wrote, and the work folder keeps only the final <segment>-source.wav.
+    monkeypatch.setattr(repository, "ROOT", tmp_path)
+    (tmp_path / "recording.wav").write_bytes(b"source")
+    work = tmp_path / "build/runtime/work/audio-assembly/zh"
+    final = work / "01-source.wav"
+
+    def written(path: Path, value: int) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(path), "wb") as out:
+            out.setparams((2, 2, 48000, 0, "NONE", "not compressed"))
+            out.writeframes(np.full(8, value, dtype="<i2").tobytes())
+
+    def fake_run(command, timeout=120):
+        # Another process's decode replaces the fixed file after this decode wrote its own.
+        written(Path(command[-1]), 1000)
+        written(final, 2000)
+        return SimpleNamespace()
+
+    monkeypatch.setattr(media, "_run", fake_run)
+    decoded = soundtrack_assembly.decode_recordings(
+        SimpleNamespace(code="zh"), [{"id": "01"}], {"01": {"path": "recording.wav"}}
+    )
+    assert set(decoded) == {"01"} and np.all(decoded["01"] == 1000)
+    assert [path.name for path in work.iterdir()] == ["01-source.wav"]
+    with wave.open(str(final)) as kept:
+        assert np.all(np.frombuffer(kept.readframes(kept.getnframes()), dtype="<i2") == 1000)
+
+
 def test_assembly_refuses_a_script_without_designed_pauses(edition):
     _, stage = edition
     stage({"segments": []}, {"id": "01"})

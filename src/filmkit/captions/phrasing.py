@@ -31,6 +31,7 @@ import filmkit.captions.full_width_punctuation as full_width_punctuation
 import filmkit.languages as languages
 from filmkit.captions import CaptionError
 from filmkit.film import DECLARATION, FILM
+from filmkit.narration.spoken_units import units
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -155,6 +156,9 @@ def segment_caption_phrases(
         msg = "Authored captions must preserve the complete exact narration"
         raise CaptionError(msg)
     for line in phrases:
+        if not units(line):
+            msg = f"Authored captions require a spoken unit on every line: {line}"
+            raise CaptionError(msg)
         if "\n" in line or len(line) > limit:
             msg = (
                 "Authored captions require readable single-line semantic cues of at most "

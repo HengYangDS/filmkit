@@ -570,6 +570,16 @@ def test_a_rewrite_refuses_thoughts_that_say_nothing(tmp_path, write_edition, th
     refused(tmp_path, paths, {"rewrite": {"zh": [["03", thoughts]]}}, named)
 
 
+def test_an_edit_that_leaves_a_thought_with_no_spoken_unit_is_refused(tmp_path, write_edition):
+    paths = write_edition("zh", {"03": ["依据在先。，"]}, {})
+    named = "a rewritten thought says no spoken unit"
+    for kind, edit, where in (
+        ("replace", {"zh": [["03.1", "依据在先。，", "，"]]}, "03.1"),
+        ("split", {"zh": [["03.1", "。"]]}, "03.2"),
+    ):
+        refused(tmp_path, paths, {kind: edit}, f"zh {where}: {named}")
+
+
 def test_a_replacement_in_an_unknown_segment_is_refused_by_name(tmp_path, write_edition):
     paths = write_edition("zh", ANCHORED, {})
     refused(

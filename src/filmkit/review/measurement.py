@@ -146,8 +146,13 @@ def syllable_nuclei(mono: np.ndarray, rate: int, timeline: dict) -> np.ndarray:
     """
     hop, size = round(0.01 * rate), round(0.04 * rate)
     count = (len(mono) - size) // hop
-    frames = np.lib.stride_tricks.sliding_window_view(mono, size)[::hop][:count]
-    level = 10 * np.log10(np.mean((frames * np.hanning(size)) ** 2, axis=1) + 1e-9)
+    window, level = np.hanning(size), np.empty(count)
+    for begin in range(0, count, 2048):
+        end = min(count, begin + 2048)
+        rows = np.stack([mono[i * hop : i * hop + size] for i in range(begin, end)])
+        rows *= window
+        rows **= 2
+        level[begin:end] = 10 * np.log10(rows.mean(axis=1) + 1e-9)
     inside = np.zeros(count, bool)
     for segment in timeline["segments"]:
         for word in segment["words"]:
@@ -165,7 +170,8 @@ def syllable_nuclei(mono: np.ndarray, rate: int, timeline: dict) -> np.ndarray:
     for k, i in enumerate(local):
         if k + 1 < len(local) and level[i] - level[i : local[k + 1] + 1].min() < 2:
             continue
-        frame = frames[i] - frames[i].mean()
+        frame = mono[i * hop : i * hop + size]
+        frame = frame - frame.mean()
         auto = np.correlate(frame, frame, "full")[size - 1 :]
         if auto[0] > 0 and (auto[lags] / auto[0]).max() > 0.6:
             nuclei.append(i)
@@ -276,7 +282,10 @@ def heard_hierarchy(quiet: np.ndarray, segments: list[dict]) -> dict:
         for runs in inner:
             inside += [float(v) for v in runs if v >= 0.12]
         boundary += heard
-        worse += sum(value <= longest(runs) for value, runs in zip(heard, inner[:-1], strict=True))
+        worse += sum(
+            value <= max(longest(left), longest(right))
+            for value, (left, right) in zip(heard, pairwise(inner), strict=True)
+        )
     return {
         "thought_boundaries": len(boundary),
         "boundary_not_longer_than_longest_inner_quiet": worse,

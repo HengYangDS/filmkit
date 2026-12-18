@@ -179,6 +179,11 @@ def edit(
         sid, found = segment["id"], thoughts[segment["id"]]
         if found == before[sid]:
             continue
+        plain = [thought.text for thought in before[sid]]
+        for index, thought in enumerate(found, 1):
+            if thought.text not in plain and not units(thought.text):
+                msg = f"{code} {sid}.{index}: a rewritten thought says no spoken unit"
+                raise ValueError(msg)
         entry, moves[sid] = _write_segment(segment, found, before[sid], cast)
         changed.append(entry)
         if sid in marked or "anchored_groups" in segment:
@@ -384,10 +389,6 @@ def _rewrite(thoughts: dict, sid: str, written: list, old: list, code: str, note
         msg = f"{code} {sid}: a rewrite's thoughts are a nonempty list of strings"
         raise ValueError(msg)
     before, groups = thoughts[sid], [Thought.parse(text) for text in written]
-    for index, thought in enumerate(groups, 1):
-        if not units(thought.text):
-            msg = f"{code} {sid}.{index}: a rewritten thought says no spoken unit"
-            raise ValueError(msg)
     restated, refusals = _segment_ids(groups), []
     for anchor in [anchor for anchor in old if anchor.id not in restated]:
         then = occurrences(before, anchor.words, code)

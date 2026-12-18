@@ -154,6 +154,12 @@ def select(edition: Edition) -> None:
         records.append(record)
     alignment = read(performance["alignment"])
     aligned = {record["id"]: record for record in alignment["records"]}
+    if missing := [record["id"] for record in records if record["id"] not in aligned]:
+        msg = (
+            f"{performance['alignment']}: the alignment holds no record of segment "
+            f"{', '.join(missing)}; narrate it first"
+        )
+        raise SelectionError(msg)
     for record in records:
         validate_aligned_recording(record, aligned[record["id"]])
     refused = speech_refusals(edition, script, records, aligned)
@@ -192,6 +198,10 @@ def speech_refusals(
 
 def narrated(script: dict, records: list[dict], aligned: dict[str, dict]) -> list[flow.Narrated]:
     """Each segment's recording as the gates measure it: its display text and aligned words."""
+    for record in records:
+        if record["id"] not in aligned:
+            msg = f"{record['id']}: the alignment holds no record of the segment"
+            raise SelectionError(msg)
     return [
         flow.Narrated(
             segment["id"],

@@ -411,6 +411,16 @@ def standards(code: str, references: list, aligner: dict, language: str) -> list
     return found_standards
 
 
+def read_pcm(path: Path) -> tuple[np.ndarray, int]:
+    """A 16-bit WAV's rate and its samples as one int16 mono array, its channels averaged."""
+    with wave.open(str(path)) as source:
+        rate = source.getframerate()
+        pcm = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
+        channels = source.getnchannels()
+    mono = pcm.reshape(-1, channels).mean(axis=1).astype("<i2") if channels > 1 else pcm
+    return mono, rate
+
+
 def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
     """A written take's waveform hash, its opening, ending, phrase ends and the sound after its
     last word, and what was heard.
@@ -422,9 +432,7 @@ def measured(path: Path, thought: str, spoken_text: str, bench: Bench) -> dict:
     with its display text times its caption cues (`caption_rate`).
     Its phrase ends and its cues are measured on its one decode, as the module's docstring says.
     """
-    with wave.open(str(path)) as source:
-        rate = source.getframerate()
-        pcm = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
+    pcm, rate = read_pcm(path)
     decoded = media.decoded(path)
     heard = transcribe(bench.asr, path, bench.language)
     found = bench.aligner["model"].generate(str(path), text=spoken_text, language=bench.language)
@@ -511,8 +519,7 @@ def run_on_judged(
     whole: Path, path: Path, rate: int, run_on: str, thought: str, spoken_text: str, bench
 ) -> dict:
     """A retained whole run-on take, located, cut into `path` and measured."""
-    with wave.open(str(whole)) as source:
-        pcm = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
+    pcm, _ = read_pcm(whole)
     items = bench.aligner["model"].generate(
         str(whole), text=spoken_text + run_on, language=bench.language
     )

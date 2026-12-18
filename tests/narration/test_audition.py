@@ -3,6 +3,7 @@
 import dataclasses
 import hashlib
 import json
+import os
 import wave
 from types import SimpleNamespace
 
@@ -314,6 +315,40 @@ def test_audition_preserves_existing_proposals(auditioned):
     repository.write(auditioned["root"] / narration_audition.AUDITIONS / "en/audition.json", [])
     with pytest.raises(FileExistsError, match="Preserve the existing proposals"):
         narration_audition.audition("en", "targets.json")
+
+
+def test_audition_writes_its_proposals_beside_their_target_and_then_replaces_it(
+    auditioned, monkeypatch
+):
+    ns = SimpleNamespace
+    audio = np.full(30000, 0.2, dtype=np.float32)
+    model = ns(sample_rate=24000, generate=lambda **_: [ns(audio=audio)])
+    heard = ns(generate=lambda *_, **__: ns(text=" Second thought."))
+    words = [Aligned("Second", 0.1, 0.5), Aligned("thought", 0.5, 1.0)]
+    aligner = ns(generate=lambda *_, **__: ns(items=words))
+    identity = {"repo": "aligner", "revision": "r", "weights_sha256": "0" * 64}
+    monkeypatch.setattr(narration_group_generation, "load_voice_model", lambda: model)
+    monkeypatch.setattr(narration_group_generation.mx.random, "seed", lambda _: None)
+    monkeypatch.setattr(narration_audition, "load_asr", lambda: heard)
+    monkeypatch.setattr(
+        narration_audition, "load_aligner", lambda: {"identity": identity, "model": aligner}
+    )
+    folder = auditioned["root"] / narration_audition.AUDITIONS / "en"
+    proposals = folder / "audition.json"
+    seen, flush = [], os.fsync
+
+    def reading(descriptor):
+        # While the proposals are on their way to disk the partial stands and the target does not.
+        partials = [path.name for path in folder.glob(".audition.json.*.partial")]
+        seen.append((proposals.exists(), partials))
+        flush(descriptor)
+
+    monkeypatch.setattr(os, "fsync", reading)
+    narration_audition.audition("en", "targets.json", takes=1, first=11)
+    assert seen == [(False, [f".audition.json.{os.getpid()}.partial"])]
+    assert [path.name for path in folder.iterdir() if repository.is_partial(path.name)] == []
+    (row,) = json.loads(proposals.read_text())
+    assert len(row["takes"]) == 1
 
 
 @pytest.mark.parametrize("retained_group_record", ["kept", "moved"], indirect=True)

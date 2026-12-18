@@ -67,17 +67,17 @@ def named_by_rounds() -> set[Path]:
         if listed.is_file():
             try:
                 outputs = repository.read(listed)["outputs"]
-            except (OSError, ValueError, KeyError) as error:
+                found |= {repository.ROOT / item["path"] for item in outputs}
+            except (OSError, ValueError, KeyError, TypeError) as error:
                 msg = f"{repository.relative(listed)} cannot be read as a round's outputs: {error}"
                 raise ValueError(msg) from None
-            found |= {repository.ROOT / item["path"] for item in outputs}
             continue
         binding = round_dir / files.BINDING
         if binding.is_file():
             try:
                 bound = repository.read(binding)
                 found |= {Path(bound["destination"]) / m["path"] for m in bound.get("members", [])}
-            except (OSError, ValueError, KeyError) as error:
+            except (OSError, ValueError, KeyError, TypeError) as error:
                 msg = f"{repository.relative(binding)} cannot be read as a round's binding: {error}"
                 raise ValueError(msg) from None
         for code in CODES:

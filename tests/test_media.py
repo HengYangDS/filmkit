@@ -254,6 +254,24 @@ def probed(**video):
     return {"streams": [cover, stream | video], "format": {"duration": "2.000000"}}
 
 
+def test_the_duration_contract_holds_every_sound_stream_and_the_container_within_tolerance():
+    runtime = 2.0
+    within = f"{runtime + media.DURATION_TOLERANCE / 2:.9f}"
+    beyond = f"{runtime + media.DURATION_TOLERANCE * 2:.9f}"
+
+    def info(container="2.000000", sounds=("2.000000",)):
+        streams = [{"codec_type": "video", "duration": container}] + [
+            {"codec_type": "audio", "duration": sound} for sound in sounds
+        ]
+        return {"streams": streams, "format": {"duration": container}}
+
+    assert media.durations_hold(info("2.000000", ("2.000000", within)), runtime)
+    assert not media.durations_hold(info(beyond, ("2.000000",)), runtime)
+    assert not media.durations_hold(info("2.000000", ("2.000000", beyond)), runtime)
+    assert not media.durations_hold(info("2.000000", ()), runtime)
+    assert not media.durations_hold(info(None, ("2.000000",)), runtime)
+
+
 def test_the_video_contract_reads_the_film_stream_not_the_cover():
     contract = {"frames": 120, "fps": 60, "size": (64, 36), "duration": 2}
     assert media.require_video(probed(), **contract)["nb_frames"] == "120"
