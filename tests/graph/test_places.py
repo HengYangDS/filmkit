@@ -205,6 +205,19 @@ def test_a_run_that_leaves_other_bytes_in_its_standing_keys_folder_fails(
     assert records.below_root(timeline) in record.refusal
 
 
+def test_a_run_that_removes_an_output_of_its_standing_keys_folder_fails(
+    stand_in_table, monkeypatch
+):
+    keyed()
+    ran("assemble")
+    timeline = stated("assemble", "timeline")
+    monkeypatch.setattr(stand_ins, "wrote", lambda name, code: timeline.unlink())
+    ran("assemble")
+    record = standing("assemble")
+    assert record.outcome == "error"
+    assert f"removed {records.below_root(timeline)}" in record.refusal
+
+
 def test_a_build_makes_again_in_its_key_an_output_a_person_removed(table, monkeypatch):
     # A render does not encode alike twice, and a refusal of the comparison asks for the picture's
     # file to be removed and its node built: that build runs the standing record's key again.

@@ -375,12 +375,19 @@ class NodeRun:
         result, line = outcome(measured["completed"], ended, refusals)
         previous_class = self.before.host_class if self.before else None
         known = self.before.outputs if self.before else {}
-        outputs = stated(self.node.outputs(self.edition), known)
+        declared = self.node.outputs(self.edition)
+        outputs = stated(declared, known)
         if self.held and self.before:
             left = [
                 state.path
                 for name, state in outputs.items()
                 if name in self.before.outputs and self.before.outputs[name].sha256 != state.sha256
+            ]
+            # `stated` keeps only what stands, so an output the run removed is named here.
+            left += [
+                f"removed {state.path}"
+                for name, state in self.before.outputs.items()
+                if name in declared and name not in outputs
             ]
             if left:
                 result = "error"

@@ -39,8 +39,8 @@ register = [
 # numeral counting with a classifier before the term, and a lone singular numeral states one.
 [number]
 kind = "counted-by-words"
-words = ["们", "些", "多", "几", "各", "每", "众", "两", "俩", "双", "它们", "他们", "一个个"]
-numerals = "一二三四五六七八九十百千万"
+words = ["们", "些", "多", "几", "各", "每", "众", "俩", "双", "它们", "他们", "一个个"]
+numerals = "一二两三四五六七八九十百千万"
 classifiers = "个位名种类款套件条项份张台部本次步层级组批群家支只句段篇章节门处所座轮遍场笔例"
 singular = "一"
 

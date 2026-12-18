@@ -353,6 +353,12 @@ def test_a_latin_word_the_english_says_only_as_a_plural_needs_a_chinese_number_w
             ["一个 Agent 交回结果。", "一个个 Agent 交回结果，一百个 PR 合并。"],
             ["Agents hand back results. ", "Agents report one by one, and a hundred PRs merge."],
         ),
+        # 两 is a numeral: it counts the term with a classifier before it, and steps after it.
+        (
+            "08",
+            ["Agent 分两步完成。", "两个 Agent 交回结果。"],
+            ["The Agents finish in two steps. ", "Two Agents hand back results."],
+        ),
     )
     says = "carries no number word, where the English says"
     flagged = [
@@ -364,11 +370,14 @@ def test_a_latin_word_the_english_says_only_as_a_plural_needs_a_chinese_number_w
         f"zh 03.2: 'Agent' in '若干 Agent 也在' {says} 'Agents'",
         f"zh 06.1: 'Agent' in '给可以互相替换的 Agent 一条路' {says} 'Agents'",
         f"zh 07.1: 'Agent' in '一个 Agent 交回结果' {says} 'Agents'",
+        f"zh 08.1: 'Agent' in 'Agent 分两步完成' {says} 'Agents'",
     ]
     assert concepts.number_parity(concepts.Number(), scripts) == flagged
     # A word the film declares carries the number as well.
     declared = concepts.Number(words={"zh": ("若干",)})
-    assert concepts.number_parity(declared, scripts) == flagged[:-3] + flagged[-2:]
+    assert concepts.number_parity(declared, scripts) == [
+        line for line in flagged if "若干" not in line
+    ]
 
 
 def test_a_number_exception_holds_for_the_edition_it_names_alone():
