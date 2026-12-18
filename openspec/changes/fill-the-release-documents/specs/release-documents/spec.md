@@ -49,16 +49,21 @@ The command SHALL refuse, in one line and before any file is written, a film wit
 - **WHEN** the changelog holds no `[Unreleased]` link of that form
 - **THEN** the command refuses in one line that names the form, and no file changes
 
-### Requirement: A standing section is kept only for the record it was filled from
+### Requirement: A standing section is kept only while its figures stand
 
-When the section of the version already stands and `[Unreleased]` is empty, the command SHALL leave the changelog as it is if the record it writes equals the standing manifest, and SHALL otherwise refuse, before any file is written, saying to move the section's text back under `[Unreleased]` with its fields. A section of the version beside text under `[Unreleased]` SHALL be refused.
+When the section of the version stands and `[Unreleased]` is empty, the command SHALL keep the changelog where its record equals the standing manifest, or where the reviews that manifest binds give every field the value the records give now. Otherwise it SHALL refuse before any file is written, naming each field that changed and saying to move the text back under `[Unreleased]`. A section beside text under `[Unreleased]` SHALL be refused.
 
 #### Scenario: A second run on the same build
 
 - **WHEN** the command runs again on the build it recorded
 - **THEN** no byte of the film changes
 
-#### Scenario: A record written again after its review changed
+#### Scenario: A review recorded again with the same figures
 
-- **WHEN** the review was recorded again after the section was written, and the command runs
-- **THEN** it refuses in one line that says how to fill the section again, and no file changes
+- **WHEN** a review was recorded again with the scores and notes it held, and the command runs with `--replace`
+- **THEN** the record is written again and the changelog keeps its bytes
+
+#### Scenario: A review recorded again with other figures
+
+- **WHEN** a review was recorded again with another overall score, and the command runs
+- **THEN** it refuses in one line that names the field, its value then and now, and how to fill the section again, and no file changes

@@ -295,9 +295,6 @@ def test_the_films_of_the_release_before_refuse_by_name_and_keep_every_byte(buil
 def test_a_record_written_again_after_its_review_was_recorded_again_replaces_the_folder(built):
     cli.main(["release"])
     built.editions["zh"].review("# Review of zh, recorded again\n")
-    # The changelog's section was filled for the first record: its text goes back under
-    # [Unreleased] (`test_release_changelog.py`).
-    built.write_changelog()
     line = unchanged_refusal(built)
     assert "sample-reel-zh-production-review.json, sample-reel-zh-production-review.md" in line
     assert "--replace" in line
@@ -347,7 +344,6 @@ def test_a_failure_while_staging_leaves_the_folder_and_the_manifest_as_they_were
 ):
     cli.main(["release"])
     built.editions["en"].review("# Review of en, recorded again\n")
-    built.write_changelog()
     copy = delivery_folder.copy
 
     def failing(source, target):
@@ -451,6 +447,8 @@ def test_a_run_that_stops_before_the_staged_set_is_in_place_is_completed_by_the_
     cli.main(["release"])
     tracked = built.manifest.read_bytes()
     review = built.editions["zh"].review("# Review of zh, recorded again\n")
+    # The interrupted run moves the folder that held the section's reviews aside, so the section
+    # goes back under [Unreleased] (`test_release_changelog.py`).
     built.write_changelog()
 
     def interrupted(self, target):
@@ -482,6 +480,8 @@ def test_a_run_that_stops_before_the_manifest_is_written_is_completed_by_the_nex
     cli.main(["release"])
     tracked = built.manifest.read_bytes()
     built.editions["zh"].review("# Review of zh, recorded again\n")
+    # The interrupted run stages the new reviews over those the section was filled from, so the
+    # section goes back under [Unreleased] (`test_release_changelog.py`).
     built.write_changelog()
 
     def unwritable(path, text):

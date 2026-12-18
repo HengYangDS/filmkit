@@ -13,10 +13,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   the command writes that text as `## [<version>] - <date>`, leaves `[Unreleased]` empty, points
   the `[Unreleased]` link at the version's tag and adds the version's link; no other byte of the
   file changes, and `--dry-run` prints the section. It refuses a changelog it cannot fill before
-  any file is written. A section that stands is kept on a second run only for the record it was
-  filled from; after a review is recorded again, its text goes back under `[Unreleased]` first.
-  `filmkit publish` reads the tagged section through the same reader. It replaces the kit's
-  `edition/release-docs.py` and `edition/section-figures.py`.
+  any file is written. A section that stands is kept on a later run while the records give each
+  of its figures as the record it was filled from did; a run whose figures changed names each
+  one, and its text goes back under `[Unreleased]` first. `filmkit publish` reads the tagged
+  section through the same reader, which ends a film's first section at its link references: the
+  release notes of a film's first version, published again, no longer carry the link lines below
+  it. It replaces the kit's `edition/release-docs.py` and `edition/section-figures.py`.
 - **`filmkit adopt TAG [--dry-run]` moves a film to an engine release** (OpenSpec Change
   `adopt-an-engine-release`). It reads the release's record `src/filmkit/released.json` at the
   tag from the repository the film's `pyproject.toml` pin names, with the engine's anonymous Git

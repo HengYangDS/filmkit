@@ -29,9 +29,10 @@ any file is written:
 - the film's changelog, of `filmkit.delivery.changelog`: its `[Unreleased]` text, each field
   filled from the film's version and each edition's recorded review (`fields`), becomes the
   version's section. A field reads only what the record binds, the version and the review
-  records, which are assets: where the section of the version stands with `[Unreleased]` empty,
-  it is kept only for a record equal to the one that stands, since a filled section cannot be
-  read back into its fields.
+  records, which are assets. A filled section cannot be read back into its fields, so where the
+  section of the version stands with `[Unreleased]` empty it is kept only where the record that
+  stands, or its reviews staged in the release folder, give every field as the records now do;
+  otherwise the refusal names each figure that changed;
 
 Which files are film-bound is declared once, in the film's declaration (design decision 15 of
 build-a-film-by-its-verbs). The command takes no list from the record it replaces, which would
@@ -441,30 +442,54 @@ def today() -> str:
     return datetime.date.today().isoformat()
 
 
-def fields(version: str) -> dict[str, str]:
-    """The fields a changelog section may cite, each filled from what the record binds: the
-    film's version and each edition's recorded review, which `record` has verified.
+def fields(version: str, reviews: dict[str, dict]) -> dict[str, str]:
+    """The fields a changelog section may cite, each filled from what a record binds: the film's
+    version and each edition's review record, by the edition's code.
 
     `{{<code> score}}` is the review's overall score and `{{<code> notes}}` the number of its
-    findings of severity note with the language's English name; `{{lowest dimension}}` is the
-    lowest dimension score of every edition's review. Each states the record's value as written.
+    findings of severity note, in any letter case, with the language's English name;
+    `{{lowest dimension}}` is the lowest dimension score of every edition's review. Each states
+    the record's value as written.
     """
     editions, lowest = {}, []
-    for code in production.CODES:
-        edition = production.Edition(code)
-        review = repository.read(edition.production_review)
-        notes = sum(finding.get("severity") == NOTE for finding in review["findings"])
+    for code, review in reviews.items():
+        notes = sum(str(f.get("severity", "")).casefold() == NOTE for f in review["findings"])
         editions[f"{code} score"] = str(review["overall"])
-        editions[f"{code} notes"] = f"{notes} {edition.language} note" + "s" * (notes != 1)
+        language = production.Edition(code).language
+        editions[f"{code} notes"] = f"{notes} {language} note" + "s" * (notes != 1)
         lowest.append(min(review["scores"].values()))
     return {"version": version, "lowest dimension": str(min(lowest)), **editions}
 
 
-def filled_changelog(written: Release) -> str | None:
+def recorded_reviews() -> dict[str, dict]:
+    """Each edition's recorded review, which `record` has verified, by its code."""
+    return {
+        code: repository.read(production.Edition(code).production_review)
+        for code in production.CODES
+    }
+
+
+def staged_reviews(standing: Release) -> dict[str, dict] | None:
+    """Each edition's review as the standing record binds it, read from the release folder, by
+    its code; None where the folder does not hold one with the bytes the record states."""
+    listed = {asset.name: asset.sha256 for asset in standing.assets}
+    found = {}
+    for code in production.CODES:
+        edition = production.Edition(code)
+        name = reproduction.release_name(edition, edition.production_review)
+        path = repository.ROOT / RELEASE / name
+        if not path.is_file() or repository.sha(path) != listed.get(name):
+            return None
+        found[code] = repository.read(path)
+    return found
+
+
+def filled_changelog(written: Release, replaced: Release | None) -> str | None:
     """The changelog with the record's version's section written, or None where that section
-    stands for this record. Refused in one line where the film holds no changelog, where it
-    cannot be filled, and where its section of the version stands beside a record that differs
-    from the one that stands, since that section may state another record's figures."""
+    stands and its figures are the records'. Refused in one line where the film holds no
+    changelog, where it cannot be filled, and where the section stands and the record that
+    stands gave other figures, or none that can be read: a filled section cannot be read back
+    into its fields."""
     path = repository.ROOT / changelog.CHANGELOG
     if not path.is_file():
         msg = (
@@ -472,24 +497,41 @@ def filled_changelog(written: Release) -> str | None:
             f"this version's changes under {changelog.UNRELEASED}"
         )
         raise ReproductionError(msg)
-    version = written.version
+    version, now = written.version, fields(written.version, recorded_reviews())
     try:
-        text = path.read_text(encoding="utf-8")
-        filled = changelog.released(text, version, today(), fields(version))
+        filled = changelog.released(path.read_text(encoding="utf-8"), version, today(), now)
+    except UnicodeDecodeError:
+        msg = f"{changelog.CHANGELOG} is no UTF-8 text: write it in UTF-8"
+        raise ReproductionError(msg) from None
     except changelog.ChangelogError as error:
         raise ReproductionError(str(error)) from None
     standing = repository.ROOT / MANIFEST
-    if filled is None and not (
+    if filled is not None or (
         standing.is_file() and standing.read_text(encoding="utf-8") == serialized(written)
     ):
-        msg = (
-            f"{changelog.CHANGELOG} holds the section of {version}, and this record of {version} "
-            "differs from the one that stands, so the section may state another record's "
-            "figures: move its text back under [Unreleased], each figure as its field, remove "
-            "its heading, then record the release again"
+        return filled
+    stood = staged_reviews(replaced) if replaced and replaced.version == version else None
+    before = None if stood is None else fields(version, stood)
+    if before == now:
+        return None
+    if before is None:
+        said = (
+            "and the release folder holds no review of the record that stands, so its figures "
+            "cannot be held to the records"
         )
-        raise ReproductionError(msg)
-    return filled
+    else:
+        changed = "; ".join(
+            f"{{{{{name}}}}} was {before[name]}, now {value}"
+            for name, value in now.items()
+            if before[name] != value
+        )
+        said = f"filled from figures the records no longer give ({changed})"
+    msg = (
+        f"{changelog.CHANGELOG} holds the section of {version}, {said}: move its text back under "
+        "[Unreleased], each figure as its field, remove its heading, then record the release "
+        f"again; once v{version} is tagged, give the film its next version instead"
+    )
+    raise ReproductionError(msg)
 
 
 def write(*, replace: bool, dry_run: bool) -> None:
@@ -507,7 +549,7 @@ def write(*, replace: bool, dry_run: bool) -> None:
         raise ReproductionError(str(error)) from None
     written, replaced = record(list(film_declaration.FILM.release.sources))
     reproduction.check(written)
-    filled = filled_changelog(written)
+    filled = filled_changelog(written, replaced)
     require_own_folders()
     others, whole = held(written, repository.ROOT / RELEASE)
     if others and not replace:
@@ -524,7 +566,10 @@ def write(*, replace: bool, dry_run: bool) -> None:
     print(f"This record of {written.version} {said}.")
     print("\n".join([*source_lines(written, replaced), *floor_lines(written)]))
     if filled is None:
-        print(f"The section of {written.version} in {changelog.CHANGELOG} stands for this record.")
+        print(
+            f"The section of {written.version} in {changelog.CHANGELOG} stands, its figures the "
+            "records'."
+        )
     if dry_run:
         if filled is not None:
             print(f"The section of {written.version} that {changelog.CHANGELOG} would take:")

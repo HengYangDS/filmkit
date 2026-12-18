@@ -32,8 +32,13 @@ SUBSECTION = "### "
 HEADING = "## "
 DATED = re.compile(r"## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}")
 LINK = re.compile(r"\[[^\]]+\]: \S+")
-UNRELEASED_LINK = re.compile(r"\[Unreleased\]: (\S+)/compare/\S+\.\.\.HEAD")
-FIELD = re.compile(r"\{\{([^{}]*)\}\}")
+# The `[Unreleased]` link, its label in any letter case, as Markdown matches labels.
+UNRELEASED_LINK = re.compile(r"\[((?i:unreleased))\]: (\S+)/compare/\S+\.\.\.HEAD")
+# A field, and a brace pair that stands beside one or opens or closes none.
+FIELD = re.compile(r"(?<!\{)\{\{([^{}]*)\}\}(?!\})")
+BRACES = re.compile(r"\{\{|\}\}")
+# A line that opens or closes a fenced code block, inside which no line is a heading.
+FENCE = ("```", "~~~")
 
 
 class ChangelogError(ValueError):
@@ -52,10 +57,20 @@ def _links(lines: list[str]) -> int:
 
 
 def _ends(lines: list[str]) -> tuple[list[int], list[int]]:
-    """The index of each heading, and where the section under each ends."""
-    links = _links(lines)
-    heads = [i for i, line in enumerate(lines[:links]) if line.startswith(HEADING)]
-    return heads, [*heads[1:], links]
+    """The index of each heading outside a fenced code block, and where the section under each
+    ends."""
+    links, heads, fenced = _links(lines), [], False
+    for i, line in enumerate(lines[:links]):
+        if line.lstrip().startswith(FENCE):
+            fenced = not fenced
+        elif not fenced and line.startswith(HEADING):
+            heads.append(i)
+    return heads, [*heads[1:], links] if heads else []
+
+
+def _name(field: str) -> str:
+    """A field's name, its spaces and line breaks read as one space."""
+    return " ".join(field.split())
 
 
 def sections(text: str, version: str) -> list[str]:
@@ -81,6 +96,9 @@ def released(text: str, version: str, day: str, values: dict[str, str]) -> str |
     Raises:
         ChangelogError: the changelog cannot be filled, in one line.
     """
+    if "\r" in text:
+        msg = f"{CHANGELOG} ends its lines with CR LF: write it with LF line endings"
+        raise ChangelogError(msg)
     lines = text.split("\n")
     heads, ends = _ends(lines)
     unreleased = [i for i in heads if lines[i] == UNRELEASED]
@@ -102,9 +120,9 @@ def released(text: str, version: str, day: str, values: dict[str, str]) -> str |
     if latest == version:
         if body:
             msg = (
-                f"{CHANGELOG} holds the section of {version} and text under [Unreleased]: a "
-                f"section is written from [Unreleased] once; remove the section of {version} to "
-                "write it again from that text, or give the film its next version"
+                f"{CHANGELOG} holds the section of {version} and text under [Unreleased]: move "
+                "the section's text back under [Unreleased] beside it, each figure as its field, "
+                "and remove its heading; or give the film its next version"
             )
             raise ChangelogError(msg)
         return None
@@ -127,7 +145,9 @@ def released(text: str, version: str, day: str, values: dict[str, str]) -> str |
             "heading such as '### Changed'"
         )
         raise ChangelogError(msg)
-    unknown = [name for name in dict.fromkeys(FIELD.findall(body)) if name not in values]
+    unknown = [
+        name for name in dict.fromkeys(map(_name, FIELD.findall(body))) if name not in values
+    ]
     if unknown:
         cited = ", ".join(f"{{{{{name}}}}}" for name in unknown)
         msg = (
@@ -135,7 +155,14 @@ def released(text: str, version: str, day: str, values: dict[str, str]) -> str |
             f"{fields}"
         )
         raise ChangelogError(msg)
-    filled = FIELD.sub(lambda field: values[field.group(1)], body)
+    filled = FIELD.sub(lambda field: values[_name(field.group(1))], body)
+    if stray := BRACES.search(filled):
+        line = filled[: stray.start()].count("\n") + 1
+        msg = (
+            f"{CHANGELOG}'s [Unreleased] holds {stray.group()!r} that is no field, on its line "
+            f"{line}: write a field as {{{{name}}}}"
+        )
+        raise ChangelogError(msg)
 
     links = range(ends[-1], len(lines))
     pointing = [(i, found) for i in links if (found := UNRELEASED_LINK.fullmatch(lines[i]))]
@@ -149,15 +176,15 @@ def released(text: str, version: str, day: str, values: dict[str, str]) -> str |
     if len(own) > 1:
         msg = f"{CHANGELOG} holds {len(own)} link references of {version}; one at most may stand"
         raise ChangelogError(msg)
-    ((line, found),) = pointing
-    base = found.group(1)
+    ((pointed, found),) = pointing
+    label, base = found.groups()
     target = (
         f"{base}/compare/v{latest}...v{version}" if latest else f"{base}/releases/tag/v{version}"
     )
     written = [line for i, line in enumerate(lines) if i not in own]
-    at = written.index(lines[line])
+    at = pointed - sum(i < pointed for i in own)
     written[at : at + 1] = [
-        f"[Unreleased]: {base}/compare/v{version}...HEAD",
+        f"[{label}]: {base}/compare/v{version}...HEAD",
         f"[{version}]: {target}",
     ]
     written[heads[0] + 1 : end] = [

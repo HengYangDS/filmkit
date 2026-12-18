@@ -67,9 +67,13 @@ more … Its 3 Chinese notes and 6 English notes`). The notes count findings of 
    checks, before any file is written. It is written after the manifest, so a run stopped before
    the manifest leaves `[Unreleased]` with its text, and the next run fills it. With
    `[Unreleased]` empty and the section of this version standing, the run leaves the changelog as
-   it is when its record equals the standing manifest byte for byte, and otherwise refuses, naming
-   how to fill the section again: move its text back under `[Unreleased]` with its fields and
-   remove its heading. The fields cannot be read back from a filled section. Keeping the text with
+   it is when its record equals the standing manifest byte for byte, or when the reviews that
+   manifest binds, read from the release folder and held to its SHA-256s, give every field the
+   value the records give now: a review recorded again with the same scores and notes keeps the
+   section. Otherwise it refuses, naming each field with its value then and now, or saying that
+   the folder no longer holds those reviews, and how to fill the section again: move its text back
+   under `[Unreleased]` with its fields and remove its heading, or, once the version is tagged,
+   give the film its next version. The fields cannot be read back from a filled section. Keeping the text with
    its fields elsewhere was weighed and not taken: in the changelog as a comment it doubles the
    prose in the file the owner reads; under `build/` it is state a fresh checkout lacks and that a
    hand correction of the section would be overwritten from. A section of this version beside text
@@ -109,8 +113,9 @@ kit's reviewer-name and document-version steps are already covered (the prompts'
 
 ## Risks / Trade-offs
 
-- A run whose records changed after the section was written stops until its text is moved back.
+- A run whose figures changed after the section was written stops until its text is moved back.
   This is the price of never leaving a stale figure; such a run usually follows a rebuild whose
-  section text changes too.
+  section text changes too. A run that finds the release folder without the reviews the standing
+  manifest binds, as after an interrupted staging, stops the same way, since it cannot tell.
 - The engine names one severity of the films' prompts, `note`. A film whose prompt names its
   notes otherwise gets `0 … notes`; the field is the place to change that.

@@ -75,6 +75,35 @@ def test_a_films_first_section_links_its_tag_page():
     )
 
 
+def test_a_link_of_the_version_that_stands_above_the_unreleased_link_is_replaced():
+    links = f"[2.2.0]: {BASE}/somewhere\n[Unreleased]: {BASE}/compare/v2.1.1...HEAD\n"
+    written = changelog.released(log(links=links), "2.2.0", "2026-12-20", VALUES)
+    assert written.endswith(
+        f"[Unreleased]: {BASE}/compare/v2.2.0...HEAD\n[2.2.0]: {BASE}/compare/v2.1.1...v2.2.0\n"
+    )
+
+
+def test_the_unreleased_label_keeps_its_letter_case():
+    written = changelog.released(
+        log(links=LINKS.replace("[Unreleased]", "[unreleased]")), "2.2.0", "2026-12-20", VALUES
+    )
+    assert f"[unreleased]: {BASE}/compare/v2.2.0...HEAD\n" in written
+
+
+def test_a_field_spaced_or_wrapped_is_filled_by_its_name():
+    text = "### Changed\n\n- Scored {{ zh  score }} and {{en\n  score}}."
+    written = changelog.released(log(unreleased=text), "2.2.0", "2026-12-20", VALUES)
+    assert changelog.sections(written, "2.2.0") == ["### Changed\n\n- Scored 99.5 and 99.3."]
+
+
+def test_a_heading_inside_a_fenced_block_is_part_of_the_text():
+    text = f"{TEXT}\n\n```markdown\n## [Unreleased]\n```"
+    written = changelog.released(log(unreleased=text), "2.2.0", "2026-12-20", VALUES)
+    assert changelog.sections(written, "2.2.0") == [
+        f"{FILLED}\n\n```markdown\n## [Unreleased]\n```"
+    ]
+
+
 def test_a_link_of_the_version_that_stands_already_is_replaced():
     links = f"[Unreleased]: {BASE}/compare/v2.1.1...HEAD\n[2.2.0]: {BASE}/somewhere\n"
     written = changelog.released(log(links=links), "2.2.0", "2026-12-20", VALUES)
@@ -116,9 +145,15 @@ def test_a_section_that_stands_beside_unreleased_text_is_refused():
             "cites {{zh round}}, which the engine does not fill",
         ),
         (
-            log(links=LINKS.replace("[Unreleased]", "[unreleased]")),
-            "link references '[Unreleased]: ",
+            log(links=LINKS.replace("[Unreleased]", "[Released]")),
+            "holds 0 link references '[Unreleased]: ",
         ),
+        (log().replace("\n", "\r\n"), "ends its lines with CR LF"),
+        (
+            log(unreleased=TEXT + " Scored {{{zh score}}}."),
+            "holds '{{' that is no field, on its line 5",
+        ),
+        (log(unreleased=TEXT + " A brace pair {{ alone."), "holds '{{' that is no field"),
         (
             log(released=RELEASED.replace(" - 2026-12-18", "")),
             "is no heading '## [x.y.z] - YYYY-MM-DD'",
@@ -141,3 +176,4 @@ def test_the_refusal_of_an_unknown_field_names_every_field_the_engine_fills():
 def test_a_section_is_read_up_to_the_next_heading_or_the_link_references():
     assert changelog.sections(log(), "2.1.1") == ["### Changed\n\n- Scored {{zh score}} by hand."]
     assert changelog.sections(log(), "2.3.0") == []
+    assert changelog.sections("# Changelog\n\nNo heading yet.\n", "2.1.1") == []
