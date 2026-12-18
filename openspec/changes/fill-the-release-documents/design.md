@@ -32,8 +32,7 @@ no byte.
 
 ### Non-Goals
 
-- The film's README. Its sentences are the film's; whether the engine also refuses a README that
-  names no version of this release is put to the owner (see Decisions 8).
+- The film's README. Its sentences are the film's, and the engine checks none of them (Decision 8).
 - Released sections. The command writes only the new version's section and the two link lines.
 - Figures other than the review's and the version. A figure joins as a field when a section needs
   it (Decision 4).
@@ -86,12 +85,13 @@ more … Its 3 Chinese notes and 6 English notes`). The notes count findings of 
    tag page, `<base>/releases/tag/v<version>`, for a film's first section; a line of this version
    that stands is replaced. Each edit is made on its line, so no other byte of the file changes.
    `ddwg-film`'s missing 2.0.0 link is the film's to add (its source-fault record names it).
-8. **The README rule is the owner's.** The option the owner approved also refuses a README that
-   does not name this version. Two facts bear on it that the option did not show: `ethos-film`'s
-   README names no current version by design (「The current films are those of the latest release
-   that publishes films」), and a release that rebuilds earlier films, as 2.1.1, keeps the earlier
-   version's films current, so its README rightly names that version. The rule is put to the owner
-   with these facts; this Change carries it only if the owner keeps it.
+8. **The README stays the film's.** The option the owner approved on 19 December 2026 also
+   refused a README that does not name this version. Two facts read afterwards bore on it:
+   `ethos-film`'s README names no current version by design (「The current films are those of
+   the latest release that publishes films」), and a release that rebuilds earlier films, as
+   2.1.1, keeps the earlier version's films current. Put to him with them, the owner chose to drop
+   the rule (D-252, 「1 不加（建议）」). The film's version has one owner, `VERSION`; a README
+   that states it again is the film's to change.
 9. **Tools surveyed.** `tool-survey` found no installed skill, CLI or tool that writes a Keep a
    Changelog section. `python-kacl` 0.7.7 (`kacl-cli release`) moves `[Unreleased]` and, with
    `--auto-link`, writes compare links, but parses and writes the whole file again, which would
