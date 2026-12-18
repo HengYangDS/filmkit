@@ -326,6 +326,20 @@ def joined_take(
     return plan, {"id": "26", "path": "26.wav"}
 
 
+def test_a_segment_whose_inner_pause_cannot_be_shaped_is_unplaced(judged, monkeypatch):
+    plan, record = joined_take(6.0)
+
+    def refuse(*args, **options):
+        raise caption_rate.PauseError("no quiet inside the cue")
+
+    monkeypatch.setattr(caption_rate, "shape_inner_quiet", refuse)
+    inside = caption_rate.refused(plan, [record], {"26": {"items": joined(2.34)}})
+    assert set(inside) == {"26.1", "26.2"}
+    assert all(measure["unplaced"] == "no quiet inside the cue" for measure in inside.values())
+    take = caption_rate.measured(plan, "26.1", np.zeros(RATE), joined(2.34))
+    assert take == {"rate": caption_rate.reading_rate("en"), "unplaced": "no quiet inside the cue"}
+
+
 def test_a_first_word_inside_the_joins_quiet_shortens_its_cue_by_that_quiet(judged):
     # The join holds 0.405 s of native quiet up to 65 ms into the next word, 0.10 s of it heard
     # as quiet, from 2.30 s; the design may take it down to the thought range's 0.3 s. A first

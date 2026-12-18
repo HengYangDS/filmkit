@@ -109,6 +109,9 @@ class Run:
     def measured(self, *, completed: bool) -> dict:
         """The run as its node's record states it, its start and its seconds to the millisecond,
         with the host's load at its start and at this moment, its end."""
+        with self._lock:
+            phases = {name: round(seconds, 3) for name, seconds in self.phases.items()}
+            settings = dict(self.settings)
         return {
             "command": self.command,
             "edition": self.code,
@@ -116,8 +119,8 @@ class Run:
             "seconds": round(time.monotonic() - self._started, 3),
             LOAD: dict(zip(ENDS, (self.load_at_start, host_load()), strict=True)),
             "completed": completed,
-            "phases": {name: round(seconds, 3) for name, seconds in self.phases.items()},
-            "settings": dict(self.settings),
+            "phases": phases,
+            "settings": settings,
         }
 
 

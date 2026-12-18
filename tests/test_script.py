@@ -68,6 +68,19 @@ def test_a_script_keyed_by_other_ids_is_refused_by_its_reader_naming_them(tmp_pa
     )
 
 
+def test_a_keyed_object_that_holds_a_non_object_is_refused_by_its_reader():
+    listed = film_script.read("zh")
+    with pytest.raises(film_script.ScriptError, match="^holds its chapters as no object$"):
+        film_script.join(
+            {**listed, "chapters": {chapter["id"]: None for chapter in listed["chapters"]}}
+        )
+    segments = {segment["id"]: None for segment in listed["segments"]}
+    with pytest.raises(film_script.ScriptError, match="^holds its segments as no object$"):
+        film_script.join({**listed, "segments": segments})
+    with pytest.raises(film_script.ScriptError, match="^holds its segments as no object$"):
+        film_script.ordered(segments)
+
+
 def test_an_inner_id_and_chapter_left_in_a_keyed_segment_do_not_override_the_film_s():
     own = repository.read(Edition("en").script)
     listed = film_script.join(own)

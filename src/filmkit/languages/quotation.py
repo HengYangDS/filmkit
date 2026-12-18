@@ -70,8 +70,15 @@ def _apostrophe(text: str, at: int, elisions: tuple[str, ...]) -> bool:
         end = at + len(elision)
         if text[at:end].casefold() == elision and not _WORD.fullmatch(text[end : end + 1]):
             return True
-    around = (_WORD.fullmatch(after) and text[at + 2 : at + 3] == "'") or (
-        _WORD.fullmatch(before) and at >= 2 and text[at - 2] == "'"
+    around = (
+        _WORD.fullmatch(after)
+        and text[at + 2 : at + 3] == "'"
+        and not _WORD.fullmatch(text[at + 3 : at + 4])
+    ) or (
+        _WORD.fullmatch(before)
+        and at >= 2
+        and text[at - 2] == "'"
+        and not _WORD.fullmatch(text[at - 3 : at - 2])
     )
     return _DECADE.match(text, at + 1) is not None or bool(around)
 

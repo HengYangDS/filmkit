@@ -76,18 +76,31 @@ def video_cadence(path: Path, expected_frames: int, fps: int) -> dict:
         ],
         240,
     )
-    time_base = Fraction(data["streams"][0]["time_base"])
-    step = Fraction(1, fps) / time_base
-    packets = sorted(data["packets"], key=lambda packet: int(packet["pts"]))
+    streams = data.get("streams") or []
+    try:
+        time_base = Fraction(streams[0]["time_base"])
+        step = Fraction(1, fps) / time_base
+        packets = data.get("packets")
+        if not isinstance(packets, list):
+            raise TypeError("packets")
+        packets = sorted(packets, key=lambda packet: int(packet["pts"]))
+    except (IndexError, KeyError, TypeError, ValueError, ZeroDivisionError) as bad:
+        msg = f"ffprobe's cadence output names no usable time base and packet pts: {bad}"
+        raise MediaError(msg) from None
     if len(packets) != expected_frames:
         msg = f"Unexpected presentation frame count: {len(packets)}"
         raise MediaError(msg)
     for frame, packet in enumerate(packets):
-        if abs(Fraction(int(packet["pts"])) - frame * step) > 1:
-            msg = f"Presentation cadence differs at frame {frame}: {packet['pts']} ticks"
+        try:
+            pts, duration = int(packet["pts"]), int(packet["duration"])
+        except (KeyError, TypeError, ValueError) as bad:
+            msg = f"Packet at frame {frame} has no integer pts and duration: {bad}"
+            raise MediaError(msg) from None
+        if abs(Fraction(pts) - frame * step) > 1:
+            msg = f"Presentation cadence differs at frame {frame}: {pts} ticks"
             raise MediaError(msg)
-        if abs(Fraction(int(packet["duration"])) - step) > 1:
-            msg = f"Frame duration differs at frame {frame}: {packet['duration']} ticks"
+        if abs(Fraction(duration) - step) > 1:
+            msg = f"Frame duration differs at frame {frame}: {duration} ticks"
             raise MediaError(msg)
     return {
         "frames": len(packets),
@@ -186,6 +199,8 @@ def decoded_audio_frames(path: Path) -> int:
             str(path),
             "-map",
             "0:a:0",
+            "-ac",
+            "2",
             "-f",
             "s16le",
             "-acodec",

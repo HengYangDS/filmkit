@@ -76,6 +76,23 @@ def test_a_run_is_recorded_with_its_seconds_load_phases_and_settings(
     assert written == [Path("build/evidence/records/editions/zh/stand.json")]
 
 
+def test_a_run_measures_its_phases_while_it_holds_its_lock():
+    run = runs.Run("zh", "build")
+    run.add("render", 1.0)
+    held = []
+
+    class Lock:
+        def __enter__(self):
+            held.append(True)
+
+        def __exit__(self, *exc):
+            held.append(False)
+
+    run._lock = Lock()
+    measured = run.measured(completed=True)
+    assert (held, measured["phases"]) == ([True, False], {"render": 1.0})
+
+
 def test_a_phase_named_again_holds_the_sum_and_the_run_is_current_inside_it(one_node):
     with runs.run("zh", "stand") as run:
         for name in ("validation", "scan", "scan"):

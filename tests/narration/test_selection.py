@@ -185,12 +185,16 @@ def test_selection_reads_the_receipt_where_the_narration_writes_it(edition):
         narration_selection.select(Edition("en"))
 
 
-def test_selection_refuses_a_recording_outside_the_production_root(edition, tmp_path_factory):
+@pytest.mark.parametrize("stated", [sha256(b"recording"), "0" * 64])
+def test_selection_refuses_a_recording_outside_the_production_root(
+    edition, tmp_path_factory, stated
+):
+    # Whatever SHA-256 its receipt states, it is refused as outside before its bytes are compared.
     outside = tmp_path_factory.mktemp("outside") / "recording.wav"
     outside.write_bytes(b"recording")
     record = receipt_record(edition)
     record.pop("utterance_groups")
-    record.update(path=str(outside), wav_sha256=sha256(outside.read_bytes()))
+    record.update(path=str(outside), wav_sha256=stated)
     edition["script"]["segments"][0].pop("utterance_groups")
     edition["alignment"]["records"][0]["wav_sha256"] = record["wav_sha256"]
     write_edition(edition)
@@ -244,6 +248,14 @@ def test_a_take_is_selected_after_its_reference_moved_with_the_same_bytes(editio
     refused = f"^{place} holds SHA-256 {held}, not the cast's "
     with pytest.raises(narration_selection.SelectionError, match=refused):
         narration_selection.select(Edition("en"))
+
+
+def test_a_reference_that_is_missing_is_refused_as_a_selection_error(edition):
+    missing = "build/audio/en/absent.wav"
+    assert not (repository.ROOT / missing).exists()
+    message = f"^{missing} holds no recording for the cast$"
+    with pytest.raises(narration_selection.SelectionError, match=message):
+        narration_selection.require_reference(missing, "0" * 64, "the cast")
 
 
 RECORD = {"id": "01", "text": "先核验。", "text_sha256": sha256("先核验。"), "wav_sha256": "a" * 64}

@@ -371,16 +371,17 @@ def held_versions(root: Path) -> dict[str, tuple[str, str]]:
     held_at: dict[str, tuple[str, str]] = {}
     manifest = held(root, released.MANIFEST)
     if manifest is not None:
+        found: dict[str, tuple[str, str]] = {}
         try:
             stated = read_json(manifest)
-        except UnreadableError:
-            stated = None
-        if stated is not None:
             for name in ("dependencies", "devDependencies", "overrides"):
                 declared = table(stated.get(name), f"package.json: {name}")
                 for package, version in declared.items():
                     if isinstance(version, str) and THREE_PART.fullmatch(version):
-                        held_at[package.lower()] = (released.MANIFEST, version)
+                        found[package.lower()] = (released.MANIFEST, version)
+        except UnreadableError:
+            found = {}
+        held_at.update(found)
     lock = held(root, released.PYTHON_LOCK)
     if lock is not None:
         try:
@@ -455,11 +456,13 @@ def picture_template(root: Path) -> list[str]:
 
 
 def loaded(root: Path) -> list[str]:
-    """Every problem of the declaration at a root; where its fields load, the film it reads is the
-    engine's film for this process (`filmkit.film.FILM`), so that the other questions are asked of
-    it, problems and all."""
+    """Every problem of the declaration at a root; the film it reads is the engine's film for this
+    process (`filmkit.film.FILM`), so that the other questions are asked of it, problems and all,
+    and a root whose declaration does not load leaves no film for the questions that follow."""
     declared, problems = film.read(root)
-    if declared is not None and "FILM" not in vars(film):
+    if declared is None:
+        vars(film).pop("FILM", None)
+    else:
         film.FILM = declared
     return problems
 
@@ -639,8 +642,9 @@ def summary(verdict: dict) -> str:
 def run(root: Path | None = None) -> dict:
     """The node's run: ask every question, write the verdict and the occurrence plans, and refuse
     in one line where a question found anything."""
-    verdict = asked(root or repository.ROOT)
-    repository.write(place_rule.resolve(repository.ROOT / VERDICT), verdict)
+    root = root or repository.ROOT
+    verdict = asked(root)
+    repository.write(place_rule.resolve(root / VERDICT), verdict)
     if verdict["outcome"] != "pass":
         raise SystemExit(summary(verdict))
     return verdict

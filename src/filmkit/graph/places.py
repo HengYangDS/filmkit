@@ -51,8 +51,9 @@ KEY = opens.KEY
 DIGITS = 16
 # Resolution off: the places of today, as the table reads them.
 _TODAY: contextvars.ContextVar[bool] = contextvars.ContextVar("today", default=False)
-# The writer of each place of today, by the table, the root and the editions it was read for.
-_WRITERS: dict[tuple, dict[str, tuple[str, str | None, str]]] = {}
+# The writer of each place of today, by the table, the root and the editions it was read for,
+# with the table's nodes kept alive so their ids cannot be reused while the cache names them.
+_WRITERS: dict[tuple, tuple[tuple[object, ...], dict[str, tuple[str, str | None, str]]]] = {}
 # Each standing record read, by its path, with the size and time it was read at.
 _STANDING: dict[str, tuple[tuple[int, int], records.RunRecord | None]] = {}
 
@@ -121,8 +122,8 @@ def _writers() -> dict[str, tuple[str, str | None, str]]:
 
     table = _table()
     held = (str(repository.ROOT), production.CODES, tuple((n, id(v)) for n, v in table.items()))
-    found = _WRITERS.get(held)
-    if found is None:
+    entry = _WRITERS.get(held)
+    if entry is None:
         with today(), opens.quiet():
             written = nodes.written(table, production.CODES)
         found = {}
@@ -132,7 +133,9 @@ def _writers() -> dict[str, tuple[str, str | None, str]]:
                 if output not in table[name].stores:
                     found[str(path)] = (name, code, output)
         _WRITERS.clear()
-        _WRITERS[held] = found
+        _WRITERS[held] = (tuple(table.values()), found)
+    else:
+        found = entry[1]
     return found
 
 

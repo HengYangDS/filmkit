@@ -136,7 +136,7 @@ def measured(plan: Plan, thought: str, audio: np.ndarray, items: list[dict]) -> 
         shaped = shape_inner_quiet(audio, items, text, [text], RATE, plan.policy)
         words = _words(shaped.items)
         return timed(plan, segment, index, words, len(shaped.samples) / RATE - words[-1]["end"])
-    except (AlignmentError, CaptionError) as error:
+    except (AlignmentError, CaptionError, PauseError) as error:
         return {"rate": reading_rate(plan.code), "unplaced": str(error)}
 
 
@@ -221,7 +221,7 @@ def _segment(plan: Plan, record: dict, items: list[dict]) -> list[dict]:
         audio = media.decoded(repository.ROOT / record["path"])
         shaped = shape_inner_quiet(audio, items, text, groups, RATE, plan.policy)
         spans = thought_spans(text, shaped.items, groups)
-    except (AlignmentError, CaptionError) as error:
+    except (AlignmentError, CaptionError, PauseError) as error:
         return [{**unplaced, "unplaced": str(error)}] * len(groups)
     # The assembly designs each join on the thoughts as it levels them.
     tolerance = plan.policy["level_tolerance"]
@@ -250,13 +250,13 @@ def _segment(plan: Plan, record: dict, items: list[dict]) -> list[dict]:
             timing=plan.timing,
             code=plan.code,
         )
-    except (AlignmentError, CaptionError) as error:
+    except (AlignmentError, CaptionError, PauseError) as error:
         return [{**unplaced, "unplaced": str(error)}] * len(groups)
     measures = []
     for index, (words, left, hold) in enumerate(zip(thoughts, lefts, holds, strict=True), 1):
         try:
             measures.append(timed(plan, segment, index, words, left, hold))
-        except (AlignmentError, CaptionError) as error:
+        except (AlignmentError, CaptionError, PauseError) as error:
             measures.append({**unplaced, "unplaced": str(error)})
     return measures
 

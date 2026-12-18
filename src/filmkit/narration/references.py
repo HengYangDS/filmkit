@@ -202,7 +202,8 @@ def _rated(rate: dict, cast: dict, place: str, named: str) -> list[str]:
         found.append(refusal)
     derivation = rate.get("derivation")
     steps = derivation.get("steps") if isinstance(derivation, dict) else None
-    reference = cast.get("derivation") or {}
+    reference = cast.get("derivation")
+    reference = reference if isinstance(reference, dict) else {}
     if not (isinstance(steps, list) and steps) or (
         {**derivation, "steps": steps[:-1]} != {**reference, "steps": reference.get("steps", [])}
     ):
@@ -366,13 +367,16 @@ def bind(code: str, entries: object, cast: dict) -> tuple[dict, dict[str, bytes]
     # A rate reference is a stretch of the reference and holds its derivation and one step more.
     rechained = revoiced or cast.get("derivation") != record.get("derivation")
     slower = bound.pop("rate_references", None) if rechained else None
+    slower = slower if isinstance(slower, list) else []
     stands = (repository.ROOT / place).is_file() and repository.sha(place) == sha256
     entry = {
         "record": {"path": record_path, "sha256": record_sha256},
         "recording": {"path": recording_path, "sha256": sha256},
         "reference_sha256": {"before": cast.get("reference_sha256"), "after": sha256},
         "released_retakes": released,
-        "released_rate_references": [rate["tempo"] for rate in slower or []],
+        "released_rate_references": [
+            rate["tempo"] for rate in slower if isinstance(rate, dict) and "tempo" in rate
+        ],
     }
     replaced = hearings.revoiced(FILM.narration.heard, FILM.narration.terms, code)
     entry |= replaced if revoiced else dict.fromkeys(replaced, [])
@@ -482,8 +486,10 @@ def make(
         "tempo": tempo,
         "made_sha256": sha256,
     }
-    steps = [*(cast.get("derivation") or {}).get("steps", []), step]
-    derivation = {**(cast.get("derivation") or {}), "steps": steps}
+    former = cast.get("derivation")
+    former = former if isinstance(former, dict) else {}
+    held_steps = former.get("steps")
+    derivation = {**former, "steps": [*(held_steps if isinstance(held_steps, list) else []), step]}
     entry = {"tempo": tempo, "reference_sha256": sha256, "derivation": derivation}
     bound = copy.deepcopy(cast) | {"rate_references": [*rates, entry]}
     report = {"tempo": tempo, "recording": {"path": place, "sha256": sha256}}

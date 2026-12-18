@@ -116,6 +116,12 @@ def proposed_for_the_ear(takes: list[dict], seed: int | None) -> bool:
     return any(take["seed"] == seed and judgment.for_the_ear(take) for take in takes)
 
 
+def proposed_run_on(takes: list[dict], seed: int | None) -> dict | None:
+    """The run-on cut of the proposed take, or none where no take is proposed or its measurement
+    names no cut."""
+    return next((take.get("run_on") for take in takes if take["seed"] == seed), None)
+
+
 def held_to_medians(
     code: str, receipt: str, bench: judgment.Bench, targets: set[str]
 ) -> tuple[judgment.Bench, list[str]]:
@@ -210,10 +216,7 @@ def audition(
         row["proposed_seed"] = propose(row["takes"], prefer)
         row["for_the_ear"] = proposed_for_the_ear(row["takes"], row["proposed_seed"])
         if run_on is not None:
-            row["proposed_run_on"] = next(
-                (take["run_on"] for take in row["takes"] if take["seed"] == row["proposed_seed"]),
-                None,
-            )
+            row["proposed_run_on"] = proposed_run_on(row["takes"], row["proposed_seed"])
         rows.append(row)
     repository.write_text(proposals, repository.serialized(rows))
     proposed = {f"{row['segment']}.{row['index']}": row["proposed_seed"] for row in rows}

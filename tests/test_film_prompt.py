@@ -86,3 +86,11 @@ def test_a_prompt_line_naming_the_folder_the_withdrawn_sources_names_is_refused_
     end = len(text.splitlines())
     said = "\n".join(film.problems(declared))
     assert f"{film.FILM.review.prompt}:{end} names an edition's files by their path" in said
+
+
+def test_a_declaration_whose_sources_is_no_string_is_a_finding_not_a_crash(declared):
+    # `sources` is withdrawn; the prompt is read before the declaration is validated, so a value
+    # that is no string is set aside as the declaration's other problems, not a TypeError.
+    rewrite(declared, "[editions.zh]\n", '[editions.zh]\nsources = ["content/old"]\n')
+    said = "\n".join(film.problems(declared))
+    assert "sources" in said

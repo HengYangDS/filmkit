@@ -11,6 +11,7 @@ import test_supply as base
 
 import filmkit.repository as repository
 import filmkit.sources as sources
+import filmkit.supply as supply
 from filmkit.graph import cli
 
 # The repository root with its stand-in source, the pin's members, and the files of one commit.
@@ -49,6 +50,33 @@ def test_a_source_in_place_is_kept_with_its_repository_gone(root, stand_in, caps
     stand_in.folder.rename(stand_in.folder.with_name("moved-away"))
     cli.main(["supply", "source"])
     assert json.loads(capsys.readouterr().out)["source"]["kept"] is True
+
+
+def test_a_manifest_without_documents_is_refused_as_a_supply_error(root, stand_in):
+    folder, _calls, _ = root
+    manifest = folder / sources.MANIFEST
+    manifest.write_text('{"repository": "x", "commit": "y", "members": []}')
+    with pytest.raises(supply.SupplyError, match="Source manifest pins no canonical document"):
+        supply.supply_source()
+    manifest.unlink()
+    with pytest.raises(supply.SupplyError):
+        supply.supply_source()
+
+
+def test_a_kept_source_still_clears_another_commit_from_the_cache(root, stand_in):
+    folder, _calls, _ = root
+    cli.main(["supply", "source"])
+    cache = folder / sources.SUPPLIED
+    former = "0" * 40
+    (cache / former).mkdir()
+    (cache / former / "old.md").write_text("old")
+    (cache / f"{former}.json").write_text("{}")
+    cli.main(["supply", "source"])
+    assert not (cache / former).exists() and not (cache / f"{former}.json").exists()
+    assert sorted(path.name for path in cache.iterdir()) == [
+        stand_in.commit,
+        f"{stand_in.commit}.json",
+    ]
 
 
 def test_a_manifest_moved_to_another_commit_replaces_the_first(root, stand_in):

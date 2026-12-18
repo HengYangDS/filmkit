@@ -45,9 +45,20 @@ def require_reference(reference: str, sha256: str, owner: str) -> None:
     comparison of a reference with its owner's digest (`references.recording_against_digest`).
     """
     path = repository.ROOT / reference
-    status = path.stat()
-    state = (status.st_dev, status.st_ino, status.st_size, status.st_mtime_ns, status.st_ctime_ns)
-    if refusal := recording_against_digest(reference, _held(path, state), sha256, owner):
+    try:
+        status = path.stat()
+        state = (
+            status.st_dev,
+            status.st_ino,
+            status.st_size,
+            status.st_mtime_ns,
+            status.st_ctime_ns,
+        )
+        held = _held(path, state)
+    except OSError:
+        msg = f"{reference} holds no recording for {owner}"
+        raise SelectionError(msg) from None
+    if refusal := recording_against_digest(reference, held, sha256, owner):
         raise SelectionError(refusal)
 
 
@@ -148,8 +159,8 @@ def select(edition: Edition) -> None:
     records = []
     for segment, stood in zip(script["segments"], held, strict=True):
         record = dict(stood)
-        _check_recording(record, segment, contract)
         record["path"] = _root_relative(record["path"])
+        _check_recording(record, segment, contract)
         validate_voice_record(record, cast, edition.places.reference)
         records.append(record)
     alignment = read(performance["alignment"])

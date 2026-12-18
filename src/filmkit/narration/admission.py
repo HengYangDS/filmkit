@@ -23,6 +23,7 @@ output (`narrates_first`), as `foreseen` asks it. These read the synthesis's pla
 
 from __future__ import annotations
 
+import copy
 from dataclasses import replace
 from typing import NamedTuple
 
@@ -213,7 +214,7 @@ def without_refused_run_ons(code: str, cast: dict | None = None) -> tuple[dict, 
     stands refused, the request that synthesis plans for it from that cast
     (`jobs.refused`), and the released thoughts by their names, `segment.index`;
     nothing is written here, and a cast that holds no run-on retake is not planned."""
-    cast = repository.read(Edition(code).cast) if cast is None else cast
+    cast = repository.read(Edition(code).cast) if cast is None else copy.deepcopy(cast)
     groups = [retake.get("groups", {}) for retake in cast.get("retakes", {}).values()]
     if not any("run_on" in take for group in groups for take in group.values()):
         return cast, []

@@ -143,7 +143,12 @@ def headings(text: str) -> tuple[list[str], bool]:
     for line in lines:
         mark = FENCE.match(line)
         if fence:
-            closes = mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence)
+            closes = (
+                mark
+                and mark[1][0] == fence[0]
+                and len(mark[1]) >= len(fence)
+                and not line[mark.end() :].strip()
+            )
             fence = None if closes else fence
             continue
         if mark:

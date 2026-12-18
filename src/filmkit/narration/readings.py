@@ -238,7 +238,9 @@ def compared_words(contract: dict) -> tuple[Word, ...]:
 def coverage(text: str, words: list[Word]) -> dict[int, tuple[Word, int, int]]:
     """For each position, the longest declared word covering it, its start and the offset."""
     spans = [
-        (match.start(), word) for word in words for match in re.finditer(re.escape(word.term), text)
+        (match.start(), word)
+        for word in words
+        for match in re.finditer(f"(?={re.escape(word.term)})", text)
     ]
     covered: dict[int, tuple[Word, int, int]] = {}
     for start, word in sorted(spans, key=lambda span: (-len(span[1].term), span[0])):

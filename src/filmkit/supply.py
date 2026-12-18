@@ -109,19 +109,13 @@ def supply_source() -> dict:
     the tool cache, and then the receipt of what was fetched; keep a source in place that holds
     its receipt's bytes, and remove every other commit's (design decisions 2 and 3 of
     check-the-source-at-its-pin)."""
-    pinned = sources.manifest()
+    try:
+        pinned = sources.manifest()
+    except (sources.SourceError, OSError) as error:
+        raise SupplyError(str(error)) from None
     repo, commit = pinned["repository"], pinned["commit"]
     paths = [member["path"] for member in pinned["members"]]
     said = {"repository": repo, "commit": commit, "documents": len(paths)}
-    if sources.supplied(pinned) is not None:
-        return {**said, "kept": True}
-    outside = [path for path in paths if not sources.inside(path)]
-    if outside:
-        msg = (
-            f"The source manifest names {outside[0]} of {repo} at {commit}, a path outside its "
-            "commit's folder"
-        )
-        raise SupplyError(msg)
     cache = repository.ROOT / sources.SUPPLIED
     cache.mkdir(parents=True, exist_ok=True)
     try:
@@ -129,20 +123,29 @@ def supply_source() -> dict:
     except repository.HeldError as error:
         raise SupplyError(str(error)) from None
     try:
-        with tempfile.TemporaryDirectory(prefix=".fetch-", dir=cache) as work:
-            documents = fetched(Path(work), repo, commit, paths)
-            staged = Path(work) / "documents"
-            for path, data in documents.items():
-                (staged / path).parent.mkdir(parents=True, exist_ok=True)
-                (staged / path).write_bytes(data)
-            (repository.ROOT / sources.receipt_path(commit)).unlink(missing_ok=True)
-            shutil.rmtree(repository.ROOT / sources.folder(commit), ignore_errors=True)
-            staged.replace(repository.ROOT / sources.folder(commit))
-        members = [
-            {"path": path, "sha256": repository.content_sha(documents[path])} for path in paths
-        ]
-        receipt = {"repository": repo, "commit": commit, "members": members}
-        repository.write(sources.receipt_path(commit), receipt)
+        kept = sources.supplied(pinned) is not None
+        if not kept:
+            outside = [path for path in paths if not sources.inside(path)]
+            if outside:
+                msg = (
+                    f"The source manifest names {outside[0]} of {repo} at {commit}, a path "
+                    "outside its commit's folder"
+                )
+                raise SupplyError(msg)
+            with tempfile.TemporaryDirectory(prefix=".fetch-", dir=cache) as work:
+                documents = fetched(Path(work), repo, commit, paths)
+                staged = Path(work) / "documents"
+                for path, data in documents.items():
+                    (staged / path).parent.mkdir(parents=True, exist_ok=True)
+                    (staged / path).write_bytes(data)
+                (repository.ROOT / sources.receipt_path(commit)).unlink(missing_ok=True)
+                shutil.rmtree(repository.ROOT / sources.folder(commit), ignore_errors=True)
+                staged.replace(repository.ROOT / sources.folder(commit))
+            members = [
+                {"path": path, "sha256": repository.content_sha(documents[path])} for path in paths
+            ]
+            receipt = {"repository": repo, "commit": commit, "members": members}
+            repository.write(sources.receipt_path(commit), receipt)
         # Dot-prefixed names are another process's while it runs (its holder, a fetch's work
         # folder), so only an earlier supply's commit folder and receipt are removed.
         for other in list(cache.iterdir()):
@@ -151,7 +154,7 @@ def supply_source() -> dict:
             shutil.rmtree(other) if other.is_dir() else other.unlink()
     finally:
         holder.unlink(missing_ok=True)
-    return {**said, "kept": False}
+    return {**said, "kept": kept}
 
 
 def supply_browser() -> dict:

@@ -57,6 +57,31 @@ def film(tmp_path, monkeypatch):
     return root, tmp_path / "opens.jsonl", table
 
 
+def test_a_folder_pattern_covers_only_the_members_it_names(tmp_path):
+    folder = tmp_path / "folder"
+    members = [
+        folder / "a.json",
+        folder / "sub" / "a.json",
+        folder / "secret.key",
+        folder / "sub" / "secret.key",
+    ]
+    assert [opens.covered(member, [(folder, "**/*.json")]) for member in members] == [
+        True,
+        True,
+        False,
+        False,
+    ]
+    assert opens.covered(folder / "note.txt", [(folder, "*")])
+    assert not opens.covered(folder / "sub" / "note.txt", [(folder, "*")])
+
+
+def test_a_relative_working_directory_still_gives_an_absolute_path(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    here = os.getcwd()
+    assert opens.absolute("note.txt", "folder") == os.path.join(here, "folder", "note.txt")
+    assert opens.absolute("../note.txt", "folder") == os.path.join(here, "note.txt")
+
+
 def python_child(root, log, code, node="stand:zh", key=None):
     """Run Python code in a child that imports the engine, as a node's run with the log set, a
     whole run's under the key given."""

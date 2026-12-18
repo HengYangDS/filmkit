@@ -294,6 +294,22 @@ def test_a_package_at_its_place_of_today_is_not_where_its_run_writes(stand_in_ta
     assert inside.read_text().startswith("package of ")
 
 
+def test_the_writers_cache_keeps_the_table_its_ids_name(monkeypatch):
+    import gc
+    import weakref
+
+    places = keyed()
+    node = nodes.Node("a", {}, lambda edition: {}, "light")
+    ref = weakref.ref(node)
+    monkeypatch.setattr(places, "_table", lambda: {"a": node})
+    monkeypatch.setattr(nodes, "written", lambda table, codes: {})
+    places._WRITERS.clear()
+    assert places._writers() == {}
+    del node
+    gc.collect()
+    assert ref() is not None
+
+
 def test_the_narrations_stores_keep_their_places(monkeypatch):
     places = keyed()
     with places.today():

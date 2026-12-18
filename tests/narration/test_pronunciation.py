@@ -111,6 +111,18 @@ def test_each_edition_s_reviewed_pronunciation_passes_its_target_checks(code):
         (stress("acquisition", primary_syllable=2), "Contradictory lexical stress phones"),
         (stress("acquisition", secondary_syllables=[]), "Contradictory lexical stress phones"),
         (
+            lambda performance: target(performance, "use")["lexical_stress"]["noun"].update(
+                primary_syllable=None
+            ),
+            "Contradictory lexical stress phones for use",
+        ),
+        (
+            lambda performance: target(performance, "use")["lexical_stress"]["noun"].pop(
+                "syllable_count"
+            ),
+            "Invalid lexical stress target for use",
+        ),
+        (
             lambda performance: target(performance, "record")["lexical_stress"]["verb"][1].update(
                 primary_syllable=3
             ),

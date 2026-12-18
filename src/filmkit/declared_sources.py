@@ -87,7 +87,11 @@ def prompt_problems(root: Path, declared: dict) -> list[str]:
     # Each edition's folders, and where its files stood: the folder the withdrawn `sources`
     # still names and the one above the editions' folders.
     named = [f"{folder}/" for folder in folders]
-    former = {table.get("sources") for table in editions.values() if isinstance(table, dict)}
+    former = {
+        table["sources"]
+        for table in editions.values()
+        if isinstance(table, dict) and isinstance(table.get("sources"), str)
+    }
     former |= {PurePosixPath(folder).parent.as_posix() for folder in folders}
     named += [
         f"{folder}/{name}"

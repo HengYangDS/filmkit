@@ -218,6 +218,27 @@ def test_a_passing_run_writes_the_same_verdict_after_an_edit_of_one_script(copie
     assert (copied / check.VERDICT).read_bytes() == written
 
 
+def test_a_check_writes_the_verdict_under_the_root_it_was_given(copied, tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    with pytest.raises(SystemExit):
+        check.run(other)
+    assert (other / check.VERDICT).is_file()
+    assert not (copied / check.VERDICT).exists()
+
+
+def test_a_check_loads_the_film_of_the_root_it_asks_after_another(copied, tmp_path):
+    other = sourced.copy_film((tmp_path / "other").resolve())
+    rewrite(other, 'slug = "sample-reel"', 'slug = "other-reel"')
+    assert check.loaded(copied) == []
+    assert check.loaded(other) == []
+    assert film.FILM.slug == "other-reel"
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    assert check.loaded(broken)
+    assert "FILM" not in vars(film)
+
+
 def listing(root) -> dict[str, bytes]:
     """Every file below a film's root with its bytes, `build/` included, the npm packages' link
     not followed."""
@@ -244,6 +265,13 @@ def test_a_read_only_check_writes_no_file_whether_it_passes_or_refuses(copied, c
     assert said.out.splitlines()[0].startswith("template: no ")
     assert said.err.splitlines() == ["filmkit check refuses the sources: 1 finding"]
     assert listing(copied) == before
+
+
+def test_a_manifest_with_a_malformed_table_holds_no_versions_here(tmp_path):
+    (tmp_path / "package.json").write_text(
+        json.dumps({"dependencies": ["filmkit-plugin"]}), encoding="utf-8"
+    )
+    assert check.held_versions(tmp_path) == {}
 
 
 def test_a_form_the_register_refuses_is_named_with_its_place(copied, monkeypatch):
@@ -512,15 +540,22 @@ def test_a_character_a_subset_maps_and_the_film_no_longer_draws_is_no_finding(co
 
 
 def test_a_subset_outside_the_picture_s_fonts_is_a_finding_and_bound_nowhere(copied, monkeypatch):
+    # The check reads the declaration of the root it asks, so the extra subset is declared there.
     whole = film.FILM.picture.subsets[0].whole
-    elsewhere = film_picture.Subset(font="assets/fonts/elsewhere.otf", whole=whole)
-    declare_subsets(monkeypatch, *film.FILM.picture.subsets, elsewhere)
-    monkeypatch.setattr(bindings, "FILM", film.FILM)
+    declaration = copied / film.DECLARATION
+    declaration.write_text(
+        declaration.read_text(encoding="utf-8").rstrip("\n")
+        + f'\n\n[[picture.subsets]]\nfont = "assets/fonts/elsewhere.otf"\n'
+        + f'\n[picture.subsets.whole]\nurl = "{whole.url}"\nbytes = {whole.bytes}\n'
+        + f'sha256 = "{whole.sha256}"\n',
+        encoding="utf-8",
+    )
     verdict = check.asked(repository.ROOT, write=False)
     assert verdict["findings"]["subsets"] == [
-        f"{elsewhere.font} is declared as a subset and is none of [picture] fonts"
+        "assets/fonts/elsewhere.otf is declared as a subset and is none of [picture] fonts"
     ]
     # The check node binds the subsets the question reads, those among the picture's fonts.
+    monkeypatch.setattr(bindings, "FILM", film.FILM)
     bound = {name for name in bindings.checked(None) if name.startswith("subset_")}
     assert bound == {f"subset_{Path(font).stem}" for font in SUBSETS}
 

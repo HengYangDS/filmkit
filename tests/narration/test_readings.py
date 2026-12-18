@@ -92,6 +92,13 @@ def test_a_declared_reading_divides_into_dictionary_readings(term, reading, expe
     assert readings.syllables(term, reading) == expected
 
 
+def test_coverage_keeps_an_overlapping_occurrence_of_a_declared_word():
+    haha = Word("哈哈", ("ha1", "ha1"), None)
+    covered = readings.coverage("哈哈哈", [haha])
+    assert sorted(covered) == [0, 1, 2]
+    assert covered[2][:2] == (haha, 1)
+
+
 def test_contextual_readings_follow_each_run_of_han_characters():
     assert readings.contextual("ETHOS 重新编译") == {6: "chóng", 7: "xīn", 8: "biān", 9: "yì"}
 

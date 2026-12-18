@@ -3,6 +3,7 @@ chain from the identity recording (`filmkit.narration.references`), on stand-in 
 casts below a test's own root."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -326,3 +327,40 @@ def test_narration_refuses_a_retake_whose_tempo_the_cast_does_not_hold(english):
     value = cast(rate_references=[rated()], retakes={"27": {"groups": {"14": retake}}})
     with pytest.raises(RuntimeError, match=r"thought 27\.14 of segment 27: .* tempo 0\.85"):
         jobs.check_cast(value, EN.places.reference)
+
+
+def test_a_cast_whose_derivation_is_no_object_is_refused_as_a_finding(english):
+    # A cast's derivation that is no object is still refused by the rate reference's comparison,
+    # as the chain's reading refuses it, rather than failing on a string's missing key.
+    repository.write(EN.cast, cast(derivation="history", rate_references=[rated()]))
+    with pytest.raises(references.BindingError, match="derivation is not the reference's"):
+        references.check("en")
+
+
+def test_a_reference_binding_releases_only_the_tempos_of_rate_references_it_can_read(english):
+    # A malformed entry in the cast's rate_references is skipped when the binding reports the
+    # tempos it releases, rather than failing on a string's or an entry's missing key.
+    record = {
+        "reference_sha256": repository.content_sha(REFERENCE_BYTES),
+        "reference_text": TEXT,
+        "derivation": cast()["derivation"],
+    }
+    (english / "record.json").write_text(json.dumps(record), encoding="utf-8")
+    current = cast()
+    current["derivation"] = {**current["derivation"], "note": "another chain"}
+    current["rate_references"] = [{"tempo": 0.92}, "not a rate", {"notempo": True}]
+    _, _, entry = references.bind("en", [["record.json", EN.places.reference]], current)
+    assert entry["released_rate_references"] == [0.92]
+
+
+@pytest.mark.parametrize("derivation", ["history", {"steps": "no list"}])
+def test_a_rate_reference_made_from_a_malformed_derivation_holds_only_its_stretch(
+    english, monkeypatch, derivation
+):
+    # A cast whose derivation is no object, or whose steps are no list, leaves the stretch as the
+    # rate reference's only step, rather than failing on a string or splitting one into letters.
+    monkeypatch.setattr(references, "stretched", lambda argv: Path(argv[-1]).write_bytes(SLOWED))
+    monkeypatch.setattr(references, "version", lambda: "4.0.0")
+    bound, _, _ = references.make("en", 0.92, cast(derivation=derivation))
+    (rate,) = bound["rate_references"]
+    assert [step["tempo"] for step in rate["derivation"]["steps"]] == [0.92]

@@ -114,7 +114,7 @@ def entry(kind: str, path: str) -> bytes:
 
 def absolute(path: object, cwd: str | None = None) -> str:
     """A path as a process names it, absolute from its working directory, links unresolved."""
-    return os.path.normpath(os.path.join(cwd or os.getcwd(), os.fsdecode(path)))
+    return os.path.abspath(os.path.join(cwd or os.getcwd(), os.fsdecode(path)))
 
 
 def _root() -> tuple[str, ...]:
@@ -409,7 +409,11 @@ def covered(path: Path, places: Iterable[tuple[Path, str | None]]) -> bool:
         if pattern is None or not path.is_relative_to(real):
             continue
         name = path.relative_to(real).as_posix()
-        if pattern.startswith("**/") and name or "/" not in name and fnmatch.fnmatch(name, pattern):
+        if pattern.startswith("**/"):
+            matches = fnmatch.fnmatch(name, pattern) or fnmatch.fnmatch(name, pattern[3:])
+        else:
+            matches = "/" not in name and fnmatch.fnmatch(name, pattern)
+        if matches:
             return True
     return False
 

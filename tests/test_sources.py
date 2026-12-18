@@ -136,6 +136,9 @@ def test_headings_are_read_outside_front_matter_and_fenced_code_without_closing_
     assert sources.headings("Words.\n\n## One\n") == (["One"], True)
     assert sources.headings("# Title\n\n## One\n\nWords.\n") == (["Title", "One"], False)
     assert sources.headings("# Title\n\n# Two\n\nWords.\n") == (["Title", "Two"], False)
+    # A fence line with an info string does not close the fence.
+    fenced = "```js\n# Inside\n```js\n# Still Inside\n```\n# Out\n"
+    assert sources.headings(fenced) == (["Out"], False)
 
 
 def test_a_manifest_that_pins_no_document_is_refused(pinned):

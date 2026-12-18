@@ -230,6 +230,23 @@ def test_a_refusal_an_earlier_narration_left_is_released_before_the_first_narrat
     assert record_of()[narration_converge.RELEASED] == ["26.1"]
 
 
+def test_a_cast_given_to_release_refused_run_ons_is_left_as_it_was(
+    studio, narrated, voiced, monkeypatch
+):
+    import copy
+
+    begun(narrated, voiced, run_ons(1))
+    narrating(monkeypatch, voiced, iter(["refuse"]).__next__)
+    with pytest.raises(subprocess.CalledProcessError):
+        narration_converge.narrate("en")
+    cast = repository.read(Edition("en").cast)
+    before = copy.deepcopy(cast)
+    freed_cast, freed = admission.without_refused_run_ons("en", cast)
+    assert cast == before
+    assert freed_cast["retakes"] == {"26": {"groups": {}}}
+    assert freed == ["26.1"]
+
+
 def test_a_narration_that_fails_with_no_refused_run_on_ends_the_run_and_releases_nothing(
     studio, narrated, voiced, monkeypatch, capsys
 ):

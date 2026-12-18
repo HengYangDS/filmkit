@@ -212,6 +212,9 @@ def _check_stress(value: object, term: str) -> None:
         return
     if not isinstance(value, dict):
         return
+    if "arpabet" in value and "syllable_count" not in value:
+        msg = f"Invalid lexical stress target for {term}"
+        raise PronunciationError(msg)
     if "syllable_count" in value:
         _check_syllables(value, term)
         if "arpabet" in value:
@@ -253,9 +256,10 @@ def _check_arpabet(value: dict, term: str) -> None:
     vowels = [phone for phone in phones if phone[-1:].isdigit()]
     primary = [index for index, phone in enumerate(vowels, 1) if phone.endswith("1")]
     secondary = [index for index, phone in enumerate(vowels, 1) if phone.endswith("2")]
+    stated = value.get("primary_syllable")
     if (
         len(vowels) != count
-        or (count > 1 and primary != [value.get("primary_syllable")])
+        or primary != ([] if stated is None else [stated])
         or secondary != value.get("secondary_syllables", [])
     ):
         msg = f"Contradictory lexical stress phones for {term}"

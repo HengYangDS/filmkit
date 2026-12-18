@@ -43,6 +43,9 @@ def shown(text: str, code: str) -> str:
         ("en", "'tis rock 'n' roll from the '90s", "’tis rock ’n’ roll from the ’90s"),
         ("en", "'em and 'emphasis'", "’em and ‘emphasis’"),
         ("en", "'tis the students'", "’tis the students’"),
+        # A quotation that opens with a one-letter word keeps its opening mark; the apostrophe
+        # inside the contraction is no partner.
+        ("en", "She said 'I'm not sure.'", "She said ‘I’m not sure.’"),
         # Two single quotes stand around one letter or digit, as 'n', and around no space: a
         # plural possessive before a single quotation leaves the quotation its marks.
         ("en", "the students' 'best' work", "the students’ ‘best’ work"),

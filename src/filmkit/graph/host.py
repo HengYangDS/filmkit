@@ -52,7 +52,10 @@ def tree_percent(listing: str, root: int) -> float:
     for line in listing.splitlines():
         fields = line.split()
         if len(fields) == 3:
-            rows[int(fields[0])] = (int(fields[1]), float(fields[2]))
+            try:
+                rows[int(fields[0])] = (int(fields[1]), float(fields[2]))
+            except ValueError:
+                continue
     if root not in rows:
         return 0.0
     tree, grown = {root}, True

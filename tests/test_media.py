@@ -1,6 +1,7 @@
 """Media probes, frame cadence and complete decodes through FFmpeg."""
 
 import subprocess
+import wave
 
 import pytest
 from PIL import Image
@@ -290,6 +291,29 @@ def test_the_video_contract_reads_the_film_stream_not_the_cover():
         media.video_stream({"streams": probed()["streams"][:1]})
 
 
+def test_cadence_without_a_stream_or_packets_is_a_media_refusal(monkeypatch, tmp_path):
+    for data in ({}, {"streams": [], "packets": []}, {"streams": [{"time_base": "1/90000"}]}):
+        monkeypatch.setattr(media, "_json", lambda command, timeout, data=data: data)
+        with pytest.raises(media.MediaError):
+            media.video_cadence(tmp_path / "film.mp4", 120, 60)
+
+
+@pytest.mark.parametrize(
+    "packets",
+    [
+        [{"pts": "abc", "duration": 1500}, {"pts": 0, "duration": 1500}],
+        [{"pts": 0}, {"pts": 1500, "duration": 1500}],
+    ],
+)
+def test_a_packet_without_integer_pts_and_duration_is_a_media_refusal(
+    monkeypatch, tmp_path, packets
+):
+    data = {"streams": [{"time_base": "1/90000"}], "packets": packets}
+    monkeypatch.setattr(media, "_json", lambda command, timeout: data)
+    with pytest.raises(media.MediaError):
+        media.video_cadence(tmp_path / "film.mp4", 2, 60)
+
+
 def finished(stdout: bytes) -> subprocess.CompletedProcess:
     return subprocess.CompletedProcess(["ffprobe"], 0, stdout=stdout, stderr=b"")
 
@@ -356,3 +380,14 @@ def test_a_psnr_pass_that_prints_no_value_is_refused(monkeypatch, tmp_path):
     monkeypatch.setattr(repository, "run", lambda command, timeout=120: finished(b"frame:0\n"))
     with pytest.raises(media.MediaError, match=r"^FFmpeg's PSNR pass reported no frame's PSNR$"):
         media.frame_psnr(tmp_path / "first.mp4", tmp_path / "second.mp4", 7200)
+
+
+@pytest.mark.ffmpeg
+def test_decoded_audio_frames_counts_the_sample_frames_of_a_mono_stream(tmp_path):
+    mono = tmp_path / "mono.wav"
+    with wave.open(str(mono), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(16000)
+        audio.writeframes(b"\x00\x01" * 1600)
+    assert media.decoded_audio_frames(mono) == 1600

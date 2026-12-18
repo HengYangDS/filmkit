@@ -37,6 +37,11 @@ def test_the_process_tree_is_summed_from_ps():
     assert host.tree_percent(listing, 99) == 0.0
 
 
+def test_a_ps_line_that_is_not_three_numbers_is_skipped():
+    listing = "  PID  PPID %CPU\n  1     0 50.0\n 10     1 120.5\n"
+    assert host.tree_percent(listing, 10) == pytest.approx(120.5)
+
+
 def test_a_short_real_child_is_measured_light_with_no_sample():
     meter = host.start()
     subprocess.run(["nice", "-n", "15", "sleep", "1"], check=True)
