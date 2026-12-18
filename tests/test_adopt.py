@@ -6,12 +6,12 @@ import json
 from pathlib import Path
 
 import pytest
+from sourced import git
 
 import filmkit.adopt as adopt
 import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.graph import cli
-from sourced import git
 
 # The record at the release adopted, and one package per table the film writes.
 RECORD = {
