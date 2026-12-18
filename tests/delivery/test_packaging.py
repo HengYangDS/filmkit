@@ -412,8 +412,10 @@ def test_a_finished_film_needs_every_frame_its_author_and_release(
 
 def test_a_film_within_the_duration_tolerance_is_accepted(packaging_root, monkeypatch):
     root, edition, _ = packaging_root
-    seconds = RUNTIME + media.DURATION_TOLERANCE / 2
-    monkeypatch.setattr(media, "probe", lambda _path: probe(seconds=seconds))
+    within = f"{RUNTIME + media.DURATION_TOLERANCE / 2:.9f}"
+    info = probe()
+    info["format"]["duration"] = info["streams"][1]["duration"] = within
+    monkeypatch.setattr(media, "probe", lambda _path: info)
     delivery_packaging.check_delivered_film(root / "film.mp4", edition, UHD)
 
 
