@@ -28,6 +28,21 @@ SOURCES = sorted(
 DECLARED = "A film-bound source that content/film.toml declares in [release] sources"
 # The version of the earlier release whose record a test tracks, unless it names another.
 EARLIER_VERSION = "1.2.0"
+# The film's changelog as a test's film holds it: this version's text under [Unreleased], each
+# figure a field, above the earlier release's section, and the link references.
+CHANGELOG_BASE = "https://github.com/owner/sample-reel"
+CHANGELOG = (
+    "# Changelog\n\n"
+    "## [Unreleased]\n\n"
+    "### Changed\n\n"
+    "- Release {{version}}: the Chinese edition scored {{zh score}} and the English {{en score}},\n"
+    "  every dimension at {{lowest dimension}} or more, with {{zh notes}} and {{en notes}}.\n\n"
+    f"## [{EARLIER_VERSION}] - 2026-11-01\n\n"
+    "### Added\n\n"
+    "- The first films.\n\n"
+    f"[Unreleased]: {CHANGELOG_BASE}/compare/v{EARLIER_VERSION}...HEAD\n"
+    f"[{EARLIER_VERSION}]: {CHANGELOG_BASE}/releases/tag/v{EARLIER_VERSION}\n"
+)
 # The version line each encoder states to a built film's tests, on a host with or without it.
 FFMPEG = "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
 ENCODERS = {"FFmpeg": FFMPEG}
@@ -53,6 +68,14 @@ class Built:
     @property
     def release(self) -> Path:
         return self.root / reproduction.RELEASE
+
+    @property
+    def changelog(self) -> Path:
+        return self.root / "CHANGELOG.md"
+
+    def write_changelog(self, text: str = CHANGELOG) -> None:
+        """Give the film its changelog: by default this version's text under [Unreleased]."""
+        self.changelog.write_text(text)
 
     def deliver(self) -> None:
         """Hold every delivery member in the film's own folder with the build's bytes."""

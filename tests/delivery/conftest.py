@@ -436,6 +436,7 @@ def built(editions, tmp_path_factory, monkeypatch, table_of) -> Built:
     monkeypatch.setenv(delivery_folder.ROOT_VARIABLE, str(folder.parent))
     current = Built(repository.ROOT, folder, editions, VERSION, monkeypatch)
     current.declare(SOURCES)
+    current.write_changelog()
 
     def staged_now(edition, stage, *, captions=True):
         current.asked.append((edition.code, stage, captions))

@@ -25,7 +25,13 @@ any file is written:
   the manifest's model lists one (`reproduction.SourcePath`, whose pattern the refusal prints)
   and a file below the film's root that is not the record and does not lie below the folder of
   what the engine generates, with no link that leads to either or outside the root. Nothing asks
-  whether the file is tracked: which files are film-bound is the film's to declare.
+  whether the file is tracked: which files are film-bound is the film's to declare;
+- the film's changelog, of `filmkit.delivery.changelog`: its `[Unreleased]` text, each field
+  filled from the film's version and each edition's recorded review (`fields`), becomes the
+  version's section. A field reads only what the record binds, the version and the review
+  records, which are assets: where the section of the version stands with `[Unreleased]` empty,
+  it is kept only for a record equal to the one that stands, since a filled section cannot be
+  read back into its fields.
 
 Which files are film-bound is declared once, in the film's declaration (design decision 15 of
 build-a-film-by-its-verbs). The command takes no list from the record it replaces, which would
@@ -58,23 +64,26 @@ build/artifacts/release.staging, each asset and then the checksums file. An asse
 a delivery lays its members out (`filmkit.delivery.folder.copy`), a clone where the file system
 clones. The staged set is held to the record, the release folder is
 removed and the staged one renamed to it. A run that writes removes the sibling first where an
-interrupted run left it. The manifest is written last. `--dry-run` asks and refuses as a run
-does, prints the record and changes no file.
+interrupted run left it. The manifest is written, and then the changelog with the version's
+section. `--dry-run` asks and refuses as a run does, prints the section and the record, and
+changes no file.
 
-A refusal, and a failure while staging, leave the release folder and the tracked manifest as
-they were. A run that stops in its last two steps keeps its traceback and leaves the manifest as
-it was, in one of two states that the next run repairs without `--replace`, since neither holds
-other bytes. Stopped after the release folder was removed and before the staged set was renamed
-to it, no release folder stands and the sibling holds the whole set: the next run stages again.
-Stopped after the rename and before the manifest was written, the folder holds the new record's
-assets beside the old manifest, a pair the comparison refuses: the next run finds the folder
-whole and writes the manifest.
+A refusal, and a failure while staging, leave the release folder, the tracked manifest and the
+changelog as they were. A run that stops in its last three steps keeps its traceback, in one of
+three states that the next run repairs without `--replace`, since none holds other bytes. Stopped
+after the release folder was removed and before the staged set was renamed to it, no release folder
+stands and the sibling holds the whole set: the next run stages again. Stopped after the rename and
+before the manifest was written, the folder holds the new record's assets beside the old manifest,
+a pair the comparison refuses: the next run finds the folder whole and writes the manifest. Stopped
+after the manifest was written and before the changelog, the changelog keeps its `[Unreleased]`
+text: the next run finds the folder whole and writes the section.
 
 Run by `filmkit release [--replace] [--dry-run]` (`filmkit.graph.cli`).
 """
 
 from __future__ import annotations
 
+import datetime
 import shutil
 import subprocess
 from contextlib import contextmanager
@@ -83,6 +92,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import TypeAdapter, ValidationError
 
+import filmkit.delivery.changelog as changelog
 import filmkit.delivery.folder as delivery_folder
 import filmkit.delivery.packaging as packaging
 import filmkit.delivery.reproduction as reproduction
@@ -113,6 +123,9 @@ SOURCE_PATH = TypeAdapter(reproduction.SourcePath)
 # The folder below the film's root that holds what the engine generates. No module names it by
 # itself; it is taken as the first name of the release folder's path, which the comparison states.
 GENERATED = RELEASE.parts[0]
+# The severity of the findings that a section's `{{<code> notes}}` counts: the least of the
+# three the films' prompts define (material, minor, note).
+NOTE = "note"
 # The owners' refusals that the command reports in one line, as the manifest's error; any other
 # exception keeps its traceback.
 OWNERS = (*verification.REFUSALS, delivery_folder.DeliveryRefusedError, packaging.PackagingError)
@@ -423,20 +436,78 @@ def stage(written: Release) -> None:
     staging.rename(folder)
 
 
+def today() -> str:
+    """The host's local date, as the heading of a changelog section states it."""
+    return datetime.date.today().isoformat()
+
+
+def fields(version: str) -> dict[str, str]:
+    """The fields a changelog section may cite, each filled from what the record binds: the
+    film's version and each edition's recorded review, which `record` has verified.
+
+    `{{<code> score}}` is the review's overall score and `{{<code> notes}}` the number of its
+    findings of severity note with the language's English name; `{{lowest dimension}}` is the
+    lowest dimension score of every edition's review. Each states the record's value as written.
+    """
+    editions, lowest = {}, []
+    for code in production.CODES:
+        edition = production.Edition(code)
+        review = repository.read(edition.production_review)
+        notes = sum(finding.get("severity") == NOTE for finding in review["findings"])
+        editions[f"{code} score"] = str(review["overall"])
+        editions[f"{code} notes"] = f"{notes} {edition.language} note" + "s" * (notes != 1)
+        lowest.append(min(review["scores"].values()))
+    return {"version": version, "lowest dimension": str(min(lowest)), **editions}
+
+
+def filled_changelog(written: Release) -> str | None:
+    """The changelog with the record's version's section written, or None where that section
+    stands for this record. Refused in one line where the film holds no changelog, where it
+    cannot be filled, and where its section of the version stands beside a record that differs
+    from the one that stands, since that section may state another record's figures."""
+    path = repository.ROOT / changelog.CHANGELOG
+    if not path.is_file():
+        msg = (
+            f"The film holds no {changelog.CHANGELOG}: write it in the Keep a Changelog form, "
+            f"this version's changes under {changelog.UNRELEASED}"
+        )
+        raise ReproductionError(msg)
+    version = written.version
+    try:
+        text = path.read_text(encoding="utf-8")
+        filled = changelog.released(text, version, today(), fields(version))
+    except changelog.ChangelogError as error:
+        raise ReproductionError(str(error)) from None
+    standing = repository.ROOT / MANIFEST
+    if filled is None and not (
+        standing.is_file() and standing.read_text(encoding="utf-8") == serialized(written)
+    ):
+        msg = (
+            f"{changelog.CHANGELOG} holds the section of {version}, and this record of {version} "
+            "differs from the one that stands, so the section may state another record's "
+            "figures: move its text back under [Unreleased], each figure as its field, remove "
+            "its heading, then record the release again"
+        )
+        raise ReproductionError(msg)
+    return filled
+
+
 def write(*, replace: bool, dry_run: bool) -> None:
     """Record the release of the sources the declaration states: verify the build by its run
     records (`filmkit.graph.verify`), ask,
-    build the record and hold it to the manifest's rules, refuse a release or sibling path that
-    is no folder of the command's own, refuse a release folder that holds other bytes unless
-    `replace` says to replace it, print what the record replaces, what its sources change of
-    the replaced list and each film's floor, then stage the assets and write the manifest last.
-    With `dry_run` the record is printed and no file changes."""
+    build the record and hold it to the manifest's rules, fill the changelog's section of the
+    version, refuse a release or sibling path that is no folder of the command's own, refuse a
+    release folder that holds other bytes unless `replace` says to replace it, print what the
+    record replaces, what its sources change of the replaced list and each film's floor, then
+    stage the assets, write the manifest and then the changelog. With `dry_run` the section and
+    the record are printed and no file changes."""
     try:
         graph_verify.check()
     except graph_verify.VerifyError as error:
         raise ReproductionError(str(error)) from None
     written, replaced = record(list(film_declaration.FILM.release.sources))
     reproduction.check(written)
+    filled = filled_changelog(written)
     require_own_folders()
     others, whole = held(written, repository.ROOT / RELEASE)
     if others and not replace:
@@ -452,7 +523,12 @@ def write(*, replace: bool, dry_run: bool) -> None:
     )
     print(f"This record of {written.version} {said}.")
     print("\n".join([*source_lines(written, replaced), *floor_lines(written)]))
+    if filled is None:
+        print(f"The section of {written.version} in {changelog.CHANGELOG} stands for this record.")
     if dry_run:
+        if filled is not None:
+            print(f"The section of {written.version} that {changelog.CHANGELOG} would take:")
+            print(changelog.sections(filled, written.version)[0])
         print("A dry run: no file is changed. The record:")
         print(serialized(written), end="")
         return
@@ -463,6 +539,9 @@ def write(*, replace: bool, dry_run: bool) -> None:
     repository.write_text(MANIFEST, serialized(written))
     kept = "already held" if whole else "now holds"
     print(f"{RELEASE} {kept} the record's {len(written.assets)} assets. Wrote {MANIFEST}.")
+    if filled is not None:
+        repository.write_text(changelog.CHANGELOG, filled)
+        print(f"Wrote the section of {written.version} in {changelog.CHANGELOG}.")
 
 
 if __name__ == "__main__":

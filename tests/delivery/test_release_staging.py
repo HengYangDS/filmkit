@@ -205,6 +205,7 @@ def test_a_run_reports_the_sources_that_left_and_joined_the_replaced_records_lis
     # A run that states what the replaced record lists, and a first record, report neither.
     cli.main(["release"])
     built.manifest.unlink()
+    built.write_changelog()
     cli.main(["release", "--dry-run"])
     assert " as a source " not in capsys.readouterr().out
 
@@ -212,7 +213,7 @@ def test_a_run_reports_the_sources_that_left_and_joined_the_replaced_records_lis
 # The folder the writer stages and the manifest it writes (task 2.3).
 
 
-def test_a_run_stages_exactly_the_recorded_assets_and_writes_the_manifest_last(
+def test_a_run_stages_exactly_the_recorded_assets_then_writes_the_manifest_and_the_changelog(
     built, monkeypatch, capsys
 ):
     staged_when_written = []
@@ -232,8 +233,9 @@ def test_a_run_stages_exactly_the_recorded_assets_and_writes_the_manifest_last(
     assert built.staged() == names
     assert sorted(reproduction.published(manifest)) == names
     assert (built.release / reproduction.CHECKSUMS).read_text() == reproduction.checksums(manifest)
-    # The manifest was the last file written, the whole folder standing by then.
-    assert staged_when_written == [(str(reproduction.MANIFEST), names)]
+    # The manifest and then the changelog were the last files written, the whole folder
+    # standing by then.
+    assert staged_when_written == [(str(reproduction.MANIFEST), names), ("CHANGELOG.md", names)]
     assert built.manifest.read_text() == release.serialized(manifest)
     assert not (built.root / release.STAGING).exists()
     out = capsys.readouterr().out
@@ -293,6 +295,9 @@ def test_the_films_of_the_release_before_refuse_by_name_and_keep_every_byte(buil
 def test_a_record_written_again_after_its_review_was_recorded_again_replaces_the_folder(built):
     cli.main(["release"])
     built.editions["zh"].review("# Review of zh, recorded again\n")
+    # The changelog's section was filled for the first record: its text goes back under
+    # [Unreleased] (`test_release_changelog.py`).
+    built.write_changelog()
     line = unchanged_refusal(built)
     assert "sample-reel-zh-production-review.json, sample-reel-zh-production-review.md" in line
     assert "--replace" in line
@@ -342,6 +347,7 @@ def test_a_failure_while_staging_leaves_the_folder_and_the_manifest_as_they_were
 ):
     cli.main(["release"])
     built.editions["en"].review("# Review of en, recorded again\n")
+    built.write_changelog()
     copy = delivery_folder.copy
 
     def failing(source, target):
@@ -445,6 +451,7 @@ def test_a_run_that_stops_before_the_staged_set_is_in_place_is_completed_by_the_
     cli.main(["release"])
     tracked = built.manifest.read_bytes()
     review = built.editions["zh"].review("# Review of zh, recorded again\n")
+    built.write_changelog()
 
     def interrupted(self, target):
         raise OSError("interrupted")
@@ -475,6 +482,7 @@ def test_a_run_that_stops_before_the_manifest_is_written_is_completed_by_the_nex
     cli.main(["release"])
     tracked = built.manifest.read_bytes()
     built.editions["zh"].review("# Review of zh, recorded again\n")
+    built.write_changelog()
 
     def unwritable(path, text):
         raise PermissionError(13, "Permission denied", str(path))

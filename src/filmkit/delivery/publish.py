@@ -10,8 +10,9 @@ refuses in one line before anything is sent:
 - the local tag, and the record at the tag, read with `git show` and validated as
   `filmkit.delivery.reproduction` validates a manifest; the tag must be `v` followed by the
   record's version;
-- the tagged `CHANGELOG.md` section headed `## [version] - `, once and starting with `### `, from
-  which the notes are composed: the intro, the section and a link to the tagged changelog;
+- the tagged `CHANGELOG.md` section headed `## [version] - `, once and starting with `### `, as
+  `filmkit.delivery.changelog` reads a section, from which the notes are composed: the intro, the
+  section and a link to the tagged changelog;
 - every staged asset against the manifest, by size and SHA-256 (`reproduction.published`), and
   that the release folder holds no file the manifest does not name;
 - the GitHub tag, which must name the same commit as the local tag.
@@ -51,6 +52,7 @@ from typing import Any
 from pydantic import ValidationError
 
 import filmkit.child_processes as child_processes
+import filmkit.delivery.changelog as changelog
 import filmkit.delivery.reproduction as reproduction
 import filmkit.repository as repository
 from filmkit.delivery.reproduction import Asset, Release, ReproductionError
@@ -63,8 +65,6 @@ VIEWING, ALL = "viewing", "all"
 SETS = (VIEWING, ALL)
 # The suffix of the one film of each edition that the viewing set carries.
 VIEWING_SUFFIX = "-1080p-captioned.mp4"
-# The heading of a changelog section, as Keep a Changelog writes it: `## [version] - date`.
-SECTION = "## [{version}] - "
 # Seconds one command may take: a Git question, a page read, a draft created or edited, an asset
 # uploaded, the readback downloaded.
 GIT_DEADLINE = 60
@@ -88,19 +88,19 @@ class PublishError(ValueError):
     """The release cannot be published as asked, or the page read back differs: one line."""
 
 
-def notes(intro: str, changelog: str, version: str, tag: str, slug: str) -> str:
+def notes(intro: str, text: str, version: str, tag: str, slug: str) -> str:
     """The page's notes: the intro, the tagged changelog's section of the version, and a link to
     the tagged changelog. Refused unless the changelog holds that heading once and the section
     starts with `### `."""
-    heading = SECTION.format(version=version)
-    found = [line for line in changelog.split("\n") if line.startswith(heading)]
+    heading = changelog.SECTION.format(version=version)
+    found = changelog.sections(text, version)
     if len(found) != 1:
         msg = (
             f"CHANGELOG.md at {tag} holds {len(found)} sections headed {heading!r}; one is required"
         )
         raise PublishError(msg)
-    section = changelog.split(found[0] + "\n", 1)[1].split("\n## [", 1)[0].strip()
-    if not section.startswith("### "):
+    section = found[0]
+    if not section.startswith(changelog.SUBSECTION):
         msg = f"CHANGELOG.md at {tag}: the section headed {heading!r} does not start with '### '"
         raise PublishError(msg)
     link = (
@@ -456,11 +456,11 @@ def publish(
         if tag != f"v{release.version}":
             msg = f"The tag {tag} does not name the manifest's version {release.version}"
             raise PublishError(msg)
-        changelog = tagged(home, root, tag, "CHANGELOG.md")
-        if changelog is None:
+        logged = tagged(home, root, tag, changelog.CHANGELOG)
+        if logged is None:
             msg = f"CHANGELOG.md is not at {tag}"
             raise PublishError(msg)
-        body = notes(intro, changelog.decode("utf-8"), release.version, tag, slug)
+        body = notes(intro, logged.decode("utf-8"), release.version, tag, slug)
         staged = staged_assets(release, root / reproduction.RELEASE)
         names = asset_names(release, chosen)
         if dry_run:
