@@ -21,4 +21,4 @@
 - [x] 3.2 The sample film's check passes on the lane's code and is recorded in
       `build/evidence/publish-uploads-in-parallel/sample-check.txt`: run `filmkit check --read-only`
       with `FILMKIT_ROOT=examples/sample-film`.
-- [ ] 3.3 The full proof passes under a host ticket on the head the lane takes to landing.
+- [x] 3.3 The full proof passes under a host ticket on the head the lane takes to landing.
