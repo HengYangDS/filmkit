@@ -191,17 +191,21 @@ def started(pid: int) -> str:
     return completed.stdout.strip() if completed.returncode == 0 else ""
 
 
-def holder_who(holder: Path) -> tuple[int, str] | None:
-    """The process a holder names and when it began, or None while its text cannot be read.
+def holder_who(descriptor: int) -> tuple[int, str] | None:
+    """The process the open holder names and when it began, or None while its text cannot be read.
 
     `hold` puts the holder's text in place whole before the holder's name appears, so a holder
     unreadable only for a moment is being written by an older writer; one still unreadable after
     `HOLDER_READS` reads is taken as one whose writer ended."""
     for read in range(HOLDER_READS + 1):
         try:
-            first, *rest = holder.read_text().splitlines()
+            os.lseek(descriptor, 0, os.SEEK_SET)
+            data = b""
+            while chunk := os.read(descriptor, 4096):
+                data += chunk
+            first, *rest = data.decode("utf-8").splitlines()
             return int(first), rest[0] if rest else ""
-        except OSError, ValueError:
+        except OSError, ValueError, UnicodeDecodeError:
             if read < HOLDER_READS:
                 time.sleep(HOLDER_WAIT)
     return None
@@ -213,17 +217,18 @@ def hold(folder: Path) -> Path:
     The holder's text is written whole into a temporary file and linked into the holder's name,
     so a holder that stands always names its process and when it began (`started`), and a writer
     that stalls before its text is written never leaves a holder that can be overtaken. A holder
-    that stands is examined under an exclusive `flock` on its own file: its process gone, it is
-    removed and the holder taken again; its process running, it is refused in one line naming
-    that process; a holder this process wrote is returned as it stands. Two processes that find
-    the same stale holder examine it one at a time, so only one of them takes it. A holder that
-    names a process still running but records no start time is refused too, since a reused
-    number cannot be told from the same one. Where `ps` cannot be run, whether the holder's
-    process lives cannot be told either, so a holder another process names is refused as a
-    running one is."""
+    that stands is examined under an exclusive `flock` on its own file, reading its text through
+    that file and checking the name still stands for it: its process gone, it is removed and the
+    holder taken again; its process running, it is refused in one line naming that process; a
+    holder this process wrote is returned as it stands. Two processes that find the same stale
+    holder examine it one at a time, so only one of them takes it. A holder that names a process
+    still running but records no start time is refused too, since a reused number cannot be told
+    from the same one. Where `ps` cannot be run, whether the holder's process lives cannot be told
+    either, so a holder another process names is refused as a running one is."""
     holder = folder.with_name(f".{folder.name}.holder")
     holder.parent.mkdir(parents=True, exist_ok=True)
-    mine = f"{os.getpid()}\n{started(os.getpid())}\n"
+    own = started(os.getpid())
+    mine = f"{os.getpid()}\n{own}\n"
     while True:
         descriptor, name = tempfile.mkstemp(
             dir=holder.parent, prefix=f".{folder.name}.holder.", suffix=".new"
@@ -247,30 +252,68 @@ def hold(folder: Path) -> Path:
             continue
         try:
             fcntl.flock(standing, fcntl.LOCK_EX)
+            opened = os.fstat(standing)
             try:
                 named = os.stat(holder)
             except FileNotFoundError:
                 continue
-            opened = os.fstat(standing)
             if (named.st_dev, named.st_ino) != (opened.st_dev, opened.st_ino):
                 continue
-            who = holder_who(holder)
+            who = holder_who(standing)
+            try:
+                named = os.stat(holder)
+            except FileNotFoundError:
+                continue
+            if (named.st_dev, named.st_ino) != (opened.st_dev, opened.st_ino):
+                continue
             if who is None:
-                os.unlink(holder)
+                try:
+                    os.unlink(holder)
+                except FileNotFoundError:
+                    pass
                 continue
             number, began = who
             running = started(number)
             live = running and (not began or running == began)
             # `ps` cannot be run: whether the holder's process lives cannot be told.
-            unknowable = not running and not started(os.getpid())
+            unknowable = not running and not own
             if live or unknowable:
                 if number == os.getpid():
                     return holder
                 raise HeldError(f"{folder} is held by process {number}") from None
-            os.unlink(holder)
+            try:
+                os.unlink(holder)
+            except FileNotFoundError:
+                pass
             continue
         finally:
             os.close(standing)
+
+
+def release(holder: Path) -> None:
+    """Remove a holder this process owns; one that no longer stands for this process is left."""
+    try:
+        standing = os.open(holder, os.O_RDONLY)
+    except FileNotFoundError:
+        return
+    try:
+        fcntl.flock(standing, fcntl.LOCK_EX)
+        opened = os.fstat(standing)
+        try:
+            named = os.stat(holder)
+        except FileNotFoundError:
+            return
+        if (named.st_dev, named.st_ino) != (opened.st_dev, opened.st_ino):
+            return
+        who = holder_who(standing)
+        if who is None or who[0] != os.getpid():
+            return
+        try:
+            os.unlink(holder)
+        except FileNotFoundError:
+            pass
+    finally:
+        os.close(standing)
 
 
 # The holders this process owns through `held`, with how many nested blocks share each.
@@ -282,18 +325,20 @@ def held(folder: Path) -> Iterator[Path]:
     """A folder held for the with-block: its holder stands before it and is removed after.
 
     A block nested inside another block that holds the same folder shares the outer block's
-    holder; the holder is removed when the outermost block ends."""
+    holder; the holder is removed when the outermost block ends, and only while it still names
+    this process."""
     holder = hold(folder)
-    depth = _HELD.get(holder, 0) + 1
-    _HELD[holder] = depth
+    key = holder.resolve()
+    depth = _HELD.get(key, 0) + 1
+    _HELD[key] = depth
     try:
         yield holder
     finally:
         if depth == 1:
-            _HELD.pop(holder, None)
-            holder.unlink(missing_ok=True)
+            _HELD.pop(key, None)
+            release(holder)
         else:
-            _HELD[holder] = depth - 1
+            _HELD[key] = depth - 1
 
 
 def serialized(value: object) -> str:

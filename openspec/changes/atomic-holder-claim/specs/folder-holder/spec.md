@@ -3,10 +3,9 @@
 ### Requirement: A stale holder is claimed by one process at a time
 
 `repository.hold` SHALL write a folder's holder text whole before the holder's name appears and
-SHALL examine a standing holder under an exclusive lock, so two processes that find the same
-stale holder examine it one at a time and only one of them removes it and takes the folder;
-the other SHALL be refused in one line naming the taking process. A holder whose text is
-unreadable while its writer is delayed SHALL NOT be unlinked and replaced.
+SHALL examine a standing holder under an exclusive lock, reading its text through the locked
+file and confirming the name still stands for it. Of two processes that find the same stale
+holder, one SHALL take it and the other SHALL be refused in one line naming the taking process.
 
 #### Scenario: Two processes find one stale holder
 
@@ -18,12 +17,17 @@ unreadable while its writer is delayed SHALL NOT be unlinked and replaced.
 - **WHEN** one process is delayed a second before its holder's text is readable while another calls `repository.hold`
 - **THEN** the reader takes the holder and the stalled writer is refused
 
+#### Scenario: A holder stays unreadable
+
+- **WHEN** a standing holder stays unreadable through `HOLDER_READS` reads
+- **THEN** it is taken as one whose writer ended and may be removed
+
 ### Requirement: A folder's holder is removed when its run ends
 
 `repository.held(folder)` SHALL be the entry that holds a folder for a `with` block and
-removes its holder when the outermost block ends; a build, a narration's work folder and
-`narration.processes.clear_work` SHALL use it, and a narration SHALL hold its receipt's work
-folder for its whole run.
+removes its holder when the outermost block ends, only if the holder still names this process;
+a build, a narration's work folder and `narration.processes.clear_work` SHALL use it, and a
+narration SHALL hold its receipt's work folder for its whole run.
 
 #### Scenario: A held block ends
 

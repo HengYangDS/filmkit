@@ -137,6 +137,43 @@ def test_held_removes_the_holder_when_the_outermost_block_ends(tmp_path):
     assert not holder.exists()
 
 
+def test_a_holder_released_during_examination_is_taken_not_failed(tmp_path):
+    folder = tmp_path / "work"
+    holder = tmp_path / ".work.holder"
+    ended = subprocess.Popen([sys.executable, "-c", "pass"])
+    ended.wait(timeout=30)
+    holder.write_text(f"{ended.pid}\n{repository.started(ended.pid)}\n")
+    original = repository.holder_who
+
+    def released_during(descriptor):
+        answer = original(descriptor)
+        holder.unlink()
+        return answer
+
+    repository.holder_who = released_during
+    try:
+        taken = repository.hold(folder)
+    finally:
+        repository.holder_who = original
+    assert taken == holder
+    assert holder.read_text().splitlines()[0] == str(os.getpid())
+
+
+def test_held_leaves_a_holder_another_process_took(tmp_path):
+    folder = tmp_path / "work"
+    live = subprocess.Popen(
+        [sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
+    )
+    try:
+        with repository.held(folder) as holder:
+            holder.write_text(f"{live.pid}\n{repository.started(live.pid)}\n")
+        assert holder.read_text().splitlines()[0] == str(live.pid)
+    finally:
+        if live.stdin:
+            live.stdin.close()
+        live.wait(timeout=30)
+
+
 DECLARATION = "content/film.toml"
 
 
