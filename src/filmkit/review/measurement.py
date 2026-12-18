@@ -359,11 +359,21 @@ def chapter_measures(code: str, mono: np.ndarray, rate: int, chapter: dict) -> d
             if languages.language(code).unit == "characters"
             else {}
         ),
-        "median_f0_hz": round(float(np.median(f0)), 1),
-        "f0_p10_p90_semitones": round(
-            float(12 * np.log2(np.percentile(f0, 90) / np.percentile(f0, 10))), 1
+        **(
+            {
+                "median_f0_hz": round(float(np.median(f0)), 1),
+                "f0_p10_p90_semitones": round(
+                    float(12 * np.log2(np.percentile(f0, 90) / np.percentile(f0, 10))), 1
+                ),
+            }
+            if len(f0) > 0
+            else {}
         ),
-        "median_level_dbfs": round(float(np.median(chapter["levels"])), 1),
+        **(
+            {"median_level_dbfs": round(float(np.median(chapter["levels"])), 1)}
+            if chapter["levels"]
+            else {}
+        ),
     }
 
 

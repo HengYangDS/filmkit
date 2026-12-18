@@ -349,6 +349,12 @@ def judged(movie: Path, timeline: Path, limit: float = LIMIT_SECONDS, start: flo
     it: where either changed meanwhile, the scan judged bytes that no longer stand and is refused.
     A timeline whose words cannot be read is refused by its name before the film is decoded.
     """
+    if limit < REPORTED_SPEECH_SECONDS:
+        msg = (
+            f"A scan limit below the reported floor of {REPORTED_SPEECH_SECONDS} s of speech can "
+            "never name a still run; raise the limit"
+        )
+        raise StillScanError(msg)
     film, against = repository.ROOT / movie, repository.ROOT / timeline
     bound = [repository.sha(film), repository.sha(against)]
     read = repository.read_entry(against, ("segments",))

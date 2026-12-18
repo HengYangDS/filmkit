@@ -96,7 +96,7 @@ PAUSE_MARKS = PHRASE_END_MARKS | frozenset("…—–()（）[]【】")
 LISTENING_SECONDS = 0.15
 # The largest steps of each continuity measure that the listening plan lists.
 LISTED_STEPS = 5
-HAN_CHARACTER = languages.compiled("han")
+
 LATIN_WORD = re.compile(languages.word("latin"))
 # The parts of a Latin word whose syllables are counted one at a time: its runs of the classes
 # `latin` and `apostrophes`, as the reviews count a word, so that a hyphen or a stop parts it and

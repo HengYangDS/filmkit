@@ -473,7 +473,7 @@ def lines(ask: Callable[[], object], *refusals: type[Exception]) -> list[str]:
     return answer(ask, *refusals)[0]
 
 
-def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
+def words(root: Path, write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
     """The questions of the film's words, each with its findings; what the picture reads judged,
     or why it was not asked; and what the check read of the source where the questions `source`
     and `concepts` pass: the commit, and how many documents, section names and quotations. Where
@@ -494,7 +494,6 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
         ]
 
     script_paths = [Edition(code).script for code in CODES]
-    root = repository.ROOT
     if any(not (root / path).is_file() or unreadable(root, path) for path in script_paths):
         unasked = dict.fromkeys(QUESTIONS[1 : QUESTIONS.index("npm_packages")], [])
         reading_no_script = {"references": referenced(), "written": written(root)}
@@ -527,7 +526,7 @@ def words(write: bool) -> tuple[dict[str, list[str]], object, dict | None]:
         ],
         "captions": lines(lambda: phrasing.require_said_terms(scripts), CaptionError),
         "references": referenced(),
-        "written": written(repository.ROOT),
+        "written": written(root),
         "anchors": lines(anchors.require_editions, anchors.AnchorError),
         "picture_reads": [],
         "subsets": lines(lambda: subsets.check(film.FILM.picture), subsets.SubsetError),
@@ -572,7 +571,7 @@ def asked(root: Path, *, write: bool = True) -> dict:
     reads: object = NOT_LOADED
     read = None
     if "FILM" in vars(film):
-        more, reads, read = words(write)
+        more, reads, read = words(root, write)
         found |= more
     else:
         found |= dict.fromkeys(QUESTIONS[1 : QUESTIONS.index("npm_packages")], [NOT_LOADED])

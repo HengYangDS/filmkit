@@ -234,9 +234,6 @@ def package_metadata(edition: Edition) -> None:
         )
         raise PackagingError(msg)
     version = film_version()
-    target_cover = output(COVER_PNG)
-    if not target_cover.exists() or sha(target_cover) != sha(source_cover):
-        repository.copy_placed(edition.cover, target_cover)
     timeline = read(edition.timeline)
     # The timeline states the runtime; refused here, before anything is written, where it
     # states none in whole seconds.
@@ -244,6 +241,9 @@ def package_metadata(edition: Edition) -> None:
     if timeline["fps"] != FPS:
         msg = f"The timeline must be at {FPS} fps"
         raise PackagingError(msg)
+    target_cover = output(COVER_PNG)
+    if not target_cover.exists() or sha(target_cover) != sha(source_cover):
+        repository.copy_placed(edition.cover, target_cover)
     refresh_shot_plan(edition, timeline)
     chapters = read(edition.chapters)["chapters"]
     if len(chapters) != len(FILM.chapters):

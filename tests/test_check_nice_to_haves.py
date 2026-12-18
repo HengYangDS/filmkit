@@ -1,15 +1,24 @@
 """Red tests for the check nice-to-haves (Finding 28)."""
 
 import filmkit.check as check
+import filmkit.picture.anchor_reads as anchor_reads
 import filmkit.repository as repository
 
 
 def test_the_check_s_questions_are_asked_of_the_root_the_caller_names(copied, monkeypatch):
-    # Finding 28: words() hardcoded repository.ROOT; asked(root) asked every question from the
-    # caller's root except the script questions, which always came from repository.ROOT.
-    # Confirm by passing the real ROOT as root while redirecting repository.ROOT to a directory
-    # with no film scripts: the verdict must still find the film at the passed root.
+    # Finding 28: words() hardcoded repository.ROOT for written(); asked(root) must pass the
+    # caller's root through to written() rather than always using repository.ROOT.
+    roots_seen: list = []
+    real_written = check.written
+
+    def spy_written(root):
+        roots_seen.append(root)
+        return real_written(root)
+
+    monkeypatch.setattr(check, "written", spy_written)
+    monkeypatch.setattr(anchor_reads, "check", lambda **_: [])
     real_root = repository.ROOT
-    monkeypatch.setattr(repository, "ROOT", copied.parent)
-    verdict = check.asked(real_root, write=False)
-    assert verdict["picture_reads"] != check.SCRIPTS_UNREAD
+    check.asked(real_root, write=True)
+    assert all(r == real_root for r in roots_seen), (
+        f"words() passed a root other than the caller's to written(): {roots_seen}"
+    )

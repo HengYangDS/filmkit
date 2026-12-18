@@ -145,14 +145,18 @@ def unresolved(code: str) -> None:
 def entries(former: dict, rows: list[dict]) -> dict[str, dict]:
     """The entries of the record that a former run left (`left`, its one reader) for thoughts
     whose spoken text still stands. An entry that lacks its thought or its spoken text, or
-    names its thought by a list or an object, raises `KeyError` or `TypeError`, which `left`
-    asks for before a run opens."""
+    names its thought by a list or an object, is skipped; the readable entries are returned."""
     spoken = {row["thought"]: row["spoken_sha256"] for row in rows}
-    return {
-        entry["thought"]: entry
-        for entry in former["thoughts"]
-        if spoken.get(entry["thought"]) == entry["spoken_sha256"]
-    }
+    found = {}
+    for entry in former["thoughts"]:
+        try:
+            thought = entry["thought"]
+            digest = entry["spoken_sha256"]
+        except KeyError, TypeError:
+            continue
+        if isinstance(thought, str) and isinstance(digest, str) and spoken.get(thought) == digest:
+            found[thought] = entry
+    return found
 
 
 def left(code: str) -> dict:
@@ -168,13 +172,7 @@ def left(code: str) -> dict:
     if not path.exists():
         return {"edition": code, "thoughts": []}
     former = repository.read_entry(path, ("thoughts",))
-    taken = former is not None
-    if taken:
-        try:
-            entries(former, [])
-        except (KeyError, TypeError):
-            taken = False
-    if not taken:
+    if former is None:
         msg = (
             f"{code}: the record that a former run left cannot be read: "
             f"{repository.relative(path)} is no JSON object whose thoughts each name their "

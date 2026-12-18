@@ -98,8 +98,15 @@ def next_attempt(edition: Edition) -> Path:
     numbered = (int(path.name) for path in found if re.fullmatch("[0-9]+", path.name))
     number = max(numbered, default=0) + 1
     folder = repairs / str(number)
-    folder.mkdir(parents=True)
-    return folder
+    # A session that listed before another created a folder claims the same number; claim the
+    # next free slot instead of failing.
+    while True:
+        try:
+            folder.mkdir(parents=True)
+            return folder
+        except FileExistsError:
+            number += 1
+            folder = repairs / str(number)
 
 
 def keep(edition: Edition, named: dict[str, list[dict]], folder: Path) -> dict[str, str]:

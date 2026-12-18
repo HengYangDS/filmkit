@@ -18,5 +18,6 @@ def test_a_record_with_an_unreadable_entry_returns_only_its_readable_entries(stu
     bad_hash = {"thought": "02.1", "spoken_sha256": None}
     bad_thought = {"thought": ["02.2"], "spoken_sha256": "digest"}
     repository.write(path, {"edition": "zh", "thoughts": [good, bad_hash, bad_thought]})
-    taken = admission.entries(repository.read(path), [])
+    rows = [{"thought": "01.1", "spoken_sha256": good["spoken_sha256"]}]
+    taken = admission.entries(repository.read(path), rows)
     assert set(taken) == {"01.1"}

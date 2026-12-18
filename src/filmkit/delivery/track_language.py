@@ -30,6 +30,9 @@ def boxes(data: bytes, start: int, end: int) -> Iterator[tuple[bytes, int, int]]
         size, kind = struct.unpack(">I4s", data[at : at + 8])
         header = 8
         if size == 1:
+            if at + 16 > end:
+                msg = f"A {kind!r} box at {at} ends inside its extended size"
+                raise TrackLanguageError(msg)
             size, header = struct.unpack(">Q", data[at + 8 : at + 16])[0], 16
         elif size == 0:
             size = end - at

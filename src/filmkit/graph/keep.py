@@ -180,9 +180,15 @@ def listed(todays: list[Path], node: str, kept: set[Path]) -> set[str]:
 def retired(table: nodes.Table) -> list[Path]:
     """The run records, standing, partial and replaced, of each node instance the table does not
     hold, in the film's folder of records and each edition's."""
+    editions_root = repository.ROOT / records.FOLDER
+    edition_codes = (
+        [path.name for path in sorted(editions_root.iterdir()) if path.is_dir()]
+        if editions_root.is_dir()
+        else []
+    )
     folders = [
         (records.FILM_FOLDER, None),
-        *((records.FOLDER / code, code) for code in table.codes),
+        *((records.FOLDER / code, code) for code in edition_codes),
     ]
     held = instances(table)
     found = []
