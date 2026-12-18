@@ -93,7 +93,7 @@ None: every requirement this change states corrects a capability the engine alre
 
 - `film-engine`: a declaration whose `sources` value is not a string is a declaration finding; a
   script entry that is no object is a `ScriptError`; a check writes its verdict under the root it
-  was given and asks the film of that root.
+  was given and makes the film of that root the one its questions read through `film.FILM`.
 - `film-package`: an audio frame count is that of a 16-bit stereo decode; a video cadence check
   refuses a file without a video stream or with malformed packets as `MediaError`.
 - `formal-register`: a single quotation that begins with a one-letter word keeps its opening mark.

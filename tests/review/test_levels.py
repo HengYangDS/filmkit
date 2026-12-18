@@ -193,7 +193,11 @@ def prompted(root, put, monkeypatch, template):
         put(Edition(code).timeline, timeline_of(code))
     put(
         root / sources.MANIFEST,
-        {"repository": "https://example.test/readme", "members": [{"path": "README.md"}]},
+        {
+            "repository": "https://example.test/readme",
+            "commit": "abc",
+            "members": [{"path": "README.md", "sha256": "0" * 64}],
+        },
     )
     monkeypatch.setattr(sources, "location", lambda: "/source/readme")
     out = root / "build/evidence/reviews/round-1"

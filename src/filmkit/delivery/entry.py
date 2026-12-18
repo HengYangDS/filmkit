@@ -21,10 +21,10 @@ ROOT_LANGUAGE = "mul"
 # The page each edition's link leads to, below the folder of its code.
 PAGE = "index.html"
 _ROOT = re.compile(r"<html\b[^>]*>", re.I)
-# An attribute's name stands alone: `data-lang` and `data-href` are other attributes.
-_LANG = re.compile(r"""(?<![\w-])lang\s*=\s*["']([^"']*)["']""", re.I)
-_LINK = re.compile(r"<a\b[^>]*>", re.I)
-_HREF = re.compile(r"""(?<![\w-])href\s*=\s*["']([^"']*)["']""", re.I)
+# An attribute's name follows white space: `data-lang`, `xml:lang` and `data-href` are others.
+_LANG = re.compile(r"""(?<=\s)lang\s*=\s*["']([^"']*)["']""", re.I)
+_LINK = re.compile(r"<a(?=[\s>])[^>]*>", re.I)
+_HREF = re.compile(r"""(?<=\s)href\s*=\s*["']([^"']*)["']""", re.I)
 
 
 def problems(page: str, editions: dict[str, str], name: str) -> list[str]:

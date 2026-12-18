@@ -236,14 +236,17 @@ def compared_words(contract: dict) -> tuple[Word, ...]:
 
 
 def coverage(text: str, words: list[Word]) -> dict[int, tuple[Word, int, int]]:
-    """For each position, the longest declared word covering it, its start and the offset."""
+    """For each position, the longest declared word covering it, its start and the offset. The
+    occurrences that do not overlap one another claim their positions first, so a word said twice
+    in a row is read as two words; an overlapping occurrence covers only what they leave."""
     spans = [
-        (match.start(), word)
+        (match.start(), match.start() not in whole, word)
         for word in words
+        for whole in [{match.start() for match in re.finditer(re.escape(word.term), text)}]
         for match in re.finditer(f"(?={re.escape(word.term)})", text)
     ]
     covered: dict[int, tuple[Word, int, int]] = {}
-    for start, word in sorted(spans, key=lambda span: (-len(span[1].term), span[0])):
+    for start, _, word in sorted(spans, key=lambda span: (-len(span[2].term), span[1], span[0])):
         for offset in range(len(word.term)):
             covered.setdefault(start + offset, (word, start, offset))
     return covered

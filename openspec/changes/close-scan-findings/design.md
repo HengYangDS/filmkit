@@ -4,14 +4,21 @@ The ocr review of 18 December 2026 (`build/evidence/audit-2026-12-18-ocr/`) comm
 batches of the engine's source files: core, narration and register (74 comments), and picture
 and delivery (53, finished on a retry on 19 December). A re-read at each named line left 28 and
 13 findings that stand; the triage tables `triage-b1-b2-b5.md` and `triage-b3-b4.md` in the same
-folder record each comment's verdict and reason. This change fixes each at its one semantic
-owner, with the smallest change that meets it and a test that fails without it.
+folder record each comment's verdict and reason. This change fixes 40 of the 41 at their one
+semantic owner, in 38 decisions, with the smallest change that meets each and a test that fails
+without it; the 41st (delivery #24) is left to its own Change.
+
+An independent review of the whole change on 19 December, by a session that had not seen it,
+read the diff against this design. Its findings are answered here: decisions 4, 8, 13, 19, 20,
+24, 28, 32, 33 and 34 state the fix as it now stands, and the risks name what only a film's own
+rebuild can show.
 
 ## Goals / Non-Goals
 
 - Each finding is fixed at the line it names, with the smallest change that meets it.
 - No command, option or configuration value is added; no delivered film's bytes change.
-- The triage's 3 open comments and 36 low or stylistic comments are not taken here.
+- The triage's 3 open comments and 66 low, stylistic or internal-invariant comments are not
+  taken here.
 
 **Non-Goals:** the overlapping cuts of one quiet run in `soundtrack.quiet._cap_cuts` (delivery
 #24), whose fix changes the bytes of a film that holds the case and so takes its own Change, with
@@ -47,8 +54,11 @@ film. `run` writes under `root or repository.ROOT`, the one place it asked. Test
 `check.loaded(root)` sets `film.FILM` only when it is absent. A second `asked(other_root)` in the
 same process runs the word questions against the first root's film, and a broken declaration
 leaves the previous film in place. `loaded` sets `film.FILM` to the declaration it read and
-clears it when the declaration does not load; the questions then read the film of the root just
-asked. Test: `tests/test_check.py`.
+clears it when the declaration does not load; the questions that read `film.FILM` when they are
+asked then read the film of the root just asked. A module that bound a field of the film when it
+was imported, as `sources.MANIFEST` and the review floors of `review.record` do, keeps the film of
+its import; a check of another film in the same process is therefore not promised whole, and the
+engine's commands each ask one film. Test: `tests/test_check.py`.
 
 ### 5. A quotation that begins with a one-letter word keeps its opening mark
 
@@ -78,7 +88,7 @@ packet without a numeric `pts` leaves as `IndexError`, `KeyError` or `ValueError
 `script._held` checks that the keyed object holds exactly the film's ids but not that each
 value is an object; `_own` then calls `.items()` on a `null` or a string and `AttributeError`
 escapes. `_held` refuses a value that is no object with the `ScriptError` its other refusals
-use. Test: `tests/test_script.py`.
+use, naming the first chapter or segment that holds one. Test: `tests/test_script.py`.
 
 ### 9. A declared folder matches its pattern
 
@@ -111,7 +121,12 @@ paths; it holds the supply's holder so it cannot race another supply's dot-prefi
 
 `supply.supply_source` calls `sources.manifest()` unguarded; its `SourceError` (a `ValueError`)
 or an `OSError` from the read leaves as a traceback where the command's other failures are one
-`SupplyError`. The call is wrapped and re-raised as `SupplyError`. Test: `tests/test_supply_source.py`.
+`SupplyError`. The call is wrapped and re-raised as `SupplyError`. `sources.manifest()` itself
+refuses, as `SourceError`, a manifest that is no JSON, no object, or that does not state its
+repository, its commit and each member's path and SHA-256 as text, so every reader of the
+manifest (the supply, the source check and the concept check) meets one refusal and no
+`KeyError` or `TypeError`; the manifests of `ethos-film`, `ddwg-film` and the sample film state
+all four. Tests: `tests/test_supply_source.py`, `tests/test_sources.py`.
 
 ### 14. A run's measures snapshot its phases
 
@@ -153,14 +168,17 @@ tests move from `tests/narration/test_audition.py`, which stood at the size ceil
 
 `readings.coverage` uses `re.finditer`, which yields non-overlapping matches: `哈哈` in `哈哈哈`
 covers offsets 0–1 only, and offset 2 reads as uncovered. Matching starts at every position with
-a lookahead so each overlapping occurrence is found. Test: `tests/narration/test_readings.py`.
+a lookahead so each overlapping occurrence is found. The occurrences that do not overlap one
+another claim their positions first, so `谢谢` said twice in `谢谢谢谢` is read as two words; an
+overlapping occurrence covers only the positions they leave. Test:
+`tests/narration/test_readings.py`.
 
 ### 20. A single syllable's primary stress agrees with its phones
 
 `pronunciation._check_arpabet` compares the primary stress only when `count > 1`, so a
 one-syllable target can state `primary_syllable: 1` with `AH0`, or `None` with `AH1`. An omitted
-primary stays exempt; a stated one is compared for one syllable as for more. Test:
-`tests/narration/test_pronunciation.py`.
+primary stays exempt, as before; a stated one, `None` included, is compared for one syllable as
+for more. Test: `tests/narration/test_pronunciation.py`.
 
 ### 21. An `arpabet` is validated wherever it is stated
 
@@ -189,8 +207,9 @@ owner and the place. Test: `tests/narration/test_selection.py`.
 
 `selection.select` hashes and validates the receipt's recorded path before `_root_relative`
 checks that it lies inside the root; a receipt naming `../../secret` is read before its refusal.
-The path is made root-relative first, so an out-of-root path is refused without touching it.
-Test: `tests/narration/test_selection.py`.
+The path is made root-relative first, so an out-of-root path is refused without touching it;
+the recording's checks then read the path as the receipt states it, as before, and the record
+keeps the root-relative path. Test: `tests/narration/test_selection.py`.
 
 ### 25. `references._rated` reads a cast's derivation as an object
 
@@ -218,7 +237,8 @@ is not an object reads as no derivation, and steps that are not a list read as n
 `"Plex", sans-serif` becomes the family `Plex", sans-serif` and an unbalanced `"Plex` becomes
 `Plex`. A browser drops a rule whose `font-family` is not one name, so the cover and the
 geometry check fall back to a host font while the canvas registers an alias that the composition
-never names. The value must be one quoted name or one run of identifiers apart by white space;
+never names. The value must be one quoted name, read as written (so `"O'Brien"` holds the
+other quote), or one run of identifiers apart by white space, read with single spaces;
 anything else is refused as "does not declare one family and one source". A browser compares
 family names without case, so `Film` and `film` are one family: the duplicate check compares
 `casefold()` names. Test: `tests/picture/test_faces.py`.
@@ -250,21 +270,23 @@ leaves as a traceback. `OSError` joins the caught errors. Test:
 
 `entry._LANG` and `entry._HREF` begin with `\b`, which matches after the hyphen of `data-lang`
 and `data-href`: `<a data-href="zh/index.html" href="x/index.html" lang="zh-CN">` passes as the
-Chinese link, and `data-lang` stands in for a missing `lang`. The name must not follow a word
-character or a hyphen. Test: `tests/delivery/test_delivery_index.py`.
+Chinese link, and `data-lang` stands in for a missing `lang`. An attribute's name must follow
+white space, which also leaves `xml:lang` aside, and a link is an `<a>` tag whose name ends
+there, not `<a-link>`. Test: `tests/delivery/test_delivery_index.py`.
 
 ### 33. A Spotlight readback past its deadline is refused in one line
 
 `spotlight.imported` runs `mdimport` through `repository.run`, whose deadline is 120 s, but
 catches only `CalledProcessError`; a hung importer's `TimeoutExpired` leaves `filmkit verify` as
-a traceback. It is caught beside it, with the tool's last line. Test:
-`tests/delivery/test_verification_spotlight.py`.
+a traceback. It is refused as `VerificationError` naming the file and the deadline it passed,
+read from the error. Test: `tests/delivery/test_verification_spotlight.py`.
 
 ### 34. A band read past its deadline is a picture refusal
 
-`ground.read_ground`, the one other caller of `repository.run` with a deadline that catches only
-`CalledProcessError`, lets a hung FFmpeg's `TimeoutExpired` escape the picture's refusal; it is
-refused as `PictureError` naming the frame and the deadline. Test: `tests/picture/test_ground.py`.
+Besides `spotlight.imported`, `ground.read_ground` is the one caller of `repository.run` that
+refuses `CalledProcessError` in its module's error and lets `TimeoutExpired` escape: a hung
+FFmpeg leaves as a traceback. It is refused as `PictureError` naming the frame and the deadline
+it passed, read from the error. Test: `tests/picture/test_ground.py`.
 
 ### 35. The viewing package's log names the record it wrote
 
@@ -306,6 +328,10 @@ reported as not among its level's findings. Test: `tests/review/test_levels.py`.
   sample film each declare four single, unquoted names, distinct without case.
 - Decision 30 adds the end sample to the continuity audit's report on the spans it dropped; the
   picture's bytes do not change, and the release names the report's change.
+- The review read the code and ran no film: whether a film's own texts hold a word said twice in a
+  row (decision 19) or a quoted family with the other quote (decision 28), and whether its
+  unnamed-speech gate reads the same words afterwards, is shown only when each film rebuilds and
+  compares on adopting this release.
 
 ## Migration Plan
 
@@ -315,4 +341,6 @@ No data or format changes. All fixes land together; no command changes its inter
 
 The overlapping cuts of one quiet run in `soundtrack.quiet` (a Change of its own); the triage's
 3 open comments and 66 low, stylistic or internal-invariant comments; the audit plan's other
-tracks.
+tracks. `soundtrack.clarity.decode` and `delivery.folder.copy` pass a deadline and catch neither
+failure, so both leave as the subprocess's own exception alike; the scan named neither, and they
+belong with a reading of every deadline's caller.

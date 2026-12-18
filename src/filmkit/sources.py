@@ -41,10 +41,32 @@ class SourceError(ValueError):
 
 
 def manifest() -> dict:
-    """The source manifest, refused unless it pins a document."""
-    pinned = repository.read(MANIFEST)
-    if not pinned.get("members"):
+    """The source manifest, refused unless it is a JSON object that pins a document and states
+    its repository, its commit and each document's path and SHA-256 as text."""
+    try:
+        pinned = repository.read(MANIFEST)
+    except ValueError:
+        msg = f"Source manifest {MANIFEST} is no JSON"
+        raise SourceError(msg) from None
+    if isinstance(pinned, dict) and not pinned.get("members"):
         msg = "Source manifest pins no canonical document"
+        raise SourceError(msg)
+    if not (
+        isinstance(pinned, dict)
+        and isinstance(pinned.get("repository"), str)
+        and isinstance(pinned.get("commit"), str)
+        and isinstance(pinned["members"], list)
+        and all(
+            isinstance(member, dict)
+            and isinstance(member.get("path"), str)
+            and isinstance(member.get("sha256"), str)
+            for member in pinned["members"]
+        )
+    ):
+        msg = (
+            f"Source manifest {MANIFEST} must state its repository, its commit and each "
+            "document's path and SHA-256 as text"
+        )
         raise SourceError(msg)
     return pinned
 

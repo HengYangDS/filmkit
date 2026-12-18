@@ -147,3 +147,23 @@ def test_a_manifest_that_pins_no_document_is_refused(pinned):
     (root / sources.MANIFEST).write_text(json.dumps({**stated, "members": []}))
     with pytest.raises(SourceError, match="pins no canonical document"):
         sources.manifest()
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "{",
+        "[]",
+        json.dumps({"commit": "c", "members": [{"path": "README.md", "sha256": "0"}]}),
+        json.dumps({"repository": "r", "commit": 1, "members": [{"path": "README.md"}]}),
+        json.dumps({"repository": "r", "commit": "c", "members": [{"sha256": "0" * 64}]}),
+        json.dumps({"repository": "r", "commit": "c", "members": ["README.md"]}),
+    ],
+)
+def test_a_manifest_that_cannot_be_read_as_pins_is_refused_as_a_source_finding(pinned, written):
+    root, _source = pinned
+    (root / sources.MANIFEST).write_text(written)
+    with pytest.raises(SourceError, match="Source manifest"):
+        sources.manifest()
+    with pytest.raises(supply.SupplyError, match="Source manifest"):
+        supply.supply_source()

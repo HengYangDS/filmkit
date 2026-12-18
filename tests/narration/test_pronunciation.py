@@ -535,3 +535,9 @@ def test_a_segment_whose_thoughts_do_not_read_is_named_by_its_thoughts_alone(sec
     with pytest.raises(narration_thought_groups.ThoughtsError) as refusal:
         narration_pronunciation.native_utterance_plan(section, {"normalization": [OPEN_SPEC]})
     assert str(refusal.value) == f"segment 01: {rules}"
+
+
+def test_a_single_syllable_that_states_no_primary_stress_is_held_to_its_vowel_alone(performance):
+    # Leaving the primary out is allowed for one syllable; stating none is held to the phones.
+    target(performance, "use")["lexical_stress"]["noun"].pop("primary_syllable")
+    narration_pronunciation.validate_part("en", performance, PART)

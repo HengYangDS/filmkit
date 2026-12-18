@@ -159,8 +159,10 @@ def select(edition: Edition) -> None:
     records = []
     for segment, stood in zip(script["segments"], held, strict=True):
         record = dict(stood)
-        record["path"] = _root_relative(record["path"])
+        # Refuse a path outside the root before anything reads it; the checks read it as stated.
+        relative = _root_relative(record["path"])
         _check_recording(record, segment, contract)
+        record["path"] = relative
         validate_voice_record(record, cast, edition.places.reference)
         records.append(record)
     alignment = read(performance["alignment"])

@@ -259,7 +259,10 @@ def _check_arpabet(value: dict, term: str) -> None:
     stated = value.get("primary_syllable")
     if (
         len(vowels) != count
-        or primary != ([] if stated is None else [stated])
+        or (
+            (count > 1 or "primary_syllable" in value)
+            and primary != ([] if stated is None else [stated])
+        )
         or secondary != value.get("secondary_syllables", [])
     ):
         msg = f"Contradictory lexical stress phones for {term}"

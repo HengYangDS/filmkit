@@ -97,6 +97,11 @@ def test_coverage_keeps_an_overlapping_occurrence_of_a_declared_word():
     covered = readings.coverage("哈哈哈", [haha])
     assert sorted(covered) == [0, 1, 2]
     assert covered[2][:2] == (haha, 1)
+    # A word said twice in a row is read as two words: an overlapping occurrence covers only
+    # what the whole ones leave.
+    xiexie = Word("谢谢", ("xiè", "xie"), None)
+    covered = readings.coverage("谢谢谢谢你", [xiexie])
+    assert [covered[at][1:] for at in range(4)] == [(0, 0), (0, 1), (2, 0), (2, 1)]
 
 
 def test_contextual_readings_follow_each_run_of_han_characters():

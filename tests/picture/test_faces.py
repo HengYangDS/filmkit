@@ -120,3 +120,8 @@ def test_a_stage_records_its_faces_and_its_language_and_a_changed_stylesheet_is_
     style.write_text(style.read_text() + "@font-face{font-family:X;src:local(X)}")
     with pytest.raises(PictureError, match="does not declare one family and one source"):
         picture_rendering.stage_picture(Edition("zh"), None, 60, 3840, 2160)
+
+
+def test_a_quoted_family_is_read_as_written_with_the_other_quote_inside_it():
+    stylesheet = """@font-face{font-family:"O'Brien  Serif";src:url(fonts/a.otf)}"""
+    assert faces.rules(stylesheet) == [("O'Brien  Serif", "fonts/a.otf")]

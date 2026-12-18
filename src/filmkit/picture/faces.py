@@ -28,8 +28,8 @@ RULE = re.compile(r"@font-face\s*\{([^{}]*)\}", re.IGNORECASE)
 SOURCE = re.compile(
     r"url\(\s*(['\"]?)([^'\")]+)\1\s*\)(?:\s*format\(\s*(['\"]?)[\w-]+\3\s*\))?", re.IGNORECASE
 )
-# One family name: quoted, or one or more identifiers apart by white space.
-FAMILY = re.compile(r"(['\"])([^'\"]+)\1|([\w-]+(?:\s+[\w-]+)*)")
+# One family name: quoted, read as written, or one or more identifiers apart by white space.
+FAMILY = re.compile(r""""([^"]+)"|'([^']+)'|([\w-]+(?:\s+[\w-]+)*)""")
 # Descriptors that choose nothing where each family names one file.
 CARRIED = {"font-weight", "font-style", "font-display"}
 
@@ -60,7 +60,7 @@ def rules(stylesheet: str) -> list[tuple[str, str]]:
         other = sorted(set(declared) - CARRIED - {"font-family", "src"})
         source = SOURCE.fullmatch(declared.get("src", ""))
         named = FAMILY.fullmatch(declared.get("font-family", "").strip())
-        family = " ".join((named.group(2) or named.group(3)).split()) if named else ""
+        family = (named[1] or named[2] or " ".join(named[3].split())) if named else ""
         if other or not source or not family:
             why = (
                 f"declares {', '.join(other)}, which the canvas does not follow"

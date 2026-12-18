@@ -51,7 +51,7 @@ def test_prompts_cite_the_exact_media_previous_findings_and_round_inputs(
             "repository": "https://example.test/guidelines",
             "commit": "abc",
             "members": [
-                {"path": f"docs/{name}.md"}
+                {"path": f"docs/{name}.md", "sha256": "0" * 64}
                 for name in (
                     "charter",
                     "decide",
@@ -211,7 +211,7 @@ def test_prompts_name_the_optional_pause_fields_a_script_omits(root, put, monkey
         {
             "repository": "https://example.test/guidelines",
             "commit": "abc",
-            "members": [{"path": "docs/charter.md"}],
+            "members": [{"path": "docs/charter.md", "sha256": "0" * 64}],
         },
     )
     monkeypatch.setattr(sources, "location", lambda: "/source/guidelines")
@@ -263,7 +263,11 @@ def round_inputs(root, put, monkeypatch):
         )
     put(
         root / sources.MANIFEST,
-        {"repository": "https://example.test/readme", "members": [{"path": "README.md"}]},
+        {
+            "repository": "https://example.test/readme",
+            "commit": "abc",
+            "members": [{"path": "README.md", "sha256": "0" * 64}],
+        },
     )
     monkeypatch.setattr(sources, "location", lambda: "/source/readme")
     out = root / "build/evidence/reviews/round-1"

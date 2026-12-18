@@ -70,14 +70,21 @@ def test_a_script_keyed_by_other_ids_is_refused_by_its_reader_naming_them(tmp_pa
 
 def test_a_keyed_object_that_holds_a_non_object_is_refused_by_its_reader():
     listed = film_script.read("zh")
-    with pytest.raises(film_script.ScriptError, match="^holds its chapters as no object$"):
+    first_chapter, first_segment = listed["chapters"][0]["id"], listed["segments"][0]["id"]
+    with pytest.raises(
+        film_script.ScriptError, match=f"^holds its chapter {first_chapter} as no object$"
+    ):
         film_script.join(
             {**listed, "chapters": {chapter["id"]: None for chapter in listed["chapters"]}}
         )
     segments = {segment["id"]: None for segment in listed["segments"]}
-    with pytest.raises(film_script.ScriptError, match="^holds its segments as no object$"):
+    with pytest.raises(
+        film_script.ScriptError, match=f"^holds its segment {first_segment} as no object$"
+    ):
         film_script.join({**listed, "segments": segments})
-    with pytest.raises(film_script.ScriptError, match="^holds its segments as no object$"):
+    with pytest.raises(
+        film_script.ScriptError, match=f"^holds its segment {first_segment} as no object$"
+    ):
         film_script.ordered(segments)
 
 

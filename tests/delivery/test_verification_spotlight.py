@@ -205,5 +205,7 @@ def test_an_importer_that_does_not_answer_in_time_is_refused_in_one_line(monkeyp
 
     monkeypatch.setattr(spotlight.shutil, "which", lambda _: "/usr/bin/mdimport")
     monkeypatch.setattr(spotlight.repository, "run", hung)
-    with pytest.raises(VerificationError, match=r"^mdimport did not import film\.mp4: .*120"):
+    with pytest.raises(
+        VerificationError, match=r"^mdimport did not import film\.mp4 within 120 s$"
+    ):
         spotlight.imported(tmp_path / "film.mp4")

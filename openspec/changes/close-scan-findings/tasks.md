@@ -85,7 +85,7 @@
 
 ## 18. A take without `run_on` proposes none
 
-- [x] 18.1 Red: the run-on proposed for a take whose measurement names no cut is None instead of `KeyError`, in `tests/narration/test_audition_proposals.py`, where the proposal tests of `tests/narration/test_audition.py` move to keep that file under the size ceiling.
+- [x] 18.1 Red: the run-on proposed for a take whose measurement names no cut is None instead of `KeyError`, in `tests/narration/test_audition_proposals.py`, where the proposal tests of `tests/narration/test_audition.py` move to keep that file under the size ceiling; the test calls `proposed_run_on`, which `audition` calls, and does not run `audition` itself.
 - [x] 18.2 Read the proposed take's `run_on` with `.get` in `audition.proposed_run_on`, beside `proposed_for_the_ear`, which `audition` calls; 18.1 passes.
 
 ## 19. An overlapping declared word covers every offset
@@ -188,9 +188,19 @@
 - [x] 38.1 Red: in `tests/review/test_levels.py`, a level whose verdict is the string `pass`, or whose findings are null, reports its finding as not among the level's findings instead of raising.
 - [x] 38.2 Read a verdict that is no object, or null findings, as holding none in the second loop of `record.level_problems`; 38.1 passes.
 
-## 39. Acceptance
+## 39. The independent review is answered
 
-- [ ] 39.1 The bundled `openspec validate --changes close-scan-findings --strict` passes and `openspec status --change close-scan-findings` reports every artifact complete.
-- [ ] 39.2 `mise run check` passes on the change: the Node tests, the Markdown check and the Python suite; its record is kept under `build/evidence/close-scan-findings/`.
-- [ ] 39.3 The focused suite of the touched tests passes: pytest on `tests/test_media.py`, `tests/test_film_prompt.py`, `tests/test_check.py`, `tests/languages/test_quotation.py`, `tests/graph/test_host.py`, `tests/test_script.py`, `tests/graph/test_opens.py`, `tests/test_sources.py`, `tests/test_supply_source.py`, `tests/graph/test_runs.py`, `tests/graph/test_places.py`, `tests/narration/test_converge_run_ons.py`, `tests/narration/test_audition.py`, `tests/narration/test_audition_proposals.py`, `tests/narration/test_readings.py`, `tests/narration/test_pronunciation.py`, `tests/narration/test_caption_rate.py`, `tests/narration/test_selection.py`, `tests/narration/test_references.py`, `tests/narration/test_reference_edits.py`, `tests/picture/test_faces.py`, `tests/narration/test_edit_carries.py`, `tests/picture/test_sync_audit.py`, `tests/picture/test_still_scan.py`, `tests/delivery/test_delivery_index.py`, `tests/delivery/test_verification_spotlight.py`, `tests/picture/test_ground.py`, `tests/delivery/test_player.py`, `tests/review/test_prompts.py` and `tests/review/test_levels.py`.
-- [ ] 39.4 A full proof passes under one host ticket on the landed head; its record is kept under `build/evidence/close-scan-findings/`.
+- [x] 39.1 Red: in `tests/narration/test_readings.py`, `谢谢` in `谢谢谢谢` covers positions 0–1 and 2–3 as two words; `readings.coverage` lets occurrences that do not overlap claim their positions first, and the test passes.
+- [x] 39.2 Red: in `tests/narration/test_pronunciation.py`, a one-syllable target that omits `primary_syllable` passes; `_check_arpabet` compares a single syllable's primary only where it is stated, and the pronunciation tests pass.
+- [x] 39.3 Red: in `tests/test_sources.py`, a manifest that is no JSON, no object, or lacks a text repository, commit, path or SHA-256 is refused as `SourceError` by `sources.manifest()` and as `SupplyError` by `supply_source`; the guard in `sources.manifest()` makes it pass with the source and supply tests, and the review tests' stand-in manifests state all four fields, as every film's does.
+- [x] 39.4 `selection.select` refuses an out-of-root path first, checks the recording at the path its receipt states and keeps the root-relative path; `tests/narration/test_selection.py` passes.
+- [x] 39.5 Red where the behaviour changes: `script._held` names the first entry that is no object (`tests/test_script.py`); `faces.FAMILY` reads a quoted name as written, the other quote included (`tests/picture/test_faces.py`); `entry` reads an attribute only after white space and a link only from `<a>` (`tests/delivery/test_delivery_index.py`); `spotlight.imported` and `ground.read_ground` name the deadline from the error (`tests/delivery/test_verification_spotlight.py`, `tests/picture/test_ground.py`); each passes.
+- [x] 39.6 The tests carry no unused import, no f-string without a field and no closure over a deleted name (`tests/test_check.py`, `tests/graph/test_places.py`, whose cache test fails when the cache does not hold the table); `copied` in `tests/conftest.py` restores the sample's `film.FILM` after each test.
+- [x] 39.7 The design's decisions 4, 8, 13, 19, 20, 24, 28, 32, 33 and 34, its risks and its scope state the fixes as they stand, and `quotation._apostrophe`'s docstring states the pair condition.
+
+## 40. Acceptance
+
+- [ ] 40.1 The bundled `openspec validate --changes close-scan-findings --strict` passes and `openspec status --change close-scan-findings` reports every artifact complete.
+- [ ] 40.2 The Markdown check (`npm run --silent format:markdown:check`) passes on the change; the Node tests and the Python suite run as gates of the full proof in 40.4.
+- [ ] 40.3 The focused suite of the touched tests passes: pytest on `tests/test_media.py`, `tests/test_film_prompt.py`, `tests/test_check.py`, `tests/languages/test_quotation.py`, `tests/graph/test_host.py`, `tests/test_script.py`, `tests/graph/test_opens.py`, `tests/test_sources.py`, `tests/test_supply_source.py`, `tests/graph/test_runs.py`, `tests/graph/test_places.py`, `tests/narration/test_converge_run_ons.py`, `tests/narration/test_audition.py`, `tests/narration/test_audition_proposals.py`, `tests/narration/test_readings.py`, `tests/narration/test_pronunciation.py`, `tests/narration/test_caption_rate.py`, `tests/narration/test_selection.py`, `tests/narration/test_references.py`, `tests/narration/test_reference_edits.py`, `tests/picture/test_faces.py`, `tests/narration/test_edit_carries.py`, `tests/picture/test_sync_audit.py`, `tests/picture/test_still_scan.py`, `tests/delivery/test_delivery_index.py`, `tests/delivery/test_verification_spotlight.py`, `tests/picture/test_ground.py`, `tests/delivery/test_player.py`, `tests/review/test_prompts.py` and `tests/review/test_levels.py`.
+- [ ] 40.4 A full proof passes under one host ticket on the landed head; its record is kept under `build/evidence/close-scan-findings/`.

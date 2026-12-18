@@ -62,7 +62,8 @@ def roles(text: str, code: str) -> dict[int, str]:
 def _apostrophe(text: str, at: int, elisions: tuple[str, ...]) -> bool:
     """Whether a single quote is an apostrophe by the word around it: inside a word of letters or
     digits that are not wide, at the start of a declared leading elision standing as a whole word,
-    before a decade, or as one of two single quotes around one letter or digit."""
+    before a decade, or as one of two single quotes around one letter or digit whose pair closes
+    there: no word character follows the quote after it, nor precedes the quote before it."""
     before, after = text[at - 1 : at], text[at + 1 : at + 2]
     if _WORD.fullmatch(before) and _WORD.fullmatch(after):
         return True

@@ -240,3 +240,9 @@ def test_a_data_attribute_is_not_read_as_a_link_or_its_language():
         'index.html opens with no lang; its root is <html lang="mul">',
         'index.html links zh/index.html with no lang, not lang="zh-CN"',
     ]
+    # `xml:lang` is another attribute, and `<a-link>` another element.
+    other = sample.replace(zh, '<a-link href="zh/index.html" lang="zh-CN">')
+    other = other.replace('<html lang="mul">', '<html xml:lang="mul">')
+    found = delivery_entry.problems(other, tags, "index.html")
+    assert 'index.html opens with no lang; its root is <html lang="mul">' in found
+    assert "index.html links no zh/index.html in its <nav>" in found

@@ -299,13 +299,14 @@ def test_the_writers_cache_keeps_the_table_its_ids_name(monkeypatch):
     import weakref
 
     places = keyed()
-    node = nodes.Node("a", {}, lambda edition: {}, "light")
-    ref = weakref.ref(node)
-    monkeypatch.setattr(places, "_table", lambda: {"a": node})
+    # The table is held only here and in the cache, so dropping it here leaves the cache's hold.
+    held = [{"a": nodes.Node("a", {}, lambda edition: {}, "light")}]
+    ref = weakref.ref(held[0]["a"])
+    monkeypatch.setattr(places, "_table", lambda: held[0])
     monkeypatch.setattr(nodes, "written", lambda table, codes: {})
     places._WRITERS.clear()
     assert places._writers() == {}
-    del node
+    held.clear()
     gc.collect()
     assert ref() is not None
 

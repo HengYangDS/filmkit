@@ -10,12 +10,11 @@ from pathlib import Path
 
 import pytest
 import sourced
-from declaring import declare_subsets, rewrite
+from declaring import rewrite
 
 import filmkit.check as check
 import filmkit.concepts as concepts
 import filmkit.film as film
-import filmkit.film_picture as film_picture
 import filmkit.narration.script_edits as script_edits
 import filmkit.register as register
 import filmkit.released as released
@@ -545,7 +544,7 @@ def test_a_subset_outside_the_picture_s_fonts_is_a_finding_and_bound_nowhere(cop
     declaration = copied / film.DECLARATION
     declaration.write_text(
         declaration.read_text(encoding="utf-8").rstrip("\n")
-        + f'\n\n[[picture.subsets]]\nfont = "assets/fonts/elsewhere.otf"\n'
+        + '\n\n[[picture.subsets]]\nfont = "assets/fonts/elsewhere.otf"\n'
         + f'\n[picture.subsets.whole]\nurl = "{whole.url}"\nbytes = {whole.bytes}\n'
         + f'sha256 = "{whole.sha256}"\n',
         encoding="utf-8",

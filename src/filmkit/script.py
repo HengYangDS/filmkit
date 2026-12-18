@@ -83,8 +83,11 @@ def differences(script: dict, skeleton: Order) -> list[str]:
 def _held(script: dict, key: str, skeleton: Order) -> dict:
     """A script's object of chapters or segments, refused unless it holds exactly the film's ids."""
     held = script[key]
-    if not isinstance(held, dict) or not all(isinstance(value, dict) for value in held.values()):
+    if not isinstance(held, dict):
         message = f"holds its {key} as no object"
+        raise ScriptError(message)
+    if loose := [name for name, value in held.items() if not isinstance(value, dict)]:
+        message = f"holds its {key.removesuffix('s')} {loose[0]} as no object"
         raise ScriptError(message)
     differing = differences({key: held}, skeleton)
     differing = [line for line in differing if line.split()[1] == key[:-1]]
