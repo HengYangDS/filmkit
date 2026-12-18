@@ -398,12 +398,18 @@ def held_versions(root: Path) -> dict[str, tuple[str, str]]:
     return held_at
 
 
+def stated(name: str) -> re.Pattern[str]:
+    """The pattern that reads a version a document states for a package: the package's name, bare
+    or in backticks, one space and three numbers (`filmkit.adopt` writes through it)."""
+    return re.compile(STATED.format(name=re.escape(name)), re.IGNORECASE)
+
+
 def documents(root: Path) -> list[str]:
     """Each version a document at the film's root states for a package its manifest or lock holds
     at another version, named with the document, line, package and both versions. A document's
     absence is no finding; one that cannot be read is this question's finding."""
     stated_at = [
-        (re.compile(STATED.format(name=re.escape(name)), re.IGNORECASE), name, holding, version)
+        (stated(name), name, holding, version)
         for name, (holding, version) in held_versions(root).items()
     ]
     found: list[str] = []
@@ -418,16 +424,16 @@ def documents(root: Path) -> list[str]:
             raise UnreadableError(message) from error
         lines = []
         for pattern, name, holding, version in stated_at:
-            for stated in pattern.finditer(text):
-                if stated.group(2) == version:
+            for match in pattern.finditer(text):
+                if match.group(2) == version:
                     continue
-                line = text.count("\n", 0, stated.start()) + 1
-                spelled = stated.group(1).strip().strip("`")
+                line = text.count("\n", 0, match.start()) + 1
+                spelled = match.group(1).strip().strip("`")
                 lines.append(
                     (
                         line,
                         name,
-                        f"{document}:{line} names {spelled} {stated.group(2)}; "
+                        f"{document}:{line} names {spelled} {match.group(2)}; "
                         f"{holding} holds {name} {version}",
                     )
                 )

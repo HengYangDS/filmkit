@@ -3,6 +3,7 @@ record-every-run, 17 of build-a-film-by-its-verbs, 1 and 7 of preview-a-stretch)
 
 Usage: filmkit supply [PART...]
        filmkit check [--read-only]
+       filmkit adopt TAG [--dry-run]
        filmkit edit (--edits FILE | --sheets FILE | --successors) [--dry-run]
        filmkit subset [--dry-run]
        filmkit narrate [--edition CODE|all] [--rounds N] [--takes N]
@@ -27,6 +28,13 @@ does:
   placed it among them (`filmkit.check`), as the run of the film-wide node `check`, which writes
   its record, its verdict and each edition's occurrence plan; with `--read-only` it prints each
   finding and writes no file. Either exits 1 where a question found anything.
+- `adopt` moves the film's engine pins to the release `TAG` names, as the release's record
+  at that tag in the repository the film's `pyproject.toml` names states it: the tag, each
+  npm package the record names in `package.json`, and each version `NOTICE`, `README.md` and
+  `CONTRIBUTING.md` state for a package whose adopted version is known (`filmkit.adopt`); it
+  writes no lock and runs no other tool, and `--dry-run` reports each change and writes
+  nothing. Locks and environments stay the film's own steps: `uv lock`, `npm install
+  --package-lock-only --include=dev`, `mise run bootstrap`, then `filmkit check`.
 - `edit` applies an edits file's exact edits to the editions' sources, or with `--dry-run`
   reports them (`filmkit.narration.script_edits`); with `--sheets` in its place, the edits that
   the rows of the sheets put to the owner derive, which the film's table of sheets names
@@ -150,6 +158,13 @@ def arguments() -> argparse.ArgumentParser:
     )
     checking.add_argument(
         "--read-only", action="store_true", help="print the findings and write no file"
+    )
+    adopting = verbs.add_parser(
+        "adopt", help="move the film's engine pins to a release from the release's record at TAG"
+    )
+    adopting.add_argument("tag", metavar="TAG", help="the engine release tag to adopt, as v0.48.0")
+    adopting.add_argument(
+        "--dry-run", action="store_true", help="report the changes, write nothing"
     )
     editing = verbs.add_parser(
         "edit", help="apply exact edits, an edits file's or the sheets', or write renamed keys"
@@ -378,6 +393,21 @@ def verified(
             reproduction.write_report(compared, written, checkout)
         reproduction.judge(compared)
     return status
+
+
+def adopted(tag: str, dry_run: bool) -> int:
+    """`filmkit adopt`: the film's pins and documents written to the release the tag names, from
+    the release's record at the tag, or with `dry_run` reported alone; or the refusal of one that
+    cannot be adopted."""
+    import filmkit.adopt as adoption
+    import filmkit.repository as repository
+
+    try:
+        report = adoption.adopt(repository.ROOT, tag, dry_run=dry_run)
+    except adoption.AdoptError as error:
+        sys.exit(f"filmkit adopt: {error}")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
 
 
 def supplied(parts: list[str]) -> int:
@@ -699,6 +729,7 @@ def ran(options: argparse.Namespace) -> int:
     done = {
         "supply": lambda: supplied(options.parts),
         "check": lambda: checked(options.read_only),
+        "adopt": lambda: adopted(options.tag, options.dry_run),
         "edit": lambda: edited(options.edits, options.sheets, options.successors, options.dry_run),
         "subset": lambda: subsetted(options.dry_run),
         "narrate": lambda: narrated(options.edition, options.rounds, options.takes),

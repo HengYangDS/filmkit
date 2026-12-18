@@ -35,6 +35,8 @@ COMMAND = f"python -m {ENGINE}.{Path(__file__).stem}"
 MANIFEST, NPM_LOCK, PYTHON_LOCK = "package.json", "package-lock.json", "uv.lock"
 # The repository's Mise configuration, and the tool in it that pins the register check's Vale.
 MISE_CONFIG, VALE = ".config/mise/config.toml", "github:vale-cli/vale"
+# Where the record lies in the engine's repository, from which a film adopts a release.
+SOURCE = f"src/{ENGINE}/{RECORD.name}"
 
 
 def version() -> str:

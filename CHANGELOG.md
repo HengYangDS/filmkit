@@ -6,6 +6,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- **`filmkit adopt TAG [--dry-run]` moves a film to an engine release** (OpenSpec Change
+  `adopt-an-engine-release`). It reads the release's record `src/filmkit/released.json` at the
+  tag from the repository the film's `pyproject.toml` pin names, with the engine's anonymous Git
+  runner alone, and writes the film's engine pins from it: the tag in `pyproject.toml`, each npm
+  package the record states in `package.json`, adding to `devDependencies` one the film declares
+  nowhere, and each version `NOTICE`, `README.md` and `CONTRIBUTING.md` state for a package whose
+  adopted version is known — the film's manifest tables included, so a film tool's stale line is
+  written too. Every change is computed before the first file is written, a film already at the
+  release reports no change, and `--dry-run` reports and writes nothing. Locks, environments and
+  the check stay the film's steps after it. It replaces the kit's `pin-engine.py`, which read the
+  engine's `package.json` at the tag for packages it no longer declares.
 - **`filmkit publish` puts a release on its GitHub release page** (OpenSpec Change
   `publish-the-release-assets`). `filmkit publish TAG --title TITLE --intro FILE [--set viewing|all]
 [--dry-run]` reads the manifest the tag holds and checks the staged assets against it, composes
