@@ -8,6 +8,7 @@ build was the first to meet it.
 """
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -39,7 +40,12 @@ def test_the_geometry_check_reads_its_frame_contract_from_the_engines_own_stage(
     read = contract(stage)
     assert read.returncode == 0, read.stderr
     assert json.loads(read.stdout) == [3840, 2160, edition.runtime, FPS]
-    assert "data-fps" not in (stage / "index.html").read_text(encoding="utf-8")
+    page = (stage / "index.html").read_text(encoding="utf-8")
+    assert sorted(set(re.findall(r"\b(data-[a-z-]+)=", page))) == [
+        "data-duration",
+        "data-height",
+        "data-width",
+    ]
     # A stage restaged at another size and cut short before its record: the page and the record
     # disagree, and the refusal names what to run.
     record = json.loads((stage / STAGE_RECORD).read_text(encoding="utf-8"))

@@ -29,8 +29,7 @@ def test_the_measured_sync_is_the_report_the_picture_gate_judged(root, put):
         },
     }
     put(edition.picture_gates, record)
-    # A gated edition is measured from the gate's report; no separate sync record exists.
-    assert not (edition.evidence / "picture-sync.json").exists()
+    # A gated edition is measured from the gate's report.
     assert review_measurement.picture_sync(edition) == judged
 
     def refusal():

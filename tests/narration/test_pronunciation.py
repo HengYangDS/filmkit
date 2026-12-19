@@ -185,8 +185,11 @@ def test_a_rule_that_cites_a_list_of_sources_is_named_for_its_unlisted_one():
     cited = {"normalization": [{**HOMOPHONE, "source": ["pypinyin", "measured-misreading"]}]}
     with pytest.raises(ValueError) as refusal:
         narration_pronunciation.validate_part("zh", cited, ZH_PART, {"pypinyin"})
-    assert "'measured-misreading'" in str(refusal.value)
-    assert "'pypinyin'" not in str(refusal.value)
+    assert str(refusal.value) == (
+        f"{ZH_PART}: the normalization rule that respells 去重 as 去虫 cites the source "
+        f"'measured-misreading', which neither {ZH_PART} nor the declaration's [pronunciation] "
+        "sources list; list it in one of them"
+    )
 
 
 def test_a_rule_that_cites_no_source_is_read_as_before():
