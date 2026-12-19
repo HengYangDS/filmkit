@@ -98,7 +98,7 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 - **A formant is a resonance narrower than 400 Hz by the standard bandwidth** (OpenSpec Change
   `close-scan-last-findings`). `narration.terms` read a resonance's bandwidth as half the −3 dB
   bandwidth, so it counted resonances up to 800 Hz wide. A take's term readings change where such
-  a resonance was read as a formant; on ethos-film's v2.0.1 soundtracks the 45 occurrences of
+  a resonance was read as a formant; on `ethos-film`'s v2.0.1 soundtracks the 45 occurrences of
   ETHOS keep every verdict, one reading moves 8 Hz and one 6 Hz.
 
 ## [0.48.0] - 2026-12-17
