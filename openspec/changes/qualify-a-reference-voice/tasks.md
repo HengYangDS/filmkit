@@ -1,6 +1,6 @@
 ## 1. The qualification's record and verdict
 
-- [x] 1.1 Red: in `tests/narration/test_qualification.py`, a judgment of three thoughts, one refused by `ending`, none under a clarity line, gives a record that qualifies, counts two first takes no line refuses and names the refused thought with its line; one thought under the line, whether or not another line refuses it, gives a record that does not qualify, naming it; a count the selection refuses is recorded and decides nothing; a film with no clarity floor qualifies with no clarity stated.
+- [x] 1.1 Red: in `tests/narration/test_reference_qualification.py`, a judgment of three thoughts, one refused by `ending`, none under a clarity line, gives a record that qualifies, counts two first takes no line refuses and names the refused thought with its line; one thought under the line, whether or not another line refuses it, gives a record that does not qualify, naming it; a count the selection refuses is recorded and decides nothing; a film with no clarity floor qualifies with no clarity stated.
 - [x] 1.2 `qualification.recorded` builds the record from the judgment, the count, the takes' seconds and their pitch as the review measures it; 1.1 passes.
 
 ## 2. The command
