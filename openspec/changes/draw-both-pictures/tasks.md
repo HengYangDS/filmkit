@@ -18,4 +18,4 @@
 - [x] 4.1 `docs/film-layout.md` states the edition's four values; `CHANGELOG.md` records the withdrawal under `[Unreleased]` as a breaking change; no docstring or comment of `src/` names the derivation.
 - [x] 4.2 Each production film's engine pin, `content/film.toml` and newest uncaptioned receipts are read into `build/evidence/draw-both-pictures/consumers-2026-12-19.md`, and the proposal, the design and `CHANGELOG.md` say which film's uncaptioned films change bytes when it adopts the release.
 - [x] 4.3 An independent review of the whole Change, by a session that has not seen it, is answered in code or in this Change's design (`build/evidence/draw-both-pictures/review.md`).
-- [ ] 4.4 The full proof passes on the archived head.
+- [x] 4.4 The full proof passes on the archived head.
