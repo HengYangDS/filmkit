@@ -29,5 +29,5 @@
 
 - [x] 6.1 `docs/film-layout.md` states a film's `picture/film/` sources and the composed place; `CHANGELOG.md` records the break under `[Unreleased]` with a film's migration; no docstring or comment of `src/` names a tracked `picture/film.js` as the composition.
 - [x] 6.2 On a copy of each production film (`ethos-film` 0d4e561, `ddwg-film` e7827a4), the frames drawn through the engine's library equal the frames the film's tracked `picture/film.js` draws for every function the library holds; the comparison is recorded in `build/evidence/compose-the-picture/frames-2026-12-19.md`.
-- [ ] 6.3 An independent review of the whole Change, by a session that has not seen it, is answered in code or in this Change's design (`build/evidence/compose-the-picture/review.md`).
-- [ ] 6.4 The full proof passes on the archived head.
+- [x] 6.3 An independent review of the whole Change, by a session that has not seen it, is answered in code or in this Change's design (`build/evidence/compose-the-picture/review.md`).
+- [x] 6.4 The full proof passes on the archived head.
