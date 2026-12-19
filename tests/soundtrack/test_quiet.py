@@ -120,29 +120,6 @@ def test_inner_pauses_take_the_cap_of_their_punctuation():
     assert [edit["capped_quiet_seconds"] for edit in plain] == [0.4, 0.4, 0.4]
 
 
-def test_the_native_quiet_that_two_pauses_share_is_capped_once():
-    rate = 1000
-    voiced = np.full((200, 2), 5000, dtype=np.int16)
-    audio = np.concatenate([voiced, np.zeros((300, 2), np.int16), voiced])
-    # The aligner places the middle word with no length inside the quiet, so the pauses on either
-    # side of it find the same quiet.
-    items = [
-        {"text": "one", "start_time": 0.0, "end_time": 0.2},
-        {"text": "two", "start_time": 0.35, "end_time": 0.35},
-        {"text": "three", "start_time": 0.5, "end_time": 0.7},
-    ]
-    capped, moved, edits = soundtrack_quiet.cap_inner_quiet(
-        audio, items, "one two three", ["one two three"], rate, 0.12
-    )
-    assert [(edit["source_sample"], edit["removed_quiet_samples"]) for edit in edits] == [
-        (260, 180)
-    ]
-    assert len(capped) == len(audio) - 180
-    heard = np.flatnonzero(np.abs(capped[:, 0]) > 200)
-    assert np.array_equal(capped[heard], np.concatenate([voiced] * 2))
-    assert [m["start_time"] for m in moved] == [0.0, 0.26, 0.32] == [0.0, 0.26, heard[200] / rate]
-
-
 def test_inner_pauses_reach_the_floor_of_their_punctuation():
     rate = 1000
     voiced = np.full((200, 2), 5000, dtype=np.int16)

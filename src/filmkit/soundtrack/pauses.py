@@ -274,6 +274,12 @@ def thought_joins(
             msg = f"Thought join {group} has no measured quiet"
             raise PauseError(msg)
         begin, end = run
+        if joins and begin < joins[-1].end:
+            msg = (
+                f"Thought joins {joins[-1].group} and {group} share one native quiet: the thought "
+                "between them is aligned inside it"
+            )
+            raise PauseError(msg)
         heard = heard_quiet_run(audio, begin, end, rate)
         overhead = (end - begin - (heard[1] - heard[0] if heard else 0)) / rate
         spoken_end = round(items[join.left]["end_time"] * rate)

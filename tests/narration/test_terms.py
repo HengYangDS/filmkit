@@ -52,7 +52,8 @@ def test_a_formant_is_a_resonance_narrower_than_400_hz(monkeypatch):
     def pole(hertz: float, bandwidth: float) -> complex:
         return np.exp(-np.pi * bandwidth / rate + 2j * np.pi * hertz / rate)
 
-    poles = [pole(1000, 300), pole(2000, 600)]
+    # Either side of the limit, so a bandwidth read at any other scale fails one of them.
+    poles = [pole(1000, 390), pole(2000, 410)]
     model = np.real(np.poly(poles + [p.conjugate() for p in poles]))
     monkeypatch.setattr(terms, "lpc", lambda frame, order: model)
     assert terms.formants(np.ones(64), rate) == pytest.approx([1000.0])

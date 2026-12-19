@@ -296,6 +296,16 @@ def _pause_cap(marks: str, cap: float, caps: dict[str, float] | None) -> float:
     )
 
 
+def _shared(
+    before: tuple[int, int], after: tuple[int, int], word: tuple[float, float], rate: int
+) -> bool:
+    """Whether two overlapping quiet runs of one thought are one pause's quiet: the word between
+    them, from its aligned start to its end, lies inside it, as a word aligned with no length does.
+    Otherwise the shorter run is the other pause's quiet, seen through a join window that reaches
+    past the word."""
+    return before[1] > round(word[0] * rate) and after[0] < round(word[1] * rate)
+
+
 def _cap_cuts(
     audio: np.ndarray,
     items: list[dict],
@@ -306,10 +316,11 @@ def _cap_cuts(
 ) -> list[_Cut]:
     """The quiet beyond its cap in each pause inside a thought, centered in its native run.
 
-    A run that overlaps the one before it is the same quiet, as around a word aligned with no
-    length inside a pause: the two are joined and capped once, at the larger of their caps.
+    A run that overlaps the run before it in its thought is one pause with it where they share
+    their quiet (`_shared`), capped once at the larger of their caps, as a pause takes the largest
+    cap of its marks; otherwise the longer run keeps its own cap.
     """
-    runs: list[tuple[int, int, int]] = []
+    runs: list[tuple[int, int, int, int]] = []
     for join in joins:
         if join.ends_thought:
             continue
@@ -319,13 +330,17 @@ def _cap_cuts(
         )
         if run is None:
             continue
-        if runs and run[0] < runs[-1][1]:
-            first, last, held = runs.pop()
-            run, limit = (min(first, run[0]), max(last, run[1])), max(held, limit)
-        runs.append((*run, limit))
+        if runs and runs[-1][3] == join.thought and run[0] < runs[-1][1]:
+            first, last, held, _ = runs.pop()
+            word = items[join.left]
+            if _shared((first, last), run, (word["start_time"], word["end_time"]), rate):
+                run, limit = (min(first, run[0]), max(last, run[1])), max(held, limit)
+            elif last - first >= run[1] - run[0]:
+                run, limit = (first, last), held
+        runs.append((*run, limit, join.thought))
     return [
         _Cut(first + limit // 2, last - first - limit, last - first, limit)
-        for first, last, limit in runs
+        for first, last, limit, _ in runs
         if last - first > limit
     ]
 
@@ -387,8 +402,9 @@ def cap_inner_quiet(
     the smallest declared cap, so a comma can be held shorter than a sentence end.
     Quotation marks are not marks: a comma after a closing quote keeps the comma's cap.
     Quiet beyond the cap is removed from the pause's middle through a 10 ms crossfade
-    of the quiet on either side, so speech samples, the pause's edges and every thought
-    join stay as recorded. Aligned times move with the removed quiet.
+    of the quiet on either side, so speech samples and the pause's edges stay as recorded.
+    The quiet of a thought join is not capped; an inner pause's run reaches into it only past
+    a word aligned inside it. Aligned times move with the removed quiet.
     """
     joins = item_joins(text, items, groups)
     if cap is None:
@@ -514,21 +530,43 @@ def _floor_plans(
     breath: dict | None,
     rate: int,
 ) -> list[_FloorPlan]:
-    """The pauses that fall short of their floor, in order and without overlap."""
+    """The pauses that fall short of their floor, in order and without overlap.
+
+    A pause whose run overlaps the run before it in its thought is one pause with it where they
+    share their quiet (`_shared`), at the larger of their floors; otherwise the longer run keeps
+    its own floor.
+    """
     least = round(LEAST_PAUSE_SECONDS * rate)
-    plans = []
+    spans: list[tuple[int, int, float, str, bool, _InnerPause]] = []
     for pause in pauses:
+        if not pause.run:
+            continue
         breathes = pause.index in breathing
         floor = breath["pause_seconds"] if breathes else pause.floor
-        if not floor or not pause.run:
-            continue
-        begin, end = pause.run
+        span = (*pause.run, floor, pause.marks, breathes, pause)
+        if spans and spans[-1][5].thought == pause.thought and pause.run[0] < spans[-1][1]:
+            begin, end, held, marks, breathed, before = spans.pop()
+            if _shared((begin, end), pause.run, (before.right, pause.left), rate):
+                floor, breathes = (held, breathed) if held >= floor else (floor, breathes)
+                span = (
+                    min(begin, span[0]),
+                    max(end, span[1]),
+                    floor,
+                    marks + span[3],
+                    breathes,
+                    pause,
+                )
+            elif end - begin >= span[1] - span[0]:
+                span = (begin, end, held, marks, breathed, pause)
+        spans.append(span)
+    plans = []
+    for begin, end, floor, marks, breathes, _ in spans:
         delta = round(floor * rate) - (end - begin)
-        if delta <= 0 or end - begin < least or (plans and begin < plans[-1].end):
+        if not floor or delta <= 0 or end - begin < least or (plans and begin < plans[-1].end):
             continue
         heard = heard_quiet_run(audio, begin, end, rate) or (begin, end)
         center = (heard[0] + heard[1]) // 2
-        plans.append(_FloorPlan(begin, end, center, delta, pause.marks, floor, breathes))
+        plans.append(_FloorPlan(begin, end, center, delta, marks, floor, breathes))
     return plans
 
 
