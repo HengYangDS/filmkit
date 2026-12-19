@@ -172,12 +172,11 @@ def adopt(table: nodes.Table, entry: plan.Entry) -> bool:
         return False
     node, edition = table.node(entry.key)
     code = edition.code if edition else None
-    way = node.way(edition, record.settings.get("way"))
     with records.once():
         stand = plan.outputs_stand(record, full=True)
-        inputs = runs.stated(node.inputs(edition, way), record.inputs)
+        inputs = runs.stated(node.inputs(edition), record.inputs)
     engine = records.engine(runs.pins(node))
-    named = places.key(node.name, code, way, inputs, engine, record.settings.get("attempt"))
+    named = places.key(node.name, code, inputs, engine, record.settings.get("attempt"))
     if not stand or named != record.key:
         return False
     records.write(record.model_copy(update={"inputs": inputs}))

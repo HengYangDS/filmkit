@@ -10,8 +10,8 @@
 
 ## 3. The composition node, the place, and the ways removed
 
-- [ ] 3.1 Red: in `tests/graph/test_nodes.py`, `compose-picture` is a film-wide node whose output is `build/runtime/work/composition/film.js` and whose inputs are the film's `picture/film/**`, `package.json` and `package-lock.json`; stage, render, validation, gate, comparison, review, packaging and verification nodes bind that output and no tracked `picture/film.js`; no node states a way and a record that states one is read without it.
-- [ ] 3.2 `graph/nodes.py`, `runs.py`, `plan.py`, `places.py`, `build.py` and `opens.py` lose the way mechanism; `graph/chain.py` adds `compose-picture` and binds its output to every consumer named in design decision 3; `rendering.py` and those consumers read the composed place; 3.1 passes with `tests/graph`.
+- [x] 3.1 Red: in `tests/graph/test_nodes.py`, `compose-picture` is a film-wide node whose output is `build/runtime/work/composition/film.js` and whose inputs are the film's `picture/film/**`, `package.json` and `package-lock.json`; stage, render, validation, gate, comparison, review, packaging and verification nodes bind that output and no tracked `picture/film.js`; no node states a way and a record that states one is read without it.
+- [x] 3.2 `graph/nodes.py`, `runs.py`, `plan.py`, `places.py`, `build.py` and `opens.py` lose the way mechanism; `graph/chain.py` adds `compose-picture` and binds its output to every consumer named in design decision 3; `rendering.py` and those consumers read the composed place; 3.1 passes with `tests/graph`.
 
 ## 4. Records, packaging and verification
 

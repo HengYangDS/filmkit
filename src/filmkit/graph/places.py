@@ -1,8 +1,8 @@
 """Each output's place: its place of today, below its node and its run's key (design decisions 1
 and 2 of key-outputs-by-their-inputs).
 
-A run's key is the first 16 hexadecimal digits of the SHA-256 of the node's key, its way, its
-stated inputs by name and digest, the engine's version, the digest of `released.json`, the
+A run's key is the first 16 hexadecimal digits of the SHA-256 of the node's key, its stated
+inputs by name and digest, the engine's version, the digest of `released.json`, the
 node's pins and, for a redo, its attempt (`key`). It names no path, so inputs of equal bytes in
 other folders give one key. A run writes each output at its place of today with `<node>/<key>/`
 before the place's last part (`keyed`), so no run writes over another run's bytes.
@@ -61,7 +61,6 @@ _STANDING: dict[str, tuple[tuple[int, int], records.RunRecord | None]] = {}
 def key(
     node: str,
     code: str | None,
-    way: str,
     inputs: dict[str, records.State],
     engine: records.Engine,
     attempt: object = None,
@@ -69,7 +68,6 @@ def key(
     """A run's key: the digest of what decides its outputs, which names no path."""
     stated = {
         "node": node_key(node, code),
-        "way": way,
         "inputs": sorted((name, state.sha256) for name, state in inputs.items()),
         "engine": engine.version,
         "released": engine.released_sha256,

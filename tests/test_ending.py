@@ -99,8 +99,8 @@ import dataclasses
 from filmkit.graph import chain, cli, nodes, runs
 def build(name, run):
     named = next(node for node in chain.TABLE if node.name == name)
-    reads = {"default": lambda edition: nodes.Places({})}
-    held = dataclasses.replace(named, ways=reads, waits=(), run=run, tools=())
+    reads = lambda edition: nodes.Places({})
+    held = dataclasses.replace(named, inputs=reads, waits=(), run=run, tools=())
     chain.table, runs.table = lambda: nodes.load([held], ("zh",)), lambda: {name: held}
     cli.main(["build", f"{name}:zh"])
 """

@@ -15,6 +15,7 @@ import filmkit.check as source_check
 import filmkit.delivery.packaging as packaging
 import filmkit.delivery.verification as verification
 import filmkit.film as film
+import filmkit.picture.composition as composition
 import filmkit.picture.draft as draft
 import filmkit.picture.equivalence as equivalence
 import filmkit.picture.gates as picture_gates
@@ -36,6 +37,8 @@ from filmkit.graph.bindings import (
     check_outputs,
     checked,
     compared,
+    composition_inputs,
+    composition_output,
     declared,
     documents,
     entry_inputs,
@@ -93,13 +96,17 @@ def geometry_check(edition: Edition) -> None:
     ran("geometry-check", [stage_folder, record, GEOMETRY_STEP])
     try:
         lacks = verification.geometry_gaps(edition, repository.read(edition.picture_geometry))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         lacks = ["it cannot be read"]
     if lacks:
         message = (
-            f"{record} does not cover the current staged film: {'; '.join(lacks)}; stage the "
-            "whole picture and check it again, "
-            + build_command(key(name, edition.code) for name in ("stage-picture", "geometry-check"))
+            (
+                f"{record} does not cover the current staged film: {'; '.join(lacks)}; stage the "
+                "whole picture and check it again, "
+                + build_command(
+                    key(name, edition.code) for name in ("stage-picture", "geometry-check")
+                )
+            ),
         )
         raise tools.ToolError(message)
 
@@ -109,7 +116,7 @@ def cover_refusal(status: int, report: Path, cover: str, painting: Path) -> str 
     and report, naming the painting to track; None where the two are identical."""
     try:
         found = repository.read(report)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return f"the cover check exited with status {status} and no report"
     if status == 0 and found.get("identical"):
         return None
@@ -164,15 +171,23 @@ CHECKED = Wait("check")
 TABLE = (
     Node(
         "check",
-        {"default": checked},
+        checked,
         check_outputs,
         "light",
         per=ONCE,
         run=lambda _: source_check.run(),
     ),
     Node(
+        "compose-picture",
+        composition_inputs,
+        composition_output,
+        "light",
+        per=ONCE,
+        run=lambda _: composition.compose(),
+    ),
+    Node(
         "narrate",
-        {"default": lambda e: narrated(e) | sources(e)},
+        lambda e: narrated(e) | sources(e),
         lambda e: narration(e) | caches(e),
         "gpu",
         gpu=True,
@@ -185,7 +200,7 @@ TABLE = (
     ),
     Node(
         "select",
-        {"default": lambda e: selected(e) | sources(e) | narration(e)},
+        lambda e: selected(e) | sources(e) | narration(e),
         lambda e: {
             "narration_selected": e.narration_selected,
             "alignment_selected": e.alignment_selected,
@@ -195,18 +210,16 @@ TABLE = (
     ),
     Node(
         "assemble",
-        {
-            "default": lambda e: (
-                assembled(e)
-                | authored(e)
-                | {"pronunciation": sources(e)["pronunciation"]}
-                | {
-                    "narration_selected": e.narration_selected,
-                    "alignment_selected": e.alignment_selected,
-                }
-                | {"recordings": narration(e)["recordings"]}
-            )
-        },
+        lambda e: (
+            assembled(e)
+            | authored(e)
+            | {"pronunciation": sources(e)["pronunciation"]}
+            | {
+                "narration_selected": e.narration_selected,
+                "alignment_selected": e.alignment_selected,
+            }
+            | {"recordings": narration(e)["recordings"]}
+        ),
         documents,
         "light",
         tools=MEDIA,
@@ -214,14 +227,12 @@ TABLE = (
     ),
     Node(
         "check-sound",
-        {
-            "default": lambda e: (
-                gated(e)
-                | named(sound_gates.bound_inputs(e))
-                | {k: v for k, v in narration(e).items() if k in ("recordings", "receipt")}
-                | {"narration_selected": e.narration_selected}
-            )
-        },
+        lambda e: (
+            gated(e)
+            | named(sound_gates.bound_inputs(e))
+            | {k: v for k, v in narration(e).items() if k in ("recordings", "receipt")}
+            | {"narration_selected": e.narration_selected}
+        ),
         only("sound_gates", lambda e: e.sound_gates),
         "light",
         tools=MEDIA,
@@ -233,14 +244,14 @@ TABLE = (
     ),
     Node(
         "stage-picture",
-        {"default": staging},
+        staging,
         stage,
         "light",
         run=lambda e: staged(e, captions=True),
     ),
     Node(
         "stage-picture-uncaptioned",
-        {"default": staging},
+        staging,
         lambda e: stage(e, captions=False),
         "light",
         run=lambda e: staged(e, captions=False),
@@ -248,7 +259,7 @@ TABLE = (
     Node(
         "geometry-check",
         # The timeline states the runtime a record must cover (`verification.geometry_gaps`).
-        {"default": lambda e: pictured(e) | stage(e) | {"timeline": e.timeline}},
+        lambda e: pictured(e) | stage(e) | {"timeline": e.timeline},
         only("picture_geometry", lambda e: e.picture_geometry),
         "heavy",
         tools=BROWSER,
@@ -256,7 +267,7 @@ TABLE = (
     ),
     Node(
         "player-check-cover",
-        {"default": lambda e: declared(e, LOADED) | stage(e) | {"cover": root(e.cover)}},
+        lambda e: declared(e, LOADED) | stage(e) | {"cover": root(e.cover)},
         lambda e: {
             "painted_cover": work("cover-{code}.png")(e),
             "cover": work("cover-{code}.json")(e),
@@ -268,14 +279,12 @@ TABLE = (
     Node(
         "check-picture",
         # The mass audit draws the uncaptioned stage, which the check holds to its sources.
-        {
-            "default": lambda e: (
-                pictured(e)
-                | named(picture_gates.bound_inputs(e))
-                | faces()
-                | staged_picture(e, captions=False)
-            )
-        },
+        lambda e: (
+            pictured(e)
+            | named(picture_gates.bound_inputs(e))
+            | faces()
+            | staged_picture(e, captions=False)
+        ),
         lambda e: {
             "picture_gates": e.picture_gates,
             "reports": Folder(work("picture-gates/{code}")(e), "*"),
@@ -287,7 +296,7 @@ TABLE = (
     ),
     Node(
         "render-draft",
-        {"default": staging},
+        staging,
         lambda e: {
             "draft_stage": Folder(e.draft_stage, "**/*"),
             "draft_picture": e.draft_picture,
@@ -302,7 +311,7 @@ TABLE = (
     ),
     Node(
         "render-picture",
-        {"default": lambda e: staged_picture(e) | {"picture_gates": e.picture_gates}},
+        lambda e: staged_picture(e) | {"picture_gates": e.picture_gates},
         rendered,
         "heavy",
         tools=MEDIA,
@@ -311,11 +320,7 @@ TABLE = (
     ),
     Node(
         "render-picture-uncaptioned",
-        {
-            "default": lambda e: (
-                staged_picture(e, captions=False) | {"picture_gates": e.picture_gates}
-            )
-        },
+        lambda e: staged_picture(e, captions=False) | {"picture_gates": e.picture_gates},
         lambda e: rendered(e, captions=False),
         "heavy",
         tools=MEDIA,
@@ -324,7 +329,7 @@ TABLE = (
     ),
     Node(
         "validate-picture",
-        {"default": lambda e: staged_picture(e) | rendered(e)},
+        lambda e: staged_picture(e) | rendered(e),
         lambda e: {},
         "light",
         tools=MEDIA,
@@ -332,7 +337,7 @@ TABLE = (
     ),
     Node(
         "validate-picture-uncaptioned",
-        {"default": lambda e: staged_picture(e, captions=False) | rendered(e, captions=False)},
+        lambda e: staged_picture(e, captions=False) | rendered(e, captions=False),
         lambda e: {},
         "light",
         tools=MEDIA,
@@ -340,7 +345,7 @@ TABLE = (
     ),
     Node(
         "qualify-renderer",
-        {"default": lambda e: staged_picture(e) | rendered(e)},
+        lambda e: staged_picture(e) | rendered(e),
         only("renderer_qualification", lambda e: e.renderer_qualification),
         "heavy",
         tools=MEDIA,
@@ -351,7 +356,7 @@ TABLE = (
     ),
     Node(
         "compare-pictures",
-        {"default": compared},
+        compared,
         only("caption_equivalence", lambda e: e.caption_equivalence),
         "heavy",
         tools=MEDIA,
@@ -359,7 +364,7 @@ TABLE = (
     ),
     Node(
         "entry",
-        {"default": entry_inputs},
+        entry_inputs,
         lambda _: Places(entry=root(packaging.LANGUAGE_INDEX)),
         "light",
         per=ONCE,
@@ -367,7 +372,7 @@ TABLE = (
     ),
     Node(
         "package-film",
-        {"default": packaged},
+        packaged,
         lambda e: (
             {f"film_{kind}": e.film(kind) for kind in packaging.RENDITIONS}
             | {"film_package": e.film_package}
@@ -381,7 +386,7 @@ TABLE = (
     ),
     Node(
         "scan-film",
-        {"default": lambda e: declared(e, LOADED) | still_scan.subject_places(e)},
+        lambda e: declared(e, LOADED) | still_scan.subject_places(e),
         only("film_stills", lambda e: e.film_stills),
         "heavy",
         tools=MEDIA,

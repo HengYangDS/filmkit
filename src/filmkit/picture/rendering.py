@@ -29,7 +29,7 @@ import filmkit.sources as sources
 from filmkit.film import CHAPTER_VALUES, FILM
 from filmkit.graph import target
 from filmkit.narration import anchors
-from filmkit.picture import encoding, faces, renderer, template
+from filmkit.picture import composition, encoding, faces, renderer, template
 from filmkit.picture.errors import PictureError
 from filmkit.production import ASSEMBLED, RENDITIONS, STAGE_PAGE, STAGE_RECORD
 from filmkit.repository import content_sha, read, sha, write
@@ -38,10 +38,11 @@ from filmkit.specification import FPS
 if TYPE_CHECKING:
     from filmkit.production import Edition, Rendered
 
-# The composition that draws the picture, as a path below the repository root.
+# The film's picture sources, as a path below the repository root.
 COMPOSITION = Path("picture")
-# The composition's script, whose SHA-256 the packages and reviews record.
-COMPOSITION_SCRIPT = COMPOSITION / "film.js"
+# The composed script that draws the picture, the output of the node `compose-picture`, whose
+# SHA-256 the packages and reviews record.
+COMPOSITION_SCRIPT = composition.PLACE
 # The renderer document's template and the style it inlines.
 TEMPLATE = Path(template.TEMPLATE)
 STYLE = COMPOSITION / template.STYLESHEET

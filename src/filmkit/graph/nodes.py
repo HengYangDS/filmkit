@@ -5,10 +5,10 @@ and writes, and the order from the standard library's `graphlib`. The engine's o
 A node is one of today's chain commands (design decision 1 of record-every-run), named as the
 command's run names it, run once for each edition it applies to or once for the film (`per`,
 design decision 6 of build-a-film-by-its-verbs). An edition's node is keyed `<node>:<code>`, a
-film-wide node by its name alone. Each of its ways states its inputs as a function of an edition,
-None for a film-wide node, that returns paths by name, and its outputs likewise; a folder names
-its members by a pattern (`records.Folder`). `run` is the node's owner call, which `filmkit
-build` makes.
+film-wide node by its name alone. Its `inputs` states, as a function of an edition, None for a
+film-wide node, the paths it reads by name, and its `outputs` likewise; a folder names its
+members by a pattern (`records.Folder`). `run` is the node's owner call, which `filmkit build`
+makes.
 
 Each place has one writer (design decision 3 of key-outputs-by-their-inputs), and the edges
 follow: a node that reads a place comes after the node that writes it. Loading a table refuses a
@@ -58,9 +58,8 @@ _AS_IF_STANDING: contextvars.ContextVar[bool] = contextvars.ContextVar("as_if", 
 
 @dataclass(frozen=True)
 class Node:
-    """One command of the build chain: its ways, each with its inputs, its outputs, the host
-    class it is expected to measure at, and whether it is model work. A node of several ways
-    takes `default_way` where no run says which; `tools` names the host tools whose versions its
+    """One command of the build chain: its inputs, its outputs, the host class it is expected to
+    measure at, and whether it is model work. `tools` names the host tools whose versions its
     records pin (`runs.pins`): those it starts, whose reads are seen only through their
     arguments, and, for the narration, those its verb judges its takes with; `editions`, given
     the film's editions in their declared order, names those an edition's node applies to, every
@@ -71,11 +70,10 @@ class Node:
     build-a-film-by-its-verbs)."""
 
     name: str
-    ways: dict[str, Callable[[Edition | None], Places]]
+    inputs: Callable[[Edition | None], Places]
     outputs: Callable[[Edition | None], Places]
     expected: HostClass
     gpu: bool = False
-    default_way: Callable[[Edition | None], str] | None = None
     tools: tuple[str, ...] = ()
     editions: Callable[[tuple[str, ...]], tuple[str, ...]] | None = None
     per: Per = EDITION
@@ -97,16 +95,6 @@ class Node:
         if self.per == FILM:
             return ((self.name, None),)
         return tuple((key(self.name, code), Edition(code)) for code in self.codes(codes))
-
-    def way(self, edition: Edition | None, recorded: object = None) -> str:
-        """The way a run took, or else the way the node takes by default."""
-        if isinstance(recorded, str) and recorded in self.ways:
-            return recorded
-        return self.default_way(edition) if self.default_way else next(iter(self.ways))
-
-    def inputs(self, edition: Edition | None, way: object = None) -> Places:
-        """The inputs of a way, by default the node's own."""
-        return self.ways[self.way(edition, way)](edition)
 
 
 class TableError(ValueError):
@@ -227,7 +215,7 @@ def edges(nodes: dict[str, Node], codes: tuple[str, ...]) -> dict[str, set[str]]
     }
     for node in nodes.values():
         for reader, edition in node.instances(codes):
-            reads = {place(p) for way in node.ways.values() for p in way(edition).values()}
+            reads = {place(p) for p in node.inputs(edition).values()}
             for out, by in paths.items():
                 if any(overlaps(read, out) for read in reads):
                     before[reader].update(k for k, _ in by if split(k)[0] != node.name)

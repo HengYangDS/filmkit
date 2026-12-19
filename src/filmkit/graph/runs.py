@@ -69,7 +69,7 @@ def host_load() -> float | None:
     one without `os.getloadavg`, or one whose load average cannot be read."""
     try:
         return round(os.getloadavg()[0], 2)
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         return None
 
 
@@ -140,7 +140,6 @@ def run(
     record: bool = True,
     whole: bool = True,
     node: str | None = None,
-    way: str | None = None,
 ) -> Iterator[Run]:
     """Measure the block as one command's run on an edition.
 
@@ -148,12 +147,11 @@ def run(
     that it failed (`Run.fail`); the exception of one that raises propagates after the node's
     record is written. A command of an edition that names a node of the table, `node` or else
     the command itself, opens that node's run and writes its run record from this measurement,
-    or a partial record where `whole` says the run is not the node's whole run; `way` names the
-    way of a node of several that the caller was asked to take. With `record` False the run is
-    measured and nothing is written, for a command asked to write nothing.
+    or a partial record where `whole` says the run is not the node's whole run. With `record`
+    False the run is measured and nothing is written, for a command asked to write nothing.
     """
     opened = Run(code, command)
-    node_run = open_node(code, node or command, opened, whole=whole, way=way) if record else None
+    node_run = open_node(code, node or command, opened, whole=whole) if record else None
     token = _RUN.set(opened)
     completed, ended = False, None
     try:
@@ -173,7 +171,6 @@ def node(
     code: str | None,
     name: str,
     *,
-    way: str | None = None,
     attempt: int | None = None,
     refusals: tuple[type[BaseException], ...] = (),
 ) -> Iterator[None]:
@@ -187,7 +184,7 @@ def node(
     measured = Run(code, name)
     if attempt is not None:
         measured.settings["attempt"] = attempt
-    node_run = open_node(code, name, measured, way=way)
+    node_run = open_node(code, name, measured)
     completed, ended = False, None
     try:
         yield
@@ -240,7 +237,7 @@ def encoder(tool: str) -> str:
         done = subprocess.run(
             ENCODERS[tool], capture_output=True, text=True, timeout=30, check=False
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return ABSENT
     lines = done.stdout.splitlines()
     return lines[0].strip() if done.returncode == 0 and lines else ABSENT
@@ -311,25 +308,17 @@ def outcome(
 class NodeRun:
     """One open run of a node of an edition."""
 
-    def __init__(
-        self, node: nodes.Node, code: str | None, run: Run, *, whole: bool, way: str | None
-    ):
+    def __init__(self, node: nodes.Node, code: str | None, run: Run, *, whole: bool):
         self.node, self.code, self.whole = node, code, whole
         self.edition = edition = None if code is None else Edition(code)
         # What the seam reads itself is no access of the run, nor of a run it is nested in.
         with opens.quiet():
             self.before = previous(node.name, code)
-            if len(node.ways) > 1:
-                run.settings["way"] = node.way(edition, way)
             known = records.held_over(self.before, records.engine({}))
-            chosen = run.settings.get("way")
-            self.inputs = stated(node.inputs(edition, chosen), known) if whole else {}
-            way = chosen or node.way(edition)
+            self.inputs = stated(node.inputs(edition), known) if whole else {}
             engine = records.engine(pins(node))
             attempt = run.settings.get("attempt")
-            self.key = (
-                places.key(node.name, code, way, self.inputs, engine, attempt) if whole else None
-            )
+            self.key = places.key(node.name, code, self.inputs, engine, attempt) if whole else None
             self.held = self.key is not None and intact(self.before, self.key)
             if self.key:
                 key_folders(node, edition, self.key, self.before)
@@ -455,9 +444,7 @@ def unwritten(label: str, error: Exception) -> None:
     )
 
 
-def open_node(
-    code: str | None, command: str, run: Run, *, whole: bool = True, way: str | None = None
-) -> NodeRun | None:
+def open_node(code: str | None, command: str, run: Run, *, whole: bool = True) -> NodeRun | None:
     """The run of the node a command names, opened: an edition's node for an edition it applies
     to, a film-wide node for no edition. None for a command that names no node or names one
     otherwise, which is measured and writes nothing, and for one whose opening failed, which is
@@ -474,7 +461,7 @@ def open_node(
     if film != (code is None) or not film and code not in node.codes(CODES):
         return None
     try:
-        return NodeRun(node, code, run, whole=whole, way=way)
+        return NodeRun(node, code, run, whole=whole)
     except Exception as error:
         # A failure of the seam is never the command's.
         unwritten(nodes.key(node.name, code), error)

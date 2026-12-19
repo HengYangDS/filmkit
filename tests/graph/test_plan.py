@@ -213,7 +213,7 @@ def test_a_film_wide_node_is_planned_and_asked_for_by_its_name(stand_in_table, m
     root = repository.ROOT
     check = nodes.Node(
         "check",
-        {"default": lambda e: {"scripts": root / "zh/script.txt"}},
+        lambda e: {"scripts": root / "zh/script.txt"},
         lambda e: {"verdict": root / "verdict.json"},
         "light",
         per=nodes.FILM,

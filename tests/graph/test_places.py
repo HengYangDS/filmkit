@@ -67,10 +67,8 @@ def staging(table, monkeypatch, refuse=False):
 
     held = {
         **table.nodes,
-        "stage-uncaptioned": nodes.Node(
-            "stage-uncaptioned", {"default": script}, staged, "light", run=stage
-        ),
-        "check-picture": nodes.Node("check-picture", {"default": read}, written, "light", run=gate),
+        "stage-uncaptioned": nodes.Node("stage-uncaptioned", script, staged, "light", run=stage),
+        "check-picture": nodes.Node("check-picture", read, written, "light", run=gate),
     }
     monkeypatch.setattr(runs, "table", lambda: held)
     return nodes.load(held.values(), CODES)
@@ -84,13 +82,13 @@ def test_inputs_of_equal_bytes_in_other_folders_name_one_key(stand_in_table):
         path.write_text("the script")
     engine = records.engine({})
     found = [
-        places.key("assemble", "zh", "default", {"script": records.stated(path)}, engine)
+        places.key("assemble", "zh", {"script": records.stated(path)}, engine)
         for path in (one, other)
     ]
     assert found[0] == found[1]
     assert len(found[0]) == 16
     other.write_text("another script")
-    changed = places.key("assemble", "zh", "default", {"script": records.stated(other)}, engine)
+    changed = places.key("assemble", "zh", {"script": records.stated(other)}, engine)
     assert changed != found[0]
 
 
@@ -329,7 +327,7 @@ def test_the_writers_cache_keeps_the_table_its_ids_name(monkeypatch):
 
     places = keyed()
     # The table is held only here and in the cache, so dropping it here leaves the cache's hold.
-    held = [{"a": nodes.Node("a", {}, lambda edition: {}, "light")}]
+    held = [{"a": nodes.Node("a", lambda edition: {}, lambda edition: {}, "light")}]
     ref = weakref.ref(held[0]["a"])
     monkeypatch.setattr(places, "_table", lambda: held[0])
     monkeypatch.setattr(nodes, "written", lambda table, codes: {})

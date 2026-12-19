@@ -101,7 +101,7 @@ def test_a_build_holds_a_node_the_plan_reports_not_ready_with_the_plan_s_reason(
         {"picture": "{code}/picture"},
         "heavy",
     )
-    held = {**table.nodes, "render": replace(table.nodes["render"], ways=reads.ways)}
+    held = {**table.nodes, "render": replace(table.nodes["render"], inputs=reads.inputs)}
     monkeypatch.setattr(runs, "table", lambda: held)
     table = nodes.load(held.values(), CODES)
     for code in CODES:

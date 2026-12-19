@@ -226,7 +226,7 @@ def install() -> None:
 
             if tops:
                 _note(event, args, write)
-        except (OSError, ValueError, TypeError, IndexError):
+        except OSError, ValueError, TypeError, IndexError:
             return
         finally:
             _inside.busy = False
@@ -267,7 +267,7 @@ def _tables_read(tables: Iterable[str]) -> None:
         declaration = os.path.join(tops[0], repository.DECLARATION)
         for table in tables:
             os.write(_log[0], entry("table", f"{declaration}#{table}"))
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         return
     finally:
         _inside.busy = False
@@ -331,9 +331,9 @@ def declared(named: str) -> tuple[list[Path], list[Path]]:
 
     try:
         node, edition = chain.table().node(named)
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         return [], []
-    inputs = [place(path) for way in node.ways.values() for path in way(edition).values()]
+    inputs = [place(path) for path in node.inputs(edition).values()]
     outputs = [place(path) for path in node.outputs(edition).values()]
     return [*inputs, *outputs], outputs
 
@@ -428,12 +428,9 @@ class _Judged:
 
         self.node, self.edition = table.node(named)
         code = self.edition.code if self.edition else None
-        way = None
-        with contextlib.suppress(records.Unreadable, FileNotFoundError):
-            way = records.read(records.place(self.node.name, code)).settings.get("way")
         self.read: set[str] = set()
         with places.today():
-            inputs = list(self.node.inputs(self.edition, way).values())
+            inputs = list(self.node.inputs(self.edition).values())
             outputs = list(self.node.outputs(self.edition).values())
             self.reads, self.writes = real([*inputs, *outputs]), real(outputs)
             # The declaration's tables and parts of tables it declares.
@@ -443,15 +440,14 @@ class _Judged:
                 if isinstance(item, records.Part) and records.is_table(item)
             }
             with nodes.as_if_standing():
-                self.probes = real(self.node.inputs(self.edition, way).values())
+                self.probes = real(self.node.inputs(self.edition).values())
             self.aside = real(chain.aside(self.node.name, self.edition).values())
             everything = [
                 item
                 for each in table.nodes.values()
                 for _, edition in each.instances(table.codes)
                 if code is None or edition is None or edition.code == code
-                for way in each.ways.values()
-                for item in [*way(edition).values(), *each.outputs(edition).values()]
+                for item in [*each.inputs(edition).values(), *each.outputs(edition).values()]
             ]
             self.declared = real(everything)
 

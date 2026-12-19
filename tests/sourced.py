@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import filmkit.git as engine_git
+import filmkit.picture.composition as composition
 import filmkit.repository as repository
 import filmkit.sources as sources
 import filmkit.supply as supply
@@ -113,8 +114,9 @@ def pin(root: Path, source: Source, paths: list[str], *, address: str | None = N
 
 def copy_film(root: Path) -> Path:
     """Copy the sample's tracked sources below `root`, which becomes a film's root, with the
-    repository's npm packages, which the sample's build uses, linked beside them, and the voice's
-    tokenizer linked into the voice's folder (`link_tokenizer`)."""
+    repository's npm packages, which the sample's build uses, linked beside them, the voice's
+    tokenizer linked into the voice's folder (`link_tokenizer`), and its picture composed as
+    `compose-picture` composes it."""
     root.mkdir(parents=True, exist_ok=True)
     for name in SOURCES:
         source = SAMPLE / name
@@ -124,6 +126,7 @@ def copy_film(root: Path) -> Path:
             shutil.copy2(source, root / name)
     (root / "node_modules").symlink_to(SAMPLE.parents[1] / "node_modules")
     link_tokenizer(root)
+    composition.compose(root)
     return root
 
 

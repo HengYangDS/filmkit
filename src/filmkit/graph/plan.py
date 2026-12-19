@@ -124,13 +124,12 @@ class Entry:
 @dataclass(frozen=True)
 class Standing:
     """What stands for one run of a node, of an edition or of the film: its record and its partial
-    record, each read or the reason it cannot be, and the way its inputs are judged by."""
+    record, each read or the reason it cannot be."""
 
     node: nodes.Node
     edition: Edition | None
     record: records.RunRecord | records.Unreadable | None
     partial: records.PartialRecord | None
-    way: str
 
     @property
     def whole(self) -> records.RunRecord | None:
@@ -158,16 +157,15 @@ def found(path: Path) -> records.RunRecord | records.PartialRecord | records.Unr
 
 
 def standing(table: nodes.Table, key: str) -> Standing:
-    """A node's records as they stand, and the way its inputs are judged by: the recorded way."""
+    """A node's records as they stand."""
     node, edition = table.node(key)
     code = edition.code if edition else None
     whole = found(records.place(node.name, code))
     partial = found(records.place(node.name, code, partial=True))
     if isinstance(whole, records.PartialRecord):
         whole = records.Unreadable(f"{records.place(node.name, code)} is a partial record")
-    recorded = whole.settings.get("way") if isinstance(whole, records.RunRecord) else None
     partial = partial if isinstance(partial, records.PartialRecord) else None
-    return Standing(node, edition, whole, partial, node.way(edition, recorded))
+    return Standing(node, edition, whole, partial)
 
 
 def ended(record: records.RunRecord | records.PartialRecord) -> datetime:
@@ -178,7 +176,7 @@ def ended(record: records.RunRecord | records.PartialRecord) -> datetime:
 def judged(s: Standing, running: records.Engine, full: bool) -> list[Reason]:
     """One node's reasons: each output that a partial record which ended after its record states
     is compared with that partial record."""
-    places = s.node.inputs(s.edition, s.way).items()
+    places = s.node.inputs(s.edition).items()
     declared = {name: records.below_root(nodes.place(path)) for name, path in places}
     later = s.partial if s.whole and s.partial and ended(s.partial) > ended(s.whole) else None
     outputs = later.outputs if later else {}
@@ -214,16 +212,16 @@ def judged(s: Standing, running: records.Engine, full: bool) -> list[Reason]:
 
 
 def restored(
-    s: Standing, way: str, known: dict[str, records.State], kept: dict[str, records.RunRecord]
+    s: Standing, known: dict[str, records.State], kept: dict[str, records.RunRecord]
 ) -> dict[str, records.State]:
-    """The inputs of a way as a run of it would state them (`runs.stated`), each that another node
+    """The node's inputs as a run of it would state them (`runs.stated`), each that another node
     writes as that node's kept record states it where `kept` holds one, else as its writer's
     standing record states it, no file hashed for either; every other input that stands, its
     digest taken from `known` where it still holds."""
     with place_rule.today():
-        today = s.node.inputs(s.edition, way)
+        today = s.node.inputs(s.edition)
     inputs = {}
-    for name, place in s.node.inputs(s.edition, way).items():
+    for name, place in s.node.inputs(s.edition).items():
         writer = place_rule.writer(nodes.place(today[name]))
         if writer is not None:
             node, code, output, below = writer
@@ -247,8 +245,8 @@ def keepable(
     """The record a build would adopt for a node (design decision 8 of
     key-outputs-by-their-inputs): of its replaced records, and of its standing record where kept
     nodes upstream of it restore inputs (`restoring`), the first that passed, whose key its inputs
-    as they stand give (`restored`) with the record's way, the running engine and its attempt, that
-    no later partial run changed, and whose outputs stand as it states them; None where none."""
+    as they stand give (`restored`), the running engine and its attempt, that no later partial run
+    changed, and whose outputs stand as it states them; None where none."""
     code = s.edition.code if s.edition else None
     folder = records.replaced(s.node.name, code, "").parent
     candidates = [found(path) for path in sorted(folder.glob("*.json"))] if folder.is_dir() else []
@@ -257,10 +255,9 @@ def keepable(
             continue
         if s.partial is not None and changed_by_part(s.partial, record):
             continue
-        way = s.node.way(s.edition, record.settings.get("way"))
-        inputs = restored(s, way, record.inputs, kept)
+        inputs = restored(s, record.inputs, kept)
         attempt = record.settings.get("attempt")
-        if place_rule.key(s.node.name, code, way, inputs, running, attempt) != record.key:
+        if place_rule.key(s.node.name, code, inputs, running, attempt) != record.key:
             continue
         if outputs_stand(record, full):
             return record
@@ -386,7 +383,7 @@ def judged_alone(stand: dict[str, Standing], gate: str, said: list[Reason]) -> b
         records.file_of(place).resolve()
         for key, other in stand.items()
         if key != gate
-        for place in other.node.inputs(other.edition, other.way).values()
+        for place in other.node.inputs(other.edition).values()
     ]
     return any(not any(nodes.overlaps(place, path) for place in places) for path in changed)
 
@@ -491,7 +488,7 @@ def judge_all(
             kept[key] = adoptable
             text = f"its inputs name the passing key {adoptable.key}, which a build adopts"
             reasons.append(Reason("kept", text))
-        inputs = s.node.inputs(s.edition, s.way)
+        inputs = s.node.inputs(s.edition)
         anew = partial(reads_anew, inputs, s.whole, reasons)
         # The gates that hold the node: its own that hold it (`holds`), and those holding a node
         # upstream of it by a path.

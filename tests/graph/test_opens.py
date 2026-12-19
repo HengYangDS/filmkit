@@ -36,7 +36,7 @@ socket.on("error", (error) => { console.log("done " + error.code); });
 def stand_in(name, reads=(), writes=()):
     return nodes.Node(
         name,
-        {"default": lambda e: {f: repository.ROOT / f for f in reads}},
+        lambda e: {f: repository.ROOT / f for f in reads},
         lambda e: {f: repository.ROOT / f for f in writes},
         "light",
     )
@@ -460,7 +460,7 @@ def test_a_read_of_a_source_a_part_of_which_the_node_declares_is_a_read_of_the_p
     script.parent.mkdir(parents=True)
     script.write_text('{"segments": []}')
     places = {"script": records.Part(script, pronunciation.SPOKEN)}
-    reader = nodes.Node("reader", {"default": lambda e: places}, lambda e: {}, "light")
+    reader = nodes.Node("reader", lambda e: places, lambda e: {}, "light")
     code = "(repository.ROOT / 'content/zh/film-script.json').read_text()\n"
     python_child(root, log, code, "reader:zh")
     report = opens.check(log, nodes.load([reader], ("zh",)))
@@ -479,12 +479,15 @@ def test_a_read_in_a_module_body_passes_only_for_a_file_the_engine_reads_at_star
     # not, and which check-sound does not declare.
     code = "from filmkit.film import FILM\nbody = '''\n"
     code += "(repository.ROOT / 'content/review/prompt.md').read_bytes()\n"
-    code += "(repository.ROOT / 'picture/film.js').read_bytes()\n'''\n"
+    code += "(repository.ROOT / 'build/runtime/work/composition/film.js').read_bytes()\n'''\n"
     module = "{'__name__': 'filmkit.probe', 'repository': repository}"
     code += f"exec(compile(body, 'probe', 'exec'), {module})\n"
     python_child(root, log, code, node="check-sound:zh")
     (finding,) = opens.check(log).findings
-    assert "read picture/film.js, which its declaration does not name" in finding
+    assert (
+        "read build/runtime/work/composition/film.js, which its declaration does not name"
+        in finding
+    )
 
 
 @pytest.fixture
@@ -497,9 +500,7 @@ def declared_film(tmp_path, monkeypatch):
         shutil.copyfile(repository.ROOT / path, root / path)
     monkeypatch.setattr(repository, "ROOT", root)
     picture = records.Part(root / repository.DECLARATION, "picture")
-    reader = nodes.Node(
-        "reader", {"default": lambda e: {"declaration.picture": picture}}, lambda e: {}, "light"
-    )
+    reader = nodes.Node("reader", lambda e: {"declaration.picture": picture}, lambda e: {}, "light")
     return root, tmp_path / "opens.jsonl", nodes.load([reader], ("zh",))
 
 
@@ -550,9 +551,10 @@ def bound_tables(table, key) -> set[str]:
 
 def test_no_node_binds_the_release_s_sources_and_every_one_its_identity_and_editions():
     # `filmkit release` reads them, and no node's run (design decision 15); the source check
-    # binds the declaration whole, as a file.
+    # binds the declaration whole, as a file, and the composition binds its sources and pins
+    # alone (design decision 3 of compose-the-picture).
     table = chain.table()
-    for key in set(table.edges) - {"check"}:
+    for key in set(table.edges) - {"check", "compose-picture"}:
         assert "release" not in bound_tables(table, key) >= set(bindings.LOADED), key
 
 
@@ -575,7 +577,7 @@ def test_a_read_of_the_narration_table_is_a_read_of_the_parts_the_node_declares(
     root, log, _ = declared_film
     heard = records.Part(root / repository.DECLARATION, "narration.heard.zh")
     places = {"declaration.narration.heard.zh": heard}
-    reader = nodes.Node("reader", {"default": lambda e: places}, lambda e: {}, "light")
+    reader = nodes.Node("reader", lambda e: places, lambda e: {}, "light")
     python_child(root, log, "from filmkit.film import FILM\nFILM.narration.heard\n", "reader:zh")
     report = opens.check(log, nodes.load([reader], ("zh",)))
     assert (report.ok, report.unread) == (True, {}), report.findings
@@ -595,7 +597,7 @@ def test_a_read_of_the_skeleton_is_a_read_of_the_part_the_node_declares(declared
     order = records.Part(root / repository.DECLARATION, records.ORDER)
     reader = nodes.Node(
         "reader",
-        {"default": lambda e: {"declaration.chapters.order": order}},
+        lambda e: {"declaration.chapters.order": order},
         lambda e: {},
         "light",
     )
@@ -606,7 +608,7 @@ def test_a_read_of_the_skeleton_is_a_read_of_the_part_the_node_declares(declared
 
 def test_a_node_that_reads_the_skeleton_and_binds_no_part_of_it_fails(declared_film):
     root, log, _ = declared_film
-    reader = nodes.Node("reader", {"default": lambda e: {}}, lambda e: {}, "light")
+    reader = nodes.Node("reader", lambda e: {}, lambda e: {}, "light")
     python_child(root, log, "from filmkit.film import FILM\nFILM.chapters\n", "reader:zh")
     report = opens.check(log, nodes.load([reader], ("zh",)))
     (finding,) = report.findings
@@ -618,7 +620,7 @@ def test_a_part_of_the_editions_table_declared_and_not_read_is_reported(declared
     part = records.Part(root / repository.DECLARATION, records.edition_part("zh", "picture"))
     reader = nodes.Node(
         "reader",
-        {"default": lambda e: {"declaration.editions.zh.picture": part}},
+        lambda e: {"declaration.editions.zh.picture": part},
         lambda e: {},
         "light",
     )

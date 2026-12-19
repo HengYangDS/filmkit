@@ -224,8 +224,8 @@ def test_a_failure_of_the_seam_reaches_no_command_and_leaves_the_last_record(
 
     # The opening fails, then the close: the command runs and ends with its own line each time.
     for broken in (
-        nodes.Node("stand", {"default": damaged}, damaged, "light"),
-        nodes.Node("stand", {"default": inputs}, damaged, "light"),
+        nodes.Node("stand", damaged, damaged, "light"),
+        nodes.Node("stand", inputs, damaged, "light"),
     ):
         monkeypatch.setattr(runs, "table", lambda broken=broken: {**table, "stand": broken})
         with pytest.raises(SystemExit, match="^stand: the input is not ready$"):

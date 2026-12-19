@@ -46,7 +46,7 @@ def recorded(tmp_path, monkeypatch):
 
 
 def test_an_edit_of_the_picture_leaves_the_recorded_narration_fresh_and_ready(recorded):
-    film = repository.ROOT / "picture/film.js"
+    film = repository.ROOT / "picture/film/drawing.js"
     film.write_text(film.read_text() + "\n// edited")
     found = entries(recorded, "narrate:zh")
     assert [reason.text for reason in found["check"].reasons] == [

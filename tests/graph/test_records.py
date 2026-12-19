@@ -50,7 +50,7 @@ def run_record(root) -> records.RunRecord:
         seconds=1.5,
         load_1m={"start": 3.2, "end": None},
         phases={"measure": 1.25},
-        settings={"way": "default"},
+        settings={},
         measured=measured(),
         host_class="light",
     )
@@ -339,7 +339,7 @@ def stand_in_readers(tmp_path, monkeypatch, names):
     def reader(name):
         table = records.Part(declaration, name)
         places = {f"declaration.{name}": table}
-        return nodes.Node(name, {"default": lambda e: places}, lambda e: {}, "light")
+        return nodes.Node(name, lambda e: places, lambda e: {}, "light")
 
     readers = tuple(reader(name) for name in names)
     monkeypatch.setattr(runs, "table", lambda: {node.name: node for node in readers})

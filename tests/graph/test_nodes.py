@@ -1,6 +1,7 @@
 """The node table: the chain's commands as data, the edges derived from paths, and its refusals."""
 
 import ast
+import dataclasses
 import importlib
 import json
 import subprocess
@@ -59,7 +60,7 @@ def test_each_reader_follows_every_writer_of_its_inputs(table):
     for name in table.order:
         node, edition = table.node(name)
         outputs = {nodes.place(p) for p in node.outputs(edition).values()}
-        reads = {nodes.place(p) for way in node.ways.values() for p in way(edition).values()}
+        reads = {nodes.place(p) for p in node.inputs(edition).values()}
         for other in table.order:
             if other == name:
                 continue
@@ -76,7 +77,7 @@ def stand_in(name, reads=(), writes=()):
     root = Path(repository.ROOT)
     return nodes.Node(
         name,
-        {"default": lambda e: {r: root / r for r in reads}},
+        lambda e: {r: root / r for r in reads},
         lambda e: {w: root / w for w in writes},
         "light",
     )
@@ -86,7 +87,7 @@ def test_a_film_wide_node_comes_before_the_edition_nodes_that_read_its_output():
     root = Path(repository.ROOT)
     check = nodes.Node(
         "check",
-        {"default": lambda e: {"script": root / "script.json"}},
+        lambda e: {"script": root / "script.json"},
         lambda e: {"verdict": root / "verdict.json"},
         "light",
         per=nodes.FILM,
@@ -151,7 +152,7 @@ def test_a_node_whose_places_bind_one_name_to_two_places_is_refused_naming_it():
     owner = {"composition": root / "picture/film.js", "script": root / "script.json"}
     clashing = nodes.Node(
         "a",
-        {"default": lambda e: nodes.Places(composition=Folder(root / "picture", "**/*")) | owner},
+        lambda e: nodes.Places(composition=Folder(root / "picture", "**/*")) | owner,
         lambda e: {},
         "light",
     )
@@ -197,14 +198,13 @@ def test_every_command_the_seam_measures_is_a_node_or_named_with_its_reason(tabl
 
 
 def test_the_uncaptioned_picture_reads_its_own_stage(table):
-    # Both pictures are drawn from their own stages: each uncaptioned node has the one way of
-    # every node, which binds the uncaptioned stage and no captioned picture.
+    # Both pictures are drawn from their own stages: each uncaptioned node binds the uncaptioned
+    # stage and no captioned picture.
     for code in table.codes:
         edition = Edition(code)
         captioned = {nodes.place(path) for path in bindings.rendered(edition).values()}
         for name in ("render-picture-uncaptioned", "validate-picture-uncaptioned"):
             node = table.nodes[name]
-            assert tuple(node.ways) == ("default",), name
             read = node.inputs(edition)
             assert read["stage"] == Folder(edition.rendered(captions=False).stage, "**/*")
             assert captioned.isdisjoint(nodes.place(path) for path in read.values()), name
@@ -306,7 +306,9 @@ def test_no_node_runs_preflight_and_only_the_narration_has_no_run():
     assert "preflight" not in names
     assert [node.name for node in chain.TABLE if node.run is None] == ["narrate"]
     assert (
-        set(OWNERS) | {"check", "entry", "narrate", "geometry-check", "player-check-cover"} == names
+        set(OWNERS)
+        | {"check", "compose-picture", "entry", "narrate", "geometry-check", "player-check-cover"}
+        == names
     )
 
 
@@ -456,7 +458,9 @@ def test_an_edit_of_what_the_chinese_narration_does_not_read_leaves_it_fresh(tmp
         return entry.reasons
 
     assert narration() == []
-    (root / "picture/film.js").write_text((root / "picture/film.js").read_text() + "\n// edited")
+    (root / "picture/film/drawing.js").write_text(
+        (root / "picture/film/drawing.js").read_text() + "\n// edited"
+    )
     english = root / Edition("en").script
     english.write_text(english.read_text() + "\n")
     assert narration() == []
@@ -482,3 +486,63 @@ def test_a_seed_bound_into_one_edition_s_cast_leaves_the_other_narration_ready(
     edited(root / Edition("zh").cast, lambda c: c["retakes"]["01"]["groups"]["1"].update(seed))
     assert narration_narrate.judged("en") == (None, False)
     assert narration_narrate.judged("zh") == (None, True)
+
+
+def test_compose_picture_is_a_film_wide_node_of_the_films_modules_and_pins(table):
+    node = table.nodes["compose-picture"]
+    assert (node.per, node.expected, node.gpu, node.tools) == (nodes.FILM, "light", False, ())
+    with nodes.as_if_standing():
+        found = node.inputs(None)
+    assert found["picture_modules"] == Folder(repository.ROOT / "picture/film", "**/*")
+    assert found["package.json"] == repository.ROOT / "package.json"
+    assert found["package-lock.json"] == repository.ROOT / "package-lock.json"
+    assert node.outputs(None) == {
+        "composition": repository.ROOT / "build/runtime/work/composition/film.js"
+    }
+
+
+def test_every_picture_node_binds_the_composed_script_and_no_tracked_composition(table):
+    composed = (repository.ROOT / "build/runtime/work/composition/film.js").resolve()
+    tracked = (repository.ROOT / "picture/film.js").resolve()
+    # Staging, rendering, validation, the gate, the comparison, packaging and the scan read the
+    # composed script; geometry-check and the cover check read the stage that holds a copy of it,
+    # and the entry page reads no picture.
+    readers = (
+        "stage-picture",
+        "stage-picture-uncaptioned",
+        "check-picture",
+        "render-draft",
+        "render-picture",
+        "render-picture-uncaptioned",
+        "validate-picture",
+        "validate-picture-uncaptioned",
+        "qualify-renderer",
+        "compare-pictures",
+        "package-film",
+        "scan-film",
+    )
+    for name in readers:
+        assert "compose-picture" in table.upstream(nodes.key(name, "zh")), name
+        found = {nodes.place(p) for p in table.nodes[name].inputs(Edition("zh")).values()}
+        assert composed in found, name
+    for node in table.nodes.values():
+        for named, edition in node.instances(table.codes):
+            assert tracked not in {nodes.place(p) for p in node.inputs(edition).values()}, named
+            assert tracked not in {nodes.place(p) for p in node.outputs(edition).values()}, named
+
+
+def test_a_node_states_its_inputs_and_no_way():
+    assert {f.name for f in dataclasses.fields(nodes.Node)} == {
+        "name",
+        "inputs",
+        "outputs",
+        "expected",
+        "gpu",
+        "tools",
+        "editions",
+        "per",
+        "run",
+        "waits",
+        "judges",
+        "stores",
+    }

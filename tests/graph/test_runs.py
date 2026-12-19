@@ -158,7 +158,7 @@ def test_a_run_takes_a_part_s_digest_over_only_from_a_record_of_the_running_engi
     part = records.Part(script, pronunciation.SPOKEN)
     node = nodes.Node(
         "stand",
-        {"default": lambda e: {"spoken": part}},
+        lambda e: {"spoken": part},
         lambda e: {"out": root / "out.txt"},
         "light",
     )

@@ -662,16 +662,16 @@ def table_of(monkeypatch):
 
     from filmkit.graph import chain, nodes, records, runs
 
-    def standing(way):
+    def standing(read):
         def inputs(edition):
-            found = way(edition)
+            found = read(edition)
             return nodes.Places({k: v for k, v in found.items() if records.file_of(v).exists()})
 
         return inputs
 
     def only(*names: str):
         held = [
-            replace(node, ways={name: standing(way) for name, way in node.ways.items()})
+            replace(node, inputs=standing(node.inputs))
             for node in chain.TABLE
             if node.name in names
         ]

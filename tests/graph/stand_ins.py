@@ -26,9 +26,7 @@ def stand_in(name, reads, writes, expected="light", per=nodes.EDITION, stores=()
             for n, f in files.items()
         }
 
-    return nodes.Node(
-        name, {"default": named(reads)}, named(writes), expected, per=per, stores=stores
-    )
+    return nodes.Node(name, named(reads), named(writes), expected, per=per, stores=stores)
 
 
 TABLE = (

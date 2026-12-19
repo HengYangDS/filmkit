@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 import filmkit.check as source_check
 import filmkit.delivery.packaging as packaging
+import filmkit.picture.composition as composition
 import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
@@ -275,6 +276,21 @@ def documents(edition: Edition) -> Places:
 def faces() -> Places:
     """The stylesheet and the declared fonts, each by its path."""
     return Places({f"face {name}": path for name, path in rendering.face_places().items()})
+
+
+def composition_inputs(edition: None) -> Places:
+    """What the composition reads: the film's `picture/film` modules and the npm manifest and lock
+    that pin the esbuild it bundles with."""
+    del edition
+    found = Places(picture_modules=Folder(root("picture/film"), "**/*"))
+    pins = ("package.json", "package-lock.json")
+    return found | {name: root(name) for name in pins if stands(root(name))}
+
+
+def composition_output(edition: None) -> Places:
+    """The composed script, at its place below the work folder."""
+    del edition
+    return Places(composition=root(composition.PLACE))
 
 
 def staging(edition: Edition) -> Places:
