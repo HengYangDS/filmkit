@@ -56,9 +56,9 @@ The −3 dB bandwidth of a resonance whose root has radius r at sampling rate fs
 `formants` read −0.5·fs/π·ln r, so `BANDWIDTH_HZ = 400` admitted resonances up to 800 Hz wide.
 Doubling the constant with the formula would keep every reading, but 400 Hz is the line the
 constant states and the usual one for a formant. Read by the standard formula under 400 Hz, the
-45 occurrences of ETHOS in ethos-film's soundtracks of its v2.0.1 build keep every verdict, one
+45 occurrences of ETHOS in `ethos-film`'s soundtracks of its v2.0.1 build keep every verdict, one
 zh occurrence's F2 moves 8 Hz and one en occurrence's F1 6 Hz, the references' F1 do not move
-and the medians move by at most 0.1 Hz; ddwg-film declares no term. Test:
+and the medians move by at most 0.1 Hz; `ddwg-film` declares no term. Test:
 `tests/narration/test_terms.py`, through a model of known roots 390 Hz and 410 Hz wide.
 
 ## Risks / Trade-offs

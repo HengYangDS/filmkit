@@ -17,8 +17,8 @@ and stand as defects:
 - **b2 #21.** A resonance counts as a formant while its bandwidth is under `BANDWIDTH_HZ`, 400 Hz,
   but `narration.terms.formants` reads the bandwidth of a root of radius r as −0.5·fs/π·ln r, half
   the −3 dB bandwidth −fs/π·ln r, so it admits resonances up to 800 Hz wide. Read by the standard
-  formula under 400 Hz, the 45 occurrences of ETHOS in ethos-film's soundtracks keep every
-  verdict; one reading moves 8 Hz and one 6 Hz. ddwg-film declares no term.
+  formula under 400 Hz, the 45 occurrences of ETHOS in `ethos-film`'s soundtracks keep every
+  verdict; one reading moves 8 Hz and one 6 Hz. `ddwg-film` declares no term.
 
 ## What Changes
 
