@@ -326,7 +326,8 @@ def formants(frame: np.ndarray, rate: float) -> list[float]:
         if np.imag(root) <= 0:
             continue
         hertz = float(np.angle(root) * rate / (2 * np.pi))
-        bandwidth = float(-0.5 * rate / np.pi * np.log(abs(root)))
+        # The -3 dB bandwidth of a resonance whose root has radius |root|.
+        bandwidth = float(-rate / np.pi * np.log(abs(root)))
         if FORMANT_RANGE_HZ[0] < hertz < FORMANT_RANGE_HZ[1] and bandwidth < BANDWIDTH_HZ:
             found.append(hertz)
     return sorted(found)

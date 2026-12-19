@@ -304,8 +304,12 @@ def _cap_cuts(
     cap: float,
     caps: dict[str, float] | None,
 ) -> list[_Cut]:
-    """The quiet beyond its cap in each pause inside a thought, centered in its native run."""
-    cuts = []
+    """The quiet beyond its cap in each pause inside a thought, centered in its native run.
+
+    A run that overlaps the one before it is the same quiet, as around a word aligned with no
+    length inside a pause: the two are joined and capped once, at the larger of their caps.
+    """
+    runs: list[tuple[int, int, int]] = []
     for join in joins:
         if join.ends_thought:
             continue
@@ -313,10 +317,17 @@ def _cap_cuts(
         run = native_quiet_run(
             audio, *join_window(items[join.left], items[join.right], rate, len(audio))
         )
-        if run and run[1] - run[0] > limit:
-            length = run[1] - run[0]
-            cuts.append(_Cut(run[0] + limit // 2, length - limit, length, limit))
-    return cuts
+        if run is None:
+            continue
+        if runs and run[0] < runs[-1][1]:
+            first, last, held = runs.pop()
+            run, limit = (min(first, run[0]), max(last, run[1])), max(held, limit)
+        runs.append((*run, limit))
+    return [
+        _Cut(first + limit // 2, last - first - limit, last - first, limit)
+        for first, last, limit in runs
+        if last - first > limit
+    ]
 
 
 def _crossfade_cuts(

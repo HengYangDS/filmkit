@@ -83,6 +83,18 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   overlapping ones included; a face rule declares one family name, quoted or not, compared without
   case; an entry page's `lang` and `href` are read only as attributes of their own; the continuity
   audit reads a thought's last sample. No film's output bytes change.
+- **The native quiet that two pauses share is cut once** (OpenSpec Change
+  `close-scan-last-findings`). Where the aligner placed a word with no length inside a pause's
+  quiet, the pauses on either side of it each cut that quiet: the samples between the two cuts
+  were played twice and every later word moved further than its sound. The two runs are now one,
+  capped once at the larger of their caps. A film's soundtrack changes where two of its pauses
+  share a native quiet run; the recorded assemblies of both films hold no overlapping cut among
+  their 1,565.
+- **A formant is a resonance narrower than 400 Hz by the standard bandwidth** (OpenSpec Change
+  `close-scan-last-findings`). `narration.terms` read a resonance's bandwidth as half the −3 dB
+  bandwidth, so it counted resonances up to 800 Hz wide. A take's term readings change where such
+  a resonance was read as a formant; on ethos-film's soundtracks the 45 occurrences of ETHOS keep
+  every verdict, one reading moves 8 Hz and one 6 Hz.
 
 ## [0.48.0] - 2026-12-17
 

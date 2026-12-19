@@ -46,6 +46,18 @@ def recording(vowels, rate: int) -> flow.Recording:
     return flow.Recording(np.concatenate(pieces).astype(np.float32), rate)
 
 
+def test_a_formant_is_a_resonance_narrower_than_400_hz(monkeypatch):
+    rate = terms.VOWEL_RATE
+
+    def pole(hertz: float, bandwidth: float) -> complex:
+        return np.exp(-np.pi * bandwidth / rate + 2j * np.pi * hertz / rate)
+
+    poles = [pole(1000, 300), pole(2000, 600)]
+    model = np.real(np.poly(poles + [p.conjugate() for p in poles]))
+    monkeypatch.setattr(terms, "lpc", lambda frame, order: model)
+    assert terms.formants(np.ones(64), rate) == pytest.approx([1000.0])
+
+
 @pytest.mark.parametrize("rate", [24000, 48000])
 def test_the_first_vowel_separates_a_close_vowel_from_an_open_one(rate):
     spoken = recording([CLOSE, OPEN], rate)
