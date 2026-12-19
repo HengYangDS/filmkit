@@ -18,6 +18,6 @@
 ## 4. Documents and acceptance
 
 - [x] 4.1 `docs/verbs.md` states `filmkit qualify` and the `reference` edit's requirement; `CHANGELOG.md` records the Change under `[Unreleased]`, the binding's requirement as a breaking change; the draft `let-narration-converge` names this Change for its decision 8.
-- [ ] 4.2 One real qualification of the sample film's English edition with its own reference, under one host ticket, writes a record; its verdict and readings are kept in the Change's evidence.
+- [x] 4.2 One real qualification of the sample film's English edition with its own reference, under one host ticket, writes a record; its verdict and readings are kept in the Change's evidence.
 - [x] 4.3 An independent review of the whole Change, by a session that has not seen it, is answered in code or in this design.
 - [ ] 4.4 The full proof passes on the archived head.
