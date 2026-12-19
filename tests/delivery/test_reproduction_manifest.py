@@ -12,7 +12,6 @@ from reproducing import RECORDED
 import filmkit.child_processes as child_processes
 import filmkit.delivery.packaging as packaging
 import filmkit.delivery.reproduction as reproduction
-import filmkit.picture.rendering as picture_rendering
 import filmkit.production as production
 from filmkit.delivery.reproduction import ReproductionError
 

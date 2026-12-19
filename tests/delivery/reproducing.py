@@ -9,10 +9,11 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from release_build import PICTURE_MODULES
+
 import filmkit.delivery.reproduction as reproduction
 import filmkit.production as production
 import filmkit.repository as repository
-from release_build import PICTURE_MODULES
 
 # The FFmpeg that encoded the published films, as the record states it, and another.
 RECORDED = "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"

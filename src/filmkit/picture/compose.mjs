@@ -20,7 +20,7 @@ async function bundle(options) {
     return await build(options);
   } catch (error) {
     const first = error?.errors?.[0]?.text ?? error?.message ?? String(error);
-    throw new Error(first);
+    throw new Error(first, { cause: error });
   }
 }
 

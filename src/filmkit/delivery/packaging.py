@@ -62,8 +62,8 @@ from filmkit.delivery.player import (
 from filmkit.delivery.track_language import set_chapter_language
 from filmkit.film import FILM
 from filmkit.graph import places as place_rule
-from filmkit.picture.equivalence import require_equivalence
 from filmkit.picture import composition as picture_composition
+from filmkit.picture.equivalence import require_equivalence
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, validate_picture
 from filmkit.production import RENDITIONS
 from filmkit.repository import read, run, sha, write

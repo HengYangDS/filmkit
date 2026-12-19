@@ -85,7 +85,7 @@ TOOLS = {
 }
 # The copies, below the film's root, in a folder for each engine version.
 CACHE = picture_browser.TOOL_CACHE / released.ENGINE
-# The variable that names the film's composed script to a tool that opens it (headless-composition.mjs).
+# Names the film's composed script to a tool that opens it (headless-composition.mjs).
 COMPOSITION = "FILMKIT_COMPOSITION"
 # Seconds a tool has to end, once the command's wait for it was cut short and it was asked to,
 # before it is killed.

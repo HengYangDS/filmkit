@@ -26,9 +26,9 @@ from fontTools.ttLib import TTFont
 import filmkit.repository as repository
 import filmkit.script as film_script
 from filmkit.captions.timing import typeset
-from filmkit.picture.browser import TOOL_CACHE
 from filmkit.graph import target
 from filmkit.picture import composition
+from filmkit.picture.browser import TOOL_CACHE
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 from filmkit.production import CODES
 

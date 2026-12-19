@@ -62,8 +62,8 @@ import filmkit.picture.still_record as still_record
 import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.graph import target
-from filmkit.picture.errors import PictureError
 from filmkit.picture import composition
+from filmkit.picture.errors import PictureError
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 from filmkit.picture.still_record import NoAnswerError
 from filmkit.production import CODES, Edition, UnassembledError

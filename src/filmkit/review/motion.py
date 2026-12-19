@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING
 
 import filmkit.repository as repository
 from filmkit.graph import target
-from filmkit.picture.gates import MOTION_GATES as GATED
 from filmkit.picture import composition
+from filmkit.picture.gates import MOTION_GATES as GATED
 from filmkit.review import ReviewError
 
 if TYPE_CHECKING:

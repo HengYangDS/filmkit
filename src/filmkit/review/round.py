@@ -52,8 +52,8 @@ import filmkit.sources as sources
 from filmkit.film import MATERIAL
 from filmkit.graph import verify as graph_verify
 from filmkit.narration.spoken_units import AlignmentError
-from filmkit.picture.errors import PictureError
 from filmkit.picture import composition
+from filmkit.picture.errors import PictureError
 from filmkit.production import CODES, Edition, UnassembledError, review_report
 from filmkit.review import ReviewError
 from filmkit.review.files import (

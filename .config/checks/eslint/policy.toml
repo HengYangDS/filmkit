@@ -22,3 +22,13 @@ paths = [
 ]
 globals = ["browser"]
 reason = "the sample film's composed picture runs in the render page that its picture/index.html loads, where window and document are browser globals"
+
+[[environment]]
+paths = [
+  "src/filmkit/picture/library/canvas.js",
+  "src/filmkit/picture/library/drawing/strokes.js",
+  "src/filmkit/picture/library/framing/chapters.js",
+  "src/filmkit/picture/library/timeline.js",
+]
+globals = ["browser"]
+reason = "the engine's drawing library runs inside the film's composed picture in the render page, where window and document are browser globals"

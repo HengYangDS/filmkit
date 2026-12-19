@@ -38,8 +38,8 @@ import filmkit.media as media
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.spoken_units as narration_spoken_units
 import filmkit.narration.thought_groups as narration_thought_groups
-import filmkit.picture.equivalence as picture_equivalence
 import filmkit.picture.composition as picture_composition
+import filmkit.picture.equivalence as picture_equivalence
 import filmkit.picture.rendering as picture_rendering
 import filmkit.picture.still_scan as picture_still_scan
 import filmkit.production as production
