@@ -6,6 +6,10 @@ On 22 November 2026 the owner's ear rejected two voices that the clarity number 
 
 The engine at `80b19e9a`: `filmkit.narration.narrate` narrates an edition from its cast; `selection.select` selects its recordings; `filmkit.soundtrack.fit` counts the runtime under the script's pause policy (`asked`); `filmkit.narration.judge` judges every thought by every line the film holds for a take and names a thought for the ear (`judgment.ear`); the `reference` edit binds a recording from the record of its voice (`references.bind`), releasing every retake when the digest, the transcript or the treatment changes.
 
+Before the new module, `tool-survey` (19 December 2026) listed the deployed Skills, the Skills library and the installed tools; none narrates an edition with this engine's steps and lines, so the module composes those steps (decision 2) and adds no tool.
+
+The verb carries `filmkit.graph.cli` past the repository's 500 effective lines a file. The narration's verbs and the delivery's move unchanged into `filmkit.graph.verbs`, one module for each owner; the command's surface, `filmkit.graph.cli:main`, stays.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -30,7 +34,7 @@ The engine at `80b19e9a`: `filmkit.narration.narrate` narrates an edition from i
 2. **It runs the engine's own steps as one child process in a copy outside the film.**
    - **Rests on:** narration, selection, fit and judgment read the film's root and write below it; the engine holds the film's root and declaration process-wide (`repository.ROOT`, `film.FILM`), and replacing them inside a process is the defect class fixed on 19 December (`close-scan-open-items`, decision 3).
    - **Considered:** (a) narrating in the film into other places, which would change where every step reads and writes; (b) switching the root in-process; (c) a copy of the film's sources in a temporary folder outside it, with the film's tool cache linked into it, and one child process with `FILMKIT_ROOT` naming the copy.
-   - **Chosen because:** (c) runs the same code the film's build runs and writes nothing of the film but the record. The child binds the candidate into the copy's cast with `references.bind`, which validates the record and its derivation as the edit does and releases every retake, then narrates (`narrate.main`), selects (`selection.select`), counts (`fit.asked`) and judges (`judge.judged`).
+   - **Chosen because:** (c) runs the same code the film's build runs and writes nothing of the film but the record. The child binds the candidate into the copy's cast with `references.bind`, which validates the record and its derivation as the edit does and releases every retake, then narrates every thought (`narrate.narrate`, which a copy needs since the copy's plan holds no record of a check), selects (`selection.select`), counts (`fit.asked`) and judges (`judge.judged`).
    - **Applies to:** `filmkit.narration.qualification`.
    - **Reopened when:** a step writes into the tool cache something the film's own build would not.
 3. **A reference qualifies where a seed cannot settle the edition.**

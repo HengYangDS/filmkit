@@ -101,7 +101,7 @@ import filmkit.review.listening_plan as listening_plan
 import filmkit.script as film_script
 from filmkit.captions import CaptionError
 from filmkit.film import FILM
-from filmkit.narration import anchors, references
+from filmkit.narration import anchors, qualification, references
 from filmkit.narration.anchors import Mark, Thought
 from filmkit.narration.pronunciation import pronunciation
 from filmkit.narration.retakes import rebind, stale_retakes
@@ -579,6 +579,9 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     recordings, bound, made = {}, None, None
     if asked["reference"]:
         recast, recordings, bound = references.bind(code, asked["reference"], recast)
+        recording = asked["reference"][0][1]
+        held = qualification.bound(code, recast["reference_sha256"], recording)
+        recast["reference_qualification"] = held
     if asked["rate_reference"]:
         recast, slower, made = references.make(code, asked["rate_reference"], recast, recordings)
         recordings |= slower

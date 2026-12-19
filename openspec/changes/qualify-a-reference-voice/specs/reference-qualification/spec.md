@@ -1,3 +1,9 @@
+## Purpose
+
+Tell what an edition's own lines say of a candidate reference voice before a film binds it:
+its first takes, its fit to the runtime and its pitch, read from one narration of every thought,
+and bind only a recording that qualified.
+
 ## ADDED Requirements
 
 ### Requirement: A candidate reference is qualified on every thought of its edition

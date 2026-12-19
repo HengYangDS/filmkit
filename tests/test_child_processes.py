@@ -474,7 +474,7 @@ def test_a_request_that_arrives_while_run_starts_its_child_still_ends_that_child
 
         pid, returncode = 0, None
 
-        def __init__(self, command, cwd):
+        def __init__(self, command, cwd, env=None):
             child_processes.receive(signal.SIGTERM)
 
         def send_signal(self, number):

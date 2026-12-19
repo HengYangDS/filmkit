@@ -6,6 +6,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- **`filmkit qualify` tells what an edition's lines say of a candidate reference voice** (OpenSpec
+  Change `qualify-a-reference-voice`). `filmkit qualify --edition CODE --record FILE --recording
+FILE` narrates every thought of the edition once from the recording, at the seeds its cast
+  states and with no retake, in a copy of the film outside it, with the engine's own narration,
+  selection, fit and judgment. It writes one record below `build/evidence/qualification/<code>/`:
+  each thought's lines failed and clarity, how many first takes no line refuses, the fit of the
+  script's pause policy and the narration's median pitch with its 10th and 90th percentiles. The
+  reference qualifies where no first take waits for the owner's ear by a clarity line the film
+  declares and the pause policy fits the runtime; the command exits 1 otherwise, naming each
+  reason. It is heavy work, run in a host ticket, and needs the speech models supplied. The
+  owner's ear still chooses the voice: pitch and the other lines are readings, not the verdict.
 - **`filmkit release` writes the version's changelog section** (OpenSpec Change
   `fill-the-release-documents`). The film writes the version's text under `[Unreleased]` in its
   `CHANGELOG.md`, each figure a field: `{{version}}`, `{{lowest dimension}}`, and each edition's
@@ -58,6 +69,16 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   cancels the uploads not yet started, lets the ones in progress end, and refuses naming its
   asset; the page is read once more before the remote check and the publish. The kit's
   `ghlane.sh` and `ghparallel.sh` stay until the films' edition flow calls the verb.
+
+### Changed
+
+- **BREAKING: the `reference` edit binds only a qualified recording.** It refuses, in one line, a
+  recording whose film holds no qualification of its SHA-256 for the edition, or one that did not
+  qualify, and writes the qualification's summary into the cast as `reference_qualification`.
+  `filmkit check` refuses a `reference_qualification` of another recording than the cast's, and
+  its passing line names each edition whose cast holds none as not judged. A film whose casts
+  were bound before this release keeps passing, with those lines; to bind a new reference it
+  runs `filmkit qualify` first. No film's output bytes change until it binds a reference.
 
 ### Fixed
 

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from voicing import IDENTITY_BYTES, edit, identified, refused, summary, voice
 
 import filmkit.child_processes as child_processes
 import filmkit.film as film
@@ -19,10 +20,7 @@ from filmkit.places import IDENTITY
 from filmkit.production import Edition
 
 ZH, EN = Edition("zh"), Edition("en")
-IDENTITY_BYTES, VOICE_BYTES = (
-    b"a stand-in identity recording",
-    b"another film's Chinese reference",
-)
+VOICE_BYTES = b"another film's Chinese reference"
 TEXT = "我们以证据连接人的判断与智能体的行动。"
 TREATMENT = {"trim_end_seconds": 0.05}
 TAKE = "a" * 64
@@ -31,9 +29,7 @@ TAKE = "a" * 64
 @pytest.fixture
 def root(copied):
     """The copy of the sample, holding a stand-in identity recording."""
-    (copied / IDENTITY).parent.mkdir(parents=True, exist_ok=True)
-    (copied / IDENTITY).write_bytes(IDENTITY_BYTES)
-    return copied
+    return identified(copied)
 
 
 @pytest.fixture
@@ -77,51 +73,6 @@ def heard(monkeypatch):
     ]
 
 
-def voice(root, data: bytes, text: str, code: str = "zh", **keys) -> list[str]:
-    """Another film's cast of an edition, outside the copy's root, and the recording it names, by
-    their paths from the copy's root: its derivation chains from the identity recording through a
-    request to a last step recorded with the recording's SHA-256, beside keys no binding reads."""
-    other = root.parent / "other-film"
-    digest = repository.content_sha(data)
-    last = {"recorded": "approved by its owner", "made_sha256": digest}
-    if "reference_treatment" in keys:
-        last["reference_treatment"] = keys["reference_treatment"]
-    cast = {
-        "reference_sha256": digest,
-        "reference_text": text,
-        **keys,
-        "derivation": {
-            "identity_root": {"path": IDENTITY, "sha256": repository.content_sha(IDENTITY_BYTES)},
-            "steps": [{"mode": "voice-design", "text": text, "seed": 55849}, last],
-        },
-        "retakes": {"02": {"groups": {"1": {"seed": 7, "text_sha256": "0" * 64}}}},
-        "full_narration_seed": 1,
-    }
-    paths = [f"content/{code}/voice-reference.json", f"assets/audio/{code}/reference.wav"]
-    for path in paths:
-        (other / path).parent.mkdir(parents=True, exist_ok=True)
-    (other / paths[0]).write_text(json.dumps(cast, ensure_ascii=False), encoding="utf-8")
-    (other / paths[1]).write_bytes(data)
-    return [f"../other-film/{path}" for path in paths]
-
-
-def edit(root, capsys, edits: dict, *options: str) -> dict:
-    """`filmkit edit` run on an edits file beside the copy, and its report."""
-    path = root.parent / "edits.json"
-    path.write_text(json.dumps(edits, ensure_ascii=False), encoding="utf-8")
-    cli.main(["edit", "--edits", str(path), *options])
-    return json.loads(capsys.readouterr().out)
-
-
-def refused(root, edits: dict) -> str:
-    """The refusal of `filmkit edit` on an edits file beside the copy."""
-    path = root.parent / "edits.json"
-    path.write_text(json.dumps(edits, ensure_ascii=False), encoding="utf-8")
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["edit", "--edits", str(path)])
-    return str(refusal.value.code)
-
-
 def held(root) -> dict[str, str]:
     """Every file of the copy by its path, with its SHA-256."""
     return {
@@ -157,6 +108,7 @@ def test_a_voice_is_bound_from_another_film_s_cast_outside_the_root(root, capsys
     assert repository.read(ZH.cast) == before | stated | {
         "reference_treatment": TREATMENT,
         "retakes": {},
+        "reference_qualification": summary(root, "zh", digest),
     }
     assert held(root)[EN.cast] == english
     entry = report["references"]["zh"]
@@ -174,7 +126,11 @@ def test_the_same_voice_with_its_chain_writes_the_derivation_and_keeps_every_ret
     paths = voice(root, data, text)
     record = json.loads((root / paths[0]).read_text(encoding="utf-8"))
     report = edit(root, capsys, {"reference": {"zh": [paths]}})
-    assert repository.read(ZH.cast) == before | {"derivation": record["derivation"]}
+    qualified = summary(root, "zh", repository.content_sha(data))
+    assert repository.read(ZH.cast) == before | {
+        "derivation": record["derivation"],
+        "reference_qualification": qualified,
+    }
     assert seeded(before)
     entry = report["references"]["zh"]
     assert (entry["released_retakes"], entry["hearings"], entry["term_references"]) == ({}, [], [])
@@ -273,10 +229,9 @@ def test_two_records_that_cite_the_identity_where_the_film_holds_none_are_refuse
     record["derivation"]["identity_root"]["sha256"] = "0" * 64
     record["derivation"]["steps"][-1]["made_sha256"] = "1" * 64
     (copied / english[0]).write_text(json.dumps(record), encoding="utf-8")
+    chinese = voice(copied, VOICE_BYTES, TEXT)
     files = held(copied)
-    refusal = refused(
-        copied, {"reference": {"zh": [voice(copied, VOICE_BYTES, TEXT)], "en": [english]}}
-    )
+    refusal = refused(copied, {"reference": {"zh": [chinese], "en": [english]}})
     assert f"derivation cites {IDENTITY}, where the film holds no recording" in refusal
     assert len(refusal.splitlines()) == 1
     assert held(copied) == files

@@ -263,6 +263,15 @@ def _refusals(cast_path: str, reference: str) -> list[str]:
         if refusal := recording_against_digest(reference, held, stated, cast_path):
             found.append(refusal)
     found += rate_refusals(cast, reference, cast_path)
+    if "reference_qualification" in cast:
+        qualified, stated = cast["reference_qualification"], cast.get("reference_sha256")
+        sha256 = qualified.get("reference_sha256") if isinstance(qualified, dict) else None
+        if sha256 != stated:
+            found.append(
+                f"{cast_path} reference_qualification qualifies {sha256}, not its reference "
+                f"{stated}: qualify that recording with filmkit qualify and bind it again with the "
+                "reference edit"
+            )
     if holds_identity(repository.ROOT, (cited := _citations()).values()):
         if not (repository.ROOT / IDENTITY).is_file():
             return [*found, _unplaced(cited)]

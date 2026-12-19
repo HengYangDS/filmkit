@@ -5,6 +5,7 @@ import hashlib
 import json
 
 import pytest
+from voicing import qualifying
 
 import filmkit.narration.script_edits as narration_script_edits
 import filmkit.repository as repository
@@ -358,6 +359,7 @@ def test_a_voice_binding_acts_on_the_retakes_the_run_on_release_leaves(
     record = {key: cast[key] for key in ("reference_sha256", "reference_text", "derivation")}
     record |= {"reference_treatment": treatment} if treatment else {}
     (copied.parent / "voice.json").write_text(json.dumps(record, ensure_ascii=False), "utf-8")
+    qualifying(copied, "zh", cast["reference_sha256"])
     write_edits(copied, {"reference": {"zh": [["../voice.json", str(zh.places.reference)]]}})
     cli.main(["edit", "--edits", str(copied / "edits.json")])
     report = json.loads(capsys.readouterr().out)
