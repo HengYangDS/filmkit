@@ -114,13 +114,23 @@ def soundtrack_loudness(path: Path) -> dict:
     }
 
 
+# The pitch's windows: 40 ms long, one every 20 ms (`pitch_track`, `pitch_starts`).
+PITCH_WINDOW_SECONDS, PITCH_STEP_SECONDS = 0.04, 0.02
+
+
+def pitch_starts(first: int, last: int, rate: int) -> range:
+    """The sample starts of the pitch's windows that stand whole between two samples."""
+    size, step = round(PITCH_WINDOW_SECONDS * rate), round(PITCH_STEP_SECONDS * rate)
+    return range(first, last - size, step)
+
+
 def pitch_track(mono: np.ndarray, rate: int, starts: list[int]) -> np.ndarray:
     """F0 in Hz of the 40 ms windows at the given sample starts; NaN where unvoiced.
 
     F0 is the normalized-autocorrelation peak over 120-400 Hz; a window whose peak is at
     most 0.6 is unvoiced.
     """
-    size = round(0.04 * rate)
+    size = round(PITCH_WINDOW_SECONDS * rate)
     lags = np.arange(round(rate / 400), round(rate / 120) + 1)
     out = np.full(len(starts), np.nan)
     for begin in range(0, len(starts), 2048):
@@ -343,10 +353,22 @@ def level_continuity(pcm: np.ndarray, rate: int, segments: list[dict]) -> dict:
     }
 
 
+def pitch_summary(f0: np.ndarray) -> dict:
+    """The median F0 in Hz of the voiced windows of a pitch track and the span between its 10th
+    and 90th percentiles in semitones; nothing where no window is voiced."""
+    f0 = f0[~np.isnan(f0)]
+    if len(f0) == 0:
+        return {}
+    return {
+        "median_f0_hz": round(float(np.median(f0)), 1),
+        "f0_p10_p90_semitones": round(
+            float(12 * np.log2(np.percentile(f0, 90) / np.percentile(f0, 10))), 1
+        ),
+    }
+
+
 def chapter_measures(code: str, mono: np.ndarray, rate: int, chapter: dict) -> dict:
     """One chapter's rate, pitch and level from its gathered units, words and frames."""
-    f0 = pitch_track(mono, rate, chapter["starts"])
-    f0 = f0[~np.isnan(f0)]
     return {
         "units_per_articulated_second": round(chapter["units"] / chapter["articulated"], 2),
         "acoustic_syllables_per_articulated_second": round(
@@ -359,16 +381,7 @@ def chapter_measures(code: str, mono: np.ndarray, rate: int, chapter: dict) -> d
             if languages.language(code).unit == "characters"
             else {}
         ),
-        **(
-            {
-                "median_f0_hz": round(float(np.median(f0)), 1),
-                "f0_p10_p90_semitones": round(
-                    float(12 * np.log2(np.percentile(f0, 90) / np.percentile(f0, 10))), 1
-                ),
-            }
-            if len(f0) > 0
-            else {}
-        ),
+        **pitch_summary(pitch_track(mono, rate, chapter["starts"])),
         **(
             {"median_level_dbfs": round(float(np.median(chapter["levels"])), 1)}
             if chapter["levels"]
@@ -394,10 +407,8 @@ def chapter_profile(
             chapter["nuclei"] += int(
                 ((nuclei >= word["start"] * 100) & (nuclei < word["end"] * 100)).sum()
             )
-            chapter["starts"] += range(
-                round(word["start"] * rate),
-                round(word["end"] * rate) - round(0.04 * rate),
-                round(0.02 * rate),
+            chapter["starts"] += pitch_starts(
+                round(word["start"] * rate), round(word["end"] * rate), rate
             )
         start, end = segment["voice_start"], segment["voice_end"]
         voice = levels[int(start * FRAMES_PER_SECOND) : int(end * FRAMES_PER_SECOND)]

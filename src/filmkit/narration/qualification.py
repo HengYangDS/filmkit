@@ -4,22 +4,25 @@ with it (design decisions 1 to 6 of qualify-a-reference-voice).
 `filmkit qualify --edition CODE --record FILE --recording FILE` names a recording and the record
 of its voice, in the form the `reference` edit binds them (`filmkit.narration.references.bind`),
 which refuses here what it refuses there before anything is narrated. It copies the film's
-sources into a folder outside the film, without `build/`, `.git/`, `.venv/` or `node_modules/`,
-links the film's tool cache into it, and runs one child process of this module there, with
-`FILMKIT_ROOT` naming the copy (`child`): it binds the candidate into the copy's cast, holding no
-retake, so that every thought is narrated once at the seeds the cast states; then it narrates the
-edition (`filmkit.narration.narrate`), selects its recordings, counts its runtime under the
-script's pause policy (`filmkit.soundtrack.fit`) and judges every thought by every line the film
-holds for a take (`filmkit.narration.judge`). It writes nothing below the film's root but the
+sources into a folder outside the film, without its `build/` or any `.git/`, `.venv/` or
+`node_modules/`, as the films ignore them, links the film's tool cache into it, and runs one child
+process of this module there, with `FILMKIT_ROOT` naming the copy (`child`): it binds the
+candidate into the copy's cast, holding no retake, so that every thought is narrated once at the
+seeds the cast states; then it narrates the edition (`filmkit.narration.narrate`), judges every
+thought by every line the film holds for a take (`filmkit.narration.judge`) and asks the
+assembly's count of the narration as the convergence asks it (`filmkit.narration.fitting.read`).
+The child's own lines go to standard error. It writes nothing below the film's root but the
 record, `build/evidence/qualification/<code>/<the recording's SHA-256>.json`, and the copy is
 removed.
 
-The record (`recorded`) qualifies the reference where no first take waits for the owner's ear by
-a clarity line the film declares and the script's pause policy fits the runtime, and names each
-reason it does not. Beside the verdict it states each thought's lines failed and clarity, the
-count of first takes no line refuses, the fit's report, and the narration's pitch: the median and
-the 10th and 90th percentiles of the review's pitch track over the voiced windows of every take
-(`filmkit.review.measurement.pitch_track`). The pitch decides nothing: the owner's ear does.
+The record (`recorded`) qualifies the reference where no first take reads under a clarity line
+the film declares for a single thought with no hearing that settles it, whatever its other lines
+say (`judgment.under_its_line`), and names those thoughts where it does not. Beside the verdict it
+states each thought's lines failed and clarity, the count of first takes no line refuses, the
+seconds of the first takes, the count's record, and the narration's pitch as the review measures
+it (`filmkit.review.measurement.pitch_summary`). The count, the seconds and the pitch decide
+nothing: an edition lasts as long as its narration, a refusal of the count is a take's, which
+another seed settles, and the pitch is the owner's ear's to judge.
 
 The `reference` edit binds only a recording whose record qualifies it, and writes the record's
 summary into the cast as `reference_qualification` (`bound`); the check's question `references`
@@ -51,13 +54,11 @@ from filmkit.production import CODES, Edition
 RECORDS = Path("build/evidence/qualification")
 # What the child writes in the copy for the command to read.
 RESULT = "build/evidence/qualification-result.json"
-# The folders at the film's root that the copy leaves out, and the tool cache it links instead.
-LEFT_OUT = ("build", ".git", ".venv", "node_modules")
-TOOL_CACHE = Path("build/runtime/tool-cache")
+# The folders the copy leaves out wherever they stand, and the one it leaves out at the film's
+# root, whose tool cache it links instead: the films ignore the same.
+LEFT_OUT, BUILD = (".git", ".venv", "node_modules"), "build"
 # The verdicts.
 QUALIFIED, NOT_QUALIFIED = "qualified", "not qualified"
-# The step, in seconds, between the windows the pitch is read in.
-PITCH_STEP = 0.01
 # What the child says once it was asked to end.
 STOPPED = "The qualification was stopped by {request}; its running step was ended with it"
 
@@ -71,42 +72,35 @@ def record_path(code: str, sha256: str) -> Path:
     return RECORDS / code / f"{sha256}.json"
 
 
-def pitched(samples: list[np.ndarray], rate: int) -> dict | None:
-    """The median and the 10th and 90th percentiles, in Hz, of the pitch over the voiced windows
-    of each take's samples; None where no window is voiced."""
-    from filmkit.review.measurement import pitch_track
+def pitched(samples: list[np.ndarray], rate: int) -> dict:
+    """The pitch of the takes' samples as the review measures a chapter's, over windows across
+    each take (`measurement.pitch_summary`); nothing where no window is voiced."""
+    from filmkit.review.measurement import pitch_starts, pitch_summary, pitch_track
 
-    size, step, found = round(0.04 * rate), round(PITCH_STEP * rate), []
-    for mono in samples:
-        track = pitch_track(mono, rate, list(range(0, max(len(mono) - size, 0), step)))
-        found += track[~np.isnan(track)].tolist()
-    if not found:
-        return None
-    low, high = np.percentile(found, [10, 90])
-    return {
-        "median": round(statistics.median(found), 1),
-        "p10": round(low, 1),
-        "p90": round(high, 1),
-    }
+    tracks = [pitch_track(mono, rate, list(pitch_starts(0, len(mono), rate))) for mono in samples]
+    return pitch_summary(np.concatenate(tracks)) if tracks else {}
 
 
-def recorded(code: str, sha256: str, judged: dict, fit: dict, pitch: dict | None) -> dict:
-    """The qualification of a recording for an edition, from the judgment of its first takes,
-    the fit's report of the script's pause policy and the narration's pitch."""
+def _cpp_db(row: dict) -> float | None:
+    """A judged take's clarity, or None where the film declares no clarity floor for it."""
+    return (row["clarity"] or {}).get("cpp_db")
+
+
+def recorded(code: str, sha256: str, judged: dict, fit: dict, seconds: float, pitch: dict) -> dict:
+    """The qualification of a recording for an edition, from the judgment of its first takes, the
+    assembly's count of them, their seconds and their pitch."""
     from filmkit import released
-    from filmkit.soundtrack.fit import FITS
+    from filmkit.narration import judgment
 
     rows = judged["thoughts"]
-    ear = sorted(judged["for_the_ear"])
+    under = sorted(row["thought"] for row in rows if judgment.under_its_line(row))
     reasons = []
-    if ear:
+    if under:
         reasons.append(
-            f"{len(ear)} of {len(rows)} first takes read under the film's clarity line for a "
-            f"single thought: {', '.join(ear)}"
+            f"{len(under)} of {len(rows)} first takes read under the film's clarity line for a "
+            f"single thought: {', '.join(under)}"
         )
-    if fit["verdict"] != FITS:
-        reasons.append(f"the script's pause policy does not fit the runtime: {fit['verdict']}")
-    clear = [row["clarity"]["cpp_db"] for row in rows if row["clarity"]["cpp_db"] is not None]
+    clear = [cpp for row in rows if (cpp := _cpp_db(row)) is not None]
     return {
         "edition": code,
         "reference_sha256": sha256,
@@ -116,18 +110,18 @@ def recorded(code: str, sha256: str, judged: dict, fit: dict, pitch: dict | None
         "thoughts": len(rows),
         "accepted": sum(1 for row in rows if not row["failed"]),
         "refused": judged["refused"],
-        "for_the_ear": ear,
+        "under_the_line": under,
         "clarity_db": {
             "thought_line": judged["clarity"]["thought_line_db"],
             "lowest": min(clear) if clear else None,
             "median": round(statistics.median(clear), 2) if clear else None,
         },
-        "speech_seconds": fit.get("speech_seconds"),
+        "speech_seconds": round(seconds, 2),
         "runtime_seconds": fit.get("runtime_seconds"),
         "fit": fit,
-        "pitch_hz": pitch,
+        "pitch": pitch,
         "takes": [
-            {"thought": row["thought"], "failed": row["failed"], "cpp_db": row["clarity"]["cpp_db"]}
+            {"thought": row["thought"], "failed": row["failed"], "cpp_db": _cpp_db(row)}
             for row in rows
         ],
         "bound": judged["bound"],
@@ -148,8 +142,10 @@ def candidate(code: str, record: str, recording: str) -> str:
 
 
 def _left_out(root: Path):
-    """The names `copytree` leaves out: `LEFT_OUT` at the film's root alone."""
-    return lambda folder, names: [n for n in names if Path(folder) == root and n in LEFT_OUT]
+    """The names `copytree` leaves out: `LEFT_OUT` wherever they stand, `BUILD` at the root."""
+    return lambda folder, names: [
+        name for name in names if name in LEFT_OUT or (name == BUILD and Path(folder) == root)
+    ]
 
 
 def _child(copy: Path, code: str, record: Path, recording: Path) -> None:
@@ -163,6 +159,8 @@ def _child(copy: Path, code: str, record: Path, recording: Path) -> None:
 def qualify(code: str, record: str, recording: str) -> dict:
     """`filmkit qualify`: the candidate's record, written below the film's root."""
     sha256 = candidate(code, record, recording)
+    from filmkit.picture.browser import TOOL_CACHE
+
     root = repository.ROOT
     paths = [(root / path).resolve() for path in (record, recording)]
     with tempfile.TemporaryDirectory(prefix="filmkit-qualify-") as folder:
@@ -185,7 +183,7 @@ def said(found: dict) -> str:
     """The command's one line: the verdict, the counts and the measures."""
     summary = {key: found[key] for key in ("edition", "reference_sha256", "verdict", "thoughts")}
     summary |= {key: found[key] for key in ("accepted", "clarity_db", "speech_seconds")}
-    summary |= {"runtime_seconds": found["runtime_seconds"], "pitch_hz": found["pitch_hz"]}
+    summary |= {"runtime_seconds": found["runtime_seconds"], "pitch": found["pitch"]}
     code, sha256 = found["edition"], found["reference_sha256"]
     return json.dumps(summary | {"record": str(record_path(code, sha256))}, ensure_ascii=False)
 
@@ -214,17 +212,17 @@ def bound(code: str, sha256: str, recording: str) -> dict:
         | {key: found[key] for key in kept}
         | {
             "runtime_seconds": found["runtime_seconds"],
-            "pitch_hz": found["pitch_hz"],
+            "pitch": found["pitch"],
             "record_sha256": repository.sha(path),
         }
     )
 
 
 def child(code: str, record: str, recording: str) -> dict:
-    """In the copy: the candidate bound with no retake, the edition narrated, selected, counted
-    and judged, and the record of what its first takes gave."""
-    from filmkit.narration import judge, judgment, narrate, references, selection
-    from filmkit.soundtrack import clarity, fit
+    """In the copy: the candidate bound with no retake, the edition narrated, judged and counted,
+    and the record of what its first takes gave."""
+    from filmkit.narration import fitting, judge, judgment, narrate, references
+    from filmkit.soundtrack import clarity
 
     edition = Edition(code)
     cast, recordings, _ = references.bind(
@@ -236,15 +234,14 @@ def child(code: str, record: str, recording: str) -> dict:
         (repository.ROOT / place).write_bytes(data)
     with child_processes.ending(STOPPED):
         narrate.narrate(code, "", narrate.Scope.ALL)
-    try:
-        selection.select(edition)
-        counted, _ = fit.asked(edition)[0]
-    except fit.REFUSALS as error:
-        counted = {"policy": "declared", **dict.fromkeys(fit.MEASURES), "verdict": str(error)}
     records = judge.current(code)
     judged = judge.judged(code, records, *judgment.studio(code, records))
+    counted = fitting.read(code)
     takes = [clarity.decode(repository.ROOT / row["path"]) for row in judged["thoughts"]]
-    found = recorded(code, cast["reference_sha256"], judged, counted, pitched(takes, clarity.RATE))
+    seconds = sum(len(take) for take in takes) / clarity.RATE
+    found = recorded(
+        code, cast["reference_sha256"], judged, counted, seconds, pitched(takes, clarity.RATE)
+    )
     repository.write(RESULT, found)
     return found
 
@@ -255,6 +252,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--record", required=True)
     parser.add_argument("--recording", required=True)
     options = parser.parse_args(argv)
+    # The command's standard output carries its one line; the narration's steps say theirs here.
+    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     child(options.language, options.record, options.recording)
 
 

@@ -36,7 +36,7 @@ def qualifying(root, code: str, digest: str, *reasons: str) -> dict:
         "clarity_db": {"thought_line": None, "lowest": 19.5, "median": 20.0},
         "speech_seconds": 30.0,
         "runtime_seconds": 40,
-        "pitch_hz": {"median": 175.0, "p10": 150.0, "p90": 210.0},
+        "pitch": {"median_f0_hz": 175.0, "f0_p10_p90_semitones": 5.1},
     }
     path = root / qualification.record_path(code, digest)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -53,7 +53,7 @@ def summary(root, code: str, digest: str) -> dict:
         {"reference_sha256": digest}
         | {key: record[key] for key in kept}
         | {
-            "pitch_hz": record["pitch_hz"],
+            "pitch": record["pitch"],
             "record_sha256": repository.content_sha(path.read_bytes()),
         }
     )

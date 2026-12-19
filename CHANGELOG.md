@@ -10,13 +10,14 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   Change `qualify-a-reference-voice`). `filmkit qualify --edition CODE --record FILE --recording
 FILE` narrates every thought of the edition once from the recording, at the seeds its cast
   states and with no retake, in a copy of the film outside it, with the engine's own narration,
-  selection, fit and judgment. It writes one record below `build/evidence/qualification/<code>/`:
-  each thought's lines failed and clarity, how many first takes no line refuses, the fit of the
-  script's pause policy and the narration's median pitch with its 10th and 90th percentiles. The
-  reference qualifies where no first take waits for the owner's ear by a clarity line the film
-  declares and the pause policy fits the runtime; the command exits 1 otherwise, naming each
-  reason. It is heavy work, run in a host ticket, and needs the speech models supplied. The
-  owner's ear still chooses the voice: pitch and the other lines are readings, not the verdict.
+  judgment and count. It writes one record below `build/evidence/qualification/<code>/`: each
+  thought's lines failed and clarity, how many first takes no line refuses, the seconds of the
+  first takes, the assembly's count of them, and the narration's pitch as the review measures it
+  (the median F0 and the span between its 10th and 90th percentiles in semitones). The reference
+  qualifies where no first take reads under a clarity line the film declares for a single
+  thought; the command exits 1 otherwise, naming those thoughts. It is heavy work, run in a host
+  ticket, and needs the speech models supplied. The owner's ear still chooses the voice: the
+  pitch, the seconds and the other lines are readings, not the verdict.
 - **`filmkit release` writes the version's changelog section** (OpenSpec Change
   `fill-the-release-documents`). The film writes the version's text under `[Unreleased]` in its
   `CHANGELOG.md`, each figure a field: `{{version}}`, `{{lowest dimension}}`, and each edition's

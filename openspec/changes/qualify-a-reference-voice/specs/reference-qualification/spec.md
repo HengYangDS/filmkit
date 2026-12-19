@@ -1,14 +1,15 @@
 ## Purpose
 
 Tell what an edition's own lines say of a candidate reference voice before a film binds it:
-its first takes, its fit to the runtime and its pitch, read from one narration of every thought,
-and bind only a recording that qualified.
+whether a first take reads under the film's clarity line, with each take's lines, the seconds of
+the speech, the assembly's count and the pitch, read from one narration of every thought, and bind
+only a recording that qualified.
 
 ## ADDED Requirements
 
 ### Requirement: A candidate reference is qualified on every thought of its edition
 
-`filmkit qualify --edition CODE --record FILE --recording FILE` SHALL narrate every thought of the edition once, at the seeds its cast states and with no retake, from the candidate recording that the record of its voice states, in a copy of the film outside it, with the engine's own narration, selection, fit and judgment. It SHALL write nothing below the film's root but its record.
+`filmkit qualify --edition CODE --record FILE --recording FILE` SHALL narrate every thought of the edition once, at the seeds its cast states and with no retake, from the candidate recording that the record of its voice states, in a copy of the film outside it, with the engine's own narration, judgment and count. It SHALL write nothing below the film's root but its record.
 
 #### Scenario: A qualification leaves the film as it was
 
@@ -20,28 +21,37 @@ and bind only a recording that qualified.
 - **WHEN** the record's `reference_sha256` is not the recording's SHA-256
 - **THEN** the command refuses in one line, as the `reference` edit refuses it, and narrates nothing
 
-### Requirement: A reference qualifies where no seed can settle its edition
+### Requirement: A reference qualifies where no first take reads under the film's clarity line
 
-The qualification SHALL qualify the reference where no first take waits for the owner's ear by a clarity line the film declares and the script's pause policy fits the runtime as `fit` counts it. Its record SHALL name each reason it does not, and SHALL state, beside the verdict, each thought's lines failed and clarity, the count of first takes no line refuses, the speech's and the runtime's seconds and the narration's median pitch with its 10th and 90th percentiles.
+The qualification SHALL qualify the reference where no first take reads under a clarity line the film declares for a single thought with no hearing that settles it, whatever the take's other lines say, and SHALL name each such thought where it does not.
 
 #### Scenario: A reference whose takes fail other lines
 
-- **WHEN** two first takes end abruptly, none waits for the ear and the pause policy fits
+- **WHEN** two first takes end abruptly and none reads under a clarity line
 - **THEN** the reference qualifies, and the record counts the two takes and names the line that refused each
 
 #### Scenario: A reference under the film's clarity line
 
-- **WHEN** one first take reads under a clarity line the film declares for a single thought
-- **THEN** the reference does not qualify, the record names that thought as for the ear, and the command exits 1
+- **WHEN** one first take reads under a clarity line the film declares for a single thought, whether or not another line refuses it
+- **THEN** the reference does not qualify, the record names that thought, and the command exits 1
 
-#### Scenario: A narration longer than its runtime
+#### Scenario: A film that declares no clarity floor
 
-- **WHEN** the edition's speech does not fit its runtime under the script's pause policy
-- **THEN** the reference does not qualify, and the record states the fit's seconds
+- **WHEN** the film declares no clarity floor for the edition
+- **THEN** the reference qualifies, and the record states no clarity
+
+### Requirement: The record states the first takes' readings beside its verdict
+
+The record SHALL state each thought's lines failed and clarity, the count of first takes no line refuses, the seconds of the first takes, the assembly's count of the narration as the convergence asks it, and the narration's pitch as the review measures it: the median F0 and the span between its 10th and 90th percentiles in semitones. These readings SHALL decide nothing.
+
+#### Scenario: A count the selection refuses
+
+- **WHEN** the selection refuses the first takes, as for a pause over its limit
+- **THEN** the record states the count's refusal and the seconds of the first takes, and the verdict is the clarity's alone
 
 ### Requirement: Only a qualified recording is bound as a reference
 
-The `reference` edit SHALL refuse, in one line, a recording that holds no qualification record of its SHA-256 for the edition, or whose record does not qualify it. It SHALL write the record's summary into the edition's cast as `reference_qualification`: the recording's SHA-256, the engine version, the counts, the clarity, the speech's and the runtime's seconds, the pitch and the record's SHA-256.
+The `reference` edit SHALL refuse, in one line, a recording that holds no qualification record of its SHA-256 for the edition, or whose record does not qualify it. It SHALL write the record's summary into the edition's cast as `reference_qualification`: the recording's SHA-256, the engine version, the counts, the clarity, the speech's seconds, the runtime the count gave, the pitch and the record's SHA-256.
 
 #### Scenario: A recording that was never qualified
 

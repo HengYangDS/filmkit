@@ -10,77 +10,97 @@ import pytest
 from voicing import edit, identified, qualifying, refused, summary, voice
 
 import filmkit.check as check
+import filmkit.child_processes as child_processes
 import filmkit.narration.qualification as qualification
 import filmkit.narration.references as references
 import filmkit.repository as repository
 from filmkit.graph import cli
+from filmkit.narration import fitting, judgment
+from filmkit.picture.browser import TOOL_CACHE
 from filmkit.production import Edition
-from filmkit.soundtrack.fit import FITS
 
 ZH = Edition("zh")
 VOICE_BYTES = b"a candidate Chinese reference"
 TEXT = "我们以证据连接人的判断与智能体的行动。"
 
 
-def judged(*, ear=(), line=None) -> dict:
-    """A judgment of three first takes, 01.2 refused by `ending`, each thought named in `ear` for
-    the owner's ear by its clarity."""
+def judged(*, under=(), line=None, floor=True) -> dict:
+    """A judgment of three first takes, 01.2 refused by `ending`, each thought named in `under`
+    read under its clarity line with no hearing that settles it; with no `floor`, the film
+    declares no clarity floor, so no take holds a clarity."""
     rows = [
-        {"thought": "01.1", "failed": [], "clarity": {"cpp_db": 20.0}},
-        {"thought": "01.2", "failed": ["ending"], "clarity": {"cpp_db": 19.5}},
-        {"thought": "01.3", "failed": [], "clarity": {"cpp_db": 21.0}},
+        {"thought": thought, "failed": failed, "clarity": {"cpp_db": cpp} if floor else None}
+        | {"lines": {"clarity": {"ear": judgment.FOR_THE_EAR if thought in under else None}}}
+        for thought, failed, cpp in (
+            ("01.1", [], 20.0),
+            ("01.2", ["ending"], 19.5),
+            ("01.3", [], 21.0),
+        )
     ]
     return {
         "thoughts": rows,
         "refused": {"01.2": ["ending"]},
-        "for_the_ear": {thought: {"held_by": ["clarity"]} for thought in ear},
-        "clarity": {"floor_db": 18.0, "thought_line_db": line, "kept": []},
+        "clarity": {"floor_db": 18.0 if floor else None, "thought_line_db": line, "kept": []},
         "bound": {"script": "0" * 64},
     }
 
 
-FIT = {"policy": "declared", "speech_seconds": 30.0, "runtime_seconds": 40, "verdict": FITS}
-PITCH = {"median": 175.0, "p10": 150.0, "p90": 210.0}
+FIT = {"asked": True, "runtime_seconds": 40, "free_seconds": 0.4, "credits_free_seconds": 0.2}
+FIT |= {"verdict": fitting.FITS}
+PITCH = {"median_f0_hz": 175.0, "f0_p10_p90_semitones": 5.1}
 
 
 def test_a_reference_whose_first_takes_fail_other_lines_qualifies():
-    found = qualification.recorded("zh", "a" * 64, judged(), FIT, PITCH)
+    found = qualification.recorded("zh", "a" * 64, judged(), FIT, 30.004, PITCH)
     assert (found["verdict"], found["reasons"]) == (qualification.QUALIFIED, [])
     assert (found["thoughts"], found["accepted"], found["refused"]) == (3, 2, {"01.2": ["ending"]})
     assert found["clarity_db"] == {"thought_line": None, "lowest": 19.5, "median": 20.0}
-    assert (found["speech_seconds"], found["runtime_seconds"]) == (30.0, 40)
-    assert found["pitch_hz"] == PITCH
+    assert (found["speech_seconds"], found["runtime_seconds"], found["fit"]) == (30.0, 40, FIT)
+    assert found["pitch"] == PITCH
 
 
 def test_a_first_take_under_the_film_s_clarity_line_keeps_the_reference_from_qualifying():
-    found = qualification.recorded("zh", "a" * 64, judged(ear=["01.2"], line=19.9), FIT, PITCH)
-    assert found["verdict"] == qualification.NOT_QUALIFIED
-    assert found["for_the_ear"] == ["01.2"]
+    found = qualification.recorded("zh", "a" * 64, judged(under=["01.3"], line=21.5), FIT, 30.0, {})
+    assert (found["verdict"], found["under_the_line"]) == (qualification.NOT_QUALIFIED, ["01.3"])
     assert found["reasons"] == [
-        "1 of 3 first takes read under the film's clarity line for a single thought: 01.2"
+        "1 of 3 first takes read under the film's clarity line for a single thought: 01.3"
     ]
 
 
-def test_a_narration_longer_than_its_runtime_keeps_the_reference_from_qualifying():
-    over = FIT | {"verdict": "the narration needs 43 s and the runtime is 40 s"}
-    found = qualification.recorded("zh", "a" * 64, judged(), over, PITCH)
-    assert found["verdict"] == qualification.NOT_QUALIFIED
-    assert found["reasons"] == [
-        "the script's pause policy does not fit the runtime: the narration needs 43 s and the "
-        "runtime is 40 s"
-    ]
+def test_a_take_under_the_line_that_another_line_refuses_keeps_the_reference_from_qualifying():
+    found = qualification.recorded("zh", "a" * 64, judged(under=["01.2"], line=19.9), FIT, 30.0, {})
+    assert (found["verdict"], found["under_the_line"]) == (qualification.NOT_QUALIFIED, ["01.2"])
 
 
-def test_the_pitch_is_read_over_the_voiced_windows_of_every_take():
+def test_a_count_that_the_selection_refuses_is_recorded_and_decides_nothing():
+    refused = {"asked": True, "verdict": fitting.REFUSED, "refusal": "the selection: a pause"}
+    found = qualification.recorded("zh", "a" * 64, judged(), refused, 30.0, PITCH)
+    assert (found["verdict"], found["runtime_seconds"], found["fit"]) == (
+        qualification.QUALIFIED,
+        None,
+        refused,
+    )
+
+
+def test_a_film_with_no_clarity_floor_qualifies_with_no_clarity_stated():
+    found = qualification.recorded("zh", "a" * 64, judged(floor=False), FIT, 30.0, PITCH)
+    assert (found["verdict"], found["clarity_db"]) == (
+        qualification.QUALIFIED,
+        {"thought_line": None, "lowest": None, "median": None},
+    )
+    assert [take["cpp_db"] for take in found["takes"]] == [None, None, None]
+
+
+def test_the_pitch_is_read_as_the_review_reads_it_over_every_take():
     rate = 16000
     voiced = np.sin(2 * np.pi * 200 * np.arange(rate) / rate).astype(np.float32)
     silent = np.zeros(rate, dtype=np.float32)
     assert qualification.pitched([voiced, silent], rate) == {
-        "median": 200.0,
-        "p10": 200.0,
-        "p90": 200.0,
+        "median_f0_hz": 200.0,
+        "f0_p10_p90_semitones": 0.0,
     }
-    assert qualification.pitched([silent], rate) is None
+    assert qualification.pitched([silent], rate) == {}
+    assert qualification.pitched([], rate) == {}
 
 
 @pytest.fixture
@@ -92,14 +112,20 @@ def root(copied):
 def stand_in(monkeypatch):
     """The child that narrates in the copy: it writes a file there and the record a judgment of
     three first takes gives, qualifying or not, and keeps the copy's path."""
-    state = {"copy": None, "ear": ()}
+    state = {"copy": None, "under": (), "files": None, "linked": None, "ends": None}
 
     def child(copy, code, record, recording) -> None:
         state["copy"] = copy
+        state["files"] = {str(path.relative_to(copy)) for path in copy.rglob("*")}
+        state["linked"] = (copy / TOOL_CACHE).readlink()
         (copy / "build/evidence/narration-of-the-copy.json").parent.mkdir(parents=True)
         (copy / "build/evidence/narration-of-the-copy.json").write_text("{}")
+        if state["ends"] is not None:
+            raise child_processes.subprocess.CalledProcessError(state["ends"], ["child"])
         sha256 = repository.content_sha(recording.read_bytes())
-        found = qualification.recorded(code, sha256, judged(ear=state["ear"]), FIT, PITCH)
+        found = qualification.recorded(
+            code, sha256, judged(under=state["under"], line=21.5), FIT, 30.0, PITCH
+        )
         (copy / qualification.RESULT).write_text(json.dumps(found), encoding="utf-8")
 
     monkeypatch.setattr(qualification, "_child", child)
@@ -131,8 +157,36 @@ def test_a_qualification_writes_its_record_and_leaves_the_film_as_it_was(root, s
     assert (said["verdict"], said["record"]) == (qualification.QUALIFIED, str(record))
 
 
+def test_the_copy_holds_the_film_s_sources_and_links_its_tool_cache(root, stand_in):
+    paths = voice(root, VOICE_BYTES, TEXT, qualified=False)
+    for left_out in ("content/node_modules/a.js", "picture/.venv/a.py", "build/evidence/a.json"):
+        (root / left_out).parent.mkdir(parents=True, exist_ok=True)
+        (root / left_out).write_text("left out")
+    cli.main(["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1]])
+    sources = {
+        str(path.relative_to(root))
+        for path in root.rglob("*")
+        if not {"node_modules", ".venv"} & set(path.relative_to(root).parts)
+        and path.relative_to(root).parts[0] != "build"
+    }
+    linked = {"build", "build/runtime", str(TOOL_CACHE)}
+    assert stand_in["files"] == sources | linked
+    assert stand_in["linked"] == root / TOOL_CACHE
+
+
+def test_a_child_that_fails_is_refused_in_one_line_and_leaves_no_record(root, stand_in):
+    stand_in["ends"] = 1
+    paths = voice(root, VOICE_BYTES, TEXT, qualified=False)
+    with pytest.raises(SystemExit) as ended:
+        cli.main(["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1]])
+    assert ended.value.code == "zh: the qualification's narration ended with status 1"
+    assert not stand_in["copy"].exists()
+    record = qualification.record_path("zh", repository.content_sha(VOICE_BYTES))
+    assert not (root / record).exists()
+
+
 def test_a_reference_that_does_not_qualify_exits_1_naming_each_reason(root, stand_in):
-    stand_in["ear"] = ("01.3",)
+    stand_in["under"] = ("01.3",)
     paths = voice(root, VOICE_BYTES, TEXT, qualified=False)
     with pytest.raises(SystemExit) as ended:
         cli.main(["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1]])
@@ -164,10 +218,22 @@ def test_a_recording_never_qualified_is_not_bound(root):
 
 def test_a_recording_that_did_not_qualify_is_not_bound(root):
     paths = voice(root, VOICE_BYTES, TEXT, qualified=False)
-    qualifying(root, "zh", repository.content_sha(VOICE_BYTES), "the runtime is short by 3 s")
+    why = "1 of 3 first takes read under the film's clarity line for a single thought: 01.3"
+    qualifying(root, "zh", repository.content_sha(VOICE_BYTES), why)
     assert refused(root, {"reference": {"zh": [paths]}}) == (
-        f"filmkit edit: zh: the qualification of {paths[1]} did not qualify it: the runtime is "
-        "short by 3 s"
+        f"filmkit edit: zh: the qualification of {paths[1]} did not qualify it: {why}"
+    )
+
+
+def test_a_record_of_another_edition_in_the_recording_s_place_is_not_bound(root):
+    paths = voice(root, VOICE_BYTES, TEXT, qualified=False)
+    digest = repository.content_sha(VOICE_BYTES)
+    qualifying(root, "zh", digest)
+    record = qualification.record_path("zh", digest)
+    repository.write(record, repository.read(record) | {"edition": "en"})
+    assert refused(root, {"reference": {"zh": [paths]}}) == (
+        f"filmkit edit: zh: {record} is not the qualification of {paths[1]}; run filmkit qualify "
+        f"--edition zh --record <its record> --recording {paths[1]} again"
     )
 
 
