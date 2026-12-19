@@ -4,7 +4,7 @@
  * the engine's nor the film's folder. The film's values reach the library only through
  * film/palette.js, which resolves to the film's picture/film/palette.js. */
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { build } from "esbuild";
@@ -48,6 +48,15 @@ export async function compose({ root, library }) {
             } catch {
               throw new Error(
                 `The film imports ${args.path}, which the engine library does not hold`,
+              );
+            }
+            return { path, namespace: "filmkit" };
+          });
+          instance.onResolve({ filter: /^\.\.?\//, namespace: "filmkit" }, (args) => {
+            const path = posix.normalize(posix.join(posix.dirname(args.importer), args.path));
+            if (path === ".." || path.startsWith("../")) {
+              throw new Error(
+                `The library module ${args.importer} imports ${args.path}, which leaves the engine library`,
               );
             }
             return { path, namespace: "filmkit" };

@@ -49,6 +49,26 @@ def test_composing_names_library_modules_in_their_namespace_and_the_films_own_by
     assert "half(4)" in text
 
 
+def test_library_modules_resolve_each_other_relatively_inside_the_library(tmp_path):
+    root = film(
+        tmp_path / "film",
+        playback=(
+            'import { quarter } from "filmkit/drawing/shapes.js";\n'
+            "export const drawn = () => quarter;\n"
+        ),
+    )
+    folder = library(tmp_path / "library")
+    put(folder / "drawing/units.js", "export const half = (n) => n / 2;\n")
+    put(
+        folder / "drawing/shapes.js",
+        'import { half } from "./units.js";\nexport const quarter = half(half(4));\n',
+    )
+    text = composition.compose_text(root, library=folder)
+    assert "// filmkit:drawing/units.js" in text
+    assert "// filmkit:drawing/shapes.js" in text
+    assert "half(half(4))" in text
+
+
 def test_composing_the_same_modules_from_two_folders_gives_equal_bytes(tmp_path):
     first = composition.compose_text(
         film(tmp_path / "one/film"), library=library(tmp_path / "one/library")

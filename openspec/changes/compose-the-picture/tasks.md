@@ -5,8 +5,8 @@
 
 ## 2. The library's first modules
 
-- [ ] 2.1 Red: in `tests/picture/test_library.py`, each module under `src/filmkit/picture/library/` exists with the functions the table in design decision 6 names and no other export, and every library module imports the film's values only as `film/palette.js`; a library module that reads a film-specific value any other way fails.
-- [ ] 2.2 The library modules stand under `src/filmkit/picture/library/`, with the film's values read from `film/palette.js`; 2.1 passes.
+- [x] 2.1 Red: in `tests/picture/test_library.py`, each module under `src/filmkit/picture/library/` exists with the functions the table in design decision 6 names and no other export, and every library module imports the film's values only as `film/palette.js`; a library module that reads a film-specific value any other way fails.
+- [x] 2.2 The library modules stand under `src/filmkit/picture/library/`, with the film's values read from `film/palette.js`; 2.1 passes.
 
 ## 3. The composition node, the place, and the ways removed
 

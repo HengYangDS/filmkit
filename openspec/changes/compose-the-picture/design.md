@@ -24,6 +24,7 @@ The two films' libraries, and what agrees in law, were read on 2026-12-19 at `et
 - A film's edit of its own modules, which the films session makes after the release.
 
 ## Decisions
+
 1. **esbuild, pinned at 0.28.2, bundles in `src/filmkit/picture/compose.mjs`, owned by `src/filmkit/picture/composition.py`.**
    - **Rests on:** the dependency decision of 2026-12-19 (`design-notes.md`, 14:40, dependency-guard): esbuild 0.28.2, MIT, exact version both films already install, 0 advisories, a lockfile-only resolution adds one direct and 26 optional platform entries, `engines.node >=18` against host Node 26.15.1, a `postinstall` that checks the platform binary — the pattern the engine's `package.json` already installs `@napi-rs/canvas` with; `renderer.require_renderer` is the engine's precedent for holding an installed npm package to its pinned version.
    - **Considered:** (a) a hand-written resolver; (b) esbuild called with a namespace plugin; (c) another bundler.
@@ -54,24 +55,31 @@ The two films' libraries, and what agrees in law, were read on 2026-12-19 at `et
    - **Rests on:** `shared-functions-2026-12-19.md` and `diverged-laws-2026-12-19.md`: each function listed below has one law in both films; the laws that differ (links' end point and flow; symbols' second stroke and `ring`'s start; lists' levels; names' wrapping, terms and refused names; the glide and draw pacing) and the modules one film alone holds stay out of the library until D1c.
    - **The library's modules** under `src/filmkit/picture/library/`, imported as `filmkit/<path>`:
 
-     | Module                 | Functions the library holds                                                                                      | The film's values it reads from `film/palette.js`       |
-     | ---------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-     | `canvas.js`            | `ctx`, `layout`, `sceneFade`, `wordFade`, `measuring`, `setDrawing`                                              | the frame width `1920`                                  |
-     | `timeline.js`          | the module as both films hold it                                                                                 | —                                                       |
-     | `scenes/registry.js`   | the module as both films hold it                                                                                 | —                                                       |
-     | `timing/easing.js`     | `clamp`, `mix`, `ease`, `ramp`, `soon`, `standard`                                                               | —                                                       |
-     | `timing/stages.js`     | `STAGE_CUT`, `stageCuts`, `stageOut`, `stageIn`                                                                  | —                                                       |
-     | `timing/pauses.js`     | `thoughtJoins`, `pauseHold`, `thoughtEnd`, `voiceTime`, `HOLD`                                                   | —                                                       |
-     | `drawing/colour.js`    | `contrastOf`, `blend`                                                                                            | —                                                       |
-     | `drawing/strokes.js`   | `labelSize`, `measure`, `text`, `stroke`, `fill`, `line`, `dashed`, `box`, `dot`, `lengthOf`, `along`, `typeset` | the face names and sizes `labelSize` and `measure` read |
-     | `drawing/links.js`     | `rounded`, `along`                                                                                               | —                                                       |
-     | `framing/camera.js`    | `cameraOf`, `push`                                                                                               | the move tables                                         |
-     | `framing/chapters.js`  | `opensChapter`, `opening`, `chapterCard`, `illustrative`, `runningHead`                                          | `HEAD_INK`                                              |
-     | `framing/measuring.js` | `measuringContext`                                                                                               | the measuring face                                      |
-     | `naming/lists.js`      | `named`, `listIn`, `speaking`                                                                                    | —                                                       |
-     | `naming/names.js`      | `NAME_GAP`, `NOTE`, `TERM_STACK`, `hangOf`                                                                       | —                                                       |
+     | Module                 | Functions the library holds                                                                                              | The film's values it reads from `film/palette.js` |
+     | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+     | `canvas.js`            | `ctx`, `layout`, `sceneFade`, `wordFade`, `measuring`, `setDrawing`                                                      | —                                                 |
+     | `timeline.js`          | the module as both films hold it                                                                                         | —                                                 |
+     | `scenes/registry.js`   | the module as both films hold it                                                                                         | —                                                 |
+     | `timing/easing.js`     | `clamp`, `mix`, `ease`, `ramp`, `soon`, `standard`                                                                       | —                                                 |
+     | `timing/stages.js`     | `STAGE_CUT`, `stageCuts`, `stageOut`, `stageIn`                                                                          | —                                                 |
+     | `timing/pauses.js`     | `thoughtJoins`, `pauseHold`, `thoughtEnd`, `voiceTime`, `HOLD`                                                           | —                                                 |
+     | `drawing/colour.js`    | `contrastOf`, `blend`                                                                                                    | `P`                                               |
+     | `drawing/strokes.js`   | `font`, `labelSize`, `measure`, `text`, `stroke`, `fill`, `line`, `dashed`, `box`, `dot`, `lengthOf`, `along`, `typeset` | `P`, `LABEL`, `TYPE`, `FRAME_WIDTH`, `FACES`      |
+     | `drawing/links.js`     | `rounded`, `along`                                                                                                       | —                                                 |
+     | `framing/camera.js`    | `cameraOf`, `push`                                                                                                       | `CAMERA`                                          |
+     | `framing/chapters.js`  | `opensChapter`, `opening`, `chapterCard`, `illustrative`, `runningHead`                                                  | `P`, `TYPE`, `HEAD_INK`, `FRAME_WIDTH`            |
+     | `framing/measuring.js` | `measuringContext`                                                                                                       | `MEASURING_FONT`                                  |
+     | `naming/lists.js`      | `named`, `listIn`, `speaking`                                                                                            | —                                                 |
+     | `naming/names.js`      | `NAME_GAP`, `NOTE`, `TERM_STACK`, `hangOf`                                                                               | `LABEL`                                           |
 
      A film's copy of any other function stays the film's. The sample film's modules take the same modules where its laws agree.
+
+     `film/palette.js` exports `P` (ground, row, line, ink, muted, evidence, authority, unknown),
+     `LABEL`, `TYPE`, `FRAME_WIDTH`, `FACES` (`latin`, `latinBold`, `cjk`, `cjkBold`), `CAMERA`
+     (`push`, `reveal`, `drift`), `HEAD_INK` and `MEASURING_FONT`. Each film's own laws arrive as
+     arguments: `listIn(t, ats, i, until, listLevel)`, `speaking(t, ats, i, phraseEnd)` and
+     `illustrative(alpha, pill)`. `font` sits in `strokes.js` so `chapters.js` chooses a face through
+     the same palette faces.
 
    - **Chosen because:** one law per shared function is D-257; a function whose laws differ cannot enter the library without changing one film's frames, which is D1c's decision.
    - **Applies to:** `src/filmkit/picture/library/`, and each film's `picture/film/palette.js` (after the release, films session).
