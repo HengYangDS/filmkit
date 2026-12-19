@@ -71,7 +71,7 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   package member no longer names a `source`. A film removes the withdrawn keys it states. A film
   whose uncaptioned picture was derived, as ddwg-film's is under engine 0.45.0, changes the bytes
   of the two uncaptioned films of each edition and rebuilds and compares before it releases; a film that rendered
-  it, as ethos-film does, changes none. The sample's English edition now renders its uncaptioned
+  it, as `ethos-film` does, changes none. The sample's English edition now renders its uncaptioned
   picture, as its Chinese edition does.
 
 ### Fixed
