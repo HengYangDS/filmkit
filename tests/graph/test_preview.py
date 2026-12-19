@@ -188,7 +188,6 @@ def test_an_audit_only_preview_stages_a_chapter_and_judges_it_as_the_gate_does(
         "declaration.identity",
         "declaration.editions.codes",
         "declaration.picture",
-        "declaration.editions.zh.picture",
     }
     assert {key: judged[key] for key in named} == named
     assert "declaration_sha256" not in judged
@@ -349,7 +348,7 @@ def test_a_preview_draws_its_captioned_stage_muxes_its_sound_and_scans_it_from_i
     assert command[command.index("render") + 1] == str(folder / "stage")
     assert command[command.index("--spans") + 1] == str(renderer.spans())
     assert repository.read(folder / "stage" / STAGE_RECORD)["picture"] == "captioned"
-    assert given["checked"] == [(folder / "picture.mp4", "rendered", 5, (1920, 1080))]
+    assert given["checked"] == [(folder / "picture.mp4", 5, (1920, 1080))]
     (muxed,) = given["muxed"]
     sound = muxed.index("-ss")
     assert muxed[sound : sound + 6] == ["-ss", "2", "-t", "5", "-i", str(edition.soundtrack)]

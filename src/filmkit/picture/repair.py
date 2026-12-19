@@ -38,7 +38,6 @@ from pathlib import Path
 
 import filmkit.child_processes as child_processes
 import filmkit.graph.runs as seam
-import filmkit.picture.derivation as derivation
 import filmkit.picture.equivalence as equivalence
 import filmkit.picture.faults as faults
 import filmkit.picture.rendering as rendering
@@ -166,16 +165,9 @@ def render_and_compare(edition: Edition, attempt: dict, deadline: float, number:
     for name in attempt["faults"]:
         captions = name == "captioned"
         try:
-            if captions:
-                with seam.node(edition.code, "render-picture", attempt=number, refusals=REFUSALS):
-                    rendering.render_picture(edition, deadline, captions=True)
-            else:
-                # The uncaptioned picture's render states why it is rendered and not derived.
-                node = "render-picture-uncaptioned"
-                with seam.node(
-                    edition.code, node, way="rendered", attempt=number, refusals=REFUSALS
-                ):
-                    derivation.render_uncaptioned(edition, deadline)
+            node = "render-picture" if captions else "render-picture-uncaptioned"
+            with seam.node(edition.code, node, attempt=number, refusals=REFUSALS):
+                rendering.render_picture(edition, deadline, captions=captions)
         finally:
             receipt = edition.rendered(captions).receipt
             if receipt.is_file():
@@ -206,14 +198,6 @@ def repair_pictures(
         msg = f"A repair makes at least one attempt, not {attempts}"
         raise PictureError(msg)
     record = current_record(edition)
-    if "derived" in record.get("encoded", {}) and record.get("verdict") != "pass":
-        msg = (
-            f"The {edition.code} pair is derived, which rendering a picture again does not repair: "
-            f"{'; '.join(record['findings'])}; run "
-            f"{target('render-picture-uncaptioned', edition.code)}, then "
-            f"{target('compare-pictures', edition.code)}"
-        )
-        raise PictureError(msg)
     named = faults.repairable(record, edition.code)
     numbers: list[int] = []
     while named:

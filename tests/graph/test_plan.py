@@ -466,8 +466,8 @@ def test_an_edit_of_a_table_no_node_reads_reaches_the_source_check_alone(judging
         for name in ("render-picture", "render-picture-uncaptioned"):
             node, edition = table.node(f"{name}:{code}")
             assert "declaration" not in engine_chain.aside(name, edition), name
-            # The gate's record, or for a derived picture the captioned one, rendered after it.
-            assert {"picture_gates", "captioned_picture"} & set(node.inputs(edition)), name
+            # The gate's record, rendered after it.
+            assert "picture_gates" in node.inputs(edition), name
 
 
 def test_a_group_s_target_lists_its_nodes_and_every_node_upstream_by_path_and_wait(judging):

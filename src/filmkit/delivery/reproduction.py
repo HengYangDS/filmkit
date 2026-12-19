@@ -20,7 +20,7 @@ picture the renderer drew (design decision 13 of build-a-film-by-its-verbs). A f
 another FFmpeg, or whose record states none, is compared before encoding where FFmpeg encodes:
 its audio through the soundtrack's recorded bytes, and its picture through the drawn-frame
 digest of the UHD picture it carries or is encoded from, where the renderer drew that picture
-for the release and for the rebuild; a derived picture, and any picture of a record without an
+for the release and for the rebuild; any picture whose receipt or record states no digest or no
 encoder, by decoded frames against the floor. The report names both encoders for each film.
 
 A release publishes either all four films of each edition, with the uncaptioned picture's stage
@@ -112,9 +112,9 @@ class EditionRecord(Declared):
     """What an edition's published films were made from, and each film's PSNR floor.
 
     `ffmpeg` states, for each published film, the FFmpeg that encoded it, and `drawn_sha256`
-    each of the edition's UHD pictures that the renderer drew by its drawn-frame digest; a
-    picture derived from another is drawn by none and has none. A record written before the
-    release that added them states neither, and its films are of an unknown encoder.
+    each of the edition's UHD pictures by its drawn-frame digest. A record written before the
+    release that added them states neither, and its films are of an unknown encoder; one written
+    while an uncaptioned picture could be derived from the captioned one holds no digest for it.
     """
 
     soundtrack_sha256: Digest
@@ -252,8 +252,8 @@ def load() -> Release:
 
 def drawn(edition: production.Edition) -> dict[str, str]:
     """The drawn-frame digest of each of the edition's UHD pictures that the renderer drew, by
-    the picture's name, as its render receipt states it. A derived picture's receipt states
-    none, nor does a picture without a receipt."""
+    the picture's name, as its render receipt states it. A receipt written before the renderer
+    stated a digest states none, nor does a picture without a receipt."""
     found = {}
     for captions in (True, False):
         picture = edition.rendered(captions)

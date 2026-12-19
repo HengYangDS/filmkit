@@ -12,7 +12,6 @@ import pytest
 import filmkit.child_processes as child_processes
 import filmkit.media as media
 import filmkit.picture.browser as picture_browser
-import filmkit.picture.derivation as derivation
 import filmkit.picture.draft as picture_draft
 import filmkit.picture.encoding as encoding
 import filmkit.picture.renderer as picture_renderer
@@ -123,7 +122,8 @@ def test_a_library_that_is_not_the_pinned_one_is_named_as_itself_on_any_host(fil
     drawn = picture_renderer.drawn_by({"text_renderer": "system", "binary": linux})
     assert (drawn["binary"]["package"], drawn["binary"]["integrity"]) == (linux["package"], None)
     assert "@napi-rs/canvas-linux-x64-gnu" in picture_renderer.unqualified({"renderer": drawn})
-    # The receipt still validates as the engine's renderer: only a derivation asks for the pin.
+    # The receipt still validates as the engine's renderer: only the qualification asks for the
+    # pin.
     picture_renderer.require_receipt_renderer({"renderer": drawn})
 
 
@@ -173,20 +173,16 @@ def test_a_stage_holds_the_data_its_document_inlines(film_root):
         picture_rendering.require_current_stage(edition, captioned)
 
 
-def test_a_rendered_picture_is_encoded_as_its_derived_twin_is(film_root):
+def test_both_pictures_are_encoded_by_one_definition(film_root):
     # One definition for both pictures of an edition, held here option by option.
-    assert (
-        derivation.ENCODER
-        == encoding.encoder(FPS)
-        == (
-            *("-c:v", "libx264", "-preset", "veryfast", "-crf", "12"),
-            *("-g", "120", "-keyint_min", "120", "-sc_threshold", "0", "-bf", "0"),
-            *("-pix_fmt", "yuv420p"),
-        )
+    assert encoding.encoder(FPS) == (
+        *("-c:v", "libx264", "-preset", "veryfast", "-crf", "12"),
+        *("-g", "120", "-keyint_min", "120", "-sc_threshold", "0", "-bf", "0"),
+        *("-pix_fmt", "yuv420p"),
     )
     stage = Edition("zh").picture_stage
     command = picture_renderer.command(stage, stage.with_suffix(".mp4"), FPS, 4)
-    assert json.loads(command[command.index("--encoder") + 1]) == list(derivation.ENCODER)
+    assert json.loads(command[command.index("--encoder") + 1]) == list(encoding.encoder(FPS))
     assert command[command.index("--group") + 1] == "120"
     # A draft's ten frames a second keep the two seconds between keyframes.
     draft = picture_renderer.command(stage, stage.with_suffix(".mp4"), 10, 1)

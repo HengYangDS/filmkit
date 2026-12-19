@@ -82,28 +82,19 @@ GREY = "scale=out_range=full,format=gray"
 # How every decode starts, and how it writes its frames: raw grey, one plane per frame.
 DECODE = ["ffmpeg", "-v", "error", "-nostdin"]
 RAW = ["-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"]
-# The command that renders the captioned picture again, what it takes to render the other one,
-# and the command that renders again each picture that holds a fault and compares the two again.
-# Only a rendered pair is scanned here, and its uncaptioned picture's edition declares
-# `uncaptioned_picture = "rendered"` or its captioned picture no render by the pinned build, so
-# the node renders it rather than deriving it (`filmkit.picture.derivation`).
+# The command that renders again each picture that holds a fault and compares the two again.
 REPAIR = "python -m filmkit.picture.repair --language {code}"
 
 
 def render_again(code: str, picture: str) -> str:
-    """What renders one picture of a rendered pair again: the picture's file removed, since a
-    build runs nothing for a node that is fresh, and then the node built; the uncaptioned one
-    from its own stage, which the edition's table declares as `uncaptioned_picture = "rendered"`."""
+    """What renders one picture of a pair again from its own stage: the picture's file removed,
+    since a build runs nothing for a node that is fresh, and then the node built."""
     from filmkit.production import Edition
 
     captions = picture == "captioned"
     removed = repository.relative(Edition(code).rendered(captions).file)
-    if captions:
-        command = target("render-picture", code)
-    else:
-        declared = f'uncaptioned_picture = "rendered" in [editions.{code}]'
-        command = f"{target('render-picture-uncaptioned', code)} with {declared}"
-    return f"{command}, after removing {removed}"
+    node = "render-picture" if captions else "render-picture-uncaptioned"
+    return f"{target(node, code)}, after removing {removed}"
 
 
 def apart(a: np.ndarray, b: np.ndarray) -> np.ndarray:

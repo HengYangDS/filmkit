@@ -970,43 +970,24 @@ An edition's script SHALL hold `chapters`, from each chapter's id to its title, 
 - **WHEN** a script declares `source` or `timing_state`
 - **THEN** the engine refuses when it loads, naming the script and the key, and says that `filmkit edit --successors` removes it
 
-### Requirement: An edition declares how its uncaptioned picture is made
+### Requirement: An edition's table holds its four own values
 
-An edition MAY declare `uncaptioned_picture` in its table as `derived` or `rendered`; one that declares none declares `rendered`. A rendered edition's uncaptioned picture SHALL be rendered from its own stage. A derived edition's SHALL be derived from its captioned picture, unless that picture is no render by the pinned canvas build, when it SHALL be rendered and say why. The loader SHALL refuse another value, and `[picture] capture` and `native_uncaptioned`.
-
-#### Scenario: An edition that takes the default way
-
-- **WHEN** the Chinese edition declares no `uncaptioned_picture`
-- **THEN** `render-picture-uncaptioned:zh` renders its own stage
-
-#### Scenario: Editions that declare different ways
-
-- **WHEN** the sample's English edition declares `uncaptioned_picture = "derived"` and its Chinese edition declares none
-- **THEN** `render-picture-uncaptioned:zh` renders its own stage and the English uncaptioned picture is derived
-
-#### Scenario: Another value
-
-- **WHEN** an edition declares `uncaptioned_picture = "drawn"`
-- **THEN** the engine refuses when it loads, naming `editions.<code>.uncaptioned_picture`
-
-#### Scenario: The keys withdrawn from the picture table
-
-- **WHEN** the declaration states `[picture] capture = "software"` or `native_uncaptioned = ["zh"]`
-- **THEN** the engine refuses when it loads, beside the declaration's other problems, naming each key and `uncaptioned_picture` in the editions' tables
-
-### Requirement: An edition's table holds its five own values
-
-An edition's `summary`, `caption_terms`, `clarity_minimum_db`, `speaking_rate_limit` and `uncaptioned_picture` SHALL stand in its table, `[editions.<code>]`, and in no other table of the declaration. The loader SHALL refuse `[narration.flow] speaking_rate_limit`, naming the editions' tables where each line stands now.
+An edition's `summary`, `caption_terms`, `clarity_minimum_db` and `speaking_rate_limit` SHALL stand in its table, `[editions.<code>]`, and in no other table of the declaration. The loader SHALL refuse `[narration.flow] speaking_rate_limit`, naming the editions' tables where each line stands now.
 
 #### Scenario: An edition added
 
 - **WHEN** a film declares a third edition
-- **THEN** its summary, its caption terms, its clarity floor, and its speaking-rate line and its uncaptioned picture's way where it states them, stand in its table and in no other
+- **THEN** its summary, its caption terms, its clarity floor, and its speaking-rate line where it states one, stand in its table and in no other
 
 #### Scenario: A speaking-rate line under the flow
 
 - **WHEN** the declaration states `[narration.flow] speaking_rate_limit = { en = 6.90 }`
 - **THEN** the engine refuses when it loads, naming the key and `speaking_rate_limit` in `[editions.en]`, beside the declaration's other problems
+
+#### Scenario: A key of the uncaptioned picture's way
+
+- **WHEN** an edition's table states `uncaptioned_picture`, or `[picture]` states `capture` or `native_uncaptioned`
+- **THEN** the engine refuses when it loads, naming each key and saying to remove it, since both pictures of an edition are drawn from their own stages
 
 ### Requirement: The source check holds each document's stated versions to the film's pins
 

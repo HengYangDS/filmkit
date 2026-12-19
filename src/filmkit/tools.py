@@ -6,10 +6,9 @@ bytes differ from the package's, and runs the named tool from that copy with Nod
 root: its imports resolve from the film's npm packages and its paths from the film. The tools
 check the film's picture and players, so each first stops where the film installs another renderer
 version than the one the engine renders with, and a browser check runs the browser the supply
-installs. The frame,
-motion and detail audits, the caption equivalence and the band audit measure text by the advance
-widths of the film's declared faces (`filmkit.picture.metrics`), which a run names to them in
-`FILMKIT_TEXT_METRICS` unless the caller names its own table.
+installs. The frame, motion and detail audits and the caption equivalence measure text by the
+advance widths of the film's declared faces (`filmkit.picture.metrics`), which a run names to them
+in `FILMKIT_TEXT_METRICS` unless the caller names its own table.
 
 Inside `outside_the_film` the modules are copied into a temporary folder outside the film instead,
 beside a link to the film's npm packages, so that a run writes nothing below the film's root, as
@@ -78,7 +77,6 @@ TOOLS = {
     # The mass audit draws the uncaptioned stage with the stage's own faces, as the renderer does.
     "mass-audit": Tool("picture/mass-audit.mjs"),
     "caption-equivalence": Tool("picture/caption-equivalence.mjs", measures=True),
-    "band-audit": Tool("picture/band-audit.mjs", measures=True),
     "player-check": Tool("delivery/player-check.mjs", browses=True),
     "whole-turns": Tool("picture/whole-turns.mjs", browses=True),
     "anchor-reads": Tool("picture/anchor-reads.mjs"),

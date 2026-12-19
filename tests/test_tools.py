@@ -229,7 +229,6 @@ def test_a_film_without_node_on_its_path_cannot_run_its_tools(film, monkeypatch)
 def test_the_engine_names_each_tool_by_its_module():
     assert sorted(tools.TOOLS) == [
         "anchor-reads",
-        "band-audit",
         "caption-equivalence",
         "detail-audit",
         "frame-audit",

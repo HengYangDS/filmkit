@@ -96,6 +96,9 @@ PLACE = places("<code>", "<slug>")
 # What the refusal of each key an edition's code derives says to do.
 BY_CODE = "remove it: the engine takes the edition's language from its code"
 
+# What the refusal of each way of making the uncaptioned picture says to do.
+DRAWN = "remove it: both pictures of an edition are drawn from their own stages"
+
 # The rows that carry no release, in the table's order.
 UNGROUPED = (
     Withdrawn(
@@ -117,17 +120,8 @@ UNGROUPED = (
         "remove it: where [picture.spacing] declares no row, no row gap is refused, as with false",
         when=False,
     ),
-    Withdrawn(
-        "picture",
-        "capture",
-        'remove it, and state uncaptioned_picture = "derived" in [editions.<code>] for each '
-        "edition whose picture is derived",
-    ),
-    Withdrawn(
-        "picture",
-        "native_uncaptioned",
-        "remove it: an edition that states no uncaptioned_picture renders its own",
-    ),
+    Withdrawn("picture", "capture", DRAWN),
+    Withdrawn("picture", "native_uncaptioned", DRAWN),
     Withdrawn(
         "flow",
         "speaking_rate_limit",
@@ -308,6 +302,7 @@ UNGROUPED = (
         f"remove it and move the cover to {PLACE.cover}, the place the "
         "file prefix and the edition's code derive",
     ),
+    Withdrawn("edition", "uncaptioned_picture", DRAWN),
 )
 # Each release's renamed rows of the kinds a part holds, one group a release, oldest first.
 GROUPS = (

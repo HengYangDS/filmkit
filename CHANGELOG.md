@@ -81,6 +81,21 @@ FILE` narrates every thought of the edition once from the recording, at the seed
   were bound before this release keeps passing, with those lines; to bind a new reference it
   runs `filmkit qualify` first. No film's output bytes change until it binds a reference.
 
+### Removed
+
+- **BREAKING: an edition's uncaptioned picture is always drawn from its own stage** (OpenSpec
+  Change `draw-both-pictures`). The key `uncaptioned_picture` is withdrawn: the loader refuses it
+  in `[editions.<code>]`, saying to remove it, and the withdrawn `[picture] capture` and
+  `native_uncaptioned` now say the same. The derived picture goes with what proved it: the
+  derivation, its ground and edge-row checks, the tool `band-audit`, the scan of the caption band
+  in the derivation, the derived pair's comparison by its receipt, and the 1080p uncaptioned film
+  painted from the captioned picture. Each film is encoded from the picture it shows, and its
+  package member no longer names a `source`. A film removes the withdrawn keys it states. A film
+  whose uncaptioned picture was derived, as ddwg-film's is under engine 0.45.0, changes the bytes
+  of the two uncaptioned films of each edition and rebuilds and compares before it releases; a film that rendered
+  it, as `ethos-film` does, changes none. The sample's English edition now renders its uncaptioned
+  picture, as its Chinese edition does.
+
 ### Fixed
 
 - **A run of the standing key that removes one of its outputs fails** (OpenSpec Change

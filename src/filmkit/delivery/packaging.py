@@ -62,7 +62,6 @@ from filmkit.delivery.player import (
 from filmkit.delivery.track_language import set_chapter_language
 from filmkit.film import FILM
 from filmkit.graph import places as place_rule
-from filmkit.picture.derivation import film_source
 from filmkit.picture.equivalence import require_equivalence
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, validate_picture
 from filmkit.production import RENDITIONS
@@ -437,10 +436,10 @@ def audio_arguments() -> tuple[str, ...]:
 def encode_command(
     edition: Edition, rendition: Rendition, intermediate: Path, created_at: str
 ) -> list[str]:
-    """The FFmpeg command that muxes the rendition's picture, the soundtrack and the chapters
-    into one film; the picture it reads is `filmkit.picture.derivation.film_source`'s."""
+    """The FFmpeg command that muxes the picture the rendition shows, the soundtrack and the
+    chapters into one film."""
     language, names = edition.declaration.iso639_2, track_names(edition)
-    picture, mapped, video = film_source(edition, rendition)
+    picture = edition.rendered(rendition.captions).file
     tags = [
         *(f"{key}={value}" for key, value in release_tags(edition, rendition)),
         f"creation_time={created_at}",
@@ -460,14 +459,14 @@ def encode_command(
         "-i",
         str(edition.chapter_metadata),
         "-map",
-        mapped,
+        "0:v:0",
         "-map",
         "1:a:0",
         "-map_metadata",
         "2",
         "-map_chapters",
         "2",
-        *video,
+        *rendition.video,
         *keyframe_options(rendition),
         "-bsf:v:0",
         video_tags(rendition),
@@ -609,9 +608,9 @@ def package_rendition(
 ) -> dict:
     """Encode, finish and check one film in the work folder, then link it into place.
 
-    Returns the film's package member, which names the picture it carries and, as `source`, the
-    picture file its encode read (`filmkit.picture.derivation.film_source`). A film or work file
-    already in place is preserved for inspection, as is the work of a failed step.
+    Returns the film's package member, which names the picture it carries, whose file its encode
+    read. A film or work file already in place is preserved for inspection, as is the work of a
+    failed step.
     """
     if target.exists():
         msg = f"Preserve existing film output: {target}"
@@ -630,9 +629,8 @@ def package_rendition(
     set_chapter_language(finished, edition.declaration.iso639_2)
     check_delivered_film(finished, edition, rendition)
     target.hardlink_to(finished)
-    picture, source = edition.rendered(rendition.captions).name, film_source(edition, rendition)[0]
-    member = {"path": target.name, "sha256": sha(target), "picture": picture}
-    member |= {"source": source.name, "commands": commands}
+    picture = edition.rendered(rendition.captions).name
+    member = {"path": target.name, "sha256": sha(target), "picture": picture, "commands": commands}
     finished.unlink()
     intermediate.unlink()
     return member

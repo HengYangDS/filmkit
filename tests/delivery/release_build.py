@@ -50,9 +50,10 @@ ENCODERS = {"FFmpeg": FFMPEG}
 
 @dataclass
 class Built:
-    """A reviewed build of both editions, each uncaptioned picture derived, which the film's own
-    folder below a host's root holds, the version the fixture bound it with, and each stage the
-    staging's check was asked for."""
+    """A reviewed build of both editions, which the film's own folder below a host's root holds,
+    the version the fixture bound it with, each stage the staging's check was asked for, and
+    each picture, by edition and whether it holds captions, whose sources changed after its
+    stage was staged (`stale`): its document stands, and the staging refuses it."""
 
     root: Path
     folder: Path
@@ -60,6 +61,7 @@ class Built:
     fixture_version: str
     monkeypatch: pytest.MonkeyPatch
     asked: list = field(default_factory=list)
+    stale: set = field(default_factory=set)
 
     @property
     def manifest(self) -> Path:
