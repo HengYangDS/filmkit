@@ -1,0 +1,79 @@
+/** Compose a film's picture: bundle its picture/film/ modules with the engine's drawing library
+ * into one classic script. Library modules resolve as filmkit/<path> into their own namespace,
+ * so each library module's comment names filmkit:<path> and the bundle's bytes depend on neither
+ * the engine's nor the film's folder. The film's values reach the library only through
+ * film/palette.js, which resolves to the film's picture/film/palette.js. */
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { build } from "esbuild";
+
+export const ENTRY = "picture/film/playback.js";
+const BANNER = `/* Composed from picture/film/ by filmkit: edit the modules, not this file. */
+"use strict";`;
+const LIBRARY = /^filmkit\/(.+)$/;
+const FILM = /^film\/(.+)$/;
+
+async function bundle(options) {
+  try {
+    return await build(options);
+  } catch (error) {
+    const first = error?.errors?.[0]?.text ?? error?.message ?? String(error);
+    throw new Error(first);
+  }
+}
+
+/** The composed text: the film's modules and the library's, in import order, unminified, with
+ * each module's path as a comment. */
+export async function compose({ root, library }) {
+  const composed = await bundle({
+    absWorkingDir: root,
+    entryPoints: [ENTRY],
+    bundle: true,
+    format: "esm",
+    charset: "utf8",
+    legalComments: "none",
+    logLevel: "silent",
+    banner: { js: BANNER },
+    write: false,
+    plugins: [
+      {
+        name: "filmkit-library",
+        setup(instance) {
+          instance.onResolve({ filter: LIBRARY }, (args) => {
+            const path = args.path.replace(LIBRARY, "$1");
+            try {
+              readFileSync(join(library, path));
+            } catch {
+              throw new Error(
+                `The film imports ${args.path}, which the engine library does not hold`,
+              );
+            }
+            return { path, namespace: "filmkit" };
+          });
+          instance.onLoad({ filter: /.*/, namespace: "filmkit" }, (args) => ({
+            contents: readFileSync(join(library, args.path), "utf8"),
+            loader: "js",
+          }));
+          instance.onResolve({ filter: FILM }, (args) => ({
+            path: join(root, "picture/film", args.path.replace(FILM, "$1")),
+          }));
+        },
+      },
+    ],
+  });
+  return composed.outputFiles[0].text;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [root, library, output] = process.argv.slice(2);
+  try {
+    const text = await compose({ root, library });
+    if (output) writeFileSync(output, text);
+    else process.stdout.write(text);
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    process.exit(1);
+  }
+}

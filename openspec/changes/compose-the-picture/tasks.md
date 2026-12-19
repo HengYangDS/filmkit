@@ -1,7 +1,7 @@
 ## 1. esbuild and the composer
 
-- [ ] 1.1 Red: in `tests/picture/test_compose.py`, composing a film's `picture/film/` with a `filmkit/<path>` import and a `film/palette.js` import makes one file whose module comments name `filmkit:<path>` for the library and the film's relative path for the film's own; the same modules composed from two working folders give equal bytes; a `filmkit/` import the library lacks is refused in one message naming the import; esbuild installed at a version other than 0.28.2 is refused naming both versions.
-- [ ] 1.2 `package.json` and `package-lock.json` add esbuild 0.28.2 exactly; `src/filmkit/picture/compose.mjs` is the esbuild call with the namespace plugin of design decision 2; `src/filmkit/picture/composition.py` owns the place, the pinned version check, the entry and the inputs; 1.1 passes.
+- [x] 1.1 Red: in `tests/picture/test_compose.py`, composing a film's `picture/film/` with a `filmkit/<path>` import and a `film/palette.js` import makes one file whose module comments name `filmkit:<path>` for the library and the film's relative path for the film's own; the same modules composed from two working folders give equal bytes; a `filmkit/` import the library lacks is refused in one message naming the import; esbuild installed at a version other than 0.28.2 is refused naming both versions.
+- [x] 1.2 `package.json` and `package-lock.json` add esbuild 0.28.2 exactly; `src/filmkit/picture/compose.mjs` is the esbuild call with the namespace plugin of design decision 2; `src/filmkit/picture/composition.py` owns the place, the pinned version check, the entry and the inputs; 1.1 passes.
 
 ## 2. The library's first modules
 
