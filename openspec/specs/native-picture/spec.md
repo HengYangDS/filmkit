@@ -51,7 +51,7 @@ The engine SHALL read a film's `@font-face` rules once, for the audits' text tab
 
 ### Requirement: A rendered picture is encoded on the engine's keyframe grid
 
-A render SHALL encode its frames with x264 by the one definition the derived picture is encoded by: at the same rate factor, with no B-frame, a keyframe at every 2 s from the first frame and nowhere else, 4:2:0 chroma in limited range, with BT.709 stated as its matrix, primaries and transfer, every frame on the frame rate's grid. A picture joined from spans SHALL hold the keyframes that one process writes, and validation SHALL refuse a rendered picture whose keyframes leave that grid.
+A render of either picture SHALL encode its frames with x264 by one definition: at one rate factor, with no B-frame, a keyframe at every 2 s from the first frame and nowhere else, 4:2:0 chroma in limited range, with BT.709 stated as its matrix, primaries and transfer, every frame on the frame rate's grid. A picture joined from spans SHALL hold the keyframes that one process writes, and validation SHALL refuse a rendered picture whose keyframes leave that grid.
 
 #### Scenario: A rendered picture is validated
 

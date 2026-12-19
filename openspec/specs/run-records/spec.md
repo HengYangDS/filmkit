@@ -63,25 +63,6 @@ A node SHALL state the editions it applies to, every edition by default, and the
 - **WHEN** a film's chain qualifies the renderer for one edition, its first declared one or the one `[picture] qualified_edition` names
 - **THEN** the table holds no `qualify-renderer` of any other edition, and a plan of that build states every node fresh
 
-### Requirement: Freshness compares size and time first and hashes only on change
-
-A node SHALL be fresh when its record passed, binds the running engine and pins and the inputs of the way it recorded, and every input and output has its recorded size and time or else its recorded SHA-256, an input another node wrote judged by its record. It SHALL be stale otherwise, each reason named; behind when a node upstream of it by its inputs is stale, behind, failed or unrecorded; and waiting as "A node held by a gate is waiting, not behind" states.
-
-#### Scenario: A touched file is hashed once and stays fresh
-
-- **WHEN** a script's modification time changes and its bytes do not
-- **THEN** the plan hashes that script once, finds its digest unchanged and reports every node that reads it fresh
-
-#### Scenario: An edited script makes its readers stale
-
-- **WHEN** a script's bytes change
-- **THEN** every node that binds the script whole, or a part of it that the change reaches, is stale with that input named, and every node after them by its inputs is behind
-
-#### Scenario: The uncaptioned picture's inputs follow its way
-
-- **WHEN** the Chinese edition declares its uncaptioned picture rendered and the English edition declares it derived, as the sample declares
-- **THEN** the Chinese record states the way `rendered` and binds its own stage, the English states `derived` and binds the captioned picture, and each is judged by its own way's inputs
-
 ### Requirement: Each node's host class is measured as the host rules measure it
 
 Each run SHALL record its CPU time over its wall time, every waited-for descendant included, and its process tree's summed `%cpu` sampled every five seconds. A node SHALL be `gpu` where it declares model work, else `heavy` where this run or its previous record measured over two cores by either measure, else `light`. A node without a record SHALL be `unmeasured`.
@@ -736,7 +717,7 @@ A node that drives the browser, `check-picture`, `geometry-check` or `player-che
 
 - **WHEN** `FILM_CHROMIUM_PATH` names another browser build after a whole build
 - **THEN** `check-picture`, `geometry-check` and `player-check-cover` of each edition are stale, each naming the build it recorded and the other build's SHA-256, and no node that drives no browser is stale by the build
-- **AND** once `check-picture` of an edition has run under that build, its gate record, which names each report in the run's key folder, has changed, and `render-picture` of that edition, and `render-picture-uncaptioned` in its rendered way, are stale by that record
+- **AND** once `check-picture` of an edition has run under that build, its gate record, which names each report in the run's key folder, has changed, and `render-picture` and `render-picture-uncaptioned` of that edition are stale by that record
 
 ### Requirement: The plan states what the build and the narration of its targets refuse
 
@@ -903,3 +884,22 @@ The declaration's `[[chapters]]` SHALL be the table `chapters`, with the parts `
 
 - **WHEN** the English edition's `caption_terms` are edited after a whole build
 - **THEN** `narrate:en`, `assemble:en` and `check-sound:en` are stale by `editions.en.captions`, and no Chinese node
+
+### Requirement: Freshness compares size and time first, and a digest only on a change
+
+A node SHALL be fresh when its record passed, binds the running engine and pins and the inputs of the way it recorded, and every input and output has its recorded size and time or else its recorded SHA-256, an input another node wrote judged by its record. It SHALL be stale otherwise, each reason named; behind when a node upstream of it by its inputs is stale, behind, failed or unrecorded; and waiting as "A node held by a gate is waiting, not behind" states.
+
+#### Scenario: A touched file is hashed once and stays fresh
+
+- **WHEN** a script's modification time changes and its bytes do not
+- **THEN** the plan hashes that script once, finds its digest unchanged and reports every node that reads it fresh
+
+#### Scenario: An edited script makes its readers stale
+
+- **WHEN** a script's bytes change
+- **THEN** every node that binds the script whole, or a part of it that the change reaches, is stale with that input named, and every node after them by its inputs is behind
+
+#### Scenario: The uncaptioned picture reads its own stage
+
+- **WHEN** the sample film's uncaptioned pictures are planned
+- **THEN** each edition's `render-picture-uncaptioned` binds that edition's uncaptioned stage and no captioned picture

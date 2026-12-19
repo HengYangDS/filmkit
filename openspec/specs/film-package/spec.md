@@ -47,25 +47,6 @@ The player check SHALL open every delivered player from its folder in a real bro
 - **WHEN** a player links a file the delivery does not hold
 - **THEN** the readback fails, names the page and the link, and delivery refuses
 
-### Requirement: Each edition delivers its films with and without captions
-
-Each edition SHALL deliver four films: `uhd` and `1080p-captioned`, which show its captioned picture, and `uhd-uncaptioned` and `1080p-uncaptioned`, which show its uncaptioned one, with one soundtrack, chapters, release metadata and cover. The film package SHALL bind both pictures and their equivalence record, and each film SHALL name the picture it shows and the picture file its encode read: its own picture, but the captioned one, painted, for the `1080p-uncaptioned` film of a derived pair.
-
-#### Scenario: An edition packaged
-
-- **WHEN** an edition with both pictures compared is packaged
-- **THEN** its folder holds the four films, and its package names each film's picture
-
-#### Scenario: A derived pair packaged
-
-- **WHEN** an edition whose uncaptioned picture is derived is packaged
-- **THEN** its `1080p-uncaptioned` film is recorded as showing the uncaptioned picture and as read from the captioned picture's file, and every other film as read from the file of the picture it shows
-
-#### Scenario: A record that names another file
-
-- **WHEN** a repair renders an edition's picture again after its package was made, so that the package's record names a picture file other than the one that stands
-- **THEN** `filmkit verify` refuses that edition's `package-film` as stale, naming its picture input
-
 ### Requirement: A viewer turns the captions on and off
 
 The player SHALL open on the viewing film with its captions and SHALL offer one captions control, pressed while the captions show, whose words say whether they do in the edition's language. The control SHALL switch to the other film of the same version, and a version button to its version's film with the captions as they are; each switch SHALL keep the time and whether the film plays.
@@ -343,25 +324,6 @@ Packaging SHALL encode each 1080p film with the x264 encoder at a constant rate 
 - **WHEN** a film of four seconds at 60 frames per second is encoded with the 1080p options
 - **THEN** its keyframes stand at frames 0 and 120 and at no other frame
 
-### Requirement: No picture or film holds B-frames
-
-Every rendered picture, derived picture and delivered film SHALL hold its frames in the order they are shown, without B-frames, as every film delivered before does. The validation of a picture, packaging's check of a finished film and the verifier's check of a delivered film SHALL each refuse a picture stream for which FFprobe reports B-frames.
-
-#### Scenario: The four films of a derived pair
-
-- **WHEN** a captioned picture, the picture derived from it and the four films packaged from the pair are made by the engine's commands
-- **THEN** FFprobe reports no B-frames in the derived picture or in any of the four films, and packaging's check and the verifier's pass each film
-
-#### Scenario: A film encoded with B-frames
-
-- **WHEN** a 1080p film is encoded with x264's default B-frames
-- **THEN** packaging refuses the finished film and links none into place, and the verifier refuses the same file, naming B-frames
-
-#### Scenario: A derived picture with B-frames
-
-- **WHEN** a derived picture's stream holds B-frames
-- **THEN** its validation refuses it, naming B-frames
-
 ### Requirement: A delivery's destination is the caller's, the host's or the platform's videos folder
 
 The delivery SHALL fill, in this order: the folder `--destination` names; the film's declared delivery folder below the root `FILMKIT_DELIVERY_ROOT` names; that folder below the user's videos folder, `~/Movies` on macOS and elsewhere the XDG videos directory. The engine SHALL name no other folder of a host. The delivery's readback and the command's summary SHALL state the destination and the rule that gave it.
@@ -462,7 +424,7 @@ Before it reads a player or changes anything, and in a dry run too, the delivery
 
 #### Scenario: A stale uncaptioned stage
 
-- **WHEN** an edition's uncaptioned picture was derived and its staged document differs from the one its sources stage now
+- **WHEN** an edition's uncaptioned staged document differs from the one its sources stage now
 - **THEN** the command refuses in one line that names the edition and the uncaptioned picture, and no file changes
 
 #### Scenario: An edition without a recorded review
@@ -662,35 +624,6 @@ Recording a release SHALL run `filmkit verify` before it stages an asset or writ
 
 - **WHEN** the release is recorded after `entry` wrote the entry page and each edition's `package-film` ran
 - **THEN** recording writes the manifest and stages the assets
-
-### Requirement: Encoded streams are compared within one encoder version, and before encoding across versions
-
-The release record SHALL state each film's FFmpeg version and each drawn UHD picture's drawn-frame digest. `filmkit verify --release` SHALL compare encoded audio and pictures only under the recorded version; under another, the audio through the soundtrack's bytes and each drawn picture through its digest, naming both versions. A derived picture, and any picture of a record without a version, SHALL be compared by decoded frames against the floor.
-
-#### Scenario: A rebuild under another FFmpeg
-
-- **WHEN** a film released under FFmpeg 9.1 is rebuilt under another version from byte-equal soundtracks and pictures drawn to the recorded frame digests
-- **THEN** the comparison names both versions for the audio and the pictures, states them compared before encoding, and passes
-
-#### Scenario: A soundtrack that differs across versions
-
-- **WHEN** a film is rebuilt under another FFmpeg and one edition's soundtrack differs from its recorded bytes
-- **THEN** the comparison refuses, naming the soundtrack
-
-#### Scenario: Under the recorded version
-
-- **WHEN** the running FFmpeg is the version the record states
-- **THEN** each film's audio and picture are compared as the reproduction standard states
-
-#### Scenario: A record from before this rule
-
-- **WHEN** a release record states no FFmpeg version and no drawn-frame digest
-- **THEN** the comparison reports the recorded encoder as unknown, compares the audio through the soundtrack's bytes and each film's picture by decoded frames against its floor
-
-#### Scenario: A derived uncaptioned picture across versions
-
-- **WHEN** an edition's uncaptioned picture was derived from its captioned one and the film is rebuilt under another FFmpeg
-- **THEN** its uncaptioned films are compared by decoded frames against their floors, and its captioned films through the drawn-frame digest
 
 ### Requirement: The release record stands beside the film's declaration
 
@@ -1107,3 +1040,55 @@ end, and refuse naming the failed asset.
 
 - **WHEN** an upload fails while another upload is in progress
 - **THEN** the uploads not yet started are cancelled, the running upload ends, and the command refuses naming the failed asset
+
+### Requirement: Each edition delivers four films, each read from the picture it shows
+
+Each edition SHALL deliver four films: `uhd` and `1080p-captioned`, which show its captioned picture, and `uhd-uncaptioned` and `1080p-uncaptioned`, which show its uncaptioned one, with one soundtrack, chapters, release metadata and cover. The film package SHALL bind both pictures and their equivalence record, and each film SHALL name the picture it shows, and its encode SHALL read that picture's file.
+
+#### Scenario: An edition packaged
+
+- **WHEN** an edition with both pictures compared is packaged
+- **THEN** its folder holds the four films, its package names each film's picture, and each film's encode reads that picture's file
+
+#### Scenario: A record that names another file
+
+- **WHEN** a repair renders an edition's picture again after its package was made, so that the package's record names a picture file other than the one that stands
+- **THEN** `filmkit verify` refuses that edition's `package-film` as stale, naming its picture input
+
+### Requirement: No rendered picture or delivered film holds B-frames
+
+Every rendered picture and delivered film SHALL hold its frames in the order they are shown, without B-frames, as every film delivered before does. The validation of a picture, packaging's check of a finished film and the verifier's check of a delivered film SHALL each refuse a picture stream for which FFprobe reports B-frames.
+
+#### Scenario: The four films of a pair
+
+- **WHEN** both pictures of an edition and the four films packaged from them are made by the engine's commands
+- **THEN** FFprobe reports no B-frames in either picture or in any of the four films, and packaging's check and the verifier's pass each film
+
+#### Scenario: A film encoded with B-frames
+
+- **WHEN** a 1080p film is encoded with x264's default B-frames
+- **THEN** packaging refuses the finished film and links none into place, and the verifier refuses the same file, naming B-frames
+
+### Requirement: Encoded streams are compared within one encoder version, and drawn pictures by their digest across versions
+
+The release record SHALL state each film's FFmpeg version and each drawn UHD picture's drawn-frame digest. `filmkit verify --release` SHALL compare encoded audio and pictures only under the recorded version; under another, the audio through the soundtrack's bytes and each drawn picture through its digest, naming both versions. A picture whose record states no version or no drawn-frame digest SHALL be compared by decoded frames against the floor.
+
+#### Scenario: A rebuild under another FFmpeg
+
+- **WHEN** a film released under FFmpeg 9.1 is rebuilt under another version from byte-equal soundtracks and pictures drawn to the recorded frame digests
+- **THEN** the comparison names both versions for the audio and the pictures, states them compared before encoding, and passes
+
+#### Scenario: A soundtrack that differs across versions
+
+- **WHEN** a film is rebuilt under another FFmpeg and one edition's soundtrack differs from its recorded bytes
+- **THEN** the comparison refuses, naming the soundtrack
+
+#### Scenario: Under the recorded version
+
+- **WHEN** the running FFmpeg is the version the record states
+- **THEN** each film's audio and picture are compared as the reproduction standard states
+
+#### Scenario: A record from before this rule
+
+- **WHEN** a release record states no FFmpeg version and no drawn-frame digest
+- **THEN** the comparison reports the recorded encoder as unknown, compares the audio through the soundtrack's bytes and each film's picture by decoded frames against its floor
