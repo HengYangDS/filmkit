@@ -13,15 +13,13 @@ import {
   readTextMetrics,
   readTimeline,
 } from "../../src/filmkit/picture/headless-composition.mjs";
-import { authoredTimeline, SAMPLE, scratchFolder } from "./sample-film.mjs";
+import { authoredTimeline, putComposition, SAMPLE, scratchFolder } from "./sample-film.mjs";
 
-test("the composition is the picture/film.js of the film the tool runs in", async () => {
+test("the composition is the composed script of the film the tool runs in", async () => {
   const film = await mkdtemp(join(tmpdir(), "film-root-")),
     before = process.cwd();
   try {
-    await mkdir(join(film, "picture"));
-    await writeFile(
-      join(film, "picture/film.js"),
+    await putComposition(film,
       'var P = { ground: "#0F1519", ink: "#ECE8DF" };\n' +
         "window.renderFrame = (t) => { window.__filmLayout = { time: t, texts: [] }; };\n",
     );
@@ -137,9 +135,7 @@ test("each rendered frame hands over every paint with the scene that drew it", a
 test("a scene's paints are traced to their line of film.js and a composition's camera is its own", async () => {
   // A composition that opens each scene as `scenes["NN"] = function` and frames it with `cameraOf`.
   const root = await scratchFolder();
-  await mkdir(join(root, "picture"));
-  await writeFile(
-    join(root, "picture/film.js"),
+  await putComposition(root,
     [
       'var P = { ground: "#0F1519", ink: "#ECE8DF" };',
       "var ctx = document.getElementById('picture').getContext('2d');",
@@ -233,8 +229,7 @@ const BUNDLED = [
 
 test("a paint is traced to the scene's own line that called a shared helper, with its module", async () => {
   const root = await scratchFolder();
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), BUNDLED.join("\n"));
+  await putComposition(root, BUNDLED.join("\n"));
   const lineOf = (code) => `film.js:${BUNDLED.indexOf(code) + 1}`;
   process.chdir(root);
   try {
@@ -259,9 +254,7 @@ test("a paint is traced to the scene's own line that called a shared helper, wit
 
 test("the stage cuts a composition declares are read from its own stageCuts map", async () => {
   const root = await scratchFolder();
-  await mkdir(join(root, "picture"));
-  await writeFile(
-    join(root, "picture/film.js"),
+  await putComposition(root,
     [
       "var ctx = document.getElementById('picture').getContext('2d');",
       "var P = {};",
@@ -435,9 +428,7 @@ test("a composition opened with the declared faces measures its texts by them", 
   const film = await mkdtemp(join(tmpdir(), "film-root-")),
     before = process.cwd();
   try {
-    await mkdir(join(film, "picture"));
-    await writeFile(
-      join(film, "picture/film.js"),
+    await putComposition(film,
       'var P = { ground: "#0F1519" };\n' +
         'const ctx = document.getElementById("picture").getContext("2d");\n' +
         'window.renderFrame = () => { ctx.font = "10px Face"; window.__filmLayout = { width: ctx.measureText("aa").width, texts: [] }; };\n',
@@ -454,9 +445,7 @@ test("a composition opened with the declared faces measures its texts by them", 
 
 test("a segment's anchors are read through a recorder that names every unmarked id of a draw", async () => {
   const root = await scratchFolder();
-  await mkdir(join(root, "picture"));
-  await writeFile(
-    join(root, "picture/film.js"),
+  await putComposition(root,
     [
       "var ctx = document.getElementById('picture').getContext('2d');",
       "var P = {};",

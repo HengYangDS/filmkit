@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 import filmkit.picture.renderer as renderer
+import filmkit.picture.rendering as picture_rendering
 import filmkit.picture.still_scan as still_scan
 import filmkit.repository as repository
 from filmkit.picture.errors import PictureError
@@ -48,8 +49,9 @@ def packaged(tmp_path, monkeypatch):
     film.parent.mkdir(parents=True)
     film.write_bytes(b"a packaged film")
     (tmp_path / "draft.mp4").write_bytes(b"a draft")
-    (tmp_path / "picture").mkdir()
-    (tmp_path / "picture/film.js").write_text("scenes = {};\n")
+    composed = tmp_path / picture_rendering.COMPOSITION_SCRIPT
+    composed.parent.mkdir(parents=True, exist_ok=True)
+    composed.write_text("scenes = {};\n")
     repository.write(edition.timeline, timeline((1.0, 5.0), duration=6))
     drew = {
         "package": renderer.RENDERER_NAME,

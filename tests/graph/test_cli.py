@@ -348,12 +348,17 @@ def test_plan_prints_each_node_of_the_sound_chain_as_json(sound_chain, capsys):
     planned = json.loads(capsys.readouterr().out)
     found = {entry["node"]: entry for entry in planned["nodes"]}
     chain = ["narrate:zh", *(f"{name}:zh" for name in sample_sound.SOUND)]
-    # The narration waits for the source check, which the light suite does not run: each node
-    # of the chain is fresh by its own record and waits for it.
-    assert list(found) == ["check", *chain]
+    # The narration waits for the source check, which the light suite does not run, and the
+    # check reads the composed picture, which it does not compose: each node of the chain is
+    # fresh by its own record and waits for the check.
+    assert list(found) == ["compose-picture", "check", *chain]
     fields = {"node", "state", "reasons", "class", "expected", "seconds", "ready", "waits"}
     fields.add("standing")
     assert all(set(entry) == fields for entry in found.values())
+    assert (found["compose-picture"]["state"], found["compose-picture"]["class"]) == (
+        "stale",
+        "unmeasured",
+    )
     assert (found["check"]["state"], found["check"]["class"]) == ("stale", "unmeasured")
     for key in chain:
         entry = found[key]

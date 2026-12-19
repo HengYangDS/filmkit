@@ -7,7 +7,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { scratchFolder } from "./sample-film.mjs";
+import { putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_FRAMES = fileURLToPath(
   new URL("../../src/filmkit/picture/frame-audit.mjs", import.meta.url),
@@ -89,8 +89,7 @@ async function audited(rules, composition = SPACED) {
   const root = await scratchFolder(),
     path = join(root, "timeline.json"),
     spacing = join(root, "spacing.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), composition);
+  await putComposition(root, composition);
   const segment = {
     id: "01",
     chapter: "sample",

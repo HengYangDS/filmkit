@@ -19,10 +19,10 @@ import {
   StageError,
 } from "../../src/filmkit/picture/stage-contract.mjs";
 import { openComposition } from "../../src/filmkit/picture/testing.mjs";
-import { authoredTimeline, SAMPLE, scratchFolder } from "./sample-film.mjs";
+import { authoredTimeline, COMPOSITION, SAMPLE, scratchFolder } from "./sample-film.mjs";
 
 // Scripts run in a context keep their file name, so coverage attributes them to their sources.
-const COMPOSITION = join(SAMPLE, "picture/film.js");
+const composed = join(SAMPLE, COMPOSITION);
 // The page program is measured against the film's own palette, as the composition defines it.
 const { palette } = openComposition("zh", await authoredTimeline("zh"));
 // Every rule the page program runs, by its source, as the check hands them to the page.
@@ -78,8 +78,8 @@ async function headlessPage(film) {
   const page = pageCanvas(film),
     context = vm.createContext(page);
   vm.runInContext(`(${instrument})()`, context);
-  vm.runInContext(await readFile(COMPOSITION, "utf8"), context, {
-    filename: COMPOSITION,
+  vm.runInContext(await readFile(composed, "utf8"), context, {
+    filename: composed,
   });
   return { window: page.window, context };
 }
@@ -89,8 +89,8 @@ async function testRealmPage(film) {
   const page = pageCanvas(film);
   Object.assign(globalThis, page);
   instrument();
-  vm.runInContext(await readFile(COMPOSITION, "utf8"), vm.createContext({ ...page }), {
-    filename: COMPOSITION,
+  vm.runInContext(await readFile(composed, "utf8"), vm.createContext({ ...page }), {
+    filename: composed,
   });
   return () => {
     for (const name of Object.keys(page)) delete globalThis[name];

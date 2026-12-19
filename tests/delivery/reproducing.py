@@ -10,9 +10,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import filmkit.delivery.reproduction as reproduction
-import filmkit.picture.rendering as picture_rendering
 import filmkit.production as production
 import filmkit.repository as repository
+from release_build import PICTURE_MODULES
 
 # The FFmpeg that encoded the published films, as the record states it, and another.
 RECORDED = "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
@@ -103,7 +103,7 @@ class Release:
                 editions[code]["drawn_sha256"] = reproduction.drawn(edition)
         sources = [
             *(production.Edition(code).script for code in production.CODES),
-            picture_rendering.COMPOSITION_SCRIPT,
+            *PICTURE_MODULES,
         ]
         assets = [
             {"name": path.name, "bytes": path.stat().st_size, "sha256": repository.sha(path)}

@@ -4,7 +4,7 @@ cut-a-films-font-subsets).
 
 A film declares each subset with its whole font (`[[picture.subsets]]`,
 `filmkit.film_picture.Subset`), which `filmkit supply` places below the tool cache by its pin. The
-characters it draws are every character of the composition `picture/film.js` as written, the ten
+characters it draws are every character of the composed picture as written, the ten
 digits, which it computes when it numbers, and every character of every string of each edition's
 script as the picture sets it, line breaks and tabs aside: the rule the films' font tests hold,
 with the digits. `filmkit subset` cuts each subset to them with fontTools' subsetter at its

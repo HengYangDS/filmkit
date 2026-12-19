@@ -14,6 +14,7 @@ carry-each-reading-to-the-voice), and `supplied` pins a copy's source to a stand
 it; the fixture `copied` of `tests/conftest.py` calls both."""
 
 import contextlib
+import functools
 import http.server
 import json
 import shutil
@@ -110,6 +111,17 @@ def pin(root: Path, source: Source, paths: list[str], *, address: str | None = N
     (root / sources.MANIFEST).parent.mkdir(parents=True, exist_ok=True)
     (root / sources.MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
+
+
+def composed_sample() -> str:
+    """The sample's composed picture script: its modules with the engine's library, the same
+    bytes from every fixture root that copies the sample's picture."""
+    return _composed_sample()
+
+
+@functools.cache
+def _composed_sample() -> str:
+    return composition.compose_text(SAMPLE)
 
 
 def copy_film(root: Path) -> Path:

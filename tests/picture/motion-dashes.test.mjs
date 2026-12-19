@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { canvasStandIn } from "../../src/filmkit/picture/headless-composition.mjs";
 import { follower } from "../../src/filmkit/picture/motion-audit/follow.mjs";
-import { scratchFolder } from "./sample-film.mjs";
+import { putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_MOTION = fileURLToPath(
   new URL("../../src/filmkit/picture/motion-audit.mjs", import.meta.url),
@@ -136,8 +136,7 @@ window.renderFrame = function (t) {
 
 test("the motion audit reports a dash snap from the line that drew the stroke", async () => {
   const root = await scratchFolder();
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), DASHES);
+  await putComposition(root, DASHES);
   const lines = DASHES.split("\n"),
     lineOf = (code) => `film.js:${lines.findIndex((line) => line.includes(code)) + 1}`;
   const path = join(root, "timeline.json"),

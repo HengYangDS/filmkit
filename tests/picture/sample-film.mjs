@@ -2,17 +2,49 @@
  * renderer and scratch folders. */
 import { after } from "node:test";
 import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { characterClass } from "../../src/filmkit/languages/scripts.mjs";
 import { RECORD } from "../../src/filmkit/picture/stage-contract.mjs";
 
-// The headless runtime reads picture/film.js below the folder it runs in, as the audits run below their film.
+// The headless runtime reads the composed script below the folder it runs in, as the audits run below their film.
 export const SAMPLE = fileURLToPath(new URL("../../examples/sample-film/", import.meta.url));
+// The composed place below a film root: the output of the node compose-picture.
+export const COMPOSITION = "build/runtime/work/composition/film.js";
+const COMPOSER = fileURLToPath(new URL("../../src/filmkit/picture/compose.mjs", import.meta.url));
+const LIBRARY = fileURLToPath(new URL("../../src/filmkit/picture/library/", import.meta.url));
 process.chdir(SAMPLE);
+
+/* The sample's composed script: its picture/film/ modules bundled with the engine's library. */
+let composed;
+export function sampleComposition() {
+  composed ??= execFileSync(process.execPath, [COMPOSER, SAMPLE, LIBRARY], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  return composed;
+}
+
+// The sample's composed script at its place, as `compose-picture` writes it before the audits run.
+const samplePlace = join(SAMPLE, COMPOSITION);
+if (!existsSync(samplePlace) || readFileSync(samplePlace, "utf8") !== sampleComposition()) {
+  mkdirSync(dirname(samplePlace), { recursive: true });
+  const partial = `${samplePlace}.${process.pid}`;
+  writeFileSync(partial, sampleComposition());
+  renameSync(partial, samplePlace);
+}
+
+/* Put a composition at the composed place below a film root. */
+export async function putComposition(root, source) {
+  const path = join(root, COMPOSITION);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, source);
+  return path;
+}
 
 // Each folder a test writes its inputs and outputs into is removed once the file's tests have run.
 const folders = [];
@@ -121,8 +153,7 @@ export const FACES = [
 export async function stage(code, { record = {}, script = null } = {}) {
   const folder = join(await scratchFolder(), "stage");
   await mkdir(join(folder, "fonts"), { recursive: true });
-  await cp(join(SAMPLE, "picture/film.js"), join(folder, "film.js"));
-  if (script !== null) await writeFile(join(folder, "film.js"), script);
+  await writeFile(join(folder, "film.js"), script ?? sampleComposition());
   // A stage holds the declared fonts and nothing beside them.
   for (const { path } of FACES) await cp(join(SAMPLE, "assets", path), join(folder, path));
   await writeFile(join(folder, "film.json"), JSON.stringify(await authoredTimeline(code)));

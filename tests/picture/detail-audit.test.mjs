@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { authoredTimeline, scratchFolder } from "./sample-film.mjs";
+import { authoredTimeline, putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_DETAIL = fileURLToPath(
   new URL("../../src/filmkit/picture/detail-audit.mjs", import.meta.url),
@@ -115,8 +115,7 @@ const TIMELINE = {
 async function audit(repaired) {
   const root = await scratchFolder(),
     source = composition(repaired);
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), source);
+  await putComposition(root, source);
   const path = join(root, "timeline.json"),
     out = join(root, "detail.json");
   await writeFile(path, JSON.stringify(TIMELINE));

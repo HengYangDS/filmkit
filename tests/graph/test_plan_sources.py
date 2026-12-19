@@ -37,7 +37,7 @@ def recorded(tmp_path, monkeypatch):
         "select:zh": [edition.narration_selected, edition.alignment_selected],
     }
     narrated = (nodes.key("narrate", code) for code in CODES)
-    for key in ("check", *narrated, "select:zh", "assemble:zh"):
+    for key in ("compose-picture", "check", *narrated, "select:zh", "assemble:zh"):
         with runs.run(nodes.split(key)[1], nodes.split(key)[0]):
             for path in written.get(key, ()):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)

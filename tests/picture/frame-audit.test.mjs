@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { TEXT_LAYOUT } from "../../src/filmkit/picture/frame-audit/typography/index.mjs";
 import { english } from "./lead-words.mjs";
-import { authoredTimeline, scratchFolder } from "./sample-film.mjs";
+import { authoredTimeline, putComposition, scratchFolder } from "./sample-film.mjs";
 
 // The headless audits run the composition itself on a timeline; a short stretch exercises every measurement.
 const AUDIT_FRAMES = fileURLToPath(
@@ -205,8 +205,7 @@ window.renderFrame = (t) => {
 test("the frame audit reports a ragged row with its scene, span, texts and baselines", async () => {
   const root = await scratchFolder(),
     path = join(root, "timeline.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), RAGGED_ROW);
+  await putComposition(root, RAGGED_ROW);
   const words = ["Sources", "and", "films"].map((text, i) => ({
     text,
     start: 0.45 + i,
@@ -278,8 +277,7 @@ test("the frame audit measures balance as the reviewers do, with the widths of t
   const root = await scratchFolder(),
     path = join(root, "timeline.json"),
     metrics = join(root, "text-metrics.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), OFF_CENTRE);
+  await putComposition(root, OFF_CENTRE);
   const words = ["Sources", "and", "films"].map((text, i) => ({
     text,
     start: 0.5 + 1.5 * i,
@@ -365,8 +363,7 @@ window.renderFrame = (t) => {
 async function wrappedFilm() {
   const root = await scratchFolder(),
     path = join(root, "timeline.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), WRAPPED);
+  await putComposition(root, WRAPPED);
   const words = ["A", "trade", "in", "the", "market"].map((text, i) => ({
     text,
     start: 0.5 + i,
@@ -481,8 +478,7 @@ test("the frame audit reports each stroked whole turn the browser may not paint,
   const root = await scratchFolder(),
     path = join(root, "timeline.json"),
     turns = join(root, "turns.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), TURNING);
+  await putComposition(root, TURNING);
   const segment = {
     id: "01",
     chapter: "sample",

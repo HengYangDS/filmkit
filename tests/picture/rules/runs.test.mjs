@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { compositionMeasures } from "../../../src/filmkit/picture/frame-audit/composition.mjs";
 import { sampledRuns } from "../../../src/filmkit/picture/rules/runs.mjs";
-import { scratchFolder } from "../sample-film.mjs";
+import { putComposition, scratchFolder } from "../sample-film.mjs";
 
 const AUDIT_FRAMES = fileURLToPath(
   new URL("../../../src/filmkit/picture/frame-audit.mjs", import.meta.url),
@@ -106,8 +106,7 @@ window.renderFrame = (t) => {
 test("speech over an empty picture for exactly 0.5 s is not longer than its limit; one sample more is", async () => {
   const root = await scratchFolder(),
     path = join(root, "timeline.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), EMPTIED);
+  await putComposition(root, EMPTIED);
   const segment = (id, start) => ({
     id,
     chapter: "sample",

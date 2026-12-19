@@ -6,6 +6,7 @@ session (`films`)."""
 import json
 
 import pytest
+from release_build import PICTURE_MODULES
 from reproducing import RECORDED
 
 import filmkit.child_processes as child_processes
@@ -59,10 +60,10 @@ def test_a_published_asset_that_differs_from_the_manifest_refuses_before_any_lay
 
 @pytest.mark.ffmpeg
 def test_a_film_bound_source_that_differs_from_the_manifest_refuses_before_any_layer(release):
-    (release.root / picture_rendering.COMPOSITION_SCRIPT).write_text("/* edited */")
+    (release.root / PICTURE_MODULES[0]).write_text("/* edited */")
     with pytest.raises(
         ReproductionError,
-        match=r"film-bound sources differ from the release manifest: picture/film\.js",
+        match=rf"film-bound sources differ from the release manifest: {PICTURE_MODULES[0]}",
     ):
         release.compare()
 

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pytest
-from release_build import ENCODERS, SOURCES, Built
+from release_build import ENCODERS, PICTURE_MODULES, SOURCES, Built
 from reproducing import Release, drawn_digest, encode
 
 import filmkit.delivery.folder as delivery_folder
@@ -262,6 +262,8 @@ def picture(inputs: Inputs) -> None:
     captioned picture's geometry and shot plan."""
     root, edition, sha = inputs.root, inputs.edition, repository.sha
     write_input(root / picture_rendering.COMPOSITION_SCRIPT, "/* film */")
+    for module in PICTURE_MODULES:
+        write_input(root / module, "/* module */")
     for captions in (True, False):
         rendered = edition.rendered(captions)
         write_input(rendered.page, f"<html>{rendered.name}</html>")
@@ -465,6 +467,8 @@ def release(tmp_path, monkeypatch, films) -> Release:
     composition = tmp_path / picture_rendering.COMPOSITION_SCRIPT
     composition.parent.mkdir(parents=True)
     composition.write_text("/* film */")
+    for module in PICTURE_MODULES:
+        write_input(tmp_path / module, "/* module */")
     published = Release(tmp_path, films)
     monkeypatch.setattr(
         runs, "encoder", lambda tool: published.running if tool == "FFmpeg" else runs.ABSENT

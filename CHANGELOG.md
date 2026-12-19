@@ -59,6 +59,27 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   asset; the page is read once more before the remote check and the publish. The kit's
   `ghlane.sh` and `ghparallel.sh` stay until the films' edition flow calls the verb.
 
+### Changed
+
+- **BREAKING: the engine composes each film's picture from its modules** (OpenSpec Change
+  `compose-the-picture`). A film's picture is tracked as modules under `picture/film/`, with the
+  entry `picture/film/playback.js`; they import the engine's drawing library as `filmkit/<path>`
+  and read the film's own values only through `film/palette.js`. The film-wide node
+  `compose-picture` bundles them with the engine's library and its pinned esbuild 0.28.2 into
+  `build/runtime/work/composition/film.js`, and the stage, the gates, the render, the
+  comparison, the reviews, the packaging, the verification, the subsets and the anchor and
+  check readers bind that file; every record that held `composition_sha256` holds the composed
+  script's SHA-256 under the same field. A film tracks no `picture/film.js`, no
+  `picture/bundle.mjs` and no `compose` script, and its `[release] sources` names its tracked
+  `picture/film/*.js` modules. `filmkit.api.TEST_ENTRY` composes the film's current modules in
+  `openComposition` and resolves `filmkit/` and `film/` as the bundle does in `openModules`. A
+  film that adopts this release removes its `picture/film.js`, its `picture/bundle.mjs` and its
+  `compose` script, moves its own values into `picture/film/palette.js`, imports the library's
+  functions from `filmkit/` and removes its copies of them, and rebuilds and compares its
+  frames before it releases: its composed bytes change, since library modules are named
+  `filmkit:<path>` and the banner is the engine's. The sample film's picture is modules over
+  the library.
+
 ### Removed
 
 - **BREAKING: an edition's uncaptioned picture is always drawn from its own stage** (OpenSpec

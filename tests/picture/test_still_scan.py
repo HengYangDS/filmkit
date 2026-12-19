@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+import filmkit.picture.rendering as picture_rendering
 import filmkit.picture.still_scan as still_scan
 import filmkit.released as released
 import filmkit.repository as repository
@@ -22,6 +23,14 @@ HELD = (
     "The zh film holds a still picture with 3.5 s of speech or more: 0.90-5.90 s with 4.00 s of "
     "speech; see build/evidence/editions/zh/film-stills.json"
 )
+
+
+def composition(root, text="scenes = {};\n"):
+    """Write the composition at the engine's composed place below `root`."""
+    path = root / picture_rendering.COMPOSITION_SCRIPT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
 
 
 def timeline(*spans):
@@ -195,8 +204,7 @@ def test_one_decode_reports_each_phase_as_a_decode_of_its_own_does(tmp_path):
 def test_the_scan_record_names_the_film_timeline_and_composition_it_judged(tmp_path, monkeypatch):
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     (tmp_path / "film.mp4").write_bytes(b"a rendered film")
-    (tmp_path / "picture").mkdir()
-    (tmp_path / "picture/film.js").write_text("scenes = {};\n")
+    composition(tmp_path)
     repository.write("timeline.json", timeline((1.0, 1.5)))
     decoded = []
     decoding(monkeypatch, 60, lambda: frames(40, 0), decoded)
@@ -211,8 +219,8 @@ def test_the_scan_record_names_the_film_timeline_and_composition_it_judged(tmp_p
     assert record["timeline"]["path"] == "timeline.json"
     assert record["timeline"]["sha256"] == repository.sha(tmp_path / "timeline.json")
     assert record["composition"] == {
-        "path": "picture/film.js",
-        "sha256": repository.sha(tmp_path / "picture/film.js"),
+        "path": str(picture_rendering.COMPOSITION_SCRIPT),
+        "sha256": repository.sha(tmp_path / picture_rendering.COMPOSITION_SCRIPT),
     }
     # A record states the rules it was written under and the frames each phase read.
     assert (record["rules"], record["phase_frames"]) == (still_scan.rules(), [40, 40])
@@ -237,8 +245,7 @@ def test_a_film_that_starts_into_its_timeline_is_scanned_at_its_own_times(tmp_pa
     # 128 s; a word before the stretch carries nothing.
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     (tmp_path / "preview.mp4").write_bytes(b"a stretch")
-    (tmp_path / "picture").mkdir()
-    (tmp_path / "picture/film.js").write_text("scenes = {};\n")
+    composition(tmp_path)
     repository.write("timeline.json", timeline((112.0, 118.0), (124.0, 128.0)))
     decoding(monkeypatch, 60, lambda: frames(41, 40), [])
     record = still_scan.judged("preview.mp4", "timeline.json", start=120)
@@ -249,8 +256,7 @@ def test_a_film_that_starts_into_its_timeline_is_scanned_at_its_own_times(tmp_pa
 def test_an_edition_draft_is_scanned_against_its_timeline_into_its_record(tmp_path, monkeypatch):
     monkeypatch.setattr(repository, "ROOT", tmp_path)
     (tmp_path / "draft.mp4").write_bytes(b"a draft")
-    (tmp_path / "picture").mkdir()
-    (tmp_path / "picture/film.js").write_text("scenes = {};\n")
+    composition(tmp_path)
     edition = Edition("en")
     repository.write(edition.timeline, {**timeline((1.0, 1.5)), "duration": 4})
     decoded = []
@@ -281,8 +287,7 @@ def packaged(tmp_path, monkeypatch):
     film = edition.film("1080p-captioned")
     film.parent.mkdir(parents=True)
     film.write_bytes(b"a packaged film")
-    (tmp_path / "picture").mkdir()
-    (tmp_path / "picture/film.js").write_text("scenes = {};\n")
+    composition(tmp_path)
     repository.write(edition.timeline, {**timeline((1.0, 5.0)), "duration": 6})
     shown, decoded = {"frames": frames(60, 0)}, []
     decoding(monkeypatch, 60, lambda: shown["frames"], decoded)
@@ -320,7 +325,7 @@ def test_a_film_that_keeps_moving_writes_its_record_and_meets_the_requirement(pa
         "sha256": hashlib.sha256(b"a packaged film").hexdigest(),
     }
     assert record["timeline"]["sha256"] == repository.sha(edition.timeline)
-    assert record["composition"]["sha256"] == repository.sha("picture/film.js")
+    assert record["composition"]["sha256"] == repository.sha(picture_rendering.COMPOSITION_SCRIPT)
     assert (record["engine_version"], record["limit_seconds"]) == (version("filmkit"), 3.5)
     assert (record["rules"], record["phase_frames"]) == (still_scan.rules(), [60, 60])
     assert record["over_limit"] == []
@@ -378,7 +383,7 @@ def change_timeline(packaged):
 
 
 def change_composition(packaged):
-    (repository.ROOT / "picture/film.js").write_text("scenes = {changed: 1};\n")
+    (repository.ROOT / picture_rendering.COMPOSITION_SCRIPT).write_text("scenes = {changed: 1};\n")
 
 
 def change_engine(packaged):

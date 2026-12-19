@@ -6,7 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { scratchFolder } from "./sample-film.mjs";
+import { putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_FRAMES = fileURLToPath(
   new URL("../../src/filmkit/picture/frame-audit.mjs", import.meta.url),
@@ -31,8 +31,7 @@ const FAILING = [
 test("the frame audit counts the frames it rendered, not the size of the range", async () => {
   const root = await scratchFolder(),
     path = join(root, "timeline.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), FAILING);
+  await putComposition(root, FAILING);
   const segment = {
     id: "01",
     chapter: "sample",

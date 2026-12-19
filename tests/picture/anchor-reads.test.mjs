@@ -8,7 +8,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { scratchFolder } from "./sample-film.mjs";
+import { putComposition, scratchFolder } from "./sample-film.mjs";
 
 const TOOL = fileURLToPath(new URL("../../src/filmkit/picture/anchor-reads.mjs", import.meta.url));
 const USAGE = "Usage: node anchor-reads.mjs <timeline.json> <step-seconds>";
@@ -45,8 +45,7 @@ const KEPT = { start: 0.6, end: 0.9, units: [1, 2], thought: 1 };
  * to segment 03 unless `marked` is false. */
 async function film(composition = COMPOSITION, { marked = true } = {}) {
   const root = await scratchFolder();
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), composition);
+  await putComposition(root, composition);
   const segment = (id, start) => ({ id, start, end: start + 2, voice_start: start + 0.5 });
   const segments = [segment("03", 0), segment("05", 2), segment("04", 4)];
   if (marked) segments.forEach((s) => (s.anchors = s.id === "03" ? { kept: KEPT } : {}));

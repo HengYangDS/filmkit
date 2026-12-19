@@ -5,6 +5,8 @@ staging (`test_staging.py`) and rendering (`test_rendering.py`), which register 
 import json
 import shutil
 
+import sourced
+
 import filmkit.picture.gates as picture_gates
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
@@ -36,6 +38,7 @@ def root(tmp_path, monkeypatch):
     }
     put(root / "node_modules" / picture_renderer.RENDERER_PACKAGE, supported)
     shutil.copytree(COMPOSITION, root / picture_rendering.COMPOSITION)
+    put(root / picture_rendering.COMPOSITION_SCRIPT, sourced.composed_sample())
     put(root / repository.DECLARATION, 'slug = "sample-reel"\n')
     for path, source in picture_rendering.staged_members():
         if not (root / source).exists():

@@ -189,6 +189,7 @@ def checked_words(edition: Edition) -> Places:
     found = Places(
         source_manifest=root(FILM.source_manifest),
         composition_sources=Folder(root("picture"), "**/*"),
+        composition=root(composition.PLACE),
     )
     found |= {f"script_{code}": root(Edition(code).script) for code in CODES}
     return found | ({"concepts": root(FILM.concepts)} if FILM.concepts else {})

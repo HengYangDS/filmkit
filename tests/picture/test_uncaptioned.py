@@ -7,6 +7,7 @@ import sys
 import textwrap
 
 import pytest
+import sourced
 
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
@@ -39,6 +40,7 @@ def edition(tmp_path, monkeypatch):
     }
     put(root / "node_modules" / picture_renderer.RENDERER_PACKAGE, supported)
     shutil.copytree(COMPOSITION, root / picture_rendering.COMPOSITION)
+    put(root / picture_rendering.COMPOSITION_SCRIPT, sourced.composed_sample())
     for path, source in picture_rendering.staged_members():
         if not (root / source).exists():
             put(root / source, f"fixture {path}")

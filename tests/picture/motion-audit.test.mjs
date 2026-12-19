@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { authoredTimeline, scratchFolder } from "./sample-film.mjs";
+import { authoredTimeline, putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_MOTION = fileURLToPath(
   new URL("../../src/filmkit/picture/motion-audit.mjs", import.meta.url),
@@ -98,8 +98,7 @@ window.renderFrame = function (t) {
 
 test("the motion audit reports each artefact a composition shows, at its time and from its line", async () => {
   const root = await scratchFolder();
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), ARTEFACTS);
+  await putComposition(root, ARTEFACTS);
   const lines = ARTEFACTS.split("\n"),
     lineOf = (code) => `film.js:${lines.findIndex((line) => line.includes(code)) + 1}`;
   const words = Array.from({ length: 70 }, (_, k) => ({

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { leastCostAssignment } from "../../src/filmkit/picture/motion-audit/assignment.mjs";
-import { scratchFolder } from "./sample-film.mjs";
+import { putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_MOTION = fileURLToPath(
   new URL("../../src/filmkit/picture/motion-audit.mjs", import.meta.url),
@@ -167,8 +167,7 @@ const lineOf = (code) => `film.js:${MOTIONS.findIndex((line) => line.includes(co
 
 async function audit(composition = MOTIONS) {
   const root = await scratchFolder();
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), composition.join("\n"));
+  await putComposition(root, composition.join("\n"));
   const words = Array.from({ length: 45 }, (_, k) => ({
     text: "word",
     start: 0.5 + k * 0.2,

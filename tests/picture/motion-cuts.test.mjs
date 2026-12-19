@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { follower } from "../../src/filmkit/picture/motion-audit/follow.mjs";
-import { scratchFolder } from "./sample-film.mjs";
+import { putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_MOTION = fileURLToPath(
   new URL("../../src/filmkit/picture/motion-audit.mjs", import.meta.url),
@@ -168,8 +168,7 @@ window.renderFrame = function (t) {
 
 test("the motion audit reports a jump and a pop a declared cut brings, each from the line that drew it", async () => {
   const root = await scratchFolder();
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), CUTS);
+  await putComposition(root, CUTS);
   const lines = CUTS.split("\n"),
     lineOf = (code) => `film.js:${lines.findIndex((line) => line.includes(code)) + 1}`;
   const words = Array.from({ length: 22 }, (_, k) => ({

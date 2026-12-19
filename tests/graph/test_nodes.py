@@ -44,9 +44,10 @@ def test_each_node_follows_the_writers_of_what_it_reads(table):
             if code in node.codes(table.codes)
         }
         assert nodes.key("assemble", code) in up["check-sound"]
-        assert {nodes.key("check-picture", code), nodes.key("stage-picture", code)} <= up[
-            "render-picture"
-        ]
+        assert {
+            nodes.key("check-picture", code),
+            nodes.key("stage-picture", code),
+        } <= up["render-picture"]
         assert nodes.key("compare-pictures", code) in up["package-film"]
         assert nodes.key("narrate", code) in up["select"]
     zh, en = (nodes.key("package-film", code) for code in ("zh", "en"))
@@ -103,11 +104,17 @@ def test_a_film_wide_node_comes_before_the_edition_nodes_that_read_its_output():
     for named in ("check:zh", "narrate"):
         with pytest.raises(KeyError):
             loaded.node(named)
-    assert (nodes.key("check", None), nodes.split("check")) == ("check", ("check", None))
+    assert (nodes.key("check", None), nodes.split("check")) == (
+        "check",
+        ("check", None),
+    )
 
 
 def test_a_table_with_a_cycle_is_refused_naming_its_nodes():
-    looped = (stand_in("a", reads=["y"], writes=["x"]), stand_in("b", reads=["x"], writes=["y"]))
+    looped = (
+        stand_in("a", reads=["y"], writes=["x"]),
+        stand_in("b", reads=["x"], writes=["y"]),
+    )
     with pytest.raises(nodes.TableError, match=r"cycle: .*a:zh.*b:zh|cycle: .*b:zh.*a:zh"):
         nodes.load(looped, ("zh",))
 
@@ -149,10 +156,16 @@ def test_the_package_of_one_edition_reads_and_writes_nothing_of_the_other_s(tabl
 
 def test_a_node_whose_places_bind_one_name_to_two_places_is_refused_naming_it():
     root = Path(repository.ROOT)
-    owner = {"composition": root / "picture/film.js", "script": root / "script.json"}
+    owner = {
+        "composition": root / "build/runtime/work/composition/film.js",
+        "script": root / "script.json",
+    }
     clashing = nodes.Node(
         "a",
-        lambda e: nodes.Places(composition=Folder(root / "picture", "**/*")) | owner,
+        lambda e: (
+            nodes.Places(composition=Folder(root / "build/runtime/work/composition", "**/*"))
+            | owner
+        ),
         lambda e: {},
         "light",
     )
@@ -226,7 +239,9 @@ def test_the_occurrence_plans_are_outputs_of_the_source_check_alone(table):
         assert writers == ["check"], code
 
 
-def test_the_assembly_binds_the_pronunciation_its_timeline_derives_each_spoken_text_through(table):
+def test_the_assembly_binds_the_pronunciation_its_timeline_derives_each_spoken_text_through(
+    table,
+):
     # The pronunciation reads the declaration's [pronunciation] sources, as the narration's does.
     for code in table.codes:
         edition = Edition(code)
@@ -307,7 +322,14 @@ def test_no_node_runs_preflight_and_only_the_narration_has_no_run():
     assert [node.name for node in chain.TABLE if node.run is None] == ["narrate"]
     assert (
         set(OWNERS)
-        | {"check", "compose-picture", "entry", "narrate", "geometry-check", "player-check-cover"}
+        | {
+            "check",
+            "compose-picture",
+            "entry",
+            "narrate",
+            "geometry-check",
+            "player-check-cover",
+        }
         == names
     )
 
@@ -336,7 +358,9 @@ def test_the_picture_gate_reads_the_uncaptioned_stage_its_mass_audit_draws():
 
 
 @pytest.mark.parametrize("name", ["render-picture", "render-picture-uncaptioned"])
-def test_a_render_reads_the_stage_record_aside_and_neither_reads_nor_binds_the_declaration(name):
+def test_a_render_reads_the_stage_record_aside_and_neither_reads_nor_binds_the_declaration(
+    name,
+):
     # Task 10.2's recorder found each render reading content/film.toml, to hold the picture gate's
     # record to it, which the gate bound whole; since measure-balance-on-content the gate also
     # binds the uncaptioned stage's record. The gate's record binds no digest of the declaration
@@ -376,10 +400,18 @@ def test_the_geometry_check_runs_on_the_stage_at_the_engines_step(monkeypatch, t
     chain.cover_check(Edition("zh"))
     stage = "build/runtime/work/final-delivery-zh-uhd"
     assert ran == [
-        ("geometry-check", [stage, "build/evidence/editions/zh/picture-geometry.json", "2"]),
+        (
+            "geometry-check",
+            [stage, "build/evidence/editions/zh/picture-geometry.json", "2"],
+        ),
         (
             "player-check",
-            ["cover", stage, str(Edition("zh").cover), "build/runtime/work/cover-zh.png"],
+            [
+                "cover",
+                stage,
+                str(Edition("zh").cover),
+                "build/runtime/work/cover-zh.png",
+            ],
         ),
     ]
     monkeypatch.setattr(tools, "run", lambda tool, arguments, stdout=None: 1)
@@ -465,8 +497,14 @@ def test_an_edit_of_what_the_chinese_narration_does_not_read_leaves_it_fresh(tmp
     english.write_text(english.read_text() + "\n")
     assert narration() == []
     # Of its own script, the chapters and the anchors, which the narration does not read.
-    edited(root / Edition("zh").script, lambda s: s["chapters"]["sources"].update(title="修订"))
-    edited(root / Edition("zh").script, lambda s: s["segments"]["01"].pop("anchored_groups"))
+    edited(
+        root / Edition("zh").script,
+        lambda s: s["chapters"]["sources"].update(title="修订"),
+    )
+    edited(
+        root / Edition("zh").script,
+        lambda s: s["segments"]["01"].pop("anchored_groups"),
+    )
     assert narration() == []
 
 
@@ -479,18 +517,26 @@ def test_a_seed_bound_into_one_edition_s_cast_leaves_the_other_narration_ready(
     root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
     monkeypatch.delenv(opens.NODE, raising=False)
-    for key in ("check", "narrate:zh", "narrate:en"):
+    for key in ("compose-picture", "check", "narrate:zh", "narrate:en"):
         with runs.run(nodes.split(key)[1], nodes.split(key)[0]):
             pass
     seed = {"seed": 147224}
-    edited(root / Edition("zh").cast, lambda c: c["retakes"]["01"]["groups"]["1"].update(seed))
+    edited(
+        root / Edition("zh").cast,
+        lambda c: c["retakes"]["01"]["groups"]["1"].update(seed),
+    )
     assert narration_narrate.judged("en") == (None, False)
     assert narration_narrate.judged("zh") == (None, True)
 
 
 def test_compose_picture_is_a_film_wide_node_of_the_films_modules_and_pins(table):
     node = table.nodes["compose-picture"]
-    assert (node.per, node.expected, node.gpu, node.tools) == (nodes.FILM, "light", False, ())
+    assert (node.per, node.expected, node.gpu, node.tools) == (
+        nodes.FILM,
+        "light",
+        False,
+        (),
+    )
     with nodes.as_if_standing():
         found = node.inputs(None)
     assert found["picture_modules"] == Folder(repository.ROOT / "picture/film", "**/*")
@@ -503,7 +549,7 @@ def test_compose_picture_is_a_film_wide_node_of_the_films_modules_and_pins(table
 
 def test_every_picture_node_binds_the_composed_script_and_no_tracked_composition(table):
     composed = (repository.ROOT / "build/runtime/work/composition/film.js").resolve()
-    tracked = (repository.ROOT / "picture/film.js").resolve()
+    modules = (repository.ROOT / "picture/film").resolve()
     # Staging, rendering, validation, the gate, the comparison, packaging and the scan read the
     # composed script; geometry-check and the cover check read the stage that holds a copy of it,
     # and the entry page reads no picture.
@@ -527,8 +573,12 @@ def test_every_picture_node_binds_the_composed_script_and_no_tracked_composition
         assert composed in found, name
     for node in table.nodes.values():
         for named, edition in node.instances(table.codes):
-            assert tracked not in {nodes.place(p) for p in node.inputs(edition).values()}, named
-            assert tracked not in {nodes.place(p) for p in node.outputs(edition).values()}, named
+            read = {nodes.place(p) for p in node.inputs(edition).values()}
+            written = {nodes.place(p) for p in node.outputs(edition).values()}
+            if named == "compose-picture":
+                assert modules in read, named
+            else:
+                assert modules not in read and modules not in written, named
 
 
 def test_a_node_states_its_inputs_and_no_way():

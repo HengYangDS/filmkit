@@ -6,6 +6,7 @@ import subprocess
 from itertools import pairwise
 
 import pytest
+import sourced
 
 import filmkit.api as api
 import filmkit.check as check
@@ -413,8 +414,9 @@ def drawing(editions, tmp_path, monkeypatch):
     monkeypatch.setattr(subsets, "check", lambda _picture: None)
     package = {"name": renderer.RENDERER_NAME, "version": renderer.RENDERER_VERSION}
     put(tmp_path / "node_modules" / renderer.RENDERER_PACKAGE, package)
-    (tmp_path / "picture").mkdir()
-    (tmp_path / "picture/film.js").write_text(COMPOSITION.replace("THROWS", ""))
+    composed = tmp_path / rendering.COMPOSITION_SCRIPT
+    composed.parent.mkdir(parents=True, exist_ok=True)
+    composed.write_text(COMPOSITION.replace("THROWS", ""))
 
     def drawn() -> tuple[list[str], object]:
         found, reads, _source = check.words(write=False)
@@ -458,7 +460,7 @@ def test_an_edition_whose_mark_does_not_close_is_not_drawn_and_the_other_is_judg
 
 def test_a_scene_that_throws_is_named_as_not_judged_and_refuses_nothing(drawing, tmp_path):
     thrown = COMPOSITION.replace("THROWS", 'throw Error("Missing spoken cue 03:依据");')
-    (tmp_path / "picture/film.js").write_text(thrown)
+    (tmp_path / rendering.COMPOSITION_SCRIPT).write_text(thrown)
     refused, judged = drawing()
     scene = {"scene": "03", "segment": "03", "error": "Missing spoken cue 03:依据", "from": 0}
     scene["reads"] = ["order"]
@@ -468,7 +470,7 @@ def test_a_scene_that_throws_is_named_as_not_judged_and_refuses_nothing(drawing,
 
 def test_an_unmarked_id_a_scene_reads_before_it_throws_is_refused(drawing, tmp_path):
     thrown = 's.anchors.missing.start; throw Error("Missing spoken cue 03:依据");'
-    (tmp_path / "picture/film.js").write_text(COMPOSITION.replace("THROWS", thrown))
+    (tmp_path / rendering.COMPOSITION_SCRIPT).write_text(COMPOSITION.replace("THROWS", thrown))
     assert any("zh 03 missing: the zh picture reads it" in line for line in drawing()[0])
 
 
@@ -483,7 +485,7 @@ def test_the_reads_tool_takes_its_step_from_the_check(drawing, editions, tmp_pat
 
 def test_a_composition_that_does_not_load_is_not_judged_and_refuses_nothing(drawing, tmp_path):
     # Both editions' scripts mark anchors; the composition throws as it loads.
-    (tmp_path / "picture/film.js").write_text('throw Error("broken\\nwhile it loads");')
+    (tmp_path / rendering.COMPOSITION_SCRIPT).write_text('throw Error("broken\\nwhile it loads");')
     refused, judged = drawing()
     assert (judged["verdict"], refused) == ("not judged", [])
     loaded = "The composition does not load: broken"
@@ -498,16 +500,17 @@ def test_a_check_whose_canvas_package_is_missing_stops_as_a_missing_tool(drawing
 
 
 def test_a_film_without_a_composition_is_not_asked(drawing, tmp_path):
-    (tmp_path / "picture/film.js").unlink()
+    (tmp_path / rendering.COMPOSITION_SCRIPT).unlink()
     assert drawing() == ([], anchor_reads.NOT_ASKED)
 
 
-# The sample film's composition, which every engine test draws.
-SAMPLE_COMPOSITION = repository.ROOT / "picture/film.js"
-
-
-def test_the_sample_composition_keys_its_cues_to_anchors_and_searches_no_words():
-    composition = SAMPLE_COMPOSITION.read_text()
+def test_the_sample_composition_keys_its_cues_to_anchors_and_searches_no_words(
+    tmp_path, monkeypatch
+):
+    # A copy of the sample, whose picture is composed as `compose-picture` composes it.
+    root = sourced.copy_film((tmp_path / "film").resolve())
+    monkeypatch.setattr(repository, "ROOT", root)
+    composition = (root / rendering.COMPOSITION_SCRIPT).read_text()
     assert ".words" not in composition and "indexOf" not in composition
     # Its anchor helper is given an id, written or taken from a table of ids, and nothing else.
     given = re.findall(r"cue\(s, ([^)]*)\)", composition)

@@ -373,9 +373,11 @@ def test_packaging_writes_the_engines_player_and_records_what_it_shows(
     # The pronunciation derives each spoken text of the timeline below.
     pronounced = edition.places.pronunciation
     sources = (edition.script, production.Edition("en").script, edition.cover, pronounced)
-    for path in (*sources, delivery_packaging.INDEX, COMPOSITION_SCRIPT):
+    for path in (*sources, delivery_packaging.INDEX):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(sample / path, tmp_path / path)
+    (tmp_path / COMPOSITION_SCRIPT).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / COMPOSITION_SCRIPT).write_text("/* film */")
     # A timeline as assembly writes it: each scene's times beside its script fields and the
     # chapter values the engine derives.
     segments = []

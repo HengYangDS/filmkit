@@ -54,7 +54,12 @@ def test_an_engine_whose_record_states_no_vale_refuses_in_one_line(monkeypatch):
 
 def test_the_record_names_the_packages_a_film_declares_and_the_runtime_closure():
     record = released.load()
-    assert set(record["npm"]) == {"@napi-rs/canvas", "@puppeteer/browsers", "puppeteer-core"}
+    assert set(record["npm"]) == {
+        "@napi-rs/canvas",
+        "@puppeteer/browsers",
+        "esbuild",
+        "puppeteer-core",
+    }
     assert {"mlx-audio", "transformers", "pydantic"} <= set(record["python"])
     assert not {"pytest", "coverage", "filmkit"} & set(record["python"])
 

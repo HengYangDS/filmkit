@@ -7,7 +7,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { scratchFolder } from "./sample-film.mjs";
+import { putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_FRAMES = fileURLToPath(
   new URL("../../src/filmkit/picture/frame-audit.mjs", import.meta.url),
@@ -46,8 +46,7 @@ test("speech over two firm marks for 0.2 s is a run of its scene's speech over a
   // Holds at the base too: the frame audit has measured this since before the Change, which states it in its spec.
   const root = await scratchFolder(),
     path = join(root, "timeline.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), TWO_MARKS);
+  await putComposition(root, TWO_MARKS);
   const segment = {
     id: "01",
     chapter: "sample",

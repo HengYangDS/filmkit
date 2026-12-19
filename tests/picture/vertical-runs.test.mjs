@@ -6,7 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { scratchFolder } from "./sample-film.mjs";
+import { putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_FRAMES = fileURLToPath(
   new URL("../../src/filmkit/picture/frame-audit.mjs", import.meta.url),
@@ -59,8 +59,7 @@ window.renderFrame = (t) => {
 async function audited(vertical) {
   const root = await scratchFolder(),
     path = join(root, "timeline.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), VERTICAL);
+  await putComposition(root, VERTICAL);
   const segment = (id, start) => ({
     id,
     chapter: "sample",

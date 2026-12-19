@@ -16,13 +16,14 @@ import filmkit.check as check
 import filmkit.concepts as concepts
 import filmkit.film as film
 import filmkit.narration.script_edits as script_edits
+import filmkit.picture.rendering as rendering
 import filmkit.register as register
 import filmkit.released as released
 import filmkit.repository as repository
 import filmkit.review.listening_plan as listening_plan
 import filmkit.sources as sources
 from filmkit.captions import CaptionError, phrasing
-from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records
+from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records, runs
 from filmkit.narration import anchors, readings, references
 from filmkit.narration.snapshots import VOICE
 from filmkit.picture import anchor_reads, subsets
@@ -167,7 +168,7 @@ def test_a_check_refused_for_another_vale_runs_again_once_the_pinned_vale_is_bac
 
 
 def test_a_picture_that_does_not_load_is_not_judged_and_refuses_nothing(copied):
-    (copied / "picture/film.js").write_text('throw Error("broken\\nwhile it loads");')
+    (copied / rendering.COMPOSITION_SCRIPT).write_text('throw Error("broken\\nwhile it loads");')
     verdict = check.asked(repository.ROOT, write=False)
     reads = verdict["picture_reads"]
     assert reads["verdict"] == "not judged"
@@ -179,7 +180,7 @@ def test_a_picture_that_does_not_load_is_not_judged_and_refuses_nothing(copied):
 def test_a_pass_with_a_picture_not_judged_names_it_on_the_verdict_s_line(copied, capsys):
     # A film mid-migration passes while its picture does not load (engine finding 2): the line
     # that says it passes names each edition whose picture reads were not judged, with the reason.
-    (copied / "picture/film.js").write_text('throw Error("broken\\nwhile it loads");')
+    (copied / rendering.COMPOSITION_SCRIPT).write_text('throw Error("broken\\nwhile it loads");')
     cli.main(["check", "--read-only"])
     (line,) = capsys.readouterr().out.splitlines()
     loaded = "The composition does not load: broken"
@@ -582,6 +583,8 @@ def test_the_check_s_record_names_every_source_it_read_and_what_it_wrote(tmp_pat
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(repository, "ROOT", root)
         sourced.supplied(root, tmp_path / "stand-in")
+        with runs.run(None, "compose-picture"):
+            pass
     environment = {**os.environ, repository.ROOT_VARIABLE: str(root), opens.VARIABLE: str(log)}
     environment.pop(opens.NODE, None)
     ran = subprocess.run(

@@ -18,6 +18,7 @@ import filmkit.film as film
 import filmkit.film_picture as film_picture
 import filmkit.repository as repository
 from filmkit.graph import cli
+from filmkit.picture import rendering as picture_rendering
 from filmkit.picture import subsets
 from filmkit.production import Edition
 
@@ -122,7 +123,7 @@ def test_the_marks_the_picture_sets_for_straight_quotes_are_drawn(copied):
 
 
 def test_the_composition_s_own_words_are_drawn(copied):
-    composition = copied / "picture/film.js"
+    composition = copied / picture_rendering.COMPOSITION_SCRIPT
     composition.write_text(composition.read_text(encoding="utf-8") + 'const label = "龘";\n')
     assert "龘" in subsets.drawn()
 
@@ -130,7 +131,7 @@ def test_the_composition_s_own_words_are_drawn(copied):
 def test_the_ten_digits_are_drawn_whatever_digits_the_composition_writes(copied):
     # The sample's composition computes its steps' numbers; here its text writes the digit 1 alone.
     step = "const step = (i) => `步骤 ${i + 1}`;\n"
-    (copied / "picture/film.js").write_text(step, encoding="utf-8")
+    (copied / picture_rendering.COMPOSITION_SCRIPT).write_text(step, encoding="utf-8")
     assert set("0123456789") <= subsets.drawn()
 
 
@@ -211,7 +212,7 @@ def test_a_whole_font_not_supplied_as_pinned_is_refused_naming_the_supply(cuttin
 def test_a_drawn_character_the_whole_font_does_not_map_is_refused_and_nothing_written(
     cutting, copied
 ):
-    composition = copied / "picture/film.js"
+    composition = copied / picture_rendering.COMPOSITION_SCRIPT
     composition.write_text(composition.read_text(encoding="utf-8") + 'const label = "龘";\n')
     before = fonts(copied)
     said = refused()

@@ -15,15 +15,19 @@ import pytest
 import filmkit.delivery.folder as delivery_folder
 import filmkit.delivery.reproduction as reproduction
 import filmkit.film as film
-import filmkit.picture.rendering as picture_rendering
+import filmkit.picture.composition as composition
 import filmkit.repository as repository
 from filmkit.graph import cli
 from filmkit.production import CODES, Edition
 
-# The film-bound sources a test states: both editions' scripts and the composition's script.
-SOURCES = sorted(
-    [*(Edition(code).script for code in CODES), str(picture_rendering.COMPOSITION_SCRIPT)]
+# The film's tracked picture modules, which the engine composes into the picture's script.
+SAMPLE = repository.ROOT
+PICTURE_MODULES = sorted(
+    path.relative_to(SAMPLE).as_posix()
+    for path in (SAMPLE / Path(composition.ENTRY).parent).glob("*.js")
 )
+# The film-bound sources a test states: both editions' scripts and the picture's modules.
+SOURCES = sorted([*(Edition(code).script for code in CODES), *PICTURE_MODULES])
 # How the command's refusal of a declared source begins.
 DECLARED = "A film-bound source that content/film.toml declares in [release] sources"
 # The version of the earlier release whose record a test tracks, unless it names another.

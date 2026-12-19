@@ -100,13 +100,9 @@ def geometry_check(edition: Edition) -> None:
         lacks = ["it cannot be read"]
     if lacks:
         message = (
-            (
-                f"{record} does not cover the current staged film: {'; '.join(lacks)}; stage the "
-                "whole picture and check it again, "
-                + build_command(
-                    key(name, edition.code) for name in ("stage-picture", "geometry-check")
-                )
-            ),
+            f"{record} does not cover the current staged film: {'; '.join(lacks)}; stage the "
+            "whole picture and check it again, "
+            + build_command(key(name, edition.code) for name in ("stage-picture", "geometry-check"))
         )
         raise tools.ToolError(message)
 

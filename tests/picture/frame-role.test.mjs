@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 // Read as a namespace, so that each test meets a missing member by its own assertion.
 import * as headless from "../../src/filmkit/picture/headless-composition.mjs";
-import { scratchFolder } from "./sample-film.mjs";
+import { putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_FRAMES = fileURLToPath(
   new URL("../../src/filmkit/picture/frame-audit.mjs", import.meta.url),
@@ -64,8 +64,7 @@ window.renderFrame = (t) => {
 async function painted(roles, composition = ROLES) {
   const root = await scratchFolder(),
     before = process.cwd();
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), composition);
+  await putComposition(root, composition);
   process.chdir(root);
   try {
     const film = headless.openComposition({ edition: "en", roles });
@@ -168,8 +167,7 @@ window.renderFrame = (t) => {
 async function audited(measured, composition = MEASURED) {
   const root = await scratchFolder(),
     path = join(root, "timeline.json");
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), composition);
+  await putComposition(root, composition);
   const segment = (id, start) => ({
     id,
     chapter: "sample",

@@ -15,7 +15,7 @@ import {
   isCaptionPaint,
   letters,
 } from "../../src/filmkit/picture/caption-equivalence.mjs";
-import { authoredTimeline, SAMPLE, scratchFolder } from "./sample-film.mjs";
+import { authoredTimeline, putComposition, SAMPLE, scratchFolder } from "./sample-film.mjs";
 
 const TOOL = fileURLToPath(
   new URL("../../src/filmkit/picture/caption-equivalence.mjs", import.meta.url),
@@ -82,8 +82,7 @@ const TIMELINE = {
 async function judged(source, options = {}) {
   const film = await scratchFolder(),
     before = process.cwd();
-  await mkdir(join(film, "picture"));
-  await writeFile(join(film, "picture/film.js"), source);
+  await putComposition(film, source);
   process.chdir(film);
   try {
     return equivalence(TIMELINE, options);

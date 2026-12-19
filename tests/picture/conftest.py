@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+import sourced
 
 import filmkit.picture.gates as picture_gates
 import filmkit.picture.renderer as picture_renderer
@@ -164,6 +165,7 @@ def film_root(tmp_path, monkeypatch) -> FilmRoot:
     }
     put(root / "node_modules" / picture_renderer.RENDERER_PACKAGE, supported)
     shutil.copytree(COMPOSITION, root / picture_rendering.COMPOSITION)
+    put(root / picture_rendering.COMPOSITION_SCRIPT, sourced.composed_sample())
     for path, source in picture_rendering.staged_members():
         if not (root / source).exists():
             put(root / source, f"fixture {path}")

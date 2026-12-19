@@ -25,8 +25,9 @@ import vm from "node:vm";
 
 import { characterClass } from "../languages/scripts.mjs";
 
-/* The composition, below the root of the film, the folder an audit runs in. */
-const COMPOSITION = "picture/film.js";
+/* The composition, below the root of the film, the folder an audit runs in: the output of the
+ * node compose-picture. */
+const COMPOSITION = "build/runtime/work/composition/film.js";
 
 /** The timeline as staging hands it to the composition: with the edition the assembly wrote into it, and no render
  * offset unless the timeline gives one. */
@@ -414,9 +415,9 @@ function anchorRecorder(segment, note) {
   );
 }
 
-export function openComposition(timeline, { faces = null } = {}) {
-  const composition = resolve(COMPOSITION),
-    source = readFileSync(composition, "utf8");
+export function openComposition(timeline, { faces = null, source = null } = {}) {
+  const composition = resolve(COMPOSITION);
+  source ??= readFileSync(composition, "utf8");
   // The scene whose body each line of film.js lies in, and the module of the bundle that holds it.
   const sceneOfLine = [],
     moduleOfLine = [];

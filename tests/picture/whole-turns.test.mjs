@@ -20,7 +20,7 @@ import {
   PAINTED,
   turnsDrawn,
 } from "../../src/filmkit/picture/whole-turns.mjs";
-import { SAMPLE, scratchFolder } from "./sample-film.mjs";
+import { putComposition, SAMPLE, scratchFolder } from "./sample-film.mjs";
 
 test("a stroked clockwise arc through a whole turn from a start off a whole turn is recorded", () => {
   const paints = [],
@@ -99,8 +99,7 @@ test("a whole turn the browser may not paint is traced to the line of film.js th
       "};",
       "",
     ];
-  await mkdir(join(root, "picture"));
-  await writeFile(join(root, "picture/film.js"), LINES.join("\n"));
+  await putComposition(root, LINES.join("\n"));
   process.chdir(root);
   try {
     const composition = openComposition({}),
