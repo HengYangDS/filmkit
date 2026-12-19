@@ -73,7 +73,10 @@ test("openModules resolves filmkit/ and film/ as the bundle does", async () => {
   const timeline = derivedTimeline("zh");
   const folder = await scratchFolder();
   await mkdir(join(folder, "picture/film"), { recursive: true });
-  await writeFile(join(folder, "picture/film/palette.js"), 'export const P = { ink: "#123456" };\n');
+  await writeFile(
+    join(folder, "picture/film/palette.js"),
+    'export const P = { ink: "#123456" };\n',
+  );
   await writeFile(
     join(folder, "picture/film/entry.js"),
     'import { L } from "filmkit/timeline.js";\n' +

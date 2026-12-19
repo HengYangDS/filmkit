@@ -19,7 +19,8 @@ test("the composition is the composed script of the film the tool runs in", asyn
   const film = await mkdtemp(join(tmpdir(), "film-root-")),
     before = process.cwd();
   try {
-    await putComposition(film,
+    await putComposition(
+      film,
       'var P = { ground: "#0F1519", ink: "#ECE8DF" };\n' +
         "window.renderFrame = (t) => { window.__filmLayout = { time: t, texts: [] }; };\n",
     );
@@ -135,7 +136,8 @@ test("each rendered frame hands over every paint with the scene that drew it", a
 test("a scene's paints are traced to their line of film.js and a composition's camera is its own", async () => {
   // A composition that opens each scene as `scenes["NN"] = function` and frames it with `cameraOf`.
   const root = await scratchFolder();
-  await putComposition(root,
+  await putComposition(
+    root,
     [
       'var P = { ground: "#0F1519", ink: "#ECE8DF" };',
       "var ctx = document.getElementById('picture').getContext('2d');",
@@ -254,7 +256,8 @@ test("a paint is traced to the scene's own line that called a shared helper, wit
 
 test("the stage cuts a composition declares are read from its own stageCuts map", async () => {
   const root = await scratchFolder();
-  await putComposition(root,
+  await putComposition(
+    root,
     [
       "var ctx = document.getElementById('picture').getContext('2d');",
       "var P = {};",
@@ -428,7 +431,8 @@ test("a composition opened with the declared faces measures its texts by them", 
   const film = await mkdtemp(join(tmpdir(), "film-root-")),
     before = process.cwd();
   try {
-    await putComposition(film,
+    await putComposition(
+      film,
       'var P = { ground: "#0F1519" };\n' +
         'const ctx = document.getElementById("picture").getContext("2d");\n' +
         'window.renderFrame = () => { ctx.font = "10px Face"; window.__filmLayout = { width: ctx.measureText("aa").width, texts: [] }; };\n',
@@ -445,7 +449,8 @@ test("a composition opened with the declared faces measures its texts by them", 
 
 test("a segment's anchors are read through a recorder that names every unmarked id of a draw", async () => {
   const root = await scratchFolder();
-  await putComposition(root,
+  await putComposition(
+    root,
     [
       "var ctx = document.getElementById('picture').getContext('2d');",
       "var P = {};",

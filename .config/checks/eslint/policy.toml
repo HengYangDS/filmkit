@@ -15,6 +15,10 @@ globals = ["browser"]
 reason = "the player page's script runs in each edition's page, where document, location and requestAnimationFrame are browser globals"
 
 [[environment]]
-paths = ["examples/sample-film/picture/film.js"]
+paths = [
+  "examples/sample-film/picture/film/drawing.js",
+  "examples/sample-film/picture/film/playback.js",
+  "examples/sample-film/picture/film/scenes.js",
+]
 globals = ["browser"]
-reason = "the sample film's composition runs in the render page that its picture/index.html loads, where window and document are browser globals"
+reason = "the sample film's composed picture runs in the render page that its picture/index.html loads, where window and document are browser globals"
