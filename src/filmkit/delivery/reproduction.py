@@ -112,9 +112,9 @@ class EditionRecord(Declared):
     """What an edition's published films were made from, and each film's PSNR floor.
 
     `ffmpeg` states, for each published film, the FFmpeg that encoded it, and `drawn_sha256`
-    each of the edition's UHD pictures that the renderer drew by its drawn-frame digest; a
-    picture derived from another is drawn by none and has none. A record written before the
-    release that added them states neither, and its films are of an unknown encoder.
+    each of the edition's UHD pictures by its drawn-frame digest. A record written before the
+    release that added them states neither, and its films are of an unknown encoder; one written
+    while an uncaptioned picture could be derived from the captioned one holds no digest for it.
     """
 
     soundtrack_sha256: Digest

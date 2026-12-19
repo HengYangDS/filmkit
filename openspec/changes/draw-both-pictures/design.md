@@ -38,7 +38,8 @@ This Change removes code and adds none, so no tool survey applies.
    - **Rests on:** a run's key and record state the way it ran (`graph/places.py`, `graph/plan.py`); removing ways changes every key and the records' schema.
    - **Considered:** (a) remove the mechanism now; (b) give the uncaptioned picture's nodes the single `default` way every other node has, and leave the mechanism.
    - **Chosen because:** (b) finishes this Change's subject; the mechanism's removal is a change of the graph of its own.
-   - **Reopened when:** the graph is next changed, or a node needs a second way.
+   - **Known gap:** no node has two ways now, so the mechanism (`Node.default_way`, the `way` of `runs.node` and `runs.measured`, and the branch of `NodeRun` for a node of several ways) has no user and no test.
+   - **Reopened when:** the graph is next changed, which the next slice of D1 does when it adds the node that composes the picture; that Change removes the mechanism or tests it.
 5. **The release still asks the staging for the uncaptioned stage.**
    - **Rests on:** `release.require_reviewed` asks for it because the verifier's picture check asks for the captioned stage only; a derived picture was one reason, and the record's stated digest of the uncaptioned stage is the other.
    - **Chosen because:** the check stays true and cheap; only its stated reason changes.

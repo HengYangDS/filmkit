@@ -26,3 +26,8 @@ An edition's `summary`, `caption_terms`, `clarity_minimum_db` and `speaking_rate
 
 - **WHEN** the declaration states `[narration.flow] speaking_rate_limit = { en = 6.90 }`
 - **THEN** the engine refuses when it loads, naming the key and `speaking_rate_limit` in `[editions.en]`, beside the declaration's other problems
+
+#### Scenario: A key of the uncaptioned picture's way
+
+- **WHEN** an edition's table states `uncaptioned_picture`, or `[picture]` states `capture` or `native_uncaptioned`
+- **THEN** the engine refuses when it loads, naming each key and saying to remove it, since both pictures of an edition are drawn from their own stages
