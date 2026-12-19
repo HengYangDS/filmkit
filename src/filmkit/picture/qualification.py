@@ -1,7 +1,7 @@
 """Qualify the renderer: a second render of one stage must show what the first shows.
 
-A derived uncaptioned picture (`filmkit.picture.derivation`) rests on one render, where a film's
-build used to render each stage twice and compare the two. What that comparison guarded
+Each of an edition's pictures rests on one render of its stage, where a film's build used to
+render each stage twice and compare the two. What that comparison guarded
 against, a render that draws a fragment wrong for one frame, which only a twin shows, is proven
 for the canvas a film installs by `qualify_renderer`: it renders
 the edition's current captioned stage a second time, with the pictures' settings, to a work

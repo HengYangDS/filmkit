@@ -298,13 +298,12 @@ def test_every_node_the_light_suite_runs_reads_and_writes_only_what_it_declares(
     assert not any(reason.startswith("records") for reason in report.exempted)
     # Each node binds the tables of the declaration its run reads, and no other. The log holds
     # the light suite's chain alone: the narration's runs, which bind the sound gate's table
-    # (design decision 3 of hold-the-film-skeleton-once), are not among them. The selection and
-    # the stage bind their edition's part marked with a table they bind without reading it, the
+    # (design decision 3 of hold-the-film-skeleton-once), are not among them. The selection
+    # binds its edition's part marked with a table it binds without reading it, the
     # over-binding decision 3 states: the check reports it and no table.
     assert report.unread == {
         "select:en": ["editions.en.narration"],
         "select:zh": ["editions.zh.narration"],
-        "stage-picture:zh": ["editions.zh.picture"],
     }
 
 
@@ -349,14 +348,14 @@ def test_the_recorder_s_own_reads_of_the_table_are_no_reads_of_the_run(
     root, _ = built
     monkeypatch.setattr(repository, "ROOT", root)
     log = tmp_path / "opens.jsonl"
-    # A function of the table that reads a file, as the way of a derived picture reads its
-    # receipt, read while the recorder states Node's allowances inside the run.
+    # A function of the table that reads a file, read while the recorder states Node's
+    # allowances inside the run.
     code = "from filmkit.graph import bindings, opens\nfrom filmkit.production import Edition\n"
-    code += "real = bindings.derived_uncaptioned\n"
-    code += "def reading(edition):\n"
+    code += "real = bindings.rendered\n"
+    code += "def reading(edition, captions=True):\n"
     code += "    (repository.ROOT / Edition('en').script).read_bytes()\n"
-    code += "    return real(edition)\n"
-    code += "bindings.derived_uncaptioned = reading\nassert opens.node_options()\n"
+    code += "    return real(edition, captions)\n"
+    code += "bindings.rendered = reading\nassert opens.node_options()\n"
     python_child(root, log, code, node="compare-pictures:zh")
     assert opens.check(log).findings == []
 

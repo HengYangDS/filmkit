@@ -37,10 +37,7 @@ RENDER = f"filmkit build render-picture:zh, after removing {PICTURE}.mp4"
 
 def native(removed=f"{PICTURE}-uncaptioned.mp4"):
     """The command a refusal names to render the uncaptioned picture again, its file removed."""
-    return (
-        'filmkit build render-picture-uncaptioned:zh with uncaptioned_picture = "rendered" in '
-        f"[editions.zh], after removing {removed}"
-    )
+    return f"filmkit build render-picture-uncaptioned:zh, after removing {removed}"
 
 
 NATIVE = native()
@@ -159,11 +156,6 @@ def test_an_injected_fault_is_repaired_in_one_attempt_of_its_picture(pair, film_
     assert attempt["rendered"] == {"uncaptioned": repository.read(repaired.receipt)}
     assert (attempt["verdict"], attempt["findings"]) == ("pass", [])
     assert not (repository.ROOT / REPAIRS / "2").exists()
-    # The repair's render states, as `render-picture-uncaptioned` does, why the picture is
-    # rendered and not derived, and the passing record carries the statement.
-    asked = {"way": "rendered", "reason": 'the edition declares uncaptioned_picture = "rendered"'}
-    assert repository.read(repaired.receipt)["uncaptioned"] == asked
-    assert passed["uncaptioned"] == asked
 
 
 @pytest.mark.ffmpeg
@@ -444,10 +436,10 @@ def test_an_attempt_that_a_request_cut_short_says_so_in_words(
 ):
     rendered(pair, takes, uncaptioned=[FRAGMENT])
 
-    def asked_to_end(edition, deadline):
+    def asked_to_end(edition, deadline, *, captions=True):
         raise raised
 
-    monkeypatch.setattr(picture_repair.derivation, "render_uncaptioned", asked_to_end)
+    monkeypatch.setattr(picture_repair.rendering, "render_picture", asked_to_end)
     # The request goes on as it is: it is the command's to end by.
     with pytest.raises(type(raised)):
         picture_repair.repair_pictures(pair, 2, 60)

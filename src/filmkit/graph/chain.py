@@ -3,7 +3,7 @@
 to measure at; the paths that several nodes write, the reads each makes aside, and the groups a
 target may name (design decisions 1, 4 and 5 of record-every-run; `filmkit.graph.nodes` loads
 it). The runs of the nodes that no owner's function runs are here: the engine's tools run with
-the arguments the films' task lines passed, a whole stage and the uncaptioned picture's way.
+the arguments the films' task lines passed and a whole stage.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ import filmkit.check as source_check
 import filmkit.delivery.packaging as packaging
 import filmkit.delivery.verification as verification
 import filmkit.film as film
-import filmkit.picture.derivation as derivation
 import filmkit.picture.draft as draft
 import filmkit.picture.equivalence as equivalence
 import filmkit.picture.gates as picture_gates
@@ -38,8 +37,6 @@ from filmkit.graph.bindings import (
     checked,
     compared,
     declared,
-    derived_from,
-    derived_uncaptioned,
     documents,
     entry_inputs,
     faces,
@@ -58,7 +55,6 @@ from filmkit.graph.bindings import (
     stage,
     staged_picture,
     staging,
-    uncaptioned_way,
     work,
 )
 from filmkit.graph.nodes import EVERY, Node, Places, Table, Wait, load
@@ -147,14 +143,6 @@ def staged(edition: Edition, captions: bool) -> object:
     return rendering.stage_picture(
         edition, None, edition.runtime, width, height, 0, captions=captions
     )
-
-
-def render_uncaptioned(edition: Edition) -> object:
-    """Make the uncaptioned picture: derived from the captioned one where its way is derived,
-    rendered from its own stage otherwise."""
-    if derivation.uncaptioned_way(edition)["way"] == "derived":
-        return derivation.derive_uncaptioned(edition, derivation.DEADLINE)
-    return derivation.render_uncaptioned(edition, renderer.DEADLINE)
 
 
 # The gates a render and a package wait for (design decision 4 of build-a-film-by-its-verbs):
@@ -324,16 +312,14 @@ TABLE = (
     Node(
         "render-picture-uncaptioned",
         {
-            "rendered": lambda e: (
+            "default": lambda e: (
                 staged_picture(e, captions=False) | {"picture_gates": e.picture_gates}
-            ),
-            "derived": derived_from,
+            )
         },
         lambda e: rendered(e, captions=False),
         "heavy",
-        default_way=uncaptioned_way,
         tools=MEDIA,
-        run=render_uncaptioned,
+        run=lambda e: rendering.render_picture(e, renderer.DEADLINE, captions=False),
         waits=RENDERED,
     ),
     Node(
@@ -346,13 +332,9 @@ TABLE = (
     ),
     Node(
         "validate-picture-uncaptioned",
-        {
-            "rendered": lambda e: staged_picture(e, captions=False) | rendered(e, captions=False),
-            "derived": lambda e: derived_from(e) | rendered(e, captions=False),
-        },
+        {"default": lambda e: staged_picture(e, captions=False) | rendered(e, captions=False)},
         lambda e: {},
         "light",
-        default_way=lambda e: "derived" if derived_uncaptioned(e) else "rendered",
         tools=MEDIA,
         run=lambda e: rendering.validate_picture(e, captions=False),
     ),

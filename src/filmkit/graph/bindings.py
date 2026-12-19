@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING
 
 import filmkit.check as source_check
 import filmkit.delivery.packaging as packaging
-import filmkit.picture.derivation as derivation
 import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
@@ -75,7 +74,7 @@ ASSEMBLED = (*NARRATED, FLOW_AND_TERMS)
 # `soundtrack.clarity`); its own edition's hearings besides where it reads them (`gated`).
 GATED = (*LOADED, "captions", SOUND)
 # A stage's, a picture's and its checks': the fonts and the picture's exceptions and switches
-# (`picture.rendering`, `picture.gates`, `picture.derivation`, `chain.geometry_check`).
+# (`picture.rendering`, `picture.gates`, `chain.geometry_check`).
 PICTURED = (*LOADED, "picture")
 # The player page's: its colours (`delivery.player`), and the shot plan's: each segment's source
 # sections (`delivery.packaging.refresh_shot_plan`).
@@ -306,47 +305,13 @@ def staged_picture(edition: Edition, captions: bool = True) -> Places:
     return staging(edition) | stage(edition, captions)
 
 
-def derived_uncaptioned(edition: Edition) -> bool:
-    """Whether the edition's uncaptioned picture, as its receipt stands, was derived, by the
-    owner's rule (`derivation.is_derived`). A receipt that is missing or cannot be read is no
-    derived picture's, as `uncaptioned_way` takes one, so that the table loads and the owner's
-    own check refuses the receipt (design decision 5)."""
-    try:
-        found = repository.read(edition.rendered(captions=False).receipt)
-    except (OSError, ValueError):
-        return False
-    return isinstance(found, dict) and derivation.is_derived(found)
-
-
-def uncaptioned_way(edition: Edition) -> str:
-    """The way the uncaptioned picture takes: `derived` or `rendered`, by the edition's declared
-    `uncaptioned_picture` (`filmkit.picture.derivation.uncaptioned_way`)."""
-    try:
-        way = derivation.uncaptioned_way(edition)["way"]
-    except (OSError, ValueError, KeyError):
-        way = "rendered"
-    return "derived" if way == "derived" else "rendered"
-
-
-def derived_from(edition: Edition) -> Places:
-    """What the derived uncaptioned picture is made from: the captioned picture and receipt,
-    the composition and the timeline, and what the validation of the captioned picture reads
-    first (`derivation.derive_uncaptioned` calls `rendering.validate_picture`): its stage and the
-    stage's sources."""
-    found = {f"captioned_{name}": path for name, path in rendered(edition).items()}
-    found |= {"composition": root(rendering.COMPOSITION_SCRIPT), "timeline": edition.timeline}
-    return pictured(edition) | found | staged_picture(edition)
-
-
 def compared(edition: Edition) -> Places:
     """What the comparison of the two pictures reads: the equivalence's list and both pictures,
-    with the stage of each picture that was rendered."""
+    each with its stage."""
     found = pictured(edition) | named(equivalence.bound_inputs(edition)) | staged_picture(edition)
     for captions, side in ((True, "captioned"), (False, "uncaptioned")):
         found |= {f"{side}_{name}": path for name, path in rendered(edition, captions).items()}
-    if not derived_uncaptioned(edition):
-        found |= {"uncaptioned_stage": stage(edition, captions=False)["stage"]}
-    return found
+    return found | {"uncaptioned_stage": stage(edition, captions=False)["stage"]}
 
 
 def metadata_inputs(edition: Edition) -> Places:

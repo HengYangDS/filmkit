@@ -59,6 +59,21 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   asset; the page is read once more before the remote check and the publish. The kit's
   `ghlane.sh` and `ghparallel.sh` stay until the films' edition flow calls the verb.
 
+### Removed
+
+- **BREAKING: an edition's uncaptioned picture is always drawn from its own stage** (OpenSpec
+  Change `draw-both-pictures`). The key `uncaptioned_picture` is withdrawn: the loader refuses it
+  in `[editions.<code>]`, saying to remove it, and the withdrawn `[picture] capture` and
+  `native_uncaptioned` now say the same. The derived picture goes with what proved it: the
+  derivation, its ground and edge-row checks, the tool `band-audit`, the scan of the caption band
+  in the derivation, the derived pair's comparison by its receipt, and the 1080p uncaptioned film
+  painted from the captioned picture. Each film is encoded from the picture it shows, and its
+  package member no longer names a `source`. A film removes the withdrawn keys it states. A film
+  whose uncaptioned picture was derived, as ddwg-film's is under engine 0.45.0, changes the bytes
+  of its two uncaptioned films and rebuilds and compares before it releases; a film that rendered
+  it, as ethos-film does, changes none. The sample's English edition now renders its uncaptioned
+  picture, as its Chinese edition does.
+
 ### Fixed
 
 - **A run of the standing key that removes one of its outputs fails** (OpenSpec Change

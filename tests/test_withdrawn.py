@@ -12,7 +12,8 @@ import filmkit.withdrawn as withdrawn
 # The keys of each kind of place that the table holds outside its groups, in its order: those it
 # held at 0.38.0, a segment's spoken_text since derive-each-segments-spoken-text, a rule's
 # reading since carry-each-reading-to-the-voice, and the rows hold-the-film-skeleton-once adds to
-# the picture, the flow, the script, the segment and the review.
+# the picture, the flow, the script, the segment and the review, and the uncaptioned picture's way
+# since draw-both-pictures.
 FORMER = {
     "declaration": ["documents_folder"],
     "picture": ["gate_row_gaps", "gate_row_gaps", "capture", "native_uncaptioned"],
@@ -56,7 +57,7 @@ FORMER = {
     "part": ["language", "occurrence_plan"],
     "rule": ["reading"],
     "review": ["readings", "clarity_minimum_db", "clarity_thought_margin_db", "clarity_exceptions"],
-    "edition": ["sources", "cover"],
+    "edition": ["sources", "cover", "uncaptioned_picture"],
 }
 
 
@@ -70,6 +71,20 @@ def test_the_table_holds_its_former_rows_and_then_each_release_s_group():
     assert [(row.kind, row.key, row.renamed) for row in grouped] == [
         ("part", "embedded_english_targets", "embedded_names"),
         ("normalization-kind", "english-name", "name"),
+    ]
+
+
+def test_the_ways_of_the_uncaptioned_picture_say_why_they_are_withdrawn():
+    drawn = "remove it: both pictures of an edition are drawn from their own stages"
+    ways = [
+        (row.kind, row.key, row.refusal)
+        for row in withdrawn.UNGROUPED
+        if row.key in ("capture", "native_uncaptioned", "uncaptioned_picture")
+    ]
+    assert ways == [
+        ("picture", "capture", f"capture; {drawn}"),
+        ("picture", "native_uncaptioned", f"native_uncaptioned; {drawn}"),
+        ("edition", "uncaptioned_picture", f"uncaptioned_picture; {drawn}"),
     ]
 
 

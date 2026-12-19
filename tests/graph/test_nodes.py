@@ -13,7 +13,6 @@ import sourced
 
 import filmkit.delivery.packaging as packaging
 import filmkit.film as film
-import filmkit.picture.derivation as derivation
 import filmkit.repository as repository
 import filmkit.tools as tools
 from filmkit.graph import bindings, build, chain, nodes, opens, plan, records, runs
@@ -197,17 +196,20 @@ def test_every_command_the_seam_measures_is_a_node_or_named_with_its_reason(tabl
     assert set(table.nodes).isdisjoint(chain.NOT_NODES)
 
 
-def test_the_uncaptioned_picture_reads_the_inputs_of_its_way(table):
-    node, edition = table.node("render-picture-uncaptioned:zh")
-    derived, rendered = node.inputs(edition, "derived"), node.inputs(edition, "rendered")
-    assert derived["captioned_picture"] == edition.picture
-    # The derived way reads the captioned picture's stage, which its validation reads, and no
-    # stage of its own.
-    assert derived["stage"] == Folder(edition.rendered().stage, "**/*")
-    own = edition.rendered(captions=False).stage
-    assert nodes.place(own) not in {nodes.place(path) for path in derived.values()}
-    assert rendered["stage"] == Folder(own, "**/*")
-    assert node.way(edition, "rendered") == "rendered"
+def test_the_uncaptioned_picture_reads_its_own_stage(table):
+    # Both pictures are drawn from their own stages: each uncaptioned node has the one way of
+    # every node, which binds the uncaptioned stage and no captioned picture.
+    for code in table.codes:
+        edition = Edition(code)
+        captioned = {nodes.place(path) for path in bindings.rendered(edition).values()}
+        for name in ("render-picture-uncaptioned", "validate-picture-uncaptioned"):
+            node = table.nodes[name]
+            assert tuple(node.ways) == ("default",), name
+            read = node.inputs(edition)
+            assert read["stage"] == Folder(edition.rendered(captions=False).stage, "**/*")
+            assert captioned.isdisjoint(nodes.place(path) for path in read.values()), name
+        compared = table.nodes["compare-pictures"].inputs(edition)
+        assert compared["uncaptioned_stage"] == read["stage"]
 
 
 def test_the_occurrence_plans_are_outputs_of_the_source_check_alone(table):
@@ -224,17 +226,6 @@ def test_the_occurrence_plans_are_outputs_of_the_source_check_alone(table):
         assert writers == ["check"], code
 
 
-def test_the_derived_picture_reads_what_the_validation_of_the_captioned_picture_reads(table):
-    # Deriving begins with the captioned picture's validation (`derivation.derive_uncaptioned`
-    # calls `rendering.validate_picture`), so the derived way reads every input of that node.
-    for code in table.codes:
-        edition = Edition(code)
-        derived = table.nodes["render-picture-uncaptioned"].inputs(edition, "derived").values()
-        validated = table.nodes["validate-picture"].inputs(edition).values()
-        missing = {nodes.place(p) for p in validated} - {nodes.place(p) for p in derived}
-        assert not missing, sorted(str(path) for path in missing)
-
-
 def test_the_assembly_binds_the_pronunciation_its_timeline_derives_each_spoken_text_through(table):
     # The pronunciation reads the declaration's [pronunciation] sources, as the narration's does.
     for code in table.codes:
@@ -243,17 +234,6 @@ def test_the_assembly_binds_the_pronunciation_its_timeline_derives_each_spoken_t
         narrated = table.nodes["narrate"].inputs(edition)
         for name in ("pronunciation", "declaration.pronunciation"):
             assert assembled.get(name) == narrated[name], (code, name)
-
-
-def test_the_table_loads_beside_a_receipt_that_cannot_be_read(tmp_path, monkeypatch):
-    root = sourced.copy_film((tmp_path / "film").resolve())
-    monkeypatch.setattr(repository, "ROOT", root)
-    receipt = Edition("zh").rendered(captions=False).receipt
-    receipt.parent.mkdir(parents=True)
-    receipt.write_text("{damaged")
-    # A receipt that cannot be read is no derived picture's, as the way of the picture takes it.
-    compared = chain.table().nodes["compare-pictures"].inputs(Edition("zh"))
-    assert "uncaptioned_stage" in compared
 
 
 def test_the_renderer_is_qualified_once_a_build_for_the_first_edition(table):
@@ -293,7 +273,7 @@ OWNERS = {
     "check-picture": ("filmkit.picture.gates", "check_picture"),
     "render-draft": ("filmkit.picture.draft", "render_draft"),
     "render-picture": ("filmkit.picture.rendering", "render_picture"),
-    "render-picture-uncaptioned": ("filmkit.picture.derivation", "derive_uncaptioned"),
+    "render-picture-uncaptioned": ("filmkit.picture.rendering", "render_picture"),
     "validate-picture": ("filmkit.picture.rendering", "validate_picture"),
     "validate-picture-uncaptioned": ("filmkit.picture.rendering", "validate_picture"),
     "qualify-renderer": ("filmkit.picture.qualification", "qualify_renderer"),
@@ -309,9 +289,7 @@ def test_each_node_s_run_calls_its_owner_with_the_edition(name, monkeypatch):
     called = []
     monkeypatch.setattr(importlib.import_module(module), owner, lambda *a, **o: called.append(a))
 
-    # The sample declares its English edition's uncaptioned picture derived, and a stage is as
-    # long as the runtime its timeline gives.
-    monkeypatch.setattr(derivation, "uncaptioned_way", lambda e: {"way": "derived"})
+    # A stage is as long as the runtime its timeline gives.
     monkeypatch.setattr(Edition, "runtime", property(lambda edition: 9))
     node = {node.name: node for node in chain.TABLE}[name]
     node.run(Edition("en"))
@@ -414,25 +392,6 @@ def test_a_check_whose_tool_cannot_finish_fails_and_does_not_refuse(monkeypatch,
     with pytest.raises(subprocess.CalledProcessError) as failed:
         owner.run(edition)
     assert not isinstance(failed.value, build.REFUSALS)
-
-
-@pytest.mark.parametrize("way", ["rendered", "derived"])
-def test_the_uncaptioned_picture_takes_the_way_the_film_declares_for_its_edition(monkeypatch, way):
-    asked, made = [], []
-    monkeypatch.setattr(
-        derivation,
-        "uncaptioned_way",
-        lambda e: asked.append(e.code) or {"way": way},
-    )
-    monkeypatch.setattr(
-        derivation, "render_uncaptioned", lambda e, deadline: made.append("rendered")
-    )
-    monkeypatch.setattr(
-        derivation, "derive_uncaptioned", lambda e, deadline: made.append("derived")
-    )
-    chain.render_uncaptioned(Edition("zh"))
-    assert (asked, made) == (["zh"], [way])
-    assert bindings.uncaptioned_way(Edition("zh")) == way
 
 
 def edited(path, edit):

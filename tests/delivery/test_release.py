@@ -13,7 +13,7 @@ import filmkit.delivery.folder as delivery_folder
 import filmkit.delivery.reproduction as reproduction
 import filmkit.repository as repository
 from filmkit.graph import cli, runs
-from filmkit.production import CODES, STAGE_PAGE
+from filmkit.production import CODES
 
 # The sample film declares review levels; these reviews keep the overall and dimension floors.
 pytestmark = pytest.mark.usefixtures("unleveled")
@@ -25,8 +25,8 @@ pytestmark = pytest.mark.usefixtures("unleveled")
 def test_a_build_that_the_films_folder_below_a_host_root_holds_passes_every_check(built):
     before = built.tree()
     cli.main(["release", "--dry-run"])
-    # The staging was asked for each edition's uncaptioned stage, which a derived picture's
-    # receipt does not bind.
+    # The staging was asked for each edition's uncaptioned stage, which the verifier's picture
+    # check does not ask.
     assert built.asked == [(code, uncaptioned_stage(code), False) for code in CODES]
     assert built.tree() == before
 
@@ -49,11 +49,10 @@ def test_an_edition_without_its_film_s_still_scan_refuses_as_the_scan_words_it(b
     )
 
 
-def test_a_stale_uncaptioned_stage_of_a_derived_picture_refuses_naming_edition_and_picture(built):
-    edition = built.editions["zh"].edition
-    receipt = repository.read(edition.rendered(captions=False).receipt)
-    assert isinstance(receipt["derived"], dict)
-    (uncaptioned_stage("zh") / STAGE_PAGE).write_text("<html>stale</html>")
+def test_a_stale_uncaptioned_stage_refuses_naming_edition_and_picture(built):
+    # The stage's sources changed after it was staged; its document, which the equivalence
+    # record binds, stands.
+    built.stale.add(("zh", False))
     assert unchanged_refusal(built) == (
         "zh: uncaptioned picture: "
         "The staged document differs from the one the current sources derive"
@@ -129,7 +128,7 @@ def test_the_checks_refuse_in_their_order_and_the_first_stops_the_command(built)
     soundtrack = edition.soundtrack.read_bytes()
     built.version("1.4.0-rc.1")
     edition.soundtrack.write_bytes(b"another soundtrack")
-    (uncaptioned_stage("en") / STAGE_PAGE).write_text("<html>stale</html>")
+    built.stale.add(("en", False))
     edition.production_review.unlink()
     (built.folder / "index.html").unlink()
     built.manifest.write_text("{}")
@@ -141,7 +140,7 @@ def test_the_checks_refuse_in_their_order_and_the_first_stops_the_command(built)
     assert built.asked == [("zh", uncaptioned_stage("zh"), False)]
     edition.soundtrack.write_bytes(soundtrack)
     assert refused(absent).startswith("en: uncaptioned picture: The staged document differs")
-    (uncaptioned_stage("en") / STAGE_PAGE).write_text("<html>uncaptioned</html>")
+    built.stale.discard(("en", False))
     assert refused(absent).startswith("en: No review record")
     english.review()
     assert "index.html is missing" in refused(absent)

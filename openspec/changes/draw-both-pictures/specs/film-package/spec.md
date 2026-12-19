@@ -2,12 +2,12 @@
 
 ### Requirement: Each edition delivers four films, each read from the picture it shows
 
-Each edition SHALL deliver four films: `uhd` and `1080p-captioned`, which show its captioned picture, and `uhd-uncaptioned` and `1080p-uncaptioned`, which show its uncaptioned one, with one soundtrack, chapters, release metadata and cover. The film package SHALL bind both pictures and their equivalence record, and each film SHALL name the picture it shows, whose file its encode reads.
+Each edition SHALL deliver four films: `uhd` and `1080p-captioned`, which show its captioned picture, and `uhd-uncaptioned` and `1080p-uncaptioned`, which show its uncaptioned one, with one soundtrack, chapters, release metadata and cover. The film package SHALL bind both pictures and their equivalence record, and each film SHALL name the picture it shows, and its encode SHALL read that picture's file.
 
 #### Scenario: An edition packaged
 
 - **WHEN** an edition with both pictures compared is packaged
-- **THEN** its folder holds the four films, and its package names each film's picture and records each film as read from that picture's file
+- **THEN** its folder holds the four films, its package names each film's picture, and each film's encode reads that picture's file
 
 #### Scenario: A record that names another file
 

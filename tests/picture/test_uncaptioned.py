@@ -150,3 +150,11 @@ def test_the_uncaptioned_render_waits_for_its_own_current_stage(edition):
     with pytest.raises(PictureError, match="No staged picture document and record in .*-uncap"):
         picture_rendering.render_picture(edition, 60, captions=False)
     assert not edition.rendered(False).receipt.exists()
+
+
+def test_a_receipt_of_a_derived_picture_is_refused_as_no_render(edition):
+    # A receipt that a derivation wrote, before both pictures were drawn from their own stages,
+    # names no canvas, so validation asks for the picture to be rendered again.
+    derived = {"picture": "uncaptioned", "derived": {"from": "captioned"}, "exit": 0}
+    with pytest.raises(PictureError, match="names no native canvas.*render the picture again"):
+        picture_rendering.validate_picture_binding(edition, derived, captions=False)

@@ -216,7 +216,7 @@ def draw(picture: Rendered, duration: int) -> None:
     renderer.record_render(
         command, picture.page, picture.file, picture.receipt, renderer.DEADLINE, picture.name
     )
-    rendering.require_picture_media(picture.file, "rendered", duration, VIEWING.size)
+    rendering.require_picture_media(picture.file, duration, VIEWING.size)
 
 
 def mux(edition: Edition, picture: Path, movie: Path, start: int, duration: int) -> None:
