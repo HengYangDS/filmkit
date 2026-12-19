@@ -2,7 +2,7 @@
 import { en, film, L } from "filmkit/timeline.js";
 import { ramp } from "filmkit/timing/easing.js";
 import { beginFrame, ctx, enterScene, frameTexts, resolution, text } from "./drawing.js";
-import { CARD_GONE, FADE, LEAD, NOTE, P } from "./palette.js";
+import { CARD_GONE, FADE, LEAD, P } from "./palette.js";
 import { scenes } from "./scenes.js";
 
 /* Captions, cards and credits keep their own size. */
