@@ -287,13 +287,18 @@ OWNERS = {
 def test_each_node_s_run_calls_its_owner_with_the_edition(name, monkeypatch):
     module, owner = OWNERS[name]
     called = []
-    monkeypatch.setattr(importlib.import_module(module), owner, lambda *a, **o: called.append(a))
+    monkeypatch.setattr(
+        importlib.import_module(module), owner, lambda *a, **o: called.append((a, o))
+    )
 
     # A stage is as long as the runtime its timeline gives.
     monkeypatch.setattr(Edition, "runtime", property(lambda edition: 9))
     node = {node.name: node for node in chain.TABLE}[name]
     node.run(Edition("en"))
-    assert [arguments[0] for arguments in called] == [Edition("en")]
+    assert [arguments[0] for arguments, _ in called] == [Edition("en")]
+    # Only the uncaptioned picture's render draws the uncaptioned stage.
+    if owner == "render_picture":
+        assert [o.get("captions", True) for _, o in called] == [not name.endswith("-uncaptioned")]
 
 
 def test_no_node_runs_preflight_and_only_the_narration_has_no_run():
