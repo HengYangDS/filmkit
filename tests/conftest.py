@@ -291,6 +291,17 @@ def requests_restored():
     child_processes.restore()
 
 
+@pytest.fixture(autouse=True)
+def sample_film_restored(monkeypatch):
+    """Each test ends with the sample's film as the process's film: `filmkit check` makes the film
+    it reads there (`check.loaded`), so a test that checks another root would otherwise leave that
+    film to the tests after it."""
+    import filmkit.film as film
+
+    if "FILM" in vars(film):
+        monkeypatch.setattr(film, "FILM", film.FILM)
+
+
 # Seconds a test that starts real processes may take before it fails.
 PROCESS_TEST_DEADLINE = 60
 
@@ -377,13 +388,10 @@ def copied(tmp_path, monkeypatch):
     import sourced
 
     import filmkit.check as check
-    import filmkit.film as film
     import filmkit.repository as repository
 
     root = sourced.copy_film((tmp_path / "film").resolve())
     monkeypatch.setattr(repository, "ROOT", root)
-    # The check makes the film it loads the process's film; the test's end restores the sample's.
-    monkeypatch.setattr(film, "FILM", film.FILM)
     sourced.supplied(root, tmp_path / "stand-in")
     npm, lock = check.npm_packages, check.python_lock
     monkeypatch.setattr(check, "npm_packages", lambda _root: npm(sourced.SAMPLE))

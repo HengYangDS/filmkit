@@ -39,6 +39,17 @@ counts wherever it stands in the clause, inside another word too, so 双 also pa
 requirement, since the requirement it serves stated number words alone. Test:
 `tests/test_concepts.py`.
 
+### 3. Each test ends with the sample's film
+
+The first full proof of this Change failed one test of 3875: `tests/test_api.py` found
+`api.film()` equal to the sample's film but not the same object. Since `close-scan-findings`
+(its decision 4) `check.loaded` makes the film it reads the process's film each time, and
+`test_check_tracked.project`, which `tests/test_check_runtime.py` uses, did not restore it, so the
+tests that ran after it in the same worker read a film loaded from a copy. Only `copied` restored
+it. An autouse fixture in `tests/conftest.py` now ends every test with the sample's film, and
+`copied` drops its own line. Test: `tests/test_check_runtime.py` then `tests/test_api.py` in one
+process.
+
 ## Risks / Trade-offs
 
 - Decision 2 refuses clauses that passed before: a count after the term, and 两 or 双 before a

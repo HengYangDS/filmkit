@@ -14,6 +14,7 @@
 - [x] 3.2 Red: in `tests/graph/test_places.py`, the line of a held run that removed its output reads "the run did not leave its key's folder as its record states: <path> removed", and a held run that removes its output and refuses keeps its own refusal; `NodeRun.write` checks only a run that passed and names each place as changed or removed; the places tests pass.
 - [x] 3.3 Red: in `tests/test_concepts.py`, 「Agent 生成双语字幕」 is unnumbered and 「双方的 Agent 交接」 is not; `zh.toml` lists 双方 in place of 双; the concept tests pass.
 - [x] 3.4 `CHANGELOG.md` records this Change and `close-scan-findings` under `[Unreleased]`, and the concept-contract delta keeps the requirement's sentence but for the clause it changes.
+- [x] 3.5 Red: `tests/test_check_runtime.py` then `tests/test_api.py` in one process fail `api.film() is FILM`; an autouse fixture in `tests/conftest.py` ends each test with the sample's film, `copied` drops its own restore, and the pair passes.
 
 ## 4. Acceptance
 

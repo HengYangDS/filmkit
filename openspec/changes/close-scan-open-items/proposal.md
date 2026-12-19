@@ -26,6 +26,8 @@ films' recordings first and is not in this Change.
 - `languages/zh.toml` moves 两 from `number.words` to `number.numerals`, and lists 双方 in place of
   双, which counted inside 双语 and 双击.
 - `CHANGELOG.md` records this Change and `close-scan-findings` under `[Unreleased]`.
+- Every test ends with the sample's film as the process's film, since `filmkit check` makes the
+  film it reads the process's film and one fixture did not restore it.
 
 ## Capabilities
 
