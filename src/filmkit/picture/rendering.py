@@ -198,7 +198,7 @@ def picture_html(
     """
     data = film_data(edition, start, timeline=timeline, captions=captions)
     style = (repository.ROOT / STYLE).read_text(encoding="utf-8")
-    script = (repository.ROOT / COMPOSITION_SCRIPT).read_text(encoding="utf-8")
+    script = composition.place().read_text(encoding="utf-8")
     html = (repository.ROOT / TEMPLATE).read_text(encoding="utf-8")
     # One text for each anchor of the template, in the anchors' order (`template.ANCHORS`).
     texts = (
@@ -228,12 +228,19 @@ def staged_members() -> tuple[tuple[str, Path], ...]:
     )
 
 
+def member_source(source: Path) -> Path:
+    """Where a staged member's source stands to be copied: the composition at its place, resolved
+    by the place rule (`composition.place`), and any other file at its path below the root."""
+    return composition.place() if source == COMPOSITION_SCRIPT else repository.ROOT / source
+
+
 def copy_member(stage: Path, path: str, source: Path) -> dict:
     """Copy one member into the stage and bind its copy to its source by SHA-256."""
     destination = stage / path
-    repository.copy_placed(source, destination)
+    held = member_source(source)
+    repository.copy_placed(held, destination)
     digest = sha(destination)
-    if digest != sha(source):
+    if digest != sha(held):
         msg = f"Staged member differs: {path}"
         raise PictureError(msg)
     return {"source": str(source), "path": path, "sha256": digest}

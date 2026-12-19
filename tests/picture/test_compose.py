@@ -94,9 +94,12 @@ def test_a_filmkit_import_the_library_lacks_is_refused_naming_the_import(tmp_pat
         tmp_path / "film",
         playback='import { x } from "filmkit/drawing/missing.js";\nexport const drawn = x;\n',
     )
+    folder = library(tmp_path / "library")
     with pytest.raises(PictureError, match="filmkit/drawing/missing.js") as refused:
-        composition.compose_text(root, library=library(tmp_path / "library"))
-    assert refused.value.args[0].count("filmkit/drawing/missing.js") == 1
+        composition.compose_text(root, library=folder)
+    line = refused.value.args[0]
+    assert line.count("filmkit/drawing/missing.js") == 1
+    assert f"the engine library at {folder} does not hold" in line
 
 
 def test_a_film_without_its_entry_is_refused_naming_the_entry(tmp_path):

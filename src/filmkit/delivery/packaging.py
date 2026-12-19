@@ -63,6 +63,7 @@ from filmkit.delivery.track_language import set_chapter_language
 from filmkit.film import FILM
 from filmkit.graph import places as place_rule
 from filmkit.picture.equivalence import require_equivalence
+from filmkit.picture import composition as picture_composition
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, validate_picture
 from filmkit.production import RENDITIONS
 from filmkit.repository import read, run, sha, write
@@ -198,7 +199,7 @@ def refresh_shot_plan(edition: Edition, timeline: dict) -> None:
             "duration": edition.runtime_in(timeline),
             "fps": FPS,
             "script_sha256": sha(edition.script),
-            "composition_sha256": sha(COMPOSITION_SCRIPT),
+            "composition_sha256": sha(picture_composition.place()),
             "timeline_sha256": sha(edition.timeline),
             "composition_owner": str(COMPOSITION_SCRIPT),
             "motion_grammar": (

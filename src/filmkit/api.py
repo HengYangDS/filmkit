@@ -23,7 +23,7 @@ from filmkit.delivery.reproduction import Release
 from filmkit.delivery.reproduction import changed_sources as _changed_sources
 from filmkit.delivery.reproduction import load as _load
 from filmkit.narration import anchors as _anchors
-from filmkit.picture.rendering import COMPOSITION_SCRIPT as _COMPOSITION
+from filmkit.picture import composition as _composition
 from filmkit.production import CODES as _CODES
 from filmkit.production import Edition
 
@@ -75,7 +75,7 @@ def place_anchors(timeline: dict, code: str) -> dict:
 
 def composition() -> Path:
     """The composition's script that staging reads, below the film's root."""
-    return ROOT / _COMPOSITION
+    return _composition.place()
 
 
 def release() -> Release:

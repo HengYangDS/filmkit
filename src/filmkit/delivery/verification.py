@@ -39,6 +39,7 @@ import filmkit.narration.selection as narration_selection
 import filmkit.narration.spoken_units as narration_spoken_units
 import filmkit.narration.thought_groups as narration_thought_groups
 import filmkit.picture.equivalence as picture_equivalence
+import filmkit.picture.composition as picture_composition
 import filmkit.picture.rendering as picture_rendering
 import filmkit.picture.still_scan as picture_still_scan
 import filmkit.production as production
@@ -47,7 +48,6 @@ import filmkit.review.record as review_record
 import filmkit.script as film_script
 import filmkit.specification as specification
 from filmkit.film import FILM
-from filmkit.picture.rendering import COMPOSITION_SCRIPT
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -100,7 +100,7 @@ def verify_narration(edition: production.Edition) -> dict:
     try:
         with wave.open(str(edition.soundtrack)) as audio:
             shape = (audio.getnframes(), audio.getframerate(), audio.getnchannels())
-    except (wave.Error, EOFError):
+    except wave.Error, EOFError:
         shape = None
     if shape != (edition.runtime_in(timeline) * RATE, RATE, 2):
         msg = "Soundtrack must be exact 48 kHz stereo for the runtime"
@@ -316,7 +316,7 @@ def verify_review(
         or review.get("language") != edition.code
         or covered != current
         or review["script_sha256"] != repository.sha(repository.ROOT / edition.script)
-        or review["composition_sha256"] != repository.sha(repository.ROOT / COMPOSITION_SCRIPT)
+        or review["composition_sha256"] != repository.sha(picture_composition.place())
     ):
         msg = "Review does not cover the current delivered edition"
         raise VerificationError(msg)

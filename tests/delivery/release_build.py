@@ -24,7 +24,7 @@ from filmkit.production import CODES, Edition
 SAMPLE = repository.ROOT
 PICTURE_MODULES = sorted(
     path.relative_to(SAMPLE).as_posix()
-    for path in (SAMPLE / Path(composition.ENTRY).parent).glob("*.js")
+    for path in (SAMPLE / Path(composition.ENTRY).parent).rglob("*.js")
 )
 # The film-bound sources a test states: both editions' scripts and the picture's modules.
 SOURCES = sorted([*(Edition(code).script for code in CODES), *PICTURE_MODULES])

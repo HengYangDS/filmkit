@@ -76,10 +76,18 @@ from filmkit.film import FILM
 from filmkit.graph import places as place_rule
 from filmkit.graph import target
 from filmkit.narration import anchors
-from filmkit.picture import anchor_reads, metrics, renderer, rendering, sync_audit, text_trace
+from filmkit.picture import (
+    anchor_reads,
+    composition,
+    metrics,
+    renderer,
+    rendering,
+    sync_audit,
+    text_trace,
+)
 from filmkit.picture.detail_gates import detail_findings, left_over
 from filmkit.picture.lit_gates import lit_findings, lit_rules
-from filmkit.picture.rendering import COMPOSITION_SCRIPT, PictureError, face_bindings
+from filmkit.picture.rendering import PictureError, face_bindings
 from filmkit.picture.spacing_gates import spacing_findings, spacing_rules
 from filmkit.production import STAGE_RECORD
 
@@ -478,7 +486,7 @@ def bound_inputs(edition: Edition) -> dict[str, Path]:
     floor the gates apply its node binds (`graph.bindings.pictured`; design decision 4 of
     key-outputs-by-their-inputs)."""
     return {
-        "composition_sha256": repository.ROOT / COMPOSITION_SCRIPT,
+        "composition_sha256": composition.place(),
         "timeline_sha256": edition.timeline,
         "uncaptioned_stage_sha256": edition.rendered(captions=False).stage / STAGE_RECORD,
     }

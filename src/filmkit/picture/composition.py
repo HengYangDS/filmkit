@@ -35,8 +35,12 @@ def module() -> Path:
 
 
 def place(root: Path | None = None) -> Path:
-    """The composed script's place below the film root."""
-    return Path(root or repository.ROOT) / PLACE
+    """Where the composed script stands below the film root: its place of today, in the film's
+    open run of `compose-picture`, or where the node's standing record states it
+    (`filmkit.graph.places.resolve`)."""
+    from filmkit.graph.places import resolve
+
+    return resolve(Path(root or repository.ROOT) / PLACE)
 
 
 def packages(root: Path | None = None) -> Path | None:

@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 import filmkit.repository as repository
 from filmkit.graph import target
 from filmkit.picture.gates import MOTION_GATES as GATED
-from filmkit.picture.rendering import COMPOSITION_SCRIPT
+from filmkit.picture import composition
 from filmkit.review import ReviewError
 
 if TYPE_CHECKING:
@@ -60,7 +60,7 @@ def bound_report(edition: Edition, name: str) -> tuple[dict, dict]:
         raise ReviewError(msg)
     record = repository.read(edition.picture_gates)
     current = {
-        "composition": repository.sha(repository.ROOT / COMPOSITION_SCRIPT),
+        "composition": repository.sha(composition.place()),
         "timeline": repository.sha(edition.timeline),
     }
     for input_name, sha in current.items():

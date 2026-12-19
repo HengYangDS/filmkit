@@ -16,6 +16,7 @@ import filmkit.picture.renderer as picture_renderer
 import filmkit.repository as repository
 import filmkit.tools as tools
 from filmkit.film import FILM
+from filmkit.picture import composition
 from filmkit.picture.metrics import TABLE, VARIABLE
 from filmkit.picture.rendering import STYLE
 
@@ -254,3 +255,35 @@ def test_a_tool_browses_where_its_module_drives_the_supplied_browser():
     for name, tool in tools.TOOLS.items():
         drives = "headless-browser.mjs" in (tools.PACKAGE / tool.module).read_text()
         assert tool.browses is drives, name
+
+
+def test_a_tool_opens_the_composed_script_where_its_module_imports_the_composition():
+    # The field states what the module does: it imports the composition's opener.
+    for name, tool in tools.TOOLS.items():
+        opens = "openComposition" in (tools.PACKAGE / tool.module).read_text()
+        assert tool.composes is opens, name
+
+
+def test_the_composing_tools_are_given_the_compositions_resolved_place(film, tmp_path, monkeypatch):
+    package = tmp_path / "package"
+    (package / "picture").mkdir(parents=True)
+    probe = (
+        f"console.log(JSON.stringify({{composition: process.env.{tools.COMPOSITION} ?? null}}));"
+    )
+    for tool in tools.TOOLS.values():
+        (package / tool.module).parent.mkdir(parents=True, exist_ok=True)
+        (package / tool.module).write_text(probe)
+    monkeypatch.setattr(tools, "PACKAGE", package)
+    monkeypatch.delenv(tools.COMPOSITION, raising=False)
+    placed = str(composition.place())
+    assert placed == str(film / composition.PLACE)
+    for name, tool in tools.TOOLS.items():
+        out = tmp_path / f"{name}.json"
+        assert tools.run(name, [], stdout=out) == 0
+        held = json.loads(out.read_text())["composition"]
+        assert held == (placed if tool.composes else None), name
+    # A caller's own composition is kept.
+    out = tmp_path / "own.json"
+    own = {tools.COMPOSITION: "own.js"}
+    assert tools.run("frame-audit", [], environment=own, stdout=out) == 0
+    assert json.loads(out.read_text()) == {"composition": "own.js"}

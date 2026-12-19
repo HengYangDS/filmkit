@@ -139,6 +139,13 @@ def test_no_line_break_or_tab_is_drawn(copied):
     assert subsets.drawn().isdisjoint({"\n", "\t"})
 
 
+def test_a_film_without_its_composition_is_refused_naming_the_command(copied):
+    (copied / picture_rendering.COMPOSITION_SCRIPT).unlink()
+    with pytest.raises(subsets.SubsetError, match="filmkit build compose-picture") as refused:
+        subsets.drawn()
+    assert picture_rendering.COMPOSITION_SCRIPT.as_posix() in str(refused.value)
+
+
 def test_a_cut_drops_a_character_no_longer_drawn_and_adds_it_back_once_drawn(
     cutting, copied, capsys
 ):

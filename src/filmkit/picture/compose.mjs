@@ -47,7 +47,7 @@ export async function compose({ root, library }) {
               readFileSync(join(library, path));
             } catch {
               throw new Error(
-                `The film imports ${args.path}, which the engine library does not hold`,
+                `The film imports ${args.path}, which the engine library at ${library} does not hold`,
               );
             }
             return { path, namespace: "filmkit" };

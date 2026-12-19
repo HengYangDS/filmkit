@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 import filmkit.repository as repository
+from filmkit.graph import places
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 from filmkit.production import CODES, Edition
 from filmkit.review import ReviewError
@@ -75,7 +76,7 @@ def problems(note: str) -> list[str]:
             continue
         first = path.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0]
         for subject, prefix in bound(first):
-            current = repository.ROOT / subject
+            current = places.resolve(repository.ROOT / subject)
             if not current.is_file():
                 bad.append(f"{name}: bound to {subject} {prefix[:8]}, which does not exist")
                 continue

@@ -33,7 +33,7 @@ import filmkit.tools as tools
 from filmkit.narration import anchors
 from filmkit.narration.anchors import AnchorError
 from filmkit.narration.pronunciation import PronunciationError
-from filmkit.picture.rendering import COMPOSITION_SCRIPT
+from filmkit.picture import composition
 from filmkit.production import CODES
 
 # The seconds between the frames the check before narration draws.
@@ -77,7 +77,7 @@ def check(*, rules: bool = True) -> dict | str:
     """
     if rules:
         anchors.require_editions()
-    if not (repository.ROOT / COMPOSITION_SCRIPT).is_file():
+    if not composition.place().is_file():
         return NOT_ASKED
     refusals, unjudged, unloaded = [], {}, {}
     with tempfile.TemporaryDirectory() as folder:

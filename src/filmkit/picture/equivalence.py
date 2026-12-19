@@ -59,12 +59,8 @@ import filmkit.released as released
 import filmkit.repository as repository
 import filmkit.tools as tools
 from filmkit.graph import target
-from filmkit.picture.rendering import (
-    COMPOSITION_SCRIPT,
-    PICTURE_SIZE,
-    PictureError,
-    validate_picture,
-)
+from filmkit.picture import composition
+from filmkit.picture.rendering import PICTURE_SIZE, PictureError, validate_picture
 from filmkit.specification import FPS
 
 if TYPE_CHECKING:
@@ -125,7 +121,7 @@ def bound_inputs(edition: Edition) -> dict[str, Path]:
     """The inputs a record binds besides the pictures (`picture_places`), by the key of each
     one's SHA-256: the composition and the timeline."""
     return {
-        "composition_sha256": repository.ROOT / COMPOSITION_SCRIPT,
+        "composition_sha256": composition.place(),
         "timeline_sha256": edition.timeline,
     }
 

@@ -43,4 +43,4 @@ own record.
 
 ## Declare the npm packages
 
-A film's `package.json` declares the npm packages the engine runs, `@napi-rs/canvas`, `puppeteer-core` and `@puppeteer/browsers`, each at the version the engine's own `package.json` names under `dependencies`, the one source of those versions; `filmkit check` names a package the film holds at another version.
+A film's `package.json` declares the npm packages the engine runs, `@napi-rs/canvas`, `esbuild`, `puppeteer-core` and `@puppeteer/browsers`, each at the version the engine's own `package.json` names under `dependencies`, the one source of those versions; `filmkit check` names a package the film holds at another version.

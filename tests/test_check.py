@@ -167,6 +167,14 @@ def test_a_check_refused_for_another_vale_runs_again_once_the_pinned_vale_is_bac
     assert (again.ran, again.refused, again.status) == (["check"], [], 0)
 
 
+def test_a_film_without_its_composition_is_refused_naming_the_command(copied):
+    (copied / rendering.COMPOSITION_SCRIPT).unlink()
+    verdict = check.asked(repository.ROOT, write=False)
+    (line,) = verdict["findings"]["subsets"]
+    assert "filmkit build compose-picture" in line
+    assert verdict["outcome"] == "refuse"
+
+
 def test_a_picture_that_does_not_load_is_not_judged_and_refuses_nothing(copied):
     (copied / rendering.COMPOSITION_SCRIPT).write_text('throw Error("broken\\nwhile it loads");')
     verdict = check.asked(repository.ROOT, write=False)

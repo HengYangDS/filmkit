@@ -63,6 +63,7 @@ import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.graph import target
 from filmkit.picture.errors import PictureError
+from filmkit.picture import composition
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 from filmkit.picture.still_record import NoAnswerError
 from filmkit.production import CODES, Edition, UnassembledError
@@ -371,7 +372,7 @@ def judged(movie: Path, timeline: Path, limit: float = LIMIT_SECONDS, start: flo
             "film was scanned"
         )
         raise StillScanError(msg)
-    script = repository.ROOT / COMPOSITION_SCRIPT
+    script = composition.place()
     paths = (repository.relative(film), repository.relative(against), str(COMPOSITION_SCRIPT))
     digests = (*bound, repository.sha(script))
     subjects = {
@@ -427,7 +428,7 @@ def whole(film: Path, record: dict, frames: list[int], place: Path) -> None:
 def subject_places(edition: Edition) -> dict[str, Path]:
     """The files an edition's film record binds, by the names it binds them under: its 1080p
     captioned film, its timeline and the composition."""
-    paths = (edition.film(SCANNED_FILM), edition.timeline, repository.ROOT / COMPOSITION_SCRIPT)
+    paths = (edition.film(SCANNED_FILM), edition.timeline, composition.place())
     return dict(zip(SUBJECTS, paths, strict=True))
 
 

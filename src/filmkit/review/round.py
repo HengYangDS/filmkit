@@ -53,7 +53,7 @@ from filmkit.film import MATERIAL
 from filmkit.graph import verify as graph_verify
 from filmkit.narration.spoken_units import AlignmentError
 from filmkit.picture.errors import PictureError
-from filmkit.picture.rendering import COMPOSITION_SCRIPT
+from filmkit.picture import composition
 from filmkit.production import CODES, Edition, UnassembledError, review_report
 from filmkit.review import ReviewError
 from filmkit.review.files import (
@@ -346,7 +346,7 @@ def review_records(round_dir: Path) -> list[ProductionReview]:
             "recorded_at": datetime.now(UTC).isoformat(),
             "media": [{"path": path, "sha256": sha} for path, sha in sorted(current.items())],
             "script_sha256": repository.sha(edition.script),
-            "composition_sha256": repository.sha(repository.ROOT / COMPOSITION_SCRIPT),
+            "composition_sha256": repository.sha(composition.place()),
             "scores": scores,
             "overall": overall(scores),
             "findings": entry["findings"],

@@ -416,7 +416,7 @@ function anchorRecorder(segment, note) {
 }
 
 export function openComposition(timeline, { faces = null, source = null } = {}) {
-  const composition = resolve(COMPOSITION);
+  const composition = resolve(process.env.FILMKIT_COMPOSITION || COMPOSITION);
   source ??= readFileSync(composition, "utf8");
   // The scene whose body each line of film.js lies in, and the module of the bundle that holds it.
   const sceneOfLine = [],

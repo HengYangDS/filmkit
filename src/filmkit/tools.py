@@ -50,7 +50,7 @@ import filmkit.picture.browser as picture_browser
 import filmkit.picture.renderer as picture_renderer
 import filmkit.released as released
 import filmkit.repository as repository
-from filmkit.picture import metrics
+from filmkit.picture import composition, metrics
 
 # The engine's Node modules, which the package carries below this module's folder, and the data
 # they read beside themselves: the classes of characters (`filmkit.languages`).
@@ -60,29 +60,33 @@ COPIED = ("**/*.mjs", "languages/scripts.json")
 
 class Tool(NamedTuple):
     """One of the engine's Node tools: its module below the package, whether it drives the
-    supplied browser (`picture/headless-browser.mjs`), and whether it runs the composition
-    headlessly, measuring text by the film's declared faces."""
+    supplied browser (`picture/headless-browser.mjs`), whether it runs the composition
+    headlessly, measuring text by the film's declared faces, and whether it opens the composed
+    script, which the run names to it in `FILMKIT_COMPOSITION`."""
 
     module: str
     browses: bool = False
     measures: bool = False
+    composes: bool = False
 
 
 # The tools a film runs by name; the other modules are libraries that the tools import.
 TOOLS = {
     "geometry-check": Tool("picture/geometry-check.mjs", browses=True),
-    "frame-audit": Tool("picture/frame-audit.mjs", measures=True),
-    "motion-audit": Tool("picture/motion-audit.mjs", measures=True),
-    "detail-audit": Tool("picture/detail-audit.mjs", measures=True),
+    "frame-audit": Tool("picture/frame-audit.mjs", measures=True, composes=True),
+    "motion-audit": Tool("picture/motion-audit.mjs", measures=True, composes=True),
+    "detail-audit": Tool("picture/detail-audit.mjs", measures=True, composes=True),
     # The mass audit draws the uncaptioned stage with the stage's own faces, as the renderer does.
     "mass-audit": Tool("picture/mass-audit.mjs"),
-    "caption-equivalence": Tool("picture/caption-equivalence.mjs", measures=True),
+    "caption-equivalence": Tool("picture/caption-equivalence.mjs", measures=True, composes=True),
     "player-check": Tool("delivery/player-check.mjs", browses=True),
     "whole-turns": Tool("picture/whole-turns.mjs", browses=True),
-    "anchor-reads": Tool("picture/anchor-reads.mjs"),
+    "anchor-reads": Tool("picture/anchor-reads.mjs", composes=True),
 }
 # The copies, below the film's root, in a folder for each engine version.
 CACHE = picture_browser.TOOL_CACHE / released.ENGINE
+# The variable that names the film's composed script to a tool that opens it (headless-composition.mjs).
+COMPOSITION = "FILMKIT_COMPOSITION"
 # Seconds a tool has to end, once the command's wait for it was cut short and it was asked to,
 # before it is killed.
 STOP_SECONDS = 20
@@ -163,6 +167,8 @@ def run(
     )
     if TOOLS[tool].measures and metrics.VARIABLE not in variables:
         variables[metrics.VARIABLE] = str(metrics.current_table())
+    if TOOLS[tool].composes and COMPOSITION not in variables:
+        variables[COMPOSITION] = str(composition.place())
     with contextlib.ExitStack() as stack:
         output = None if stdout is None else stack.enter_context(stdout.open("w"))
         tool_process = None

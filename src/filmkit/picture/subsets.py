@@ -27,6 +27,8 @@ import filmkit.repository as repository
 import filmkit.script as film_script
 from filmkit.captions.timing import typeset
 from filmkit.picture.browser import TOOL_CACHE
+from filmkit.graph import target
+from filmkit.picture import composition
 from filmkit.picture.rendering import COMPOSITION_SCRIPT
 from filmkit.production import CODES
 
@@ -78,7 +80,11 @@ def drawn() -> set[str]:
     """Every character the film at the engine's root draws: each of the composition as written,
     the ten digits it computes when it numbers, and each of every edition's script as written
     (`written`), line breaks and tabs aside."""
-    found = set((repository.ROOT / COMPOSITION_SCRIPT).read_text(encoding="utf-8")) | NUMBERED
+    script = composition.place()
+    if not script.is_file():
+        msg = f"No composed picture at {COMPOSITION_SCRIPT}; run {target('compose-picture')}"
+        raise SubsetError(msg)
+    found = set(script.read_text(encoding="utf-8")) | NUMBERED
     return (found - SET_APART).union(*(written(code) for code in CODES))
 
 
