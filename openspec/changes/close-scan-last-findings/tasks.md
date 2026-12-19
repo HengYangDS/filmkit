@@ -21,4 +21,4 @@
 ## 4. Acceptance
 
 - [x] 4.1 `openspec validate close-scan-last-findings --strict` passes and the Markdown check passes.
-- [ ] 4.2 A full proof passes under one host ticket on the landed head; its record is kept under `build/evidence/close-scan-last-findings/`.
+- [x] 4.2 A full proof passes under one host ticket on the landed head; its record is kept under `build/evidence/close-scan-last-findings/`.
