@@ -11,8 +11,10 @@ where another positive assertion already covers it.
 
 Four of those files (`tests/graph/test_preview.py`, `tests/picture/test_band_scan.py`,
 `tests/picture/test_derivation.py` and `tests/test_child_processes.py`) are changed by two
-open lanes of the films session, so this Change leaves their nine lines to those lanes and takes
-the other ten files.
+open lanes of the films session, so this Change leaves their eight lines to those lanes and takes
+the other ten files. The scan lists twelve lines in these ten files; two more of the same kind
+beside them, a second excluded asset in `tests/delivery/test_publish.py` and the `-t` flag in
+`tests/test_media.py`, go with them.
 
 ## What Changes
 
