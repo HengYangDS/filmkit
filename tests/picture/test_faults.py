@@ -27,10 +27,7 @@ CUES = [{"start": 0.5, "end": 1.0, "text": "One."}]
 # fresh node's build runs nothing.
 PICTURE = "build/artifacts/film/zh/sample-reel-final-picture"
 RENDER = f"filmkit build render-picture:zh, after removing {PICTURE}.mp4"
-NATIVE = (
-    'filmkit build render-picture-uncaptioned:zh with uncaptioned_picture = "rendered" in '
-    f"[editions.zh], after removing {PICTURE}-uncaptioned.mp4"
-)
+NATIVE = f"filmkit build render-picture-uncaptioned:zh, after removing {PICTURE}-uncaptioned.mp4"
 # The next step a refusal names when repair-pictures can answer each of its findings.
 NEXT = "; next: python -m filmkit.picture.repair --language zh"
 
@@ -238,7 +235,7 @@ def test_a_fault_in_the_uncaptioned_picture_names_its_render_command(edition):
     faults = record["encoded"]["every_frame"]["faults"]
     assert [(fault["frame"], fault["picture"]) for fault in faults] == [(77, "uncaptioned")]
     # The verb the refusal names builds a node of the engine's table.
-    node, named = chain.table().node(command.split()[2])
+    node, named = chain.table().node(command.split()[2].rstrip(","))
     assert (node.name, named.code) == ("render-picture-uncaptioned", "zh")
 
 

@@ -115,32 +115,21 @@ def test_two_exceptions_of_one_motion_finding_refuse(declared):
         film.load(declared)
 
 
-# The sample film's English way for its uncaptioned picture, as its declaration writes it.
-SAMPLE_WAY = 'uncaptioned_picture = "derived"\n'
+def test_an_edition_s_table_holds_its_four_values():
+    assert tuple(film.EditionDeclaration.model_fields) == (
+        "summary",
+        "caption_terms",
+        "clarity_minimum_db",
+        "speaking_rate_limit",
+    )
 
 
-def test_an_edition_that_declares_no_way_renders_its_own_stage(declared):
-    rewrite(declared, SAMPLE_WAY, "")
-    assert film.load(declared).editions["en"].uncaptioned_picture == "rendered"
-
-
-def test_the_sample_film_declares_english_derived_and_chinese_rendered(declared):
-    assert film.FILM.editions["en"].uncaptioned_picture == "derived"
-    assert film.load(declared).editions["en"].uncaptioned_picture == "derived"
-    assert film.load(declared).editions["zh"].uncaptioned_picture == "rendered"
-
-
-@pytest.mark.parametrize("way", ["derived", "rendered"])
-def test_a_film_may_declare_its_editions_way(declared, way):
-    rewrite(declared, SAMPLE_WAY, f'uncaptioned_picture = "{way}"\n')
-    assert film.load(declared).editions["en"].uncaptioned_picture == way
-
-
-def test_another_way_is_refused_naming_its_field(declared):
-    rewrite(declared, SAMPLE_WAY, 'uncaptioned_picture = "drawn"\n')
-    named = r"editions\.en\.uncaptioned_picture\s+Input should be 'derived' or 'rendered'"
-    with pytest.raises(FilmError, match=named):
-        film.load(declared)
+def test_a_way_of_the_uncaptioned_picture_is_refused_saying_to_remove_it(declared):
+    rewrite(declared, "[editions.en]\n", '[editions.en]\nuncaptioned_picture = "rendered"\n')
+    assert film.problems(declared) == [
+        "content/film.toml editions.en declares uncaptioned_picture; remove it: both pictures "
+        "of an edition are drawn from their own stages",
+    ]
 
 
 # A detail declaration that keeps one rail of one edition at its narrow row.

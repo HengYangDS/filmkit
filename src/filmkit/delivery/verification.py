@@ -181,23 +181,17 @@ def verify_picture(edition: production.Edition) -> dict:
     """Require the captioned picture's whole-film geometry and the passing record that the two
     pictures differ only by their captions, verdicts that their records state until R3 joins
     them to the run records; the pictures each receipt names. The renders' run records bind each
-    picture to its stage or its derivation."""
+    picture to its stage."""
     render = repository.read(edition.render_receipt)
     uncaptioned = repository.read(edition.rendered(captions=False).receipt)
     geometry = require_covering_geometry(edition)
     equivalence = picture_equivalence.require_equivalence(edition)
-    encoded = equivalence["encoded"]
-    compared = (
-        {"derived": True, "ground_frames": encoded["derived"]["ground_check"]["frames"]}
-        if "derived" in encoded
-        else {"encoded_frames": encoded["frames"]}
-    )
     return {
         "picture_sha256": render["output_sha256"],
         "uncaptioned_picture_sha256": uncaptioned["output_sha256"],
         "caption_equivalence": {
             "composition_instants": equivalence["composition"]["instants"],
-            **compared,
+            "encoded_frames": equivalence["encoded"]["frames"],
         },
         "geometry_frames": geometry["checked"],
         "browser": geometry["browser"],

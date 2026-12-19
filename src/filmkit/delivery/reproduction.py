@@ -20,7 +20,7 @@ picture the renderer drew (design decision 13 of build-a-film-by-its-verbs). A f
 another FFmpeg, or whose record states none, is compared before encoding where FFmpeg encodes:
 its audio through the soundtrack's recorded bytes, and its picture through the drawn-frame
 digest of the UHD picture it carries or is encoded from, where the renderer drew that picture
-for the release and for the rebuild; a derived picture, and any picture of a record without an
+for the release and for the rebuild; any picture whose receipt or record states no digest or no
 encoder, by decoded frames against the floor. The report names both encoders for each film.
 
 A release publishes either all four films of each edition, with the uncaptioned picture's stage
@@ -252,8 +252,8 @@ def load() -> Release:
 
 def drawn(edition: production.Edition) -> dict[str, str]:
     """The drawn-frame digest of each of the edition's UHD pictures that the renderer drew, by
-    the picture's name, as its render receipt states it. A derived picture's receipt states
-    none, nor does a picture without a receipt."""
+    the picture's name, as its render receipt states it. A receipt written before the renderer
+    stated a digest states none, nor does a picture without a receipt."""
     found = {}
     for captions in (True, False):
         picture = edition.rendered(captions)

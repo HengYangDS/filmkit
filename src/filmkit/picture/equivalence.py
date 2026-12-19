@@ -2,11 +2,10 @@
 
 `compare_pictures` runs once both pictures are made and valid
 (`filmkit.picture.rendering.validate_picture`) and before packaging, which requires its passing
-record (`require_equivalence`). A pair whose uncaptioned picture was derived from the captioned
-one is compared by the derivation's receipt, which holds its proofs, and no picture is decoded
-(`filmkit.picture.derivation`). Two renders of one stage, which should show the same frames, are
+record (`require_equivalence`). Two renders of one stage, which should show the same frames, are
 compared by `compare_renders`, the second level alone with no row left out, for the renderer's
-qualification (`filmkit.picture.qualification`). A rendered pair is compared at two levels:
+qualification (`filmkit.picture.qualification`). The two pictures, each drawn from its own stage,
+are compared at two levels:
 
 - the composition: the caption-equivalence tool (`picture/caption-equivalence.mjs`) runs the
   composition headlessly on the edition's timeline and on the same timeline with no captions, at
@@ -108,20 +107,18 @@ DECODED = ("identical_frames", "first_differing_frame", "lowest_psnr_db", "lowes
 
 def picture_places(edition: Edition, captions: bool) -> dict[str, Path]:
     """The files a record binds of one picture, by the key of each one's SHA-256: its stage
-    document when it was rendered, its file and its receipt."""
+    document, its file and its receipt."""
     rendered = edition.rendered(captions)
-    files = {"picture_sha256": rendered.file, "receipt_sha256": rendered.receipt}
-    if not captions and isinstance(repository.read(rendered.receipt).get("derived"), dict):
-        return files
-    return {"stage_sha256": rendered.page, **files}
+    return {
+        "stage_sha256": rendered.page,
+        "picture_sha256": rendered.file,
+        "receipt_sha256": rendered.receipt,
+    }
 
 
 def picture_bindings(edition: Edition, captions: bool) -> dict:
-    """What a record binds of one picture: the SHA-256 of each file of `picture_places`; a
-    derived picture has no stage and is marked instead."""
-    places = picture_places(edition, captions)
-    digests = {key: repository.sha(path) for key, path in places.items()}
-    return digests if "stage_sha256" in places else {"derived": True, **digests}
+    """What a record binds of one picture: the SHA-256 of each file of `picture_places`."""
+    return {key: repository.sha(path) for key, path in picture_places(edition, captions).items()}
 
 
 def bound_inputs(edition: Edition) -> dict[str, Path]:
@@ -482,15 +479,11 @@ def next_step(record: dict, code: str) -> str:
 
 
 def compare_pictures(edition: Edition) -> dict:
-    """Compare the edition's two pictures, write the record and refuse a finding: a rendered pair
-    at both levels, a pair whose uncaptioned picture is derived by its derivation's receipt
-    (`filmkit.picture.derivation.compare_derived`)."""
+    """Compare the edition's two pictures at both levels, write the record and refuse a
+    finding."""
     with seam.phase("validation"):
-        receipts = [validate_picture(edition, captions=captions) for captions in (True, False)]
-    if isinstance(receipts[1].get("derived"), dict):
-        from filmkit.picture import derivation
-
-        return derivation.compare_derived(edition, receipts[1])
+        for captions in (True, False):
+            validate_picture(edition, captions=captions)
     work = repository.ROOT / WORK / edition.code
     work.mkdir(parents=True, exist_ok=True)
     bound = current_bindings(edition)
@@ -518,8 +511,6 @@ def compare_pictures(edition: Edition) -> dict:
     report = work / "composition.json"
     record = {
         **bound,
-        # Why the uncaptioned picture was rendered and not derived, where its receipt says so.
-        **({"uncaptioned": receipts[1]["uncaptioned"]} if "uncaptioned" in receipts[1] else {}),
         "composition": {
             "report": {"path": repository.relative(report), "sha256": repository.sha(report)},
             **{key: value for key, value in composition.items() if key != "findings"},

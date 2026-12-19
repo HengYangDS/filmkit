@@ -4,7 +4,7 @@ The engine makes an edition's uncaptioned picture in one of two ways, by the edi
 
 The draft `faster-films-less-by-hand`, decision 3, chose to draw both pictures and keep only the composition's proof that captions change only their band (its option (b)), on its measurement N1: the uncaptioned picture drawn in 139.9 s and two draws of 600 frames equal by hash. The same decision also qualifies the renderer by frame hashes, which removes the second render, the pair measure, the fault scan and the repair; that is D2 of the plan of 18 December 2026 and does not belong to this Change.
 
-At `80b19e9a`: both production films declare no `uncaptioned_picture` (their `content/film.toml`, read 19 December 2026); the sample film's English edition declares `derived` (`examples/sample-film/content/film.toml`). The node table gives the uncaptioned picture's render and validation two ways, `rendered` and `derived`; no other node has two.
+At `80b19e9a` the sample film's English edition declares `derived` (`examples/sample-film/content/film.toml`). The production films pin older engines and state the keys `uncaptioned_picture` replaced in 0.48.0: ethos-film (engine 0.47.2) renders both uncaptioned pictures, by `native_uncaptioned = ["zh", "en"]`; ddwg-film (engine 0.45.0) derives both, by `capture = "software"`, as its receipts of 15 December 2026 show (the reading is in `build/evidence/draw-both-pictures/consumers-2026-12-19.md`). The node table gives the uncaptioned picture's render and validation two ways, `rendered` and `derived`; no other node has two.
 
 This Change removes code and adds none, so no tool survey applies.
 
@@ -23,9 +23,9 @@ This Change removes code and adds none, so no tool survey applies.
 ## Decisions
 
 1. **The derived way is removed, not kept as an option.**
-   - **Rests on:** no production film declares it; its proofs answer a browser fault the native canvas does not have (decision 3 of the draft); the derivation saves about 50 s of a render that takes 140 s, and costs about 2,200 lines with their tests.
+   - **Rests on:** its proofs answer a browser fault the native canvas does not have (decision 3 of the draft); the derivation saves about 50 s of a render that takes 140 s, and costs about 2,200 lines with their tests; one production film, ddwg-film, still uses it under its pinned engine, and its uncaptioned films change when it adopts.
    - **Considered:** (a) keep it for a film that wants it; (b) remove it.
-   - **Chosen because:** (b): a way no film uses keeps four proofs and a second picture source alive in packaging, validation, comparison and the graph.
+   - **Chosen because:** (b), the owner's choice of the whole drawing library (D-257) and the draft's: keeping the way keeps four proofs and a second picture source alive in packaging, validation, comparison and the graph, for 50 s of one film's build.
    - **Applies to:** `picture/derivation.py`, `ground.py`, `band-audit.mjs`, the tool `band-audit`, and each caller named in the proposal.
 2. **`uncaptioned_picture` is withdrawn, refused at load.**
    - **Rests on:** the loader's table of withdrawn keys, which refuses each with what to write instead (film-engine: the loader's withdrawn keys); a key that can take one value says nothing.
@@ -45,10 +45,11 @@ This Change removes code and adds none, so no tool survey applies.
 
 ## Risks / Trade-offs
 
-- A film that declared `uncaptioned_picture` stops at load until it removes the line. → The refusal names the key and the line to remove; no production film declares it.
+- A film that states `uncaptioned_picture`, `capture` or `native_uncaptioned` stops at load until it removes the line. → The refusal names the key and says to remove it; both production films state one of them.
+- ddwg-film's uncaptioned films change bytes: a first-generation render replaces a second encode of the captioned picture with its band painted. → It rebuilds and compares under its own reproduction standard, which compares a picture without a recorded drawn digest by decoded frames against its floor; the owner sees the changed frames before it releases (D-257).
 - The sample's English build renders a second picture where it derived one, about 50 s more on the sample's build. → Accepted; the sample builds both editions the same way the films do.
 - Receipts written before this release may carry `uncaptioned` or `derived`. → A derived receipt no longer validates: validation reads every uncaptioned receipt as a render's and refuses one that binds no stage, and the build renders the picture again.
 
 ## Migration Plan
 
-The engine's release note says to remove `uncaptioned_picture` from a film's `content/film.toml`. A film adopting the release rebuilds; its uncaptioned picture, if it was derived, is rendered.
+The engine's release note says to remove `uncaptioned_picture`, `capture` and `native_uncaptioned` from a film's `content/film.toml`, and that ddwg-film's uncaptioned films change bytes. A film adopting the release rebuilds and compares; its uncaptioned picture, if it was derived, is rendered. The films session makes these edits in the film repositories after the release.

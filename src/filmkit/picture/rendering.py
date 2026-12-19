@@ -11,9 +11,8 @@ installed canvas is not the engine's version. This module owns the stage, the re
 the validation; what draws is the renderer's, which imports nothing from here.
 
 Each edition has two pictures (`production.Edition.rendered`), the captioned one and the
-uncaptioned one, which is derived from the captioned one (`filmkit.picture.derivation`) unless
-a native render is asked for; rendered, its data is the same timeline with no captions, drawn
-with the same settings to its own stage, file and receipt. Each stage record and receipt names
+uncaptioned one, whose data is the same timeline with no captions, drawn with the same settings
+to its own stage, file and receipt. Each stage record and receipt names
 its picture; one that names none is the captioned picture's.
 """
 
@@ -493,12 +492,7 @@ def require_receipt_picture(receipt: dict, rendered: Rendered) -> None:
 
 def validate_picture_binding(edition: Edition, receipt: dict, *, captions: bool = True) -> None:
     """Bind one complete native render, of the captioned picture or with `captions` False of the
-    uncaptioned one, to the exact staged current inputs and the engine's renderer; a derived
-    uncaptioned picture is bound by its derivation's receipt (`filmkit.picture.derivation`)."""
-    if not captions and isinstance(receipt.get("derived"), dict):
-        from filmkit.picture import derivation
-
-        return derivation.validate_binding(edition, receipt)
+    uncaptioned one, to the exact staged current inputs and the engine's renderer."""
     rendered = edition.rendered(captions)
     require_receipt_picture(receipt, rendered)
     # A receipt that names no canvas is another renderer's; one that names a canvas is asked
@@ -513,29 +507,23 @@ def validate_picture_binding(edition: Edition, receipt: dict, *, captions: bool 
 
 def validate_picture(edition: Edition, *, captions: bool = True) -> dict:
     """Bind the complete rendered picture, captioned or with `captions` False uncaptioned, to its
-    current authored input; a derived uncaptioned picture to its derivation's receipt."""
+    current authored input."""
     rendered = edition.rendered(captions)
     receipt = read(rendered.receipt)
-    if not captions and isinstance(receipt.get("derived"), dict):
-        from filmkit.picture import derivation
-
-        return derivation.validate(edition, receipt)
     validate_picture_binding(edition, receipt, captions=captions)
-    require_picture_media(rendered.file, "rendered", edition.runtime)
+    require_picture_media(rendered.file, edition.runtime)
     return receipt
 
 
-def require_picture_media(
-    path: Path, made: str, duration: int, size: tuple[int, int] = PICTURE_SIZE
-) -> None:
-    """Refuse a picture, `made` rendered or derived, that is not the whole film of `duration`
-    seconds, the edition's runtime, at the pictures' frame, rate and size with a keyframe at
-    every `encoding.KEYFRAME_SECONDS` and nowhere else; a runtime that is no whole number of
-    groups ends on a shorter last group."""
+def require_picture_media(path: Path, duration: int, size: tuple[int, int] = PICTURE_SIZE) -> None:
+    """Refuse a rendered picture that is not the whole film of `duration` seconds, the edition's
+    runtime, at the pictures' frame, rate and size with a keyframe at every
+    `encoding.KEYFRAME_SECONDS` and nowhere else; a runtime that is no whole number of groups
+    ends on a shorter last group."""
     frames = duration * FPS
     media.require_video(media.probe(path), frames=frames, fps=FPS, size=size, duration=duration)
     keyframes = media.video_cadence(path, frames, FPS)["keyframes"]
     if keyframes != list(range(0, frames, encoding.KEYFRAME_SECONDS * FPS)):
         grid = f"{encoding.KEYFRAME_SECONDS} s grid"
-        msg = f"The {made} picture's keyframes leave the {grid}: {path.name}"
+        msg = f"The rendered picture's keyframes leave the {grid}: {path.name}"
         raise PictureError(msg)

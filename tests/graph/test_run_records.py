@@ -131,9 +131,6 @@ def repairable(root, monkeypatch):
     monkeypatch.setattr(picture_repair.faults, "repairable", lambda record, code: next(named))
     monkeypatch.setattr(picture_repair, "require_renderable", lambda e, named: None)
     monkeypatch.setattr(picture_repair.rendering, "render_picture", render)
-    monkeypatch.setattr(
-        picture_repair.derivation, "render_uncaptioned", lambda e, d: render(e, d, False)
-    )
     monkeypatch.setattr(picture_repair.equivalence, "compare_pictures", compare)
     return edition
 
@@ -146,7 +143,6 @@ def test_a_repair_writes_the_records_of_the_renders_and_the_comparison_it_runs(r
     for record, captions in ((captioned, True), (uncaptioned, False)):
         assert record.outputs["picture"].sha256 == records.digest(edition.rendered(captions).file)
         assert record.outcome == "pass"
-    assert uncaptioned.settings["way"] == "rendered"
     assert compared.outcome == "pass"
     assert compared.outputs["caption_equivalence"].sha256 == records.digest(
         edition.caption_equivalence

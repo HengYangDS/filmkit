@@ -12,7 +12,7 @@ any file is written:
   time;
 - each edition's bound inputs that no run record states, of the film verifier, which decodes no
   film for them; then its uncaptioned stage, of the staging, since the record states that
-  stage's digest and the receipt of a derived uncaptioned picture binds no stage; then its
+  stage's digest and the verifier's picture check asks for the captioned stage alone; then its
   recorded review, of the verifier.
   The line is the owner's words after the edition and, for the stage, the picture;
 - the film's own delivery folder, as the host names it when the command runs: every delivery
@@ -155,9 +155,8 @@ def require_reviewed() -> None:
     """Refuse a build of which an edition's bound inputs, uncaptioned stage or recorded review
     does not stand, edition by edition.
 
-    The verifier's picture check asks the staging for the captioned stage. It binds a derived
-    uncaptioned picture by its derivation's receipt, which names no stage, so the uncaptioned
-    stage, whose digest the record states, is asked of the staging here.
+    The verifier's picture check asks the staging for the captioned stage alone, so the
+    uncaptioned stage, whose digest the record states, is asked of the staging here.
     """
     for code in production.CODES:
         edition = production.Edition(code)

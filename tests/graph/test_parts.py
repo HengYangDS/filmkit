@@ -27,19 +27,8 @@ MARKED = {
     "select": ("narration",),
     "assemble": ("narration", "captions"),
     "check-sound": ("sound", "captions"),
-    "stage-picture": ("picture",),
-    "stage-picture-uncaptioned": ("picture",),
-    "render-draft": ("picture",),
-    "check-picture": ("picture",),
-    "render-picture": ("picture",),
-    "render-picture-uncaptioned": ("picture",),
-    "validate-picture": ("picture",),
-    "validate-picture-uncaptioned": ("picture",),
-    "qualify-renderer": ("picture",),
-    "compare-pictures": ("picture",),
-    "geometry-check": ("picture",),
-    # The package reads the pictures' comparison, which binds the picture table among its inputs.
-    "package-film": ("player", "picture"),
+    # The package writes the player page, which reads the player table.
+    "package-film": ("player",),
 }
 ORDERED = {
     "narrate",

@@ -130,8 +130,7 @@ class EditionDeclaration(Declared):
     the summary its player shows under the film, its caption terms, its voice-clarity floor
     (`filmkit.soundtrack.clarity`), the line no take of its thoughts may be spoken faster
     than, by the thought's speaking rate as the narration's flow measures it
-    (`filmkit.narration.judgment`),
-    and how its uncaptioned picture is made. An edition without a floor has its voices' clarity
+    (`filmkit.narration.judgment`). An edition without a floor has its voices' clarity
     recorded with no verdict, and one without a line has its takes' rates recorded and not
     judged. Its files stand at the places its code derives (`places`)."""
 
@@ -139,7 +138,6 @@ class EditionDeclaration(Declared):
     caption_terms: Annotated[tuple[str, ...], ReadWith("captions")] = ()
     clarity_minimum_db: Annotated[ClarityFloor | None, ReadWith("sound")] = None
     speaking_rate_limit: Annotated[SpeakingRateLimit | None, ReadWith("narration")] = None
-    uncaptioned_picture: Annotated[Literal["derived", "rendered"], ReadWith("picture")] = "rendered"
 
 
 class Player(Declared):

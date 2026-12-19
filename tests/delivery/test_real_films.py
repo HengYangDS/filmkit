@@ -1,10 +1,10 @@
-"""Real films: packaging's finished-film check, the verifier's media check and the derived
-picture's own, on what the engine's commands make of a two-second picture at a small frame.
+"""Real films: packaging's finished-film check, the verifier's media check and a picture's own,
+on what the engine's commands make of a two-second pair of pictures at a small frame.
 
 The other tests of these checks read a probe that the test wrote. These run FFmpeg, every one of
-them through the pair it reads: a captioned picture encoded as the renderer's are and the picture
-derived from it; those that package films from the pair, at a tenth of the delivered frames'
-sides, run ExifTool too.
+them through the pair it reads: a captioned and an uncaptioned picture encoded as the renderer's
+are; those that package films from the pair, at a tenth of the delivered frames' sides, run
+ExifTool too.
 """
 
 import json
@@ -17,7 +17,6 @@ from PIL import Image
 
 import filmkit.delivery.packaging as delivery_packaging
 import filmkit.delivery.verification as delivery_verification
-import filmkit.picture.derivation as derivation
 import filmkit.production as production
 import filmkit.repository as repository
 import filmkit.specification as specification
@@ -25,15 +24,14 @@ from filmkit.delivery.packaging import PackagingError
 from filmkit.delivery.verification import VerificationError
 from filmkit.film import FILM
 from filmkit.media import MediaError
-from filmkit.picture.rendering import PictureError
+from filmkit.picture.rendering import PictureError, require_picture_media
 
 pytestmark = pytest.mark.ffmpeg
 
 # Two seconds at the films' rate; the pictures' frame and the viewing films', a tenth of the
-# delivered sides; the painted rows, whole 16-row blocks, and the frames without a caption.
+# delivered sides.
 SECONDS, SIZE, VIEWING_SIZE = 2, (384, 216), (192, 108)
 FRAMES = SECONDS * specification.FPS
-ROWS, FREE = (176, 208), [(2, 25), (96, 117)]
 GROUND = "0x0F1519"
 LABEL = "drawbox=x=20:y=20:w=80:h=20:color=white:t=fill"
 CAPTION = "drawbox=x=120:y=186:w=140:h=10:color=white:t=fill:enable='between(n,30,90)'"
@@ -64,13 +62,14 @@ def ffmpeg(*arguments):
     subprocess.run([*command, "-threads", "2", output], check=True, capture_output=True, timeout=60)
 
 
-def picture(path, *options):
-    """A captioned picture: the ground, a label and a caption, encoded by x264."""
+def picture(path, *options, captions=True):
+    """A picture: the ground, a label and, with `captions`, a caption, encoded by x264."""
     path.parent.mkdir(parents=True, exist_ok=True)
     source = f"color=c={GROUND}:s={SIZE[0]}x{SIZE[1]}:r={specification.FPS}:d={SECONDS}"
     encoder = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-g", "120"]
     encoder += ["-keyint_min", "120", "-sc_threshold", "0", "-pix_fmt", "yuv420p", *options]
-    ffmpeg("-f", "lavfi", "-i", source, "-vf", f"{LABEL},{CAPTION}", *encoder, path)
+    drawn = f"{LABEL},{CAPTION}" if captions else LABEL
+    ffmpeg("-f", "lavfi", "-i", source, "-vf", drawn, *encoder, path)
 
 
 def stream(path) -> dict:
@@ -82,17 +81,14 @@ def stream(path) -> dict:
 
 @pytest.fixture(scope="module")
 def pair(tmp_path_factory):
-    """A film root with one edition's packaging inputs, real: the captioned picture, the picture
-    derived from it with its receipt, the soundtrack, the chapters, the cover and the timeline,
-    which states the films' two seconds. The contract's frame and levels are the small ones while
-    the module's tests run."""
+    """A film root with one edition's packaging inputs, real: both pictures, the soundtrack, the
+    chapters, the cover and the timeline, which states the films' two seconds. The contract's
+    frame and levels are the small ones while the module's tests run."""
     root = tmp_path_factory.mktemp("real-films").resolve()
     edition = production.Edition("zh")
     script = repository.read(edition.script)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(repository, "ROOT", root)
-        patch.setattr(derivation, "PICTURE_SIZE", SIZE)
-        patch.setattr(derivation, "ENCODER", ("-threads", "2", *derivation.ENCODER))
         for height, level in ((SIZE[1], 52), (VIEWING_SIZE[1], 42)):
             patch.setitem(specification.H264_LEVELS, height, level)
         release = {"title": script["title"], "release": script["release"]}
@@ -101,11 +97,7 @@ def pair(tmp_path_factory):
         (root / "VERSION").write_text("1.3.0\n")
         captioned, uncaptioned = edition.rendered(True), edition.rendered(False)
         picture(captioned.file, "-bf", "0")
-        made = derivation.derive(
-            captioned.file, uncaptioned.file, SIZE, ROWS, FREE, root / "work", edges=(8, 8)
-        )
-        derived = {"rows": list(ROWS), "ground": made["ground"]}
-        repository.write(uncaptioned.receipt, {"picture": "uncaptioned", "derived": derived})
+        picture(uncaptioned.file, "-bf", "0", captions=False)
         with wave.open(str(edition.soundtrack), "wb") as sound:
             sound.setnchannels(2)
             sound.setsampwidth(2)
@@ -139,13 +131,14 @@ def packaged(edition, kind, rendition=None):
 
 @pytest.mark.exiftool
 @pytest.mark.parametrize("kind", list(RENDITIONS))
-def test_each_film_of_a_derived_pair_passes_packagings_check_and_the_verifiers(pair, kind):
+def test_each_film_of_a_pair_reads_its_own_picture_and_passes_both_checks(pair, kind):
     rendition = RENDITIONS[kind]
     film, member = packaged(pair, kind)
-    # The 1080p uncaptioned film read the captioned picture; every other film its own.
-    read = pair.rendered(rendition.captions or rendition.reencoded).file.name
-    assert (member["path"], member["source"]) == (film.name, read)
+    # Every film reads the file of the picture it shows, and names that picture.
+    shown = pair.rendered(rendition.captions)
+    assert (member["path"], member["picture"]) == (film.name, shown.name)
     encode = member["commands"][0]
+    assert encode[encode.index("-i") + 1] == str(shown.file)
     assert encode[encode.index("-i") - 6 : encode.index("-i")] == list(TWO_THREADS)
     assert ("-threads:v:0" in encode) is rendition.reencoded
     report = delivery_verification.verify_media(pair, film, rendition)
@@ -158,7 +151,7 @@ def test_each_film_of_a_derived_pair_passes_packagings_check_and_the_verifiers(p
 
 
 @pytest.mark.exiftool
-def test_the_painted_viewing_film_holds_the_ground_where_the_caption_stood(pair):
+def test_the_uncaptioned_viewing_film_shows_no_caption_where_the_captioned_one_does(pair):
     film, _ = packaged(pair, "1080p-uncaptioned")
     shown, _ = packaged(pair, "1080p-captioned")
 
@@ -185,18 +178,18 @@ def test_a_film_whose_picture_holds_b_frames_is_refused_by_both_checks(pair):
         delivery_verification.verify_media(pair, refused, viewing)
 
 
-def test_the_derived_picture_passes_its_own_media_check_and_others_are_refused(pair):
-    derived = pair.rendered(False).file
-    derivation.require_derived_media(derived, SECONDS)
-    probed = stream(derived)
+def test_a_picture_passes_its_own_media_check_and_others_are_refused(pair):
+    uncaptioned = pair.rendered(False).file
+    require_picture_media(uncaptioned, SECONDS, SIZE)
+    probed = stream(uncaptioned)
     assert (probed["nb_frames"], probed["has_b_frames"]) == (str(FRAMES), 0)
     # The same frames with a keyframe every second.
-    other = derived.with_name("another-grid.mp4")
-    ffmpeg("-i", derived, "-c:v", "libx264", "-g", "60", "-keyint_min", "60", "-bf", "0", other)
+    other = uncaptioned.with_name("another-grid.mp4")
+    ffmpeg("-i", uncaptioned, "-c:v", "libx264", "-g", "60", "-keyint_min", "60", "-bf", "0", other)
     with pytest.raises(PictureError, match="keyframes leave the 2 s grid: another-grid.mp4"):
-        derivation.require_derived_media(other, SECONDS)
+        require_picture_media(other, SECONDS, SIZE)
     # The same frames on the grid, with x264's default B-frames.
     grid = ["-g", "120", "-keyint_min", "120", "-sc_threshold", "0"]
-    ffmpeg("-i", derived, "-c:v", "libx264", *grid, other)
+    ffmpeg("-i", uncaptioned, "-c:v", "libx264", *grid, other)
     with pytest.raises(MediaError, match="another-grid.mp4: B-frames"):
-        derivation.require_derived_media(other, SECONDS)
+        require_picture_media(other, SECONDS, SIZE)

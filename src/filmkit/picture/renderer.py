@@ -26,9 +26,9 @@ The engine pins one build: the version `RENDERER_VERSION` of the package with th
 package of Apple silicon holds. A film whose packages install another version stops as a tool
 the host lacks (`require_renderer`); a picture whose receipt names another package, version or
 text renderer does not validate (`require_receipt_renderer`); and a receipt whose render loaded
-another library, on any host, is no render by the build a release qualifies (`unqualified`), so no
-picture is derived from it. The canvas's loader takes the library `NAPI_RS_NATIVE_LIBRARY_PATH`
-names before the package's own; a render is not given that variable.
+another library, on any host, is no render by the build a release qualifies (`unqualified`), as
+the renderer's qualification records. The canvas's loader takes the library
+`NAPI_RS_NATIVE_LIBRARY_PATH` names before the package's own; a render is not given that variable.
 """
 
 from __future__ import annotations

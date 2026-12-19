@@ -29,7 +29,6 @@ import filmkit.delivery.player as delivery_player
 import filmkit.delivery.reproduction as reproduction
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.thought_groups as narration_thought_groups
-import filmkit.picture.derivation as picture_derivation
 import filmkit.picture.equivalence as picture_equivalence
 import filmkit.picture.rendering as picture_rendering
 import filmkit.picture.still_scan as picture_still_scan
@@ -258,10 +257,9 @@ def narration(inputs: Inputs, texts: dict[str, str]) -> None:
     write_input(edition.timeline, timeline)
 
 
-def picture(inputs: Inputs, *, derived: bool = False) -> None:
+def picture(inputs: Inputs) -> None:
     """Both staged and rendered pictures, their render receipts and equivalence record, and the
-    captioned picture's geometry and shot plan. With `derived` the uncaptioned picture's receipt
-    is a derivation's, which names no stage."""
+    captioned picture's geometry and shot plan."""
     root, edition, sha = inputs.root, inputs.edition, repository.sha
     write_input(root / picture_rendering.COMPOSITION_SCRIPT, "/* film */")
     for captions in (True, False):
@@ -269,10 +267,7 @@ def picture(inputs: Inputs, *, derived: bool = False) -> None:
         write_input(rendered.page, f"<html>{rendered.name}</html>")
         write_input(rendered.file, f"{rendered.name} picture")
         receipt = {"picture": rendered.name, "output_sha256": sha(rendered.file)}
-        if derived and not captions:
-            receipt["derived"] = {"rows": [1872, 2048], "ground": {"y": 21, "u": 129, "v": 125}}
-        else:
-            receipt["drawn_sha256"] = repository.content_sha(f"{rendered.name} drawn")
+        receipt["drawn_sha256"] = repository.content_sha(f"{rendered.name} drawn")
         write_input(rendered.receipt, receipt)
     equivalence = {
         **picture_equivalence.current_bindings(edition),
@@ -326,9 +321,6 @@ def packages(inputs: Inputs) -> None:
         {
             "path": edition.film(kind).name,
             "picture": edition.rendered(rendition.captions).name,
-            # The picture file the film read: its own, or of a derived pair's 1080p uncaptioned
-            # film the captioned one.
-            "source": picture_derivation.film_source(edition, rendition)[0].name,
         }
         for kind, rendition in production.RENDITIONS.items()
     ]
@@ -394,14 +386,13 @@ def inputs(tmp_path, monkeypatch) -> Inputs:
 
 @pytest.fixture
 def editions(inputs) -> dict[str, Inputs]:
-    """Both editions' current bound inputs, each with its uncaptioned picture derived as the
-    films make theirs: `inputs` and the English edition's beside it, bound the same way, each
-    with the passing still scan of its film as it then stands, and the manifest of the pinned
-    sources."""
+    """Both editions' current bound inputs: `inputs` and the English edition's beside it, bound
+    the same way, each with the passing still scan of its film as it then stands, and the
+    manifest of the pinned sources."""
     english = Inputs(inputs.root, production.Edition("en"), inputs.checked)
     narration(english, {"01": "Data first.", "02": "Delivery after."})
     for current in (inputs, english):
-        picture(current, derived=True)
+        picture(current)
         packages(current)
         current.scan_film()
     pinned = {"path": "README.md", "sha256": repository.content_sha("# The source\n")}
@@ -427,7 +418,8 @@ def verified_build(monkeypatch):
 def built(editions, tmp_path_factory, monkeypatch, table_of) -> Built:
     """A reviewed, delivered build. The staging's check of a stage is a stand-in that records
     what it was asked and refuses, in the staging's words, a document other than the one the
-    fixture's sources stage; the real check has its own tests. Its run records are no subject
+    fixture's sources stage and a picture the build names `stale`; the real check has its own
+    tests. Its run records are no subject
     here: the engine's table is held to no node, so `filmkit verify` judges none (`table_of`).
     Each encoder states the version `ENCODERS` gives it, on a host with or without it."""
     table_of()
@@ -441,7 +433,8 @@ def built(editions, tmp_path_factory, monkeypatch, table_of) -> Built:
     def staged_now(edition, stage, *, captions=True):
         current.asked.append((edition.code, stage, captions))
         page = stage / production.STAGE_PAGE
-        if page.read_text() != f"<html>{edition.rendered(captions).name}</html>":
+        drawn = page.read_text() == f"<html>{edition.rendered(captions).name}</html>"
+        if not drawn or (edition.code, captions) in current.stale:
             msg = "The staged document differs from the one the current sources derive"
             raise picture_rendering.PictureError(msg)
         return {}

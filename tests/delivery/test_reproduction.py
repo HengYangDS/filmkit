@@ -338,10 +338,12 @@ def test_under_another_ffmpeg_a_picture_drawn_otherwise_is_refused(release, deco
 
 
 @pytest.mark.usefixtures("unleveled")
-def test_across_encoders_a_derived_picture_is_compared_by_decoded_frames(release, decodes):
+def test_across_encoders_a_picture_without_a_drawn_digest_is_compared_by_decoded_frames(
+    release, decodes
+):
+    # A receipt written before the renderer stated a digest of its drawn frames.
     english = production.Edition("en")
-    derived = {"picture": "uncaptioned", "derived": {"rows": [1872, 2048]}}
-    repository.write(english.rendered(captions=False).receipt, derived)
+    repository.write(english.rendered(captions=False).receipt, {"picture": "uncaptioned"})
     release.record()
     assert "uncaptioned" not in reproduction.load().editions["en"].drawn_sha256
     packaged_anew(release, "en")

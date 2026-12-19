@@ -274,9 +274,6 @@ class Picture(Declared):
     renders again (`filmkit.picture.qualification`), once a build: every engine release qualifies
     the canvas build it pins, so one edition does. It is the film's first declared edition where
     the declaration names none (`Film.qualified_edition`).
-
-    How each edition's uncaptioned picture is made is that edition's `uncaptioned_picture`
-    (`filmkit.picture.derivation.uncaptioned_way`).
     """
 
     fonts: tuple[str, ...] = Field(min_length=1)

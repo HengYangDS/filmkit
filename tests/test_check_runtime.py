@@ -122,7 +122,6 @@ def former(root: Path) -> None:
     end = text.index("# Each edition's summary")
     text = text[:start] + text[end:]
     text = re.sub(r"(?:^#.*\n)*^clarity_minimum_db = .*\n", "", text, flags=re.M)
-    text = re.sub(r"(?:^#.*\n)*^uncaptioned_picture = .*\n", "", text, flags=re.M)
     text = text.replace(
         "[picture]\ndrafts = true\n",
         '[picture]\ndrafts = true\ncapture = "software"\nnative_uncaptioned = ["zh"]\n',
