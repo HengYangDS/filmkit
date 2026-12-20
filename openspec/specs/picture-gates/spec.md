@@ -65,7 +65,7 @@ On the edition's current composition and timeline, `check-picture` SHALL run the
 
 #### Scenario: The composition changed after its check
 
-- **WHEN** `picture/film.js` changed after `check-picture` passed
+- **WHEN** the film's `picture/film/` modules changed and the engine composed another script after `check-picture` passed
 - **THEN** `render-picture` refuses and names `check-picture` as the step to run again
 
 #### Scenario: A font changed after its check
@@ -390,7 +390,7 @@ A film MAY declare `[picture.wrapping]` in `content/film.toml`: `line_share`, `l
 
 ### Requirement: The picture gate refuses a whole turn the browser paints without ink
 
-`check-picture` SHALL draw each distinct start and end of every stroked clockwise arc that sweeps a whole turn or more, less 0.00001 rad, from a start off a whole number of turns, once on a scratch canvas in the browser that paints the cover. It SHALL refuse a scene's line whose arc that browser paints without ink from one of its starts and record every other, naming the scene, times, start, line of `picture/film.js` and remedy: an ellipse from 0 with the start as its rotation.
+`check-picture` SHALL draw each distinct start and end of every stroked clockwise arc that sweeps a whole turn or more, less 0.00001 rad, from a start off a whole number of turns, once on a scratch canvas in the browser that paints the cover. It SHALL refuse a scene's line whose arc that browser paints without ink from one of its starts and record every other, naming the scene, times, start, line of the composition and remedy: an ellipse from 0 with the start as its rotation.
 
 #### Scenario: A start the browser paints without ink
 

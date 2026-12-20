@@ -508,7 +508,7 @@ The engine SHALL derive each edge from the places that nodes read and write, eac
 
 ### Requirement: A run writes its outputs below a key of its inputs
 
-A run SHALL write each output at its place of today with `<node>/<key>/` before the last part, its key the first 16 hexadecimal digits of the SHA-256 of its node, edition, way, inputs by name and digest, engine version, `released.json` digest, pins and, for a redo, attempt. A run into the folder of a replaced record's key SHALL remove it first.
+A run SHALL write each output at its place of today with `<node>/<key>/` before the last part, its key the first 16 hexadecimal digits of the SHA-256 of its node, edition, inputs by name and digest, engine version, `released.json` digest, pins and, for a redo, attempt. A node SHALL state no way, and a record that states one SHALL be read without it. A run into the folder of a replaced record's key SHALL remove it first.
 
 #### Scenario: A rebuild leaves the earlier outputs as they were
 
@@ -887,7 +887,7 @@ The declaration's `[[chapters]]` SHALL be the table `chapters`, with the parts `
 
 ### Requirement: Freshness compares size and time first, and a digest only on a change
 
-A node SHALL be fresh when its record passed, binds the running engine and pins and the inputs of the way it recorded, and every input and output has its recorded size and time or else its recorded SHA-256, an input another node wrote judged by its record. It SHALL be stale otherwise, each reason named; behind when a node upstream of it by its inputs is stale, behind, failed or unrecorded; and waiting as "A node held by a gate is waiting, not behind" states.
+A node SHALL be fresh when its record passed, binds the running engine and pins and the inputs it recorded, and every input and output has its recorded size and time or else its recorded SHA-256, an input another node wrote judged by its record. It SHALL be stale otherwise, each reason named; behind when a node upstream of it by its inputs is stale, behind, failed or unrecorded; and waiting as "A node held by a gate is waiting, not behind" states.
 
 #### Scenario: A touched file is hashed once and stays fresh
 

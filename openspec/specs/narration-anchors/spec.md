@@ -243,7 +243,7 @@ A scene that throws while the check before narration draws it SHALL be named as 
 
 #### Scenario: A composition that does not load
 
-- **WHEN** `picture/film.js` throws as it loads, in a film whose scripts mark anchors
+- **WHEN** the film's composition throws as it loads, in a film whose scripts mark anchors
 - **THEN** the check names the edition as not judged with the error's one line, its answer says not judged, and the narration goes on
 
 #### Scenario: Packages that are missing

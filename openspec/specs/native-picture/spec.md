@@ -8,7 +8,7 @@ Draw a film's pictures on a native canvas from the composition the film already 
 
 ### Requirement: A render draws the staged composition on a native canvas
 
-`render-picture`, `render-picture-uncaptioned` in its rendered way, `render-draft` and `qualify-renderer` SHALL draw a stage with the engine's own Node module on a canvas of the `@napi-rs/canvas` package that the film's npm packages install, running the staged composition unchanged, with the canvas's text renderer set to `system` and each face the stage's record names registered from the staged fonts. No render SHALL start a browser.
+`render-picture`, `render-picture-uncaptioned`, `render-draft` and `qualify-renderer` SHALL draw a stage with the engine's own Node module on a canvas of the `@napi-rs/canvas` package that the film's npm packages install, running the staged composition unchanged, with the canvas's text renderer set to `system` and each face the stage's record names registered from the staged fonts. No render SHALL start a browser.
 
 #### Scenario: A picture is rendered
 
@@ -186,7 +186,7 @@ A render SHALL state a digest over the pixels of every frame it drew, in the fil
 
 ### Requirement: A stage holds the picture's data beside its document
 
-`stage-picture` SHALL write the picture's data, the timeline with its render offset and edition and, for the uncaptioned picture, no captions, as `film.json` in the stage, and the document SHALL inline the same data. A stage SHALL copy the composition, the stylesheet and the declared fonts, and no timeline engine. A stage whose data differs from what the current sources derive SHALL be refused.
+`stage-picture` SHALL write the picture's data, the timeline with its render offset and edition and, for the uncaptioned picture, no captions, as `film.json` in the stage, and the document SHALL inline the same data. A stage SHALL copy the composition the engine composed, the stylesheet and the declared fonts, and no timeline engine. A stage whose data differs from what the current sources derive SHALL be refused.
 
 #### Scenario: The data and the document
 
@@ -197,3 +197,8 @@ A render SHALL state a digest over the pixels of every frame it drew, in the fil
 
 - **WHEN** a stage's `film.json` is edited or removed after staging
 - **THEN** the stage is refused as not the current picture
+
+#### Scenario: The staged composition
+
+- **WHEN** an edition's picture is staged
+- **THEN** the stage's script is the composed script at `build/runtime/work/composition/film.js` of that build, byte for byte

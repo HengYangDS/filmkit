@@ -1,0 +1,99 @@
+# drawing-library Specification
+
+## Purpose
+
+Give the engine one owner of a film's drawing library and of the composition it runs, so that a film tracks only its own modules and its own values, and every frame is drawn by one law per function.
+
+## Requirements
+
+### Requirement: The engine composes a film's picture from its modules
+
+A film's picture SHALL be tracked as modules under `picture/film/` with the entry `picture/film/playback.js`, and the engine SHALL compose them with its library into one script at `build/runtime/work/composition/film.js` in the film's build. A film SHALL track no composed script and no bundler. The engine SHALL refuse a film with no `picture/film/playback.js`, naming the entry.
+
+#### Scenario: A film's modules are composed
+
+- **WHEN** the engine composes a film whose `picture/film/playback.js` imports a library module and a sibling module
+- **THEN** it writes one script holding both, and the film's tracked tree holds no composed script
+
+#### Scenario: A film with no entry
+
+- **WHEN** the engine composes a film with no `picture/film/playback.js`
+- **THEN** it refuses, naming the entry
+
+### Requirement: A film imports the library as filmkit and reads its own values as film/palette.js
+
+A film's modules SHALL import a library module as `filmkit/<path>` and SHALL read the values that belong to the film from `film/palette.js`, the film's `picture/film/palette.js`. The library SHALL read a film-specific value only through `film/palette.js`. The engine SHALL refuse an import of `filmkit/<path>` that the library does not hold, naming the import and the library's place.
+
+#### Scenario: An import the library holds
+
+- **WHEN** a film's module imports `filmkit/timing/easing.js`
+- **THEN** the composition holds the library's easing module, named `filmkit:timing/easing.js`
+
+#### Scenario: An import the library does not hold
+
+- **WHEN** a film's module imports `filmkit/naming/empoem.js`
+- **THEN** the engine refuses, naming that import and the library's place
+
+### Requirement: The composition names library modules by filmkit path and does not depend on where it was composed
+
+The composed script SHALL name each library module by its `filmkit:<path>` and each of the film's own modules by its path relative to the film, and shall hold no path of the engine's installation or of the checkout. Two compositions of the same film and engine from two working folders SHALL give equal bytes.
+
+#### Scenario: The composition from two folders
+
+- **WHEN** the same film's modules are composed from two working folders
+- **THEN** the two composed scripts are equal byte for byte
+
+#### Scenario: A library module in the composition
+
+- **WHEN** the composition is read for the library's easing module
+- **THEN** its module comment names `filmkit:timing/easing.js`
+
+### Requirement: The library holds the agreed functions with one law each
+
+The library under `src/filmkit/picture/library/` SHALL hold, as its first functions, the functions whose copies in both production films agree in law, and no others: the modules and functions the library table of the Change's design names. A function whose copies differ in law SHALL stay in each film until one law is chosen for it. A module SHALL export the functions its line names and no other.
+
+#### Scenario: A library module's exports
+
+- **WHEN** the library's `timing/easing.js` is read
+- **THEN** it exports `clamp`, `mix`, `ease`, `ramp`, `soon` and `standard`, and no other name
+
+### Requirement: The library reads a film's values through film/palette.js
+
+A library module SHALL read the frame width, a face name, the move tables and the measuring face from the film's `film/palette.js`, and SHALL read no other value of a film.
+
+#### Scenario: The film's values reach the library
+
+- **WHEN** a library module reads the frame width, a face name, the move tables or the measuring face
+- **THEN** it reads it from `film/palette.js`
+
+### Requirement: The composition is the output of the node compose-picture
+
+`compose-picture` SHALL be one film-wide node, applied to every edition, whose inputs are the film's `picture/film/**`, `package.json` and `package-lock.json`, and whose output is `build/runtime/work/composition/film.js`. The stage, the picture gate, the render, the comparison, the reviews, the packaging and the verification SHALL bind that output and no tracked `picture/film.js`. A stage SHALL copy the composed script.
+
+#### Scenario: A module changes
+
+- **WHEN** a film's module under `picture/film/` is edited after a build
+- **THEN** `compose-picture` is stale by that module, and the stage, the gate, the render and the packaging after it are behind
+
+#### Scenario: The staged script
+
+- **WHEN** an edition is staged after `compose-picture` passed
+- **THEN** the stage holds the composed script byte for byte
+
+### Requirement: Records name the composed script's digest as composition_sha256
+
+Every record that bound `picture/film.js` by its SHA-256 as `composition_sha256` SHALL hold the composed script's SHA-256 under the same field name, and the packaging SHALL name the composed place as the composition's owner.
+
+#### Scenario: The composed script drawn
+
+- **WHEN** an edition is staged and rendered after `compose-picture` passed
+- **THEN** the stage record and the gate record state the composed script's SHA-256 as `composition_sha256`, and the render draws that script
+
+### Requirement: The engine composes with its own pinned bundler
+
+The engine SHALL compose with the bundler its own npm packages install, at the version it pins, and no film SHALL supply a bundler. The engine SHALL refuse an installed bundler at another version, naming both versions.
+
+#### Scenario: Another bundler version
+
+- **WHEN** the installed bundler is another version than the engine pins
+- **THEN** composing refuses, naming both versions

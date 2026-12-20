@@ -492,15 +492,15 @@ round's directory SHALL not exist after a refusal.
 ### Requirement: A round's changes note holds bound evidence to the current build
 
 A cited file whose first line starts with `subject:` and binds the film's composition
-(`picture/film.js`) or an edition's timeline (`build/artifacts/film/<code>/timeline.json`) to a
+(`build/runtime/work/composition/film.js`) or an edition's timeline (`build/artifacts/film/<code>/timeline.json`) to a
 SHA-256 prefix of eight or more hexadecimal digits SHALL match the first digits of that file's
 current SHA-256, or `filmkit review prepare` SHALL refuse in one line that names the citation, the
 subject, the note's prefix and the current one. A record whose first line binds no subject passes.
 
 #### Scenario: A cited record bound to another composition
 
-- **WHEN** a cited record's first line is `subject: picture/film.js <prefix>` and the prefix is not the first digits of the film's current `picture/film.js` SHA-256
-- **THEN** the command refuses in one line that names the citation, `picture/film.js`, the prefix and the current prefix, and the round's directory does not exist
+- **WHEN** a cited record's first line is `subject: build/runtime/work/composition/film.js <prefix>` and the prefix is not the first digits of the film's composed composition's SHA-256
+- **THEN** the command refuses in one line that names the citation, `build/runtime/work/composition/film.js`, the prefix and the current prefix, and the round's directory does not exist
 
 #### Scenario: A cited record bound to another timeline
 
