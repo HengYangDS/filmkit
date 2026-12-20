@@ -74,8 +74,13 @@ The characters a film draws SHALL be every character of the composition the engi
 
 #### Scenario: A film's steps
 
-- **WHEN** a film declares its subsets, runs `filmkit supply` and then `filmkit subset`
+- **WHEN** a film declares its subsets, runs `filmkit supply`, builds its picture with `filmkit build compose-picture` and then runs `filmkit subset`
 - **THEN** `filmkit check --read-only` finds nothing under `subsets`
+
+#### Scenario: A film whose picture does not stand
+
+- **WHEN** `filmkit subset` runs in a film whose composed picture does not stand
+- **THEN** it exits 1 in one line that names the composed place and `filmkit build compose-picture`, and writes nothing
 
 #### Scenario: The same cut again
 
