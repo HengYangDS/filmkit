@@ -8,9 +8,10 @@ mise_version = "2026.12.4"
 
 # GitHub's job, on a runner that ends with it, installs Homebrew's FFmpeg, ExifTool and rsync 3,
 # which the behaviour gates' marked tests run, before the bootstrap. The bootstrap ends by
-# supplying the sample's pinned source, the pinned CMUdict and the voice's pinned tokenizer, which
-# the proof reads (design decision 3 of run-the-cmudict-test-in-every-proof, 1 of
-# carry-each-reading-to-the-voice).
+# supplying the sample's pinned source, the pinned CMUdict and the voice's pinned tokenizer, and by
+# composing the sample film's picture, which the proof reads (design decision 3 of
+# run-the-cmudict-test-in-every-proof, 1 of carry-each-reading-to-the-voice, 1 of
+# bootstrap-composes-the-sample-picture).
 [supply.checks]
 github = ["brew install ffmpeg exiftool rsync", "mise run bootstrap"]
 

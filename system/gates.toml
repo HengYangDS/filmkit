@@ -172,11 +172,12 @@ network_policy = "offline"
 version_source = "product"
 
 # The sample film's sources, as a film's gate `film-sources` checks its own: `filmkit check
-# --read-only` in the sample's folder, which writes no file and needs the sample's pinned source
-# and the voice's pinned tokenizer supplied (`mise run bootstrap`) and no model's weights,
-# browser, dictionary or FFmpeg. It stands in `default` and `full`, whose hosted runs supply both
-# first, in their bootstrap (design decision 8 of check-the-source-at-its-pin, 3 of
-# run-the-cmudict-test-in-every-proof, 1 of carry-each-reading-to-the-voice). Its uv
+# --read-only` in the sample's folder, which writes no file and needs the sample's pinned source,
+# the voice's pinned tokenizer and the composed picture supplied and composed (`mise run
+# bootstrap`) and no model's weights, browser, dictionary or FFmpeg. It stands in `default` and
+# `full`, whose hosted runs prepare them first, in their bootstrap (design decision 8 of
+# check-the-source-at-its-pin, 3 of run-the-cmudict-test-in-every-proof, 1 of
+# carry-each-reading-to-the-voice, 1 of bootstrap-composes-the-sample-picture). Its uv
 # takes the lock's CPython from the launch path (`--no-managed-python`), as the suites' commands
 # do.
 [[gates]]

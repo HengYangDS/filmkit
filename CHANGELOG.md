@@ -116,6 +116,18 @@ FILE` narrates every thought of the edition once from the recording, at the seed
 
 ### Fixed
 
+- **The bootstrap composes the sample film's picture, so the hosted proof's gate `sample-sources`
+  passes on a fresh checkout** (OpenSpec Change `bootstrap-composes-the-sample-picture`). Since
+  `compose-the-picture`, the check's question `subsets` reads the composed picture at
+  `build/runtime/work/composition/film.js` and refuses when it does not stand; nothing composed
+  the sample's picture before the proof, so the hosted run on `7efa92b3` and a fresh clone failed
+  `sample-sources` with `subsets: No composed picture at build/runtime/work/composition/film.js;
+run filmkit build compose-picture`. `mise run bootstrap` now ends with the new task
+  `sample:compose-for-checks`, `filmkit build compose-picture` in the sample's folder, offline
+  after the dependency check; a checkout bootstrapped before this release runs
+  `mise run bootstrap` once more before its proof passes. A film's hosted run adds
+  `filmkit build compose-picture` before `filmkit check --read-only` where it declares font
+  subsets.
 - **A run of the standing key that removes one of its outputs fails** (OpenSpec Change
   `close-scan-open-items`). A run of a passing record's key must leave its folder as the record
   states it, but an output the run removed was not compared and the run passed. Its line now
