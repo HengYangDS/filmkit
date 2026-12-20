@@ -11,14 +11,17 @@ import filmkit.picture.gates as picture_gates
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
 import filmkit.repository as repository
+from filmkit.graph import records
 from filmkit.production import Edition
 
 # The real composition, found before a test rebinds the repository root.
 COMPOSITION = repository.ROOT / picture_rendering.COMPOSITION
 
-
 # The runtime the fixture's timelines state: an odd number of seconds, unlike the sample's 60.
 RUNTIME = 1477
+
+# The key folder in which the fixture's compose-picture run left the composed script.
+COMPOSE_KEY = "0123456789abcdef"
 
 
 def put(path, data):
@@ -38,7 +41,7 @@ def root(tmp_path, monkeypatch):
     }
     put(root / "node_modules" / picture_renderer.RENDERER_PACKAGE, supported)
     shutil.copytree(COMPOSITION, root / picture_rendering.COMPOSITION)
-    put(root / picture_rendering.COMPOSITION_SCRIPT, sourced.composed_sample())
+    composed(root)
     put(root / repository.DECLARATION, 'slug = "sample-reel"\n')
     for path, source in picture_rendering.staged_members():
         if not (root / source).exists():
@@ -59,6 +62,33 @@ def root(tmp_path, monkeypatch):
         }
         put(edition.audio_assembly, assembly)
     return root
+
+
+def composed(root):
+    """The sample's composed script where `compose-picture` left it: in the run's key folder,
+    stated by the node's standing record, with no file at the place of today."""
+    script = root / "build/runtime/work/composition/compose-picture" / COMPOSE_KEY / "film.js"
+    put(script, sourced.composed_sample())
+    records.write(
+        records.RunRecord(
+            node="compose-picture",
+            edition=None,
+            engine=records.Engine(version="0.0.0", released_sha256="0" * 64, pins={}),
+            inputs={},
+            outputs={"composition": records.state(script)},
+            outcome="pass",
+            refusal=None,
+            started_at="2026-12-20T00:00:00.000+00:00",
+            seconds=0.1,
+            load_1m={"start": 0.0, "end": 0.0},
+            phases={},
+            settings={},
+            measured=records.Measured(cpu_seconds=0.1, cpu_per_wall=0.1, samples=0, above=0),
+            host_class="light",
+            key=COMPOSE_KEY,
+        )
+    )
+    return script
 
 
 def passing_gates(edition, **changes):

@@ -331,7 +331,7 @@ def test_rendering_refuses_a_picture_without_a_current_passing_check(
 def test_rendering_refuses_a_composition_changed_after_its_check(
     staged, root, tmp_path, monkeypatch
 ):
-    script = root / picture_rendering.COMPOSITION_SCRIPT
+    script = picture_rendering.member_source(picture_rendering.COMPOSITION_SCRIPT)
     script.write_text(script.read_text() + "\n// changed after its check\n")
     fake = renderer(tmp_path, "open(__file__ + '.ran', 'w').close()")
     with pytest.raises(

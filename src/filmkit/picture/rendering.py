@@ -326,7 +326,7 @@ def require_staged_members(members: object, stage: Path) -> None:
         msg = "The stage does not record exactly the declared members"
         raise PictureError(msg)
     for member in members:
-        copy, source = stage / member["path"], repository.ROOT / member["source"]
+        copy, source = stage / member["path"], member_source(Path(member["source"]))
         if not (
             copy.is_file() and source.is_file() and sha(copy) == sha(source) == member["sha256"]
         ):

@@ -4,6 +4,19 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **A stage's check reads the composed script where the place rule resolves it** (OpenSpec Change
+  `resolve-the-staged-member-source`). Since `compose-the-picture` (0.49.0), `compose-picture`
+  writes the composed script in its run's key folder and its standing record states that folder,
+  with no file at `build/runtime/work/composition/film.js`; `require_staged_members` still compared
+  each staged copy with the place of today, so `filmkit build check-picture` refused every edition
+  of a built film with "Staged member differs from its record or source: film.js". The stage's
+  check now reads each member's source through `member_source`, as the stage's copy does:
+  `composition.place()` for `film.js` and the path below the film root for the other members. The
+  staging tests' film root now leaves the composed script in its key folder with the node's
+  standing record, as a build does.
+
 ## [0.49.0] - 2026-12-20
 
 ### Added

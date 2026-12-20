@@ -147,7 +147,7 @@ def test_a_stale_uncaptioned_stage_is_refused_before_any_audit(staged, monkeypat
     # measure the old picture beside a frame audit of the new one.
     calls = []
     monkeypatch.setattr(gates.tools, "run", lambda tool, *_, **__: calls.append(tool) or 0)
-    script = repository.ROOT / COMPOSITION_SCRIPT
+    script = rendering.member_source(COMPOSITION_SCRIPT)
     script.write_text(script.read_text() + "\n// changed after staging\n")
     rendering.stage_picture(staged, None, staged_inputs.RUNTIME, 3840, 2160)
     staged.picture_gates.unlink()

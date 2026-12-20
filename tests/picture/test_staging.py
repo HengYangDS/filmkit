@@ -51,7 +51,7 @@ def test_staging_twice_writes_the_same_complete_document(code):
     assert f'<html lang="{"en" if code == "en" else "zh-CN"}">' in document
     assert 'data-duration="1477"' in document
     assert '<div style="width:3840px;height:2160px" id="film"' in document
-    composed = (repository.ROOT / picture_rendering.COMPOSITION_SCRIPT).read_text()
+    composed = picture_rendering.member_source(picture_rendering.COMPOSITION_SCRIPT).read_text()
     assert "<script>" + composed + "</script>" in document
     assert "<style>" + (COMPOSITION / "film.css").read_text() + "</style>" in document
     film = json.loads(document.split("window.FILM=", 1)[1].split(";</script>", 1)[0])
