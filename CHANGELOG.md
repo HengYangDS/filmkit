@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.49.1] - 2026-12-20
+
 ### Fixed
 
 - **A stage's check reads the composed script where the place rule resolves it** (OpenSpec Change
@@ -1445,7 +1447,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.49.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.49.1...HEAD
+[0.49.1]: https://github.com/HengYangDS/filmkit/compare/v0.49.0...v0.49.1
 [0.49.0]: https://github.com/HengYangDS/filmkit/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/HengYangDS/filmkit/compare/v0.47.1...v0.48.0
 [0.47.1]: https://github.com/HengYangDS/filmkit/compare/v0.47.0...v0.47.1
