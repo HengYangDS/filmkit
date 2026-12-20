@@ -10,6 +10,7 @@ build was the first to meet it.
 import json
 import shutil
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 
 import filmkit.picture.rendering as picture_rendering
@@ -32,6 +33,17 @@ def contract(stage: Path) -> subprocess.CompletedProcess:
     return subprocess.run(command, capture_output=True, text=True, check=False, timeout=60)
 
 
+class DataAttributes(HTMLParser):
+    """The `data-` attribute names of a page's start tags; a script's text holds no tag."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.names: set[str] = set()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.names |= {name for name, _ in attrs if name.startswith("data-")}
+
+
 def test_the_geometry_check_reads_its_frame_contract_from_the_engines_own_stage(film_root):
     edition = Edition("zh")
     film_root.staged(edition)
@@ -39,7 +51,13 @@ def test_the_geometry_check_reads_its_frame_contract_from_the_engines_own_stage(
     read = contract(stage)
     assert read.returncode == 0, read.stderr
     assert json.loads(read.stdout) == [3840, 2160, edition.runtime, FPS]
-    assert "data-fps" not in (stage / "index.html").read_text(encoding="utf-8")
+    page = DataAttributes()
+    page.feed((stage / "index.html").read_text(encoding="utf-8"))
+    assert sorted(page.names) == [
+        "data-duration",
+        "data-height",
+        "data-width",
+    ]
     # A stage restaged at another size and cut short before its record: the page and the record
     # disagree, and the refusal names what to run.
     record = json.loads((stage / STAGE_RECORD).read_text(encoding="utf-8"))

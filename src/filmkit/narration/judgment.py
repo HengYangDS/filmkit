@@ -601,11 +601,16 @@ def judge(take: dict, segment: str, index: int, held: Held) -> dict:
     return {**take, "clarity": voice, "lines": lines, "failed": failed}
 
 
+def under_its_line(row: dict) -> bool:
+    """Whether a judged take reads under its clarity line with no hearing of it that settles its
+    clarity, whatever its other lines say."""
+    return row.get("lines", {}).get("clarity", {}).get("ear") == FOR_THE_EAR
+
+
 def for_the_ear(row: dict) -> bool:
     """Whether a judged take waits for the owner's ear: no line refuses it, and it reads under
-    its clarity line with no hearing of it that settles its clarity."""
-    clear = row.get("lines", {}).get("clarity", {})
-    return not row["failed"] and clear.get("ear") == FOR_THE_EAR
+    its clarity line with no hearing of it that settles its clarity (`under_its_line`)."""
+    return not row["failed"] and under_its_line(row)
 
 
 def ear(rows: list[dict]) -> dict[str, dict]:

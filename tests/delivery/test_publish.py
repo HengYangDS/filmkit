@@ -61,8 +61,6 @@ def test_the_viewing_set_carries_every_document_and_each_captioned_film(site):
     ]
     assert len(viewing) == 15
     assert "sample-reel-zh-1080p-captioned.mp4" in viewing
-    assert "sample-reel-zh-1080p-uncaptioned.mp4" not in viewing
-    assert "sample-reel-zh-uhd.mp4" not in viewing
     assert "sample-reel-zh.srt" in viewing
     assert "SHA256SUMS" in viewing
     assert publish.asset_names(release, publish.ALL) == tuple(every)

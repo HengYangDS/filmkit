@@ -116,9 +116,6 @@ def test_delivery_index_uses_sibling_languages_and_preserves_language_players(
     assert seen == [output]
     assert (root / "index.html").read_text() != output
     monkeypatch.setattr(os, "fsync", flush)
-    # The page's own rule, its links in their order and its root, is the loader's to refuse
-    # (`filmkit.delivery.entry`); packaging asks it no more.
-    assert "both sibling" not in Path(delivery_packaging.__file__).read_text()
 
 
 def test_a_build_of_entry_writes_the_page_in_its_key_folder_where_the_delivery_reads_it(

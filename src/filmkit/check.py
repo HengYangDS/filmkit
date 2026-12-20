@@ -23,9 +23,11 @@ It asks, in one run and whatever an earlier question found:
 - `captions`: each edition's caption term that no caption sentence of its narration says, its
   words read as the edition's phrasing reads a caption's, and each caption term of an edition
   whose phrasing keeps none on one line, once each (`filmkit.captions.phrasing`).
-- `references`: each edition's reference recording against its cast's SHA-256 and, where the film
-  holds the identity recording, each cast's derivation as the chain from it to that recording
-  (`filmkit.narration.references`).
+- `references`: each edition's reference recording against its cast's SHA-256, its cast's
+  `reference_qualification` against the same SHA-256 and, where the film holds the identity
+  recording, each cast's derivation as the chain from it to that recording
+  (`filmkit.narration.references`). An edition whose cast holds no qualification is named as not
+  judged (`unqualified`).
 - `written`: each source the engine writes whole that stands, each edition's script, cast and
   readings (`filmkit.places.WRITTEN`) and the release record, against the engine's bytes of the
   JSON object it holds (`filmkit.repository.serialized`): one in another form is named once, with
@@ -553,6 +555,23 @@ def words(
     return found, reads, read
 
 
+def unqualified(root: Path) -> list[str]:
+    """Each edition whose cast reads and holds no `reference_qualification`, named as not judged:
+    its reference was bound before the binding required one (design decision 6 of
+    qualify-a-reference-voice). A cast that does not read is the declaration's to name."""
+    from filmkit.production import CODES, Edition
+
+    found = []
+    for code in CODES:
+        with contextlib.suppress(OSError, ValueError):
+            cast = json.loads((root / Edition(code).cast).read_text(encoding="utf-8"))
+            if isinstance(cast, dict) and "reference_qualification" not in cast:
+                found.append(
+                    f"references: {code}: its reference holds no qualification (filmkit qualify)"
+                )
+    return found
+
+
 def tracked(root: Path, not_read: list[str]) -> dict[str, list[str]]:
     """The questions of the film's tracked files that no loaded declaration answers, each with
     its findings: the npm packages, the Python lock and the engine's pin, the versions its
@@ -587,6 +606,7 @@ def asked(root: Path, *, write: bool = True) -> dict:
     if "FILM" in vars(film):
         more, reads, read = words(root, write)
         found |= more
+        not_read += unqualified(root)
     else:
         found |= dict.fromkeys(QUESTIONS[1 : QUESTIONS.index("npm_packages")], [NOT_LOADED])
     found |= tracked(root, not_read)

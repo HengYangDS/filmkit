@@ -311,8 +311,10 @@ def test_an_interrupt_anywhere_ends_the_command_with_its_line_and_by_the_interru
     command = processes.python(processes.script("idle", IDLE))
     processes.noted("idle")
     command.send_signal(signal.SIGINT)
+    # The notes are read once the command has ended and before `ended` sets them aside.
+    assert command.wait(timeout=20) == -signal.SIGINT
+    assert sorted(path.name for path in processes.notes.iterdir()) == ["idle.json"]
     assert processes.ended(command) == (-signal.SIGINT, ["idle: stopped by an interrupt"])
-    assert not (processes.notes / "idle-went-on.json").exists()
 
 
 @pytest.mark.parametrize("shell", ["/bin/sh", "/bin/bash"])
@@ -404,7 +406,7 @@ def test_an_interrupt_of_the_command_alone_leaves_audits_that_run_side_by_side(p
     # The audit was neither asked to end nor killed. It holds the command's standard error
     # still, so what the command said is read once the audit has ended.
     assert alive(audit)
-    assert not (processes.notes / "tool-asked.json").exists()
+    assert sorted(path.name for path in processes.notes.iterdir()) == ["tool.json"]
     processes.kill(audit)
     assert processes.ended(command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
 
@@ -425,7 +427,10 @@ def test_a_tool_that_does_not_end_when_asked_is_killed_after_the_grace(processes
     # here after a tool's own 20 s. It never ran its own ending.
     assert grace <= lasted < 10
     assert gone([deaf])
-    assert not (processes.notes / "tool-closed-its-browser.json").exists()
+    assert sorted(path.name for path in processes.notes.iterdir()) == [
+        "tool-asked.json",
+        "tool.json",
+    ]
     assert processes.ended(command) == (-signal.SIGINT, ["check: stopped by an interrupt"])
 
 

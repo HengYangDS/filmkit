@@ -210,8 +210,13 @@ def test_a_composition_that_paints_more_from_its_captions_is_refused_before_deco
     edition.rendered(False).file.write_bytes(b"not decoded")
     with pytest.raises(PictureError) as refused:
         equivalence.compare_pictures(edition)
-    assert "composition at 1.500 s: the captioned frame paints" in str(refused.value)
-    assert "composition: 0 more" not in str(refused.value)
+    finding = (
+        'composition at 1.500 s: the captioned frame paints {"kind": "fill", "scene": null}, '
+        "the uncaptioned frame null"
+    )
+    assert str(refused.value) == (
+        f"The zh pictures differ beyond their captions: {finding}; {finding}"
+    )
     record = repository.read(edition.caption_equivalence)
     assert record["encoded"] == {"not_compared": "the compositions differ beyond their captions"}
     assert len(record["findings"]) == 2

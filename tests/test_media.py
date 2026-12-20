@@ -153,12 +153,25 @@ def test_long_film_decode_finishes_and_rejects_partial_or_corrupt_results(
     ]
 
     def slower_complete_decode(command, *, timeout, **kwargs):
-        assert command[command.index("-i") + 1] == str(movie)
+        assert command == [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-xerror",
+            "-nostdin",
+            "-i",
+            str(movie),
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0",
+            "-progress",
+            "pipe:1",
+            "-f",
+            "null",
+            "-",
+        ]
         assert kwargs["stdin"] == subprocess.DEVNULL
-        assert "-hwaccel" not in command
-        assert "-t" not in command
-        assert "-map" in command
-        assert "0:a:0" in command
         if timeout < 620:
             raise subprocess.TimeoutExpired(command, timeout)
         return subprocess.CompletedProcess(command, *outputs.pop(0))

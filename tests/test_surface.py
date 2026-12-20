@@ -29,6 +29,7 @@ KEPT = {
     "filmkit.narration.judge",
     "filmkit.narration.audition",
     "filmkit.narration.readings",
+    "filmkit.narration.qualification",
     "filmkit.narration.anchors",
     "filmkit.soundtrack.fit",
     # R3, one picture runtime.

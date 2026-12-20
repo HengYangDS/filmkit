@@ -7,6 +7,7 @@ Usage: filmkit supply [PART...]
        filmkit edit (--edits FILE | --sheets FILE | --successors) [--dry-run]
        filmkit subset [--dry-run]
        filmkit narrate [--edition CODE|all] [--rounds N] [--takes N]
+       filmkit qualify --edition CODE --record FILE --recording FILE
        filmkit plan [TARGET...] [--json]
        filmkit build [TARGET...]
        filmkit preview CODE [--chapter N | --span S-E] [--audit-only]
@@ -56,6 +57,11 @@ does:
   edition asked before any converges, but of a thought's own files left inside a segment that the
   first narration generates only a request left started; the convergence's record states its
   seconds and phases.
+- `qualify` narrates every thought of an edition once from a candidate reference recording, in a
+  copy of the film outside it, and records what the edition's lines say of its first takes, its
+  fit and its pitch below `build/evidence/qualification/` (`filmkit.narration.qualification`):
+  heavy work that writes nothing else of the film. It exits 1 where the reference does not
+  qualify; the `reference` edit binds only a recording that qualified.
 - `plan` prints, for the nodes a target names (`<node>:<code>`, `<node>:all`, a group, or `all`;
   every node where none is named) and every node upstream of them, each node's state and
   reasons, its host class as measured and as expected, its last seconds and whether it is ready
@@ -112,15 +118,13 @@ import argparse
 import json
 import sys
 import traceback
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 import filmkit.child_processes as child_processes
+from filmkit.graph.verbs import delivery, narration
 
 if TYPE_CHECKING:
     from filmkit.graph import plan
-    from filmkit.graph.nodes import Table
-    from filmkit.narration.admission import Foreseen
 
 
 # The review's commands, whose options `filmkit.review.round` states.
@@ -196,6 +200,12 @@ def arguments() -> argparse.ArgumentParser:
     narrating.add_argument(
         "--takes", type=int, default=3, help="candidates for a refused thought in a round"
     )
+    qualifying = verbs.add_parser(
+        "qualify", help="narrate an edition once from a candidate reference and record its readings"
+    )
+    qualifying.add_argument("--edition", required=True, metavar="CODE", help="the edition")
+    qualifying.add_argument("--record", required=True, help="the record of the candidate's voice")
+    qualifying.add_argument("--recording", required=True, help="the candidate recording")
     planning = verbs.add_parser(
         "plan",
         help="each node's state, reasons, class, last seconds and readiness; writes nothing",
@@ -354,47 +364,6 @@ def checked(read_only: bool) -> int:
     return 0
 
 
-def verified(
-    technical: bool, release: str | bool | None, clean_clone: bool, report: str | None
-) -> int:
-    """`filmkit verify`: the records, and once they pass, with `technical` the verifier's
-    technical checks of each edition's delivered films and with `release` the comparison with the
-    published release, its assets in the folder `release` names, or the release folder where it
-    is `True`, each refusing in its own words. With `clean_clone`, which belongs to `release`, the
-    film's checkout is first held to be a clean clone of a tag built in place
-    (`filmkit.delivery.clean_clone`); it, a folder that does not stand and a report's file that
-    cannot be written are refused before the records are read, and a refusal of the records stops
-    before any film is decoded. The verb writes no file but, with `report`, which also belongs to
-    `release`, the comparison's whole report, once the comparison ends and before its verdict is
-    judged."""
-    from filmkit.graph import verify
-
-    for option, asked in (("--clean-clone", clean_clone), ("--report", report is not None)):
-        if asked and release is None:
-            sys.exit(f"filmkit verify: {option} needs --release")
-    folder = checkout = written = None
-    if release is not None:
-        import filmkit.delivery.reproduction as reproduction
-
-        if clean_clone:
-            import filmkit.delivery.clean_clone as clean_clones
-
-            checkout = clean_clones.checked()
-        folder = reproduction.assets_folder(None if release is True else release)
-        written = None if report is None else reproduction.report_file(report)
-    status = verify.run()
-    if status == 0 and technical:
-        import filmkit.delivery.verification as delivery_verification
-
-        delivery_verification.verify_editions(technical_only=True)
-    if status == 0 and folder is not None:
-        compared = reproduction.compared(folder)
-        if written is not None:
-            reproduction.write_report(compared, written, checkout)
-        reproduction.judge(compared)
-    return status
-
-
 def adopted(tag: str, dry_run: bool) -> int:
     """`filmkit adopt`: the film's pins and documents written to the release the tag names, from
     the release's record at the tag, or with `dry_run` reported alone; or the refusal of one that
@@ -464,81 +433,6 @@ def subsetted(dry_run: bool) -> int:
     return 0
 
 
-def editions(asked: str) -> tuple[str, ...]:
-    """The editions a verb is asked for: one the film declares, or every one for `all`."""
-    from filmkit.production import CODES
-
-    if asked == "all":
-        return CODES
-    if asked not in CODES:
-        sys.exit(f"The film declares no edition {asked}: it declares {', '.join(CODES)}, or all")
-    return (asked,)
-
-
-def foreseeing(code: str, readiness: str | None, stale: bool) -> Foreseen:
-    """What an edition's narration meets before its first effect, as the verb and the plan state
-    it: the plan's readiness line alone where the plan calls the narration not ready
-    (`narrate.refusal`), since a missing input of its way is that line's; else what the
-    narration's inputs refuse (`admission.foreseen`), `stale` being the plan's word that its node
-    is stale."""
-    from filmkit.narration import admission
-
-    return admission.Foreseen([readiness], []) if readiness else admission.foreseen(code, stale)
-
-
-def narrated(asked: str, rounds: int, takes: int) -> int:
-    """`filmkit narrate`: refused, before any model loads and before any edition converges, with
-    every line of every edition asked (`foreseeing`): the plan's readiness line where it calls an
-    edition's narration not ready, else each refusal of its inputs that the admission foresees
-    (`admission.foreseen`); else each edition asked converged in turn, as one run each, narrated
-    once where the plan calls its node stale, and every edition's refusal, in lines, once all
-    have run."""
-    if rounds < 0 or takes < 1:
-        sys.exit("filmkit narrate: --rounds is 0 or more and --takes is 1 or more")
-    from filmkit.narration import narrate
-
-    codes = editions(asked)
-    judged = {code: narrate.judged(code) for code in codes}
-    refusals = [line for code in codes for line in foreseeing(code, *judged[code]).refusals]
-    if refusals:
-        sys.exit("\n".join(refusals))
-    from filmkit.narration import converge
-
-    with child_processes.ending(converge.STOPPED):
-        refused = [
-            converge.converged(code, rounds=rounds, takes=takes, stale=judged[code][1])
-            for code in codes
-        ]
-    if any(refused):
-        sys.exit("\n".join(filter(None, refused)))
-    return 0
-
-
-def narrations(table: Table, judged: plan.Planned) -> tuple[list[dict], list[dict]]:
-    """For each edition whose narration a plan judges, in the table's order, what its narration
-    meets (`foreseeing`), its readiness asked of the closure that the plan judged
-    (`narrate.refusal`): each line that `filmkit narrate` refuses with, under its command, where
-    the plan lists the narration; and each record of hearing ahead of the selection, where the
-    plan calls the narration ready, since `all` judges the narrations it does not list."""
-    from filmkit.graph import narrate_command, nodes, plan
-    from filmkit.narration import narrate
-
-    listed = {entry.key for entry in judged.entries}
-    refusals, heard = [], []
-    for entry in judged.closure:
-        name, code = nodes.split(entry.key)
-        if name != "narrate":
-            continue
-        readiness = narrate.refusal(code, table, judged.closure)
-        stated = foreseeing(code, readiness, entry.state == plan.STALE)
-        if entry.key in listed:
-            refusals += [
-                {"command": narrate_command(code), "line": line} for line in stated.refusals
-            ]
-        heard += stated.hearings
-    return refusals, heard
-
-
 def planned(targets: list[str], as_json: bool) -> int:
     """`filmkit plan`: each node of the targets' closure; then, under the command that builds
     the targets, `all` where none is named, each line that build refuses with, over the closure
@@ -565,7 +459,7 @@ def planned(targets: list[str], as_json: bool) -> int:
     if not (refused or missing):
         refused = [build.standing_line(e.key, e.standing) for e in build.standing(building)]
     refusals = [{"command": command, "line": said} for said in refused]
-    said_by_narrations, heard = narrations(table, judged)
+    said_by_narrations, heard = narration.narrations(table, judged)
     refusals += said_by_narrations
     if as_json:
         stated = [entry.stated() for entry in judged.entries]
@@ -612,72 +506,13 @@ def previewed(code: str, chapter: int | None, span: str | None, audit_only: bool
     from filmkit.picture import preview
     from filmkit.picture.errors import PictureError
 
-    codes = editions(code)
+    codes = narration.editions(code)
     if len(codes) != 1:
         sys.exit(f"filmkit preview takes one edition of {', '.join(codes)}")
     try:
         return preview.preview(codes[0], chapter, span, audit_only)
     except (PictureError, MediaError) as error:
         sys.exit(str(error))
-
-
-def delivered(to: str | None, dry_run: bool) -> int:
-    """`filmkit deliver`: the records, then each edition's films and recorded review, asked
-    before anything is copied or planned; then the delivery, or its plan."""
-    import filmkit.delivery.folder as delivery_folder
-    import filmkit.delivery.verification as delivery_verification
-    import filmkit.repository as repository
-    from filmkit.graph import verify
-    from filmkit.production import UnassembledError
-
-    try:
-        verify.check()
-    except verify.VerifyError as error:
-        sys.exit(str(error))
-    for _ in delivery_verification.qualified(technical_only=False):
-        pass
-    try:
-        folder, rule = delivery_folder.delivery_destination(to)
-        report = delivery_folder.deliver(repository.ROOT, folder, dry_run=dry_run, rule=rule)
-    except (delivery_folder.DeliveryRefusedError, UnassembledError) as error:
-        sys.exit(str(error))
-    if dry_run:
-        print(json.dumps(report, ensure_ascii=False))
-        return 0
-    summary = {key: report[key] for key in ("destination", "destination_rule")}
-    summary |= {key: report[key] for key in ("all_match", "predecessors")}
-    print(json.dumps({"members": len(report["members"]), **summary}, ensure_ascii=False))
-    return 0
-
-
-def released(replace: bool, dry_run: bool) -> int:
-    """`filmkit release`: the record written and its assets staged, or the first refusal."""
-    import filmkit.delivery.release as release
-    from filmkit.delivery.reproduction import ReproductionError
-
-    try:
-        release.write(replace=replace, dry_run=dry_run)
-    except ReproductionError as error:
-        sys.exit(str(error))
-    return 0
-
-
-def published(tag: str, title: str, intro: str, chosen: str, dry_run: bool) -> int:
-    """`filmkit publish`: the release published on its GitHub release page and read back, or the
-    first refusal."""
-    import filmkit.delivery.publish as publish
-    import filmkit.repository as repository
-
-    try:
-        text = Path(intro).read_text(encoding="utf-8")
-    except OSError as error:
-        sys.exit(f"The intro file {intro} cannot be read: {error.strerror}")
-    try:
-        report = publish.publish(repository.ROOT, tag, title, text, chosen=chosen, dry_run=dry_run)
-    except publish.PublishError as error:
-        sys.exit(str(error))
-    print(json.dumps(report, ensure_ascii=False))
-    return 0
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -732,17 +567,18 @@ def ran(options: argparse.Namespace) -> int:
         "adopt": lambda: adopted(options.tag, options.dry_run),
         "edit": lambda: edited(options.edits, options.sheets, options.successors, options.dry_run),
         "subset": lambda: subsetted(options.dry_run),
-        "narrate": lambda: narrated(options.edition, options.rounds, options.takes),
+        "narrate": lambda: narration.narrated(options.edition, options.rounds, options.takes),
+        "qualify": lambda: narration.qualified(options.edition, options.record, options.recording),
         "build": lambda: built(options.targets),
         "preview": lambda: previewed(
             options.code, options.chapter, options.span, options.audit_only
         ),
-        "verify": lambda: verified(
+        "verify": lambda: delivery.verified(
             options.technical_only, options.release, options.clean_clone, options.report
         ),
-        "deliver": lambda: delivered(options.to, options.dry_run),
-        "release": lambda: released(options.replace, options.dry_run),
-        "publish": lambda: published(
+        "deliver": lambda: delivery.delivered(options.to, options.dry_run),
+        "release": lambda: delivery.released(options.replace, options.dry_run),
+        "publish": lambda: delivery.published(
             options.tag, options.title, options.intro, options.chosen, options.dry_run
         ),
     }.get(verb)

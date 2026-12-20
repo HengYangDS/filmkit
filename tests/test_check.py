@@ -193,9 +193,14 @@ def test_a_pass_with_a_picture_not_judged_names_it_on_the_verdict_s_line(copied,
     (line,) = capsys.readouterr().out.splitlines()
     loaded = "The composition does not load: broken"
     read = f"it read the source at {sources.manifest()['commit']}: 1 document, 2 section names"
+    # The sample's references were bound before the binding asked for a qualification.
+    unqualified = " | ".join(
+        f"references: {code}: its reference holds no qualification (filmkit qualify)"
+        for code in ("zh", "en")
+    )
     assert line == (
         f"filmkit check passes the questions it judged; {read} and 2 quotations; not judged: "
-        f"picture_reads: zh: {loaded} | picture_reads: en: {loaded}"
+        f"picture_reads: zh: {loaded} | picture_reads: en: {loaded} | {unqualified}"
     )
     # A scene that throws and a pin not compared are named the same way; a clean pass says so,
     # each with what it read of the source.

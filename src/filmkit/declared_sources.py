@@ -533,6 +533,7 @@ def cast_loaded(cast: dict) -> dict:
     read = (
         "derivation",
         *REFERENCE_KEYS,
+        "reference_qualification",
         "rate_references",
         *(row.key for row in withdrawn.rows("cast")),
     )

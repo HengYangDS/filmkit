@@ -526,8 +526,9 @@ def test_a_fault_while_a_round_is_derived_keeps_its_traceback(ready, monkeypatch
 
 
 def test_a_round_s_number_is_not_negative(root, ready):
+    before = sorted(path.relative_to(root) for path in root.rglob("*"))
     with pytest.raises(SystemExit) as stopped:
         review_round.run(["prepare", "--round", "-1"])
     assert str(stopped.value) == "prepare: a round's number is 0 or more, not -1"
     assert ready == []
-    assert not (root / "build/evidence/reviews/round--1").exists()
+    assert sorted(path.relative_to(root) for path in root.rglob("*")) == before

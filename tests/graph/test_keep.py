@@ -256,9 +256,19 @@ def test_a_round_of_an_earlier_engine_keeps_what_its_binding_and_prompts_name(ta
     )
     put(round_dir / review_prompts.PROMPT.format(code="zh"), prompt)
     assert build.build(table, ["all"]).status == 0
-    kept = ("zh/timeline.json", "en/timeline.json", "zh/gate.json", "zh/package.txt")
-    assert all((repository.ROOT / path).is_file() for path in (*kept, "en/package.txt"))
-    assert not (repository.ROOT / "en/gate.json").exists()
+    # Of the earlier engine's outputs, the ones its round names stand, and only those.
+    earlier = [
+        f"{code}/{name}" for code in CODES for name in ("timeline.json", "gate.json", "package.txt")
+    ]
+    standing = sorted(path for path in earlier if (repository.ROOT / path).is_file())
+    kept = [
+        "en/package.txt",
+        "en/timeline.json",
+        "zh/gate.json",
+        "zh/package.txt",
+        "zh/timeline.json",
+    ]
+    assert standing == kept
     # The cited folder keeps the files that stand directly in it, no key folder below it.
     assert keys_of("assemble", "zh/timeline.json") == [key_of("assemble")]
 
