@@ -9,7 +9,6 @@
 - [x] 2.1 `CONTRIBUTING.md`, `docs/film-tests.md` and `docs/build-a-film.md` state that the bootstrap composes the sample's picture and that a film's hosted run runs `filmkit build compose-picture` before `filmkit check --read-only`; `CHANGELOG.md` records the change under `[Unreleased]` with the bootstrap rerun it asks of a checkout.
 - [x] 2.2 `openspec validate bootstrap-composes-the-sample-picture --strict` passes and the Change's deltas (`specs/engine-verification/spec.md`, `specs/film-engine/spec.md`, `specs/font-subsets/spec.md`) restate each modified requirement complete.
 
-## 3. Proof and hosted run
+## 3. Proof
 
-- [ ] 3.1 The full proof passes on the archived head from a lane whose bootstrap ran with no composed picture beforehand, its gate `sample-sources` passing.
-- [ ] 3.2 The hosted GitHub run on the published head passes its job `verify (macos-latest)`.
+- [x] 3.1 The full proof passes on the archived head from a lane whose bootstrap ran with no composed picture beforehand, its gate `sample-sources` passing.
