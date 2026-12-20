@@ -55,7 +55,7 @@ import vm from "node:vm";
 import { crc32 } from "node:zlib";
 import { createCanvas, getTextRenderer, GlobalFonts, setTextRenderer } from "@napi-rs/canvas";
 import { compositionScope } from "./headless-composition.mjs";
-import { RECORD, StageError } from "./stage-contract.mjs";
+import { RECORD, SCRIPT, StageError } from "./stage-contract.mjs";
 
 // The encoder threads of each span of a film drawn in several: the count the whole-film measurements ran with.
 const SPAN_THREADS = 2;
@@ -155,7 +155,7 @@ export function openPicture(stage, textRenderer, width = null) {
   const window = { FILM: JSON.parse(readFileSync(join(stage, "film.json"), "utf8")) };
   const composition = join(stage, "film.js");
   vm.runInContext(readFileSync(composition, "utf8"), compositionScope(window, context, wide), {
-    filename: composition,
+    filename: SCRIPT,
   });
   return { record, canvas, window, renderFrame: (seconds) => window.renderFrame(seconds) };
 }

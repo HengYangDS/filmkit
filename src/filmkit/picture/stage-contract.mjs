@@ -8,6 +8,10 @@ import { join } from "node:path";
 
 export const RECORD = "stage.json";
 export const PAGE = "index.html";
+// The script a stage's page runs, and the name a composition takes in a context, where its stack
+// reads `film.js:<line>`. Not the composed file's path: that place is generated, and Node's
+// coverage would report it as a source file under that path.
+export const SCRIPT = "film.js";
 const FRAME = ["width", "height", "duration", "fps"];
 const AGAIN = "run stage-picture again";
 

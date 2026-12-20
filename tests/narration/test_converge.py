@@ -67,15 +67,19 @@ def test_a_convergence_of_two_narrations_records_its_seconds_with_its_phases(
 def test_filmkit_narrate_is_refused_before_any_model_loads_while_the_plan_holds_it(
     studio, voiced, monkeypatch
 ):
-    # Below the studio's root the source check has no record, so the plan calls the narration,
-    # which waits for the check, not ready.
+    # Below the studio's root the composition, and the source check that reads it, have no record,
+    # so the plan calls the narration, which waits for the check, not ready, and its line names
+    # every stale node upstream of it with the verb that builds it.
     monkeypatch.setattr(narration_narrate, "judged", JUDGED)
     studio.begin([voiced(), voiced(natural=False)])
     with pytest.raises(SystemExit) as refused:
         cli.main(["narrate", "--edition", "en"])
     line = refused.value.code
-    assert line.startswith("narrate:en is not ready, so it is not narrated: check: stale")
-    assert line.endswith("(filmkit build check)") and "\n" not in line
+    assert line == (
+        "narrate:en is not ready, so it is not narrated: "
+        "compose-picture: stale: no record (filmkit build compose-picture); "
+        "check: stale: no record (filmkit build check)"
+    )
     assert (studio.loads, studio.narrations) == (0, 0)
     assert not (repository.ROOT / Edition("en").ear_first / narration_converge.RECORD).exists()
 

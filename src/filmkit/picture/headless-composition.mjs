@@ -24,6 +24,7 @@ import { resolve } from "node:path";
 import vm from "node:vm";
 
 import { characterClass } from "../languages/scripts.mjs";
+import { SCRIPT } from "./stage-contract.mjs";
 
 /* The composition, below the root of the film, the folder an audit runs in: the output of the
  * node compose-picture. */
@@ -485,7 +486,7 @@ export function openComposition(timeline, { faces = null, source = null } = {}) 
     canvasStandIn(deliver, faces, turned, filled),
     COMPOSITION_WIDTH,
   );
-  vm.runInContext(source, context, { filename: composition });
+  vm.runInContext(source, context, { filename: SCRIPT });
   const palette = Object.freeze({ ...vm.runInContext("P", context) });
   const framed = vm.runInContext('typeof cameraOf === "function"', context);
   let cameraOf;
