@@ -58,5 +58,5 @@ gap without the declaration.
       `build/evidence/conform-to-the-screen-surface/`: no `screen-output` or `structured-logging`
       gap outside the two presentation modules; the modules' own four reporting gaps close with
       the deferred `[screen] modules` declaration.
-- [ ] 5.3 A full proof passes under one host ticket at the Change's head; its record is kept under
-      `build/evidence/conform-to-the-screen-surface/`.
+- [x] 5.3 After the Change is archived, a full proof passes under one host ticket at the archived
+      head; its record is kept under `build/evidence/conform-to-the-screen-surface/`.
