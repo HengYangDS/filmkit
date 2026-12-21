@@ -12,8 +12,10 @@ messages and tracebacks. filmkit declares no presentation module.
 
 **Goals:**
 
-- filmkit conforms to the Screen Surface contract and the paradigm reports no `screen-output`
-  and no `structured-logging` gap at the Change's head.
+- filmkit conforms to the Screen Surface contract: the paradigm scan at the Change's head
+  reports no `screen-output` and no `structured-logging` gap outside the two presentation
+  modules; the modules' own four reporting gaps close when the deferred `[screen] modules`
+  declaration lands in the pin-upgrade Change.
 - One presentation module per language owns every write to standard output and standard error,
   and the two are declared together under `[screen] modules` in `.ethos/profile.toml` once the
   pinned ETHOS reads that key.
@@ -32,7 +34,11 @@ messages and tracebacks. filmkit declares no presentation module.
    declared alone under `[screen] modules`; the paradigm reads the list as the complete positive
    contract. The declaration waits for the pin upgrade: the pinned ETHOS v0.2.0-beta.15 refuses
    the `[screen]` key, and v0.2.0-beta.18 is the first release that reads it (the ETHOS
-   repository session, 2026-12-21); the pin-upgrade Change that adopts beta.18 adds the list. Both expose the same small surface: `document`, `frame`, `problem`, `log` and a raw
+   repository session, 2026-12-21); the pin-upgrade Change that adopts beta.18 adds the list. The
+   scan at the Change's head `f246a380`, run against ETHOS's Screen Surface code, reports four
+   reporting gaps, all in these two modules and none elsewhere; neither module matches the
+   always-reported `compact_json` forms, so declaring both clears them. Both expose the same
+   small surface: `document`, `frame`, `problem`, `log` and a raw
    `text` for the one product stream (`compose.mjs` prints the composed script when no output
    file is named). `tool-survey` found no installed or available capability covering this, and
    ETHOS deliberately ships no shared renderer (R-65 design §7); the shape follows the

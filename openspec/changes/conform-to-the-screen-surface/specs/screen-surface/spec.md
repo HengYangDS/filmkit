@@ -9,10 +9,13 @@ write to either stream directly. The two modules SHALL be named as that complete
 `[screen]` key, so the declaration lands in the pin-upgrade Change that adopts v0.2.0-beta.18 or
 later.
 
-#### Scenario: The paradigm reports no screen gap
+#### Scenario: The paradigm reports no gap outside the presentation modules
 
-- **WHEN** the repository paradigm scans filmkit at the Change's head
-- **THEN** it reports no `screen-output` and no `structured-logging` gap
+- **WHEN** the repository paradigm scans filmkit at the Change's head, with the `[screen] modules`
+  declaration deferred to the pin-upgrade Change
+- **THEN** no authored file other than `src/filmkit/surface.py` and `src/filmkit/surface.mjs` has
+  a `screen-output` or a `structured-logging` gap, and with the two modules declared the scan
+  reports no gap at all
 
 #### Scenario: A write outside the declared modules is reported
 

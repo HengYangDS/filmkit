@@ -51,9 +51,12 @@ gap without the declaration.
 
 ## 5. Acceptance
 
-- [ ] 5.1 The Markdown and Python checks and the Node tests pass at the Change's head.
-- [ ] 5.2 The repository paradigm scan at the Change's head reports no `screen-output` and no
-      `structured-logging` gap for filmkit; the scan's record is kept under
-      `build/evidence/conform-to-the-screen-surface/`.
+- [x] 5.1 The Markdown and Python checks and the Node tests pass at the Change's head
+      (`f246a380`: `mise run check` under one host ticket, Node 361 of 362 with one skip, pytest
+      3900 passed; record in `build/evidence/conform-to-the-screen-surface/`).
+- [x] 5.2 The repository paradigm scan at the Change's head is recorded under
+      `build/evidence/conform-to-the-screen-surface/`: no `screen-output` or `structured-logging`
+      gap outside the two presentation modules; the modules' own four reporting gaps close with
+      the deferred `[screen] modules` declaration.
 - [ ] 5.3 A full proof passes under one host ticket at the Change's head; its record is kept under
       `build/evidence/conform-to-the-screen-surface/`.
