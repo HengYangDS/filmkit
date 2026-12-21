@@ -5,7 +5,10 @@
 sources they state and the command's one line of refusal.
 """
 
+import contextlib
+import io
 import json
+import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -144,13 +147,21 @@ class Built:
 
 
 def refused(arguments: list[str]) -> str:
-    """The one line the command refuses with."""
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["release", *arguments])
-    line = str(refusal.value)
-    assert line
-    assert "\n" not in line
-    return line
+    """The refusal message the command writes as its document's problem title under --json,
+    with the frame's first line on standard error."""
+    out, err = io.StringIO(), io.StringIO()
+    with (
+        pytest.raises(SystemExit) as refusal,
+        contextlib.redirect_stdout(out),
+        contextlib.redirect_stderr(err),
+    ):
+        cli.main(["release", *arguments, "--json"])
+    assert refusal.value.code not in (None, 0)
+    lines = err.getvalue().splitlines()
+    assert lines and lines[0] == "filmkit release: refused"
+    message = json.loads(out.getvalue())["problem"]["title"]
+    assert message
+    return message
 
 
 def unchanged_refusal(

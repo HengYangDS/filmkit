@@ -10,6 +10,7 @@ import { analysis } from "./rules/frame.mjs";
 import { inkLevel, readingLoad } from "./rules/ink.mjs";
 import { faintLabels, listTracker, nameRules } from "./rules/names.mjs";
 import { frameContract, PAGE, StageError } from "./stage-contract.mjs";
+import * as surface from "../surface.mjs";
 
 /** Page instrumentation: record every painted path and fill in logical frame coordinates, and the paint order of
  * each text. */
@@ -304,7 +305,7 @@ if (import.meta.main) {
     "<workspace> is a stage that stage-picture wrote: its page and its record, stage.json, which states the frame";
   // A malformed invocation stops before the browser opens, so it can never write a passing receipt.
   const refuse = (problem) => {
-    console.error(`${problem}\n${USAGE}`);
+    surface.log("usage", { problem, usage: USAGE }, "error");
     process.exit(2);
   };
   let positionals = [];
@@ -325,8 +326,7 @@ if (import.meta.main) {
   } catch (error) {
     // A workspace that is no whole stage is refused in one line with status 1, before a browser opens or a receipt is written.
     if (!(error instanceof StageError)) throw error;
-    console.error(`geometry-check: ${error.message}`);
-    process.exit(1);
+    process.exit(surface.problem({ title: error.message }, { command: "geometry-check", status: 1 }));
   }
   const { passed } = judged(report);
   await writeFile(
@@ -342,13 +342,14 @@ if (import.meta.main) {
       2,
     ) + "\n",
   );
-  console.log(
-    JSON.stringify({
+  surface.document(
+    {
       passed,
       frames_checked: report.checked,
       findings: report.findings.length,
       errors: report.errors.length,
-    }),
+    },
+    { ok: passed },
   );
   process.exitCode = passed ? 0 : 1;
 }

@@ -9,6 +9,8 @@ import { pathToFileURL } from "node:url";
 
 import { build } from "esbuild";
 
+import * as surface from "../surface.mjs";
+
 export const ENTRY = "picture/film/playback.js";
 const BANNER = `/* Composed from picture/film/ by filmkit: edit the modules, not this file. */
 "use strict";`;
@@ -79,10 +81,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [root, library, output] = process.argv.slice(2);
   try {
     const text = await compose({ root, library });
-    if (output) writeFileSync(output, text);
-    else process.stdout.write(text);
+    if (output) {
+      writeFileSync(output, text);
+      surface.document({ output });
+    } else surface.text(text);
   } catch (error) {
-    process.stderr.write(`${error.message}\n`);
-    process.exit(1);
+    process.exit(surface.problem({ title: error.message }, { command: "compose", status: 1 }));
   }
 }

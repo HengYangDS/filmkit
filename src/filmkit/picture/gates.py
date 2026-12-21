@@ -71,6 +71,7 @@ import filmkit.languages as languages
 import filmkit.picture.still_scan as still_scan
 import filmkit.released as released
 import filmkit.repository as repository
+import filmkit.surface as surface
 import filmkit.tools as tools
 from filmkit.film import FILM
 from filmkit.graph import places as place_rule
@@ -545,7 +546,8 @@ def refused(report: Path) -> list[str]:
         stated = json.loads(report.read_text(encoding="utf-8"))
     except OSError, ValueError:
         return []
-    reason = stated.get("refused") if isinstance(stated, dict) else None
+    problem = stated.get("problem") if isinstance(stated, dict) else None
+    reason = problem.get("title") if isinstance(problem, dict) else None
     return [reason] if isinstance(reason, str) else []
 
 
@@ -706,7 +708,10 @@ def check_picture(edition: Edition) -> dict:
         "verdict": "refuse" if findings else "pass",
     }
     repository.write(edition.picture_gates, record)
-    print(json.dumps({key: record[key] for key in ("verdict", "frames_checked")}))
+    surface.log(
+        "check_picture",
+        **{key: record[key] for key in ("verdict", "frames_checked")},
+    )
     if findings:
         msg = f"The {edition.code} picture has {len(findings)} gated findings: " + "; ".join(
             findings

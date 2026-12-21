@@ -19,13 +19,13 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import json
 from pathlib import Path
 
 from mlx_audio.stt.utils import load_model
 
 import filmkit.languages as languages
 import filmkit.repository as repository
+from filmkit import surface
 from filmkit.narration import model_runtime
 from filmkit.narration.alignment_records import alignment_record
 from filmkit.narration.receipts import bound_records
@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> None:
     for record in records:
         aligned = _aligned(model, record, aligner, options.language)
         results.append(aligned)
-        print(json.dumps({"id": record["id"], "items": len(aligned["items"])}), flush=True)
+        surface.log("alignment.aligned", id=record["id"], items=len(aligned["items"]))
     repository.write(
         options.output,
         {
@@ -82,6 +82,7 @@ def main(argv: list[str] | None = None) -> None:
             "aligner": aligner,
         },
     )
+    surface.document({"output": repository.relative(Path(options.output)), "records": len(results)})
 
 
 def _aligned(model, record: dict, aligner: dict, language: str) -> dict:
@@ -102,7 +103,12 @@ def _aligned(model, record: dict, aligner: dict, language: str) -> dict:
             aligned = None
     if path.exists() and aligned is None:
         unreadable = {"id": record["id"], "cache": repository.UNREADABLE_ENTRY}
-        print(json.dumps({**unreadable, "entry": repository.relative(path)}), flush=True)
+        surface.log(
+            "alignment.unreadable",
+            level="warn",
+            **unreadable,
+            entry=repository.relative(path),
+        )
     if aligned is not None:
         if aligned["text_sha256"] != record["text_sha256"]:
             msg = "Cached alignment text binding differs"
@@ -129,4 +135,4 @@ def _aligned(model, record: dict, aligner: dict, language: str) -> dict:
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "alignment")

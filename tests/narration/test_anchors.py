@@ -297,9 +297,18 @@ def test_the_report_lists_each_editions_anchors_and_the_ids_one_edition_marks(ed
     assert report["one_edition"] == [{"edition": "zh", "segment": "26", "id": "fails"}]
     anchors.main([])
     printed = capsys.readouterr().out.splitlines()
-    assert printed[0] == "zh: 2 anchors in 2 segments; no timeline holds their times"
-    assert printed[1].split() == ["03.1", "order", "units", "2-5", "有先后"]
-    assert printed[-2:] == ["Marked in one edition only:", "  zh 26 fails"]
+    assert printed[0] == "anchors: zh: 2 anchors in 2 segments"
+    assert any(
+        line.split() == ["why", "no", "timeline", "holds", "their", "times"] for line in printed
+    )
+    rows = [line.split() for line in printed if line.strip().startswith(("03.1", "26.1"))]
+    assert rows == [
+        ["03.1", "order", "units", "2-5", "有先后"],
+        ["26.1", "fails", "units", "0-2", "失败"],
+        ["03.1", "order", "units", "9-14", "order"],
+    ]
+    assert "anchors: marked in one edition only" in printed
+    assert any(line.split() == ["zh", "26", "fails"] for line in printed)
 
 
 def test_the_report_gives_the_times_an_editions_timeline_holds(editions, capsys):
@@ -325,7 +334,8 @@ def test_the_report_gives_the_times_an_editions_timeline_holds(editions, capsys)
     listed = json.loads(capsys.readouterr().out)["editions"]["zh"]
     assert listed["stale"] is True and "start" not in listed["segments"]["03"][0]
     anchors.main([])
-    assert "are stale: run filmkit build assemble:zh" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "are stale" in printed and "filmkit build assemble:zh" in printed
 
 
 def test_the_engine_places_the_anchors_on_a_timeline_of_other_words(editions):

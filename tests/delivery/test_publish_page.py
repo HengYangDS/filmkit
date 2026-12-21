@@ -22,11 +22,13 @@ def site(tmp_path, monkeypatch) -> Site:
 
 
 def test_a_publish_creates_the_draft_uploads_the_set_publishes_and_reads_back(site, capsys):
-    cli.main(["publish", TAG, "--title", TITLE, "--intro", str(site.intro)])
+    cli.main(["publish", TAG, "--title", TITLE, "--intro", str(site.intro), "--json"])
     report = json.loads(capsys.readouterr().out)
     release = site.release
     names = list(publish.asset_names(release, publish.VIEWING))
     assert report == {
+        "schema_version": 1,
+        "ok": True,
         "tag": TAG,
         "set": "viewing",
         "assets": names,
@@ -53,7 +55,9 @@ def test_a_publish_creates_the_draft_uploads_the_set_publishes_and_reads_back(si
 
 
 def test_the_all_set_uploads_every_asset_of_the_manifest(site, capsys):
-    cli.main(["publish", TAG, "--title", TITLE, "--intro", str(site.intro), "--set", "all"])
+    cli.main(
+        ["publish", TAG, "--title", TITLE, "--intro", str(site.intro), "--set", "all", "--json"]
+    )
     report = json.loads(capsys.readouterr().out)
     names = list(publish.asset_names(site.release, publish.ALL))
     assert report["set"] == "all"

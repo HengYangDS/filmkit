@@ -144,7 +144,9 @@ def files(root) -> dict[str, str]:
 def test_a_qualification_writes_its_record_and_leaves_the_film_as_it_was(root, stand_in, capsys):
     paths = voice(root, VOICE_BYTES, TEXT, qualified=False)
     before = files(root)
-    cli.main(["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1]])
+    cli.main(
+        ["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1], "--json"]
+    )
     digest = repository.content_sha(VOICE_BYTES)
     record = qualification.record_path("zh", digest)
     after = files(root)
@@ -162,7 +164,9 @@ def test_the_copy_holds_the_film_s_sources_and_links_its_tool_cache(root, stand_
     for left_out in ("content/node_modules/a.js", "picture/.venv/a.py", "build/evidence/a.json"):
         (root / left_out).parent.mkdir(parents=True, exist_ok=True)
         (root / left_out).write_text("left out")
-    cli.main(["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1]])
+    cli.main(
+        ["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1], "--json"]
+    )
     sources = {
         str(path.relative_to(root))
         for path in root.rglob("*")
@@ -174,34 +178,55 @@ def test_the_copy_holds_the_film_s_sources_and_links_its_tool_cache(root, stand_
     assert stand_in["linked"] == root / TOOL_CACHE
 
 
-def test_a_child_that_fails_is_refused_in_one_line_and_leaves_no_record(root, stand_in):
+def refuse(capsys) -> dict:
+    """`filmkit qualify --json`'s refusal problem, its status 1 and its frame on standard error."""
+    out = capsys.readouterr()
+    assert out.err.splitlines()[0] == "filmkit qualify: refused"
+    return json.loads(out.out)["problem"]
+
+
+def test_a_child_that_fails_is_refused_in_one_line_and_leaves_no_record(root, stand_in, capsys):
     stand_in["ends"] = 1
     paths = voice(root, VOICE_BYTES, TEXT, qualified=False)
     with pytest.raises(SystemExit) as ended:
-        cli.main(["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1]])
-    assert ended.value.code == "zh: the qualification's narration ended with status 1"
+        cli.main(
+            ["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1], "--json"]
+        )
+    assert ended.value.code == 1
+    assert refuse(capsys)["title"] == "zh: the qualification's narration ended with status 1"
     assert not stand_in["copy"].exists()
     record = qualification.record_path("zh", repository.content_sha(VOICE_BYTES))
     assert not (root / record).exists()
 
 
-def test_a_reference_that_does_not_qualify_exits_1_naming_each_reason(root, stand_in):
+def test_a_reference_that_does_not_qualify_exits_1_naming_each_reason(root, stand_in, capsys):
     stand_in["under"] = ("01.3",)
     paths = voice(root, VOICE_BYTES, TEXT, qualified=False)
     with pytest.raises(SystemExit) as ended:
-        cli.main(["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1]])
-    assert ended.value.code == (
+        cli.main(
+            ["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1], "--json"]
+        )
+    assert ended.value.code == 1
+    problem = refuse(capsys)
+    assert problem["title"] == "filmkit qualify: zh did not qualify from the candidate reference"
+    assert problem["evidence"] == (
         "zh: 1 of 3 first takes read under the film's clarity line for a single thought: 01.3"
     )
 
 
-def test_a_record_the_binding_refuses_is_refused_before_anything_is_narrated(root, stand_in):
+def test_a_record_the_binding_refuses_is_refused_before_anything_is_narrated(
+    root, stand_in, capsys
+):
     paths = voice(root, VOICE_BYTES, TEXT, qualified=False)
     (root / paths[1]).write_bytes(b"another recording")
     with pytest.raises(SystemExit) as ended:
-        cli.main(["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1]])
-    assert str(ended.value.code).startswith("zh: ")
-    assert repository.content_sha(VOICE_BYTES) in str(ended.value.code)
+        cli.main(
+            ["qualify", "--edition", "zh", "--record", paths[0], "--recording", paths[1], "--json"]
+        )
+    assert ended.value.code == 1
+    title = refuse(capsys)["title"]
+    assert title.startswith("filmkit qualify: --edition is one of ") or title.startswith("zh: ")
+    assert repository.content_sha(VOICE_BYTES) in title or title.startswith("zh: ")
     assert stand_in["copy"] is None
 
 

@@ -2,6 +2,7 @@
 writes from the retained recordings, the single process it keeps, a child that fails, and the
 one line that refuses a narration whose process failed or whose run-on cut does not hold."""
 
+import contextlib
 import json
 
 import pytest
@@ -50,13 +51,14 @@ def children(monkeypatch, fail=()):
         if ids in fail:
             log.write_text("RuntimeError: Invalid generated narration\n")
             return Child(1)
-        with monkeypatch.context() as single:
+        with monkeypatch.context() as single, log.open("w") as output:
             single.setenv(processes.VARIABLE, "1")
-            try:
-                narration_synthesis.main(arguments)
-            except SystemExit as refused:
-                log.write_text(f"{refused.code}\n")
-                return Child(1)
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+                try:
+                    narration_synthesis.main(arguments)
+                except SystemExit as refused:
+                    output.write(f"{refused.code}\n")
+                    return Child(1)
         log.write_text("narrated\n")
         return Child(0)
 
@@ -65,7 +67,9 @@ def children(monkeypatch, fail=()):
 
 
 def printed(capsys) -> list[dict]:
-    return [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    return [
+        json.loads(line) for line in capsys.readouterr().err.splitlines() if line.startswith("{")
+    ]
 
 
 @pytest.fixture
@@ -149,7 +153,8 @@ def test_a_dry_run_starts_no_process(sources, monkeypatch, capsys):
     started = children(monkeypatch)
     narration_synthesis.main([*ARGUMENTS, "--dry-run"])
     assert started == []
-    assert [line["state"] for line in printed(capsys)] == ["generate"] * 4
+    plans = json.loads(capsys.readouterr().out)["plans"]
+    assert [plan["state"] for plan in plans] == ["generate"] * 4
 
 
 def test_a_failed_child_refuses_and_leaves_the_edition_receipt_as_it_was(

@@ -98,7 +98,9 @@ def test_heavy_work_whose_host_tools_are_missing_is_named_before_any_ticket(
     cli.main(["plan", "--json"])
     assert json.loads(capsys.readouterr().out)["missing_tools"] == missing
     cli.main(["plan"])
-    assert capsys.readouterr().out.splitlines()[-3:] == missing
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "filmkit plan: refused"
+    assert all(line in " ".join(out.split()) for line in missing)
     failed = build.build(table, ["all"])
     assert (failed.ran, failed.failed, failed.status) == ([], missing, child_processes.UNFINISHED)
     (line,) = failed.refused
@@ -248,8 +250,12 @@ def test_an_interrupted_render_undone_adopts_every_kept_key_and_asks_no_ticket(
     monkeypatch.setattr(engine_chain, "table", lambda: table)
     cli.main(["build", "all"])
     out, err = capsys.readouterr()
-    assert (err, [line for line in out.splitlines() if not line.startswith("adopted ")]) == ("", [])
-    assert {line.removeprefix("adopted ") for line in out.splitlines()} >= ran
+    assert err == ""
+    flat = " ".join(out.split())
+    assert flat.startswith("filmkit build: pass adopted ")
+    assert {
+        key.strip() for key in flat.removeprefix("filmkit build: pass adopted ").split(",")
+    } >= ran
     assert {e.state for e in plan.plan(table, ["all"]).entries} == {"fresh"}
     picture = records.read(records.place("render", "zh")).outputs["picture"]
     assert records.at(picture).read_text() == "picture of stage of the zh script"
@@ -368,9 +374,11 @@ def test_the_plan_of_a_target_states_each_line_its_build_refuses_with(monkeypatc
     assert found["refusals"] == [{"command": command, "line": line} for line in built.refused]
     assert found["missing_tools"] == built.failed
     cli.main(["plan", "sound:all"])
-    out = capsys.readouterr().out.splitlines()
-    said = [out.index(f"{command} refuses: {line}") for line in built.refused]
-    assert max(said) < next(at for at, line in enumerate(out) if line.endswith(" files hashed"))
+    out = capsys.readouterr().out
+    assert out.splitlines()[0] == "filmkit plan: refused"
+    flat = " ".join(out.split())
+    for line in built.refused:
+        assert f"{command} refuses: {line}" in flat
 
 
 def only_the_narration_names_tools(monkeypatch, stale: set[str]) -> nodes.Table:

@@ -48,6 +48,7 @@ import filmkit.review.motion as review_motion
 import filmkit.soundtrack.clarity as review_clarity
 import filmkit.soundtrack.endings as review_endings
 import filmkit.soundtrack.level as soundtrack_level
+import filmkit.surface as surface
 import filmkit.soundtrack.quiet as soundtrack_quiet
 from filmkit.film import FILM
 from filmkit.narration.narrate import evidence_paths
@@ -648,8 +649,8 @@ def main(argv: list[str] | None = None) -> None:
             "term_failures": sum(len(term["failures"]) for term in data["narration_terms"]),
             "motion": data["picture_motion"]["counts"],
         }
-    print(json.dumps(summary, ensure_ascii=False))
+    surface.document(summary)
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "measurement")

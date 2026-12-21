@@ -9,7 +9,7 @@ import tomllib
 import wave
 
 import pytest
-from converging import record_of, seed_of
+from converging import record_of, refused_with, seed_of
 from declaring import edition_values
 from sourced import SAMPLE
 
@@ -93,9 +93,9 @@ def test_a_thought_no_take_reads_in_time_is_named_not_narratable_as_written(time
     declaration.parent.mkdir(parents=True, exist_ok=True)
     declaration.write_bytes((SAMPLE / repository.DECLARATION).read_bytes())
     studio.sound = lambda _seed, _text: voiced(seconds=1.2)
-    with pytest.raises(SystemExit) as refused:
-        cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "2"])
-    lines = str(refused.value).splitlines()
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "2", "--json"])
+    )
     assert lines[:2] == [
         "en: 1 thoughts are unsettled",
         "  26.1: not narratable as written; its take fails rate",

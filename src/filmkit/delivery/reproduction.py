@@ -66,6 +66,7 @@ import filmkit.media as media
 import filmkit.production as production
 import filmkit.released as released
 import filmkit.repository as repository
+import filmkit.surface as surface
 from filmkit.delivery.player import COVER
 from filmkit.film import Declared
 from filmkit.graph import places as place_rule
@@ -695,15 +696,17 @@ def write_report(report: dict, file: Path, checkout: dict | None = None) -> None
     repository.write(file, stated if checkout is None else {**stated, "checkout": checkout})
 
 
-def judge(report: dict) -> None:
-    """Print the comparison's verdict and release, and refuse one that did not pass: a
-    comparison still calibrating in one line, one that failed with each failing layer."""
-    print(json.dumps({"verdict": report["verdict"], "release": report["release"]}))
+def judge(report: dict) -> dict:
+    """Log the comparison's verdict and release and return them, and refuse one that did not
+    pass: a comparison still calibrating in one line, one that failed with each failing layer."""
+    verdict = {"verdict": report["verdict"], "release": report["release"]}
+    surface.log("reproduction.verdict", **verdict)
     if report["verdict"] == "calibrating":
         msg = "The comparison is calibrating: inspect each film's lowest frames, record its floor"
         raise SystemExit(msg)
     if report["verdict"] != "pass":
         raise SystemExit("\n".join(failures(report)))
+    return verdict
 
 
 if __name__ == "__main__":

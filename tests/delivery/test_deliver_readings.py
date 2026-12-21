@@ -4,6 +4,7 @@ changed and in a dry run too, while an occurrence that its listening plan lists 
 be heard on the take its soundtrack holds; an unread one holds no delivery. The edition is the
 one the tests of several folders share (`tests/readings_to_hear.py`), below the delivery's film."""
 
+import json
 import subprocess
 
 import pytest
@@ -45,16 +46,22 @@ def rsync(monkeypatch) -> list[list[str]]:
 
 
 def deliver(film, *arguments: str) -> None:
-    """`filmkit deliver` to the film's destination."""
-    cli.main(["deliver", "--to", str(film.destination), *arguments])
+    """`filmkit deliver --json` to the film's destination."""
+    cli.main(["deliver", "--to", str(film.destination), *arguments, "--json"])
+
+
+def refused(capsys, film, *arguments: str) -> str:
+    """`filmkit deliver` refused: its status 1 and the problem's title."""
+    with pytest.raises(SystemExit) as stopped:
+        deliver(film, *arguments)
+    assert stopped.value.code == 1
+    return json.loads(capsys.readouterr().out)["problem"]["title"]
 
 
 @pytest.mark.parametrize("dry_run", [(), ("--dry-run",)])
-def test_a_reason_and_no_hearing(film, monkeypatch, rsync, dry_run):
+def test_a_reason_and_no_hearing(film, monkeypatch, rsync, dry_run, capsys):
     readings_to_hear.assembled(film.root, monkeypatch)
-    with pytest.raises(SystemExit) as refused:
-        deliver(film, *dry_run)
-    assert str(refused.value) == LONG + record()
+    assert refused(capsys, film, *dry_run) == LONG + record()
     assert (rsync, film.destination.exists()) == ([], False)
 
 
@@ -64,12 +71,12 @@ def test_the_disputed_reading_heard(film, monkeypatch, rsync):
     assert len(rsync) == 1
 
 
-def test_a_retake_after_the_hearing(film, monkeypatch, rsync):
+def test_a_retake_after_the_hearing(film, monkeypatch, rsync, capsys):
     # The owner heard the take a retake replaced; the soundtrack holds the new one.
     readings_to_hear.assembled(film.root, monkeypatch, heard=("9" * 64,))
-    with pytest.raises(SystemExit) as refused:
-        deliver(film, "--dry-run")
-    assert str(refused.value) == f"{LONG}; narration.heard zh 01.1 {'9' * 64} is stale{record()}"
+    assert refused(capsys, film, "--dry-run") == (
+        f"{LONG}; narration.heard zh 01.1 {'9' * 64} is stale{record()}"
+    )
     assert rsync == []
 
 
@@ -90,7 +97,7 @@ def items(reading: str) -> tuple[dict, ...]:
     return (word | {"target_reading": f"tiáo mù {reading}"} | WHY,)
 
 
-def test_a_declared_reading_changed_after_its_hearing(film, monkeypatch, rsync):
+def test_a_declared_reading_changed_after_its_hearing(film, monkeypatch, rsync, capsys):
     # The owner heard 01.1's take say 的 as de; the edition then declares dí and keeps the take,
     # as an edit of the pronunciation keeps each take it leaves but for its digest.
     thoughts = (ITEMS, AS_STATED)
@@ -99,9 +106,7 @@ def test_a_declared_reading_changed_after_its_hearing(film, monkeypatch, rsync):
     readings_to_hear.assembled(
         film.root, monkeypatch, thoughts, words=items("dí"), heard=("1" * 64,), heard_as=heard_as
     )
-    with pytest.raises(SystemExit) as refused:
-        deliver(film, "--dry-run")
-    assert str(refused.value) == (
+    assert refused(capsys, film, "--dry-run") == (
         "zh 01.1: 的 of 条目的, declared dí, at 1.0–1.2 s of the soundtrack, is to be heard on its "
         f"take build/01.wav ({'1' * 64}); narration.heard zh 01.1 {'1' * 64} (it heard other "
         f"declared readings) is stale{record()}"
@@ -109,12 +114,10 @@ def test_a_declared_reading_changed_after_its_hearing(film, monkeypatch, rsync):
     assert heard_as != listed_sha256("01.1") and rsync == []
 
 
-def test_a_tokenizer_that_is_not_supplied_refuses_the_delivery(film, monkeypatch, rsync):
+def test_a_tokenizer_that_is_not_supplied_refuses_the_delivery(film, monkeypatch, rsync, capsys):
     readings_to_hear.assembled(film.root, monkeypatch)
     (film.root / VOICE.folder / "vocab.json").unlink()
-    with pytest.raises(SystemExit) as refused:
-        deliver(film, "--dry-run")
-    assert str(refused.value) == (
+    assert refused(capsys, film, "--dry-run") == (
         f"the voice's tokenizer: {VOICE.folder}/vocab.json is missing; run filmkit supply tokenizer"
     )
     assert rsync == []

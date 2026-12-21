@@ -304,8 +304,10 @@ def test_a_node_that_cannot_finish_fails_and_the_build_exits_2(
     assert records.read(records.place("stage", "zh")).outcome == "error"
     assert not records.place("render", "zh").exists()
     assert records.read(records.place("render", "en")).outcome == "pass"
-    err = capsys.readouterr().err
-    assert err.endswith(f"{said}\n") and ("Traceback" in err) is traced
+    said_out = capsys.readouterr()
+    assert said_out.out.splitlines()[0] == "filmkit build: failed"
+    assert said in " ".join(said_out.out.split())
+    assert ("Traceback" in said_out.err) is traced
 
 
 def test_a_request_to_end_a_node_ends_the_build_with_its_status(table, monkeypatch, capsys):
@@ -346,9 +348,10 @@ def test_a_cleanup_that_cannot_read_a_round_s_list_leaves_the_build_at_zero(tabl
     (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
     capsys.readouterr()
     assert build.build(table, ["all"]).status == 0
-    err = capsys.readouterr().err
-    assert "cleanup did not finish" in err
-    assert "build/evidence/reviews/round-9/outputs.json" in err
+    (line,) = capsys.readouterr().err.splitlines()
+    record = json.loads(line)
+    assert (record["level"], record["event"]) == ("warn", "build.cleanup")
+    assert "build/evidence/reviews/round-9/outputs.json" in record["error"]
     assert listed.read_text() == "not a round's outputs"
 
 
@@ -369,8 +372,9 @@ def test_a_cleanup_that_cannot_read_a_round_s_file_of_another_type_leaves_the_bu
     (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
     capsys.readouterr()
     assert build.build(table, ["all"]).status == 0
-    err = capsys.readouterr().err
-    assert "cleanup did not finish" in err and f"round-9/{name}" in err
+    record = json.loads(capsys.readouterr().err.splitlines()[-1])
+    assert (record["level"], record["event"]) == ("warn", "build.cleanup")
+    assert f"round-9/{name}" in record["error"]
     assert listed.read_text() == text
 
 

@@ -191,7 +191,7 @@ def test_narration_entrypoint_preserves_vendor_decoder(tmp_path, voice, capsys):
     voice.speech_tokenizer = Tokenizer()
     english = ["--language", "en", *ARGUMENTS[2:]]
     narration_synthesis.main([*english, "--dry-run"])
-    plan = json.loads(capsys.readouterr().out)
+    plan = json.loads(capsys.readouterr().out)["plans"][0]
     assert plan["decoder"] == NATIVE_DECODER
     assert plan["stream"] is False
     assert set(plan) == set(
@@ -384,7 +384,7 @@ def test_a_place_below_the_root_is_inside_however_the_root_or_the_place_is_spell
 def dry_run(capsys, arguments=ARGUMENTS) -> list[dict]:
     capsys.readouterr()
     narration_synthesis.main([*arguments, "--dry-run"])
-    return [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    return json.loads(capsys.readouterr().out)["plans"]
 
 
 def test_named_segments_replace_theirs_in_the_receipt(tmp_path, voice, capsys):

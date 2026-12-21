@@ -3,6 +3,7 @@ layer by layer, across the encoders' versions and through `filmkit verify --rele
 
 import json
 import math
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -63,7 +64,7 @@ def test_a_film_that_differs_by_one_byte_is_decoded(release, decodes, change):
 
 @pytest.mark.usefixtures("unleveled")
 def test_a_rebuilt_film_that_does_not_decode_is_a_failed_layer(
-    release, decodes, table_of, tmp_path_factory, monkeypatch
+    release, decodes, table_of, tmp_path_factory, monkeypatch, capsys
 ):
     named = tmp_path_factory.mktemp("reports") / "report.json"
     table_of()
@@ -77,8 +78,13 @@ def test_a_rebuilt_film_that_does_not_decode_is_a_failed_layer(
         )
 
     monkeypatch.setattr(reproduction.media, "frame_psnr", refused)
-    with pytest.raises(SystemExit, match=r"^zh: sample-reel-zh-uhd\.mp4: picture$"):
-        cli.main(["verify", "--release", "--report", str(named)])
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["verify", "--release", "--report", str(named), "--json"])
+    assert stopped.value.code == 1
+    assert (
+        json.loads(capsys.readouterr().out)["problem"]["title"]
+        == "zh: sample-reel-zh-uhd.mp4: picture"
+    )
     written = json.loads(named.read_text())
     rebuilt = written["editions"]["zh"]["films"][0]
     assert written["verdict"] == "fail"
@@ -91,7 +97,7 @@ def test_a_rebuilt_film_that_does_not_decode_is_a_failed_layer(
 
 @pytest.mark.usefixtures("unleveled")
 def test_a_soundtrack_that_does_not_decode_is_the_audio_layer(
-    release, decodes, table_of, tmp_path_factory, monkeypatch
+    release, decodes, table_of, tmp_path_factory, monkeypatch, capsys
 ):
     named = tmp_path_factory.mktemp("reports") / "report.json"
     table_of()
@@ -104,8 +110,13 @@ def test_a_soundtrack_that_does_not_decode_is_the_audio_layer(
         )
 
     monkeypatch.setattr(reproduction.media, "decoded_audio", refused)
-    with pytest.raises(SystemExit, match=r"^zh: sample-reel-zh-uhd\.mp4: audio$"):
-        cli.main(["verify", "--release", "--report", str(named)])
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["verify", "--release", "--report", str(named), "--json"])
+    assert stopped.value.code == 1
+    assert (
+        json.loads(capsys.readouterr().out)["problem"]["title"]
+        == "zh: sample-reel-zh-uhd.mp4: audio"
+    )
     rebuilt = json.loads(named.read_text())["editions"]["zh"]["films"][0]
     assert rebuilt["failing"] == ["audio"]
     assert rebuilt["note"] == (
@@ -116,7 +127,7 @@ def test_a_soundtrack_that_does_not_decode_is_the_audio_layer(
 
 @pytest.mark.usefixtures("unleveled")
 def test_a_rebuilt_film_whose_container_cannot_be_probed_is_a_failed_layer(
-    release, table_of, tmp_path_factory, monkeypatch
+    release, table_of, tmp_path_factory, monkeypatch, capsys
 ):
     named = tmp_path_factory.mktemp("reports") / "report.json"
     table_of()
@@ -133,8 +144,13 @@ def test_a_rebuilt_film_whose_container_cannot_be_probed_is_a_failed_layer(
         return run(command, timeout=timeout)
 
     monkeypatch.setattr(repository, "run", refused)
-    with pytest.raises(SystemExit, match=r"^zh: sample-reel-zh-uhd\.mp4: container$"):
-        cli.main(["verify", "--release", "--report", str(named)])
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["verify", "--release", "--report", str(named), "--json"])
+    assert stopped.value.code == 1
+    assert (
+        json.loads(capsys.readouterr().out)["problem"]["title"]
+        == "zh: sample-reel-zh-uhd.mp4: container"
+    )
     written = json.loads(named.read_text())
     rebuilt = written["editions"]["zh"]["films"][0]
     assert written["verdict"] == "fail"
@@ -147,7 +163,7 @@ def test_a_rebuilt_film_whose_container_cannot_be_probed_is_a_failed_layer(
 
 @pytest.mark.usefixtures("unleveled")
 def test_a_decode_that_runs_past_its_deadline_is_a_failed_layer(
-    release, table_of, tmp_path_factory, monkeypatch
+    release, table_of, tmp_path_factory, monkeypatch, capsys
 ):
     named = tmp_path_factory.mktemp("reports") / "report.json"
     table_of()
@@ -163,8 +179,13 @@ def test_a_decode_that_runs_past_its_deadline_is_a_failed_layer(
         return run(command, timeout=timeout)
 
     monkeypatch.setattr(repository, "run", out_of_time)
-    with pytest.raises(SystemExit, match=r"^zh: sample-reel-zh-uhd\.mp4: picture$"):
-        cli.main(["verify", "--release", "--report", str(named)])
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["verify", "--release", "--report", str(named), "--json"])
+    assert stopped.value.code == 1
+    assert (
+        json.loads(capsys.readouterr().out)["problem"]["title"]
+        == "zh: sample-reel-zh-uhd.mp4: picture"
+    )
     rebuilt = json.loads(named.read_text())["editions"]["zh"]["films"][0]
     assert rebuilt["failing"] == ["picture"]
     assert rebuilt["note"] == (
@@ -174,7 +195,7 @@ def test_a_decode_that_runs_past_its_deadline_is_a_failed_layer(
 
 @pytest.mark.usefixtures("unleveled")
 def test_a_psnr_pass_that_prints_no_value_fails_the_picture_layer(
-    release, table_of, tmp_path_factory, monkeypatch
+    release, table_of, tmp_path_factory, monkeypatch, capsys
 ):
     named = tmp_path_factory.mktemp("reports") / "report.json"
     table_of()
@@ -190,8 +211,13 @@ def test_a_psnr_pass_that_prints_no_value_fails_the_picture_layer(
         return run(command, timeout=timeout)
 
     monkeypatch.setattr(repository, "run", silent)
-    with pytest.raises(SystemExit, match=r"^zh: sample-reel-zh-uhd\.mp4: picture$"):
-        cli.main(["verify", "--release", "--report", str(named)])
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["verify", "--release", "--report", str(named), "--json"])
+    assert stopped.value.code == 1
+    assert (
+        json.loads(capsys.readouterr().out)["problem"]["title"]
+        == "zh: sample-reel-zh-uhd.mp4: picture"
+    )
     rebuilt = json.loads(named.read_text())["editions"]["zh"]["films"][0]
     assert rebuilt["failing"] == ["picture"]
     assert rebuilt["note"] == (
@@ -216,8 +242,8 @@ def test_without_a_floor_a_film_that_holds_the_published_bytes_calibrates_none(
         None,
     )
     assert "calibrates no floor" in uhd["note"]
-    with pytest.raises(SystemExit, match="calibrating"):
-        released()
+    status, document, _ = released()
+    assert status == 1 and "calibrating" in document["problem"]["title"]
 
 
 @pytest.mark.usefixtures("unleveled")
@@ -265,8 +291,8 @@ def test_without_a_floor_the_comparison_reports_the_lowest_frames_and_does_not_p
     lowest = [frame["psnr_db"] for frame in psnr["lowest"]]
     assert lowest == sorted(lowest)
     assert psnr["minimum_db"] == lowest[0]
-    with pytest.raises(SystemExit, match="calibrating"):
-        released()
+    status, document, _ = released()
+    assert status == 1 and "calibrating" in document["problem"]["title"]
 
 
 def test_a_frame_below_its_floor_fails_naming_the_film_and_frame(release, released):
@@ -274,8 +300,9 @@ def test_a_frame_below_its_floor_fails_naming_the_film_and_frame(release, releas
     film = release.compare()["editions"]["en"]["films"][1]
     assert film["verdict"] == "fail"
     assert film["psnr"]["below_floor"][0] == 0
-    with pytest.raises(SystemExit, match=r"en: sample-reel-en-1080p-captioned\.mp4: picture"):
-        released()
+    status, document, _ = released()
+    assert status == 1
+    assert "en: sample-reel-en-1080p-captioned.mp4: picture" in document["problem"]["title"]
 
 
 def test_under_the_recorded_ffmpeg_a_film_is_compared_as_before(release, decodes):
@@ -333,8 +360,9 @@ def test_under_another_ffmpeg_a_picture_drawn_otherwise_is_refused(release, deco
         "rebuilt": "0" * 64,
     }
     assert decodes == []
-    with pytest.raises(SystemExit, match=r"zh: sample-reel-zh-uhd\.mp4: picture"):
-        released()
+    status, document, _ = released()
+    assert status == 1
+    assert "zh: sample-reel-zh-uhd.mp4: picture" in document["problem"]["title"]
 
 
 @pytest.mark.usefixtures("unleveled")
@@ -424,8 +452,8 @@ def test_a_rebuilt_byte_that_differs_fails_naming_the_edition_and_layer(
     change(production.Edition("zh"))
     report = release.compare()
     assert report["verdict"] == "fail"
-    with pytest.raises(SystemExit, match=f"zh: .*{layer}"):
-        released()
+    status, document, _ = released()
+    assert status == 1 and re.search(f"zh: .*{layer}", document["problem"]["title"])
 
 
 @pytest.mark.usefixtures("unleveled")

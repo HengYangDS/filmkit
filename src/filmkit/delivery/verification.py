@@ -15,14 +15,13 @@ check-the-source-at-its-pin).
 Aesthetic judgment belongs to the review record; human listening stays separate.
 The verifier reads and decodes each edition's current delivered films and writes nothing. Each
 edition's report states the seconds each film's media took. Up to four films' media are verified
-at the same time. `filmkit verify --technical-only` prints the technical reports after the run
-records (`verify_editions`); `filmkit deliver` asks every report, the review's included, before
-it copies (`qualified`).
+at the same time. `filmkit verify --technical-only` logs the technical reports after the run
+records and returns them (`verify_editions`); `filmkit deliver` asks every report, the
+review's included, before it copies (`qualified`).
 """
 
 from __future__ import annotations
 
-import json
 import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
@@ -35,6 +34,7 @@ import filmkit.delivery.spotlight as spotlight
 import filmkit.graph.runs as seam
 import filmkit.languages as languages
 import filmkit.media as media
+import filmkit.surface as surface
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.spoken_units as narration_spoken_units
 import filmkit.narration.thought_groups as narration_thought_groups
@@ -458,10 +458,14 @@ def qualified(*, technical_only: bool = True) -> Iterator[dict]:
         yield report
 
 
-def verify_editions(*, technical_only: bool = True) -> None:
-    """Qualify each edition (`qualified`), printing each edition's report as its run ends."""
+def verify_editions(*, technical_only: bool = True) -> list[dict]:
+    """Qualify each edition (`qualified`), logging each edition's report as its run ends and
+    returning the reports in order."""
+    reports = []
     for report in qualified(technical_only=technical_only):
-        print(json.dumps(report, ensure_ascii=False), flush=True)
+        surface.log("verify.edition", **report)
+        reports.append(report)
+    return reports
 
 
 if __name__ == "__main__":

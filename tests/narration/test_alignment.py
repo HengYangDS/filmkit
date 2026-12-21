@@ -153,13 +153,16 @@ def test_a_cached_alignment_that_cannot_be_read_is_made_again_and_replaced(
     assert len(aligner.calls) == 2
     assert cache.read_bytes() == whole
     assert (tmp_path / "result.json").read_bytes() == result
-    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert lines[0] == {
-        "id": "01",
-        "cache": "an entry that cannot be read; made again",
-        "entry": str(cache.relative_to(tmp_path)),
-    }
-    assert len(lines) == 2
+    lines = [json.loads(line) for line in capsys.readouterr().err.splitlines() if line[0] == "{"]
+    assert [line["event"] for line in lines] == ["alignment.unreadable", "alignment.aligned"]
+    assert (lines[0]["level"], {key: lines[0][key] for key in ("id", "cache", "entry")}) == (
+        "warn",
+        {
+            "id": "01",
+            "cache": "an entry that cannot be read; made again",
+            "entry": str(cache.relative_to(tmp_path)),
+        },
+    )
 
 
 def test_a_changed_recording_is_refused_before_the_aligner_loads(tmp_path, aligner):

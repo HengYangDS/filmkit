@@ -16,11 +16,12 @@ from filmkit.graph import cli
 
 # The repository root with its stand-in source, the pin's members, and the files of one commit.
 root, stand_in, placed, MEMBERS = base.root, base.stand_in, base.placed, base.MEMBERS
+refused = base.refused
 
 
 def test_the_source_alone_is_placed_with_its_receipt_and_no_other_document(root, stand_in, capsys):
     folder, calls, _ = root
-    cli.main(["supply", "source"])
+    cli.main(["supply", "source", "--json"])
     held = {path: (stand_in.folder / path).read_bytes() for path in MEMBERS}
     assert placed(folder, stand_in.commit) == held
     receipt = json.loads((folder / sources.receipt_path(stand_in.commit)).read_text())
@@ -35,20 +36,22 @@ def test_the_source_alone_is_placed_with_its_receipt_and_no_other_document(root,
     assert calls == []
     report = json.loads(capsys.readouterr().out)
     assert report == {
+        "schema_version": 1,
+        "ok": True,
         "source": {
             "repository": stand_in.repository,
             "commit": stand_in.commit,
             "documents": 2,
             "kept": False,
-        }
+        },
     }
 
 
 def test_a_source_in_place_is_kept_with_its_repository_gone(root, stand_in, capsys):
-    cli.main(["supply", "source"])
+    cli.main(["supply", "source", "--json"])
     capsys.readouterr()
     stand_in.folder.rename(stand_in.folder.with_name("moved-away"))
-    cli.main(["supply", "source"])
+    cli.main(["supply", "source", "--json"])
     assert json.loads(capsys.readouterr().out)["source"]["kept"] is True
 
 
@@ -90,7 +93,7 @@ def test_a_manifest_moved_to_another_commit_replaces_the_first(root, stand_in):
     assert placed(folder, moved.commit)["README.md"] == b"# Readme\n\nNew words.\n"
 
 
-def test_a_supply_while_another_live_process_holds_the_cache_is_refused(root, stand_in):
+def test_a_supply_while_another_live_process_holds_the_cache_is_refused(root, stand_in, capsys):
     folder, _calls, _ = root
     cache = folder / sources.SUPPLIED
     cache.mkdir(parents=True, exist_ok=True)
@@ -99,9 +102,9 @@ def test_a_supply_while_another_live_process_holds_the_cache_is_refused(root, st
     try:
         held = f"{sleeper.pid}\n{repository.started(sleeper.pid)}\n"
         holder.write_text(held)
-        with pytest.raises(SystemExit) as refusal:
-            cli.main(["supply", "source"])
-        said = str(refusal.value.code)
+        code, problem = refused(capsys, "supply", "source")
+        assert code == base.child_processes.REFUSED
+        said = problem["title"]
         assert "\n" not in said and str(sleeper.pid) in said
         assert sorted(path.name for path in cache.iterdir()) == [".supply.holder"]
         assert holder.read_text() == held

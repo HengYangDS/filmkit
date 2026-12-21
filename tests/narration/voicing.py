@@ -3,6 +3,8 @@ in the copy of the sample, the record of a voice and its recording in another fi
 copy's root, the qualification that the `reference` edit requires of that recording, and
 `filmkit edit` run on an edits file beside the copy."""
 
+import contextlib
+import io
 import json
 
 import pytest
@@ -96,7 +98,7 @@ def edit(root, capsys, edits: dict, *options: str) -> dict:
     """`filmkit edit` run on an edits file beside the copy, and its report."""
     path = root.parent / "edits.json"
     path.write_text(json.dumps(edits, ensure_ascii=False), encoding="utf-8")
-    cli.main(["edit", "--edits", str(path), *options])
+    cli.main(["edit", "--edits", str(path), *options, "--json"])
     return json.loads(capsys.readouterr().out)
 
 
@@ -104,6 +106,11 @@ def refused(root, edits: dict) -> str:
     """The refusal of `filmkit edit` on an edits file beside the copy."""
     path = root.parent / "edits.json"
     path.write_text(json.dumps(edits, ensure_ascii=False), encoding="utf-8")
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["edit", "--edits", str(path)])
-    return str(refusal.value.code)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        with pytest.raises(SystemExit) as refusal:
+            cli.main(["edit", "--edits", str(path), "--json"])
+    assert refusal.value.code != 0
+    problem = json.loads(out.getvalue())["problem"]
+    evidence = problem["evidence"].splitlines() if problem["evidence"] else []
+    return "\n".join([*problem["title"].splitlines(), *evidence])

@@ -394,9 +394,11 @@ def test_packaging_writes_the_engines_player_and_records_what_it_shows(
     captions_documents.subtitle_files(timeline, edition)
     (tmp_path / "VERSION").write_text("1.3.0\n")
     delivery_packaging.package_metadata(edition)
-    # It names the record it wrote, by its place below the root.
-    said = json.loads(capsys.readouterr().out.splitlines()[-1])
-    assert said["package"] == repository.relative(edition.viewing_package)
+    # It logs the record it wrote, by its place below the root.
+    said = capsys.readouterr()
+    logged = [json.loads(line) for line in said.err.splitlines() if line.startswith("{")]
+    (recorded,) = [record for record in logged if record["event"] == "packaging.metadata"]
+    assert recorded["package"] == repository.relative(edition.viewing_package)
     page = (edition.artifacts / "index.html").read_text()
     assert page == delivery_player.player_page(edition, "1.3.0")
     record = repository.read(edition.viewing_package)

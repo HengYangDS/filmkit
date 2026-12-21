@@ -5,7 +5,6 @@ asked for: the tests that need no runtime are collected on a host that has none.
 """
 
 import dataclasses
-import json
 import signal
 import wave
 from pathlib import Path
@@ -18,6 +17,7 @@ import pytest
 import speech_models
 from declaring import edition_values
 
+from filmkit import surface
 import filmkit.film as film
 import filmkit.media as media
 import filmkit.narration.anchors as anchors
@@ -409,7 +409,7 @@ def bench(studio, voiced, monkeypatch):
         state.selected += 1
         if state.selecting:
             raise state.selecting
-        print(json.dumps({"selected": 1, "seconds": 4.2}))
+        surface.log("selection.selected", selected=1, seconds=4.2)
 
     def bound(_script: dict, _edition: Edition) -> None:
         state.bound += 1

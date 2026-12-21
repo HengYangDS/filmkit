@@ -22,7 +22,6 @@ lay out the same recordings apart.
 from __future__ import annotations
 
 import dataclasses
-import json
 import wave
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -35,6 +34,7 @@ import filmkit.narration.flow as flow
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
 import filmkit.script as film_script
+import filmkit.surface as surface
 from filmkit.captions.documents import require_metadata_values, subtitle_files
 from filmkit.captions.phrasing import segment_caption_phrases
 from filmkit.captions.timing import caption_receipt_fields, timed_caption_cues
@@ -443,7 +443,7 @@ def _lay_out(
         segments.append(_timed_segment(clip, gaps[index], kinds[index], begin, end))
         records.append(_assembly_record(clip, cursor))
         cursor += len(clip.samples)
-        print(json.dumps({"id": clip.segment["id"], "start": begin, "end": end}), flush=True)
+        surface.log("assemble.clip", id=clip.segment["id"], start=begin, end=end)
     credits = allocation.runtime - allocation.credits / RATE
     for index, segment in enumerate(segments):
         segment["end"] = segments[index + 1]["start"] if index + 1 < len(segments) else credits

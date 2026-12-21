@@ -5,7 +5,16 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from converging import THOUGHTS, clarity_by_take, counts, record_of, seed_of, thought_of, unmeasured
+from converging import (
+    THOUGHTS,
+    clarity_by_take,
+    counts,
+    record_of,
+    refused_with,
+    seed_of,
+    thought_of,
+    unmeasured,
+)
 
 import filmkit.film as film
 import filmkit.narration.converge as narration_converge
@@ -25,10 +34,12 @@ TAUGHT = [(1, "thought", False, [0.55, 0.95])]
 
 
 def converge(rounds: int, takes: int) -> list[str]:
-    """Converge the edition, which exits 1, and return the lines it exits with."""
-    with pytest.raises(SystemExit) as said:
-        cli.main(["narrate", "--edition", "en", "--rounds", str(rounds), "--takes", str(takes)])
-    return str(said.value).splitlines()
+    """Converge the edition, which exits 1, and return the lines it refuses with."""
+    return refused_with(
+        lambda: cli.main(
+            ["narrate", "--edition", "en", "--rounds", str(rounds), "--takes", str(takes), "--json"]
+        )
+    )
 
 
 def candidate(index: int, k: int, *, run_on: bool = False) -> str:

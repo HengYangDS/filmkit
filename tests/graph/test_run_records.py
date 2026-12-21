@@ -3,6 +3,7 @@ records, a node's work done again by another command recorded as that node's run
 decisions 2, 5 and 8 of record-every-run). What a run's record states of its measurement is
 `test_runs.py`'s."""
 
+import json
 import os
 import signal
 import subprocess
@@ -232,8 +233,10 @@ def test_a_failure_of_the_seam_reaches_no_command_and_leaves_the_last_record(
             with runs.run("zh", "stand"):
                 (root / "out.txt").write_text("other")
                 raise SystemExit("stand: the input is not ready")
-        error = capsys.readouterr().err
-        assert "the run record of stand:zh was not written: ValueError: a receipt" in error
+        record = json.loads(capsys.readouterr().err.splitlines()[-1])
+        assert record["level"] == "error" and record["event"] == "run.record_unwritten"
+        assert record["label"] == "stand:zh"
+        assert record["error"].startswith("ValueError: a receipt that cannot be read")
         assert read("stand") == before
         assert opens.NODE not in os.environ
 

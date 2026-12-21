@@ -48,7 +48,6 @@ The film's scan is run by `filmkit build scan-film:<code>`.
 from __future__ import annotations
 
 import argparse
-import json
 import subprocess
 import sys
 from errno import ENOENT
@@ -61,6 +60,7 @@ import filmkit.graph.runs as seam
 import filmkit.picture.still_record as still_record
 import filmkit.released as released
 import filmkit.repository as repository
+import filmkit.surface as surface
 from filmkit.graph import target
 from filmkit.picture import composition
 from filmkit.picture.errors import PictureError
@@ -511,7 +511,7 @@ def scan_film(edition: Edition) -> dict:
         record["engine_version"] = released.version()
         repository.write(path, record)
     longest, held = record["longest_fine_speech"], len(over_limit(record))
-    print(json.dumps({"longest_fine_speech": longest, "over_limit": held, "scanned": scanned}))
+    surface.log("scan_film", longest_fine_speech=longest, over_limit=held, scanned=scanned)
     refuse_still_pictures(edition, record)
     return record
 
@@ -562,14 +562,13 @@ def main(argv: list[str] | None = None) -> None:
     except (StillScanError, PictureError, OSError) as error:
         sys.exit(f"still_scan: {error}")
     failing = record["over_limit"]
-    print(
-        json.dumps(
-            {"longest_fine_speech": record["longest_fine_speech"], "over_limit": len(failing)}
-        )
+    surface.document(
+        {"longest_fine_speech": record["longest_fine_speech"], "over_limit": len(failing)},
+        ok=not failing,
     )
     if failing:
         sys.exit(1)
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "still_scan")

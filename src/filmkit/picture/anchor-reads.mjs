@@ -6,6 +6,7 @@
  * time it threw and the ids it read in a frame that threw; a composition that throws outside a scene it publishes, as
  * while it times a stage, is named by that segment alone. A composition that does not load is reported as not drawn
  * and not loaded, with its error, and exits 1, which filmkit.picture.anchor_reads names as not judged. */
+import * as surface from "../surface.mjs";
 import { openComposition, readTimeline } from "./headless-composition.mjs";
 
 /* The step is the caller's (filmkit.picture.anchor_reads.STEP); the tool keeps no default of its own. */
@@ -13,7 +14,7 @@ const USAGE = "Usage: node anchor-reads.mjs <timeline.json> <step-seconds>";
 const [path, written, ...rest] = process.argv.slice(2);
 const step = Number(written);
 if (!path || rest.length || !(step > 0)) {
-  console.error(`${path ? `Not a positive step: ${written}` : "No timeline"}\n${USAGE}`);
+  surface.log("usage", { problem: path ? `Not a positive step: ${written}` : "No timeline", usage: USAGE }, "error");
   process.exit(2);
 }
 const timeline = readTimeline(path);
@@ -21,11 +22,7 @@ let film;
 try {
   film = openComposition(timeline);
 } catch (error) {
-  const reason = `The composition does not load: ${error.message}`;
-  console.log(
-    JSON.stringify({ drawn: false, loads: false, error: reason, reads: [], unjudged: [] }),
-  );
-  process.exit(1);
+  process.exit(surface.problem({ title: `The composition does not load: ${error.message}` }, { command: "anchor-reads" }));
 }
 const unjudged = new Map();
 for (let frame = 0; frame * step < timeline.duration; frame++) {
@@ -50,4 +47,4 @@ const report = {
   reads: film.anchorReads(),
   unjudged: [...unjudged.values()],
 };
-console.log(JSON.stringify(report));
+surface.document(report);

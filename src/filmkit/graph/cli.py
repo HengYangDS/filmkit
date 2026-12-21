@@ -1,21 +1,21 @@
 """The `filmkit` console command: a film's build by its verbs (design decision 10 of
 record-every-run, 17 of build-a-film-by-its-verbs, 1 and 7 of preview-a-stretch).
 
-Usage: filmkit supply [PART...]
-       filmkit check [--read-only]
-       filmkit adopt TAG [--dry-run]
-       filmkit edit (--edits FILE | --sheets FILE | --successors) [--dry-run]
-       filmkit subset [--dry-run]
-       filmkit narrate [--edition CODE|all] [--rounds N] [--takes N]
-       filmkit qualify --edition CODE --record FILE --recording FILE
+Usage: filmkit supply [PART...] [--json]
+       filmkit check [--read-only] [--json]
+       filmkit adopt TAG [--dry-run] [--json]
+       filmkit edit (--edits FILE | --sheets FILE | --successors) [--dry-run] [--json]
+       filmkit subset [--dry-run] [--json]
+       filmkit narrate [--edition CODE|all] [--rounds N] [--takes N] [--json]
+       filmkit qualify --edition CODE --record FILE --recording FILE [--json]
        filmkit plan [TARGET...] [--json]
-       filmkit build [TARGET...]
-       filmkit preview CODE [--chapter N | --span S-E] [--audit-only]
-       filmkit verify [--technical-only] [--release [DIR] [--clean-clone] [--report FILE]]
-       filmkit review prepare|record ...
-       filmkit deliver [--to DIR] [--dry-run]
-       filmkit release [--replace] [--dry-run]
-       filmkit publish TAG --title TITLE --intro FILE [--set viewing|all] [--dry-run]
+       filmkit build [TARGET...] [--json]
+       filmkit preview CODE [--chapter N | --span S-E] [--audit-only] [--json]
+       filmkit verify [--technical-only] [--release [DIR] [--clean-clone] [--report FILE]] [--json]
+       filmkit review [--json] prepare|record ...
+       filmkit deliver [--to DIR] [--dry-run] [--json]
+       filmkit release [--replace] [--dry-run] [--json]
+       filmkit publish TAG --title TITLE --intro FILE [--set viewing|all] [--dry-run] [--json]
 
 Run in a film's folder, where the engine finds the film. Each verb calls the owner of what it
 does:
@@ -102,14 +102,17 @@ does:
   by default, or every asset with `--set all`, and `--dry-run` asks the local facts and sends
   nothing.
 
-A refusal is one line on standard error, and the command exits 1, a declaration that the loader
-refuses among them (`declaration_refused`). A command that cannot finish exits 2: a tool the
-host lacks, or no film where it runs, is named in one line, any other exception printed with its
-traceback; an interrupted
-one exits with the status that names its request (design decision 19). A target that names no
-node is refused in one line that names the nodes. A withdrawn option stands in no help and is
-refused, wherever it stands among the verb's words, in one line that names what replaced it,
-before the verb runs (`WITHDRAWN`).
+Without `--json`, a verb prints a frame on standard output: the command and its state, then
+labelled rows, then the reasons; with `--json`, standard output holds one JSON document and
+nothing else (`filmkit.surface`). A refusal is a problem frame on standard error, and under
+`--json` its refusal document on standard output as well; the command exits 1, a declaration that
+the loader refuses among them (`declaration_refused`). A command that cannot finish exits 2: a
+tool the host lacks, or no film where it runs, is named in one line, and any other exception is
+logged with its traceback and named in the problem; an interrupted one exits with the status
+that names its request (design decision 19). A target that names no node is refused in one line
+that names the nodes. A withdrawn option stands in no help and is refused, wherever it stands
+among the verb's words, in one line that names what replaced it, before the verb runs
+(`WITHDRAWN`).
 """
 
 from __future__ import annotations
@@ -118,197 +121,15 @@ import argparse
 import json
 import sys
 import traceback
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import filmkit.child_processes as child_processes
+from filmkit import surface
+from filmkit.graph.arguments import WITHDRAWN, arguments
 from filmkit.graph.verbs import delivery, narration
 
 if TYPE_CHECKING:
     from filmkit.graph import plan
-
-
-# The review's commands, whose options `filmkit.review.round` states.
-REVIEW_COMMANDS = ("prepare", "record")
-
-
-# Each option that a verb withdrew and the command that replaced it. The verb still takes the
-# option, out of its help, and refuses it in one line that names the replacement, with the status
-# of a retired module command (`filmkit.retired`), so that a task or gate that still passes it
-# fails and says what to write (design decision 2 of run-the-cmudict-test-in-every-proof).
-WITHDRAWN = {"supply": {"--source-only": "filmkit supply source"}}
-
-
-def arguments() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="filmkit", description="Build a film from its sources, verb by verb."
-    )
-    verbs = parser.add_subparsers(dest="verb", required=True, metavar="VERB")
-    supplying = verbs.add_parser(
-        "supply",
-        help="fetch the pinned source; install the pinned browser build, dictionary, models and "
-        "whole fonts",
-    )
-    supplying.add_argument(
-        "parts",
-        nargs="*",
-        metavar="PART",
-        help="a part of the supply, by its key in the supply's report (filmkit.supply.PARTS); "
-        "every part where none is named",
-    )
-    checking = verbs.add_parser(
-        "check",
-        help="ask every question of the film's sources and its supplied source at once; exit 1 "
-        "on a finding",
-    )
-    checking.add_argument(
-        "--read-only", action="store_true", help="print the findings and write no file"
-    )
-    adopting = verbs.add_parser(
-        "adopt", help="move the film's engine pins to a release from the release's record at TAG"
-    )
-    adopting.add_argument("tag", metavar="TAG", help="the engine release tag to adopt, as v0.48.0")
-    adopting.add_argument(
-        "--dry-run", action="store_true", help="report the changes, write nothing"
-    )
-    editing = verbs.add_parser(
-        "edit", help="apply exact edits, an edits file's or the sheets', or write renamed keys"
-    )
-    asked = editing.add_mutually_exclusive_group(required=True)
-    asked.add_argument("--edits", metavar="FILE", help="the edits file, JSON")
-    asked.add_argument(
-        "--sheets", metavar="FILE", help="the film's table of the sheets put to the owner, TOML"
-    )
-    asked.add_argument(
-        "--successors",
-        action="store_true",
-        help="write the new name of each renamed key or value that the loader refuses, and remove "
-        "each removable key it refuses",
-    )
-    editing.add_argument("--dry-run", action="store_true", help="report the edits, write nothing")
-    subsetting = verbs.add_parser(
-        "subset",
-        help="cut each declared subset to the characters the film draws, from its whole font",
-    )
-    subsetting.add_argument("--dry-run", action="store_true", help="report the cuts, write nothing")
-    narrating = verbs.add_parser(
-        "narrate", help="narrate each edition asked until its takes are accepted"
-    )
-    narrating.add_argument(
-        "--edition", default="all", metavar="CODE|all", help="the edition, or every one (all)"
-    )
-    narrating.add_argument("--rounds", type=int, default=2, help="rounds of candidates")
-    narrating.add_argument(
-        "--takes", type=int, default=3, help="candidates for a refused thought in a round"
-    )
-    qualifying = verbs.add_parser(
-        "qualify", help="narrate an edition once from a candidate reference and record its readings"
-    )
-    qualifying.add_argument("--edition", required=True, metavar="CODE", help="the edition")
-    qualifying.add_argument("--record", required=True, help="the record of the candidate's voice")
-    qualifying.add_argument("--recording", required=True, help="the candidate recording")
-    planning = verbs.add_parser(
-        "plan",
-        help="each node's state, reasons, class, last seconds and readiness; writes nothing",
-    )
-    planning.add_argument(
-        "targets",
-        nargs="*",
-        metavar="TARGET",
-        help="<node>:<code> or <node>:all, with every node upstream; every node where none",
-    )
-    planning.add_argument("--json", action="store_true", help="print the plan as JSON")
-    building = verbs.add_parser("build", help="make the targets fresh from the run records")
-    building.add_argument(
-        "targets", nargs="*", metavar="TARGET", help="as plan takes them; all where none"
-    )
-    previewing = verbs.add_parser(
-        "preview", help="stage, judge and draw a stretch of an edition at 1080p with its sound"
-    )
-    previewing.add_argument("code", metavar="CODE", help="the edition")
-    stretch = previewing.add_mutually_exclusive_group()
-    stretch.add_argument("--chapter", type=int, metavar="N", help="the seconds of chapter N")
-    stretch.add_argument("--span", metavar="S-E", help="whole seconds from S to E")
-    previewing.add_argument(
-        "--audit-only", action="store_true", help="stage and judge the stretch; draw nothing"
-    )
-    verifying = verbs.add_parser(
-        "verify",
-        help="hash every file a run record states and judge every node; exit 1 for a node that "
-        "is not fresh and passed and for bytes no record of its writer accounts for; writes no "
-        "file but the report --report names",
-    )
-    verifying.add_argument(
-        "--technical-only",
-        action="store_true",
-        help="then decode and check each edition's delivered films, the review aside",
-    )
-    verifying.add_argument(
-        "--release",
-        nargs="?",
-        const=True,
-        metavar="DIR",
-        help="then compare the build with the release's assets in DIR, where none is named the "
-        "folder that filmkit release stages, under the reproduction standard",
-    )
-    verifying.add_argument(
-        "--clean-clone",
-        action="store_true",
-        help="before the records, refuse unless the film's checkout is a clean clone of a tag "
-        "built in place; needs --release",
-    )
-    verifying.add_argument(
-        "--report",
-        metavar="FILE",
-        help="write the comparison's whole report to FILE as JSON before its verdict; needs "
-        "--release",
-    )
-    reviewing = verbs.add_parser("review", help="prepare or record a review round")
-    reviewing.add_argument("command", choices=REVIEW_COMMANDS)
-    reviewing.add_argument(
-        "options", nargs=argparse.REMAINDER, help="the command's options; --help lists them"
-    )
-    delivering = verbs.add_parser(
-        "deliver", help="fill the film's delivery folder once the build verifies"
-    )
-    delivering.add_argument("--to", metavar="DIR", help="another folder to fill")
-    delivering.add_argument("--dry-run", action="store_true", help="plan the copy only")
-    releasing = verbs.add_parser(
-        "release", help="record the release of the delivered build and stage its assets"
-    )
-    releasing.add_argument(
-        "--replace", action="store_true", help="replace a release folder that holds other bytes"
-    )
-    releasing.add_argument("--dry-run", action="store_true", help="print the record only")
-    publishing = verbs.add_parser(
-        "publish", help="publish a release's assets on its GitHub release page"
-    )
-    publishing.add_argument("tag", metavar="TAG", help="the release tag to publish, as v2.0.1")
-    publishing.add_argument("--title", required=True, help="the release page's title")
-    publishing.add_argument(
-        "--intro",
-        required=True,
-        metavar="FILE",
-        help="a Markdown file that opens the release notes",
-    )
-    publishing.add_argument(
-        "--set",
-        dest="chosen",
-        default="viewing",
-        metavar="SET",
-        help="the assets the page carries: viewing (the default: every asset that is not a film, "
-        "and each edition's 1080p captioned film) or all",
-    )
-    publishing.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="check the local facts and print the notes and the asset set; send nothing",
-    )
-    for verb, withdrawn in WITHDRAWN.items():
-        for option in withdrawn:
-            verbs.choices[verb].add_argument(
-                option, action="store_true", dest=option, help=argparse.SUPPRESS
-            )
-    return parser
 
 
 def line(entry: plan.Entry) -> str:
@@ -336,11 +157,24 @@ def timed(entries: list[plan.Entry]) -> str:
     )
 
 
-def checked(read_only: bool) -> int:
-    """`filmkit check`: the node's run, which records it, or with `read_only` the findings
-    printed and no file written; the exit status, 1 where a question found anything. A pass is
-    one line that states what it read of the source and names what was not judged
-    (`filmkit.check.passed`). The
+def shown(value: Any) -> str:
+    """A report's value as a frame shows it: a string as it stands, anything else as JSON."""
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+
+def reported(command: str, report: dict, *, as_json: bool, state: str = "ok") -> int:
+    """A verb's report as the document under `as_json`, else as a frame with one row per key."""
+    if as_json:
+        surface.document(report)
+    else:
+        surface.frame(command, state, rows=[(key, shown(value)) for key, value in report.items()])
+    return child_processes.FINISHED
+
+
+def checked(read_only: bool, as_json: bool = False) -> int:
+    """`filmkit check`: the node's run, which records it, or with `read_only` the questions
+    asked and no file written; the exit status, 1 where a question found anything. A pass states
+    what it read of the source and names what was not judged (`filmkit.check.passed`). The
     declaration is read before the node table loads: where the loader finds a problem in it, the
     check refuses as the read-only mode does and writes nothing, since no node table loads."""
     import filmkit.check as source_check
@@ -348,23 +182,36 @@ def checked(read_only: bool) -> int:
 
     if read_only or source_check.loaded(repository.ROOT):
         verdict = source_check.asked(repository.ROOT, write=False)
-        for name, texts in verdict["findings"].items():
-            print("\n".join(f"{name}: {text}" for text in texts), end="\n" if texts else "")
-        count = sum(map(len, verdict["findings"].values()))
-        if count:
-            refused = f"filmkit check refuses the sources: {count} finding{'s' * (count != 1)}"
-            print(refused, file=sys.stderr)
-            return 1
     else:
         from filmkit.graph import runs
 
         with runs.run(None, "check"):
             verdict = source_check.run()
-    print(source_check.passed(verdict))
-    return 0
+    if verdict["outcome"] != "pass":
+        findings = [
+            f"{name}: {text}" for name, texts in verdict["findings"].items() for text in texts
+        ]
+        count = len(findings)
+        surface.problem(
+            surface.Problem(
+                title=f"filmkit check refuses the sources: {count} finding{'s' * (count != 1)}",
+                evidence="\n".join(findings),
+                impact="a build refuses the film's sources while a finding stands",
+                fix="fix each finding and run `filmkit check` again",
+            ),
+            command="filmkit check",
+            as_json=as_json,
+            status=child_processes.REFUSED,
+        )
+    passed = source_check.passed(verdict)
+    if as_json:
+        surface.document({"verdict": "pass", "passed": passed, "findings": verdict["findings"]})
+    else:
+        surface.frame("filmkit check", "pass", rows=[("state", passed)])
+    return child_processes.FINISHED
 
 
-def adopted(tag: str, dry_run: bool) -> int:
+def adopted(tag: str, dry_run: bool, as_json: bool = False) -> int:
     """`filmkit adopt`: the film's pins and documents written to the release the tag names, from
     the release's record at the tag, or with `dry_run` reported alone; or the refusal of one that
     cannot be adopted."""
@@ -375,11 +222,10 @@ def adopted(tag: str, dry_run: bool) -> int:
         report = adoption.adopt(repository.ROOT, tag, dry_run=dry_run)
     except adoption.AdoptError as error:
         sys.exit(f"filmkit adopt: {error}")
-    print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0
+    return reported("filmkit adopt", report, as_json=as_json)
 
 
-def supplied(parts: list[str]) -> int:
+def supplied(parts: list[str], as_json: bool = False) -> int:
     """`filmkit supply`: what was supplied of the parts named, every part where none is named,
     or the refusal of a word that names no part, of what differs from its pin or of what could not
     be fetched."""
@@ -389,11 +235,16 @@ def supplied(parts: list[str]) -> int:
         report = supply.supply(parts)
     except supply.SupplyError as error:
         sys.exit(str(error))
-    print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0
+    return reported("filmkit supply", report, as_json=as_json)
 
 
-def edited(edits: str | None, sheets: str | None, successors: bool, dry_run: bool) -> int:
+def edited(
+    edits: str | None,
+    sheets: str | None,
+    successors: bool,
+    dry_run: bool,
+    as_json: bool = False,
+) -> int:
     """`filmkit edit`: the edits of an edits file, or those the sheets of the film's table
     derive, applied or reported; or with `successors` each renamed key's new name written in the
     film's sources and each removable key removed from them, or reported, before the film loads,
@@ -415,11 +266,10 @@ def edited(edits: str | None, sheets: str | None, successors: bool, dry_run: boo
             report = script_edits.apply_edits(repository.read(str(edits)), dry_run=dry_run)
     except (OSError, ValueError) as error:
         sys.exit(f"filmkit edit: {error}")
-    print(json.dumps(report, ensure_ascii=False, indent=1))
-    return 0
+    return reported("filmkit edit", report, as_json=as_json, state="dry-run" if dry_run else "ok")
 
 
-def subsetted(dry_run: bool) -> int:
+def subsetted(dry_run: bool, as_json: bool = False) -> int:
     """`filmkit subset`: each declared subset cut and written where its bytes change, or with
     `dry_run` reported alone; or the refusal of a subset that cannot be cut."""
     import filmkit.film as film
@@ -429,8 +279,7 @@ def subsetted(dry_run: bool) -> int:
         report = subsets.cut(film.FILM.picture, dry_run=dry_run)
     except subsets.SubsetError as error:
         sys.exit(f"filmkit subset: {error}")
-    print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0
+    return reported("filmkit subset", report, as_json=as_json, state="dry-run" if dry_run else "ok")
 
 
 def planned(targets: list[str], as_json: bool) -> int:
@@ -464,20 +313,32 @@ def planned(targets: list[str], as_json: bool) -> int:
     if as_json:
         stated = [entry.stated() for entry in judged.entries]
         found = {"nodes": stated, "hashed": judged.hashed, "refusals": refusals}
-        print(json.dumps({**found, "hearings": heard, "missing_tools": missing}, indent=2))
+        surface.document({**found, "hearings": heard, "missing_tools": missing})
         return child_processes.FINISHED
+    rows: list[tuple[str, str]] = []
+    reasons: list[str] = []
     for entry in judged.entries:
-        print(line(entry))
+        seconds = "no seconds" if entry.seconds is None else f"{entry.seconds:.1f} s"
+        ready = "ready" if entry.ready else "not ready"
+        value = f"{entry.state}, {ready}, {entry.host_class} (expected {entry.expected}), {seconds}"
+        if entry.standing:
+            value += f"; its refusal stands, so no build runs it: {entry.standing}"
+        rows.append((entry.key, value))
+        reasons += [f"{entry.key}: {reason.text}" for reason in entry.reasons]
     said = [f"{refusal['command']} refuses: {refusal['line']}" for refusal in refusals]
     said += [f"{row['edition']}: {admission.AHEAD[row['state']]}: {row['line']}" for row in heard]
-    hashed = f"{judged.hashed} files hashed"
-    print("\n".join(filter(None, [*said, timed(judged.entries), hashed, *missing])))
+    rows.append(("hashed", f"{judged.hashed} files hashed"))
+    spans = timed(judged.entries)
+    if spans:
+        rows.append(("last runs", spans))
+    state = "refused" if refusals or missing else "ok"
+    surface.frame("filmkit plan", state, rows=rows, reasons=[*reasons, *said, *missing])
     return child_processes.FINISHED
 
 
-def built(targets: list[str]) -> int:
-    """`filmkit build`: each node it ran, adopted and held, each refusal and failure on standard
-    error, and the build's status (`build.Built.status`)."""
+def built(targets: list[str], as_json: bool = False) -> int:
+    """`filmkit build`: each node it ran, adopted and held as rows, each refusal, failure and
+    waiting line as a reason, and the build's status (`build.Built.status`)."""
     from filmkit.graph import build, chain
 
     stopped = "The build was stopped by {request}; the node it was running was ended with it"
@@ -486,20 +347,41 @@ def built(targets: list[str]) -> int:
             done = build.build(chain.table(), targets)
         except ValueError as error:
             sys.exit(f"filmkit build: {error}")
-    for key in done.ran:
-        print(f"ran {key}")
-    for key in done.adopted:
-        print(f"adopted {key}")
-    if done.held:
-        print(f"held, behind a node that did not pass: {' '.join(done.held)}")
-    for line in done.waiting:
-        print(line)
-    for said in (*done.refused, *done.failed):
-        print(said, file=sys.stderr)
+    report = {
+        "ran": list(done.ran),
+        "adopted": list(done.adopted),
+        "held": list(done.held),
+        "waiting": list(done.waiting),
+        "refused": list(done.refused),
+        "failed": list(done.failed),
+    }
+    state = {0: "pass", 1: "refused", 2: "failed"}.get(done.status, "failed")
+    if as_json:
+        surface.document(report, ok=done.status == 0)
+    else:
+        rows = []
+        if done.ran:
+            rows.append(("ran", ", ".join(done.ran)))
+        if done.adopted:
+            rows.append(("adopted", ", ".join(done.adopted)))
+        if done.held:
+            rows.append(("held", "behind a node that did not pass: " + " ".join(done.held)))
+        surface.frame(
+            "filmkit build",
+            state,
+            rows=rows,
+            reasons=[*done.waiting, *done.refused, *done.failed],
+        )
     return done.status
 
 
-def previewed(code: str, chapter: int | None, span: str | None, audit_only: bool) -> int:
+def previewed(
+    code: str,
+    chapter: int | None,
+    span: str | None,
+    audit_only: bool,
+    as_json: bool = False,
+) -> int:
     """`filmkit preview`: the preview's exit status, or its refusal in one line
     (`filmkit.picture.preview`)."""
     from filmkit.media import MediaError
@@ -510,7 +392,7 @@ def previewed(code: str, chapter: int | None, span: str | None, audit_only: bool
     if len(codes) != 1:
         sys.exit(f"filmkit preview takes one edition of {', '.join(codes)}")
     try:
-        return preview.preview(codes[0], chapter, span, audit_only)
+        return preview.preview(codes[0], chapter, span, audit_only, as_json=as_json)
     except (PictureError, MediaError) as error:
         sys.exit(str(error))
 
@@ -518,27 +400,73 @@ def previewed(code: str, chapter: int | None, span: str | None, audit_only: bool
 def main(argv: list[str] | None = None) -> None:
     """Run the verb asked and exit with the status that says how it ended
     (`child_processes.FINISHED`, `REFUSED`, `UNFINISHED`), or refuse a withdrawn option
-    (`WITHDRAWN`) before any word that the verb does not take."""
+    (`WITHDRAWN`) before any word that the verb does not take. A refusal is the problem frame on
+    standard error, and under `--json` its document on standard output as well."""
     parser = arguments()
     options, extra = parser.parse_known_args(argv)
+    as_json = bool(getattr(options, "json", False)) or (
+        options.verb == "review" and "--json" in options.options
+    )
+    command = f"filmkit {options.verb}"
     for option, replacement in WITHDRAWN.get(options.verb, {}).items():
         if getattr(options, option):
-            sys.exit(f"filmkit {options.verb} {option} is withdrawn: run {replacement}")
+            surface.problem(
+                surface.Problem(title=f"{command} {option} is withdrawn: run {replacement}"),
+                command=command,
+                as_json=as_json,
+                status=child_processes.REFUSED,
+            )
     if extra:
         parser.error(f"unrecognized arguments: {' '.join(extra)}")
     try:
         status = ran(options)
+    except SystemExit as stopped:
+        if isinstance(stopped.code, str):
+            surface.problem(
+                surface.Problem(title=stopped.code),
+                command=command,
+                as_json=as_json,
+                status=child_processes.REFUSED,
+            )
+        raise
     except Exception as error:
         refused = declaration_refused(error)
         if refused is not None:
-            print(refused, file=sys.stderr)
-            sys.exit(child_processes.REFUSED)
+            surface.problem(
+                surface.Problem(
+                    title=refused,
+                    evidence="the film's declaration content/film.toml does not load",
+                    fix="fix the declaration the loader refuses and run the verb again",
+                ),
+                command=command,
+                as_json=as_json,
+                status=child_processes.REFUSED,
+            )
         cause = child_processes.unfinished(error)
         if cause is not None:
-            print(cause, file=sys.stderr)
-        else:
-            traceback.print_exc(file=sys.stderr)
-        sys.exit(child_processes.UNFINISHED)
+            surface.problem(
+                surface.Problem(title=str(cause)),
+                command=command,
+                as_json=as_json,
+                status=child_processes.UNFINISHED,
+            )
+        surface.log(
+            "filmkit.failure",
+            level="error",
+            verb=options.verb,
+            error=f"{type(error).__name__}: {error}",
+            traceback=traceback.format_exc(),
+        )
+        surface.problem(
+            surface.Problem(
+                title=f"{type(error).__name__}: {error}",
+                evidence="the command raised an exception it does not handle",
+                fix="the logged traceback on standard error names where it failed",
+            ),
+            command=command,
+            as_json=as_json,
+            status=child_processes.UNFINISHED,
+        )
     if status:
         sys.exit(status)
 
@@ -556,30 +484,49 @@ def declaration_refused(error: Exception) -> str | None:
 def ran(options: argparse.Namespace) -> int:
     """Run the verb the options name: its status, where it returns one."""
     verb = options.verb
+    as_json = bool(getattr(options, "json", False))
     if verb == "review":
         from filmkit.review import round as review_round
 
-        review_round.run([options.command, *options.options], prog="filmkit review")
+        args = [options.command, *options.options]
+        if as_json and "--json" not in args:
+            args.append("--json")
+        review_round.run(args, prog="filmkit review")
         return child_processes.FINISHED
     done = {
-        "supply": lambda: supplied(options.parts),
-        "check": lambda: checked(options.read_only),
-        "adopt": lambda: adopted(options.tag, options.dry_run),
-        "edit": lambda: edited(options.edits, options.sheets, options.successors, options.dry_run),
-        "subset": lambda: subsetted(options.dry_run),
-        "narrate": lambda: narration.narrated(options.edition, options.rounds, options.takes),
-        "qualify": lambda: narration.qualified(options.edition, options.record, options.recording),
-        "build": lambda: built(options.targets),
+        "supply": lambda: supplied(options.parts, as_json),
+        "check": lambda: checked(options.read_only, as_json),
+        "adopt": lambda: adopted(options.tag, options.dry_run, as_json),
+        "edit": lambda: edited(
+            options.edits, options.sheets, options.successors, options.dry_run, as_json
+        ),
+        "subset": lambda: subsetted(options.dry_run, as_json),
+        "narrate": lambda: narration.narrated(
+            options.edition, options.rounds, options.takes, as_json
+        ),
+        "qualify": lambda: narration.qualified(
+            options.edition, options.record, options.recording, as_json
+        ),
+        "build": lambda: built(options.targets, as_json),
         "preview": lambda: previewed(
-            options.code, options.chapter, options.span, options.audit_only
+            options.code, options.chapter, options.span, options.audit_only, as_json
         ),
         "verify": lambda: delivery.verified(
-            options.technical_only, options.release, options.clean_clone, options.report
+            options.technical_only,
+            options.release,
+            options.clean_clone,
+            options.report,
+            as_json,
         ),
-        "deliver": lambda: delivery.delivered(options.to, options.dry_run),
-        "release": lambda: delivery.released(options.replace, options.dry_run),
+        "deliver": lambda: delivery.delivered(options.to, options.dry_run, as_json),
+        "release": lambda: delivery.released(options.replace, options.dry_run, as_json),
         "publish": lambda: delivery.published(
-            options.tag, options.title, options.intro, options.chosen, options.dry_run
+            options.tag,
+            options.title,
+            options.intro,
+            options.chosen,
+            options.dry_run,
+            as_json,
         ),
     }.get(verb)
     if done is not None:

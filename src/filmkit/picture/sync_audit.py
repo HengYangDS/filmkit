@@ -40,6 +40,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import filmkit.surface as surface
 from filmkit.film_picture import FAR_FROM_WORDS, LEAD
 from filmkit.picture.label_matches import (
     exact_matches,
@@ -580,31 +581,54 @@ def named(row: dict) -> str:
 
 
 def print_report(report: dict) -> None:
-    """Print the report's counts as JSON, then one line per finding."""
+    """Write the report's counts as the document on standard output, then one log record per
+    finding."""
     lists = ("findings", "far_from_words", "recalls", "continuity")
     summary = {k: v for k, v in report.items() if k not in lists}
     counts = {k: len(v) for k, v in report["continuity"].items()}
     listed = {k: len(report[k]) for k in ("far_from_words", "recalls")}
-    print(json.dumps({**summary, **listed, **counts}))
+    surface.document({**summary, **listed, **counts})
     for row in report["findings"]:
-        print(
-            f"{row['scene']}  {row['verdict']:15s} {row['delta']:+.2f}s"
-            f"  legible {row['legible']:.2f}  spoken {row['spoken']:.2f}  {named(row)}"
+        surface.log(
+            "sync_audit.finding",
+            scene=row["scene"],
+            verdict=row["verdict"],
+            delta=round(row["delta"], 2),
+            legible=round(row["legible"], 2),
+            spoken=round(row["spoken"], 2),
+            label=named(row),
         )
     for row in report["far_from_words"]:
-        spoken = ", ".join(f"{t:.2f}" for t in row["spoken"])
-        print(
-            f"{row['scene']}  far-from-words  legible {row['legible']:.2f}"
-            f"  spoken {spoken}  {row['label']}"
+        surface.log(
+            "sync_audit.far_from_words",
+            scene=row["scene"],
+            legible=round(row["legible"], 2),
+            spoken=[round(t, 2) for t in row["spoken"]],
+            label=row["label"],
         )
     for row in report["recalls"]:
-        print(f"{row['scene']}  recall  legible {row['legible']:.2f}  {row['label']}")
+        surface.log(
+            "sync_audit.recall",
+            scene=row["scene"],
+            legible=round(row["legible"], 2),
+            label=row["label"],
+        )
     for row in report["continuity"]["unnamed_speech"]:
-        print(f"{row['thought']}  unnamed-speech  {row['from']:.2f}-{row['to']:.2f}")
+        surface.log(
+            "sync_audit.unnamed_speech",
+            thought=row["thought"],
+            **{"from": round(row["from"], 2), "to": round(row["to"], 2)},
+        )
     for row in report["continuity"]["held_over"]:
-        print(f"{row['thought']}  held-over  {row['held']:.2f}s")
+        surface.log("sync_audit.held_over", thought=row["thought"], held=round(row["held"], 2))
     for row in report["continuity"].get("seats", []):
-        print(f"{row['thought']}  seat  {row['at']:.2f}  waits {row['lag']:.2f}s  {row['box']}")
+        surface.log(
+            "sync_audit.seat",
+            thought=row["thought"],
+            at=round(row["at"], 2),
+            lag=round(row["lag"], 2),
+            box=row["box"],
+        )
 
 
 def read_trace(path: Path) -> list[str]:
@@ -690,4 +714,4 @@ def main(argv: list[str] | None = None) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "sync_audit")

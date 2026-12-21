@@ -56,6 +56,7 @@ import { crc32 } from "node:zlib";
 import { createCanvas, getTextRenderer, GlobalFonts, setTextRenderer } from "@napi-rs/canvas";
 import { compositionScope } from "./headless-composition.mjs";
 import { RECORD, SCRIPT, StageError } from "./stage-contract.mjs";
+import * as surface from "../surface.mjs";
 
 // The encoder threads of each span of a film drawn in several: the count the whole-film measurements ran with.
 const SPAN_THREADS = 2;
@@ -178,7 +179,7 @@ function passErrors(stream) {
     dropped = false;
   const pass = (line) => {
     if (!dropped && INPUT_SIZE_LINE.test(line)) dropped = true;
-    else process.stderr.write(line + "\n");
+    else surface.log("renderer.encoder", { line }, "error");
   };
   stream.setEncoding("utf8");
   stream.on("data", (text) => {
@@ -411,12 +412,16 @@ async function render(args) {
 if (process.argv[1] && realpathSync(process.argv[1]) === SELF) {
   try {
     const report = await render(process.argv.slice(2));
-    if (report) console.log(JSON.stringify(report));
+    if (report) surface.document(report);
   } catch (error) {
     // Any other error is thrown on, for `unfinished.mjs` to end with 2.
     if (!(error instanceof StageError || error instanceof UsageError)) throw error;
     // The process ends by its status once its words are written, whatever a failed render left running.
-    const status = error instanceof UsageError ? 2 : 1;
-    process.stderr.write(`${error.message}\n`, () => process.exit(status));
+    if (error instanceof UsageError) {
+      surface.log("usage", { problem: error.message }, "error");
+      surface.exit(2);
+    } else {
+      surface.exit(surface.problem({ title: error.message }, { command: "native-canvas", status: 1 }));
+    }
   }
 }

@@ -110,7 +110,12 @@ def test_a_passing_check_writes_a_record_bound_to_the_soundtrack_and_timeline(me
     assert record["timeline_sha256"] == repository.sha(edition.timeline)
     assert record["clarity"] == CLEAR
     assert record["endings"] == NATURAL
-    assert json.loads(capsys.readouterr().out) == {"verdict": "pass", "gated_findings": 0}
+    (logged,) = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+    assert (logged["event"], logged["verdict"], logged["gated_findings"]) == (
+        "sound.gates",
+        "pass",
+        0,
+    )
 
 
 def test_a_record_binds_the_assembly_it_was_measured_on_and_not_the_declaration(measured):

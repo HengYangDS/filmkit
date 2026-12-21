@@ -18,6 +18,7 @@ import pytest
 import sourced
 from declaring import declare_subsets
 
+import filmkit.child_processes as child_processes
 import filmkit.declared as declared
 import filmkit.film as film
 import filmkit.film_picture as film_picture
@@ -38,6 +39,20 @@ DOCUMENTS = {
 MEMBERS = ["README.md", "docs/guide.md"]
 # The download the supply makes, before a test stands another in its place.
 FETCH = supply.fetch
+
+
+def refused(capsys, *argv):
+    """Run a supply verb that refuses, with `--json`: its exit status and the problem it states
+    in its refusal document, its frame written to standard error."""
+    with pytest.raises(SystemExit) as stopped:
+        cli.main([*argv, "--json"])
+    said = capsys.readouterr()
+    assert said.err.splitlines()[0] == "filmkit supply: refused"
+    document = json.loads(said.out)
+    assert (document["schema_version"], document["ok"]) == (1, False)
+    return stopped.value.code, document["problem"]
+
+
 # The stand-in whole font: the sample's tracked regular subset, taken as a whole font (design
 # decision 8 of cut-a-films-font-subsets), and the subset a copy declares with it.
 FONT = film.FILM.picture.fonts[0]
@@ -176,7 +191,7 @@ def whole_font(monkeypatch, url: str) -> str:
 
 def test_the_supply_installs_and_checks_the_browser_and_every_model(root, stand_in, capsys):
     folder, calls, _ = root
-    cli.main(["supply"])
+    cli.main(["supply", "--json"])
     product, version = picture_browser.BROWSER
     install = calls[0][1]
     assert install[0] == str(folder / "node_modules/.bin/browsers")
@@ -196,7 +211,17 @@ def test_the_supply_installs_and_checks_the_browser_and_every_model(root, stand_
     ]
     report = json.loads(capsys.readouterr().out)
     # With no part named, every part, each under its key in the supply's order.
-    assert list(report) == ["source", "browser", "dictionary", "tokenizer", "fonts", "models"]
+    assert list(report) == [
+        "schema_version",
+        "ok",
+        "source",
+        "browser",
+        "dictionary",
+        "tokenizer",
+        "fonts",
+        "models",
+    ]
+    assert (report["schema_version"], report["ok"]) == (1, True)
     assert report["tokenizer"]["kept"] is False
     assert report["browser"]["build"] == f"{product}@{version}"
     assert report["dictionary"] == {
@@ -231,9 +256,9 @@ def test_the_parts_named_are_supplied_alone_in_the_supplys_order(
             FETCH(url, place, deadline=deadline)
 
         monkeypatch.setattr(supply, "fetch", loopback)
-        cli.main(["supply", "dictionary", "source"])
+        cli.main(["supply", "dictionary", "source", "--json"])
     report = json.loads(capsys.readouterr().out)
-    assert list(report) == ["source", "dictionary"]
+    assert list(report) == ["schema_version", "ok", "source", "dictionary"]
     assert report["source"] == {
         "repository": stand_in.repository,
         "commit": stand_in.commit,
@@ -247,11 +272,11 @@ def test_the_parts_named_are_supplied_alone_in_the_supplys_order(
     assert not (folder / "build/runtime/tool-cache/browsers").exists()
 
 
-def test_a_word_that_names_no_part_is_refused_before_any_part_is_supplied(root):
+def test_a_word_that_names_no_part_is_refused_before_any_part_is_supplied(root, capsys):
     folder, calls, _ = root
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "source", "dictionaries"])
-    said = str(refusal.value.code)
+    status, problem = refused(capsys, "supply", "source", "dictionaries")
+    assert status == child_processes.REFUSED
+    said = problem["title"]
     assert "\n" not in said and "dictionaries" in said
     assert all(part in said for part in ("source", "browser", "dictionary", "fonts", "models"))
     assert calls == []
@@ -264,20 +289,21 @@ def test_a_word_that_names_no_part_is_refused_before_any_part_is_supplied(root):
 )
 def test_the_withdrawn_source_only_flag_is_refused_naming_its_replacement(root, capsys, words):
     folder, calls, _ = root
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", *words])
-    said = capsys.readouterr()
-    withdrawn = "filmkit supply --source-only is withdrawn: run filmkit supply source"
-    assert (refusal.value.code, said.out, said.err) == (withdrawn, "", "")
+    status, problem = refused(capsys, "supply", *words)
+    assert status == child_processes.REFUSED
+    assert problem["title"] == (
+        "filmkit supply --source-only is withdrawn: run filmkit supply source"
+    )
     assert calls == []
     assert not (folder / sources.SUPPLIED).exists()
 
 
-def test_a_download_of_other_bytes_is_refused_and_leaves_nothing_in_the_place(root):
+def test_a_download_of_other_bytes_is_refused_and_leaves_nothing_in_the_place(root, capsys):
     folder, calls, served = root
     served["bytes"] = pronounced.RAW + b"zebra Z IY1 B R AH0\n"
-    with pytest.raises(SystemExit, match="differs from the pinned SHA-256"):
-        cli.main(["supply"])
+    status, problem = refused(capsys, "supply")
+    assert status == child_processes.REFUSED
+    assert "differs from the pinned SHA-256" in problem["title"]
     assert not (folder / cmudict.PLACE).exists()
     assert list((folder / cmudict.PLACE).parent.iterdir()) == []
     # Nothing after the dictionary is supplied.
@@ -289,7 +315,7 @@ def test_a_file_in_place_that_holds_the_pin_is_kept_without_a_download(root, cap
     place = folder / cmudict.PLACE
     place.parent.mkdir(parents=True)
     place.write_bytes(pronounced.RAW)
-    cli.main(["supply"])
+    cli.main(["supply", "--json"])
     assert "dictionary" not in [call[0] for call in calls]
     assert json.loads(capsys.readouterr().out)["dictionary"]["kept"] is True
 
@@ -305,53 +331,56 @@ def test_a_file_in_place_of_other_bytes_is_replaced_by_the_pinned_one(root):
 
 
 @pytest.mark.usefixtures("root")
-def test_a_browser_build_of_other_bytes_is_refused(monkeypatch):
+def test_a_browser_build_of_other_bytes_is_refused(monkeypatch, capsys):
     monkeypatch.setattr(picture_browser, "BROWSER_SHA256", "0" * 64)
-    with pytest.raises(SystemExit, match="browser build differs from the pinned SHA-256"):
-        cli.main(["supply"])
+    status, problem = refused(capsys, "supply")
+    assert status == child_processes.REFUSED
+    assert "browser build differs from the pinned SHA-256" in problem["title"]
 
 
-def test_a_model_download_that_fails_is_refused_in_one_line(root, monkeypatch):
+def test_a_model_download_that_fails_is_refused_in_one_line(root, monkeypatch, capsys):
     def unreachable(repo, *, revision, allow_patterns, local_dir):
         raise OSError("network unreachable")
 
     monkeypatch.setattr(supply, "snapshot_download", unreachable)
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "models"])
-    said = str(refusal.value)
+    status, problem = refused(capsys, "supply", "models")
+    assert status == child_processes.REFUSED
+    said = problem["title"]
     voice = supply.SNAPSHOTS[0]
     assert "\n" not in said and voice.repo in said and voice.folder in said
     assert said.endswith("network unreachable")
 
 
 @pytest.mark.parametrize("error", ["failed", "deadline"])
-def test_a_browser_install_that_fails_is_refused_in_one_line(root, monkeypatch, error):
+def test_a_browser_install_that_fails_is_refused_in_one_line(root, monkeypatch, capsys, error):
     product, version = picture_browser.BROWSER
 
-    def refused(command, **_options):
+    def failing(command, **_options):
         if error == "failed":
             raise subprocess.CalledProcessError(1, command, stderr=b"installer stopped\n")
         raise subprocess.TimeoutExpired(command, 3600)
 
-    monkeypatch.setattr(repository, "run", refused)
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "browser"])
-    said = str(refusal.value)
+    monkeypatch.setattr(repository, "run", failing)
+    status, problem = refused(capsys, "supply", "browser")
+    assert status == child_processes.REFUSED
+    said = problem["title"]
     assert "\n" not in said and f"{product}@{version}" in said
     assert "build/runtime/tool-cache/browsers" in said
     assert "installer stopped" in said if error == "failed" else "timed out" in said
 
 
-def test_a_download_that_fails_is_refused_in_one_line_that_names_the_file(root, monkeypatch):
+def test_a_download_that_fails_is_refused_in_one_line_that_names_the_file(
+    root, monkeypatch, capsys
+):
     folder, calls, _ = root
 
     def unreachable(url, place, *, deadline):
         raise OSError("[Errno 8] nodename nor servname provided, or not known")
 
     monkeypatch.setattr(supply, "fetch", unreachable)
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply"])
-    said = str(refusal.value)
+    status, problem = refused(capsys, "supply")
+    assert status == child_processes.REFUSED
+    said = problem["title"]
     assert "\n" not in said and cmudict.URL in said and cmudict.PLACE in said
     assert said.endswith("nodename nor servname provided, or not known")
     assert not list((folder / cmudict.PLACE).parent.iterdir())
@@ -360,9 +389,9 @@ def test_a_download_that_fails_is_refused_in_one_line_that_names_the_file(root, 
 def test_a_declared_whole_font_is_placed_by_its_pin_then_kept(fonted, monkeypatch, capsys):
     with serving(WHOLE) as (url, carried):
         file = whole_font(monkeypatch, url)
-        cli.main(["supply"])
+        cli.main(["supply", "--json"])
         first = json.loads(capsys.readouterr().out)["fonts"]
-        cli.main(["supply"])
+        cli.main(["supply", "--json"])
         second = json.loads(capsys.readouterr().out)["fonts"]
     said = {"font": FONT, "url": url, "file": file, "bytes": len(WHOLE)}
     said["sha256"] = repository.content_sha(WHOLE)
@@ -382,13 +411,13 @@ def test_a_declared_whole_font_is_placed_by_its_pin_then_kept(fonted, monkeypatc
     ids=["other-bytes", "404", "401"],
 )
 def test_a_whole_font_not_served_as_pinned_is_refused_in_one_line(
-    fonted, monkeypatch, body, status, said
+    fonted, monkeypatch, capsys, body, status, said
 ):
     with serving(body, status) as (url, carried):
         file = whole_font(monkeypatch, url)
-        with pytest.raises(SystemExit) as refusal:
-            cli.main(["supply"])
-    line = str(refusal.value)
+        code, problem = refused(capsys, "supply")
+    assert code == child_processes.REFUSED
+    line = problem["title"]
     assert "\n" not in line and url in line and file in line and said in line
     assert not (fonted / file).exists()
     assert list((fonted / file).parent.iterdir()) == []
@@ -403,7 +432,7 @@ def placed(folder, commit: str) -> dict[str, bytes]:
 
 
 @pytest.mark.parametrize("case", ["member", "commit", "repository", "climbs", "absolute"])
-def test_what_the_supply_cannot_fetch_is_refused_in_one_line(root, stand_in, case):
+def test_what_the_supply_cannot_fetch_is_refused_in_one_line(root, stand_in, capsys, case):
     folder, _calls, _ = root
     commit, address = stand_in.commit, stand_in.repository
     if case == "member":
@@ -422,9 +451,9 @@ def test_what_the_supply_cannot_fetch_is_refused_in_one_line(root, stand_in, cas
         path = "../escape.md" if case == "climbs" else "/docs/guide.md"
         sourced.pin(folder, stand_in, [MEMBERS[0], path])
         named = (address, commit, path)
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "source"])
-    said = str(refusal.value.code)
+    code, problem = refused(capsys, "supply", "source")
+    assert code == child_processes.REFUSED
+    said = problem["title"]
     assert "\n" not in said and all(part in said for part in named), said
     assert not (folder / sources.SUPPLIED / commit).exists()
     assert not (folder / sources.receipt_path(commit)).exists()
@@ -446,7 +475,7 @@ def marking(tmp_path, name: str) -> tuple[Path, Path]:
 
 
 def test_a_repository_that_asks_for_a_credential_is_refused_and_asks_nothing(
-    root, stand_in, tmp_path, monkeypatch
+    root, stand_in, tmp_path, monkeypatch, capsys
 ):
     # The host's Git configuration, here the test's own, names a credential helper for every
     # address and one for the stand-in's, its port included, as Git matches it, an askpass
@@ -475,9 +504,9 @@ def test_a_repository_that_asks_for_a_credential_is_refused_and_asks_nothing(
         (home / ".netrc").write_text("machine 127.0.0.1 login stand-in password in\n")
         (home / ".netrc").chmod(0o600)
         sourced.pin(folder, stand_in, MEMBERS, address=address)
-        with pytest.raises(SystemExit) as refusal:
-            cli.main(["supply", "source"])
-    said = str(refusal.value.code)
+        code, problem = refused(capsys, "supply", "source")
+    assert code == child_processes.REFUSED
+    said = problem["title"]
     assert "\n" not in said and address in said and stand_in.commit in said
     assert carried and not any(carried)
     assert not [name for name, (_, marker) in programs.items() if marker.exists()]
@@ -505,7 +534,7 @@ def test_an_address_the_host_rewrites_is_fetched_as_the_manifest_names_it(
 
 
 def test_an_address_of_another_transport_is_refused_and_runs_no_program_of_it(
-    root, stand_in, tmp_path, monkeypatch
+    root, stand_in, tmp_path, monkeypatch, capsys
 ):
     # The manifest names an SSH address, and an `ssh` that writes a marker stands first on the
     # path; the supply fetches over https, http or file alone.
@@ -517,16 +546,16 @@ def test_an_address_of_another_transport_is_refused_and_runs_no_program_of_it(
     monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
     address = "ssh://stand-in.invalid/source.git"
     sourced.pin(folder, stand_in, MEMBERS, address=address)
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "source"])
-    said = str(refusal.value.code)
+    code, problem = refused(capsys, "supply", "source")
+    assert code == child_processes.REFUSED
+    said = problem["title"]
     assert "\n" not in said and address in said and stand_in.commit in said
     assert not marker.exists()
 
 
 @pytest.mark.parametrize("fault", ["missing", "deadline"])
 def test_git_that_cannot_run_or_finish_is_refused_in_one_line(
-    root, stand_in, tmp_path, monkeypatch, fault
+    root, stand_in, tmp_path, monkeypatch, capsys, fault
 ):
     folder, _calls, _ = root
     if fault == "missing":
@@ -542,9 +571,9 @@ def test_git_that_cannot_run_or_finish_is_refused_in_one_line(
 
         monkeypatch.setattr(supply.subprocess, "run", slow)
         cause = f"deadline of {supply.DEADLINE} s"
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "source"])
-    said = str(refusal.value.code)
+    code, problem = refused(capsys, "supply", "source")
+    assert code == child_processes.REFUSED
+    said = problem["title"]
     assert "\n" not in said and stand_in.repository in said and stand_in.commit in said
     assert cause in said
     assert not (folder / sources.SUPPLIED / stand_in.commit).exists()

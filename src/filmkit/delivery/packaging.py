@@ -33,7 +33,6 @@ film packaged under another version is stale.
 
 from __future__ import annotations
 
-import json
 import re
 import subprocess
 from datetime import date
@@ -46,6 +45,7 @@ import filmkit.graph.runs as seam
 import filmkit.media as media
 import filmkit.repository as repository
 import filmkit.script as film_script
+import filmkit.surface as surface
 from filmkit.captions.timing import typeset
 from filmkit.declared_sources import copied_players
 from filmkit.delivery.player import (
@@ -271,7 +271,7 @@ def package_metadata(edition: Edition) -> None:
         },
     )
     package = repository.relative(edition.viewing_package)
-    print(json.dumps({"package": package, "members": members}), flush=True)
+    surface.log("packaging.metadata", package=package, members=members)
 
 
 def film_inputs(edition: Edition) -> dict[str, Path]:
@@ -663,13 +663,13 @@ def package_film(edition: Edition) -> None:
             if not target.is_file() or sha(target) != completed["sha256"]:
                 msg = "Completed package member differs; preserve and inspect it"
                 raise PackagingError(msg)
-            print(json.dumps({"film": target.name, "reused_verified_member": True}), flush=True)
+            surface.log("packaging.film", film=target.name, reused_verified_member=True)
             continue
         with seam.phase(kind):
             member = package_rendition(edition, package, rendition, target, created_at)
         package["editions"].append(member)
         write(edition.film_package, package)
-        print(json.dumps({"film": target.name, "bytes": target.stat().st_size}), flush=True)
+        surface.log("packaging.film", film=target.name, bytes=target.stat().st_size)
     write(edition.film_package, package)
     place_rule.resolve(edition.evidence / FAILURE_RECEIPT).unlink(missing_ok=True)
     # The player names the films' sizes, known only now.

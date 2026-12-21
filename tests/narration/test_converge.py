@@ -13,6 +13,7 @@ from converging import (
     counts,
     measured_of,
     record_of,
+    refused_with,
     seed_of,
     thought_of,
     unmeasured,
@@ -72,14 +73,12 @@ def test_filmkit_narrate_is_refused_before_any_model_loads_while_the_plan_holds_
     # every stale node upstream of it with the verb that builds it.
     monkeypatch.setattr(narration_narrate, "judged", JUDGED)
     studio.begin([voiced(), voiced(natural=False)])
-    with pytest.raises(SystemExit) as refused:
-        cli.main(["narrate", "--edition", "en"])
-    line = refused.value.code
-    assert line == (
+    lines = refused_with(lambda: cli.main(["narrate", "--edition", "en", "--json"]))
+    assert lines == [
         "narrate:en is not ready, so it is not narrated: "
         "compose-picture: stale: no record (filmkit build compose-picture); "
         "check: stale: no record (filmkit build check)"
-    )
+    ]
     assert (studio.loads, studio.narrations) == (0, 0)
     assert not (repository.ROOT / Edition("en").ear_first / narration_converge.RECORD).exists()
 
@@ -120,8 +119,10 @@ def test_filmkit_narrate_narrates_a_node_the_plan_calls_stale_though_no_take_is_
 def test_an_edition_left_unsettled_records_that_its_convergence_did_not_complete(studio, voiced):
     studio.begin([voiced(), voiced(natural=False)])
     studio.sound = lambda _seed, _text: voiced(natural=False)
-    with pytest.raises(SystemExit, match="en: 1 thoughts are unsettled"):
-        cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1", "--json"])
+    )
+    assert lines[0] == "en: 1 thoughts are unsettled"
     record = measured_of()
     # Nothing was bound, so nothing was narrated, and an unsettled edition is not counted.
     assert (record["completed"], [*record["phases"]]) == (False, ["judgment", "candidates"])
@@ -177,9 +178,9 @@ def test_a_thought_no_candidate_settles_is_named_as_not_narratable_as_written(
 ):
     studio.begin([voiced(), voiced(natural=False)])
     studio.sound = lambda _seed, _text: voiced(natural=False)
-    with pytest.raises(SystemExit) as refused:
-        cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "2"])
-    lines = str(refused.value).splitlines()
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "2", "--json"])
+    )
     assert lines[:2] == [
         "en: 1 thoughts are unsettled",
         "  26.2: not narratable as written; its take fails ending",
@@ -285,8 +286,12 @@ def test_a_run_on_take_without_a_cut_is_refused_and_judged_again_from_its_whole_
     # Read on, the voice never falls quiet before the next words: no cut, whatever a release says.
     studio.sound = lambda _seed, _text: voiced(natural=False, seconds=3.0)
     for generated, found in ((2, 0), (0, 2)):
-        with pytest.raises(SystemExit, match="26.1: not narratable as written; its take fails"):
-            cli.main(["narrate", "--edition", "en", "--rounds", "0", "--takes", "2"])
+        lines = refused_with(
+            lambda: cli.main(
+                ["narrate", "--edition", "en", "--rounds", "0", "--takes", "2", "--json"]
+            )
+        )
+        assert any("26.1: not narratable as written; its take fails" in line for line in lines)
         said = counts(capsys)
         assert (said["takes_generated"], said["takes_found"]) == (generated, found)
     (entry,) = record_of()["thoughts"]
@@ -311,9 +316,9 @@ def test_a_convergence_asked_to_end_while_it_narrates_says_so_and_binds_nothing_
         cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
     # One line, and the status a shell gives a command that SIGTERM ended.
     assert left.value.code == 143
-    assert capsys.readouterr().err == (
+    assert capsys.readouterr().err.splitlines()[-1] == (
         "The convergence was stopped by a request to end (SIGTERM); what it was running was "
-        "ended with it\n"
+        "ended with it"
     )
     # The choice it had bound stands in the cast; the next run narrates it and goes on.
     assert repository.read(Edition("en").cast)["retakes"]["26"]["groups"]["2"]["seed"] == seed_of(
@@ -428,11 +433,11 @@ def test_a_narration_ended_inside_a_thought_is_named_by_its_file_and_not_replaye
     (left_file,) = narration_converge.leftovers("en")
     assert left_file.endswith(".request.json")
     engine.narrations = 0
-    with pytest.raises(SystemExit) as refused:
-        cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
-    message = str(refused.value)
-    assert "Unresolved native utterance; inspect before replay" in message
-    assert message.splitlines()[-1] == f"  {left_file}"
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1", "--json"])
+    )
+    assert "Unresolved native utterance; inspect before replay" in "\n".join(lines)
+    assert lines[-1] == f"  {left_file}"
     assert engine.narrations == 0
     # Once the leftover is inspected and removed, the run narrates what the cast holds and
     # goes on: the bound seed gives the accepted take.
@@ -453,8 +458,9 @@ def test_a_thought_under_its_line_heard_by_no_one_gets_no_candidate_and_waits(
         pytest.fail("A thought for the ear gets no candidate")
 
     monkeypatch.setattr(narration_group_generation, "load_voice_model", generated)
-    with pytest.raises(SystemExit) as waiting:
-        cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "3"])
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "3", "--json"])
+    )
     record = record_of()
     second = thought_of(2)
     assert record["unsettled"] == {}
@@ -467,7 +473,7 @@ def test_a_thought_under_its_line_heard_by_no_one_gets_no_candidate_and_waits(
             "line_db": 18.0,
         }
     }
-    assert str(waiting.value).splitlines() == [
+    assert lines == [
         "en: 1 of 2 thoughts wait for the owner's ear",
         f"  26.2: {second['path']} ({second['wav_sha256']}) reads 17.4 dB, under its line of "
         "18.0 dB",

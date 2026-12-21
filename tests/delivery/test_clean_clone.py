@@ -81,18 +81,24 @@ def absolute(value) -> list[str]:
 
 
 def refused(said: str, capsys) -> None:
-    """`filmkit verify --release --clean-clone` refused in the one line said, before the records
-    are read: their verdict's line is never printed."""
-    with pytest.raises(SystemExit, match=f"^{re.escape(said)}$"):
-        cli.main(["verify", "--release", "--clean-clone"])
-    assert capsys.readouterr().out == ""
+    """`filmkit verify --release --clean-clone` refused with the problem title said, before the
+    records are read: no comparison verdict is logged."""
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["verify", "--release", "--clean-clone", "--json"])
+    assert stopped.value.code == 1
+    said_out = capsys.readouterr()
+    assert json.loads(said_out.out)["problem"]["title"] == said
+    logged = [json.loads(line) for line in said_out.err.splitlines() if line.startswith("{")]
+    assert not [record for record in logged if record["event"] == "reproduction.verdict"]
 
 
 def passes(capsys) -> None:
-    cli.main(["verify", "--release", "--clean-clone"])
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0].startswith("filmkit verify passes")
-    assert json.loads(lines[1]) == {"verdict": "pass", "release": "1.0.0"}
+    cli.main(["verify", "--release", "--clean-clone", "--json"])
+    said_out = capsys.readouterr()
+    assert json.loads(said_out.out)["verdict"] == "pass"
+    logged = [json.loads(line) for line in said_out.err.splitlines() if line.startswith("{")]
+    verdicts = [record for record in logged if record["event"] == "reproduction.verdict"]
+    assert [(record["verdict"], record["release"]) for record in verdicts] == [("pass", "1.0.0")]
 
 
 @pytest.mark.usefixtures("unleveled")
@@ -275,9 +281,12 @@ def test_the_stand_in_s_clone_reads_no_git_file_of_the_host(
 
 def test_the_clean_clone_check_belongs_to_the_release(capsys):
     said = "filmkit verify: --clean-clone needs --release"
-    with pytest.raises(SystemExit, match=f"^{said}$"):
-        cli.main(["verify", "--clean-clone"])
-    assert capsys.readouterr().out == ""
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["verify", "--clean-clone", "--json"])
+    assert stopped.value.code == 1
+    out = capsys.readouterr()
+    assert json.loads(out.out)["problem"]["title"] == said
+    assert out.err.splitlines()[0] == "filmkit verify: refused"
 
 
 @pytest.mark.usefixtures("unleveled")

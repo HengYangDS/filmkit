@@ -170,12 +170,12 @@ def test_the_declaration_question_names_every_withdrawn_key_of_the_former_form(c
     # names each key the one table withdraws with what to do instead, and exits 1.
     former(copied)
     with pytest.raises(SystemExit) as refused:
-        cli.main(["check", "--read-only"])
+        cli.main(["check", "--read-only", "--json"])
     assert refused.value.code == 1
-    said = capsys.readouterr().out
+    said = capsys.readouterr()
     lines = [
         line.removeprefix("declaration: ")
-        for line in said.splitlines()
+        for line in json.loads(said.out)["problem"]["evidence"].splitlines()
         if line.startswith("declaration: ")
     ]
     scripts = ("content/zh/film-script.json", "content/en/film-script.json")

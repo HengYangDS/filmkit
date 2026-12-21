@@ -90,11 +90,15 @@ def test_two_renders_that_show_the_same_pass_and_the_second_is_removed(rendered,
     assert (every["frames"], every["differing_frames"], every["fault_frames"]) == (FRAMES, 0, 0)
     assert (every["lasting_runs"], every["residue_frames"]) == (0, 0)
     assert every["slivers"]["frames_beyond_the_bound"] == 0
-    # The printed line names the verdict, the findings, the frames that decode identically and
+    # The logged line names the verdict, the findings, the frames that decode identically and
     # the lowest PSNR of any frame, which no frame has here.
-    printed = json.loads(capsys.readouterr().out.splitlines()[-1])
+    logged = json.loads(capsys.readouterr().err.splitlines()[-1])
     facts = {"identical_frames": FRAMES, "lowest_psnr_db": None}
-    assert printed == {"verdict": "pass", "findings": [], **facts}
+    assert {key: logged[key] for key in ("verdict", "findings", *facts)} == {
+        "verdict": "pass",
+        "findings": [],
+        **facts,
+    }
     work = repository.ROOT / qualification.WORK / "zh"
     assert not (work / edition.picture.name).exists()
     # The second render ran the pictures' command on the same stage, to the work file.
@@ -224,8 +228,8 @@ def test_a_failed_pass_over_every_frame_leaves_the_record_of_a_comparison_that_d
     assert record["comparison"]["every_frame"]["frames"] == FRAMES
     assert record["identical_frames"] is None
     assert record["psnr_unmeasured"] == "no such filter"
-    printed = json.loads(capsys.readouterr().out.splitlines()[-1])
-    assert printed["identical_frames"] is None and printed["verdict"] == "pass"
+    logged = json.loads(capsys.readouterr().err.splitlines()[-1])
+    assert logged["identical_frames"] is None and logged["verdict"] == "pass"
 
 
 def test_a_one_frame_fault_of_the_second_render_is_refused_by_its_frame(rendered, capsys):
@@ -250,9 +254,13 @@ def test_a_one_frame_fault_of_the_second_render_is_refused_by_its_frame(rendered
     # The lowest PSNR of any frame is that frame's, which no sampled frame is.
     assert record["lowest_psnr_frame"] == 77 and record["lowest_psnr_db"] < 60
     assert record["comparison"]["lowest_psnr_db"] is None
-    printed = json.loads(capsys.readouterr().out.splitlines()[-1])
+    logged = json.loads(capsys.readouterr().err.splitlines()[-1])
     facts = {"identical_frames": FRAMES - 1, "lowest_psnr_db": record["lowest_psnr_db"]}
-    assert printed == {"verdict": "refuse", "findings": [fault], **facts}
+    assert {key: logged[key] for key in ("verdict", "findings", *facts)} == {
+        "verdict": "refuse",
+        "findings": [fault],
+        **facts,
+    }
     # The second render is kept for inspection.
     assert (repository.ROOT / kept / edition.picture.name).is_file()
 

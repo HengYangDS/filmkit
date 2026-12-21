@@ -29,11 +29,9 @@ Usage: python -m filmkit.picture.repair --language <code> [--attempts <n>]
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import shutil
 import signal
-import sys
 from pathlib import Path
 
 import filmkit.child_processes as child_processes
@@ -42,6 +40,7 @@ import filmkit.picture.equivalence as equivalence
 import filmkit.picture.faults as faults
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
+import filmkit.surface as surface
 from filmkit.graph import target
 from filmkit.media import MediaError
 from filmkit.picture import renderer
@@ -215,8 +214,8 @@ def repair_pictures(
             raise
         attempt |= {"verdict": record["verdict"], "findings": record["findings"]}
         repository.write(folder / "attempt.json", attempt)
-        print(
-            json.dumps({"attempt": numbers[-1], "pictures": [*named], "verdict": record["verdict"]})
+        surface.log(
+            "repair_pictures", attempt=numbers[-1], pictures=[*named], verdict=record["verdict"]
         )
         try:
             named = faults.repairable(record, edition.code)
@@ -254,9 +253,13 @@ def main(argv: list[str] | None = None) -> None:
             cause = child_processes.unfinished(error)
             if cause is None:
                 raise
-            print(f"repair-pictures: {cause}", file=sys.stderr)
-            raise SystemExit(child_processes.UNFINISHED) from None
+            surface.problem(
+                surface.Problem(title=f"repair-pictures: {cause}"),
+                command="repair-pictures",
+                as_json=True,
+                status=child_processes.UNFINISHED,
+            )
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "repair-pictures")

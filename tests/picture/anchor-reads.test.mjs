@@ -95,16 +95,19 @@ test("a segment of an edition that marks no anchor reads every id as unmarked", 
   );
 });
 
-test("a composition that does not load is reported as not drawn and exits 1", async () => {
+test("a composition that does not load is refused and exits 1", async () => {
   const { root, timeline } = await film('throw Error("broken");');
   const result = run(root, [timeline, "0.5"]);
   assert.equal(result.status, 1);
   assert.deepEqual(JSON.parse(result.stdout), {
-    drawn: false,
-    loads: false,
-    error: "The composition does not load: broken",
-    reads: [],
-    unjudged: [],
+    schema_version: 1,
+    ok: false,
+    problem: {
+      title: "The composition does not load: broken",
+      evidence: "",
+      impact: "",
+      fix: "",
+    },
   });
 });
 

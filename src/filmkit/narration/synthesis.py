@@ -24,7 +24,7 @@ CODE names the edition, whose language the text, its spoken text and the referen
 (`pronunciation.validate_language_reference`), whose name the speech model takes, and whose
 reference recording stands at the place the code derives (`filmkit.places.places`). With --ids only
 those segments are narrated, and their records replace theirs in an existing receipt. --dry-run
-prints each segment's plan: its fingerprint, its recording path and whether it would be reused,
+writes each segment's plan as the document: its fingerprint, its recording path and whether it would be reused,
 carried, generated or refused, and of one generated, under `kept`, each heard take it keeps by its
 thought's name. Paths are relative to the repository root, and a recordings folder or
 a receipt outside it is refused before anything is read or written.
@@ -32,7 +32,6 @@ a receipt outside it is refused before anything is read or written.
 
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 
@@ -41,6 +40,7 @@ from mlx_audio.audio_io import write
 
 import filmkit.child_processes as child_processes
 import filmkit.repository as repository
+from filmkit import surface
 from filmkit.narration import carry, processes
 from filmkit.narration.group_generation import (
     RefusedCutError,
@@ -108,8 +108,7 @@ def narrate(request: Request) -> None:
     """Plan the chosen segments, narrate those to generate and write the receipt."""
     jobs = speech_plan(request)
     if request.dry_run:
-        for job in jobs:
-            print(json.dumps(_planned(job, request), ensure_ascii=False))
+        surface.document({"plans": [_planned(job, request) for job in jobs]})
         return
     # What an earlier run for this receipt left of its processes goes before anything else.
     with repository.held(processes.work_folder(request.receipt)):
@@ -142,6 +141,9 @@ def narrate(request: Request) -> None:
             for job, record in zip(jobs, retained, strict=True)
         ]
         write_receipt(request.receipt, records, merge=request.merge)
+        surface.document(
+            {"receipt": repository.relative(request.receipt), "segments": len(records)}
+        )
 
 
 def narrated_in_processes(
@@ -154,7 +156,7 @@ def narrated_in_processes(
     lengths = [(job.segment["id"], len(job.segment["spoken_text"])) for job in pending]
     shares = processes.divide(lengths, processes.count())
     for child in processes.narrate(request.sources, shares, request.receipt):
-        print(json.dumps({"process": child}), flush=True)
+        surface.log("narrate.process", process=child)
     retained = [reuse_or_refuse(job) for job in jobs]
     missing = [job.segment["id"] for job, record in zip(jobs, retained, strict=True) if not record]
     if missing:
@@ -241,10 +243,17 @@ def _narrated(model, job: Job, retained: dict | None, made: dict | None = None) 
     if retained is not None:
         report = {"id": job.segment["id"], **(made or {"state": "reused"})}
         report["duration"] = retained["duration"]
-        print(json.dumps(report), flush=True)
+        surface.log("narrate.segment", **report)
         return retained
     record = record_segment(model, job)
-    print(json.dumps(record, ensure_ascii=False), flush=True)
+    surface.log(
+        "narrate.segment",
+        id=record["id"],
+        state="generated",
+        duration=record["duration"],
+        fingerprint=record["fingerprint"],
+        wav_sha256=record["wav_sha256"],
+    )
     return record
 
 
@@ -290,4 +299,4 @@ def write_receipt(path: Path, records: list[dict], *, merge: bool) -> None:
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "synthesis")

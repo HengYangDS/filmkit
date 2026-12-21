@@ -248,7 +248,7 @@ def test_the_cli_proposes_without_changing_the_pronunciation(film, capsys):
     edit(drop_a_word)
     before = path.read_bytes()
     readings.main(["--propose"])
-    (report,) = json.loads(capsys.readouterr().out)
+    report = json.loads(capsys.readouterr().out)["reports"][0]
     assert (report["edition"], report["proposals"]) == ("zh", 1)
     assert report["path"] == "build/evidence/readings/zh-proposals.json"
     written = json.loads((root / readings.proposals_path("zh")).read_text(encoding="utf-8"))

@@ -22,7 +22,6 @@ Run by `filmkit build render-draft:<code>`.
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 from typing import TYPE_CHECKING
@@ -30,6 +29,7 @@ from typing import TYPE_CHECKING
 import filmkit.picture.rendering as rendering
 import filmkit.picture.still_scan as still_scan
 import filmkit.repository as repository
+import filmkit.surface as surface
 from filmkit.picture import renderer
 from filmkit.picture.rendering import PictureError
 from filmkit.production import STAGE_PAGE, VIEWING
@@ -65,7 +65,7 @@ def render_draft(edition: Edition, deadline: float = DEADLINE) -> dict:
     except still_scan.StillScanError as error:
         raise PictureError(str(error)) from error
     longest, failing = record["longest_fine_speech"], len(record["over_limit"])
-    print(json.dumps({"longest_fine_speech": longest, "over_limit": failing}))
+    surface.log("render_draft", longest_fine_speech=longest, over_limit=failing)
     if failing:
         msg = (
             f"The {edition.code} draft holds a still picture with "

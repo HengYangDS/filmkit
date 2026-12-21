@@ -387,12 +387,19 @@ test("the cover check refuses a stage whose record and page disagree before it p
     const args = [tool, "cover", stage, join(stage, "cover.png"), painting];
     const result = spawnSync(process.execPath, args, { encoding: "utf8" });
     assert.equal(result.status, 1);
-    assert.equal(result.stdout, "");
-    assert.equal(
-      result.stderr,
-      `player-check: The stage's page ${join(stage, "index.html")} states a width of 1920 where ` +
-        "its record states 3840; run stage-picture again\n",
-    );
+    assert.deepEqual(JSON.parse(result.stdout), {
+      schema_version: 1,
+      ok: false,
+      problem: {
+        title:
+          `The stage's page ${join(stage, "index.html")} states a width of 1920 where ` +
+          "its record states 3840; run stage-picture again",
+        evidence: "",
+        impact: "",
+        fix: "",
+      },
+    });
+    assert.ok(result.stderr.startsWith("player-check: refused\n"), result.stderr);
     await assert.rejects(readFile(painting), { code: "ENOENT" });
   } finally {
     await rm(stage, { recursive: true, force: true });
@@ -410,8 +417,11 @@ test("the cover check refuses a folder that is no whole stage before it paints",
       const args = [tool, "cover", stage, join(stage, "cover.png"), painting];
       const result = spawnSync(process.execPath, args, { encoding: "utf8" });
       assert.equal(result.status, 1, result.stderr);
-      assert.equal(result.stdout, "");
-      assert.equal(result.stderr, `player-check: The stage's ${said}; run stage-picture again\n`);
+      assert.equal(
+        JSON.parse(result.stdout).problem.title,
+        `The stage's ${said}; run stage-picture again`,
+      );
+      assert.ok(result.stderr.startsWith("player-check: refused\n"), result.stderr);
     };
     // A page alone states no frame: the record is absent.
     await writeFile(
@@ -456,12 +466,12 @@ test("the cover check refuses a stage whose record holds no JSON before it paint
       '<div id="film" data-width="3840" data-height="2160" data-duration="60"></div>',
     );
     const result = paintedFrom(stage);
-    const said = `player-check: The stage's record ${join(stage, "stage.json")} holds no JSON (`;
+    const said = `The stage's record ${join(stage, "stage.json")} holds no JSON (`;
     assert.equal(result.status, 1, result.stderr);
-    assert.equal(result.stdout, "");
-    assert.ok(result.stderr.startsWith(said), result.stderr);
-    assert.ok(result.stderr.endsWith("); run stage-picture again\n"), result.stderr);
-    assert.equal(result.stderr.split("\n").length, 2, result.stderr);
+    const { problem } = JSON.parse(result.stdout);
+    assert.ok(problem.title.startsWith(said), problem.title);
+    assert.ok(problem.title.endsWith("); run stage-picture again"), problem.title);
+    assert.ok(result.stderr.startsWith("player-check: refused\n"), result.stderr);
     await assert.rejects(readFile(join(stage, "painting.png")), { code: "ENOENT" });
   } finally {
     await rm(stage, { recursive: true, force: true });
@@ -477,12 +487,11 @@ test("the cover check refuses a stage without its page before it paints", async 
     );
     const result = paintedFrom(stage);
     assert.equal(result.status, 1, result.stderr);
-    assert.equal(result.stdout, "");
     assert.equal(
-      result.stderr,
-      `player-check: The stage's page ${join(stage, "index.html")} is absent; ` +
-        "run stage-picture again\n",
+      JSON.parse(result.stdout).problem.title,
+      `The stage's page ${join(stage, "index.html")} is absent; run stage-picture again`,
     );
+    assert.ok(result.stderr.startsWith("player-check: refused\n"), result.stderr);
     await assert.rejects(readFile(join(stage, "painting.png")), { code: "ENOENT" });
   } finally {
     await rm(stage, { recursive: true, force: true });

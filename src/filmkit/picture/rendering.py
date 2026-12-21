@@ -26,6 +26,7 @@ import filmkit.media as media
 import filmkit.repository as repository
 import filmkit.script as film_script
 import filmkit.sources as sources
+import filmkit.surface as surface
 from filmkit.film import CHAPTER_VALUES, FILM
 from filmkit.graph import target
 from filmkit.narration import anchors
@@ -313,7 +314,7 @@ def stage_picture(
         },
     )
     staged = {"stage": str(target), "picture": rendered.name, "members": len(members)}
-    print(json.dumps(staged), flush=True)
+    surface.log("stage_picture", **staged)
 
 
 def require_staged_members(members: object, stage: Path) -> None:

@@ -11,11 +11,11 @@ which settles no line and refuses nothing, with its term reference to be heard.
 from __future__ import annotations
 
 import functools
-import json
 import math
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from filmkit import surface
 import filmkit.narration.flow as flow
 import filmkit.narration.hearings as hearings
 import filmkit.narration.terms as terms
@@ -193,7 +193,7 @@ def select(edition: Edition) -> None:
     )
     write(edition.alignment_selected, alignment)
     said = {"selected": len(records), "seconds": sum(r["duration"] for r in records)}
-    print(json.dumps(said | ({"stale_hearings": unheard} if unheard else {})))
+    surface.log("selection.selected", **(said | ({"stale_hearings": unheard} if unheard else {})))
 
 
 def speech_refusals(

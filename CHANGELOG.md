@@ -4,6 +4,21 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **Every command renders its result as the Screen Surface contract states** (OpenSpec Change
+  `conform-to-the-screen-surface`). One presentation module per language, `src/filmkit/surface.py`
+  and `src/filmkit/surface.mjs`, owns every write to standard output and standard error; the
+  `[screen] modules` declaration in `.ethos/profile.toml` lands with the pin upgrade to an ETHOS
+  release that reads that key. An engine tool writes one JSON document on standard output
+  (two-space indent, `schema_version` first, then `ok` or its closed `verdict`, one trailing
+  newline); its progress and diagnostics become structured log records on standard error, JSON
+  lines unless standard error is a terminal or `LOG_FORMAT` says otherwise. The `filmkit` command
+  renders each verb's result as a human frame — command and state, aligned labelled rows wrapped
+  to the display width, reasons, next command — and its `--json` rendering as the document. A
+  refusal is one problem: title, evidence, impact, fix. The exit status tells success from
+  failure in both renderings, and what each command computes and records is unchanged.
+
 ## [0.49.1] - 2026-12-20
 
 ### Fixed

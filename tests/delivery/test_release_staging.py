@@ -87,22 +87,20 @@ def test_each_film_keeps_the_floor_its_replaced_record_states_and_the_output_nam
     # A film the replaced record does not name gets no floor, and the command says so.
     assert record.editions["en"].picture_floor_db == {}
     cli.main(["release", "--dry-run"])
-    lines = capsys.readouterr().out.splitlines()
-    assert f"{chinese[0]}: floor 45.0 dB" in lines
-    assert f"{chinese[1]}: floor 41.5 dB" in lines
-    assert [line for line in lines if line.endswith(": no floor")] == [
-        f"{name}: no floor" for name in english
-    ]
+    out = capsys.readouterr().out
+    assert f"{chinese[0]}: floor 45.0 dB" in out
+    assert f"{chinese[1]}: floor 41.5 dB" in out
+    assert out.count(": no floor") == len(english)
+    assert all(f"{name}: no floor" in out for name in english)
 
 
 def test_a_first_record_states_no_floor_and_names_each_film_as_without_one(built, capsys):
     cli.main(["release", "--dry-run"])
-    lines = capsys.readouterr().out.splitlines()
+    out = capsys.readouterr().out
     films = [film.name for code in CODES for film in Edition(code).films]
-    assert [line for line in lines if ": no floor" in line] == [
-        f"{name}: no floor" for name in films
-    ]
-    assert not [line for line in lines if " dB" in line]
+    assert out.count(": no floor") == len(films)
+    assert all(f"{name}: no floor" in out for name in films)
+    assert " dB" not in out
 
 
 def test_a_script_changed_since_the_last_release_is_recorded_at_its_current_bytes(built):
@@ -183,12 +181,13 @@ def test_a_dry_run_says_which_record_it_replaces(built, capsys):
     built.track()
     cli.main(["release", "--dry-run"])
     version = built.fixture_version
-    assert capsys.readouterr().out.startswith(
-        f"This record of {version} replaces a record of {EARLIER_VERSION}.\n"
-    )
+    out = capsys.readouterr().out
+    assert out.startswith("filmkit release: dry run\n")
+    assert f"{version} replaces a record of {EARLIER_VERSION}" in out
     built.manifest.unlink()
     cli.main(["release", "--dry-run"])
-    assert capsys.readouterr().out.startswith(f"This record of {version} is the film's first")
+    out = capsys.readouterr().out
+    assert f"{version} is the film's first: no {reproduction.MANIFEST} stands" in out
 
 
 def test_a_run_reports_the_sources_that_left_and_joined_the_replaced_records_list(built, capsys):
@@ -202,7 +201,10 @@ def test_a_run_reports_the_sources_that_left_and_joined_the_replaced_records_lis
     # The report stands beside the version line, in a dry run as in a run, and refuses nothing.
     for arguments in (["--dry-run"], []):
         cli.main(["release", *arguments])
-        assert capsys.readouterr().out.splitlines()[1:3] == report
+        # The frame wraps each row to the display width; the words and their order stay.
+        flat = " ".join(capsys.readouterr().out.split())
+        assert all(" ".join(line.split()) in flat for line in report)
+        assert flat.index(" ".join(report[0].split())) < flat.index(" ".join(report[1].split()))
     assert list(reproduction.load().sources) == SOURCES
     # A run that states what the replaced record lists, and a first record, report neither.
     cli.main(["release"])
@@ -241,7 +243,7 @@ def test_a_run_stages_exactly_the_recorded_assets_then_writes_the_manifest_and_t
     assert built.manifest.read_text() == release.serialized(manifest)
     assert not (built.root / release.STAGING).exists()
     out = capsys.readouterr().out
-    assert f"This record of {built.fixture_version} is the film's first" in out
+    assert f"{built.fixture_version} is the film's first" in out
 
 
 def test_a_second_run_changes_no_byte_and_says_which_record_it_replaces(built, capsys):
@@ -254,7 +256,7 @@ def test_a_second_run_changes_no_byte_and_says_which_record_it_replaces(built, c
     # The folder that was already whole was left, not staged again.
     assert {entry.name: entry.stat().st_ino for entry in built.release.iterdir()} == held
     version = built.fixture_version
-    assert f"This record of {version} replaces a record of {version}" in capsys.readouterr().out
+    assert f"{version} replaces a record of {version}" in capsys.readouterr().out
     # With --replace too, a whole folder is left as it is.
     cli.main(["release", "--replace"])
     assert {entry.name: entry.stat().st_ino for entry in built.release.iterdir()} == held
@@ -290,7 +292,7 @@ def test_the_films_of_the_release_before_refuse_by_name_and_keep_every_byte(buil
     manifest = reproduction.load()
     assert built.staged() == sorted(asset.name for asset in manifest.assets)
     assert sorted(reproduction.published(manifest)) == built.staged()
-    said = f"This record of {built.fixture_version} replaces a record of {EARLIER_VERSION}"
+    said = f"{built.fixture_version} replaces a record of {EARLIER_VERSION}"
     assert said in capsys.readouterr().out
 
 
@@ -462,7 +464,9 @@ def test_a_run_that_stops_before_the_staged_set_is_in_place_is_completed_by_the_
             cli.main(["release", "--replace"])
     # A fault that is no refusal: the command could not finish, and says why with its traceback.
     assert failed.value.code == child_processes.UNFINISHED
-    assert capsys.readouterr().err.endswith("OSError: interrupted\n")
+    err = capsys.readouterr().err
+    assert "OSError: interrupted" in err
+    assert "filmkit release: refused" in err
     # No release folder stands: the sibling holds the whole set, and the manifest what it held.
     assert not built.release.exists()
     assert len(list((built.root / release.STAGING).iterdir())) == 21

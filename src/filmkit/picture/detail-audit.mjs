@@ -22,12 +22,13 @@ import { inkDrops, strokePieces } from "./detail-audit/ink.mjs";
 import { outsideRuns, outsideTexts, PACE } from "./detail-audit/outside.mjs";
 import { partDrawn, quietsOf, racingTips, thoughtsOf, TIP_RACE } from "./detail-audit/quiets.mjs";
 import { RAIL, railClearances } from "./detail-audit/rails.mjs";
+import * as surface from "../surface.mjs";
 
 const USAGE =
   "Usage: node detail-audit.mjs <timeline.json> [fps] [--from s] [--to s] [--out report.json]";
 /* A malformed invocation stops before any frame is exercised, so it can never read as a clean report. */
 function refuse(problem) {
-  console.error(`${problem}\n${USAGE}`);
+  surface.log("usage", { problem, usage: USAGE }, "error");
   process.exit(2);
 }
 const number = (text, name) => {
@@ -127,19 +128,17 @@ const report = {
   rails: rails.finish(),
 };
 const text = JSON.stringify(report, null, 1) + "\n";
-if (values.out === undefined) process.stdout.write(text);
+if (values.out === undefined) surface.text(text);
 else {
   writeFileSync(values.out, text);
   const count = (key) => report[key].length;
-  console.log(
-    JSON.stringify({
-      frames: report.frames,
-      ink_drops: count("ink_drops"),
-      outside_runs: count("outside_runs"),
-      draws_published: published,
-      part_drawn: count("part_drawn"),
-      racing_tips: count("racing_tips"),
-      rails: count("rails"),
-    }),
-  );
+  surface.document({
+    frames: report.frames,
+    ink_drops: count("ink_drops"),
+    outside_runs: count("outside_runs"),
+    draws_published: published,
+    part_drawn: count("part_drawn"),
+    racing_tips: count("racing_tips"),
+    rails: count("rails"),
+  });
 }

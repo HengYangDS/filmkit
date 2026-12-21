@@ -512,12 +512,8 @@ def test_a_build_of_one_edition_s_package_runs_the_film_wide_entry(table, monkey
         table.nodes.values(), stand_ins.CODES, {"package": ("package-film", "entry")}
     )
     monkeypatch.setattr(engine_chain, "table", lambda: loaded)
-    cli.main(["build", "package:zh"])
-    ran = [
-        line.removeprefix("ran ")
-        for line in capsys.readouterr().out.splitlines()
-        if line.startswith("ran ")
-    ]
+    cli.main(["build", "package:zh", "--json"])
+    ran = json.loads(capsys.readouterr().out)["ran"]
     assert "entry" in ran and "package-film:zh" in ran
     assert "entry:zh" not in ran
 

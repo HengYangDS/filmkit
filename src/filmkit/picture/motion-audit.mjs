@@ -16,12 +16,13 @@ import { follower, VIEWER } from "./motion-audit/follow.mjs";
 import { followedReport } from "./motion-audit/followed.mjs";
 import { motionReport, round } from "./motion-audit/report.mjs";
 import { inkLevel } from "./rules/ink.mjs";
+import * as surface from "../surface.mjs";
 
 const USAGE =
   "Usage: node motion-audit.mjs <timeline.json> [fps] [--from s] [--to s] [--out report.json]";
 /* A malformed invocation stops before any frame is exercised, so it can never read as a clean report. */
 function refuse(problem) {
-  console.error(`${problem}\n${USAGE}`);
+  surface.log("usage", { problem, usage: USAGE }, "error");
   process.exit(2);
 }
 const number = (text, name) => {
@@ -420,4 +421,4 @@ const { followed, summary: counts } = followedReport({ film, markOf, dt, found: 
 report.followed = followed;
 summary.followed = counts;
 if (values.out) writeFileSync(values.out, JSON.stringify(report, null, 1) + "\n");
-console.log(JSON.stringify(summary));
+surface.document(summary);

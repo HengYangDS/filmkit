@@ -231,8 +231,10 @@ test("an invocation that names no render is refused with the usage's status", as
 test("the renderer's usage says how it is run: Node on the module", async () => {
   await assert.rejects(run(process.execPath, [MODULE]), (error) => {
     assert.equal(error.code, 2);
+    const record = JSON.parse(error.stderr.trim().split("\n").at(-1));
+    assert.equal(record.event, "usage");
     assert.ok(
-      error.stderr.startsWith("Usage: node native-canvas.mjs render <stage> "),
+      record.problem.startsWith("Usage: node native-canvas.mjs render <stage> "),
       error.stderr,
     );
     return true;

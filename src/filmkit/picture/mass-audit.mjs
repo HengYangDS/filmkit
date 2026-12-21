@@ -43,6 +43,7 @@ import { CONTENT_CENTRE, MASS, massRuns, REVIEWED_BAND } from "./rules/balance.m
 import { massLit } from "./rules/ink.mjs";
 import { sampledRuns } from "./rules/runs.mjs";
 import { StageError } from "./stage-contract.mjs";
+import * as surface from "../surface.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 // The frames drawn between two turns of the event loop, which frees the readbacks of the frames before.
@@ -255,19 +256,18 @@ if (process.argv[1] && realpathSync(process.argv[1]) === SELF) {
       options: { "text-renderer": { type: "string" } },
     });
   } catch (error) {
-    console.error(`${error.message}\n${USAGE}`);
+    surface.log("usage", { problem: error.message, usage: USAGE }, "error");
     process.exit(2);
   }
   const { values, positionals } = parsed;
   if (positionals.length !== 1 || !values["text-renderer"]) {
-    console.error(USAGE);
+    surface.log("usage", { usage: USAGE }, "error");
     process.exit(2);
   }
   try {
-    console.log(JSON.stringify(await measureMass(positionals[0], values["text-renderer"])));
+    surface.document(await measureMass(positionals[0], values["text-renderer"]));
   } catch (error) {
     if (!(error instanceof Refusal || error instanceof StageError)) throw error;
-    console.log(JSON.stringify({ refused: error.message }));
-    process.exitCode = 1;
+    process.exit(surface.problem({ title: error.message }, { command: "mass-audit", status: 1 }));
   }
 }

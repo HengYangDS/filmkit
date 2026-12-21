@@ -57,6 +57,7 @@ import filmkit.media as media
 import filmkit.picture.faults as faults
 import filmkit.released as released
 import filmkit.repository as repository
+import filmkit.surface as surface
 import filmkit.tools as tools
 from filmkit.graph import target
 from filmkit.picture import composition
@@ -516,7 +517,7 @@ def compare_pictures(edition: Edition) -> dict:
         "verdict": "refuse" if findings else "pass",
     }
     repository.write(edition.caption_equivalence, record)
-    print(json.dumps({"verdict": record["verdict"], "findings": len(findings)}))
+    surface.log("compare_pictures", verdict=record["verdict"], findings=len(findings))
     if findings:
         msg = f"The {edition.code} pictures differ beyond their captions: " + "; ".join(findings)
         raise PictureError(msg + next_step(record, edition.code))

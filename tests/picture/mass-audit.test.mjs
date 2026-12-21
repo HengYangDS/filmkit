@@ -257,8 +257,9 @@ test("the tool writes a refusal's reason into its report and exits 1, as the gat
     );
     assert.equal(ran.status, 1, ran.stderr);
     const report = JSON.parse(ran.stdout);
-    assert.deepEqual(Object.keys(report), ["refused"]);
-    assert.match(report.refused, reason);
+    assert.deepEqual(Object.keys(report), ["schema_version", "ok", "problem"]);
+    assert.equal(report.ok, false);
+    assert.match(report.problem.title, reason);
   }
 });
 
@@ -278,8 +279,9 @@ test("a stage whose fonts do not all register is refused in the audit's report, 
     );
     assert.equal(ran.status, 1, ran.stderr);
     const report = JSON.parse(ran.stdout);
-    assert.deepEqual(Object.keys(report), ["refused"]);
-    assert.match(report.refused, reason);
+    assert.deepEqual(Object.keys(report), ["schema_version", "ok", "problem"]);
+    assert.equal(report.ok, false);
+    assert.match(report.problem.title, reason);
   }
 });
 

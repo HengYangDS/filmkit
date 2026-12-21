@@ -20,7 +20,6 @@ SHA-256, text and language its receipt records.
 """
 
 import argparse
-import json
 from importlib.metadata import version
 from pathlib import Path
 
@@ -28,6 +27,7 @@ from mlx_audio.stt.utils import load_model
 
 import filmkit.languages as languages
 import filmkit.repository as repository
+from filmkit import surface
 from filmkit.narration import model_runtime
 from filmkit.narration.receipts import bound_records
 from filmkit.narration.recognition import recognition_units, unit_distance
@@ -71,7 +71,12 @@ def cached_transcript(record: dict, language: str, identity: dict) -> str | None
     cached = repository.read_entry(path, ("wav_sha256", "recognizer", "language", "heard"))
     if cached is None or not isinstance(cached["heard"], str):
         unreadable = {"id": record["id"], "cache": repository.UNREADABLE_ENTRY}
-        print(json.dumps({**unreadable, "entry": repository.relative(path)}), flush=True)
+        surface.log(
+            "transcription.unreadable",
+            level="warn",
+            **unreadable,
+            entry=repository.relative(path),
+        )
         return None
     bound = {"wav_sha256": record["wav_sha256"], "recognizer": identity, "language": language}
     if any(cached.get(key) != value for key, value in bound.items()):
@@ -133,7 +138,7 @@ def main(argv: list[str] | None = None) -> None:
                 "unit_error_rate": rate,
             }
         )
-        print(json.dumps({"id": record["id"], "unit_error_rate": rate}), flush=True)
+        surface.log("transcription.transcribed", id=record["id"], unit_error_rate=rate)
     repository.write(
         options.output,
         {
@@ -144,7 +149,8 @@ def main(argv: list[str] | None = None) -> None:
             "records": results,
         },
     )
+    surface.document({"output": repository.relative(Path(options.output)), "records": len(results)})
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "transcription")

@@ -32,6 +32,7 @@ import { frameContract, PAGE, StageError } from "../picture/stage-contract.mjs";
 import { decodePng } from "./player-frames.mjs";
 import { digestFile, readDelivery } from "./player-read.mjs";
 import { seekPoints } from "./player-verdict.mjs";
+import * as surface from "../surface.mjs";
 
 export { decodePng, digestFile, seekPoints };
 
@@ -319,7 +320,7 @@ export function statusOf(report) {
  * or, for a check that a signal ended, by that signal, now that its receipt is written. */
 export function endAs(report) {
   const pages = report.pages.map((item) => `${item.page}: ${item.verdict}`);
-  console.log(JSON.stringify({ pass: report.pass, error: report.error, pages }));
+  surface.document({ pass: report.pass, error: report.error, pages }, { ok: report.pass === true });
   process.exitCode = statusOf(report);
   if (report.signal) process.kill(process.pid, report.signal);
 }
@@ -382,7 +383,8 @@ if (import.meta.main) {
   try {
     ({ positionals } = parseArgs({ allowPositionals: true }));
   } catch (error) {
-    console.error(error.message);
+    surface.log("usage", { problem: error.message, usage: USAGE }, "error");
+    process.exit(2);
   }
   const [command, ...args] = positionals;
   if (command === "players" && args.length === 2) {
@@ -392,13 +394,13 @@ if (import.meta.main) {
     // written.
     const result = await paintCover(args[0], args[1], args[2]).catch((error) => {
       if (!(error instanceof StageError)) throw error;
-      console.error(`player-check: ${error.message}`);
-      return null;
+      surface.problem({ title: error.message }, { command: "player-check", status: 1 });
+      process.exit(1);
     });
-    if (result !== null) console.log(JSON.stringify(result));
+    if (result !== null) surface.document(result, { ok: result.identical === true });
     process.exitCode = result?.identical ? 0 : 1;
   } else {
-    console.error(USAGE);
+    surface.log("usage", { usage: USAGE }, "error");
     process.exitCode = 2;
   }
 }

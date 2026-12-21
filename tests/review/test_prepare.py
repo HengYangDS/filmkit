@@ -38,7 +38,7 @@ REGISTER_CHECK = register.check
 
 
 def test_prepare_writes_the_round_of_a_ready_build_and_its_prompts_last(
-    root, put, ready, previous, capsys, monkeypatch
+    root, put, ready, previous, monkeypatch
 ):
     asked, words = [], []
 
@@ -53,7 +53,10 @@ def test_prepare_writes_the_round_of_a_ready_build_and_its_prompts_last(
     monkeypatch.setattr(still_scan, "require_film_scan", passing)
     monkeypatch.setattr(register, "check", reported)
     changes = put(root / "notes/changes.md", "- Repairs: 07.6 names all seven checks.\n")
-    folder = prepare(*previous, "--changes", changes)
+    result = review_round.run(
+        ["prepare", "--round", str(ROUND), *map(str, previous), "--changes", str(changes)]
+    )
+    folder = review_files.round_directory(ROUND)
     # Each edition's still scan is asked twice, in the editions' order. The requirement is one
     # of the checks that only read, and a preparation asks those before it derives anything
     # and again when the prompts are written, from the round's own copies of the note and the
@@ -79,7 +82,7 @@ def test_prepare_writes_the_round_of_a_ready_build_and_its_prompts_last(
             *(f"{name}-{code}.{kind}" for code in CODES for name, kind in PROMPTED),
         ]
     )
-    assert json.loads(capsys.readouterr().out) == {
+    assert result == {
         "round": PREPARED,
         "members": 25,
         "prompts": [f"{PREPARED}/prompt-{code}.md" for code in CODES],

@@ -282,9 +282,12 @@ def test_a_document_absent_is_not_written(film, engine):
 
 def test_the_verb_prints_the_report_and_refuses_in_one_line(film, engine, monkeypatch, capsys):
     monkeypatch.setattr(repository, "ROOT", film)
-    cli.main(["adopt", TAG, "--dry-run"])
+    cli.main(["adopt", TAG, "--dry-run", "--json"])
     report = json.loads(capsys.readouterr().out)
     assert report["tag"] == TAG and report["dry_run"] is True
     with pytest.raises(SystemExit) as refusal:
-        cli.main(["adopt", "v9.9.9"])
-    assert str(refusal.value.code).startswith("filmkit adopt: ")
+        cli.main(["adopt", "v9.9.9", "--json"])
+    assert refusal.value.code == 1
+    said = capsys.readouterr()
+    assert said.err.splitlines()[0] == "filmkit adopt: refused"
+    assert json.loads(said.out)["problem"]["title"].startswith("filmkit adopt: ")

@@ -16,7 +16,6 @@ A review round's preparation and a release's record run `check` before they writ
 
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass
 
 from filmkit.graph import narrate_command, nodes, plan, target
@@ -88,17 +87,41 @@ def check(table: nodes.Table | None = None) -> Verified:
     return verified
 
 
-def run(table: nodes.Table | None = None) -> int:
-    """Print what `verify` found and return the command's exit status: 1 where it refuses."""
-    verified = verify(table)
-    for line in verified.refusals:
-        print(f"refused: {line}")
+def run(table: nodes.Table | None = None, *, as_json: bool = False) -> int:
+    """Verify, then render what it found, as the frame or under `as_json` the document, and
+    return the command's exit status: 1 where it refuses."""
+    return report(verify(table), as_json=as_json)
+
+
+def report(verified: Verified, *, as_json: bool = False) -> int:
+    """Render what `verify` found, as the frame or under `as_json` the document, and return the
+    command's exit status: 1 where it refuses."""
+    from filmkit import surface
+
     files = f"{verified.hashed} files hashed"
     if verified.refusals:
-        refused = f"filmkit verify refuses the build ({len(verified.refusals)} refusals); {files}"
-        print(refused, file=sys.stderr)
-        return 1
-    print(
-        f"filmkit verify passes: every node is fresh and passed, every byte accounted for; {files}"
-    )
+        count = len(verified.refusals)
+        surface.problem(
+            surface.Problem(
+                title=f"filmkit verify refuses the build ({count} refusal{'s' * (count != 1)})",
+                evidence="\n".join(verified.refusals),
+                impact="the build is not verified, so no delivery or release may be made from it",
+                fix="run `filmkit plan` for each node's state and why; `filmkit build` makes "
+                "the nodes fresh",
+            ),
+            command="filmkit verify",
+            as_json=as_json,
+            status=1,
+        )
+    if as_json:
+        surface.document({"verdict": "pass", "hashed": verified.hashed, "refusals": []})
+    else:
+        surface.frame(
+            "filmkit verify",
+            "pass",
+            rows=[
+                ("hashed", files),
+                ("state", "every node is fresh and passed, every byte is accounted for"),
+            ],
+        )
     return 0

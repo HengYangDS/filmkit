@@ -3,6 +3,7 @@ convergence says in one line as the edition's refusal, what it raises as a fault
 ended first, and what it refuses before anything runs. A cast that declares `runtime_fit` never
 reaches it: the loader refuses the film first (`tests/test_film_editions.py`)."""
 
+import json
 import subprocess
 import wave
 
@@ -168,10 +169,15 @@ def test_an_error_of_the_host_is_a_fault_and_no_refusal_of_the_edition(
         converge()
     assert failed.value.code == child_processes.UNFINISHED
     said = capsys.readouterr().err
+    assert "filmkit narrate: refused" in said
     if kind is FileNotFoundError:
-        assert said == "No ffmpeg on the path; install it as Homebrew does: brew install ffmpeg\n"
+        assert "No ffmpeg on the path; install it as Homebrew does: brew install" in said
     else:
-        assert said.startswith("Traceback") and said.endswith(f"{words}\n")
+        logged = [json.loads(line) for line in said.splitlines() if line.startswith("{")]
+        assert logged[-1]["event"] == "filmkit.failure"
+        assert logged[-1]["traceback"].startswith("Traceback")
+        assert logged[-1]["traceback"].endswith(f"{words}\n")
+        assert words in said
     record = record_of()
     assert (record["state"], record["unsettled"]) == ("ended", {})
     assert record["fit"] == {
@@ -208,7 +214,11 @@ def test_a_fault_of_the_count_keeps_its_traceback_and_the_record_is_ended_first(
     with pytest.raises(SystemExit) as failed:
         converge()
     assert failed.value.code == child_processes.UNFINISHED
-    assert capsys.readouterr().err.endswith("KeyError: '27'\n")
+    said = capsys.readouterr().err
+    logged = [json.loads(line) for line in said.splitlines() if line.startswith("{")]
+    assert logged[-1]["event"] == "filmkit.failure"
+    assert logged[-1]["traceback"].endswith("KeyError: '27'\n")
+    assert "filmkit narrate: refused" in said and "KeyError: '27'" in said
     record = record_of()
     assert (record["state"], record["unsettled"]) == ("ended", {})
     assert record["fit"] == {

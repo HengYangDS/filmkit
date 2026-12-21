@@ -116,6 +116,8 @@ def cover_refusal(status: int, report: Path, cover: str, painting: Path) -> str 
         return f"the cover check exited with status {status} and no report"
     if status == 0 and found.get("identical"):
         return None
+    if found.get("ok") is False:
+        return found["problem"]["title"]
     painted = repository.relative(painting)
     if found.get("cover_sha256") is None:
         return f"no tracked cover at {cover}; track the painting {painted}"

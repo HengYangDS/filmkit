@@ -54,12 +54,12 @@ from __future__ import annotations
 
 import contextlib
 import shutil
-import sys
 import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from filmkit import surface
 import filmkit.child_processes as child_processes
 import filmkit.repository as repository
 import filmkit.tools as tools
@@ -155,7 +155,13 @@ def run_node(table: nodes.Table, key: str) -> tuple[int, str | None]:
         cause = child_processes.unfinished(error)
         if cause is not None:
             return child_processes.UNFINISHED, f"{key}: {cause}"
-        traceback.print_exc(file=sys.stderr)
+        surface.log(
+            "build.failure",
+            level="error",
+            node=key,
+            error=f"{type(error).__name__}: {error}".rstrip(": "),
+            traceback=traceback.format_exc(),
+        )
         return (
             child_processes.UNFINISHED,
             f"{key}: {type(error).__name__}: {error}".rstrip(": "),
@@ -363,5 +369,5 @@ def held_build(table: nodes.Table, targets: Iterable[str]) -> Built:
         except (OSError, ValueError, KeyError, TypeError) as error:
             # A record the cleanup cannot read ends the cleanup alone: the build's own outcome
             # stands, and the file it could not read stays as it was.
-            print(f"build complete; the cleanup did not finish: {error}", file=sys.stderr)
+            surface.log("build.cleanup", level="warn", error=str(error))
     return built

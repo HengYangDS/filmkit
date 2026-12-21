@@ -37,12 +37,12 @@ Usage: python -m filmkit.narration.judge --language <code>
 from __future__ import annotations
 
 import argparse
-import json
 
 import filmkit.narration.gates as gates
 import filmkit.narration.hearings as hearings
 import filmkit.narration.judgment as judgment
 import filmkit.repository as repository
+from filmkit import surface
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import read_spoken
 from filmkit.narration.receipts import bound_records
@@ -157,15 +157,20 @@ def main(argv: list[str] | None = None) -> None:
         "differing_by_reading": sum(1 for row in rows if row["differing_units_by_reading"]),
         "record": repository.relative(Edition(code).ear_first / RECORD),
     }
-    print(json.dumps(summary), flush=True)
     said = []
     if record["refused"]:
         said += [f"{code}: {len(record['refused'])} of {len(rows)} thoughts are refused"]
         said += judgment.refusal(rows)
     said += judgment.waiting(code, record["for_the_ear"], len(rows))
     if said:
-        raise SystemExit("\n".join(said))
+        surface.problem(
+            surface.Problem(title=said[0], evidence="\n".join(said[1:])),
+            command="judge",
+            as_json=True,
+            status=1,
+        )
+    surface.document(summary)
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "judge")

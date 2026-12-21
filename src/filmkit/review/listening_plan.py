@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import json
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -45,6 +44,7 @@ import filmkit.repository as repository
 import filmkit.script as film_script
 import filmkit.soundtrack.gates as sound_gates
 import filmkit.sources as sources
+import filmkit.surface as surface
 from filmkit.declared import named_fields
 from filmkit.film import FILM, Declared
 from filmkit.narration.pronunciation import PronunciationError, pronunciation
@@ -587,8 +587,8 @@ def main(argv: list[str] | None = None) -> None:
     except ReviewError as error:
         msg = f"listening plan: {error}"
         raise SystemExit(msg) from None
-    print(json.dumps(result, ensure_ascii=False))
+    surface.document(result)
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "listening plan")

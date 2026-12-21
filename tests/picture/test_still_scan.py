@@ -312,7 +312,8 @@ def rescanned(packaged):
 def test_a_film_that_keeps_moving_writes_its_record_and_meets_the_requirement(packaged, capsys):
     edition = packaged.edition
     record = still_scan.scan_film(edition)
-    assert json.loads(capsys.readouterr().out) == {
+    logged = json.loads(capsys.readouterr().err.splitlines()[-1])
+    assert {key: logged[key] for key in ("longest_fine_speech", "over_limit", "scanned")} == {
         "longest_fine_speech": 0,
         "over_limit": 0,
         "scanned": True,
@@ -351,9 +352,13 @@ def test_a_second_scan_of_an_unchanged_film_decodes_nothing(packaged, capsys):
     still_scan.scan_film(packaged.edition)
     still_scan.scan_film(packaged.edition)
     assert packaged.decoded == [(0, 3)]
-    first, second = map(json.loads, capsys.readouterr().out.splitlines())
+    first, second = map(json.loads, capsys.readouterr().err.splitlines())
     assert (first["scanned"], second["scanned"]) == (True, False)
-    assert {**second, "scanned": True} == first
+    shown = ("longest_fine_speech", "over_limit", "scanned")
+    assert {key: second[key] for key in shown} == {
+        **{key: first[key] for key in shown},
+        "scanned": False,
+    }
 
 
 def test_the_run_s_measurement_says_whether_the_film_was_decoded(packaged):

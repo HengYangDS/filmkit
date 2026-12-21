@@ -77,7 +77,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import json
 import re
 import unicodedata
 from collections.abc import Set
@@ -87,6 +86,7 @@ from pypinyin import Style, pinyin
 from pypinyin.constants import PHRASES_DICT
 from pypinyin.seg.mmseg import seg
 
+from filmkit import surface
 import filmkit.languages as languages
 import filmkit.narration.hearings as hearings
 import filmkit.narration.terms as terms
@@ -688,8 +688,8 @@ def main(argv: list[str] | None = None) -> None:
             "occurrence plan; this command proposes declarations with --propose"
         )
         raise SystemExit(message)
-    print(json.dumps(propose(), ensure_ascii=False))
+    surface.document({"reports": propose()})
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "readings")

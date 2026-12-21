@@ -189,8 +189,9 @@ def test_a_pass_with_a_picture_not_judged_names_it_on_the_verdict_s_line(copied,
     # A film mid-migration passes while its picture does not load (engine finding 2): the line
     # that says it passes names each edition whose picture reads were not judged, with the reason.
     (copied / rendering.COMPOSITION_SCRIPT).write_text('throw Error("broken\\nwhile it loads");')
-    cli.main(["check", "--read-only"])
-    (line,) = capsys.readouterr().out.splitlines()
+    cli.main(["check", "--read-only", "--json"])
+    document = json.loads(capsys.readouterr().out)
+    assert (document["schema_version"], document["verdict"]) == (1, "pass")
     loaded = "The composition does not load: broken"
     read = f"it read the source at {sources.manifest()['commit']}: 1 document, 2 section names"
     # The sample's references were bound before the binding asked for a qualification.
@@ -198,7 +199,7 @@ def test_a_pass_with_a_picture_not_judged_names_it_on_the_verdict_s_line(copied,
         f"references: {code}: its reference holds no qualification (filmkit qualify)"
         for code in ("zh", "en")
     )
-    assert line == (
+    assert document["passed"] == (
         f"filmkit check passes the questions it judged; {read} and 2 quotations; not judged: "
         f"picture_reads: zh: {loaded} | picture_reads: en: {loaded} | {unqualified}"
     )
@@ -266,17 +267,19 @@ def listing(root) -> dict[str, bytes]:
 def test_a_read_only_check_writes_no_file_whether_it_passes_or_refuses(copied, capsys):
     before = listing(copied)
     cli.main(["check", "--read-only"])
-    assert "filmkit check passes" in capsys.readouterr().out
+    assert capsys.readouterr().out.splitlines()[0] == "filmkit check: pass"
     assert listing(copied) == before
     (copied / "picture/index.html").unlink()
     before = listing(copied)
     with pytest.raises(SystemExit) as refused:
         cli.main(["check", "--read-only"])
     assert refused.value.code == 1
-    # Each finding is printed; the refusal is one line on standard error.
+    # Each finding is evidence in the refusal frame on standard error, and nothing on standard
+    # output.
     said = capsys.readouterr()
-    assert said.out.splitlines()[0].startswith("template: no ")
-    assert said.err.splitlines() == ["filmkit check refuses the sources: 1 finding"]
+    assert said.out == ""
+    assert said.err.splitlines()[0] == "filmkit check: refused"
+    assert "template: no " in " ".join(said.err.split())
     assert listing(copied) == before
 
 

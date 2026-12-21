@@ -11,6 +11,7 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
 import { launchBrowser } from "./headless-browser.mjs";
+import * as surface from "../surface.mjs";
 
 const USAGE = "Usage: node whole-turns.mjs <turns.json>";
 /* A turn paints when it holds this share of a circle's ink: those that failed in the measurements held none of it,
@@ -94,13 +95,14 @@ if (import.meta.main) {
   try {
     ({ positionals } = parseArgs({ allowPositionals: true }));
   } catch (error) {
-    console.error(error.message);
+    surface.log("usage", { problem: error.message, usage: USAGE }, "error");
+    process.exit(2);
   }
   if (positionals.length !== 1) {
-    console.error(USAGE);
+    surface.log("usage", { usage: USAGE }, "error");
     process.exitCode = 2;
   } else {
     const { draws } = JSON.parse(await readFile(positionals[0], "utf8"));
-    console.log(JSON.stringify(await paintedTurns(distinctTurns(draws))));
+    surface.document(await paintedTurns(distinctTurns(draws)));
   }
 }

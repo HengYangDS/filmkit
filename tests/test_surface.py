@@ -70,9 +70,12 @@ def test_every_retired_command_and_withdrawn_option_refuses_naming_its_replaceme
         for option, replacement in withdrawn.items():
             with pytest.raises(SystemExit) as ended:
                 cli.main([verb, option])
-            # A one-line refusal, which Python prints to standard error as it exits 1.
+            # A refusal on standard error, ending 1, whose problem names the replacement.
             refused = f"filmkit {verb} {option} is withdrawn: run {replacement}"
-            assert (ended.value.code, capsys.readouterr().out) == (refused, ""), option
+            said = capsys.readouterr()
+            assert (ended.value.code, said.out) == (1, ""), option
+            assert said.err.splitlines()[0] == f"filmkit {verb}: refused", option
+            assert refused in " ".join(said.err.split()), option
     # With the options the films' gates and tasks pass, so that none of them is read.
     for module, verb in retired.VERBS.items():
         done = subprocess.run(

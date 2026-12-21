@@ -18,15 +18,15 @@ their digests, read before the preview staged and again after it judged. Unless 
 the folder then holds the picture drawn from the captioned stage at
 60 fps in `renderer.spans()` spans with its receipt, `preview.mp4` with the soundtrack's stretch
 muxed in the film package's audio arguments, and its still scan in the stretch's own times. The
-preview prints each gated finding in the gate's words, each still run at the limit, and, for its
+preview logs each gated finding in the gate's words, each still run at the limit, and, for its
 audits and for its draw apart, the CPU time of its own process and its children over the step's
-wall time, host rule 3's first measure; it exits 1 where a gated finding or a still run at the
-limit stands, 0 otherwise.
+wall time, host rule 3's first measure; it writes the judgement as its one document on standard
+output, and exits 1 where a gated finding or a still run at the limit stands, 0 otherwise. Where
+the host lacks a program the draw or the mux starts, it refuses with status 2.
 """
 
 from __future__ import annotations
 
-import json
 import math
 import re
 import resource
@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING
 
 import filmkit.child_processes as child_processes
 import filmkit.repository as repository
+import filmkit.surface as surface
 from filmkit.captions.documents import chapter_bounds
 from filmkit.delivery.packaging import audio_arguments
 from filmkit.picture import gates, renderer, rendering, still_scan
@@ -60,7 +61,9 @@ WORK = Path("build/runtime/work/preview")
 JUDGED = ("composition_sha256", "timeline_sha256")
 
 
-def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) -> int:
+def preview(
+    code: str, chapter: int | None, span: str | None, audit_only: bool, as_json: bool = True
+) -> int:
     """Preview the stretch of edition `code` that `chapter` or `span` names, or the whole edition;
     with `audit_only`, stage and judge it alone. The exit status: 1 where a gated finding or a
     still run at the limit stands, 2 where the host lacks a program the draw or the mux starts."""
@@ -72,8 +75,16 @@ def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) 
         raise PictureError(held)
     lacking = [] if audit_only else build.lacking(chain.MEDIA)
     if lacking:
-        print("\n".join(lacking), file=sys.stderr)
-        return child_processes.UNFINISHED
+        surface.problem(
+            surface.Problem(
+                title=f"The {code} preview cannot draw or mux without programs this host lacks",
+                evidence="; ".join(lacking),
+                fix="Install each program as Homebrew does, then run the preview again",
+            ),
+            command="filmkit preview",
+            as_json=as_json,
+            status=child_processes.UNFINISHED,
+        )
     timeline = repository.read(edition.timeline)
     start, end = stretch(timeline, edition.runtime_in(timeline), chapter, span)
     folder = repository.ROOT / WORK / f"{code}-{start}-{end}"
@@ -100,10 +111,10 @@ def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) 
         changed = [now.path for name, now in again.items() if bound[name].sha256 != now.sha256]
         if changed:
             raise PictureError(f"{', '.join(changed)} changed while the {code} preview judged it")
-        judgement(
-            folder, (start, end), {name: state.sha256 for name, state in bound.items()}, judged
-        )
+        bound_shas = {name: state.sha256 for name, state in bound.items()}
+        judged_record = judgement(folder, (start, end), bound_shas, judged)
         if audit_only:
+            publish(judged_record, tuple(bound_shas), as_json=as_json)
             return 1 if judged.gated else 0
         with measured("draw"):
             draw(picture, end - start)
@@ -115,11 +126,16 @@ def preview(code: str, chapter: int | None, span: str | None, audit_only: bool) 
             raise PictureError(str(error)) from error
         repository.write(folder / "stills.json", record)
         if record["over_limit"]:
-            print(
-                f"The {code} preview holds a still picture with "
-                f"{still_scan.limit_words(record['limit_seconds'])}: "
-                f"{still_scan.still_pictures(record['over_limit'])}"
+            surface.log(
+                "preview.still",
+                level="error",
+                text=(
+                    f"The {code} preview holds a still picture with "
+                    f"{still_scan.limit_words(record['limit_seconds'])}: "
+                    f"{still_scan.still_pictures(record['over_limit'])}"
+                ),
             )
+        publish(judged_record, tuple(bound_shas), as_json=as_json)
         return 1 if judged.gated or record["over_limit"] else 0
     finally:
         holder.unlink(missing_ok=True)
@@ -170,9 +186,10 @@ def judged_inputs(edition: Edition) -> dict[str, State]:
     return {name: records.stated(place) for name, place in named.items()}
 
 
-def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.Judgement) -> None:
-    """Write the preview's judgement beside its reports and print it: each gated finding in one
-    line, then its verdict, its stretch, the frames the frame audit checked and what it judged."""
+def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.Judgement) -> dict:
+    """Write the preview's judgement beside its reports and log each gated finding; returns the
+    judgement record, whose verdict, stretch, frames checked and bound inputs `publish` writes as
+    the document."""
     record = {
         "stretch": list(bounds),
         **bound,
@@ -187,19 +204,40 @@ def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.
     }
     repository.write(folder / "judgement.json", record)
     for finding in judged.gated:
-        print(finding)
+        surface.log("preview.gated", level="error", text=finding)
+    return record
+
+
+def publish(record: dict, bound: tuple[str, ...], *, as_json: bool = True) -> None:
+    """Write the preview's judgement as the document under `as_json`, else as the frame."""
     shown = ("verdict", "stretch", "frames_checked", *bound)
-    print(json.dumps({key: record[key] for key in shown}))
+    fields = {key: record[key] for key in shown}
+    if as_json:
+        surface.document(fields)
+        return
+    start, end = record["stretch"]
+    rows = [
+        ("stretch", f"{start}-{end} s"),
+        ("frames checked", record["frames_checked"]),
+        *((name, record[name]) for name in bound),
+    ]
+    surface.frame("filmkit preview", record["verdict"], rows=rows, reasons=record["gated_findings"])
 
 
 @contextmanager
 def measured(step: str) -> Iterator[None]:
-    """Print host rule 3's first measure of a step: the CPU time it spent (`spent`) over its wall
+    """Log host rule 3's first measure of a step: the CPU time it spent (`spent`) over its wall
     time, both in seconds."""
     before, started = spent(), time.monotonic()
     yield
     cpu, wall = spent() - before, time.monotonic() - started
-    print(f"{step}: {cpu:.1f} s of CPU over {wall:.1f} s of wall time, {cpu / wall:.2f}")
+    surface.log(
+        "preview.measured",
+        step=step,
+        cpu=round(cpu, 1),
+        wall=round(wall, 1),
+        ratio=round(cpu / wall, 2),
+    )
 
 
 def spent() -> float:

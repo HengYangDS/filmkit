@@ -3,6 +3,7 @@ place the engine's code reads the canvas's pin from, and how it refuses where it
 unreadable or partial."""
 
 import importlib
+import json
 import shutil
 from pathlib import Path
 
@@ -151,4 +152,12 @@ def test_the_records_command_runs_without_a_record_and_writes_the_tracked_bytes(
     monkeypatch.setattr(released, "RECORD", tmp_path / "released.json")
     released.main()
     assert released.RECORD.read_bytes() == tracked
-    assert capsys.readouterr().out.startswith("released.json: ")
+    document = json.loads(capsys.readouterr().out)
+    record = released.compute(ENGINE)
+    assert document == {
+        "schema_version": 1,
+        "ok": True,
+        "record": "released.json",
+        "npm": len(record["npm"]),
+        "python": len(record["python"]),
+    }

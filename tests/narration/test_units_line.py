@@ -5,6 +5,7 @@ import json
 
 import pronounced
 import pytest
+from converging import refused_with
 from declaring import edition_values
 
 import filmkit.film as film
@@ -80,9 +81,7 @@ def test_a_take_whose_alignment_misses_its_text_names_the_word_with_no_window(na
 
 def test_judge_names_each_word_a_refused_take_is_heard_to_say_otherwise(narrated, voiced):
     said(narrated, voiced, "Half tiers.", "Half tears.")
-    with pytest.raises(SystemExit) as refused:
-        narration_judge.main(["--language", "en"])
-    assert str(refused.value).splitlines() == [
+    assert refused_with(lambda: narration_judge.main(["--language", "en"])) == [
         "en: 1 of 2 thoughts are refused",
         '  26.1: units: it is heard to say other words than its text: "tiers" at 0.55 to 0.95 s',
     ]
@@ -123,8 +122,8 @@ def test_a_dictionary_not_in_place_stops_the_judgment_before_any_model_loads(
 def test_a_convergence_stops_before_its_first_effect_without_the_dictionary(narrated, voiced):
     said(narrated, voiced, "It is labelled.", "It is labeled.")
     (repository.ROOT / narration_cmudict.PLACE).unlink()
-    with pytest.raises(SystemExit, match="filmkit supply"):
-        cli.main(["narrate", "--edition", "en"])
+    lines = refused_with(lambda: cli.main(["narrate", "--edition", "en", "--json"]))
+    assert any("filmkit supply" in line for line in lines)
     assert not (Edition("en").ear_first / narration_converge.RECORD).exists()
 
 
@@ -320,8 +319,7 @@ def clear_of(monkeypatch, values: dict, *records: film.Heard) -> None:
 def test_judge_names_a_thought_for_the_ear_apart_and_exits_1(narrated, voiced, monkeypatch, capsys):
     narrated([voiced(), voiced()])
     clear_of(monkeypatch, {"01": 18.4, "02": 17.4})
-    with pytest.raises(SystemExit) as waiting:
-        narration_judge.main(["--language", "en"])
+    lines = refused_with(lambda: narration_judge.main(["--language", "en"]))
     record = repository.read(Edition("en").ear_first / narration_judge.RECORD)
     second = record["thoughts"][1]
     assert record["refused"] == {}
@@ -334,12 +332,11 @@ def test_judge_names_a_thought_for_the_ear_apart_and_exits_1(narrated, voiced, m
             "line_db": 18.0,
         }
     }
-    assert str(waiting.value).splitlines() == [
+    assert lines == [
         "en: 1 of 2 thoughts wait for the owner's ear",
         f"  26.2: {second['path']} ({second['wav_sha256']}) reads 17.4 dB, under its line of "
         "18.0 dB",
     ]
-    assert json.loads(capsys.readouterr().out)["for_the_ear"] == 1
     # The owner hears that take clear: the edition is accepted.
     heard = record_of("clarity", take=second["wav_sha256"], thought="26.2")
     clear_of(monkeypatch, {"01": 18.4, "02": 17.4}, heard)

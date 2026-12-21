@@ -192,7 +192,10 @@ def test_a_heard_take_is_kept_when_another_thought_of_its_segment_is_retaken(
         assert hearings.settling(records, record.thought, child["wav_sha256"]) == {"units": record}
     assert hearings.stale(records, [after]) == ([], [])
     select(after)
-    assert json.loads(capsys.readouterr().out.splitlines()[-1])["selected"] == 1
+    logged = [
+        json.loads(line) for line in capsys.readouterr().err.splitlines() if line.startswith("{")
+    ]
+    assert [line for line in logged if line["event"] == "selection.selected"][-1]["selected"] == 1
 
 
 def test_a_heard_thought_whose_reference_recording_changed_is_made_anew(
@@ -306,7 +309,7 @@ def test_the_dry_run_names_each_thought_it_keeps(engine, voiced, monkeypatch, ca
     standing = sorted(path for path in folder.rglob("*") if path.is_file())
     capsys.readouterr()
     synthesis.main(arguments("--dry-run"))
-    (line,) = map(json.loads, capsys.readouterr().out.splitlines())
+    line = json.loads(capsys.readouterr().out)["plans"][0]
     assert (line["state"], line.get("kept")) == ("generate", takes)
     assert sorted(path for path in folder.rglob("*") if path.is_file()) == standing
     assert said(engine) == []
@@ -358,7 +361,7 @@ def test_a_planned_thought_that_stands_with_another_take_is_left_to_the_narratio
     hear(monkeypatch, heard("26.2", heard_take))
     capsys.readouterr()
     synthesis.main(arguments("--dry-run"))
-    (line,) = map(json.loads, capsys.readouterr().out.splitlines())
+    line = json.loads(capsys.readouterr().out)["plans"][0]
     assert (line["state"], line.get("kept")) == ("generate", None)
     engine.said.clear()
     after = narrated()

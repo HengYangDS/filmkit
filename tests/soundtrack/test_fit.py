@@ -19,10 +19,16 @@ from filmkit.soundtrack.policy import PausePolicyError
 from filmkit.specification import RATE
 
 
+LOG_HEAD = ("time", "level", "event")
+
+
 def reported(capsys) -> dict[str, dict]:
-    """The lines that fit printed, by the policy each reports."""
-    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    return {line["policy"]: line for line in lines}
+    """The log records that fit wrote, by the policy each reports."""
+    records = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
+    return {
+        record["policy"]: {k: v for k, v in record.items() if k not in LOG_HEAD}
+        for record in records
+    }
 
 
 def declare(edition, **fields) -> dict:
@@ -371,10 +377,10 @@ def test_each_policy_is_printed_as_it_is_measured(two_chapters, capsys, monkeypa
     measured = soundtrack_fit.measured
 
     def watching(name, *rest):
-        printed.append((name, len(capsys.readouterr().out.splitlines())))
+        printed.append((name, len(capsys.readouterr().err.splitlines())))
         return measured(name, *rest)
 
     monkeypatch.setattr(soundtrack_fit, "measured", watching)
     soundtrack_fit.fit(two_chapters, {"shorter": {"designed_pauses": shorter}})
-    # The script's own line is out before the variant is measured.
+    # The script's own record is out before the variant is measured.
     assert (printed, count.tried) == ([("declared", 0), ("shorter", 1)], [0.45, 0.4])

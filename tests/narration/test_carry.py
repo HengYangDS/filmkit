@@ -112,9 +112,17 @@ def files(folder: Path) -> dict[str, bytes]:
     return {path.as_posix(): path.read_bytes() for path in folder.rglob("*") if path.is_file()}
 
 
-def states(out: str) -> dict[str, str | None]:
-    """What a synthesis's lines report of each segment."""
-    return {line["id"]: line.get("state") for line in map(json.loads, out.splitlines())}
+def states(capsys) -> dict[str, str | None]:
+    """What a synthesis reports of each segment: its dry-run plans or its log records."""
+    captured = capsys.readouterr()
+    plans = json.loads(captured.out).get("plans") if captured.out.strip() else None
+    if plans is not None:
+        return {plan["id"]: plan["state"] for plan in plans}
+    return {
+        line["id"]: line.get("state")
+        for line in map(json.loads, captured.err.splitlines())
+        if line.get("event") == "narrate.segment"
+    }
 
 
 def handed(*_args, **_kwargs):
@@ -133,11 +141,11 @@ def test_a_renamed_part_carries_every_take_and_narrates_none(
     assert dataclasses.replace(former, contract_sha256=request.contract_sha256) == request
     capsys.readouterr()
     synthesis.main(arguments(code, "--dry-run"))
-    assert states(capsys.readouterr().out) == {"01": "carry", "02": "carry"}
+    assert states(capsys) == {"01": "carry", "02": "carry"}
     monkeypatch.setattr(processes, "count", lambda: 2)
     monkeypatch.setattr(processes, "narrate", handed)
     synthesis.main(arguments(code))
-    assert states(capsys.readouterr().out) == {"01": "carried", "02": "carried"}
+    assert states(capsys) == {"01": "carried", "02": "carried"}
     assert (len(voice.calls), voice.snapshots) == (calls, loaded)
     after = records(code)
     for job in synthesis.speech_plan(request):
@@ -162,7 +170,7 @@ def test_a_renamed_part_carries_every_take_and_narrates_none(
     # The other edition's part kept its bytes, and its takes are reused as before.
     other = "en" if code == "zh" else "zh"
     synthesis.main(arguments(other))
-    assert states(capsys.readouterr().out) == {"01": "reused", "02": "reused"}
+    assert states(capsys) == {"01": "reused", "02": "reused"}
     assert records(other) == before[other]
 
 
@@ -188,7 +196,7 @@ def test_a_take_made_before_two_releases_renames_is_found_by_the_second_former_j
     assert record == before["01"]
     capsys.readouterr()
     synthesis.main(arguments("zh"))
-    assert states(capsys.readouterr().out) == {"01": "carried", "02": "carried"}
+    assert states(capsys) == {"01": "carried", "02": "carried"}
     assert len(voice.calls) == calls
     carried = [record["carried_from"] for record in records("zh").values()]
     assert carried == [[record["fingerprint"]] for record in before.values()]
@@ -249,7 +257,7 @@ def test_a_renamed_former_take_left_without_its_recording_refuses_the_narration(
     kept, calls = files(tmp_path / "audio-zh"), len(voice.calls)
     capsys.readouterr()
     synthesis.main(arguments("zh", "--dry-run"))
-    assert states(capsys.readouterr().out) == {"01": "refuse", "02": "carry"}
+    assert states(capsys) == {"01": "refuse", "02": "carry"}
     with pytest.raises(SystemExit, match="^zh: An unresolved recording exists"):
         synthesis.main(arguments("zh"))
     assert (files(tmp_path / "audio-zh"), len(voice.calls)) == (kept, calls)
@@ -287,7 +295,7 @@ def test_a_declared_word_carries_every_take_and_narrates_none(tmp_path, voice, m
     monkeypatch.setattr(processes, "count", lambda: 2)
     monkeypatch.setattr(processes, "narrate", handed)
     synthesis.main(arguments("zh"))
-    assert states(capsys.readouterr().out) == {"01": "carried", "02": "carried"}
+    assert states(capsys) == {"01": "carried", "02": "carried"}
     assert (len(voice.calls), voice.snapshots) == (calls, loaded)
     for segment, record in records("zh").items():
         take = before[segment]
@@ -322,7 +330,7 @@ def test_a_dry_run_after_an_edit_of_the_pronunciation_names_what_it_carries(
     kept, calls = files(tmp_path / "audio-zh"), len(voice.calls)
     capsys.readouterr()
     synthesis.main(arguments("zh", "--dry-run"))
-    assert states(capsys.readouterr().out) == {"01": "carry", "02": "generate"}
+    assert states(capsys) == {"01": "carry", "02": "generate"}
     assert (files(tmp_path / "audio-zh"), len(voice.calls)) == (kept, calls)
 
 
@@ -336,7 +344,7 @@ def test_a_file_named_as_a_receipt_that_cannot_be_read_states_no_digest(tmp_path
     calls = len(voice.calls)
     capsys.readouterr()
     synthesis.main(arguments("zh"))
-    assert states(capsys.readouterr().out) == {"01": "carried", "02": "carried"}
+    assert states(capsys) == {"01": "carried", "02": "carried"}
     assert (len(voice.calls), damaged.read_text()) == (calls, '{"truncated": ')
 
 
@@ -455,7 +463,7 @@ def test_an_edit_narrates_anew_a_segment_whose_former_take_does_not_stand(tmp_pa
     edited(tmp_path, targets=[word("核验", "hé yàn")])
     capsys.readouterr()
     synthesis.main(arguments("zh", "--dry-run"))
-    assert states(capsys.readouterr().out) == {"01": "carry", "02": "generate"}
+    assert states(capsys) == {"01": "carry", "02": "generate"}
     synthesis.main(arguments("zh"))
     after = records("zh")
     assert after["01"]["carried_from"] == [before["01"]["fingerprint"]]

@@ -31,11 +31,12 @@ segment's spoken text among them, through the edition's pronunciation; for each 
 Han character and per run of Latin letters and digits of its words as
 `filmkit.narration.thought_groups.segment_words` gives them, its thoughts or else its text as one, a
 segment that states no text read as an empty text, each 0.2 s long, 0.5 s between thoughts and 1.0 s
-before each segment; its anchors as `place` gives them; and no captions. The command prints each
-edition's anchors with their thought, words and units and, where the edition's timeline holds them,
-their times, and names each id that one edition marks in a segment and the other does not, which
-refuses nothing; times that are stale, of other marks than the script's, are named stale and not
-given. With --json it prints the same as one document. A film's own tests take the derived timeline
+before each segment; its anchors as `place` gives them; and no captions. Without `--json` the
+command renders each edition's anchors as a frame, with their thought, words and units and, where
+the edition's timeline holds them, their times, and names each id that one edition marks in a
+segment and the other does not, which refuses nothing; times that are stale, of other marks than
+the script's, are named stale and not given. With `--json` it writes the report as one document.
+A film's own tests take the derived timeline
 and the anchors of a timeline of other words from `filmkit.api` (`derived_timeline`,
 `place_anchors`).
 
@@ -45,11 +46,11 @@ Usage: python -m filmkit.narration.anchors [--json]
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import re
 from dataclasses import dataclass
 
+from filmkit import surface
 import filmkit.repository as repository
 import filmkit.script as film_script
 from filmkit.film import FILM, timeline_values
@@ -387,28 +388,34 @@ def _times(placed: dict | None) -> dict:
     return {} if placed is None else {"start": placed["start"], "end": placed["end"]}
 
 
-def printed(listed: dict) -> list[str]:
-    """The report as lines: each edition's anchors, then the ids one edition alone marks."""
-    lines = []
+def framed(listed: dict) -> None:
+    """Write the report as human frames: each edition's anchors, then the ids one edition alone
+    marks."""
     for code, edition in listed["editions"].items():
-        rows = [(sid, row) for sid, rows in edition["segments"].items() for row in rows]
+        rows = []
+        for sid, entries in edition["segments"].items():
+            for row in entries:
+                first, after = row["units"]
+                times = f"  {row['start']:.2f}-{row['end']:.2f} s" if "start" in row else ""
+                value = f"{row['id']}  units {first}-{after}{times}  {row['words']}"
+                rows.append((f"{sid}.{row['thought']}", value))
         source = edition["timeline"]
+        reasons, next_step = [], None
         if edition["stale"]:
-            times = f"the times in {source} are stale: run {target('assemble', code)}"
+            reasons.append(f"the times in {source} are stale")
+            next_step = target("assemble", code)
+        elif source:
+            reasons.append(f"times from {source}")
         else:
-            times = f"times from {source}" if source else "no timeline holds their times"
+            reasons.append("no timeline holds their times")
         count = f"{len(rows)} anchor{'s' * (len(rows) != 1)} in {len(edition['segments'])} segment"
-        lines.append(f"{code}: {count}{'s' * (len(edition['segments']) != 1)}; {times}")
-        for sid, row in rows:
-            first, after = row["units"]
-            times = f"  {row['start']:.2f}-{row['end']:.2f} s" if "start" in row else ""
-            name = f"{sid}.{row['thought']}"
-            lines.append(f"  {name}  {row['id']}  units {first}-{after}{times}  {row['words']}")
-    lines.append("Marked in one edition only:")
-    lines += [f"  {r['edition']} {r['segment']} {r['id']}" for r in listed["one_edition"]] or [
-        "  none"
-    ]
-    return lines
+        state = f"{code}: {count}{'s' * (len(edition['segments']) != 1)}"
+        surface.frame("anchors", state, rows=rows, reasons=reasons, next_step=next_step)
+    alone = [(f"{r['edition']} {r['segment']}", r["id"]) for r in listed["one_edition"]]
+    if alone:
+        surface.frame("anchors", "marked in one edition only", rows=alone)
+    else:
+        surface.frame("anchors", "marked in one edition only: none")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -420,8 +427,11 @@ def main(argv: list[str] | None = None) -> None:
     except AnchorError as error:
         raise SystemExit(str(error)) from None
     listed = report(marked, {code: film_script.read(code) for code in CODES})
-    print(json.dumps(listed, ensure_ascii=False) if options.json else "\n".join(printed(listed)))
+    if options.json:
+        surface.document(listed)
+    else:
+        framed(listed)
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "anchors")

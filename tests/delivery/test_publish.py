@@ -75,9 +75,11 @@ def test_an_unknown_asset_set_is_refused(site):
 
 
 def test_a_dry_run_prints_the_notes_and_the_set_and_sends_nothing(site, capsys):
-    cli.main(["publish", TAG, "--title", TITLE, "--intro", str(site.intro), "--dry-run"])
+    cli.main(["publish", TAG, "--title", TITLE, "--intro", str(site.intro), "--dry-run", "--json"])
     report = json.loads(capsys.readouterr().out)
     assert report == {
+        "schema_version": 1,
+        "ok": True,
         "tag": TAG,
         "set": "viewing",
         "assets": list(publish.asset_names(site.release, publish.VIEWING)),
@@ -215,17 +217,25 @@ def test_a_draft_page_with_other_notes_has_its_notes_edited_before_the_upload(si
     assert commands[:4] == ["view", "edit", "view", "upload"]
 
 
-def test_the_verb_refuses_an_intro_file_it_cannot_read(site):
+def test_the_verb_refuses_an_intro_file_it_cannot_read(site, capsys):
     missing = site.base / "missing.md"
     with pytest.raises(SystemExit) as stopped:
-        cli.main(["publish", TAG, "--title", TITLE, "--intro", str(missing)])
-    assert str(stopped.value).startswith(f"The intro file {missing} cannot be read: ")
+        cli.main(["publish", TAG, "--title", TITLE, "--intro", str(missing), "--json"])
+    assert stopped.value.code == 1
+    said = capsys.readouterr()
+    assert said.err.splitlines()[0] == "filmkit publish: refused"
+    assert json.loads(said.out)["problem"]["title"].startswith(
+        f"The intro file {missing} cannot be read: "
+    )
 
 
-def test_the_verb_refuses_an_empty_title(site):
+def test_the_verb_refuses_an_empty_title(site, capsys):
     with pytest.raises(SystemExit) as stopped:
-        cli.main(["publish", TAG, "--title", "  ", "--intro", str(site.intro)])
-    assert str(stopped.value) == "The release page needs a title: name it with --title"
+        cli.main(["publish", TAG, "--title", "  ", "--intro", str(site.intro), "--json"])
+    assert stopped.value.code == 1
+    assert json.loads(capsys.readouterr().out)["problem"]["title"] == (
+        "The release page needs a title: name it with --title"
+    )
     assert site.calls() == []
 
 

@@ -584,6 +584,7 @@ def run(
     cwd: Path,
     seconds: float = 2 * STOP_SECONDS,
     env: dict[str, str] | None = None,
+    stdout: int | None = None,
 ) -> None:
     """Run one child to its end, taking the requests to end while it runs (`terminable`). A
     wait that is cut short, by a request or by a failure, asks the child to end (SIGTERM) and
@@ -591,13 +592,14 @@ def run(
     wait for its own children, unless the caller names a longer wait for a child whose
     children run children of their own. An exit other than 0 raises
     `subprocess.CalledProcessError`, as `subprocess.run` does with `check`. The child runs in the
-    environment `env` names, or in this process's where it names none."""
+    environment `env` names, or in this process's where it names none, and writes its standard
+    output where `stdout` names, or to this process's."""
     child = None
     with terminable():
         try:
             # A request that arrives while the child starts is acted on once it is held here.
             with held():
-                child = subprocess.Popen(command, cwd=cwd, env=env)
+                child = subprocess.Popen(command, cwd=cwd, env=env, stdout=stdout)
             status = child.wait()
         except BaseException:
             if child is not None:

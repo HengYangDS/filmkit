@@ -37,7 +37,7 @@ any file is written:
 Which files are film-bound is declared once, in the film's declaration (design decision 15 of
 build-a-film-by-its-verbs). The command takes no list from the record it replaces, which would
 be a second copy beside that declaration. What the declared set changes of the list the replaced
-record held is printed beside the version line, each path that left the list and each that
+record held is reported beside the version line, each path that left the list and each that
 joined it: a report, for which nothing is refused.
 
 The record states the film's version; each edition's soundtrack and both its staged documents by
@@ -47,9 +47,9 @@ for it; each film's FFmpeg, the one that runs, to which `filmkit verify` has hel
 that encodes; each UHD picture the renderer drew by the drawn-frame digest its receipt states;
 the stated sources in sorted order, each once, with its current SHA-256; and every asset an
 edition publishes with its size and SHA-256, in the order it publishes them, the
-checksums file last. The command prints each film's floor or that it has none: a film without
-one does not pass the comparison until its record states one. It also prints the version of the
-record it replaces beside the version it writes. A record of the version already recorded is
+checksums file last. The command's frame states each film's floor or that it has none: a film
+without one does not pass the comparison until its record states one. It also states the version
+of the record it replaces beside the version it writes. A record of the version already recorded is
 written again before its tag, after a review was recorded again or an edition rebuilt, so the
 same version is no refusal: whether that version is released is the tag's to say.
 
@@ -66,8 +66,8 @@ a delivery lays its members out (`filmkit.delivery.folder.copy`), a clone where 
 clones. The staged set is held to the record, the release folder is
 removed and the staged one renamed to it. A run that writes removes the sibling first where an
 interrupted run left it. The manifest is written, and then the changelog with the version's
-section. `--dry-run` asks and refuses as a run does, prints the section and the record, and
-changes no file.
+section. `--dry-run` asks and refuses as a run does, writes the section and the record as text
+after the frame, and changes no file.
 
 A refusal, and a failure while staging, leave the release folder, the tracked manifest and the
 changelog as they were. A run that stops in its last three steps keeps its traceback, in one of
@@ -85,6 +85,7 @@ Run by `filmkit release [--replace] [--dry-run]` (`filmkit.graph.cli`).
 from __future__ import annotations
 
 import datetime
+import json
 import shutil
 import subprocess
 from contextlib import contextmanager
@@ -102,6 +103,7 @@ import filmkit.film as film_declaration
 import filmkit.picture.rendering as picture_rendering
 import filmkit.production as production
 import filmkit.repository as repository
+import filmkit.surface as surface
 from filmkit.delivery.reproduction import (
     CHECKSUMS,
     MANIFEST,
@@ -533,15 +535,17 @@ def filled_changelog(written: Release, replaced: Release | None) -> str | None:
     raise ReproductionError(msg)
 
 
-def write(*, replace: bool, dry_run: bool) -> None:
+def write(*, replace: bool, dry_run: bool, json_output: bool = False) -> dict:
     """Record the release of the sources the declaration states: verify the build by its run
     records (`filmkit.graph.verify`), ask,
     build the record and hold it to the manifest's rules, fill the changelog's section of the
     version, refuse a release or sibling path that is no folder of the command's own, refuse a
-    release folder that holds other bytes unless `replace` says to replace it, print what the
-    record replaces, what its sources change of the replaced list and each film's floor, then
-    stage the assets, write the manifest and then the changelog. With `dry_run` the section and
-    the record are printed and no file changes."""
+    release folder that holds other bytes unless `replace` says to replace it, report in one
+    frame what the record replaces, what its sources change of the replaced list, each film's
+    floor and the changelog's section, then stage the assets, write the manifest and then the
+    changelog. With `dry_run` the section and the record are written as text after the frame and
+    no file changes. The result is one value, written as the machine document under
+    `json_output` (`filmkit.surface`)."""
     try:
         graph_verify.check()
     except graph_verify.VerifyError as error:
@@ -562,30 +566,71 @@ def write(*, replace: bool, dry_run: bool) -> None:
         if replaced is None
         else f"replaces a record of {replaced.version}"
     )
-    print(f"This record of {written.version} {said}.")
-    print("\n".join([*source_lines(written, replaced), *floor_lines(written)]))
+    lines = source_lines(written, replaced)
+    floors = floor_lines(written)
+    section = None if filled is None else changelog.sections(filled, written.version)[0]
+    rows: list[tuple[str, str]] = [("version", f"{written.version} {said}")]
+    rows += [("sources", line) for line in lines]
+    rows += [("floor", line) for line in floors]
     if filled is None:
-        print(
+        stands = (
             f"The section of {written.version} in {changelog.CHANGELOG} stands, its figures the "
             "records'."
         )
+        rows.append(("changelog", stands))
+    elif dry_run:
+        rows.append(
+            (
+                "changelog",
+                f"The section of {written.version} that {changelog.CHANGELOG} would take:",
+            )
+        )
     if dry_run:
-        if filled is not None:
-            print(f"The section of {written.version} that {changelog.CHANGELOG} would take:")
-            print(changelog.sections(filled, written.version)[0])
-        print("A dry run: no file is changed. The record:")
-        print(serialized(written), end="")
-        return
-    if whole:
-        cleared_sibling()
+        state = "dry run"
     else:
-        stage(written)
-    repository.write_text(MANIFEST, serialized(written))
-    kept = "already held" if whole else "now holds"
-    print(f"{RELEASE} {kept} the record's {len(written.assets)} assets. Wrote {MANIFEST}.")
-    if filled is not None:
-        repository.write_text(changelog.CHANGELOG, filled)
-        print(f"Wrote the section of {written.version} in {changelog.CHANGELOG}.")
+        if whole:
+            cleared_sibling()
+        else:
+            stage(written)
+        repository.write_text(MANIFEST, serialized(written))
+        kept = "already held" if whole else "now holds"
+        said_assets = f"{len(written.assets)} assets"
+        rows.append(("release", f"{RELEASE} {kept} the record's {said_assets}. Wrote {MANIFEST}."))
+        if filled is not None:
+            repository.write_text(changelog.CHANGELOG, filled)
+            rows.append(
+                ("changelog", f"Wrote the section of {written.version} in {changelog.CHANGELOG}.")
+            )
+        state = "ok"
+    if not json_output:
+        surface.frame("filmkit release", state, rows=rows)
+        if dry_run:
+            if section is not None:
+                surface.text(section + "\n")
+            surface.text("A dry run: no file is changed. The record:\n")
+            surface.text(serialized(written))
+    result = {
+        "version": written.version,
+        "replaced": None if replaced is None else replaced.version,
+        "dry_run": dry_run,
+        "sources": lines,
+        "floors": floors,
+        "changelog": {
+            "path": changelog.CHANGELOG,
+            "state": "stands" if filled is None else ("would write" if dry_run else "written"),
+            "text": section,
+        },
+        "release": {
+            "path": str(RELEASE),
+            "assets": len(written.assets),
+            "state": None if dry_run else ("already held" if whole else "staged"),
+        },
+        "manifest": MANIFEST,
+        "record": json.loads(serialized(written)),
+    }
+    if json_output:
+        surface.document(result)
+    return result
 
 
 if __name__ == "__main__":

@@ -75,7 +75,12 @@ def test_a_mass_audit_that_refuses_the_stage_is_refused_with_the_reason_its_repo
     # Engine finding 9a of 0.34.0: the refusal names the reason the report holds, and no gate
     # record is written.
     reason = "The frame at 0 s of stage lays no ground over the whole canvas with fillRect"
-    stub = audits(monkeypatch, {**CLEAN, "mass": {"refused": reason}})
+    refusal = {
+        "schema_version": 1,
+        "ok": False,
+        "problem": {"title": reason, "evidence": "", "impact": "", "fix": ""},
+    }
+    stub = audits(monkeypatch, {**CLEAN, "mass": refusal})
     stub = gates.tools.run
 
     def run(tool, arguments, **options):

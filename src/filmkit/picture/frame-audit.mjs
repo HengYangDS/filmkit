@@ -28,12 +28,13 @@ import { analysis } from "./rules/frame.mjs";
 import { inkLevel, readingLoad } from "./rules/ink.mjs";
 import { faintLabels, listTracker, nameRules } from "./rules/names.mjs";
 import { sampledRuns } from "./rules/runs.mjs";
+import * as surface from "../surface.mjs";
 
 const USAGE =
   "Usage: node frame-audit.mjs <timeline.json> [step-seconds] [--from s] [--to s] [--at s]";
 /* A malformed invocation stops before any frame is exercised, so it can never read as a clean report. */
 function refuse(problem) {
-  console.error(`${problem}\n${USAGE}`);
+  surface.log("usage", { problem, usage: USAGE }, "error");
   process.exit(2);
 }
 const seconds = (text, name) => {
@@ -457,27 +458,21 @@ for (const t of frameTimes()) {
 }
 composition.finish();
 if (probe !== null) {
-  console.log(
-    JSON.stringify(
-      {
-        texts: frame.layout.texts.map((v) => ({
-          text: v.text,
-          alpha: +v.alpha.toFixed(2),
-          bounds: v.bounds.map(Math.round),
-          seq: v.seq,
-        })),
-        strokes: frame.graphics
-          .filter((g) => g.kind === "stroke")
-          .map((g) => ({
-            seq: g.seq,
-            alpha: +g.alpha.toFixed(2),
-            pts: g.subs.map((v) => [v[0], v.at(-1)].map((p) => p.map(Math.round))),
-          })),
-      },
-      null,
-      0,
-    ),
-  );
+  surface.document({
+    texts: frame.layout.texts.map((v) => ({
+      text: v.text,
+      alpha: +v.alpha.toFixed(2),
+      bounds: v.bounds.map(Math.round),
+      seq: v.seq,
+    })),
+    strokes: frame.graphics
+      .filter((g) => g.kind === "stroke")
+      .map((g) => ({
+        seq: g.seq,
+        alpha: +g.alpha.toFixed(2),
+        pts: g.subs.map((v) => [v[0], v.at(-1)].map((p) => p.map(Math.round))),
+      })),
+  });
   process.exit(0);
 }
 const report = frameReport({
@@ -528,5 +523,5 @@ writeRequestedFiles({
   extents: composition.extents,
   drawn: composition.drawn,
 });
-console.log(JSON.stringify(report, null, 1));
+surface.document(report, { ok: report.errors.length === 0 });
 process.exitCode = report.errors.length ? 1 : 0;

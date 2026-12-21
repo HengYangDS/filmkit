@@ -160,7 +160,7 @@ def test_an_audit_only_preview_stages_a_chapter_and_judges_it_as_the_gate_does(
     first, last = chapter_bounds(timeline["segments"], timeline["duration"])[0]
     start, end = math.floor(first), math.ceil(last)
     calls, most, asked = audits(monkeypatch)
-    status, out, _ = ended(capsys, "zh", "--chapter", "1", "--audit-only")
+    status, out, _ = ended(capsys, "zh", "--chapter", "1", "--audit-only", "--json")
     assert status == 0
     folder = film / "build/runtime/work/preview" / f"zh-{start}-{end}"
     staged = repository.read(folder / "stage-uncaptioned" / STAGE_RECORD)
@@ -191,27 +191,38 @@ def test_an_audit_only_preview_stages_a_chapter_and_judges_it_as_the_gate_does(
     }
     assert {key: judged[key] for key in named} == named
     assert "declaration_sha256" not in judged
-    assert json.loads(out.splitlines()[-1]) == {
+    assert json.loads(out) == {
+        "schema_version": 1,
         "verdict": "pass",
         "stretch": [start, end],
         "frames_checked": 30,
         **named,
     }
-    # A finding the gate gates is printed in its words, and the preview exits 1.
+    # A finding the gate gates is named in the frame and logged in its words, and the preview exits
+    # 1.
     audits(monkeypatch, {**FRAME, "overlaps": ["01@1.0"]})
-    status, out, _ = ended(capsys, "zh", "--chapter", "1", "--audit-only")
+    status, out, err = ended(capsys, "zh", "--chapter", "1", "--audit-only")
     assert status == 1
-    assert 'frame overlaps: ["01@1.0"]' in out.splitlines()
+    assert out.splitlines()[0] == "filmkit preview: refuse"
+    assert 'frame overlaps: ["01@1.0"]' in " ".join(out.split())
+    logged = [json.loads(line) for line in err.splitlines()]
+    assert {"event": "preview.gated", "level": "error", "text": 'frame overlaps: ["01@1.0"]'} in [
+        {key: record[key] for key in ("event", "level", "text")}
+        for record in logged
+        if record["event"] == "preview.gated"
+    ]
 
 
 @pytest.mark.ffmpeg
 def test_a_span_past_the_runtime_is_refused_naming_it_before_anything_is_staged(film, capsys):
     runtime = repository.read(Edition("zh").timeline)["duration"]
-    status, _, _ = ended(capsys, "zh", "--span", f"0-{runtime + 1}", "--audit-only")
-    assert status == (
+    status, out, err = ended(capsys, "zh", "--span", f"0-{runtime + 1}", "--audit-only", "--json")
+    assert status == child_processes.REFUSED
+    assert json.loads(out)["problem"]["title"] == (
         f"--span 0-{runtime + 1} is no S-E of whole seconds, S below E, within the {runtime} s"
         " runtime"
     )
+    assert err.splitlines()[0] == "filmkit preview: refused"
     assert not (film / "build/runtime/work/preview").exists()
 
 
@@ -236,13 +247,13 @@ def test_a_span_that_ends_at_the_runtime_is_previewed(film, monkeypatch, capsys)
 def test_the_whole_edition_audited_alone_is_judged_from_0_to_the_runtime(film, monkeypatch, capsys):
     runtime = repository.read(Edition("zh").timeline)["duration"]
     _, _, asked = audits(monkeypatch)
-    status, out, _ = ended(capsys, "zh", "--audit-only")
+    status, out, _ = ended(capsys, "zh", "--audit-only", "--json")
     assert status == 0
     folder = film / "build/runtime/work/preview" / f"zh-0-{runtime}"
     staged = repository.read(folder / "stage-uncaptioned" / STAGE_RECORD)
     assert (staged["start"], staged["duration"]) == (0, runtime)
     assert asked == [(0, runtime)] * 2
-    assert json.loads(out.splitlines()[-1])["stretch"] == [0, runtime]
+    assert json.loads(out)["stretch"] == [0, runtime]
     assert sorted(path.name for path in folder.iterdir()) == [
         "audits",
         "judgement.json",
@@ -270,8 +281,9 @@ def test_a_preview_refuses_a_stretch_folder_another_live_process_holds(film, mon
     parent = os.getppid()
     holder.write_text(f"{parent}\n{repository.started(parent)}\n")
     audits(monkeypatch)
-    status, _, _ = ended(capsys, "zh", "--span", "2-7", "--audit-only")
-    assert status == f"{folder} is held by process {parent}"
+    status, out, _ = ended(capsys, "zh", "--span", "2-7", "--audit-only", "--json")
+    assert status == child_processes.REFUSED
+    assert json.loads(out)["problem"]["title"] == f"{folder} is held by process {parent}"
     assert (folder / "stale.json").read_text() == "{}"
     assert holder.read_text().startswith(f"{parent}\n")
 
@@ -289,8 +301,11 @@ def test_an_edit_while_previewing_is_refused_naming_the_file(film, monkeypatch, 
         return status
 
     monkeypatch.setattr(gates.tools, "run", editing)
-    status, _, _ = ended(capsys, "zh", "--span", "2-7", "--audit-only")
-    assert status == f"{repository.relative(composition)} changed while the zh preview judged it"
+    status, out, _ = ended(capsys, "zh", "--span", "2-7", "--audit-only", "--json")
+    assert status == child_processes.REFUSED
+    assert json.loads(out)["problem"]["title"] == (
+        f"{repository.relative(composition)} changed while the zh preview judged it"
+    )
     assert not (film / "build/runtime/work/preview/zh-2-7/judgement.json").exists()
 
 
@@ -307,8 +322,9 @@ def test_a_preview_is_refused_before_it_stages_while_the_plan_holds_what_it_read
     monkeypatch, capsys, key, reason, verb
 ):
     stand_ins.judging(monkeypatch, lambda node: [reason] if node == key else [])
-    status, _, _ = ended(capsys, "zh", "--chapter", "1")
-    assert status == (
+    status, out, _ = ended(capsys, "zh", "--chapter", "1", "--json")
+    assert status == child_processes.REFUSED
+    assert json.loads(out)["problem"]["title"] == (
         "The zh preview stages nothing while what it reads is not fresh: "
         f"{key}: stale: {reason.text} ({verb})"
     )
@@ -324,10 +340,12 @@ def test_a_stale_narration_is_named_by_the_verb_that_narrates_it(monkeypatch, ca
         node, edition = table.node(key)
         if any(records.file_of(p).resolve() == script for p in node.inputs(edition).values()):
             reading.add(key)
-    status, _, _ = ended(capsys, "zh", "--chapter", "1")
+    status, out, _ = ended(capsys, "zh", "--chapter", "1", "--json")
+    assert status == child_processes.REFUSED
+    title = json.loads(out)["problem"]["title"]
     prefix = "The zh preview stages nothing while what it reads is not fresh: "
-    assert status.startswith(prefix)
-    named = status.removeprefix(prefix).split("; ")
+    assert title.startswith(prefix)
+    named = title.removeprefix(prefix).split("; ")
     assert f"narrate:zh: stale: {WORDS.text} (filmkit narrate --edition zh)" in named
     others = [part for part in named if not part.startswith("narrate:zh: ")]
     assert others
@@ -355,23 +373,34 @@ def test_a_preview_draws_its_captioned_stage_muxes_its_sound_and_scans_it_from_i
     package = list(audio_arguments())
     assert any(muxed[k : k + len(package)] == package for k in range(len(muxed)))
     assert given["scanned"] == [(folder / "preview.mp4", edition.timeline, 2)]
-    # The CPU time of the children over the wall time, for the audits and the draw apart.
-    assert [line.split(":")[0] for line in out.splitlines() if RATIO.fullmatch(line)] == [
-        "audits",
-        "draw",
-    ]
-    # A still run at the limit is named as the scan names it, and the preview exits 1.
+    # The CPU time of the children over the wall time, for the audits and the draw apart, is
+    # logged as one record each.
+    logged = [json.loads(line) for line in err.splitlines()]
+    measured = [record for record in logged if record["event"] == "preview.measured"]
+    assert [record["step"] for record in measured] == ["audits", "draw"]
+    assert all(RATIO.fullmatch(record["step"]) is None for record in measured)
+    # A still run at the limit is named as the scan names it in an error record, and the preview
+    # exits 1.
     drawing(monkeypatch, stills=[{"start": 1.0, "end": 5.0, "speech": 4.0}])
-    status, out, _ = ended(capsys, "zh", "--span", "2-7")
+    status, out, err = ended(capsys, "zh", "--span", "2-7")
     assert status == 1
-    assert out.splitlines()[-1] == (
+    logged = [json.loads(line) for line in err.splitlines()]
+    stills = [
+        record
+        for record in logged
+        if record["event"] == "preview.still" and record["level"] == "error"
+    ]
+    assert [record["text"] for record in stills] == [
         "The zh preview holds a still picture with 3.5 s of speech or more: 1.00-5.00 s with"
         " 4.00 s of speech"
-    )
+    ]
     # A failed draw is refused with the renderer's own line.
     drawing(monkeypatch, status=1)
-    status, _, _ = ended(capsys, "zh", "--span", "2-7")
-    assert status == "Native picture render did not complete from the current stage"
+    status, out, _ = ended(capsys, "zh", "--span", "2-7", "--json")
+    assert status == child_processes.REFUSED
+    assert json.loads(out)["problem"]["title"] == (
+        "Native picture render did not complete from the current stage"
+    )
 
 
 def test_a_step_measures_the_preview_with_its_children_over_its_wall_time(monkeypatch, capsys):
@@ -388,7 +417,17 @@ def test_a_step_measures_the_preview_with_its_children_over_its_wall_time(monkey
     monkeypatch.setattr(picture_preview, "time", SimpleNamespace(monotonic=iter([10, 12]).__next__))
     with picture_preview.measured("audits"):
         spent.update(zip(who, ([2.0, 1.0], [4.0, 1.5]), strict=True))
-    assert capsys.readouterr().out == "audits: 4.0 s of CPU over 2.0 s of wall time, 2.00\n"
+    said = capsys.readouterr()
+    assert said.out == ""
+    record = json.loads(said.err)
+    assert {key: record[key] for key in ("event", "level", "step", "cpu", "wall", "ratio")} == {
+        "event": "preview.measured",
+        "level": "info",
+        "step": "audits",
+        "cpu": 4.0,
+        "wall": 2.0,
+        "ratio": 2.0,
+    }
 
 
 @pytest.mark.ffmpeg
@@ -401,8 +440,16 @@ def test_a_host_without_ffmpeg_is_named_before_anything_is_staged_and_audits_alo
     monkeypatch.setattr(
         shutil, "which", lambda name, *a, **k: None if name in lacking else found(name, *a, **k)
     )
-    status, _, err = ended(capsys, "zh", "--span", "2-7")
+    status, out, err = ended(capsys, "zh", "--span", "2-7", "--json")
     assert status == child_processes.UNFINISHED
-    assert err.splitlines() == [str(child_processes.absent(name)) for name in lacking]
+    document = json.loads(out)
+    assert document["ok"] is False
+    assert document["problem"] == {
+        "title": "The zh preview cannot draw or mux without programs this host lacks",
+        "evidence": "; ".join(str(child_processes.absent(name)) for name in lacking),
+        "impact": "",
+        "fix": "Install each program as Homebrew does, then run the preview again",
+    }
+    assert err.splitlines()[0] == "filmkit preview: refused"
     assert not (film / "build/runtime/work/preview").exists()
     assert ended(capsys, "zh", "--span", "2-7", "--audit-only")[0] == 0

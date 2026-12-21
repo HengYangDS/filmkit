@@ -8,8 +8,10 @@ from pathlib import Path
 from typing import NamedTuple
 
 import pytest
+import test_supply
 from huggingface_hub import constants
 
+import filmkit.child_processes as child_processes
 import filmkit.repository as repository
 import filmkit.supply as supply
 from filmkit.graph import cli
@@ -62,16 +64,18 @@ def placed(hub: Hub) -> dict[str, bytes]:
 
 
 def test_the_tokenizer_alone_places_its_three_files_and_no_weights(hub, capsys):
-    cli.main(["supply", "tokenizer"])
+    cli.main(["supply", "tokenizer", "--json"])
     report = json.loads(capsys.readouterr().out)
     assert report == {
+        "schema_version": 1,
+        "ok": True,
         "tokenizer": {
             "repo": "org/voice",
             "revision": "c" * 40,
             "folder": FOLDER,
             "files": list(SERVED),
             "kept": False,
-        }
+        },
     }
     # One download, of the three files alone at the voice's revision.
     assert hub.calls == [("org/voice", "c" * 40, list(SERVED))]
@@ -82,18 +86,18 @@ def test_no_part_named_supplies_the_six_parts_in_their_order(hub, monkeypatch, c
     for part in PARTS:
         if part != "tokenizer":
             monkeypatch.setitem(supply.PARTS, part, lambda part=part: hub.calls.append(part) or {})
-    cli.main(["supply"])
+    cli.main(["supply", "--json"])
     report = json.loads(capsys.readouterr().out)
-    assert list(report) == PARTS
+    assert list(report) == ["schema_version", "ok", *PARTS]
     download = ("org/voice", "c" * 40, list(SERVED))
     assert hub.calls == ["source", "browser", "dictionary", download, "fonts", "models"]
 
 
-def test_a_word_that_names_no_part_is_refused_naming_the_six_parts(tmp_path, monkeypatch):
+def test_a_word_that_names_no_part_is_refused_naming_the_six_parts(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(repository, "ROOT", tmp_path)
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "source", "dictionaries"])
-    assert str(refusal.value.code) == (
+    code, problem = test_supply.refused(capsys, "supply", "source", "dictionaries")
+    assert code == child_processes.REFUSED
+    assert problem["title"] == (
         "filmkit supply: no part is called dictionaries; the parts are source, browser, "
         "dictionary, tokenizer, fonts, models"
     )
@@ -104,30 +108,30 @@ def test_a_tokenizer_in_place_that_holds_its_pins_is_kept_with_no_download(hub, 
     (hub.root / FOLDER).mkdir(parents=True)
     for name, data in SERVED.items():
         (hub.root / FOLDER / name).write_bytes(data)
-    cli.main(["supply", "tokenizer"])
+    cli.main(["supply", "tokenizer", "--json"])
     assert json.loads(capsys.readouterr().out)["tokenizer"]["kept"] is True
     assert hub.calls == []
 
 
-def test_a_tokenizer_that_cannot_be_downloaded_is_refused_in_one_line(hub, monkeypatch):
+def test_a_tokenizer_that_cannot_be_downloaded_is_refused_in_one_line(hub, monkeypatch, capsys):
     def unreachable(repo, **_options):
         # huggingface_hub's errors of the network and of a missing entry are OSErrors.
         raise OSError("the hub cannot be reached\nfrom this job")
 
     monkeypatch.setattr(supply, "snapshot_download", unreachable)
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "tokenizer"])
-    assert str(refusal.value.code) == (
+    code, problem = test_supply.refused(capsys, "supply", "tokenizer")
+    assert code == child_processes.REFUSED
+    assert problem["title"] == (
         f"The voice's tokenizer could not be downloaded from {constants.ENDPOINT}/org/voice at "
         f"{'c' * 40} to {FOLDER}: the hub cannot be reached from this job"
     )
 
 
-def test_a_tokenizer_file_served_with_other_bytes_is_refused_naming_it(hub):
+def test_a_tokenizer_file_served_with_other_bytes_is_refused_naming_it(hub, capsys):
     hub.served["merges.txt"] = b"#version: 0.3\n"
-    with pytest.raises(SystemExit) as refusal:
-        cli.main(["supply", "tokenizer"])
-    assert str(refusal.value.code) == (
+    code, problem = test_supply.refused(capsys, "supply", "tokenizer")
+    assert code == child_processes.REFUSED
+    assert problem["title"] == (
         f"The voice's tokenizer downloaded from {constants.ENDPOINT}/org/voice at {'c' * 40} to "
         f"{FOLDER} differs from its pins: {FOLDER}/merges.txt differs from its pinned SHA-256"
     )

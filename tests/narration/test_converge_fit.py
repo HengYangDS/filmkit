@@ -16,6 +16,7 @@ from converging import (
     counts,
     measured_of,
     record_of,
+    refusal_lines,
     refused,
     seed_of,
     unmeasured,
@@ -116,14 +117,15 @@ def staged(refusal: str) -> str:
         "a leftover request",
     ],
 )
-def test_a_convergence_refused_before_its_first_effect_writes_nothing(count, refusal):
+def test_a_convergence_refused_before_its_first_effect_writes_nothing(count, refusal, capsys):
     # The convergence that narrated the standing build wrote its record.
     converge()
     begins = staged(refusal)
     standing = everything()
     with pytest.raises(SystemExit) as refusing:
-        converge()
-    assert str(refusing.value).startswith(begins)
+        converge("--json")
+    assert refusing.value.code == 1
+    assert refusal_lines(capsys.readouterr().out)[0].startswith(begins)
     # The refusal leaves every file byte for byte, the record that stands included.
     assert everything() == standing
 
@@ -222,7 +224,7 @@ def test_a_stale_narration_is_asked_the_count_whatever_else_refuses(count, monke
     assert admission.foreseen("en", True).refusals == [line, f"en: {counted}"]
 
 
-def test_every_edition_asked_is_refused_before_any_edition_converges(count, monkeypatch):
+def test_every_edition_asked_is_refused_before_any_edition_converges(count, monkeypatch, capsys):
     # With `--edition all`, the English request left started refuses the run before the Chinese
     # edition converges. The studio holds the English edition alone: the Chinese edition's checks
     # find nothing, and its convergence is a stand-in that says it was asked.
@@ -241,8 +243,9 @@ def test_every_edition_asked_is_refused_before_any_edition_converges(count, monk
     monkeypatch.setattr(narration_converge, "converged", converging)
     monkeypatch.setattr(admission, "foreseen", foreseeing)
     with pytest.raises(SystemExit) as refusing:
-        cli.main(["narrate", "--edition", "all"])
-    assert (begins in str(refusing.value.code), asked) == (True, [])
+        cli.main(["narrate", "--edition", "all", "--json"])
+    assert refusing.value.code == 1
+    assert (begins in refusal_lines(capsys.readouterr().out)[0], asked) == (True, [])
 
 
 def test_a_settled_edition_is_counted_for_its_runtime(count, studio, capsys):
@@ -259,12 +262,10 @@ def test_a_settled_edition_is_counted_for_its_runtime(count, studio, capsys):
         "verdict": "fits",
     }
     assert (record["state"], record["unsettled"]) == ("ended", {})
-    printed = capsys.readouterr().out
-    said = json.loads(printed.splitlines()[-1])
+    said = counts(capsys)
     assert (said["fit"], said["runtime_seconds"], said["free_seconds"]) == ("fits", 1476, 0.86)
-    # The count was asked once, of the selection, and the selection's own line is not printed.
+    # The count was asked once, of the selection, whose own record is a separate log.
     assert (count.selected, count.bound, count.tried) == (1, 1, [0.45])
-    assert '"selected"' not in printed
     # It generated and narrated nothing and wrote the two records beside the receipt alone:
     # no take, no cast, no script.
     assert (studio.said, studio.narrations) == ([], 0)
@@ -323,12 +324,13 @@ def test_a_count_of_whole_seconds_holds_no_fraction(count):
     )
 
 
-def test_with_a_thought_unsettled_the_count_is_not_asked(bench, studio, voiced):
+def test_with_a_thought_unsettled_the_count_is_not_asked(bench, studio, voiced, capsys):
     count = bench
     count.begin([voiced(), voiced(natural=False)])
     studio.sound = lambda _seed, _text: voiced(natural=False)
-    with pytest.raises(SystemExit, match="en: 1 thoughts are unsettled"):
-        converge("--rounds", "1", "--takes", "1")
+    with pytest.raises(SystemExit):
+        converge("--rounds", "1", "--takes", "1", "--json")
+    assert refusal_lines(capsys.readouterr().out)[0] == "en: 1 thoughts are unsettled"
     record = record_of()
     assert record["fit"] == {"asked": False, "why": "not asked: thoughts are unsettled"}
     assert (list(record["unsettled"]), count.selected, count.bound) == (["26.2"], 0, 0)

@@ -151,9 +151,9 @@ def test_the_verifier_reports_the_bound_inputs_where_it_reported_them(monkeypatc
 
 @pytest.mark.usefixtures("qualified")
 def test_each_editions_report_is_given_in_either_scope_and_nothing_is_written(tmp_path, capsys):
-    # Each edition's current delivered films are verified, and their reports printed.
-    delivery_verification.verify_editions(technical_only=True)
-    reports = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    # Each edition's current delivered films are verified, and their reports logged and returned.
+    reports = delivery_verification.verify_editions(technical_only=True)
+    assert capsys.readouterr().out == ""
     assert [(report["language"], report["scope"]) for report in reports] == [
         ("zh", "technical"),
         ("en", "technical"),
@@ -168,14 +168,16 @@ def test_each_editions_report_is_given_in_either_scope_and_nothing_is_written(tm
     assert sorted(tmp_path.rglob("*.*")) == []
 
 
-def verb(capsys, *arguments: str) -> tuple[int | str, list[str]]:
-    """`filmkit verify` with the arguments: its exit status or refusal, 0 where it returned, and
-    its printed lines."""
+def verb(capsys, *arguments: str) -> tuple[int, dict, list[dict]]:
+    """`filmkit verify --json` with the arguments: its exit status, its document, and the log
+    records it wrote on standard error, in order."""
     try:
-        cli.main(["verify", *arguments])
+        status = cli.main(["verify", *arguments, "--json"]) or 0
     except SystemExit as stopped:
-        return stopped.code, capsys.readouterr().out.splitlines()
-    return 0, capsys.readouterr().out.splitlines()
+        status = stopped.code
+    said = capsys.readouterr()
+    logs = [json.loads(line) for line in said.err.splitlines() if line.startswith("{")]
+    return status, json.loads(said.out), logs
 
 
 @pytest.mark.usefixtures("checked")
@@ -188,20 +190,30 @@ def test_filmkit_verify_technical_only_reads_the_films_only_after_the_records(
     )
     # Every node of the engine's table is without its record below the empty root: the records
     # refuse, and no film is decoded.
-    status, lines = verb(capsys, "--technical-only")
+    status, document, logs = verb(capsys, "--technical-only")
     assert status == 1
-    assert lines[0].startswith("refused: no record: ")
-    assert decoded == []
+    assert document["ok"] is False
+    assert document["problem"]["title"].startswith("filmkit verify refuses the build")
+    assert document["problem"]["evidence"].splitlines()[0].startswith("no record: ")
+    assert decoded == [] and logs == []
     # Held to no node, the records pass; the still scan's own requirement then refuses the first
     # edition in one line that names it.
     table_of()
-    status, lines = verb(capsys, "--technical-only")
-    assert status == "zh: The zh film has no still scan record; run filmkit build scan-film:zh"
-    assert lines == [lines[0]] and lines[0].startswith("filmkit verify passes")
+    status, document, logs = verb(capsys, "--technical-only")
+    assert status == 1
+    assert document["ok"] is False
+    assert document["problem"]["title"] == (
+        "zh: The zh film has no still scan record; run filmkit build scan-film:zh"
+    )
+    assert logs == []
     monkeypatch.setattr(picture_still_scan, "require_film_scan", lambda _edition: "still_scan")
-    status, lines = verb(capsys, "--technical-only")
+    status, document, logs = verb(capsys, "--technical-only")
     assert status == 0
-    reports = [json.loads(line) for line in lines[1:]]
+    assert (document["verdict"], document["refusals"]) == ("pass", [])
+    reports = [
+        {k: v for k, v in log.items() if k not in ("time", "level", "event")} for log in logs
+    ]
+    assert [log["event"] for log in logs] == ["verify.edition", "verify.edition"]
     assert [(r["language"], r["scope"], r["review"]["verdict"]) for r in reports] == [
         ("zh", "technical", "not_reviewed"),
         ("en", "technical", "not_reviewed"),

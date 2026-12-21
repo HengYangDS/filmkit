@@ -109,7 +109,6 @@ other (`converged`).
 from __future__ import annotations
 
 import gc
-import json
 import subprocess
 import sys
 import time
@@ -124,6 +123,7 @@ import filmkit.narration.group_generation as group_generation
 import filmkit.narration.judge as judge
 import filmkit.narration.judgment as judgment
 import filmkit.repository as repository
+from filmkit import surface
 from filmkit.declared_sources import rate_references
 from filmkit.narration.admission import (
     RECORD,
@@ -178,7 +178,12 @@ def narrate(code: str) -> None:
     # The verb asked the plan before the convergence's first model loaded (`narrate.judged`).
     command.append("--converging")
     with seam.phase("narration"):
-        child_processes.run(command, cwd=repository.ROOT, seconds=4 * child_processes.STOP_SECONDS)
+        child_processes.run(
+            command,
+            cwd=repository.ROOT,
+            seconds=4 * child_processes.STOP_SECONDS,
+            stdout=subprocess.DEVNULL,
+        )
     report(code, step="narration", seconds=round(time.monotonic() - started, 1))
 
 
@@ -205,7 +210,7 @@ def narrate_releasing(code: str, released: list[str]) -> list[str]:
 
 
 def report(code: str, **said: object) -> None:
-    print(json.dumps({"edition": code, **said}, ensure_ascii=False), flush=True)
+    surface.log("narrate.report", edition=code, **said)
 
 
 class Session:

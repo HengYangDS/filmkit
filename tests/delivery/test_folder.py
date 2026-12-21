@@ -182,7 +182,9 @@ def test_an_edition_whose_film_holds_no_passing_still_scan_is_not_delivered(
     assert not destination.exists()
 
 
-def test_an_edition_without_a_timeline_is_refused_in_one_line_before_rsync(film, monkeypatch):
+def test_an_edition_without_a_timeline_is_refused_in_one_line_before_rsync(
+    film, monkeypatch, capsys
+):
     # The player check's binding names each edition's runtime, which only its timeline states:
     # the command refuses in the one line of the runtime's reading, before rsync changes anything.
     root, destination = film
@@ -190,8 +192,11 @@ def test_an_edition_without_a_timeline_is_refused_in_one_line_before_rsync(film,
     monkeypatch.setattr(delivery_folder, "rsync_version", lambda: delivery_folder.RSYNC_3 + "4.1")
     monkeypatch.setattr(delivery_folder, "run", lambda *_: pytest.fail("the delivery ran rsync"))
     with pytest.raises(SystemExit) as refused:
-        cli.main(["deliver", "--to", str(destination)])
-    assert str(refused.value) == (
+        cli.main(["deliver", "--to", str(destination), "--json"])
+    assert refused.value.code == 1
+    said = capsys.readouterr()
+    assert said.err.splitlines()[0] == "filmkit deliver: refused"
+    assert json.loads(said.out)["problem"]["title"] == (
         "The en edition has no timeline at build/artifacts/film/en/timeline.json, so no runtime: "
         "run filmkit build assemble:en"
     )
@@ -274,21 +279,26 @@ def test_an_rsync_other_than_rsync_3_is_a_missing_tool(film, monkeypatch):
 @pytest.mark.rsync
 def test_the_command_reports_the_readback_summary(film, monkeypatch, capsys):
     monkeypatch.setattr(repository, "ROOT", film.root)
-    cli.main(["deliver", "--to", str(film.destination)])
+    cli.main(["deliver", "--to", str(film.destination), "--json"])
     assert json.loads(capsys.readouterr().out) == {
-        "members": 25,
+        "schema_version": 1,
+        "ok": True,
         "destination": str(film.destination.resolve()),
         "destination_rule": "--to",
+        "members": 25,
         "all_match": True,
         "predecessors": None,
     }
     film.write(film.root / "build/artifacts/film/index.html", "edited\n")
-    cli.main(["deliver", "--to", str(film.destination)])
+    cli.main(["deliver", "--to", str(film.destination), "--json"])
     summary = json.loads(capsys.readouterr().out)
     assert summary["predecessors"].startswith(str(delivery_folder.PREDECESSORS))
     (film.root / "build/artifacts/film/en/index.html").unlink()
-    with pytest.raises(SystemExit, match="Missing delivery sources"):
-        cli.main(["deliver", "--to", str(film.destination)])
+    with pytest.raises(SystemExit) as refused:
+        cli.main(["deliver", "--to", str(film.destination), "--json"])
+    assert refused.value.code == 1
+    title = json.loads(capsys.readouterr().out)["problem"]["title"]
+    assert title.startswith("Missing delivery sources: ")
 
 
 def test_a_player_that_fails_its_readback_refuses_delivery_before_any_change(film, monkeypatch):

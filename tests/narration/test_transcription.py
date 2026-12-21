@@ -192,13 +192,19 @@ def test_a_cached_transcript_that_cannot_be_read_is_made_again_and_replaced(
     assert len(receipt["calls"]) == 2
     assert cache.read_bytes() == whole
     assert (repository.ROOT / "asr.json").read_bytes() == report
-    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert lines[0] == {
-        "id": "01",
-        "cache": "an entry that cannot be read; made again",
-        "entry": str(cache.relative_to(repository.ROOT)),
-    }
-    assert len(lines) == 2
+    lines = [json.loads(line) for line in capsys.readouterr().err.splitlines() if line[0] == "{"]
+    assert [line["event"] for line in lines] == [
+        "transcription.unreadable",
+        "transcription.transcribed",
+    ]
+    assert (lines[0]["level"], {key: lines[0][key] for key in ("id", "cache", "entry")}) == (
+        "warn",
+        {
+            "id": "01",
+            "cache": "an entry that cannot be read; made again",
+            "entry": str(cache.relative_to(repository.ROOT)),
+        },
+    )
 
 
 def test_a_supplied_recognizer_that_differs_refuses_a_fully_cached_run(receipt, monkeypatch):

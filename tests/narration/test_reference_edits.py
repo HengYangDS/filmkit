@@ -11,6 +11,7 @@ from voicing import IDENTITY_BYTES, edit, identified, refused, summary, voice
 import filmkit.child_processes as child_processes
 import filmkit.film as film
 import filmkit.graph.bindings as bindings
+from filmkit.graph import cli
 import filmkit.narration.jobs as jobs
 import filmkit.narration.references as references
 import filmkit.places as places
@@ -412,9 +413,15 @@ def test_a_host_without_the_tool_is_refused_naming_it_and_how_to_install_it(
 
     monkeypatch.setattr(shutil, "which", lambda tool: None)
     files = held(root)
-    assert refused(root, tempo({})) == str(child_processes.UNFINISHED)
-    assert capsys.readouterr().err == (
-        "No rubberband on the path; install it as Homebrew does: brew install rubberband\n"
+    path = root.parent / "edits.json"
+    path.write_text(json.dumps(tempo({}), ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["edit", "--edits", str(path), "--json"])
+    assert stopped.value.code == child_processes.UNFINISHED
+    said = capsys.readouterr()
+    assert said.err.splitlines()[0] == "filmkit edit: refused"
+    assert json.loads(said.out)["problem"]["title"] == (
+        "No rubberband on the path; install it as Homebrew does: brew install rubberband"
     )
     assert held(root) == files
 

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from converging import RATE, THOUGHTS, record_of, seed_of, unmeasured
+from converging import RATE, THOUGHTS, record_of, refused_with, seed_of, unmeasured
 
 import filmkit.narration.admission as admission
 import filmkit.narration.converge as narration_converge
@@ -193,8 +193,8 @@ def narrating(monkeypatch, voiced, draw) -> list[str]:
 
 
 def said_released(capsys) -> list[list[str]]:
-    """The retakes each `release` line of the command's report names, in order."""
-    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line[:1] == "{"]
+    """The retakes each `release` report of the command names, in order."""
+    lines = [json.loads(line) for line in capsys.readouterr().err.splitlines() if line[:1] == "{"]
     return [line["released"] for line in lines if line.get("step") == "release"]
 
 
@@ -278,8 +278,10 @@ def test_a_released_thought_whose_take_a_line_refuses_gets_candidates_in_a_round
 
     monkeypatch.setattr(narration_converge, "narrate", made_anew)
     studio.sound = lambda _seed, _text: voiced(natural=False)
-    with pytest.raises(SystemExit, match="en: 1 thoughts are unsettled"):
-        cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1", "--json"])
+    )
+    assert lines[0] == "en: 1 thoughts are unsettled"
     assert taken == ["refused", "narrated"]
     assert said_released(capsys) == [["26.1"]]
     record = record_of()

@@ -91,8 +91,9 @@ def check(*, rules: bool = True) -> dict | str:
                 unjudged[code], unloaded[code] = [], UNREAD
                 continue
             drawn = _draw(code, timeline, Path(folder))
-            if drawn["loads"] is False:
-                unloaded[code] = drawn["error"].splitlines()[0]
+            if drawn.get("ok") is False:
+                unjudged[code], unloaded[code] = [], drawn["problem"]["title"].splitlines()[0]
+                continue
             refusals += unmarked(drawn["reads"], code)
             unjudged[code] = drawn["unjudged"]
     if refusals:
@@ -113,8 +114,10 @@ def _draw(code: str, timeline: dict, folder: Path) -> dict:
     repository.write(path, timeline)
     status = tools.run("anchor-reads", [str(path), str(STEP)], stdout=report)
     drawn = repository.read(report) if report.stat().st_size else {}
-    if (status == 0 and drawn.get("drawn")) or drawn.get("loads") is False:
+    if (status == 0 and drawn.get("drawn")) or drawn.get("ok") is False:
         return drawn
-    reason = drawn.get("error") or f"the anchor-reads tool exited with status {status}"
+    reason = (drawn.get("problem") or {}).get("title") or (
+        f"the anchor-reads tool exited with status {status}"
+    )
     msg = f"The check of what the {code} picture reads cannot draw it: {reason}"
     raise AnchorError(msg)

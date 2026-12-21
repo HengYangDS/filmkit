@@ -8,7 +8,7 @@ processes. `run` opens it; the code that does the work names a phase with `phase
 runs, and outside a run a phase measures nothing. Work on another thread adds its seconds to the
 run it was given (`current`, `Run.add`). A run writes nothing of its own: its measurement is
 stated in the run record of the node it is, and a command that is no node, such as the verifier
-or the reproduction, prints its seconds where it states them.
+or the reproduction, states its seconds in the document it writes.
 
 A run of a command that names a node of the table opens that node's run. The opening states the
 inputs of the run's way, each hashed only where its size or time differs from the node's last
@@ -45,12 +45,12 @@ import functools
 import os
 import shutil
 import subprocess
-import sys
 import threading
 import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from filmkit import surface
 import filmkit.child_processes as child_processes
 import filmkit.picture.browser as picture_browser
 from filmkit.graph import host, nodes, opens, places, records
@@ -438,9 +438,11 @@ def key_folders(
 
 def unwritten(label: str, error: Exception) -> None:
     """Name a node's run record that was not written, and why, on standard error."""
-    print(
-        f"filmkit: the run record of {label} was not written: {type(error).__name__}: {error}",
-        file=sys.stderr,
+    surface.log(
+        "run.record_unwritten",
+        level="error",
+        label=label,
+        error=f"{type(error).__name__}: {error}",
     )
 
 

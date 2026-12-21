@@ -522,18 +522,19 @@ def release(tmp_path, monkeypatch, films) -> Release:
 
 @pytest.fixture
 def released(table_of, capsys):
-    """`filmkit verify --release` on records that pass, the engine's table held to no node: its
-    exit status and printed lines, or the refusal it raises."""
+    """`filmkit verify --release --json` on records that pass, the engine's table held to no node:
+    its exit status, its document on standard output, and its JSON logs on standard error."""
 
-    def verb() -> tuple[int | str, list[str]]:
+    def verb() -> tuple[int, dict, list[dict]]:
         table_of()
         try:
-            cli.main(["verify", "--release"])
+            status = 0
+            cli.main(["verify", "--release", "--json"])
         except SystemExit as stopped:
-            if stopped.code != 1:
-                raise
-            return stopped.code, capsys.readouterr().out.splitlines()
-        return 0, capsys.readouterr().out.splitlines()
+            status = stopped.code
+        said = capsys.readouterr()
+        logs = [json.loads(line) for line in said.err.splitlines() if line.startswith("{")]
+        return status, json.loads(said.out), logs
 
     return verb
 

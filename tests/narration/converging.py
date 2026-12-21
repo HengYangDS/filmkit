@@ -7,6 +7,8 @@ that are collected where that runtime loads import it; the fixtures that use it 
 when they are asked for (`conftest.py`: `studio`, `engine`).
 """
 
+import contextlib
+import io
 import json
 
 import pytest
@@ -76,7 +78,10 @@ def unmeasured(record: dict) -> dict:
 
 
 def counts(capsys) -> dict:
-    return json.loads(capsys.readouterr().out.splitlines()[-1])
+    logged = [
+        json.loads(line) for line in capsys.readouterr().err.splitlines() if line.startswith("{")
+    ]
+    return logged[-1]
 
 
 def thought_of(index: int) -> dict:
@@ -89,12 +94,35 @@ def converge(*options: str) -> None:
     cli.main(["narrate", "--edition", "en", *options])
 
 
+def refusal_lines(out: str) -> list[str]:
+    """The lines of a refusal document on standard output: its title, then its evidence."""
+    lines = out.splitlines()
+    start = next(index for index, line in enumerate(lines) if line.startswith("{"))
+    problem = json.loads("\n".join(lines[start:]))["problem"]
+    evidence = problem["evidence"].splitlines() if problem["evidence"] else []
+    return [*problem["title"].splitlines(), *evidence]
+
+
+def refused_with(call) -> list[str]:
+    """The lines of the refusal document that `call` writes on standard output, exiting 1."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        with pytest.raises(SystemExit) as error:
+            call()
+    assert error.value.code == 1
+    return refusal_lines(out.getvalue())
+
+
 def refused(*options: str) -> str:
     """The one line that the command is refused with."""
-    with pytest.raises(SystemExit) as error:
-        converge(*options)
-    assert isinstance(error.value.code, str) and "\n" not in error.value.code
-    return error.value.code
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        with pytest.raises(SystemExit) as error:
+            converge(*options, "--json")
+    assert error.value.code == 1
+    title = json.loads(out.getvalue())["problem"]["title"]
+    assert "\n" not in title
+    return title
 
 
 def clarity_by_take(monkeypatch, values: dict) -> None:

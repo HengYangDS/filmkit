@@ -4,6 +4,7 @@ before its first effect (`filmkit.graph.cli` describes each verb)."""
 
 from __future__ import annotations
 
+import json
 import sys
 from typing import TYPE_CHECKING
 
@@ -37,7 +38,7 @@ def foreseeing(code: str, readiness: str | None, stale: bool) -> Foreseen:
     return admission.Foreseen([readiness], []) if readiness else admission.foreseen(code, stale)
 
 
-def narrated(asked: str, rounds: int, takes: int) -> int:
+def narrated(asked: str, rounds: int, takes: int, as_json: bool = False) -> int:
     """`filmkit narrate`: refused, before any model loads and before any edition converges, with
     every line of every edition asked (`foreseeing`): the plan's readiness line where it calls an
     edition's narration not ready, else each refusal of its inputs that the admission foresees
@@ -46,6 +47,7 @@ def narrated(asked: str, rounds: int, takes: int) -> int:
     have run."""
     if rounds < 0 or takes < 1:
         sys.exit("filmkit narrate: --rounds is 0 or more and --takes is 1 or more")
+    from filmkit import surface
     from filmkit.narration import narrate
 
     codes = editions(asked)
@@ -62,12 +64,17 @@ def narrated(asked: str, rounds: int, takes: int) -> int:
         ]
     if any(refused):
         sys.exit("\n".join(filter(None, refused)))
+    if as_json:
+        surface.document({"editions": list(codes)})
+    else:
+        surface.frame("filmkit narrate", "ok", rows=[("editions", ", ".join(codes))])
     return 0
 
 
-def qualified(code: str, record: str, recording: str) -> int:
-    """`filmkit qualify`: the candidate's record (`qualification.qualify`), its one line, and each
-    reason it does not qualify, the command then exiting 1."""
+def qualified(code: str, record: str, recording: str, as_json: bool = False) -> int:
+    """`filmkit qualify`: the candidate's record (`qualification.qualify`), rendered as the
+    frame or the document, and each reason it does not qualify, the command then exiting 1."""
+    from filmkit import surface
     from filmkit.narration import qualification
     from filmkit.production import CODES
 
@@ -78,9 +85,43 @@ def qualified(code: str, record: str, recording: str) -> int:
             found = qualification.qualify(code, record, recording)
         except qualification.QualificationError as error:
             sys.exit(str(error))
-    print(qualification.said(found), flush=True)
+    summary = {
+        key: found[key]
+        for key in (
+            "edition",
+            "reference_sha256",
+            "verdict",
+            "thoughts",
+            "accepted",
+            "clarity_db",
+            "speech_seconds",
+            "runtime_seconds",
+            "pitch",
+        )
+    } | {"record": str(qualification.record_path(code, found["reference_sha256"]))}
     if found["reasons"]:
-        sys.exit("\n".join(f"{code}: {reason}" for reason in found["reasons"]))
+        surface.problem(
+            surface.Problem(
+                title=f"filmkit qualify: {code} did not qualify from the candidate reference",
+                evidence="\n".join(f"{code}: {reason}" for reason in found["reasons"]),
+                impact="the `reference` edit binds only a recording that qualified",
+                fix="choose a candidate reference that qualifies, or fix the lines it names",
+            ),
+            command="filmkit qualify",
+            as_json=as_json,
+            status=child_processes.REFUSED,
+        )
+    if as_json:
+        surface.document(summary)
+    else:
+        surface.frame(
+            "filmkit qualify",
+            found["verdict"],
+            rows=[
+                (key, json.dumps(value, ensure_ascii=False) if isinstance(value, dict) else value)
+                for key, value in summary.items()
+            ],
+        )
     return 0
 
 

@@ -17,10 +17,10 @@ no judgment saw, another FFmpeg among them.
 
 Usage: python -m filmkit.narration.narrate
     --language <code> [--ids 06,07] [--dry-run] [--converging]
---dry-run prints the narration plan without writing. Each step runs under this tool's
-interpreter, and none outlives a narration that is interrupted, asked to end (SIGTERM) or hung
-up on. A step that fails has said why on standard error, in its one line or its traceback: the
-narration then ends with the status 1 and adds nothing to it. A run that is not a dry run is a
+--dry-run writes the narration plan as one document without writing anything. Each step runs
+under this tool's interpreter, and none outlives a narration that is interrupted, asked to end
+(SIGTERM) or hung up on. A step that fails has said why on standard error, in its one line or its
+traceback: the narration then ends with the status 1 and a refusal problem naming the failed step. A run that is not a dry run is a
 run of the node `narrate`, each step a phase (`filmkit.graph.runs`): one that narrates the whole
 edition writes the node's run record, and one of chosen segments (--ids) a partial record, which
 never makes the node fresh. The
@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import argparse
 import enum
-import json
 import subprocess
 import sys
 import time
@@ -42,6 +41,7 @@ from typing import TYPE_CHECKING
 import filmkit.child_processes as child_processes
 import filmkit.graph.runs as seam
 import filmkit.repository as repository
+from filmkit import surface
 from filmkit.graph import key, narrate_command
 from filmkit.graph import places as place_rule
 from filmkit.narration import processes
@@ -196,8 +196,18 @@ def main(argv: list[str] | None = None) -> None:
         try:
             narrate(options.language, options.ids, scope)
         except subprocess.CalledProcessError:
-            # The step said why; the run's record names the failure (`narrate`).
-            raise SystemExit(1) from None
+            # The step said why on standard error; the run's record names the failure (`narrate`).
+            surface.problem(
+                surface.Problem(
+                    title=f"the narration of {options.language} did not finish: a step failed",
+                    evidence="the failed step's last lines stand above on standard error",
+                    impact="the edition's narration and its record are incomplete",
+                    fix=f"run {narrate_command(options.language)} again after fixing the cause",
+                ),
+                command="narrate",
+                as_json=True,
+                status=1,
+            )
 
 
 def narrate(code: str, ids: str, scope: Scope) -> None:
@@ -214,19 +224,23 @@ def narrate(code: str, ids: str, scope: Scope) -> None:
     with seam.run(code, "narrate", whole=not ids) as run:
         run.settings["narration_processes"] = count
         run_steps(code, ids, scope)
+    surface.document({"edition": code})
 
 
 def run_steps(code: str, ids: str, scope: Scope) -> None:
-    """Run the scope's steps in order, each a phase of the current run, and print its seconds.
+    """Run the scope's steps in order, each a phase of the current run, and log its seconds.
     A step that fails raises; a narration that is interrupted or asked to end ends its running
-    step first (`filmkit.child_processes.run`), and the synthesis in turn its own children."""
+    step first (`filmkit.child_processes.run`), and the synthesis in turn its own children.
+    A run's steps write their documents nowhere: the narration's own document is its result,
+    and a dry run's synthesis document passes through as the narration's."""
     for name, command in steps(code, ids, scope):
         started = time.monotonic()
         with seam.phase(name):
-            child_processes.run(command, cwd=repository.ROOT)
+            sink = None if scope is Scope.PLAN else subprocess.DEVNULL
+            child_processes.run(command, cwd=repository.ROOT, stdout=sink)
         seconds = round(time.monotonic() - started, 1)
-        print(json.dumps({"edition": code, "step": name, "seconds": seconds}), flush=True)
+        surface.log("narrate.step", edition=code, step=name, seconds=seconds)
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "narrate")

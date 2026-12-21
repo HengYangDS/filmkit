@@ -3,13 +3,18 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
+from filmkit import surface
+
 
 def verified(
-    technical: bool, release: str | bool | None, clean_clone: bool, report: str | None
+    technical: bool,
+    release: str | bool | None,
+    clean_clone: bool,
+    report: str | None,
+    as_json: bool = False,
 ) -> int:
     """`filmkit verify`: the records, and once they pass, with `technical` the verifier's
     technical checks of each edition's delivered films and with `release` the comparison with the
@@ -36,20 +41,22 @@ def verified(
             checkout = clean_clones.checked()
         folder = reproduction.assets_folder(None if release is True else release)
         written = None if report is None else reproduction.report_file(report)
-    status = verify.run()
-    if status == 0 and technical:
+    outcome = verify.verify()
+    if outcome.refusals:
+        verify.report(outcome, as_json=as_json)
+    if technical:
         import filmkit.delivery.verification as delivery_verification
 
         delivery_verification.verify_editions(technical_only=True)
-    if status == 0 and folder is not None:
+    if folder is not None:
         compared = reproduction.compared(folder)
         if written is not None:
             reproduction.write_report(compared, written, checkout)
         reproduction.judge(compared)
-    return status
+    return verify.report(outcome, as_json=as_json)
 
 
-def delivered(to: str | None, dry_run: bool) -> int:
+def delivered(to: str | None, dry_run: bool, as_json: bool = False) -> int:
     """`filmkit deliver`: the records, then each edition's films and recorded review, asked
     before anything is copied or planned; then the delivery, or its plan."""
     import filmkit.delivery.folder as delivery_folder
@@ -70,27 +77,51 @@ def delivered(to: str | None, dry_run: bool) -> int:
     except (delivery_folder.DeliveryRefusedError, UnassembledError) as error:
         sys.exit(str(error))
     if dry_run:
-        print(json.dumps(report, ensure_ascii=False))
-        return 0
-    summary = {key: report[key] for key in ("destination", "destination_rule")}
-    summary |= {key: report[key] for key in ("all_match", "predecessors")}
-    print(json.dumps({"members": len(report["members"]), **summary}, ensure_ascii=False))
+        document = report
+        rows = [
+            ("destination", report["destination"]),
+            ("destination rule", report["destination_rule"]),
+            ("changes", str(len(report["changes"]))),
+        ]
+        state = "dry-run"
+    else:
+        document = {
+            "destination": report["destination"],
+            "destination_rule": report["destination_rule"],
+            "members": len(report["members"]),
+            "all_match": report["all_match"],
+            "predecessors": report["predecessors"],
+        }
+        rows = [
+            ("destination", report["destination"]),
+            ("destination rule", report["destination_rule"]),
+            ("members", str(len(report["members"]))),
+            ("all match", "yes" if report["all_match"] else "no"),
+            ("predecessors", str(report["predecessors"])),
+        ]
+        state = "ok" if report["all_match"] else "failed"
+    if as_json:
+        surface.document(document, ok=state != "failed")
+    else:
+        surface.frame("filmkit deliver", state, rows=rows)
     return 0
 
 
-def released(replace: bool, dry_run: bool) -> int:
+def released(replace: bool, dry_run: bool, as_json: bool = False) -> int:
     """`filmkit release`: the record written and its assets staged, or the first refusal."""
     import filmkit.delivery.release as release
     from filmkit.delivery.reproduction import ReproductionError
 
     try:
-        release.write(replace=replace, dry_run=dry_run)
+        release.write(replace=replace, dry_run=dry_run, json_output=as_json)
     except ReproductionError as error:
         sys.exit(str(error))
     return 0
 
 
-def published(tag: str, title: str, intro: str, chosen: str, dry_run: bool) -> int:
+def published(
+    tag: str, title: str, intro: str, chosen: str, dry_run: bool, as_json: bool = False
+) -> int:
     """`filmkit publish`: the release published on its GitHub release page and read back, or the
     first refusal."""
     import filmkit.delivery.publish as publish
@@ -104,5 +135,22 @@ def published(tag: str, title: str, intro: str, chosen: str, dry_run: bool) -> i
         report = publish.publish(repository.ROOT, tag, title, text, chosen=chosen, dry_run=dry_run)
     except publish.PublishError as error:
         sys.exit(str(error))
-    print(json.dumps(report, ensure_ascii=False))
+    state = "dry-run" if dry_run else "ok"
+    if as_json:
+        surface.document(report)
+    else:
+        rows = [
+            ("tag", report["tag"]),
+            ("set", report["set"]),
+            ("assets", ", ".join(report["assets"])),
+        ]
+        if dry_run:
+            rows.append(("notes", report["notes"]))
+        else:
+            rows += [
+                ("uploaded", ", ".join(report["uploaded"])),
+                ("skipped", ", ".join(report["skipped"])),
+                ("published", "yes" if report["published"] else "no"),
+            ]
+        surface.frame("filmkit publish", state, rows=rows)
     return 0

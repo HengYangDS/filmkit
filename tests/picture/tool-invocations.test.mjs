@@ -92,13 +92,18 @@ test("the geometry check refuses a malformed invocation before opening a browser
     assertRefused(GEOMETRY, args, usage);
 });
 
-test("the geometry check refuses a workspace that is no whole stage in one line, and writes no receipt", async () => {
+test("the geometry check refuses a workspace that is no whole stage, and writes no receipt", async () => {
   const folder = await scratchFolder(),
     receipt = join(folder, "receipt.json");
   const result = invoke(GEOMETRY, [folder, receipt]);
   assert.equal(result.status, 1, result.stderr);
-  assert.equal(result.stdout, "");
-  const said = `geometry-check: The stage's record ${join(folder, "stage.json")} is absent; run stage-picture again\n`;
-  assert.equal(result.stderr, said);
+  const said = `The stage's record ${join(folder, "stage.json")} is absent; run stage-picture again`;
+  assert.deepEqual(JSON.parse(result.stdout), {
+    schema_version: 1,
+    ok: false,
+    problem: { title: said, evidence: "", impact: "", fix: "" },
+  });
+  assert.ok(result.stderr.startsWith("geometry-check: refused\n"), result.stderr);
+  assert.ok(result.stderr.includes("problem"), result.stderr);
   assert.equal(existsSync(receipt), false);
 });

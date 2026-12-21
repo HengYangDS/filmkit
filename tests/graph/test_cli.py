@@ -58,17 +58,26 @@ OPTIONS = stated(cli.arguments())
 VERBS = tuple(OPTIONS)
 
 
-def ended(capsys, *argv: str) -> tuple[int | str | None, str]:
-    """The command's exit status or refusal, and what it printed: 0 where it returned."""
+def ended(capsys, *argv: str) -> tuple[int, str, str]:
+    """The command's exit status and what it wrote on standard output and standard error: 0
+    where it returned."""
     try:
         cli.main(list(argv))
     except SystemExit as stopped:
-        return stopped.code, capsys.readouterr().out
-    return 0, capsys.readouterr().out
+        status = stopped.code
+    else:
+        status = 0
+    said = capsys.readouterr()
+    return status, said.out, said.err
+
+
+def flat(text: str) -> str:
+    """Text with each run of whitespace as one space, so a wrapped frame reads as its lines."""
+    return " ".join(text.split())
 
 
 def test_the_help_lists_its_verbs(capsys):
-    status, said = ended(capsys, "--help")
+    status, said, _ = ended(capsys, "--help")
     assert status == 0
     # Each verb begins a line of the listing, indented by four; its wrapped help, by more.
     listed = [found[1] for line in said.splitlines() if (found := re.match(r"    (\w+)", line))]
@@ -77,7 +86,7 @@ def test_the_help_lists_its_verbs(capsys):
 
 @pytest.mark.parametrize("verb", VERBS)
 def test_each_verb_states_its_options(verb, capsys):
-    status, said = ended(capsys, verb, "--help")
+    status, said, _ = ended(capsys, verb, "--help")
     assert status == 0
     words = {word.strip("[]()") for word in said.split()}
     assert set(OPTIONS[verb]) <= words
@@ -96,7 +105,7 @@ def test_a_verb_the_parser_gains_is_listed_with_its_stated_words():
 
 
 def test_a_review_command_states_its_own_options_under_the_verb(capsys):
-    status, said = ended(capsys, "review", "record", "--help")
+    status, said, _ = ended(capsys, "review", "record", "--help")
     assert status == 0
     assert said.startswith("usage: filmkit review record ")
     assert "--round-dir" in said
@@ -123,11 +132,20 @@ def test_the_edit_writes_or_reports_each_successor_and_takes_no_edits_file_besid
     place = "content/film.toml"
     renamed = [{"file": place, "place": place, "former": "documents_folder"}]
     renamed[0]["successor"] = "delivery_folder"
-    status, said = ended(capsys, "edit", "--successors", "--dry-run")
-    assert (status, json.loads(said)) == (0, {"dry_run": True, "renamed": renamed, "removed": []})
+    status, said, _ = ended(capsys, "edit", "--successors", "--dry-run", "--json")
+    assert (status, json.loads(said)) == (
+        0,
+        {"schema_version": 1, "ok": True, "dry_run": True, "renamed": renamed, "removed": []},
+    )
+    status, said, err = ended(capsys, "edit", "--successors", "--dry-run")
+    assert (status, err) == (0, "")
+    assert "filmkit edit: dry-run" in said and "documents_folder" in said
     assert declaration.read_text() == former
-    status, said = ended(capsys, "edit", "--successors")
-    assert (status, json.loads(said)) == (0, {"dry_run": False, "renamed": renamed, "removed": []})
+    status, said, _ = ended(capsys, "edit", "--successors", "--json")
+    assert (status, json.loads(said)) == (
+        0,
+        {"schema_version": 1, "ok": True, "dry_run": False, "renamed": renamed, "removed": []},
+    )
     assert declaration.read_text() == text
     with pytest.raises(SystemExit) as refusal:
         cli.main(["edit", "--edits", "edits.json", "--successors"])
@@ -161,7 +179,7 @@ def test_a_dry_run_of_the_sheets_prints_the_derived_edits_and_writes_nothing(
         encoding="utf-8",
     )
     before = {path: path.read_bytes() for path in (root / "content").rglob("*.json")}
-    status, said = ended(capsys, "edit", "--sheets", "sheets.toml", "--dry-run")
+    status, said, _ = ended(capsys, "edit", "--sheets", "sheets.toml", "--dry-run", "--json")
     title = ["02 title", "Narration, soundtrack and captions", "Narration, sound and captions"]
     assert (status, json.loads(said)["derived"]) == (0, {"text": {"en": [title]}})
     assert {path: path.read_bytes() for path in (root / "content").rglob("*.json")} == before
@@ -182,10 +200,15 @@ def test_deliver_asks_the_records_then_the_films_and_review_before_it_plans_a_co
 
     def planned(root, folder, *, dry_run, rule):
         asked.append(("copy", dry_run))
-        return {"destination": str(folder), "destination_rule": rule, "dry_run": True}
+        return {
+            "destination": str(folder),
+            "destination_rule": rule,
+            "changes": [],
+            "dry_run": True,
+        }
 
     monkeypatch.setattr(delivery_folder, "deliver", planned)
-    status, said = ended(capsys, "deliver", "--dry-run", "--to", str(tmp_path))
+    status, said, _ = ended(capsys, "deliver", "--dry-run", "--to", str(tmp_path), "--json")
     assert status == 0
     assert asked == ["records", ("films and review", False), ("copy", True)]
     assert json.loads(said)["dry_run"] is True
@@ -196,8 +219,9 @@ def test_deliver_asks_the_records_then_the_films_and_review_before_it_plans_a_co
         raise verify.VerifyError("filmkit verify refuses: no record: assemble:zh")
 
     monkeypatch.setattr(verify, "check", refused)
-    status, _ = ended(capsys, "deliver", "--dry-run")
-    assert status == "filmkit verify refuses: no record: assemble:zh"
+    status, out, err = ended(capsys, "deliver", "--dry-run")
+    assert (status, out) == (child_processes.REFUSED, "")
+    assert "filmkit verify refuses: no record: assemble:zh" in flat(err)
     assert asked == []
     monkeypatch.setattr(verify, "check", lambda: asked.append("records"))
 
@@ -206,8 +230,9 @@ def test_deliver_asks_the_records_then_the_films_and_review_before_it_plans_a_co
         yield {}
 
     monkeypatch.setattr(delivery_verification, "qualified", unscanned)
-    status, _ = ended(capsys, "deliver", "--dry-run")
-    assert status.startswith("zh: The zh film has no still scan record")
+    status, out, err = ended(capsys, "deliver", "--dry-run")
+    assert (status, out) == (child_processes.REFUSED, "")
+    assert "zh: The zh film has no still scan record" in flat(err)
     assert asked == ["records"]
 
 
@@ -241,50 +266,67 @@ def stand_in(error):
         ),
     ],
 )
-def test_a_refusal_is_one_line(argv, patch, line, capsys, monkeypatch, tmp_path):
+def test_a_refusal_is_one_problem_in_both_renderings(
+    argv, patch, line, capsys, monkeypatch, tmp_path
+):
     monkeypatch.chdir(tmp_path)
     if patch:
         owner, attribute, error = patch
         monkeypatch.setattr(owner, attribute, stand_in(error))
-    status, _ = ended(capsys, *argv)
-    assert isinstance(status, str) and "\n" not in status
-    assert status.startswith(line)
+    status, out, err = ended(capsys, *argv)
+    assert (status, out) == (child_processes.REFUSED, "")
+    assert f"filmkit {argv[0]}: refused" in err
+    assert line in flat(err)
+    status, out, err = ended(capsys, *argv, "--json")
+    assert status == child_processes.REFUSED
+    document = json.loads(out)
+    assert (document["schema_version"], document["ok"]) == (1, False)
+    assert set(document["problem"]) == {"title", "evidence", "impact", "fix"}
+    assert document["problem"]["title"].startswith(line)
+    assert f"filmkit {argv[0]}: refused" in err
 
 
 MISSING = "No node on PATH; run the tools in the film's Mise environment"
 
 
 @pytest.mark.parametrize(
-    ("error", "status", "said"),
+    ("error", "status", "title"),
     [
-        (None, child_processes.FINISHED, ""),
-        (supply.SupplyError("The CMUdict differs"), child_processes.REFUSED, ""),
-        (child_processes.MissingToolError(MISSING), child_processes.UNFINISHED, f"{MISSING}\n"),
+        (None, child_processes.FINISHED, None),
+        (supply.SupplyError("The CMUdict differs"), child_processes.REFUSED, "The CMUdict differs"),
+        (child_processes.MissingToolError(MISSING), child_processes.UNFINISHED, MISSING),
         (
             FileNotFoundError(2, "No such file or directory", "ffprobe"),
             child_processes.UNFINISHED,
-            "No ffprobe on the path; install it as Homebrew does: brew install ffmpeg\n",
+            "No ffprobe on the path; install it as Homebrew does: brew install ffmpeg",
         ),
-        (RuntimeError("the disk is gone"), child_processes.UNFINISHED, "Traceback"),
+        (
+            RuntimeError("the disk is gone"),
+            child_processes.UNFINISHED,
+            "RuntimeError: the disk is gone",
+        ),
     ],
 )
 def test_the_exit_status_tells_a_refusal_from_a_failure_to_finish(
-    error, status, said, capsys, monkeypatch
+    error, status, title, capsys, monkeypatch
 ):
-    # Done is 0; a refusal, one line that Python prints as it exits, is 1; an owner's exception
-    # is 2, with its traceback, and a tool the host lacks is 2, named in one line.
+    # Done is 0 with a frame on standard output; a refusal is 1 with its problem on standard
+    # error; an owner's exception is 2 with its traceback logged and its problem named, and a
+    # tool the host lacks is 2, named in the problem.
     monkeypatch.setattr(supply, "supply", stand_in(error) if error else dict)
     try:
         cli.main(["supply"])
         code = child_processes.FINISHED
     except SystemExit as stopped:
         code = stopped.code
-    assert (child_processes.REFUSED if isinstance(code, str) else code) == status
-    err = capsys.readouterr().err
-    if said == "Traceback":
-        assert err.startswith(said) and err.endswith("RuntimeError: the disk is gone\n")
-    else:
-        assert err == said
+    assert code == status
+    said = capsys.readouterr()
+    if title is None:
+        assert said.err == "" and said.out.startswith("filmkit supply: ok")
+        return
+    assert "filmkit supply: refused" in said.err and title in flat(said.err)
+    if type(error) is RuntimeError:
+        assert "Traceback" in said.err
 
 
 @pytest.fixture(scope="module")
@@ -310,12 +352,12 @@ def test_a_declaration_the_loader_refuses_is_a_refusal_of_every_verb(removed_fil
         timeout=60,
         check=False,
     )
-    (line,) = ran.stderr.splitlines()
     assert ran.returncode == child_processes.REFUSED
-    # The source check prints each finding and ends with its count, as its read-only mode does;
-    # every other verb refuses with the loader's line.
-    said = ran.stdout if argv == ["check"] else line
-    assert "content/voice-performance.json: this release removes it" in said
+    assert ran.stdout == ""
+    assert f"filmkit {argv[0]}: refused" in ran.stderr
+    # The source check refuses with each finding as evidence; every other verb with the loader's
+    # line as its problem.
+    assert "content/voice-performance.json: this release removes it" in flat(ran.stderr)
     assert sorted(path.relative_to(root) for path in root.rglob("*")) == before
 
 
@@ -329,7 +371,13 @@ def test_a_verb_outside_any_film_says_so_in_one_line_and_exits_2(tmp_path, argv)
     # No film is read, so nothing is refused: the command could not start where it ran.
     environment = {**os.environ, repository.ROOT_VARIABLE: str(tmp_path)}
     ran = subprocess.run(
-        [sys.executable, "-I", "-B", "-c", f"from filmkit.graph import cli; cli.main({argv!r})"],
+        [
+            sys.executable,
+            "-I",
+            "-B",
+            "-c",
+            f"from filmkit.graph import cli; cli.main({[*argv, '--json']!r})",
+        ],
         env=environment,
         cwd=tmp_path,
         capture_output=True,
@@ -337,9 +385,13 @@ def test_a_verb_outside_any_film_says_so_in_one_line_and_exits_2(tmp_path, argv)
         timeout=60,
         check=False,
     )
-    (line,) = ran.stderr.splitlines()
     assert ran.returncode == child_processes.UNFINISHED
-    assert line == f"No film declaration content/film.toml in {tmp_path}, which FILMKIT_ROOT names"
+    assert f"filmkit {argv[0]}: refused" in ran.stderr
+    document = json.loads(ran.stdout)
+    assert (document["schema_version"], document["ok"]) == (1, False)
+    assert document["problem"]["title"] == (
+        f"No film declaration content/film.toml in {tmp_path}, which FILMKIT_ROOT names"
+    )
 
 
 @pytest.mark.ffmpeg
@@ -385,15 +437,19 @@ def test_the_plan_states_each_line_the_narration_refuses_with(tmp_path, monkeypa
     lines = [refusal["line"] for refusal in stated if refusal["command"] == command]
     assert any("zh: The recognizer weights are not placed" in line for line in lines)
     with pytest.raises(SystemExit) as refusing:
-        cli.main(["narrate", "--edition", "zh"])
-    assert refusing.value.code == "\n".join(lines)
+        cli.main(["narrate", "--edition", "zh", "--json"])
+    assert refusing.value.code == child_processes.REFUSED
+    said = capsys.readouterr()
+    assert json.loads(said.out)["problem"]["title"] == "\n".join(lines)
 
 
 @pytest.mark.ffmpeg
-def test_an_unknown_target_is_refused_in_one_line_naming_the_nodes(sound_chain):
+def test_an_unknown_target_is_refused_in_one_line_naming_the_nodes(sound_chain, capsys):
     with pytest.raises(SystemExit) as refused:
         cli.main(["plan", "pictures:zh"])
-    line = refused.value.code
-    assert isinstance(line, str) and "\n" not in line
-    assert line.startswith("filmkit plan: pictures:zh names no node or group of the plan; ")
+    assert refused.value.code == child_processes.REFUSED
+    err = capsys.readouterr().err
+    assert err.startswith("filmkit plan: refused\n")
+    line = flat(err)
+    assert "filmkit plan: pictures:zh names no node or group of the plan; " in line
     assert "check-sound" in line and "package-film" in line

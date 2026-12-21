@@ -3,6 +3,7 @@ film's root, a folder that holds it or lies inside it, however the path is spell
 the host's that is no absolute path, and a populated folder that no delivery filled. Every film
 and every folder lies below the test's own folder."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -171,19 +172,28 @@ def test_one_folder_is_one_folder_however_its_path_is_spelled(tmp_path, monkeypa
     assert asked == [(data, folder)]
 
 
+def refused_title(capsys, *arguments: str) -> str:
+    """`filmkit deliver --json` with the arguments, refused: its status 1 and the problem's
+    title; the frame's first line is on standard error."""
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["deliver", *arguments, "--json"])
+    assert stopped.value.code == 1
+    said = capsys.readouterr()
+    assert said.err.splitlines()[0] == "filmkit deliver: refused"
+    return json.loads(said.out)["problem"]["title"]
+
+
 @pytest.mark.parametrize("arguments", [[], ["--dry-run"]])
 @pytest.mark.parametrize("named", ["deliveries", "./deliveries", "  ", "\t"])
 def test_a_hosts_root_that_is_no_absolute_path_is_refused_by_its_name(
-    placed, home, tmp_path, monkeypatch, named, arguments
+    placed, home, tmp_path, monkeypatch, named, arguments, capsys
 ):
     placed(tmp_path / "films/film")
     (tmp_path / "elsewhere").mkdir()
     monkeypatch.chdir(tmp_path / "elsewhere")
     monkeypatch.setenv(delivery_folder.ROOT_VARIABLE, named)
     before = tree(tmp_path)
-    with pytest.raises(SystemExit) as refused:
-        cli.main(["deliver", *arguments])
-    assert str(refused.value).startswith(
+    assert refused_title(capsys, *arguments).startswith(
         f"FILMKIT_DELIVERY_ROOT names no absolute path ({named!r}): "
     )
     assert tree(tmp_path) == before
@@ -204,39 +214,41 @@ def test_a_hosts_root_below_the_home_folder_and_an_empty_one_are_read_as_before(
 @pytest.mark.parametrize("arguments", [[], ["--dry-run"]])
 @pytest.mark.parametrize("empty", ["", "   "])
 def test_an_empty_destination_is_refused_and_is_not_the_working_directory(
-    placed, tmp_path, monkeypatch, empty, arguments
+    placed, tmp_path, monkeypatch, empty, arguments, capsys
 ):
     root = placed(tmp_path / "films/film")
     monkeypatch.chdir(root)
     before = tree(tmp_path)
-    with pytest.raises(SystemExit, match="--to names no folder: its value is empty"):
-        cli.main(["deliver", "--to", empty, *arguments])
+    assert "--to names no folder: its value is empty" in refused_title(
+        capsys, "--to", empty, *arguments
+    )
     assert tree(tmp_path) == before
 
 
 @pytest.mark.parametrize("arguments", [[], ["--dry-run"]])
 def test_each_rule_that_gives_the_films_root_is_refused_by_its_name(
-    placed, home, tmp_path, monkeypatch, arguments
+    placed, home, tmp_path, monkeypatch, arguments, capsys
 ):
     # The caller names the working directory, which is the film's root.
     root = placed(tmp_path / "checkouts" / NAME)
     monkeypatch.chdir(root)
     before = tree(tmp_path)
-    with pytest.raises(SystemExit, match="which --to gave, is refused: it is the film"):
-        cli.main(["deliver", "--to", ".", *arguments])
+    assert "which --to gave, is refused: it is the film" in refused_title(
+        capsys, "--to", ".", *arguments
+    )
     # The host's delivery root is the folder of checkouts, and the film's checkout has the name
     # of its delivery folder.
     monkeypatch.setenv(delivery_folder.ROOT_VARIABLE, str(tmp_path / "checkouts"))
-    with pytest.raises(SystemExit, match="which FILMKIT_DELIVERY_ROOT gave, is refused: it is"):
-        cli.main(["deliver", *arguments])
+    assert "which FILMKIT_DELIVERY_ROOT gave, is refused: it is" in refused_title(
+        capsys, *arguments
+    )
     assert tree(tmp_path) == before
     # The film is built inside its own delivery folder below the videos folder.
     monkeypatch.delenv(delivery_folder.ROOT_VARIABLE)
     inside = placed(home / "Movies" / NAME / "checkout")
     before = tree(tmp_path)
-    videos = r"which the macOS videos folder ~/Movies gave, is refused: it holds the film's root"
-    with pytest.raises(SystemExit, match=videos):
-        cli.main(["deliver", *arguments])
+    videos = "which the macOS videos folder ~/Movies gave, is refused: it holds the film's root"
+    assert videos in refused_title(capsys, *arguments)
     assert tree(tmp_path) == before
     assert inside.is_dir()
 

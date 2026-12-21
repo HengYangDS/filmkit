@@ -6,7 +6,17 @@ import wave
 
 import numpy as np
 import pytest
-from converging import RATE, SEED, counts, placed, record_of, seed_of, unmeasured, write_checks
+from converging import (
+    RATE,
+    SEED,
+    counts,
+    placed,
+    record_of,
+    refused_with,
+    seed_of,
+    unmeasured,
+    write_checks,
+)
 
 import filmkit.child_processes as child_processes
 import filmkit.narration.admission as admission
@@ -44,8 +54,10 @@ def test_a_thought_whose_candidates_all_say_other_words_is_named_and_nothing_is_
     studio.begin([voiced(), voiced(natural=False)])
     studio.sound = lambda _seed, _text: voiced()
     studio.recognizer.heard = {f"26-02-{seed_of(k)}.wav": "Second fought." for k in (11, 12)}
-    with pytest.raises(SystemExit, match="26.2: not narratable as written"):
-        cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "2"])
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "2", "--json"])
+    )
+    assert any("26.2: not narratable as written" in line for line in lines)
     assert "retakes" not in repository.read(Edition("en").cast)
     (entry,) = record_of()["thoughts"]
     assert [take["failed"] for take in entry["candidates"]] == [["units"], ["units"]]
@@ -113,8 +125,10 @@ def test_a_run_on_take_whose_alignment_misses_its_text_is_a_refused_candidate(
     studio.sound = lambda _seed, _text: voiced(seconds=3.0)
     # The aligner returns items for the first thought only: the thought cannot be found.
     studio.aligner.placed[whole] = [("First", 0.1, 0.5), ("thought", 0.5, 1.0)]
-    with pytest.raises(SystemExit, match="26.1: not narratable as written"):
-        cli.main(["narrate", "--edition", "en", "--rounds", "0", "--takes", "1"])
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "0", "--takes", "1", "--json"])
+    )
+    assert any("26.1: not narratable as written" in line for line in lines)
     (entry,) = record_of()["thoughts"]
     (candidate,) = entry["candidates"]
     assert (candidate["kind"], candidate["run_on"]) == ("run-on", None)
@@ -126,8 +140,10 @@ def test_a_candidate_of_one_second_or_less_is_refused_and_not_bound(studio, voic
     studio.begin([voiced(), voiced(natural=False)])
     studio.sound = lambda _seed, _text: voiced(seconds=0.8)
     studio.aligner.placed[" Second thought."] = [("Second", 0.15, 0.45), ("thought", 0.45, 0.8)]
-    with pytest.raises(SystemExit, match="26.2: not narratable as written"):
-        cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1"])
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "1", "--takes", "1", "--json"])
+    )
+    assert any("26.2: not narratable as written" in line for line in lines)
     (candidate,) = record_of()["thoughts"][0]["candidates"]
     assert candidate["seconds"] <= 1.0 and candidate["failed"] == ["length"]
     assert "retakes" not in repository.read(Edition("en").cast)
@@ -156,9 +172,10 @@ def test_a_thought_first_refused_by_the_last_narration_is_named_with_no_candidat
         narrate(code)
 
     monkeypatch.setattr(narration_converge, "narrate", narrate_and_move_a_sibling)
-    with pytest.raises(SystemExit) as refused:
-        cli.main(["narrate", "--edition", "en", "--rounds", "0", "--takes", "1"])
-    assert str(refused.value).splitlines() == [
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "0", "--takes", "1", "--json"])
+    )
+    assert lines == [
         "en: 1 thoughts are unsettled",
         f"  26.2: {narration_converge.UNTRIED}; its take fails ending",
     ]
@@ -238,7 +255,8 @@ def test_the_narration_is_given_twice_the_time_it_may_itself_wait_for_its_childr
     ((command, options),) = waits
     assert command[-5:] == ["-m", "filmkit.narration.narrate", "--language", "en", "--converging"]
     assert options["seconds"] == 4 * child_processes.STOP_SECONDS
-    assert json.loads(capsys.readouterr().out)["step"] == "narration"
+    said = counts(capsys)
+    assert (said["event"], said["step"]) == ("narrate.report", "narration")
 
 
 def halting(voiced) -> np.ndarray:
@@ -277,8 +295,10 @@ def test_a_choice_the_narration_refuses_is_named_with_the_round_it_sent_its_thou
 def test_a_take_refused_again_by_the_lines_already_named_adds_nothing(studio, voiced):
     studio.begin([voiced(), voiced(natural=False)])
     studio.sound = lambda _seed, _text: voiced(natural=False)
-    with pytest.raises(SystemExit, match=r"26\.2: not narratable as written"):
-        cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "1"])
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "2", "--takes", "1", "--json"])
+    )
+    assert any("26.2: not narratable as written" in line for line in lines)
     (entry,) = record_of()["thoughts"]
     # Round 2 was taken on the first take, refused by the lines its `first` names.
     assert [take["round"] for take in entry["candidates"]] == [1, 2]
@@ -295,11 +315,14 @@ def test_a_choice_the_narration_refuses_with_no_round_left_is_named_with_its_rou
     studio.words = lambda record: placed(record, gap=1.9)
     studio.begin([voiced(), halting(voiced)])
     studio.sound = lambda _seed, _text: halting(voiced)
-    with pytest.raises(SystemExit) as refused:
-        cli.main(["narrate", "--edition", "en", "--rounds", str(rounds), "--takes", "1"])
+    lines = refused_with(
+        lambda: cli.main(
+            ["narrate", "--edition", "en", "--rounds", str(rounds), "--takes", "1", "--json"]
+        )
+    )
     seeds = [seed_of(11 + k) for k in range(rounds)]
     taken = [f"round {number}" for number in range(2, rounds + 1)] + ["the run-on round"]
-    assert str(refused.value).splitlines() == [
+    assert lines == [
         "en: 1 thoughts are unsettled",
         "  26.2: not narratable as written; its take fails gate-pause",
         *(f"    plain candidate {seed}: accepted when judged" for seed in seeds),
@@ -354,9 +377,10 @@ def read_on_after_a_quiet(studio, voiced) -> None:
 
 def test_a_choice_the_last_narration_refuses_is_named_with_no_round(studio, voiced):
     read_on_after_a_quiet(studio, voiced)
-    with pytest.raises(SystemExit) as refused:
-        cli.main(["narrate", "--edition", "en", "--rounds", "0", "--takes", "1"])
-    assert str(refused.value).splitlines() == [
+    lines = refused_with(
+        lambda: cli.main(["narrate", "--edition", "en", "--rounds", "0", "--takes", "1", "--json"])
+    )
+    assert lines == [
         "en: 1 thoughts are unsettled",
         "  26.1: not narratable as written; its take fails gate-pause",
         f"    run-on candidate {seed_of(11)}: accepted when judged",

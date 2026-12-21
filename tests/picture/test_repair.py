@@ -2,6 +2,7 @@
 names, within an attempt limit, keeping each faulty picture, its receipt and the refused record."""
 
 import hashlib
+import json
 import signal
 import sys
 from pathlib import Path
@@ -486,7 +487,16 @@ def test_a_repair_whose_render_does_not_finish_ends_with_2_in_one_line(
     assert ended.value.code == child_processes.UNFINISHED
     attempt = repository.read(repository.ROOT / REPAIRS / "1" / "attempt.json")
     assert attempt["error"].startswith("The renderer did not finish: it exited with status 3; ")
-    assert capsys.readouterr().err == f"repair-pictures: {attempt['error']}\n"
+    captured = capsys.readouterr()
+    refused = json.loads(captured.out)
+    assert (refused["schema_version"], refused["ok"]) == (1, False)
+    assert refused["problem"]["title"] == f"repair-pictures: {attempt['error']}"
+    lines = captured.err.splitlines()
+    frame = lines.index("repair-pictures: refused")
+    wrapped = "".join("".join(lines[frame:]).split())
+    assert wrapped == "".join(
+        f"repair-pictures: refused problem repair-pictures: {attempt['error']}".split()
+    )
 
 
 def test_attempt_folders_are_numbered_by_ascii_digits_only(pair):

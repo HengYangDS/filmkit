@@ -100,11 +100,19 @@ def test_narrate_edition_runs_the_whole_edition_from_the_root(commands, capsys):
     assert run[0][-1] == f"{base}/narration-receipt.json"
     assert run[1][-3:] == [f"{base}/alignment.json", "--language", "English"]
     assert run[2][-3:] == [f"{base}/asr.json", "--language", "English"]
-    assert [options for _, options in commands] == [{"cwd": repository.ROOT}] * 3
-    # The film's sources are no question of the narration's (`filmkit check`): it prints its
-    # steps alone.
-    printed = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
-    assert [line["step"] for line in printed] == ["narration", "alignment", "transcription"]
+    assert [options for _, options in commands] == [
+        {"cwd": repository.ROOT, "stdout": subprocess.DEVNULL}
+    ] * 3
+    # The film's sources are no question of the narration's (`filmkit check`): it logs its steps
+    # and writes its own document alone.
+    captured = capsys.readouterr()
+    logged = [json.loads(line) for line in captured.err.splitlines() if line[0] == "{"]
+    assert [line["step"] for line in logged if line["event"] == "narrate.step"] == [
+        "narration",
+        "alignment",
+        "transcription",
+    ]
+    assert json.loads(captured.out) == {"schema_version": 1, "ok": True, "edition": "en"}
 
 
 def test_a_step_that_fails_ends_the_narration_with_what_the_step_said(
@@ -117,9 +125,16 @@ def test_a_step_that_fails_ends_the_narration_with_what_the_step_said(
     monkeypatch.setattr(narration_narrate.child_processes, "run", failing)
     with pytest.raises(SystemExit) as ended:
         narration_narrate.main(["--language", "zh"])
-    # The synthesis said why on standard error; the narration adds nothing, runs no later step
-    # and ends with the status 1, its run recorded as ended by an error.
-    assert (ended.value.code, len(commands), capsys.readouterr().err) == (1, 1, "")
+    # The narration refuses in one frame and one document, runs no later step and ends with the
+    # status 1, its run recorded as ended by an error.
+    captured = capsys.readouterr()
+    assert (ended.value.code, len(commands)) == (1, 1)
+    assert captured.err.splitlines()[0] == "narrate: refused"
+    refused = json.loads(captured.out)
+    assert (refused["ok"], refused["problem"]["title"]) == (
+        False,
+        "the narration of zh did not finish: a step failed",
+    )
     assert records.read(records.place("narrate", "zh")).outcome == "error"
 
 

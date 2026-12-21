@@ -51,6 +51,7 @@ Paths are relative to the repository root.
 import argparse
 import json
 
+from filmkit import surface
 import filmkit.narration.candidates as candidates
 import filmkit.narration.group_generation as group_generation
 import filmkit.narration.hearings as hearings
@@ -209,10 +210,7 @@ def audition(
                 **{field: take[field] for field in SUMMARY},
                 "phrase_stops": None if stops is None else len(stops),
             }
-            print(
-                json.dumps({"segment": row["segment"], "index": row["index"], **summary}),
-                flush=True,
-            )
+            surface.log("audition.take", segment=row["segment"], index=row["index"], **summary)
         row["proposed_seed"] = propose(row["takes"], prefer)
         row["for_the_ear"] = proposed_for_the_ear(row["takes"], row["proposed_seed"])
         if run_on is not None:
@@ -222,7 +220,7 @@ def audition(
     proposed = {f"{row['segment']}.{row['index']}": row["proposed_seed"] for row in rows}
     ear = [f"{row['segment']}.{row['index']}" for row in rows if row["for_the_ear"]]
     said = {"proposals": str(proposals.relative_to(repository.ROOT)), "proposed": proposed}
-    print(json.dumps({**said, "for_the_ear": ear, "references_not_held": unheld}), flush=True)
+    surface.document({**said, "for_the_ear": ear, "references_not_held": unheld})
 
 
 def _targets(targets_file: str) -> dict[tuple[str, int], tuple[str, bool]]:
@@ -303,8 +301,8 @@ def main(argv: list[str] | None = None) -> None:
             name=options.name,
         )
     else:
-        print(json.dumps(apply(options.language, options.proposals, dry_run=options.dry_run)))
+        surface.document(apply(options.language, options.proposals, dry_run=options.dry_run))
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "audition")

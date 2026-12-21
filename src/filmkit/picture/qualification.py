@@ -38,7 +38,6 @@ Run by `filmkit build qualify-renderer:<code>`.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -46,6 +45,7 @@ import filmkit.graph.runs as seam
 import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
+import filmkit.surface as surface
 from filmkit.picture import renderer
 from filmkit.picture.errors import PictureError
 from filmkit.specification import FPS
@@ -131,8 +131,12 @@ def qualify_renderer(edition: Edition, deadline: float = renderer.DEADLINE) -> d
         "verdict": "refuse" if findings else "pass",
     }
     repository.write(edition.renderer_qualification, record)
-    shown = {"verdict": record["verdict"], "findings": findings}
-    print(json.dumps(shown | {key: record[key] for key in ("identical_frames", "lowest_psnr_db")}))
+    surface.log(
+        "qualify_renderer",
+        verdict=record["verdict"],
+        findings=findings,
+        **{key: record[key] for key in ("identical_frames", "lowest_psnr_db")},
+    )
     if findings:
         more = f" and {len(findings) - 1} more findings" if len(findings) > 1 else ""
         msg = (

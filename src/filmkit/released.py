@@ -10,7 +10,10 @@ none of those files, so the record `released.json` beside this module carries wh
 An engine that holds no record it can read, or a record without a package or the Vale the
 engine asks it for, ends in an error whose one line names the file and this command, which
 writes it (`load`, `npm_package`, `vale`). The renderer asks when it is imported, so a caller
-sees that line as the last of a traceback. The command itself reads no record.
+sees that line as the last of a traceback. The command itself reads no record. It writes the
+record and its result as one machine document (`filmkit.surface`) on standard output, naming
+the record file and its package counts; a refusal is the refusal document and its frame, with
+status 1.
 
 Usage: python -m filmkit.released
 Run in the engine's repository, where it writes the record from the manifests and locks. The
@@ -23,6 +26,8 @@ import importlib.metadata
 import json
 import tomllib
 from pathlib import Path
+
+import filmkit.surface as surface
 
 RECORD = Path(__file__).with_name("released.json")
 # The engine's name: that of the package this module and its record lie in. The project's own
@@ -164,10 +169,10 @@ def main() -> None:
     except ReleasedError as error:
         raise SystemExit(f"released: {error}") from error
     RECORD.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    print(
-        f"{RECORD.name}: {len(record['npm'])} npm packages, {len(record['python'])} Python packages"
+    surface.document(
+        {"record": RECORD.name, "npm": len(record["npm"]), "python": len(record["python"])}
     )
 
 
 if __name__ == "__main__":
-    main()
+    surface.tool(main, "released")

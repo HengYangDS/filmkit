@@ -102,8 +102,11 @@ def compose_text(root: Path | None = None, *, library: Path | None = None) -> st
         check=False,
     )
     if done.returncode != 0:
-        msg = f"Composing {ENTRY} failed: {done.stderr.strip()}"
-        raise PictureError(msg)
+        try:
+            told = json.loads(done.stdout)["problem"]["title"]
+        except (ValueError, KeyError, TypeError):
+            told = done.stderr.strip()
+        raise PictureError(f"Composing {ENTRY} failed: {told}")
     return done.stdout
 
 

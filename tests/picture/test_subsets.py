@@ -59,19 +59,22 @@ def stand_in(root, font: str, data: bytes) -> film_picture.Subset:
 
 def cut(capsys, *options: str) -> list[dict]:
     """`filmkit subset` with the options: its report's entry for each subset."""
-    cli.main(["subset", *options])
+    cli.main(["subset", *options, "--json"])
     report = json.loads(capsys.readouterr().out)
     assert report["dry_run"] == ("--dry-run" in options)
     return report["subsets"]
 
 
-def refused() -> str:
-    """`filmkit subset`'s refusal, one line that names the verb."""
+def refused(capsys) -> str:
+    """`filmkit subset`'s refusal: the problem's title, one line that names the verb."""
     with pytest.raises(SystemExit) as stopped:
-        cli.main(["subset"])
-    said = stopped.value.code
-    assert isinstance(said, str) and said.startswith("filmkit subset: ") and "\n" not in said
-    return said
+        cli.main(["subset", "--json"])
+    assert stopped.value.code == 1
+    said = capsys.readouterr()
+    title = json.loads(said.out)["problem"]["title"]
+    assert title.startswith("filmkit subset: ") and "\n" not in title
+    assert said.err.splitlines()[0] == "filmkit subset: refused"
+    return title
 
 
 def fonts(root) -> dict[str, bytes]:
@@ -206,43 +209,45 @@ def test_each_character_a_cut_keeps_holds_its_outline_and_advance(cutting, copie
 
 
 @pytest.mark.parametrize("placed", [None, b"other bytes"], ids=["absent", "other-bytes"])
-def test_a_whole_font_not_supplied_as_pinned_is_refused_naming_the_supply(cutting, copied, placed):
+def test_a_whole_font_not_supplied_as_pinned_is_refused_naming_the_supply(
+    cutting, copied, placed, capsys
+):
     place = copied / subsets.supplied(film.FILM.picture.subsets[0].whole)
     if placed is None:
         place.unlink()
     else:
         place.write_bytes(placed)
-    said = refused()
+    said = refused(capsys)
     assert SUBSETS[0] in said and "filmkit supply" in said
 
 
 def test_a_drawn_character_the_whole_font_does_not_map_is_refused_and_nothing_written(
-    cutting, copied
+    cutting, copied, capsys
 ):
     composition = copied / picture_rendering.COMPOSITION_SCRIPT
     composition.write_text(composition.read_text(encoding="utf-8") + 'const label = "龘";\n')
     before = fonts(copied)
-    said = refused()
+    said = refused(capsys)
     assert SUBSETS[0] in said and "龘" in said
     assert fonts(copied) == before
 
 
-def test_a_later_subset_refused_leaves_every_subset_as_it_stood(cutting, copied):
+def test_a_later_subset_refused_leaves_every_subset_as_it_stood(cutting, copied, capsys):
     # The first subset's cut would drop a character; the second's whole font is absent.
     losing(copied)
     (copied / subsets.supplied(film.FILM.picture.subsets[1].whole)).unlink()
     before = fonts(copied)
-    said = refused()
+    said = refused(capsys)
     assert SUBSETS[1] in said and "filmkit supply" in said
     assert fonts(copied) == before
 
 
-def test_a_subset_outside_the_declared_fonts_is_refused_naming_it(cutting, monkeypatch):
+def test_a_subset_outside_the_declared_fonts_is_refused_naming_it(cutting, monkeypatch, capsys):
     whole = film.FILM.picture.subsets[0].whole
     declare_subsets(
         monkeypatch, film_picture.Subset(font="assets/fonts/elsewhere.otf", whole=whole)
     )
-    assert "assets/fonts/elsewhere.otf" in refused()
+    assert "assets/fonts/elsewhere.otf" in refused(capsys)
 
 
 def test_a_film_that_declares_no_subset_has_nothing_cut(copied, monkeypatch, capsys):

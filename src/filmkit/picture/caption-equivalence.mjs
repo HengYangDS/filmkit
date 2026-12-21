@@ -18,6 +18,7 @@
 import { isDeepStrictEqual, parseArgs } from "node:util";
 
 import { openComposition, readTextMetrics, readTimeline } from "./headless-composition.mjs";
+import * as surface from "../surface.mjs";
 
 const USAGE = "Usage: node caption-equivalence.mjs <timeline.json> [<step>]";
 /* How many findings the report holds in full; it counts them all. */
@@ -186,14 +187,15 @@ if (import.meta.main) {
   try {
     ({ positionals } = parseArgs({ allowPositionals: true }));
   } catch (error) {
-    console.error(error.message);
+    surface.log("usage", { problem: error.message, usage: USAGE }, "error");
+    process.exit(2);
   }
   const step = positionals.length === 2 ? Number(positionals[1]) : 0.5;
   if (!positionals.length || positionals.length > 2 || !(step > 0)) {
-    console.error(USAGE);
+    surface.log("usage", { usage: USAGE }, "error");
     process.exitCode = 2;
   } else {
     const report = equivalence(readTimeline(positionals[0]), { step, faces: readTextMetrics() });
-    console.log(JSON.stringify(report));
+    surface.document(report);
   }
 }

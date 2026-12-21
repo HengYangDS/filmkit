@@ -57,7 +57,7 @@ def test_a_review_is_recorded_against_the_current_films_by_name_and_sha256(root,
 
 
 @pytest.mark.usefixtures("unleveled")
-def test_record_writes_reviews_that_verify_film_accepts(root, review, put, capsys):
+def test_record_writes_reviews_that_verify_film_accepts(root, review, put):
     for code in CODES:
         put(root / Edition(code).script, f"{code} script")
     put(root / picture_rendering.COMPOSITION_SCRIPT, "composition")
@@ -73,12 +73,10 @@ def test_record_writes_reviews_that_verify_film_accepts(root, review, put, capsy
     with pytest.raises(ReviewError, match="zh: reviewed media differ"):
         review_round.review_records(folder)
     review(folder, "zh", findings=[{"id": "R5-1", "severity": "minor"}])
-    review_round.run(["record", "--round-dir", str(folder), "--dry-run"])
-    assert json.loads(capsys.readouterr().out)["dry_run"] is True
+    assert review_round.run(["record", "--round-dir", str(folder), "--dry-run"])["dry_run"]
     assert not (root / "evidence").exists()
 
-    review_round.run(["record", "--round-dir", str(folder)])
-    assert json.loads(capsys.readouterr().out) == {
+    assert review_round.run(["record", "--round-dir", str(folder)]) == {
         "dry_run": False,
         "editions": [
             {"language": "zh", "overall": 96.0, "minimum": 96, "material": 0},
@@ -180,7 +178,7 @@ def test_a_film_that_accepts_notes_records_no_review_with_another_finding(
 
 @pytest.mark.usefixtures("unleveled")
 def test_a_film_that_declares_no_severities_records_a_material_finding_the_verifier_refuses(
-    root, review, put, capsys
+    root, review, put
 ):
     # Without the list and without levels nothing in `record` names a severity: the review is
     # recorded as before, and the verifier refuses the record as before.
@@ -188,11 +186,8 @@ def test_a_film_that_declares_no_severities_records_a_material_finding_the_verif
     folder = reviewed_build(root, put)
     review(folder, "zh", findings=[{"id": "R5-1", "severity": "material"}])
     review(folder, "en")
-    review_round.run(["record", "--round-dir", str(folder)])
-    assert [edition["material"] for edition in json.loads(capsys.readouterr().out)["editions"]] == [
-        1,
-        0,
-    ]
+    recorded = review_round.run(["record", "--round-dir", str(folder)])
+    assert [edition["material"] for edition in recorded["editions"]] == [1, 0]
     zh, en = Edition("zh"), Edition("en")
     with pytest.raises(VerificationError) as refusal:
         delivery_verification.verify_review(zh, sorted(zh.films))
@@ -202,7 +197,7 @@ def test_a_film_that_declares_no_severities_records_a_material_finding_the_verif
 
 @pytest.mark.usefixtures("unleveled")
 def test_twelve_scores_with_the_mean_99_25_are_recorded_with_the_overall_99_2(
-    root, review, put, monkeypatch, capsys
+    root, review, put, monkeypatch
 ):
     # The scores of the DDWG film's round 42, whose review stated 99.3: the written record
     # holds the engine's rounding of their mean.
@@ -212,9 +207,8 @@ def test_twelve_scores_with_the_mean_99_25_are_recorded_with_the_overall_99_2(
     folder = reviewed_build(root, put)
     for code in CODES:
         review(folder, code, scores=scores, overall=99.3)
-    review_round.run(["record", "--round-dir", str(folder)])
-    printed = json.loads(capsys.readouterr().out)["editions"]
-    assert [edition["overall"] for edition in printed] == [99.2, 99.2]
+    recorded = review_round.run(["record", "--round-dir", str(folder)])
+    assert [edition["overall"] for edition in recorded["editions"]] == [99.2, 99.2]
     for code in CODES:
         record = json.loads(Edition(code).production_review.read_text())
         assert (record["overall"], record["scores"]) == (99.2, scores)
@@ -259,18 +253,20 @@ def test_a_declaration_s_accepted_severities_reach_the_record_through_the_loader
             check=False,
             timeout=110,
         )
-        return ended.returncode, ended.stderr.strip().splitlines()[-1]
+        return ended.returncode, " ".join((ended.stdout + "\n" + ended.stderr).split())
 
     accepting = declared.replace("[review]\n", '[review]\naccepted_severities = ["note"]\n', 1)
-    assert recorded(accepting) == (
-        1,
-        "record: zh: the review holds what the film does not accept: minor finding R5-1",
+    code, said = recorded(accepting)
+    assert code == 1
+    assert said.endswith(
+        "record: zh: the review holds what the film does not accept: minor finding R5-1"
     )
     # The same film without the list is not refused for its minor finding: its levels are next.
-    assert recorded(declared) == (
-        1,
+    code, said = recorded(declared)
+    assert code == 1
+    assert said.endswith(
         "record: zh: the review's levels do not pass: no verdict for level 信; no verdict for "
-        "level 达; no verdict for level 雅; finding R5-1 names no level",
+        "level 达; no verdict for level 雅; finding R5-1 names no level"
     )
 
 

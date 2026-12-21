@@ -47,14 +47,14 @@ def section(version: str) -> str:
 def test_a_run_writes_the_versions_section_from_the_recorded_reviews(built, capsys):
     cli.main(["release"])
     assert built.changelog.read_text() == section(built.fixture_version)
-    assert (
-        f"Wrote the section of {built.fixture_version} in CHANGELOG.md" in capsys.readouterr().out
+    assert f"Wrote the section of {built.fixture_version} in CHANGELOG.md" in " ".join(
+        capsys.readouterr().out.split()
     )
     # A second run on the same build keeps the section, which was filled for this record.
     before = built.tree()
     cli.main(["release"])
     assert built.tree() == before
-    assert "stands, its figures the records'" in capsys.readouterr().out
+    assert "stands, its figures the records'" in " ".join(capsys.readouterr().out.split())
 
 
 def test_a_run_that_stops_before_the_changelog_is_written_is_completed_by_the_next(
@@ -111,7 +111,7 @@ def test_a_review_recorded_again_with_the_same_figures_keeps_the_section(built, 
     built.editions["zh"].review("# Review of zh, recorded again\n")
     cli.main(["release", "--replace"])
     assert built.changelog.read_text() == filled
-    assert "stands, its figures the records'" in capsys.readouterr().out
+    assert "stands, its figures the records'" in " ".join(capsys.readouterr().out.split())
     listed = {asset.name: asset.sha256 for asset in reproduction.load().assets}
     review = Edition("zh").production_review
     assert listed["sample-reel-zh-production-review.json"] == repository.sha(review)

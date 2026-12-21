@@ -45,6 +45,7 @@ from pathlib import Path
 import filmkit.child_processes as child_processes
 import filmkit.released as released
 import filmkit.repository as repository
+import filmkit.surface as surface
 from filmkit.picture import encoding
 from filmkit.picture.errors import PictureError
 from filmkit.repository import relative, sha, write
@@ -364,7 +365,10 @@ def record_render(
         "output_sha256": sha(output) if output.is_file() else None,
     }
     write(receipt, record)
-    print(json.dumps({key: record[key] for key in ("exit", "timed_out", "elapsed_seconds")}))
+    surface.log(
+        "render",
+        **{key: record[key] for key in ("exit", "timed_out", "elapsed_seconds")},
+    )
     ended = unfinished_end(exit_code, timed_out, deadline)
     if ended is not None:
         msg = f"The renderer did not finish: it {ended}; its receipt is {relative(receipt)}"

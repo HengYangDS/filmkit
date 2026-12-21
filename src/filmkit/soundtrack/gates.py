@@ -24,7 +24,6 @@ between thoughts, stays with the review's measurement.
 
 from __future__ import annotations
 
-import json
 import wave
 from typing import TYPE_CHECKING
 
@@ -37,6 +36,7 @@ import filmkit.repository as repository
 import filmkit.soundtrack.clarity as clarity
 import filmkit.soundtrack.endings as endings
 import filmkit.soundtrack.quiet as quiet
+import filmkit.surface as surface
 from filmkit.captions.timing import captions_above_rate, fast_cues, reading_rate
 from filmkit.film import FILM
 from filmkit.graph import target
@@ -293,7 +293,7 @@ def check_sound(edition: Edition) -> dict:
         "verdict": "refuse" if findings else "pass",
     }
     repository.write(edition.sound_gates, record)
-    print(json.dumps({"verdict": record["verdict"], "gated_findings": len(findings)}))
+    surface.log("sound.gates", verdict=record["verdict"], gated_findings=len(findings))
     if findings:
         noun = "finding" if len(findings) == 1 else "findings"
         msg = f"The {edition.code} soundtrack has {len(findings)} gated {noun}: " + "; ".join(

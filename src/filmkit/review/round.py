@@ -26,14 +26,13 @@ it asks (`OWNER_REFUSALS`); a fault, such as a tool's failed process or a missin
 engine's own, is not caught and shows in full.
 
 Usage: filmkit review prepare --round <n>
-           [--previous <dir> --dispositions <file>] [--changes <file>]
-       filmkit review record --round-dir <dir> [--dry-run]
+           [--previous <dir> --dispositions <file>] [--changes <file>] [--json]
+       filmkit review record --round-dir <dir> [--dry-run] [--json]
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -43,6 +42,7 @@ import filmkit.delivery.folder as delivery_folder
 import filmkit.media as media
 import filmkit.register as register
 import filmkit.repository as repository
+import filmkit.surface as surface
 import filmkit.review.listening_plan as review_listening_plan
 import filmkit.review.measurement as review_measurement
 import filmkit.review.prompts as round_prompts
@@ -438,26 +438,56 @@ def command_parser(prog: str | None = None) -> argparse.ArgumentParser:
         metavar="FILE",
         help="the disposition of each finding of the previous round, as JSON; with --previous",
     )
+    prompt.add_argument("--json", action="store_true", help="write the result as one document")
     prompt.set_defaults(run=run_prepare)
     recorder = commands.add_parser(
         "record", help="record the round's reviews as production reviews"
     )
     recorder.add_argument("--round-dir", type=Path, required=True, metavar="DIR")
     recorder.add_argument("--dry-run", action="store_true", help="check without writing")
+    recorder.add_argument("--json", action="store_true", help="write the result as one document")
     recorder.set_defaults(run=run_record)
     return parser
 
 
-def run(argv: list[str] | None = None, prog: str | None = None) -> None:
+def rows(command: str, result: dict) -> list[tuple[str, object]]:
+    """The frame's rows for one command's result."""
+    if command == "prepare":
+        return [
+            ("round", result["round"]),
+            ("members", result["members"]),
+            ("prompts", ", ".join(result["prompts"])),
+        ]
+    return [
+        ("dry run", "yes" if result["dry_run"] else "no"),
+        *(
+            (
+                edition["language"],
+                f"overall {edition['overall']}, minimum {edition['minimum']}, "
+                f"material {edition['material']}",
+            )
+            for edition in result["editions"]
+        ),
+    ]
+
+
+def run(argv: list[str] | None = None, prog: str | None = None) -> dict:
     """Run one command of a review round, `prepare` or `record`, as `filmkit review` does: its
-    result printed, or its refusal in one line."""
+    result written as the frame, or as the document under `--json`, and its refusal raised as
+    one message."""
     options = command_parser(prog).parse_args(argv)
     try:
         result = options.run(options)
     except ReviewError as error:
         msg = f"{options.command}: {error}"
         raise SystemExit(msg) from None
-    print(json.dumps(result, ensure_ascii=False))
+    if options.json:
+        surface.document(result)
+    else:
+        state = "dry-run" if getattr(options, "dry_run", False) else "ok"
+        command = f"filmkit review {options.command}"
+        surface.frame(command, state, rows=rows(options.command, result))
+    return result
 
 
 if __name__ == "__main__":

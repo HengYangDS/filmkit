@@ -56,6 +56,8 @@ def test_apply_binds_current_thoughts_and_skips_rows_without_a_proposal(tmp_path
     repository.write(tmp_path / "proposals.json", rows)
     narration_audition.main(["apply", "--language", "zh", "--proposals", "proposals.json"])
     assert json.loads(capsys.readouterr().out) == {
+        "schema_version": 1,
+        "ok": True,
         "language": "zh",
         "applied": ["06.2=99711"],
         "skipped": ["06.1"],
@@ -363,7 +365,7 @@ def test_audition_records_each_take_with_its_waveform_hash(auditioned, monkeypat
             [],
         )
     assert row["proposed_seed"] is None
-    assert json.loads(capsys.readouterr().out.splitlines()[-1])["proposed"] == {"26.2": None}
+    assert json.loads(capsys.readouterr().out)["proposed"] == {"26.2": None}
 
 
 @dataclasses.dataclass
@@ -526,7 +528,7 @@ def test_a_take_of_a_references_thought_is_held_to_the_judgments_median_not_the_
     (row,) = json.loads((folder / "audition.json").read_text())
     said = [(take["terms_pass"], take["term_occurrences"]) for take in row["takes"]]
     occurrence = {"term": "Second", "index": 0, "at": 0.1, "reference": True, "frames": 6}
-    summary = json.loads(capsys.readouterr().out.splitlines()[-1])
+    summary = json.loads(capsys.readouterr().out)
     vowels = ({"f1_hz": 250, "f2_hz": 2750}, {"f1_hz": 650, "f2_hz": 2000})
     if judged != "this":
         # With no judgment of its receipt, the reference is held to no median, and said so.

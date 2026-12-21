@@ -20,9 +20,20 @@ from filmkit.production import Edition
 
 
 def verified(table, capsys):
-    """The command's exit status and its lines."""
-    status = verify.run(table)
-    return status, capsys.readouterr().out.splitlines()
+    """The command's exit status and the refusal lines it reported, read from its document."""
+    try:
+        status = verify.run(table, as_json=True)
+    except SystemExit as stopped:
+        status = stopped.code
+    said = capsys.readouterr()
+    assert said.err.startswith("filmkit verify: refused\n") or said.err == ""
+    document = json.loads(said.out)
+    assert document["schema_version"] == 1
+    if status == 0:
+        assert document["verdict"] == "pass" and document["refusals"] == []
+        return status, []
+    assert document["ok"] is False
+    return status, document["problem"]["evidence"].splitlines()
 
 
 def whole():
@@ -54,7 +65,7 @@ def test_a_change_that_kept_size_and_time_is_fresh_to_the_plan_and_refused(stand
     # The reader's input stands in the writer's key folder and is judged by the writer's record.
     stated = records.below_root(timeline)
     assert (
-        f"refused: {stated}: it changed while keeping its size and time; it is bound by assemble:zh"
+        f"{stated}: it changed while keeping its size and time; it is bound by assemble:zh"
     ) in lines
     with pytest.raises(verify.VerifyError, match=f"{stated}: it changed while keeping"):
         verify.check(stand_in_table)
@@ -75,9 +86,7 @@ def test_rewrites_replacements_repairs_and_retakes_pass(stand_in_table, capsys):
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
     # The retake leaves the narration stale, which a whole build may not be; no byte is refused.
-    assert [line for line in lines if line.startswith("refused: ")] == [
-        "refused: narrate:zh: stale: changed by a partial run"
-    ]
+    assert lines == ["narrate:zh: stale: changed by a partial run"]
 
 
 def test_a_package_that_names_another_picture_is_refused_as_stale(
@@ -105,7 +114,7 @@ def test_a_package_that_names_another_picture_is_refused_as_stale(
         repository.write_text(places.resolve(repository.ROOT / "zh/picture"), "repaired")
     status, lines = verified(table, capsys)
     assert status == 1
-    refused = "refused: package-film:zh: stale: input picture changed: "
+    refused = "package-film:zh: stale: input picture changed: "
     assert any(line.startswith(refused) for line in lines), lines
 
 
@@ -114,7 +123,7 @@ def test_an_edited_script_is_refused(stand_in_table, capsys):
     (repository.ROOT / "zh/script.txt").write_text("the zh script, edited")
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
-    assert "refused: assemble:zh: stale: input script changed: zh/script.txt" in lines
+    assert "assemble:zh: stale: input script changed: zh/script.txt" in lines
 
 
 def test_a_hand_edit_that_a_reader_read_is_refused(stand_in_table, capsys):
@@ -126,7 +135,7 @@ def test_a_hand_edit_that_a_reader_read_is_refused(stand_in_table, capsys):
     assert status == 1
     # The reader read bytes its writer's record does not state, and is named with it.
     assert (
-        f"refused: {records.below_root(timeline)}: its bytes are accounted for by no record of "
+        f"{records.below_root(timeline)}: its bytes are accounted for by no record of "
         "its writer; it is bound by assemble:zh, check-sound:zh"
     ) in lines
 
@@ -139,7 +148,7 @@ def test_a_hand_edit_of_the_entry_page_is_refused(stand_in_table, capsys):
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
     assert (
-        f"refused: {records.below_root(page)}: its bytes are accounted for by no record of its "
+        f"{records.below_root(page)}: its bytes are accounted for by no record of its "
         "writer; it is bound by entry"
     ) in lines
 
@@ -147,29 +156,42 @@ def test_a_hand_edit_of_the_entry_page_is_refused(stand_in_table, capsys):
 def test_a_build_without_records_is_refused_and_verify_writes_nothing(stand_in_table, capsys):
     status, lines = verified(stand_in_table, capsys)
     assert status == 1
-    assert lines[0].startswith("refused: no record: assemble:zh, ")
+    assert lines[0].startswith("no record: assemble:zh, ")
     chain()
     before = listing()
     verified(stand_in_table, capsys)
     assert listing() == before
 
 
-def test_each_refusal_is_printed_and_the_refusal_is_one_line_on_standard_error(
+def test_a_refusal_is_a_problem_frame_on_standard_error_and_a_document_under_json(
     stand_in_table, capsys
 ):
-    assert verify.run(stand_in_table) == 1
+    with pytest.raises(SystemExit) as stopped:
+        verify.run(stand_in_table)
+    assert stopped.value.code == 1
     said = capsys.readouterr()
-    assert said.out.startswith("refused: no record: ")
-    (line,) = said.err.splitlines()
-    assert line.startswith("filmkit verify refuses the build (1 refusals); ")
+    assert said.out == ""
+    assert said.err.splitlines()[0] == "filmkit verify: refused"
+    assert "no record: " in " ".join(said.err.split())
+    with pytest.raises(SystemExit):
+        verify.run(stand_in_table, as_json=True)
+    said = capsys.readouterr()
+    document = json.loads(said.out)
+    assert set(document) == {"schema_version", "ok", "problem"}
+    assert set(document["problem"]) == {"title", "evidence", "impact", "fix"}
+    assert document["problem"]["title"] == "filmkit verify refuses the build (1 refusal)"
+    assert document["problem"]["evidence"].startswith("no record: ")
+    assert said.err.splitlines()[0] == "filmkit verify: refused"
 
 
 def test_a_whole_build_passes_and_writes_nothing(stand_in_table, capsys):
     whole()
     before = listing()
-    status, lines = verified(stand_in_table, capsys)
-    assert (status, len(lines)) == (0, 1)
-    assert lines[0].startswith("filmkit verify passes")
+    assert verify.run(stand_in_table) == 0
+    said = capsys.readouterr()
+    assert said.err == ""
+    assert said.out.splitlines()[0] == "filmkit verify: pass"
+    assert "every node is fresh and passed" in " ".join(said.out.split())
     assert listing() == before
 
 
@@ -187,9 +209,9 @@ def test_a_refused_run_and_a_waiting_render_are_refused_naming_the_node(
         ran("check-sound", refuse="check-sound: a gated finding")
     status, lines = verified(table, capsys)
     assert status == 1
-    refused = "refused: check-sound:zh: stale: its run ended with the outcome refuse"
+    refused = "check-sound:zh: stale: its run ended with the outcome refuse"
     assert any(line.startswith(refused) for line in lines), lines
-    assert "refused: render:zh: waiting for check-sound:zh (stale)" in lines
+    assert "render:zh: waiting for check-sound:zh (stale)" in lines
 
 
 @pytest.mark.ffmpeg

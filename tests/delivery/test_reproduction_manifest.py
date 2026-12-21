@@ -4,6 +4,7 @@ its own consistency. A test that takes `release` runs FFmpeg, which encodes its 
 session (`films`)."""
 
 import json
+import re
 
 import pytest
 from release_build import PICTURE_MODULES
@@ -53,8 +54,8 @@ def test_a_published_asset_that_differs_from_the_manifest_refuses_before_any_lay
     refused = r"published asset differs from the release manifest: sample-reel-zh\.srt"
     with pytest.raises(ReproductionError, match=refused):
         release.compare()
-    with pytest.raises(SystemExit, match=refused):
-        released()
+    status, document, _ = released()
+    assert status == 1 and re.search(refused, document["problem"]["title"])
 
 
 @pytest.mark.ffmpeg

@@ -163,7 +163,7 @@ def test_a_delivery_records_its_destination_and_the_rule_that_gave_it(
 ):
     monkeypatch.setattr(repository, "ROOT", film.root)
     # Without a named folder and with no root of the host's: the user's videos folder.
-    cli.main(["deliver"])
+    cli.main(["deliver", "--json"])
     videos = (home / "Movies" / NAME).resolve()
     summary = json.loads(capsys.readouterr().out)
     assert (summary["destination"], summary["destination_rule"]) == (
@@ -178,13 +178,13 @@ def test_a_delivery_records_its_destination_and_the_rule_that_gave_it(
     )
     # A host's root, in a dry run, which writes nothing there.
     monkeypatch.setenv(delivery_folder.ROOT_VARIABLE, str(film.root.parent / "films"))
-    cli.main(["deliver", "--dry-run"])
+    cli.main(["deliver", "--dry-run", "--json"])
     planned = json.loads(capsys.readouterr().out)
     assert planned["destination"] == str((film.root.parent / "films" / NAME).resolve())
     assert (planned["destination_rule"], planned["dry_run"]) == ("FILMKIT_DELIVERY_ROOT", True)
     assert not (film.root.parent / "films").exists()
     # A folder named by the caller.
-    cli.main(["deliver", "--to", str(film.destination)])
+    cli.main(["deliver", "--to", str(film.destination), "--json"])
     assert json.loads(capsys.readouterr().out)["destination_rule"] == "--to"
     assert repository.read(film.root / delivery_folder.READBACK)["destination"] == str(
         film.destination.resolve()
