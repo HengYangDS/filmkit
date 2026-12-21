@@ -93,9 +93,16 @@ def run(table: nodes.Table | None = None, *, as_json: bool = False) -> int:
     return report(verify(table), as_json=as_json)
 
 
-def report(verified: Verified, *, as_json: bool = False) -> int:
-    """Render what `verify` found, as the frame or under `as_json` the document, and return the
-    command's exit status: 1 where it refuses."""
+def report(
+    verified: Verified,
+    *,
+    as_json: bool = False,
+    editions: list[dict] | None = None,
+    release: str | None = None,
+) -> int:
+    """Render what `verify` found, as the frame or under `as_json` the document, with each
+    edition's report that `--technical-only` gave and the release's version that `--release`
+    compared, and return the command's exit status: 1 where it refuses."""
     from filmkit import surface
 
     files = f"{verified.hashed} files hashed"
@@ -113,15 +120,26 @@ def report(verified: Verified, *, as_json: bool = False) -> int:
             as_json=as_json,
             status=1,
         )
-    if as_json:
-        surface.document({"verdict": "pass", "hashed": verified.hashed, "refusals": []})
-    else:
-        surface.frame(
-            "filmkit verify",
-            "pass",
-            rows=[
-                ("hashed", files),
-                ("state", "every node is fresh and passed, every byte is accounted for"),
-            ],
+    fields = {"verdict": "pass", "hashed": verified.hashed, "refusals": []}
+    rows = [
+        ("hashed", files),
+        ("state", "every node is fresh and passed, every byte is accounted for"),
+    ]
+    if editions is not None:
+        fields["editions"] = editions
+        rows.append(
+            (
+                "editions",
+                ", ".join(
+                    f"{each['language']} {each['verdict']} ({each['scope']})" for each in editions
+                ),
+            )
         )
+    if release is not None:
+        fields["release"] = release
+        rows.append(("release", release))
+    if as_json:
+        surface.document(fields)
+    else:
+        surface.frame("filmkit verify", "pass", rows=rows)
     return 0

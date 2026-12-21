@@ -34,7 +34,6 @@ import filmkit.delivery.spotlight as spotlight
 import filmkit.graph.runs as seam
 import filmkit.languages as languages
 import filmkit.media as media
-import filmkit.surface as surface
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.spoken_units as narration_spoken_units
 import filmkit.narration.thought_groups as narration_thought_groups
@@ -459,13 +458,8 @@ def qualified(*, technical_only: bool = True) -> Iterator[dict]:
 
 
 def verify_editions(*, technical_only: bool = True) -> list[dict]:
-    """Qualify each edition (`qualified`), logging each edition's report as its run ends and
-    returning the reports in order."""
-    reports = []
-    for report in qualified(technical_only=technical_only):
-        surface.log("verify.edition", **report)
-        reports.append(report)
-    return reports
+    """Qualify each edition (`qualified`) and return the reports in order."""
+    return list(qualified(technical_only=technical_only))
 
 
 if __name__ == "__main__":

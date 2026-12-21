@@ -36,17 +36,10 @@ def test_filmkit_verify_release_compares_only_after_the_records_and_writes_nothi
     assert said.err.splitlines()[0] == "filmkit verify: refused"
     assert "no record: " in " ".join(said.err.split())
     assert decodes == []
-    status, document, logs = released()
-    assert status == 0 and document["verdict"] == "pass"
-    assert verdict(logs) == {"verdict": "pass", "release": "1.0.0"}
+    status, document, _ = released()
+    assert (status, document["verdict"], document["release"]) == (0, "pass", "1.0.0")
     assert decodes == ["sample-reel-zh-uhd.mp4"]
     assert listing(release.root) == before
-
-
-def verdict(logs: list[dict]) -> dict:
-    """The comparison's verdict and release, from its logged record."""
-    (record,) = [record for record in logs if record["event"] == "reproduction.verdict"]
-    return {"verdict": record["verdict"], "release": record["release"]}
 
 
 def kept_outside(release, tmp_path_factory):
@@ -66,12 +59,8 @@ def test_assets_kept_outside_the_film_are_compared_from_the_folder_named(
     table_of()
     cli.main(["verify", "--release", str(kept), "--json"])
     said = capsys.readouterr()
-    assert json.loads(said.out)["verdict"] == "pass"
-    assert verdict(
-        json.loads(
-            "[" + ",".join(line for line in said.err.splitlines() if line.startswith("{")) + "]"
-        )
-    ) == {"verdict": "pass", "release": "1.0.0"}
+    document = json.loads(said.out)
+    assert (document["verdict"], document["release"]) == ("pass", "1.0.0")
     assert reproduction.compare(kept) == report
     assert decodes == []
     assert listing(release.root) == before
@@ -96,12 +85,8 @@ def test_an_asset_that_differs_in_the_named_folder_is_refused_by_its_name(
 
 @pytest.mark.usefixtures("unleveled")
 def test_the_release_alone_reads_the_release_folder(release, released, tmp_path_factory):
-    status, document, logs = released()
-    assert (status, document["verdict"], verdict(logs)) == (
-        0,
-        "pass",
-        {"verdict": "pass", "release": "1.0.0"},
-    )
+    status, document, _ = released()
+    assert (status, document["verdict"], document["release"]) == (0, "pass", "1.0.0")
     kept_outside(release, tmp_path_factory)
     said = f"No folder of release assets at {release.folder}"
     status, document, _ = released()
@@ -150,9 +135,8 @@ def test_a_comparison_that_passes_writes_its_whole_report_where_it_is_asked(
     table_of()
     cli.main(["verify", "--release", "--report", str(named), "--json"])
     said = capsys.readouterr()
-    assert json.loads(said.out)["verdict"] == "pass"
-    logs = [json.loads(line) for line in said.err.splitlines() if line.startswith("{")]
-    assert verdict(logs) == {"verdict": "pass", "release": "1.0.0"}
+    document = json.loads(said.out)
+    assert (document["verdict"], document["release"]) == ("pass", "1.0.0")
     assert json.loads(named.read_text()) == {"engine": version(), **report}
     manifest = json.loads((release.root / reproduction.MANIFEST).read_text())
     held = [{"name": asset["name"], "sha256": asset["sha256"]} for asset in manifest["assets"]]
@@ -249,9 +233,8 @@ def test_a_relative_folder_and_report_are_read_from_the_film_s_root(
     folder, file = (os.path.relpath(path, release.root) for path in (kept, named))
     cli.main(["verify", "--release", folder, "--report", file, "--json"])
     said = capsys.readouterr()
-    assert json.loads(said.out)["verdict"] == "pass"
-    logs = [json.loads(line) for line in said.err.splitlines() if line.startswith("{")]
-    assert verdict(logs) == {"verdict": "pass", "release": "1.0.0"}
+    document = json.loads(said.out)
+    assert (document["verdict"], document["release"]) == ("pass", "1.0.0")
     assert json.loads(named.read_text()) == {"engine": version(), **report}
     assert listing(release.root) == before
 

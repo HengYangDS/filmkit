@@ -25,7 +25,8 @@ def verified(
     cannot be written are refused before the records are read, and a refusal of the records stops
     before any film is decoded. The verb writes no file but, with `report`, which also belongs to
     `release`, the comparison's whole report, once the comparison ends and before its verdict is
-    judged."""
+    judged. Its document states each edition's report with `--technical-only` and the release's
+    version with `--release`."""
     from filmkit.graph import verify
 
     for option, asked in (("--clean-clone", clean_clone), ("--report", report is not None)):
@@ -44,16 +45,17 @@ def verified(
     outcome = verify.verify()
     if outcome.refusals:
         verify.report(outcome, as_json=as_json)
+    editions = release = None
     if technical:
         import filmkit.delivery.verification as delivery_verification
 
-        delivery_verification.verify_editions(technical_only=True)
+        editions = delivery_verification.verify_editions(technical_only=True)
     if folder is not None:
         compared = reproduction.compared(folder)
         if written is not None:
             reproduction.write_report(compared, written, checkout)
-        reproduction.judge(compared)
-    return verify.report(outcome, as_json=as_json)
+        release = reproduction.judge(compared)["release"]
+    return verify.report(outcome, as_json=as_json, editions=editions, release=release)
 
 
 def delivered(to: str | None, dry_run: bool, as_json: bool = False) -> int:

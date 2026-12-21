@@ -81,24 +81,25 @@ def absolute(value) -> list[str]:
 
 
 def refused(said: str, capsys) -> None:
-    """`filmkit verify --release --clean-clone` refused with the problem title said, before the
-    records are read: no comparison verdict is logged."""
+    """`filmkit verify --release --clean-clone` refused, with the problem title said, before the
+    records are read: the refusal document names no release."""
     with pytest.raises(SystemExit) as stopped:
         cli.main(["verify", "--release", "--clean-clone", "--json"])
     assert stopped.value.code == 1
     said_out = capsys.readouterr()
-    assert json.loads(said_out.out)["problem"]["title"] == said
-    logged = [json.loads(line) for line in said_out.err.splitlines() if line.startswith("{")]
-    assert not [record for record in logged if record["event"] == "reproduction.verdict"]
+    document = json.loads(said_out.out)
+    assert (
+        document["ok"] is False
+        and document["problem"]["title"] == said
+        and "release" not in document
+    )
 
 
 def passes(capsys) -> None:
     cli.main(["verify", "--release", "--clean-clone", "--json"])
     said_out = capsys.readouterr()
-    assert json.loads(said_out.out)["verdict"] == "pass"
-    logged = [json.loads(line) for line in said_out.err.splitlines() if line.startswith("{")]
-    verdicts = [record for record in logged if record["event"] == "reproduction.verdict"]
-    assert [(record["verdict"], record["release"]) for record in verdicts] == [("pass", "1.0.0")]
+    document = json.loads(said_out.out)
+    assert (document["verdict"], document["release"]) == ("pass", "1.0.0")
 
 
 @pytest.mark.usefixtures("unleveled")

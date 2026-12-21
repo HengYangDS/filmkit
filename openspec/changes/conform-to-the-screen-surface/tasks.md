@@ -60,3 +60,6 @@ gap without the declaration.
       the deferred `[screen] modules` declaration.
 - [x] 5.3 After the Change is archived, a full proof passes under one host ticket at the archived
       head; its record is kept under `build/evidence/conform-to-the-screen-surface/`.
+- [x] 5.4 An independent review of the whole Change at `f246a380` raised eight findings; each is
+      answered in code or in the design's "Review findings" section, the focused tests pass, and
+      the gap scan is rerun at the fixed head.

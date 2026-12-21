@@ -212,10 +212,17 @@ def main(argv: list[str] | None = None) -> None:
 
 def narrate(code: str, ids: str, scope: Scope) -> None:
     """Run the scope's steps; a run that is not a dry run writes the node's run record or its
-    partial record."""
+    partial record and ends with the narration's document."""
     if scope is Scope.PLAN:
         run_steps(code, ids, scope)
         return
+    recorded(code, ids, scope)
+    surface.document({"edition": code})
+
+
+def recorded(code: str, ids: str, scope: Scope) -> None:
+    """Narrate within the node's run record or its partial record, writing no document: for a
+    command that runs the narration inside itself (`filmkit.narration.qualification`)."""
     try:
         count = processes.count()
     except processes.ProcessesError as error:
@@ -224,7 +231,6 @@ def narrate(code: str, ids: str, scope: Scope) -> None:
     with seam.run(code, "narrate", whole=not ids) as run:
         run.settings["narration_processes"] = count
         run_steps(code, ids, scope)
-    surface.document({"edition": code})
 
 
 def run_steps(code: str, ids: str, scope: Scope) -> None:

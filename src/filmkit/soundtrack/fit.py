@@ -4,9 +4,9 @@ rounding's fraction is laid out, under the script's pause policy and under varia
 `fit` runs the assembly's own steps (`filmkit.soundtrack.assembly`) up to the gap allocation. It
 binds and decodes the edition's selected recordings once, writing nothing but the assembly's
 decode work files, then designs the clips and counts the runtime under the script's pause policy
-and each declared variant, each on its own copy of the decoded recordings. It logs one JSON
-record per policy as it is measured, the script's first as `declared`, and writes the reports as
-one document: the speech with its thought pauses, the
+and each declared variant, each on its own copy of the decoded recordings. It logs each policy
+as it is measured, the script's first as `declared`, and writes the reports as one document: the
+speech with its thought pauses, the
 designed gaps before the allocation and the closing quiet in seconds; the runtime the assembly
 would give, in whole seconds; the seconds of the rounding's fraction that the gaps take beyond
 their designs (`free_seconds`) and that the credits take beyond their declared length
@@ -215,7 +215,7 @@ def fit(edition: Edition, variants: dict[str, dict] | None = None) -> list[dict]
     variant, each as it is measured; refused where the script's own policy cannot be designed."""
     found = []
     for line, refusal in _each(edition, variants):
-        surface.log("fit.policy", **line)
+        surface.log("fit.policy", policy=line["policy"])
         found.append((line, refusal))
     if found[0][1] is not None:
         raise found[0][1]

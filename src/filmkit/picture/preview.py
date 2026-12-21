@@ -18,11 +18,11 @@ their digests, read before the preview staged and again after it judged. Unless 
 the folder then holds the picture drawn from the captioned stage at
 60 fps in `renderer.spans()` spans with its receipt, `preview.mp4` with the soundtrack's stretch
 muxed in the film package's audio arguments, and its still scan in the stretch's own times. The
-preview logs each gated finding in the gate's words, each still run at the limit, and, for its
-audits and for its draw apart, the CPU time of its own process and its children over the step's
-wall time, host rule 3's first measure; it writes the judgement as its one document on standard
-output, and exits 1 where a gated finding or a still run at the limit stands, 0 otherwise. Where
-the host lacks a program the draw or the mux starts, it refuses with status 2.
+preview logs, for its audits and for its draw apart, the CPU time of its own process and its
+children over the step's wall time, host rule 3's first measure; it writes the judgement as its
+one document on standard output, each gated finding in the gate's words and each still run at the
+limit among its reasons, and exits 1 where a gated finding or a still run at the limit stands, 0
+otherwise. Where the host lacks a program the draw or the mux starts, it refuses with status 2.
 """
 
 from __future__ import annotations
@@ -125,17 +125,14 @@ def preview(
         except still_scan.StillScanError as error:
             raise PictureError(str(error)) from error
         repository.write(folder / "stills.json", record)
+        stills = []
         if record["over_limit"]:
-            surface.log(
-                "preview.still",
-                level="error",
-                text=(
-                    f"The {code} preview holds a still picture with "
-                    f"{still_scan.limit_words(record['limit_seconds'])}: "
-                    f"{still_scan.still_pictures(record['over_limit'])}"
-                ),
+            stills.append(
+                f"The {code} preview holds a still picture with "
+                f"{still_scan.limit_words(record['limit_seconds'])}: "
+                f"{still_scan.still_pictures(record['over_limit'])}"
             )
-        publish(judged_record, tuple(bound_shas), as_json=as_json)
+        publish(judged_record, tuple(bound_shas), as_json=as_json, stills=stills)
         return 1 if judged.gated or record["over_limit"] else 0
     finally:
         holder.unlink(missing_ok=True)
@@ -187,9 +184,9 @@ def judged_inputs(edition: Edition) -> dict[str, State]:
 
 
 def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.Judgement) -> dict:
-    """Write the preview's judgement beside its reports and log each gated finding; returns the
-    judgement record, whose verdict, stretch, frames checked and bound inputs `publish` writes as
-    the document."""
+    """Write the preview's judgement beside its reports; returns the judgement record, whose
+    verdict, stretch, frames checked, bound inputs and gated findings `publish` writes as the
+    document."""
     record = {
         "stretch": list(bounds),
         **bound,
@@ -203,15 +200,24 @@ def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.
         "verdict": "refuse" if judged.gated else "pass",
     }
     repository.write(folder / "judgement.json", record)
-    for finding in judged.gated:
-        surface.log("preview.gated", level="error", text=finding)
     return record
 
 
-def publish(record: dict, bound: tuple[str, ...], *, as_json: bool = True) -> None:
-    """Write the preview's judgement as the document under `as_json`, else as the frame."""
-    shown = ("verdict", "stretch", "frames_checked", *bound)
-    fields = {key: record[key] for key in shown}
+def publish(
+    record: dict, bound: tuple[str, ...], *, as_json: bool = True, stills: list[str] = ()
+) -> None:
+    """Write the preview's judgement and each still run at the limit as the document under
+    `as_json`, else as the frame; refused where a gated finding or a still run stands."""
+    shown = ("stretch", "frames_checked", *bound)
+    reasons = [*record["gated_findings"], *stills]
+    verdict = "refuse" if reasons else record["verdict"]
+    fields = {
+        "verdict": verdict,
+        **{key: record[key] for key in shown},
+        "gated_findings": record["gated_findings"],
+    }
+    if stills:
+        fields["stills"] = stills
     if as_json:
         surface.document(fields)
         return
@@ -221,7 +227,7 @@ def publish(record: dict, bound: tuple[str, ...], *, as_json: bool = True) -> No
         ("frames checked", record["frames_checked"]),
         *((name, record[name]) for name in bound),
     ]
-    surface.frame("filmkit preview", record["verdict"], rows=rows, reasons=record["gated_findings"])
+    surface.frame("filmkit preview", verdict, rows=rows, reasons=reasons)
 
 
 @contextmanager

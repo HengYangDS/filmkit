@@ -19,16 +19,10 @@ from filmkit.soundtrack.policy import PausePolicyError
 from filmkit.specification import RATE
 
 
-LOG_HEAD = ("time", "level", "event")
-
-
 def reported(capsys) -> dict[str, dict]:
-    """The log records that fit wrote, by the policy each reports."""
-    records = [json.loads(line) for line in capsys.readouterr().err.splitlines()]
-    return {
-        record["policy"]: {k: v for k, v in record.items() if k not in LOG_HEAD}
-        for record in records
-    }
+    """The document's reports, by the policy each reports."""
+    document = json.loads(capsys.readouterr().out)
+    return {report["policy"]: report for report in document["reports"]}
 
 
 def declare(edition, **fields) -> dict:
@@ -129,16 +123,20 @@ def test_each_variant_gives_its_own_runtime_and_the_script_decides_the_exit(two_
 def test_a_policy_that_cannot_be_designed_is_refused_as_the_assembly_refuses(two_chapters, capsys):
     declare(two_chapters, **LONG_CODA)
     # A variant without the coda can be designed; the script's policy alone decides the exit.
+    variants = {"no-coda": {"coda_thought_pause_seconds": None}}
+    # A caller that decides reads both reports; fit itself raises the script's refusal.
+    ((declared, refusal), (no_coda, none)) = soundtrack_fit.asked(two_chapters, variants)
+    assert (type(refusal), str(refusal)) == (PauseError, UNDESIGNED)
+    assert declared["verdict"] == UNDESIGNED
+    assert declared["runtime_seconds"] is None
+    assert (no_coda["verdict"], none) == ("fits", None)
+    assert no_coda["runtime_seconds"] == counted(no_coda)
     with pytest.raises(PauseError) as refused:
-        soundtrack_fit.fit(two_chapters, {"no-coda": {"coda_thought_pause_seconds": None}})
-    lines = reported(capsys)
-    assert str(refused.value) == lines["declared"]["verdict"] == UNDESIGNED
-    assert lines["declared"]["runtime_seconds"] is None
-    assert lines["no-coda"]["verdict"] == "fits"
-    assert lines["no-coda"]["runtime_seconds"] == counted(lines["no-coda"])
+        soundtrack_fit.fit(two_chapters, variants)
+    assert str(refused.value) == str(refusal)
     with pytest.raises(PauseError) as assembled:
         soundtrack_assembly.assemble(two_chapters)
-    assert str(assembled.value) == str(refused.value)
+    assert str(assembled.value) == str(refusal)
 
 
 @pytest.mark.ffmpeg

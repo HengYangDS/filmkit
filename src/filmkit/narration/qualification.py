@@ -11,9 +11,9 @@ candidate into the copy's cast, holding no retake, so that every thought is narr
 seeds the cast states; then it narrates the edition (`filmkit.narration.narrate`), judges every
 thought by every line the film holds for a take (`filmkit.narration.judge`) and asks the
 assembly's count of the narration as the convergence asks it (`filmkit.narration.fitting.read`).
-The child's own lines go to standard error. It writes nothing below the film's root but the
-record, `build/evidence/qualification/<code>/<the recording's SHA-256>.json`, and the copy is
-removed.
+The child's logs go to standard error, and its result is the file it writes in the copy; the
+command writes nothing below the film's root but the record,
+`build/evidence/qualification/<code>/<the recording's SHA-256>.json`, and the copy is removed.
 
 The record (`recorded`) qualifies the reference where no first take reads under a clarity line
 the film declares for a single thought with no hearing that settles it, whatever its other lines
@@ -233,7 +233,7 @@ def child(code: str, record: str, recording: str) -> dict:
     for place, data in recordings.items():
         (repository.ROOT / place).write_bytes(data)
     with child_processes.ending(STOPPED):
-        narrate.narrate(code, "", narrate.Scope.ALL)
+        narrate.recorded(code, "", narrate.Scope.ALL)
     records = judge.current(code)
     judged = judge.judged(code, records, *judgment.studio(code, records))
     counted = fitting.read(code)
@@ -252,8 +252,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--record", required=True)
     parser.add_argument("--recording", required=True)
     options = parser.parse_args(argv)
-    # The command's standard output carries its one line; the narration's steps say theirs here.
-    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     child(options.language, options.record, options.recording)
 
 

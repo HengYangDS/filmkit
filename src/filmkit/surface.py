@@ -7,13 +7,18 @@ writes the human frame (command and state first, labelled rows aligned in one co
 to the display width, then reasons, then the next command). A refusal is one `Problem`, written to
 standard error as a frame and, under `--json`, to standard output as the refusal document. `log`
 writes structured records to standard error through `logging`, configured once here: human on a
-terminal, one JSON object per line otherwise, `LOG_FORMAT` overriding."""
+terminal, one JSON object per line otherwise, `LOG_FORMAT` overriding. `say` writes a command's
+last line to standard error when it is ending and flushes standard output without waiting for a
+reader."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
+import select
+import stat
 import sys
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping
@@ -109,7 +114,7 @@ def frame(
         labels.append("waiting")
     if next_step:
         labels.append("next")
-    column = max([_cells(label) for label in labels] + [0]) + 2
+    column = max(max([_cells(label) for label in labels] + [0]) + 2, 9)
     indent = "  "
     available = max(width - len(indent) - column, 1)
     lines = [_title(command, state, coloured)]
@@ -152,6 +157,74 @@ def problem(
 def text(value: str, *, stream: TextIO | None = None) -> None:
     """Write a product stream that is not a document, such as a composed script."""
     (stream or sys.stdout).write(value)
+
+
+# Seconds a command's last line waits for a stream that takes no write, before it is dropped.
+SAY_SECONDS = 1
+
+
+def _takes_a_write(stream: object) -> bool:
+    """Whether a stream's descriptor takes a write within `SAY_SECONDS`. A stream that has no
+    descriptor, or whose descriptor cannot be asked, is written as it is."""
+    try:
+        return bool(select.select([], [stream.fileno()], [], SAY_SECONDS)[1])
+    except OSError, ValueError, AttributeError:
+        return True
+
+
+def _waiting_pipe(stream: object) -> int | None:
+    """The descriptor of a stream that is a pipe or a socket and waits on a write it has no
+    room for; None for a stream of another kind, for one that does not wait, and for one that
+    has no descriptor or whose descriptor cannot be asked."""
+    try:
+        descriptor = stream.fileno()
+        mode = os.fstat(descriptor).st_mode
+        waits = (stat.S_ISFIFO(mode) or stat.S_ISSOCK(mode)) and os.get_blocking(descriptor)
+    except OSError, ValueError, AttributeError:
+        return None
+    return descriptor if waits else None
+
+
+def say(line: str) -> None:
+    """Write a command's last line to standard error and flush what standard output holds,
+    without waiting for a reader: the command is ending. A
+    stream the command was started without is passed over. A stream that takes no write within
+    `SAY_SECONDS`, as a full pipe that nobody reads, or that cannot be written, as one on a
+    terminal that has hung up, is pointed at the null device, so that what it still holds
+    drains there, and the flush that the interpreter makes of the stream at exit (which a
+    command ended by a signal skips: `leave` ends it by `os._exit`) neither waits nor fails and
+    changes the exit status; the line to such a stream is dropped. A pipe or a socket is written
+    without waiting, and set to wait again at once, since the setting is shared with whoever
+    else holds it: one with less room than the stream holds takes what fits, and the rest is
+    dropped the same way. One case remains: a stream of another kind that takes a write and has
+    less room than it holds waits."""
+    for stream, text in ((sys.stderr, f"{line}\n"), (sys.stdout, "")):
+        if stream is None:
+            continue
+        try:
+            if not _takes_a_write(stream):
+                raise BlockingIOError
+            pipe = _waiting_pipe(stream)
+            if pipe is not None:
+                os.set_blocking(pipe, False)
+            try:
+                stream.write(text)
+                stream.flush()
+            finally:
+                if pipe is not None:
+                    os.set_blocking(pipe, True)
+        except OSError, ValueError:
+            with contextlib.suppress(OSError, ValueError, AttributeError):
+                descriptor = stream.fileno()
+                null = os.open(os.devnull, os.O_WRONLY)
+                # Where the stream's own descriptor was closed, the null device was given its
+                # number and is the stream's by that; closing it would close the stream again.
+                if null != descriptor:
+                    try:
+                        os.dup2(null, descriptor)
+                    finally:
+                        os.close(null)
+                stream.flush()
 
 
 def tool(main: Callable[[], Any], name: str) -> NoReturn:
@@ -216,7 +289,7 @@ if not any(isinstance(handler, _StderrHandler) for handler in _LOGGER.handlers):
 def _isatty(stream: TextIO) -> bool:
     try:
         return bool(stream.isatty())
-    except (AttributeError, ValueError, OSError):
+    except AttributeError, ValueError, OSError:
         return False
 
 
@@ -228,7 +301,7 @@ def _width(stream: TextIO) -> int:
     if _isatty(stream):
         try:
             columns = os.get_terminal_size(stream.fileno()).columns
-        except (AttributeError, ValueError, OSError):
+        except AttributeError, ValueError, OSError:
             columns = 0
         if columns > 0:
             return columns

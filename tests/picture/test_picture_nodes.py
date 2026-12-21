@@ -83,8 +83,13 @@ def test_the_geometry_check_refuses_a_record_short_of_the_whole_stage(
     )
 
 
+def cover_document(report: dict) -> dict:
+    """The report of `player-check cover` as the document it writes: the report with its header."""
+    return {"schema_version": 1, "ok": report.get("identical") is True, **report}
+
+
 def cover_tool(report: dict | None, status: int = 0):
-    """A cover check that writes this report to its standard output and exits with `status`."""
+    """A cover check that writes this document to its standard output and exits with `status`."""
 
     def run(tool, arguments, stdout=None):
         if report is not None:
@@ -95,7 +100,8 @@ def cover_tool(report: dict | None, status: int = 0):
 
 
 def test_the_cover_check_passes_on_the_painting_tracked(edition, monkeypatch):
-    monkeypatch.setattr(tools, "run", cover_tool({"identical": True, "cover_sha256": "0" * 64}))
+    document = cover_document({"identical": True, "cover_sha256": "0" * 64})
+    monkeypatch.setattr(tools, "run", cover_tool(document))
     chain.cover_check(edition)
 
 
@@ -103,24 +109,40 @@ def test_the_cover_check_passes_on_the_painting_tracked(edition, monkeypatch):
     ("report", "status", "said"),
     [
         (
-            {"identical": False, "cover_sha256": "0" * 64, "differing_pixels": 12},
+            cover_document({"identical": False, "cover_sha256": "0" * 64, "differing_pixels": 12}),
             1,
             "{cover} differs in 12 pixels from the cover the composition paints; track the "
             "painting build/runtime/work/cover-zh.png",
         ),
         (
-            {"identical": False, "cover_sha256": None},
+            cover_document({"identical": False, "cover_sha256": None}),
             1,
             "no tracked cover at {cover}; track the painting build/runtime/work/cover-zh.png",
         ),
         (
-            {"identical": False, "cover_sha256": "0" * 64, "differing_pixels": None},
+            cover_document(
+                {"identical": False, "cover_sha256": "0" * 64, "differing_pixels": None}
+            ),
             1,
             "{cover} is not the size of the painting build/runtime/work/cover-zh.png",
         ),
+        (
+            {
+                "schema_version": 1,
+                "ok": False,
+                "problem": {
+                    "title": "the stage holds no whole picture",
+                    "evidence": "",
+                    "impact": "",
+                    "fix": "",
+                },
+            },
+            1,
+            "the stage holds no whole picture",
+        ),
         (None, 2, "the cover check exited with status 2 and no report"),
     ],
-    ids=["another cover", "no cover", "another size", "no report"],
+    ids=["another cover", "no cover", "another size", "refused stage", "no report"],
 )
 def test_the_cover_check_refuses_a_tracked_cover_other_than_its_painting(
     edition, monkeypatch, report, status, said

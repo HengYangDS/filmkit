@@ -87,7 +87,6 @@ import os
 import select
 import shutil
 import signal
-import stat
 import subprocess
 import sys
 import threading
@@ -96,6 +95,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, NoReturn
 
+from filmkit import surface
 from filmkit.graph import opens
 
 if TYPE_CHECKING:
@@ -105,8 +105,6 @@ if TYPE_CHECKING:
 STOP_SECONDS = 30
 # Seconds between two looks at a child or a process group that is ending.
 POLL_SECONDS = 0.05
-# Seconds a command's last line waits for a stream that takes no write, before it is dropped.
-SAY_SECONDS = 1
 # The signals that ask a command to end, with what each is called.
 REQUESTS = {
     signal.SIGINT: "an interrupt",
@@ -325,70 +323,6 @@ def held() -> Iterator[None]:
                 signal.raise_signal(deferred)
 
 
-def _takes_a_write(stream: object) -> bool:
-    """Whether a stream's descriptor takes a write within `SAY_SECONDS`. A stream that has no
-    descriptor, or whose descriptor cannot be asked, is written as it is."""
-    try:
-        return bool(select.select([], [stream.fileno()], [], SAY_SECONDS)[1])
-    except (OSError, ValueError, AttributeError):
-        return True
-
-
-def _waiting_pipe(stream: object) -> int | None:
-    """The descriptor of a stream that is a pipe or a socket and waits on a write it has no
-    room for; None for a stream of another kind, for one that does not wait, and for one that
-    has no descriptor or whose descriptor cannot be asked."""
-    try:
-        descriptor = stream.fileno()
-        mode = os.fstat(descriptor).st_mode
-        waits = (stat.S_ISFIFO(mode) or stat.S_ISSOCK(mode)) and os.get_blocking(descriptor)
-    except (OSError, ValueError, AttributeError):
-        return None
-    return descriptor if waits else None
-
-
-def _say(line: str) -> None:
-    """Write a command's last line to standard error and flush what standard output holds,
-    without waiting for a reader: the command is ending. A
-    stream the command was started without is passed over. A stream that takes no write within
-    `SAY_SECONDS`, as a full pipe that nobody reads, or that cannot be written, as one on a
-    terminal that has hung up, is pointed at the null device, so that what it still holds
-    drains there, and the flush that the interpreter makes of the stream at exit (which a
-    command ended by a signal skips: `leave` ends it by `os._exit`) neither waits nor fails and
-    changes the exit status; the line to such a stream is dropped. A pipe or a socket is written
-    without waiting, and set to wait again at once, since the setting is shared with whoever
-    else holds it: one with less room than the stream holds takes what fits, and the rest is
-    dropped the same way. One case remains: a stream of another kind that takes a write and has
-    less room than it holds waits."""
-    for stream, text in ((sys.stderr, f"{line}\n"), (sys.stdout, "")):
-        if stream is None:
-            continue
-        try:
-            if not _takes_a_write(stream):
-                raise BlockingIOError
-            pipe = _waiting_pipe(stream)
-            if pipe is not None:
-                os.set_blocking(pipe, False)
-            try:
-                stream.write(text)
-                stream.flush()
-            finally:
-                if pipe is not None:
-                    os.set_blocking(pipe, True)
-        except (OSError, ValueError):
-            with contextlib.suppress(OSError, ValueError, AttributeError):
-                descriptor = stream.fileno()
-                null = os.open(os.devnull, os.O_WRONLY)
-                # Where the stream's own descriptor was closed, the null device was given its
-                # number and is the stream's by that; closing it would close the stream again.
-                if null != descriptor:
-                    try:
-                        os.dup2(null, descriptor)
-                    finally:
-                        os.close(null)
-                stream.flush()
-
-
 def _drop(number: int, _frame: object = None) -> None:
     """Take a request to end that arrives while the command leaves, and drop it: the
     command is ending, and no further request changes its end."""
@@ -422,7 +356,7 @@ def leave(asked: Terminated, said: str, *, interrupted: bool = False) -> NoRetur
                     ignored.add(number)
                 else:
                     signal.signal(number, _drop)
-    _say(asked.said or said)
+    surface.say(asked.said or said)
     if signalled and asked.number == signal.SIGINT and signal.SIGINT not in ignored:
         signal.signal(signal.SIGINT, signal.SIG_DFL)
         signal.raise_signal(signal.SIGINT)

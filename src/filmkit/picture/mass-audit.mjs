@@ -30,9 +30,9 @@
  * out, the median offsets from the content centre and the share of frames within 90 px; and `outside_scenes`, the
  * frames that draw no scene. It exits 0 whatever it finds: the picture gate refuses by the report
  * (filmkit.picture.gates). A stage it refuses to weigh, a frame without its ground or a record without a duration
- * (`Refusal`), and a stage the renderer's `openPicture` refuses (`StageError`), it reports as `{"refused": reason}` and
- * exits 1, so that a reader of the run reads why in the report, as in the gate's refusal (engine finding 9a of
- * 0.34.0). */
+ * (`Refusal`), and a stage the renderer's `openPicture` refuses (`StageError`), it writes as its refusal document,
+ * whose `problem.title` is the reason, and exits 1, so that a reader of the run reads why in the report, as in the
+ * gate's refusal (engine finding 9a of 0.34.0). */
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";

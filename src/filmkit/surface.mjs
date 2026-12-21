@@ -111,7 +111,7 @@ function frameText(command, state, rows, reasons, nextStep, waiting, stream) {
   labels.push(...reasons.map(() => "why"));
   if (waiting) labels.push("waiting");
   if (nextStep) labels.push("next");
-  const column = Math.max(0, ...labels.map((label) => cells(label))) + 2;
+  const column = Math.max(Math.max(0, ...labels.map((label) => cells(label))) + 2, 9);
   const indent = "  ";
   const room = Math.max(width(stream) - indent.length - column, 1);
   let title = `${command}: ${state}`;
@@ -158,7 +158,11 @@ export function frame(command, state, { rows = [], reasons = [], nextStep, waiti
 export function problem(refusal, { command = "filmkit", status = 1 } = {}) {
   const { title = "", evidence = "", impact = "", fix = "" } = refusal;
   const rows = [["problem", title]];
-  if (evidence) rows.push(["evidence", evidence]);
+  if (evidence) {
+    const lines = String(evidence).split(/\r\n|\r|\n/);
+    if (lines.at(-1) === "") lines.pop();
+    lines.forEach((line, at) => rows.push([at === 0 ? "evidence" : "", line]));
+  }
   if (impact) rows.push(["impact", impact]);
   if (fix) rows.push(["fix", fix]);
   process.stderr.write(frameText(command, "refused", rows, [], undefined, undefined, process.stderr));

@@ -102,6 +102,13 @@ def test_frame_rows_align_in_one_label_column_and_wrap_without_loss(monkeypatch,
     assert any(line.strip().startswith("next") and "filmkit supply" in line for line in lines)
 
 
+def test_frame_keeps_a_label_column_of_at_least_nine_cells(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "40")
+    surface.frame("filmkit plan", "ok", rows=[("a", "b")])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1] == "  a" + " " * 8 + "b"
+
+
 def test_frame_wraps_east_asian_wide_text_to_display_width(monkeypatch, capsys):
     monkeypatch.setenv("COLUMNS", "20")
     text = "这是一段很长的中文说明文字需要按显示宽度换行并且一个字符都不能丢"

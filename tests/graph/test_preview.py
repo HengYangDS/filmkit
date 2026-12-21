@@ -196,21 +196,26 @@ def test_an_audit_only_preview_stages_a_chapter_and_judges_it_as_the_gate_does(
         "verdict": "pass",
         "stretch": [start, end],
         "frames_checked": 30,
+        "gated_findings": [],
         **named,
     }
-    # A finding the gate gates is named in the frame and logged in its words, and the preview exits
-    # 1.
+    # A finding the gate gates is named in the frame's reasons and in the document's
+    # `gated_findings`, and the preview exits 1.
     audits(monkeypatch, {**FRAME, "overlaps": ["01@1.0"]})
-    status, out, err = ended(capsys, "zh", "--chapter", "1", "--audit-only")
+    status, out, _ = ended(capsys, "zh", "--chapter", "1", "--audit-only")
     assert status == 1
     assert out.splitlines()[0] == "filmkit preview: refuse"
     assert 'frame overlaps: ["01@1.0"]' in " ".join(out.split())
-    logged = [json.loads(line) for line in err.splitlines()]
-    assert {"event": "preview.gated", "level": "error", "text": 'frame overlaps: ["01@1.0"]'} in [
-        {key: record[key] for key in ("event", "level", "text")}
-        for record in logged
-        if record["event"] == "preview.gated"
-    ]
+    status, out, _ = ended(capsys, "zh", "--chapter", "1", "--audit-only", "--json")
+    assert status == 1
+    assert json.loads(out) == {
+        "schema_version": 1,
+        "verdict": "refuse",
+        "stretch": [start, end],
+        "frames_checked": 30,
+        "gated_findings": ['frame overlaps: ["01@1.0"]'],
+        **named,
+    }
 
 
 @pytest.mark.ffmpeg
@@ -379,21 +384,25 @@ def test_a_preview_draws_its_captioned_stage_muxes_its_sound_and_scans_it_from_i
     measured = [record for record in logged if record["event"] == "preview.measured"]
     assert [record["step"] for record in measured] == ["audits", "draw"]
     assert all(RATIO.fullmatch(record["step"]) is None for record in measured)
-    # A still run at the limit is named as the scan names it in an error record, and the preview
-    # exits 1.
+    # A still run at the limit is named among the frame's reasons as the scan names it, the
+    # document lists it under `stills`, and the preview exits 1.
     drawing(monkeypatch, stills=[{"start": 1.0, "end": 5.0, "speech": 4.0}])
-    status, out, err = ended(capsys, "zh", "--span", "2-7")
-    assert status == 1
-    logged = [json.loads(line) for line in err.splitlines()]
-    stills = [
-        record
-        for record in logged
-        if record["event"] == "preview.still" and record["level"] == "error"
-    ]
-    assert [record["text"] for record in stills] == [
+    still = (
         "The zh preview holds a still picture with 3.5 s of speech or more: 1.00-5.00 s with"
         " 4.00 s of speech"
-    ]
+    )
+    status, out, _ = ended(capsys, "zh", "--span", "2-7")
+    assert status == 1
+    assert out.splitlines()[0] == "filmkit preview: refuse"
+    assert still in " ".join(out.split())
+    status, out, _ = ended(capsys, "zh", "--span", "2-7", "--json")
+    assert status == 1
+    document = json.loads(out)
+    assert (document["verdict"], document["gated_findings"], document["stills"]) == (
+        "refuse",
+        [],
+        [still],
+    )
     # A failed draw is refused with the renderer's own line.
     drawing(monkeypatch, status=1)
     status, out, _ = ended(capsys, "zh", "--span", "2-7", "--json")

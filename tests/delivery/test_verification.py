@@ -151,9 +151,10 @@ def test_the_verifier_reports_the_bound_inputs_where_it_reported_them(monkeypatc
 
 @pytest.mark.usefixtures("qualified")
 def test_each_editions_report_is_given_in_either_scope_and_nothing_is_written(tmp_path, capsys):
-    # Each edition's current delivered films are verified, and their reports logged and returned.
+    # Each edition's current delivered films are verified, and their reports returned, nothing on
+    # the screen.
     reports = delivery_verification.verify_editions(technical_only=True)
-    assert capsys.readouterr().out == ""
+    assert capsys.readouterr() == ("", "")
     assert [(report["language"], report["scope"]) for report in reports] == [
         ("zh", "technical"),
         ("en", "technical"),
@@ -209,11 +210,8 @@ def test_filmkit_verify_technical_only_reads_the_films_only_after_the_records(
     monkeypatch.setattr(picture_still_scan, "require_film_scan", lambda _edition: "still_scan")
     status, document, logs = verb(capsys, "--technical-only")
     assert status == 0
-    assert (document["verdict"], document["refusals"]) == ("pass", [])
-    reports = [
-        {k: v for k, v in log.items() if k not in ("time", "level", "event")} for log in logs
-    ]
-    assert [log["event"] for log in logs] == ["verify.edition", "verify.edition"]
+    assert (document["verdict"], document["refusals"], logs) == ("pass", [], [])
+    reports = document["editions"]
     assert [(r["language"], r["scope"], r["review"]["verdict"]) for r in reports] == [
         ("zh", "technical", "not_reviewed"),
         ("en", "technical", "not_reviewed"),

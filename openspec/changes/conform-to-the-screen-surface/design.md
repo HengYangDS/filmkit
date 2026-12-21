@@ -40,7 +40,9 @@ messages and tracebacks. filmkit declares no presentation module.
    always-reported `compact_json` forms, so declaring both clears them. Both expose the same
    small surface: `document`, `frame`, `problem`, `log` and a raw
    `text` for the one product stream (`compose.mjs` prints the composed script when no output
-   file is named). `tool-survey` found no installed or available capability covering this, and
+   file is named); `surface.py` also exposes `say`, which writes a command's last line to standard
+   error and flushes standard output without waiting for a reader (`child_processes.leave`).
+   `tool-survey` found no installed or available capability covering this, and
    ETHOS deliberately ships no shared renderer (R-65 design §7); the shape follows the
    references aigw-cli `internal/terminal` (document header, frame rows, problem) and
    openai-responses-proxy `cli/presentation.py` (label column, wrapping).
@@ -51,7 +53,10 @@ messages and tracebacks. filmkit declares no presentation module.
    `{"schema_version": 1, "ok": false, "problem": {"title", "evidence", "impact", "fix"}}`.
    `filmkit` verbs print the document under `--json`; a verb that already had `--json` (`plan`)
    keeps it. Engine tools (`python -m filmkit.*`, the Node tools) print the document by default:
-   they are the engine's program-facing commands.
+   they are the engine's program-facing commands. A verb that judges other tools' reports carries
+   those reports in its one document, never only in its logs: `verify --technical-only` adds
+   `editions` and `verify --release` adds `release`; `preview` carries `gated_findings` and, where
+   a still run stands, `stills`, and its verdict is `refuse` where either stands.
 3. **Progress becomes logs.** The JSON lines tools print while they work — a narration step's
    seconds, a segment's receipt, an aligned record, a transcribed take, a judged thought, a
    candidate, a packaged film, a staged picture, an assembled clip, a fitted variant, a repair
@@ -95,6 +100,41 @@ messages and tracebacks. filmkit declares no presentation module.
    document keeps unchanged after its two header keys. `narrate` and `converge` no longer parse
    or reprint their children's standard output; the children's logs reach the same standard
    error.
+
+## Review findings
+
+An independent review of the whole Change (`5a987a5d..f246a380`) raised eight findings; each is
+answered here and in the code at the head that follows it.
+
+1. **`cover_refusal` raised `KeyError: 'problem'` on an ordinary cover mismatch.** The player's
+   check writes `ok: false` with no `problem` when the cover is simply not identical; the refusal
+   is a `problem` only where the check itself refused. `graph.chain.cover_refusal` now reads
+   `problem.title` only when the document has one and otherwise names the cover, the painting
+   and the pixels it found.
+2. **Reports were logged and discarded.** `reproduction.judge` and `verification.verify_editions`
+   logged the reproduction verdict and the edition reports, so `verify --release --json` and
+   `--technical-only --json` lost them. Both now return their values and the verb puts them in its
+   document and frame; the logs are gone. The same pattern in `soundtrack.fit` (each report's
+   measures logged beside the document) and `picture.preview` (gated findings and still runs
+   logged beside the judgement) is closed the same way: `fit` logs only the policy's name and
+   writes the reports in its document; `preview` carries `gated_findings` and `stills` in its
+   document and its frame's reasons.
+3. **`child_processes._say` wrote standard error outside the presentation module.**
+   `SAY_SECONDS`, `_takes_a_write`, `_waiting_pipe` and `_say` moved to `surface.say`; the
+   child-process module calls it.
+4. **`narration.qualification` pointed standard output at standard error and ran `narrate`
+   in-process**, which wrote the narration document onto standard error. `narrate.recorded` runs
+   the narration within the node's record and writes no document; `qualification` calls it and
+   no longer redirects its descriptors.
+5. **`unfinished.mjs` exited without flushing its streams.** It now calls `surface.exit`, which
+   waits for both streams' writes before `process.exit`.
+6. **The label column had no floor of nine.** Both modules now take the wider of the widest label
+   plus two cells and nine, as decision 5 states.
+7. **Node's `problem()` did not split multi-line evidence**, collapsing its line breaks; it now
+   splits lines as `surface.py` does, the first under `evidence` and the rest under an empty
+   label.
+8. **`picture/mass-audit.mjs` docstring** still named a `{"refused": reason}` document; it now
+   states the refusal document with `problem.title`.
 
 ## Risks / Trade-offs
 

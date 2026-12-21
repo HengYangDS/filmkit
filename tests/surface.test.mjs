@@ -42,6 +42,22 @@ test("a refusal is one problem document and its frame", () => {
   assert.match(err, /fix page 2/);
 });
 
+test("a frame keeps a label column of at least nine cells", () => {
+  const { out } = ran('surface.frame("filmkit plan", "ok", { rows: [["a", "b"]] });');
+  assert.equal(out, "filmkit plan: ok\n  a        b\n");
+});
+
+test("a refusal's evidence keeps its line breaks in the frame", () => {
+  const { err } = ran(
+    'process.exit(surface.problem({ title: "player refused", evidence: "first\\nsecond\\n", impact: "no check", fix: "fix page 2" }, { command: "player-check" }));'
+  );
+  const lines = err.split("\n");
+  assert.equal(lines[1], "  problem   player refused");
+  assert.equal(lines[2], "  evidence  first");
+  assert.equal(lines[3], "            second");
+  assert.equal(lines[4], "  impact    no check");
+});
+
 test("logs are json lines on standard error when it is not a terminal", () => {
   const { out, err } = ran('surface.log("step.done", { edition: "en", seconds: 1.2 });');
   assert.equal(out, "");
