@@ -326,7 +326,9 @@ if (import.meta.main) {
   } catch (error) {
     // A workspace that is no whole stage is refused in one line with status 1, before a browser opens or a receipt is written.
     if (!(error instanceof StageError)) throw error;
-    process.exit(surface.problem({ title: error.message }, { command: "geometry-check", status: 1 }));
+    process.exit(
+      surface.problem({ title: error.message }, { command: "geometry-check", status: 1 }),
+    );
   }
   const { passed } = judged(report);
   await writeFile(

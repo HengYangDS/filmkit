@@ -35,7 +35,8 @@ function width(stream) {
   return 80;
 }
 
-const WIDE = /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\u{20000}-\u{3fffd}]/u;
+const WIDE =
+  /[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]|[\u{20000}-\u{3fffd}]/u;
 
 function wide(char) {
   return WIDE.test(char);
@@ -151,7 +152,11 @@ export function document(fields, { ok = true } = {}) {
   process.stdout.write(JSON.stringify({ ...head, ...rest }, null, 2) + "\n");
 }
 
-export function frame(command, state, { rows = [], reasons = [], nextStep, waiting, stream = process.stdout } = {}) {
+export function frame(
+  command,
+  state,
+  { rows = [], reasons = [], nextStep, waiting, stream = process.stdout } = {},
+) {
   stream.write(frameText(command, state, rows, reasons, nextStep, waiting, stream));
 }
 
@@ -165,13 +170,15 @@ export function problem(refusal, { command = "filmkit", status = 1 } = {}) {
   }
   if (impact) rows.push(["impact", impact]);
   if (fix) rows.push(["fix", fix]);
-  process.stderr.write(frameText(command, "refused", rows, [], undefined, undefined, process.stderr));
+  process.stderr.write(
+    frameText(command, "refused", rows, [], undefined, undefined, process.stderr),
+  );
   process.stdout.write(
     JSON.stringify(
       { schema_version: SCHEMA_VERSION, ok: false, problem: { title, evidence, impact, fix } },
       null,
-      2
-    ) + "\n"
+      2,
+    ) + "\n",
   );
   return status;
 }

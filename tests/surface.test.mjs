@@ -23,13 +23,16 @@ test("a document opens with schema_version then ok and keeps declared order", ()
 });
 
 test("a document without a verdict carries ok true", () => {
-  const { out } = ran('surface.document({ pages: [1, 2] });');
-  assert.equal(out, '{\n  "schema_version": 1,\n  "ok": true,\n  "pages": [\n    1,\n    2\n  ]\n}\n');
+  const { out } = ran("surface.document({ pages: [1, 2] });");
+  assert.equal(
+    out,
+    '{\n  "schema_version": 1,\n  "ok": true,\n  "pages": [\n    1,\n    2\n  ]\n}\n',
+  );
 });
 
 test("a refusal is one problem document and its frame", () => {
   const { status, out, err } = ran(
-    'process.exit(surface.problem({ title: "player refused", evidence: "page 2", impact: "no check", fix: "fix page 2" }, { command: "player-check" }));'
+    'process.exit(surface.problem({ title: "player refused", evidence: "page 2", impact: "no check", fix: "fix page 2" }, { command: "player-check" }));',
   );
   assert.equal(status, 1);
   assert.deepEqual(JSON.parse(out), {
@@ -49,7 +52,7 @@ test("a frame keeps a label column of at least nine cells", () => {
 
 test("a refusal's evidence keeps its line breaks in the frame", () => {
   const { err } = ran(
-    'process.exit(surface.problem({ title: "player refused", evidence: "first\\nsecond\\n", impact: "no check", fix: "fix page 2" }, { command: "player-check" }));'
+    'process.exit(surface.problem({ title: "player refused", evidence: "first\\nsecond\\n", impact: "no check", fix: "fix page 2" }, { command: "player-check" }));',
   );
   const lines = err.split("\n");
   assert.equal(lines[1], "  problem   player refused");

@@ -421,7 +421,9 @@ if (process.argv[1] && realpathSync(process.argv[1]) === SELF) {
       surface.log("usage", { problem: error.message }, "error");
       surface.exit(2);
     } else {
-      surface.exit(surface.problem({ title: error.message }, { command: "native-canvas", status: 1 }));
+      surface.exit(
+        surface.problem({ title: error.message }, { command: "native-canvas", status: 1 }),
+      );
     }
   }
 }

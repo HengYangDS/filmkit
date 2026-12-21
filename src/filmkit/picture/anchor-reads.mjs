@@ -14,7 +14,11 @@ const USAGE = "Usage: node anchor-reads.mjs <timeline.json> <step-seconds>";
 const [path, written, ...rest] = process.argv.slice(2);
 const step = Number(written);
 if (!path || rest.length || !(step > 0)) {
-  surface.log("usage", { problem: path ? `Not a positive step: ${written}` : "No timeline", usage: USAGE }, "error");
+  surface.log(
+    "usage",
+    { problem: path ? `Not a positive step: ${written}` : "No timeline", usage: USAGE },
+    "error",
+  );
   process.exit(2);
 }
 const timeline = readTimeline(path);
@@ -22,7 +26,12 @@ let film;
 try {
   film = openComposition(timeline);
 } catch (error) {
-  process.exit(surface.problem({ title: `The composition does not load: ${error.message}` }, { command: "anchor-reads" }));
+  process.exit(
+    surface.problem(
+      { title: `The composition does not load: ${error.message}` },
+      { command: "anchor-reads" },
+    ),
+  );
 }
 const unjudged = new Map();
 for (let frame = 0; frame * step < timeline.duration; frame++) {
