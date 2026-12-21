@@ -50,9 +50,9 @@ import math
 import re
 from dataclasses import dataclass
 
-from filmkit import surface
 import filmkit.repository as repository
 import filmkit.script as film_script
+from filmkit import surface
 from filmkit.film import FILM, timeline_values
 from filmkit.graph import target
 from filmkit.languages import pattern

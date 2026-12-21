@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 
-
 # The review's commands, whose options `filmkit.review.round` states.
 REVIEW_COMMANDS = ("prepare", "record")
 

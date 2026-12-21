@@ -86,12 +86,12 @@ from pypinyin import Style, pinyin
 from pypinyin.constants import PHRASES_DICT
 from pypinyin.seg.mmseg import seg
 
-from filmkit import surface
 import filmkit.languages as languages
 import filmkit.narration.hearings as hearings
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
 import filmkit.script as film_script
+from filmkit import surface
 from filmkit.film import FILM, Heard
 from filmkit.graph import places as place_rule
 from filmkit.narration import anchors

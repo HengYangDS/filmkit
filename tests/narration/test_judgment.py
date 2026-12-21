@@ -16,7 +16,6 @@ import filmkit.narration.take_edges as narration_take_edges
 import filmkit.repository as repository
 import filmkit.soundtrack.assembly as soundtrack_assembly
 import filmkit.soundtrack.gates as sound_gates
-from filmkit.narration.recognition import Names
 from filmkit.production import Edition
 
 

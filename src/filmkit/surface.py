@@ -23,7 +23,7 @@ import sys
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, NoReturn, TextIO
 
 SCHEMA_VERSION = 1
@@ -235,7 +235,7 @@ def tool(main: Callable[[], Any], name: str) -> NoReturn:
     except SystemExit as stopped:
         if isinstance(stopped.code, str):
             problem(Problem(title=stopped.code), command=name, as_json=True, status=1)
-        raise SystemExit(0 if stopped.code is None else stopped.code)
+        raise SystemExit(0 if stopped.code is None else stopped.code) from None
     raise SystemExit(0 if result is None else result)
 
 
@@ -267,9 +267,7 @@ class _RecordFormatter(logging.Formatter):
             parts += [f"{key}={_shown(value)}" for key, value in attributes.items()]
             return " ".join(parts)
         payload = {
-            "time": datetime.now(timezone.utc)
-            .isoformat(timespec="milliseconds")
-            .replace("+00:00", "Z"),
+            "time": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "level": level,
             "event": event,
             **attributes,

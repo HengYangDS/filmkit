@@ -4,13 +4,16 @@ import copy
 import json
 
 import pytest
+import selecting
+from selecting import PERFORMANCE, receipt_record, sha256, speak, write_edition
 
 import filmkit.film as film
 import filmkit.narration.selection as narration_selection
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
 from filmkit.production import Edition
-from selecting import PERFORMANCE, edition, receipt_record, sha256, speak, write_edition
+
+edition = selecting.edition  # the fixture each test below requests by name
 
 
 def test_selection_binds_each_current_recording_and_its_alignment(edition, capsys):

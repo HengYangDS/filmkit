@@ -3,6 +3,8 @@
 import json
 
 import pytest
+import selecting
+from selecting import receipt_record, speak
 
 import filmkit.film as film
 import filmkit.narration.hearings as hearings
@@ -10,7 +12,8 @@ import filmkit.narration.selection as narration_selection
 import filmkit.narration.terms as narration_terms
 import filmkit.repository as repository
 from filmkit.production import Edition
-from selecting import edition, receipt_record, speak
+
+edition = selecting.edition  # the fixture each test below requests by name
 
 
 def heard_of(thought: str, take: str, lines: tuple = ("units",)) -> film.Heard:

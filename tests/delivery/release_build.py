@@ -8,7 +8,6 @@ sources they state and the command's one line of refusal.
 import contextlib
 import io
 import json
-import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path

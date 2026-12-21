@@ -48,8 +48,8 @@ import filmkit.review.motion as review_motion
 import filmkit.soundtrack.clarity as review_clarity
 import filmkit.soundtrack.endings as review_endings
 import filmkit.soundtrack.level as soundtrack_level
-import filmkit.surface as surface
 import filmkit.soundtrack.quiet as soundtrack_quiet
+import filmkit.surface as surface
 from filmkit.film import FILM
 from filmkit.narration.narrate import evidence_paths
 from filmkit.picture.sync_audit import SUMMARY_KEYS

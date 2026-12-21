@@ -36,8 +36,8 @@ from typing import TYPE_CHECKING
 
 import filmkit.repository as repository
 import filmkit.script as film_script
-import filmkit.surface as surface
 import filmkit.soundtrack.assembly as assembly
+import filmkit.surface as surface
 from filmkit.captions import CaptionError
 from filmkit.narration.selection import SelectionError
 from filmkit.narration.spoken_units import AlignmentError

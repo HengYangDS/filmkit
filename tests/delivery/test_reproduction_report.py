@@ -4,7 +4,6 @@ stands."""
 
 import json
 import os
-import re
 import shutil
 
 import pytest

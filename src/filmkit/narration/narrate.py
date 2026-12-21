@@ -20,11 +20,11 @@ Usage: python -m filmkit.narration.narrate
 --dry-run writes the narration plan as one document without writing anything. Each step runs
 under this tool's interpreter, and none outlives a narration that is interrupted, asked to end
 (SIGTERM) or hung up on. A step that fails has said why on standard error, in its one line or its
-traceback: the narration then ends with the status 1 and a refusal problem naming the failed step. A run that is not a dry run is a
-run of the node `narrate`, each step a phase (`filmkit.graph.runs`): one that narrates the whole
-edition writes the node's run record, and one of chosen segments (--ids) a partial record, which
-never makes the node fresh. The
-record of a run that narrates states how many processes the synthesis may use
+traceback: the narration then ends with the status 1 and a refusal problem naming the failed step.
+A run that is not a dry run is a run of the node `narrate`, each step a phase
+(`filmkit.graph.runs`): one that narrates the whole edition writes the node's run record, and one
+of chosen segments (--ids) a partial record, which never makes the node fresh. The record of a
+run that narrates states how many processes the synthesis may use
 (`filmkit.narration.processes`), which `FILMKIT_NARRATION_PROCESSES` names; a value that is no
 count is refused before any step.
 """

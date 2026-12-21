@@ -4,11 +4,11 @@ import copy
 import json
 
 import pytest
+from editing import ANCHORED, RETAKES, SCRIPT, apply, refused, retake, write_edits
 from voicing import qualifying
 
 import filmkit.narration.script_edits as narration_script_edits
 import filmkit.repository as repository
-from editing import ANCHORED, RETAKES, SCRIPT, apply, refused, retake, segment_of, write_edits
 from filmkit.graph import cli
 from filmkit.narration.pronunciation import pronunciation_text
 from filmkit.narration.retakes import retake_entry

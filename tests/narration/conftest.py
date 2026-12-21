@@ -17,11 +17,11 @@ import pytest
 import speech_models
 from declaring import edition_values
 
-from filmkit import surface
 import filmkit.film as film
 import filmkit.media as media
 import filmkit.narration.anchors as anchors
 import filmkit.repository as repository
+from filmkit import surface
 from filmkit.production import Edition
 
 

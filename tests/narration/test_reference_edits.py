@@ -11,11 +11,11 @@ from voicing import IDENTITY_BYTES, edit, identified, refused, summary, voice
 import filmkit.child_processes as child_processes
 import filmkit.film as film
 import filmkit.graph.bindings as bindings
-from filmkit.graph import cli
 import filmkit.narration.jobs as jobs
 import filmkit.narration.references as references
 import filmkit.places as places
 import filmkit.repository as repository
+from filmkit.graph import cli
 from filmkit.places import IDENTITY
 from filmkit.production import Edition
 

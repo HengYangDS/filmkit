@@ -1,6 +1,5 @@
 """A convergence at its edges: what it refuses, what it finds again, and what it asks its gates."""
 
-import json
 import signal
 import wave
 

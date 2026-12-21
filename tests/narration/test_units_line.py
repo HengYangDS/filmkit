@@ -1,8 +1,6 @@
 """The units line as a listener hears a take: English words by their pronunciation in the pinned
 CMUdict, read only where the supply step placed it, and named in the judgment's record."""
 
-import json
-
 import pronounced
 import pytest
 from converging import refused_with

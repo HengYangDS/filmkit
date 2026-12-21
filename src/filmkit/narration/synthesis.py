@@ -24,10 +24,10 @@ CODE names the edition, whose language the text, its spoken text and the referen
 (`pronunciation.validate_language_reference`), whose name the speech model takes, and whose
 reference recording stands at the place the code derives (`filmkit.places.places`). With --ids only
 those segments are narrated, and their records replace theirs in an existing receipt. --dry-run
-writes each segment's plan as the document: its fingerprint, its recording path and whether it would be reused,
-carried, generated or refused, and of one generated, under `kept`, each heard take it keeps by its
-thought's name. Paths are relative to the repository root, and a recordings folder or
-a receipt outside it is refused before anything is read or written.
+writes each segment's plan as the document: its fingerprint, its recording path and whether it
+would be reused, carried, generated or refused, and of one generated, under `kept`, each heard
+take it keeps by its thought's name. Paths are relative to the repository root, and a recordings
+folder or a receipt outside it is refused before anything is read or written.
 """
 
 from __future__ import annotations

@@ -51,7 +51,6 @@ Paths are relative to the repository root.
 import argparse
 import json
 
-from filmkit import surface
 import filmkit.narration.candidates as candidates
 import filmkit.narration.group_generation as group_generation
 import filmkit.narration.hearings as hearings
@@ -59,6 +58,7 @@ import filmkit.narration.judge as judge
 import filmkit.narration.judgment as judgment
 import filmkit.narration.terms as terms
 import filmkit.repository as repository
+from filmkit import surface
 from filmkit.film import FILM
 from filmkit.narration.candidates import FIRST, bind
 from filmkit.narration.judgment import load_aligner

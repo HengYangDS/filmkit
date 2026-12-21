@@ -1,4 +1,5 @@
-"""Shared helpers for the tests of the narration selection: an edition, its receipt and a recording."""
+"""Shared helpers for the tests of the narration selection: an edition, its receipt and a
+recording."""
 
 import hashlib
 import wave

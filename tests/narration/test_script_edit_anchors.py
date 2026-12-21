@@ -1,9 +1,9 @@
 """Exact script edits of marks: anchors kept, moved, refused and written."""
 
 import pytest
+from editing import ANCHORED, RETAKES, SCRIPT, apply, refused, retake, segment_of
 
 import filmkit.repository as repository
-from editing import ANCHORED, RETAKES, SCRIPT, apply, refused, retake, segment_of
 from filmkit.narration.retakes import retake_entry
 
 

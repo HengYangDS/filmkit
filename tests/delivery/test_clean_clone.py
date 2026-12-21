@@ -7,7 +7,6 @@ the fixture's build after the clone."""
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import time
