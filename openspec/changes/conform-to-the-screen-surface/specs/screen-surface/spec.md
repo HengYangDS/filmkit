@@ -1,3 +1,9 @@
+## Purpose
+
+filmkit writes to the screen the same way in every program it ships: a person at a terminal reads
+one frame or one problem, and a program reads one JSON document on standard output and structured
+logs on standard error.
+
 ## ADDED Requirements
 
 ### Requirement: One presentation module per language owns filmkit's screen streams
