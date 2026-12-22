@@ -12,7 +12,7 @@
       Change.
 - [x] 1.4 Record the pin and the declaration under `Changed` in the Changelog's `Unreleased`
       section. Done when `npm run format:markdown:check` passes.
-- [ ] 1.5 Run `mise run check` on the lane head. Done when it passes.
+- [x] 1.5 Run `mise run check` on the lane head. Done when it passes.
 
 ## Workflow follow-up
 
