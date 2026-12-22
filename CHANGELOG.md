@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-22
+
 ### Changed
 
 - **Every command renders its result as the Screen Surface contract states** (OpenSpec Change
@@ -1462,7 +1464,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.49.1...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.50.0...HEAD
+[0.50.0]: https://github.com/HengYangDS/filmkit/compare/v0.49.1...v0.50.0
 [0.49.1]: https://github.com/HengYangDS/filmkit/compare/v0.49.0...v0.49.1
 [0.49.0]: https://github.com/HengYangDS/filmkit/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/HengYangDS/filmkit/compare/v0.47.1...v0.48.0
