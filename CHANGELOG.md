@@ -4,6 +4,16 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **The repository runs ETHOS 0.2.0-beta.18 and declares its presentation modules** (OpenSpec
+  Change `declare-the-screen-modules`). The pin `"github:HengYangDS/ethos"` moves from
+  0.2.0-beta.15 to 0.2.0-beta.18, the first release that reads `[screen] modules` in
+  `.ethos/profile.toml`; `[screen] modules` names `src/filmkit/surface.py` and
+  `src/filmkit/surface.mjs` as the complete set of modules that write standard output or standard
+  error, the declaration the `conform-to-the-screen-surface` spec deferred to this upgrade. The
+  repository paradigm scan reports no `screen-output` or `structured-logging` gap.
+
 ## [0.50.0] - 2026-12-22
 
 ### Changed

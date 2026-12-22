@@ -5,3 +5,6 @@ material_paths = ["**"]
 
 [proof]
 gate_registry = "system/gates.toml"
+
+[screen]
+modules = ["src/filmkit/surface.py", "src/filmkit/surface.mjs"]
