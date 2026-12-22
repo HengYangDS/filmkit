@@ -13,17 +13,14 @@ logs on standard error.
 filmkit SHALL write to standard output or standard error from `src/filmkit/surface.py` and
 `src/filmkit/surface.mjs` alone; no other authored Python or Node source file of the engine SHALL
 write to either stream directly. The two modules SHALL be named as that complete set under
-`[screen] modules` in `.ethos/profile.toml`; the pinned ETHOS v0.2.0-beta.15 does not read the
-`[screen]` key, so the declaration lands in the pin-upgrade Change that adopts v0.2.0-beta.18 or
-later.
+`[screen] modules` in `.ethos/profile.toml`.
 
 #### Scenario: The paradigm reports no gap outside the presentation modules
 
-- **WHEN** the repository paradigm scans filmkit at the Change's head, with the `[screen] modules`
-  declaration deferred to the pin-upgrade Change
+- **WHEN** the repository paradigm scans filmkit at the Change's head
 - **THEN** no authored file other than `src/filmkit/surface.py` and `src/filmkit/surface.mjs` has
-  a `screen-output` or a `structured-logging` gap, and with the two modules declared the scan
-  reports no gap at all
+  a `screen-output` or a `structured-logging` gap, and the declared modules make the scan report
+  no gap at all
 
 #### Scenario: A write outside the declared modules is reported
 
