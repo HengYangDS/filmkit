@@ -614,8 +614,8 @@ def tracked(root: Path, not_read: list[str]) -> dict[str, list[str]]:
 def asked(root: Path, *, write: bool = True) -> dict:
     """Every question asked of the film at a root: the verdict, its outcome `pass` or `refuse`,
     each question's findings, what it read of the source, none where the questions of the source
-    refuse, what the picture reads judged, and what the film keeps to hold its sound gate to. With `write` each edition's occurrence plan is
-    written; nothing else is."""
+    refuse, what the picture reads judged, and what the film keeps to hold its sound gate to. With
+    `write` each edition's occurrence plan is written; nothing else is."""
     not_read: list[str] = []
     found = {"declaration": loaded(root)}
     reads: object = NOT_LOADED
@@ -668,10 +668,9 @@ def passed(verdict: dict) -> str:
         f"{counted(source['quotations'], 'quotation')}"
     )
     if held := verdict["calibration"]:
-        read += (
-            f"; its sound gate caught every place named on {counted(held['recordings'], 'recording')}"
-            f": {', '.join(f'{line} {count}' for line, count in held['named'].items())}"
-        )
+        recordings = counted(held["recordings"], "recording")
+        named = ", ".join(f"{line} {count}" for line, count in held["named"].items())
+        read += f"; its sound gate caught every place named on {recordings}: {named}"
     if not gaps:
         return f"filmkit check passes: no question of the film's sources found anything; {read}"
     return f"filmkit check passes the questions it judged; {read}; not judged: " + " | ".join(gaps)

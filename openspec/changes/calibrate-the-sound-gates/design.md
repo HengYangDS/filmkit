@@ -46,7 +46,9 @@ Read on 23 December 2026 at `023e89a2`.
      the recording that it is to refuse, none included, compared by equality.
    - **Chosen because:** (b) holds a miss and a false refusal in one form, and a recording kept for one
      line guards the others too. The person who keeps a recording names each word the finding names, so
-     that the record states what was heard and not merely what the gate said that day.
+     that the record states what was heard and not merely what the gate said that day. Places are
+     matched one to one by word and by time within 1.5 ms, since the gates state a time to the
+     millisecond and a cut's times are rounded apart from the whole's.
    - **Reopened when:** a named finding is kept that its gate cannot catch yet; the record then needs a
      way to state a known miss with its reason.
 3. **The first lines are the onset, a thought's ending and a phrase's ending.**
@@ -61,16 +63,18 @@ Read on 23 December 2026 at `023e89a2`.
      every sound gate and render stale; (b) local evidence, which is lost with its build; (c) a folder,
      `assets/audio/calibration/`, beside the recordings a film tracks today; (d) the engine's
      repository, which carries no film's content.
-   - **Chosen because:** (c) survives a clean clone, binds nothing that a render waits for, and is
-     asked where a film first meets a new engine release.
+   - **Chosen because:** (c) survives a clean clone and is asked where a film first meets a new engine
+     release. Only the node `check` binds it: a recording added makes the check stale, which runs again
+     in seconds, and no narration, sound gate or render is made again.
    - **Reopened when:** a film's set outgrows what its repository should hold.
 5. **A module command makes the cut; no verb is added.**
    - **Considered:** a verb, a flag of `check`, or a module command as `narration.judge` is.
    - **Chosen because:** a person keeps a recording once a finding, and the verbs are a film's journey.
-     The command writes the two files only where the cut and the whole agree.
+     The command writes the two files only where the cut and the whole agree, and never over a
+     recording that stands.
    - **Reopened when:** keeping a recording becomes a step of every review round.
 
-A later line joins by one entry in the module's table of lines.
+A later line joins in `places_refused`, with a field in the record that older records may lack.
 
 ## Risks / Trade-offs
 
@@ -83,6 +87,22 @@ A later line joins by one entry in the module's table of lines.
 - A set holds a gate to the findings it has, not to its line: the onset gate's bound is 0.15 s, the four
   kept onsets are 0.39 to 0.43 s late, and a bound of 0.3 s would still pass them. → A finding nearer a
   line is worth more to keep; the gate's own tests hold the bound itself.
+- A gate that is rightly changed to refuse more in a kept thought refuses the film's check until the
+  record states the new place. → The record is JSON that a person edits; the soundtrack it was cut from
+  need not stand.
+- The record states no release, so a voice cut where its release begins, the ending gate's other
+  finding, is not read. → No such finding has a recording.
+
+## Review
+
+The independent review of 23 December 2026 found the comparison sound: on 28 made soundtracks at 48
+and 44.1 kHz and on all 57 thoughts of the ETHOS soundtrack, the check agreed with each cut. It found
+that a record with a wrong number ended `filmkit check` in a traceback; that a blank name left a
+recording without its record; that a time on half a millisecond kept a thought from being kept; that
+keeping a thought again replaced the first finding; that a segment judged alone could be charged with
+its neighbour's ending; that no test held `ending` or `phrase`; and that three sentences of these
+documents were untrue. The code, its tests and the documents now answer each; ten ways of breaking the
+module, each made in a copy, are each refused by its tests.
 
 ## Open Questions
 

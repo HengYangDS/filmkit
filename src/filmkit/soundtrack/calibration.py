@@ -2,22 +2,26 @@
 
 A reviewer or the owner names a fault in a delivered soundtrack, and the gate that answers it is
 changed again and again after the build that held the fault is gone. A film may therefore keep the
-thought that held it, in `assets/audio/calibration/`: one channel of the soundtrack, from just before
-the thought to where the gate reads its ending, and beside it a record (`Kept`) of the thought's text
-and words on the recording, the soundtrack's program gain, who named the fault, and for each line the
-complete set of places it refuses there. `check` judges every recording by the functions the sound
-gate judges a soundtrack by, which load no model, and compares by equality: a named place that a line
-passes and a place it refuses that nobody named are each a finding (design decision 2 of
-calibrate-the-sound-gates). The lines (`places_refused`):
+thought that held it, in `assets/audio/calibration/`: one channel of the soundtrack, from just
+before the thought to where the gate stops reading it, and beside it a record (`Kept`) of the
+thought's text and words on the recording, the soundtrack's program gain, who named the fault, and
+for each line every place it refuses there. `check` judges every recording by the functions the
+sound gate judges a soundtrack by, which load no model, and compares the places one to one: a named
+place that a line passes and a place it refuses that nobody named are each a finding (design
+decision 2 of calibrate-the-sound-gates). The lines (`places_refused`):
 
   onset   a sentence whose voice begins late, by its first word (`gates.sentence_onsets`);
   ending  a thought that ends abruptly as delivered, by its last word
-          (`endings.delivered_endings`);
-  phrase  a phrase that stops without a heard fall, by its last word (`endings.phrase_endings`).
+          (`endings.delivered_endings`); a release that cuts a voice is not read, since the record
+          states no release;
+  phrase  a phrase that stops without a heard fall, by its last word with the mark after it
+          (`endings.phrase_endings`).
 
 Clarity is not among them: it reads a thought against a level taken over the whole soundtrack, so a
 cut reads otherwise than its place in the whole. The command refuses to keep a cut that any line
-judges otherwise than it judges the thought in the whole soundtrack.
+judges otherwise than it judges the thought in the whole soundtrack, and never replaces a recording
+that stands. Where a gate is rightly changed to refuse more, the record's `refused` is edited to
+state it.
 
 Usage: python -m filmkit.soundtrack.calibration --language <code> --thought <segment.thought>
            --named-by <who named it, and where> [--named <line>=<word> ...]
@@ -27,20 +31,20 @@ from __future__ import annotations
 
 import argparse
 import math
-import shutil
 import tempfile
 import wave
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, StringConstraints, ValidationError
+from pydantic import Field, FiniteFloat, StringConstraints, ValidationError
 
 import filmkit.narration.spoken_units as spoken_units
 import filmkit.repository as repository
 import filmkit.soundtrack.endings as endings
 import filmkit.soundtrack.gates as gates
 import filmkit.surface as surface
-from filmkit.declared import Declared
+from filmkit.declared import Declared, named_fields
+from filmkit.graph import target
 from filmkit.languages import Stated
 from filmkit.narration.run_on import ALIGNER_STEP_SECONDS
 from filmkit.places import CALIBRATION
@@ -52,9 +56,13 @@ Line = Literal["onset", "ending", "phrase"]
 LINES: tuple[Line, ...] = ("onset", "ending", "phrase")
 # How much of the soundtrack before the thought's first word a recording holds, for a listener.
 LEAD_SECONDS = 0.2
+# The gates state a time to the millisecond, so one place timed on the cut and on the whole
+# soundtrack may differ by one.
+SAME_SECONDS = 0.0015
 Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
-# A place a line refuses: the word it names, and that word's time on the recording in seconds.
-Place = tuple[str, float]
+# A place a line refuses: the word it names, and that word's time in seconds.
+Place = tuple[str, FiniteFloat]
+Places = dict[Line, list[Place]]
 
 
 class CalibrationError(SoundError):
@@ -65,8 +73,8 @@ class Word(Declared):
     """An aligned word of the thought, by its times on the recording."""
 
     text: str
-    start: float
-    end: float
+    start: FiniteFloat
+    end: FiniteFloat
 
 
 class Cut(Declared):
@@ -74,7 +82,7 @@ class Cut(Declared):
 
     edition: str
     soundtrack_sha256: Digest
-    start: float = Field(ge=0)
+    start: FiniteFloat = Field(ge=0)
 
 
 class Refused(Declared):
@@ -92,36 +100,63 @@ class Kept(Declared):
     cut_from: Cut
     thought: Stated
     named_by: Stated
-    program_gain_db: float
+    program_gain_db: FiniteFloat
     text: Stated
     words: tuple[Word, ...] = Field(min_length=1)
     refused: Refused
 
 
-def places_refused(recording: Path, segment: dict, gain_db: float) -> dict[Line, list[list]]:
-    """Every place each line refuses in one segment of a soundtrack, as the sound gate reads it."""
-    timeline = {"segments": [segment]}
+def places_refused(recording: Path, timeline: dict, gain_db: float) -> dict[str, Places]:
+    """Every place each line refuses in a soundtrack's thoughts, by thought, as the sound gate
+    reads the soundtrack."""
     late = gates.sentence_onsets(recording, timeline, {"program_level": {"gain_db": gain_db}})
     delivered = endings.delivered_endings(recording, timeline, gain_db)
     stopped = endings.phrase_endings(recording, timeline, gain_db)["stopped"]
-    spans = spoken_units.thought_spans(
-        segment["text"], segment["words"], segment["utterance_groups"]
-    )
-    lasts = {
-        f"{segment['id']}.{index}": segment["words"][span.last]
-        for index, span in enumerate(spans, 1)
+    found: dict[str, Places] = {
+        name: {line: [] for line in LINES} for _, _, name, _ in _thoughts(timeline)
     }
-    abrupt = [lasts[name] for name in delivered["abrupt"]]
-    return {
-        "onset": [[place["word"], place["start"]] for place in late["late"]],
-        "ending": [[word["text"], round(word["end"], 3)] for word in abrupt],
-        "phrase": [[place["word"], place["end"]] for place in stopped],
-    }
+    lasts = {name: words[-1] for _, _, name, words in _thoughts(timeline)}
+    for place in late["late"]:
+        found[place["thought"]]["onset"].append((place["word"], place["start"]))
+    for name in delivered["abrupt"]:
+        found[name]["ending"].append((lasts[name]["text"], round(lasts[name]["end"], 3)))
+    for place in stopped:
+        found[place["thought"]]["phrase"].append((place["word"], place["end"]))
+    return found
 
 
-def _said(place: list | Place) -> str:
+def _thoughts(timeline: dict) -> list[tuple[dict, int, str, list[dict]]]:
+    """Each thought of a timeline: its segment, its place there, its name and its words."""
+    return [
+        (segment, index, f"{segment['id']}.{index + 1}", words[span.first : span.last + 1])
+        for segment in timeline["segments"]
+        for words in (segment["words"],)
+        for index, span in enumerate(
+            spoken_units.thought_spans(segment["text"], words, segment["utterance_groups"])
+        )
+    ]
+
+
+def _unmatched(places: list[Place], others: list[Place]) -> list[Place]:
+    """The places that have no counterpart among `others`, each of which answers for one place."""
+    left, found = list(others), []
+    for word, at in places:
+        twin = next((o for o in left if o[0] == word and abs(o[1] - at) <= SAME_SECONDS), None)
+        if twin is None:
+            found.append((word, at))
+        else:
+            left.remove(twin)
+    return found
+
+
+def _said(place: Place) -> str:
     """A place in words."""
     return f"{place[0]!r} at {place[1]:g} s"
+
+
+def _alone(thought: str, text: str, words: list[dict]) -> dict:
+    """The timeline of a recording that holds one thought, as the segment `thought`."""
+    return {"segments": [{"id": thought, "text": text, "utterance_groups": [text], "words": words}]}
 
 
 def _judged(name: str, recording: Path, record: Kept) -> list[str]:
@@ -132,112 +167,85 @@ def _judged(name: str, recording: Path, record: Kept) -> list[str]:
             f"{record.recording_sha256}"
         ]
     words = [word.model_dump() for word in record.words]
-    segment = {"id": name, "text": record.text, "utterance_groups": [record.text], "words": words}
+    timeline = _alone(record.thought, record.text, words)
+    (refused,) = places_refused(recording, timeline, record.program_gain_db).values()
     found = []
-    for line, places in places_refused(recording, segment, record.program_gain_db).items():
-        named = [list(place) for place in getattr(record.refused, line)]
+    for line in LINES:
+        named = list(getattr(record.refused, line))
         found += [
             f"{name}: {line} does not refuse {_said(place)}, which its record names"
-            for place in named
-            if place not in places
+            for place in _unmatched(named, refused[line])
         ]
         found += [
             f"{name}: {line} refuses {_said(place)}, which its record does not name"
-            for place in places
-            if place not in named
+            for place in _unmatched(refused[line], named)
         ]
     return found
 
 
 def check(root: Path) -> tuple[list[str], dict]:
     """The check's question `calibration` for the film at a root: each finding, and the count of
-    its recordings and of the places their records name, by line."""
-    files = {path.name for path in (root / CALIBRATION).glob("*") if path.is_file()}
+    its recordings and of the places their records name, by line. A record or a recording that
+    cannot be read or judged is a finding that names it."""
+    folder = root / CALIBRATION
+    held = sorted(path.name for path in folder.glob("*") if not path.name.startswith("."))
     found, records = [], []
-    for name in sorted(files):
+    for name in held:
         stem, _, kind = name.rpartition(".")
-        if kind not in ("json", "wav"):
-            continue
-        pair = f"{stem}.{'wav' if kind == 'json' else 'json'}"
-        if pair not in files:
+        pair = {"json": f"{stem}.wav", "wav": f"{stem}.json"}.get(kind)
+        if pair is None:
+            found.append(f"{name} is neither a recording (.wav) nor its record (.json)")
+        elif pair not in held:
             found.append(f"{name} stands without {pair}")
         elif kind == "json":
             try:
-                record = Kept.model_validate_json((root / CALIBRATION / name).read_bytes())
-                found += _judged(stem, root / CALIBRATION / pair, record)
-            except ValidationError as error:
-                faults = (
-                    f"{'.'.join(str(part) for part in fault['loc'])}: {fault['msg']}"
-                    for fault in error.errors()
-                )
-                found.append(f"{stem}: its record does not read: {'; '.join(faults)}")
-            except (spoken_units.AlignmentError, SoundError, wave.Error, EOFError) as error:
-                found.append(f"{stem}: its recording cannot be judged: {error}")
-            else:
+                record = Kept.model_validate_json((folder / name).read_bytes())
+                found += _judged(stem, folder / pair, record)
                 records.append(record)
+            except ValidationError as error:
+                found.append(f"{name}: {named_fields(error)}")
+            except (ValueError, ArithmeticError, OSError, EOFError, wave.Error) as error:
+                found.append(f"{stem} cannot be judged: {error or type(error).__name__}")
     named = {line: sum(len(getattr(r.refused, line)) for r in records) for line in LINES}
     return found, {"recordings": len(records), "named": named}
 
 
-def _cut(edition: Edition, thought: str) -> tuple[dict, dict, float, float | None]:
-    """A thought of the edition's timeline: its segment, the thought alone with its words timed
-    from the cut's start, that start, and the cut's end, none at the soundtrack's.
+def _cut(edition: Edition, timeline: dict, thought: str) -> tuple[dict, float, float | None]:
+    """Where a thought is cut from the edition's soundtrack: the timeline of the cut alone, its
+    words timed from the cut's start, that start, and the cut's end, none at the soundtrack's.
 
-    The cut begins `LEAD_SECONDS` before the thought's first word, not before the thought ahead of
-    it has ended, on a whole hundredth of a second, so that every word keeps its place on the
-    frames the lines read. It ends where `endings.delivered_endings` stops reading the thought.
+    The cut begins `LEAD_SECONDS` before the thought's first word, or at the hundredth of a second
+    in which the thought ahead of it ends. It begins on a whole hundredth, so that every word keeps
+    its place among the samples, and ends where `endings.delivered_endings` stops reading the
+    thought.
     """
-    timeline = repository.read(edition.timeline)
-    held = [
-        (segment, index, segment["words"][span.first : span.last + 1])
-        for segment in timeline["segments"]
-        for index, span in enumerate(
-            spoken_units.thought_spans(
-                segment["text"], segment["words"], segment["utterance_groups"]
-            )
-        )
-    ]
-    names = [f"{segment['id']}.{index + 1}" for segment, index, _ in held]
+    held = _thoughts(timeline)
+    names = [name for _, _, name, _ in held]
     if thought not in names:
         msg = f"{edition.code} holds no thought {thought}"
         raise CalibrationError(msg)
     at = names.index(thought)
-    segment, index, words = held[at]
-    before = held[at - 1][2][-1]["end"] if at else 0.0
+    segment, index, _, words = held[at]
+    before = held[at - 1][3][-1]["end"] if at else 0.0
     first = math.floor(words[0]["start"] * 100)
-    start = min(first, max(math.ceil(before * 100), first - round(LEAD_SECONDS * 100))) / 100
+    lead = first - round(LEAD_SECONDS * 100)
+    start = min(first, max(math.floor(before * 100), lead)) / 100
     end = None
     if at + 1 < len(held):
-        end = max(words[-1]["end"], held[at + 1][2][0]["start"] - ALIGNER_STEP_SECONDS)
-    text = segment["utterance_groups"][index].strip()
+        end = max(words[-1]["end"], held[at + 1][3][0]["start"] - ALIGNER_STEP_SECONDS)
     timed = [
         {"text": word["text"], "start": word["start"] - start, "end": word["end"] - start}
         for word in words
     ]
-    alone = {"id": thought, "text": text, "utterance_groups": [text], "words": timed}
-    return segment, alone, start, end
+    return _alone(thought, segment["utterance_groups"][index].strip(), timed), start, end
 
 
-def _in_the_whole(edition: Edition, segment: dict, alone: dict, start: float, gain: float) -> dict:
-    """The places each line refuses in the thought on the whole soundtrack, timed on the cut."""
-    span = (alone["words"][0]["start"] - 0.001, alone["words"][-1]["end"] + 0.001)
-    whole = places_refused(edition.soundtrack, segment, gain)
-    timed = {
-        line: [[word, round(at - start, 3)] for word, at in places]
-        for line, places in whole.items()
-    }
-    return {
-        line: [place for place in places if span[0] <= place[1] <= span[1]]
-        for line, places in timed.items()
-    }
-
-
-def _against_the_finding(where: str, whole: dict, named: dict[Line, list[str]]) -> list[str]:
+def _against_the_finding(where: str, refused: Places, named: dict[Line, list[str]]) -> list[str]:
     """Each place a line refuses in the thought that is not named, and each named word it passes."""
     differs = []
     for line in LINES:
         words = list(named.get(line, []))
-        for place in whole[line]:
+        for place in refused[line]:
             if place[0] in words:
                 words.remove(place[0])
             else:
@@ -246,7 +254,7 @@ def _against_the_finding(where: str, whole: dict, named: dict[Line, list[str]]) 
     return differs
 
 
-def _against_the_whole(where: str, cut: dict, whole: dict) -> list[str]:
+def _against_the_whole(where: str, cut: Places, whole: Places) -> list[str]:
     """Each place a line refuses on the cut alone, or on the whole soundtrack alone."""
     sides = (
         ("the cut", cut, "the whole soundtrack", whole),
@@ -256,28 +264,41 @@ def _against_the_whole(where: str, cut: dict, whole: dict) -> list[str]:
         f"{where}: {line} refuses {_said(place)} on {here} and not on {there}"
         for line in LINES
         for here, refused, there, others in sides
-        for place in refused[line]
-        if place not in others[line]
+        for place in _unmatched(refused[line], others[line])
     ]
 
 
 def keep(edition: Edition, thought: str, named: dict[Line, list[str]], named_by: str) -> Path:
     """Keep a thought of the edition's soundtrack with its record, and return the record's path.
 
-    `named` holds the words that the finding names, by line. Neither file is written where a line
-    refuses a place that is not named or passes a named one, or where it judges the cut otherwise
-    than the thought in the whole soundtrack.
+    `named` holds the words that the finding names, by line. Nothing is written where the thought
+    is kept already, where a line refuses a place that is not named or passes a named one, or where
+    it judges the cut otherwise than the thought in the whole soundtrack.
     """
-    segment, alone, start, end = _cut(edition, thought)
-    gain = repository.read(edition.audio_assembly)["program_level"]["gain_db"]
-    whole = _in_the_whole(edition, segment, alone, start, gain)
     where = f"{edition.code} {thought}"
+    recording = Path(CALIBRATION) / f"{edition.code}-{thought}.wav"
+    record_path = recording.with_suffix(".json")
+    for path in (recording, record_path):
+        if (repository.ROOT / path).exists():
+            msg = f"{where}: {path} stands; remove it with its pair to keep the thought anew"
+            raise CalibrationError(msg)
+    for path in (edition.soundtrack, edition.timeline, edition.audio_assembly):
+        if not path.is_file():
+            step = target("assemble", edition.code)
+            msg = f"{where}: {repository.relative(path)} is missing; run {step} first"
+            raise CalibrationError(msg)
+    timeline = repository.read(edition.timeline)
+    alone, start, end = _cut(edition, timeline, thought)
+    gain = repository.read(edition.audio_assembly)["program_level"]["gain_db"]
+    whole: Places = {
+        line: [(word, round(at - start, 3)) for word, at in places]
+        for line, places in places_refused(edition.soundtrack, timeline, gain)[thought].items()
+    }
     if differs := _against_the_finding(where, whole, named):
         raise CalibrationError("\n".join(differs))
 
     pcm, rate = wav_frames(edition.soundtrack)
     cut = pcm[round(start * rate) : None if end is None else round(end * rate), 0]
-    recording = repository.ROOT / CALIBRATION / f"{edition.code}-{thought}.wav"
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder) / recording.name
         with wave.open(str(work), "wb") as file:
@@ -285,24 +306,26 @@ def keep(edition: Edition, thought: str, named: dict[Line, list[str]], named_by:
             file.setsampwidth(2)
             file.setframerate(rate)
             file.writeframes(cut.tobytes())
-        if differs := _against_the_whole(where, places_refused(work, alone, gain), whole):
-            raise CalibrationError("\n".join(differs))
-        recording.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(work, recording)
+        (on_the_cut,) = places_refused(work, alone, gain).values()
+        data = work.read_bytes()
+    if differs := _against_the_whole(where, on_the_cut, whole):
+        raise CalibrationError("\n".join(differs))
+    (segment,) = alone["segments"]
     record = Kept(
-        recording_sha256=repository.sha(recording),
+        recording_sha256=repository.content_sha(data),
         cut_from=Cut(
             edition=edition.code, soundtrack_sha256=repository.sha(edition.soundtrack), start=start
         ),
         thought=thought,
         named_by=named_by,
         program_gain_db=gain,
-        text=alone["text"],
-        words=tuple(Word(**word) for word in alone["words"]),
-        refused=Refused(**whole),
+        text=segment["text"],
+        words=tuple(Word(**word) for word in segment["words"]),
+        refused=Refused(**on_the_cut),
     )
-    repository.write(recording.with_suffix(".json"), record.model_dump(mode="json"))
-    return recording.with_suffix(".json")
+    repository.write_bytes(recording, data)
+    repository.write(record_path, record.model_dump(mode="json"))
+    return repository.ROOT / record_path
 
 
 def _named(stated: str) -> tuple[str, str]:
@@ -314,11 +337,19 @@ def _named(stated: str) -> tuple[str, str]:
     return line, word
 
 
+def _stated(value: str) -> str:
+    """A `--named-by` value, which holds more than whitespace."""
+    if not value.strip():
+        msg = "it names nobody"
+        raise argparse.ArgumentTypeError(msg)
+    return value
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Keep a thought to hold the sound gate to.")
     parser.add_argument("--language", choices=CODES, required=True)
     parser.add_argument("--thought", required=True)
-    parser.add_argument("--named-by", required=True)
+    parser.add_argument("--named-by", type=_stated, required=True)
     parser.add_argument("--named", type=_named, action="append", default=[])
     options = parser.parse_args(argv)
     named: dict[Line, list[str]] = {line: [] for line in LINES}

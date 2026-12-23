@@ -18,6 +18,13 @@ SHA-256 of the soundtrack it was cut from, who named the finding, and for each o
 - **WHEN** the folder holds a WAV file with no JSON record of its name, or a record with no WAV file
 - **THEN** `filmkit check` refuses at `calibration` and names the file that stands alone
 
+#### Scenario: A record or a recording that cannot be judged
+
+- **WHEN** a record lacks a field, holds a number that is not finite or a word beyond its recording, or
+  its WAV file holds no sound
+- **THEN** `filmkit check` refuses at `calibration` naming that file, and reports every other question's
+  findings beside it
+
 #### Scenario: A recording that changed
 
 - **WHEN** a recording's SHA-256 is not the one its record states
@@ -56,7 +63,7 @@ place. It SHALL load no speech model for it.
 its record. The caller SHALL state who named the finding, and each word it names with its line. The
 command SHALL write neither file where a line refuses a place in the thought that the caller does not
 name, where it passes a named one, or where it refuses other places on the cut than it refuses in that
-thought on the whole soundtrack.
+thought on the whole soundtrack. It SHALL replace no recording or record that stands.
 
 #### Scenario: A cut that agrees
 
@@ -68,6 +75,16 @@ thought on the whole soundtrack.
 
 - **WHEN** the caller names a word that the line passes on the soundtrack
 - **THEN** the command writes nothing and names the line and the word
+
+#### Scenario: A thought kept already
+
+- **WHEN** the folder holds a recording or a record of that edition and thought
+- **THEN** the command writes nothing and names the file that stands
+
+#### Scenario: An edition that is not assembled
+
+- **WHEN** the edition's soundtrack, timeline or assembly record is missing
+- **THEN** the command writes nothing and names the missing file and the command that builds it
 
 #### Scenario: A cut that is judged otherwise
 

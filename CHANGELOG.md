@@ -12,8 +12,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   to refuse there; `python -m filmkit.soundtrack.calibration` keeps one. `filmkit check` asks the new
   question `calibration`: it judges each recording by the sound gate's own functions, loads no model,
   and refuses a named place the gate passes and a place it refuses that nobody named. A film that
-  keeps none changes nothing but its check's last line, which names the question as not judged. No
-  film's output bytes change.
+  keeps none is refused nothing: its check's last line names the question as not judged, and the
+  verdict gains the question. No film's output bytes change.
 
 ### Changed
 
