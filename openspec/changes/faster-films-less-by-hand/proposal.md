@@ -42,4 +42,6 @@ This draft holds the intent in the repository. It has no specs or tasks: each sl
 - Each film: its `picture/film/` library, its tasks, its receipts. A released edition keeps its tag's engine and its bytes; its rebuild proof is not reopened.
 - Out of scope: the review's dimensions and floors, the films' texts and the chosen voices, the host's queue.
 
-Owner: the engine's maintainer. Next action: admit the native picture as the first slice, as a Change of its own with its specs and tasks, once the engine's gates and its packaging have been run on a native picture. Read again: 2026-11-22.
+Decisions 1, 2, 4 and 5 are built: `draw-pictures-natively`, `draw-both-pictures` and `compose-the-picture`, the last of 20 December 2026, by which a film imports the engine's drawing library. Decision 3 is built in part, as `design.md` states under it.
+
+Owner: the engine's maintainer. Next action: admit the rest of decision 3, a renderer qualified by its frames' digest, as a Change of its own, once the two questions that decision names are measured. Read again: 2026-12-31.
