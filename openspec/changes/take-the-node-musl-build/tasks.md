@@ -14,7 +14,7 @@
 
 ## 2. Verify
 
-- [ ] 2.1 Run `mise run check` on the lane head. Done when it passes.
+- [x] 2.1 Run `mise run check` on the lane head. Done when it passes.
 
 ## Workflow follow-up
 

@@ -28,7 +28,7 @@ on 2026-12-23 each regeneration needed a manual restore of the source entry.
   remakes that entry with the build and its sum, and the lock already takes the unofficial build for
   `linux-x64-musl`.
 - Read the checksum from `https://unofficial-builds.nodejs.org/download/release/v26.14.0/SHASUMS256.txt`
-  on 2026-12-23 (18:55Z), which states `3102e33c2381663ffe9fca5627d3ded194e3bb7aaf28ca23426155491baa1d69`, the
+  on 2026-12-23 (10:55Z), which states `3102e33c2381663ffe9fca5627d3ded194e3bb7aaf28ca23426155491baa1d69`, the
   same value `mise lock` writes.
 
 ## Risks / Trade-offs
