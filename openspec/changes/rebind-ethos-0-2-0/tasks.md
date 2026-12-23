@@ -21,7 +21,7 @@ Evidence files named below are under `build/evidence/rebind-ethos-0-2-0/`.
 
 ## 2. Verify
 
-- [ ] 2.1 Run `mise run check` on the lane head. Done when it passes.
+- [x] 2.1 Run `mise run check` on the lane head. Done when it passes.
 
 ## Workflow follow-up
 
