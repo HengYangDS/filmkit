@@ -6,6 +6,11 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- **The lock takes Node's `linux-arm64-musl` build from the unofficial builds** (OpenSpec Change
+  `take-the-node-musl-build`). The row named Node's source archive with `install = "source"`, written
+  when those builds published no 26.14.0 build for the platform; the build now exists, and mise takes
+  a precompiled build when one exists, so every `mise lock` rewrote the row. The entry now names
+  `node-v26.14.0-linux-arm64-musl.tar.gz` with the checksum its `SHASUMS256.txt` states.
 - **The repository runs ETHOS 0.2.0 and declares its presentation modules** (OpenSpec Changes
   `declare-the-screen-modules` and `rebind-ethos-0-2-0`). The pin `"github:HengYangDS/ethos"` moves
   from 0.2.0-beta.15 through 0.2.0-beta.18, the first release that reads `[screen] modules` in
