@@ -5,7 +5,7 @@
       Done when the delta's list and order equal the parser's verbs at the lane head.
 - [x] 1.2 Update the two scenarios to say "the fifteen verbs". Done when
       `openspec validate state-the-command-verbs --strict` passes.
-- [ ] 1.3 Run `mise run check` on the lane head. Done when it passes.
+- [x] 1.3 Run `mise run check` on the lane head. Done when it passes.
 
 ## Workflow follow-up
 
