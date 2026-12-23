@@ -41,4 +41,6 @@ This draft holds the intent in the repository. It has no specs or tasks: each sl
 
 The first slice is admitted and built as the Change `judge-and-converge-narration` (decisions 1, 2, 4 and 5): one judgment of a take with units compared by reading, and the commands `judge` and `converge`.
 
-Decision 8 is built as the Change `qualify-a-reference-voice` (19 December 2026), ahead of decision 3: the selection's open question was measured on a voice the owner has since rejected, so it waits for a qualified reference. Owner: the engine's maintainer. Next action: admit the selection over the whole edition (decision 3), measured on a reference that qualifies. Read again: 2026-12-26.
+Decision 8 is built as the Change `qualify-a-reference-voice` (19 December 2026), ahead of decision 3: the selection's open question was measured on a voice the owner has since rejected, so it waits for a qualified reference. Decision 7 is built in part as the Change `calibrate-the-sound-gates` (23 December 2026): a film keeps recordings that hold its sound gate's lines for an onset, a thought's ending and a phrase's ending to named findings. The lines a take is judged by before assembly, and clarity, have no set yet; that Change's design decision 3 says why.
+
+Owner: the engine's maintainer. Next action: admit the selection over the whole edition (decision 3), measured on a reference that qualifies. Read again: 2026-12-26.
