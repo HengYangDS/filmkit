@@ -39,8 +39,8 @@ def stated_places() -> set[str]:
 
 def test_the_layout_page_names_every_place_the_rule_derives():
     """The rule derives its places by `places`, `rate_reference` and `calibration` alone, and the
-    page's place table names each and nothing the rule does not derive, so that a place the rule gains
-    fails here until this test derives it and the page names it. The page's other table declares
+    page's place table names each and nothing the rule does not derive, so that a place the rule
+    gains fails here until this test derives it and the page names it. The page's other table declares
     the film's own tables and states no path; the place table is found by its header, so a table
     added above it changes nothing. The page's rows for the film's own files (`content/film.toml`,
     `content/release.json`, the picture and `build/`) carry no placeholder, and only an edition's
