@@ -21,6 +21,7 @@ import filmkit.register as register
 import filmkit.released as released
 import filmkit.repository as repository
 import filmkit.review.listening_plan as listening_plan
+import filmkit.soundtrack.calibration as calibration
 import filmkit.sources as sources
 from filmkit.captions import CaptionError, phrasing
 from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records, runs
@@ -104,6 +105,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     monkeypatch.setattr(anchors, "require_editions", refusing(anchors.AnchorError, "anchor rule"))
     monkeypatch.setattr(anchor_reads, "check", refusing(anchors.AnchorError, "unmarked read"))
     monkeypatch.setattr(subsets, "check", refusing(subsets.SubsetError, "subset finding"))
+    monkeypatch.setattr(calibration, "check", lambda _root: (["calibration finding"], {}))
     for name in ("written", "npm_packages", "documents", "picture_template", "runtime"):
         monkeypatch.setattr(check, name, lambda _root, n=name: [f"{n} finding"])
     monkeypatch.setattr(check, "python_lock", lambda _root, read: ["python_lock finding"])
@@ -120,6 +122,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
         "anchors": ["anchor rule"],
         "picture_reads": ["unmarked read"],
         "subsets": ["subset finding"],
+        "calibration": ["calibration finding"],
         "npm_packages": ["npm_packages finding"],
         "python_lock": ["python_lock finding"],
         "documents": ["documents finding"],
@@ -130,7 +133,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     with pytest.raises(SystemExit) as refused:
         check.run()
     line = str(refused.value.code)
-    assert "\n" not in line and line.startswith("check: 18 findings: declaration: ")
+    assert "\n" not in line and line.startswith("check: 19 findings: declaration: ")
     assert "| runtime: runtime finding" in line
 
 
@@ -194,14 +197,16 @@ def test_a_pass_with_a_picture_not_judged_names_it_on_the_verdict_s_line(copied,
     assert (document["schema_version"], document["verdict"]) == (1, "pass")
     loaded = "The composition does not load: broken"
     read = f"it read the source at {sources.manifest()['commit']}: 1 document, 2 section names"
-    # The sample's references were bound before the binding asked for a qualification.
+    # The sample's references were bound before the binding asked for a qualification, and it
+    # keeps no recording to hold its sound gate to.
+    unheld = "calibration: the film keeps no recording to hold its sound gate to"
     unqualified = " | ".join(
         f"references: {code}: its reference holds no qualification (filmkit qualify)"
         for code in ("zh", "en")
     )
     assert document["passed"] == (
         f"filmkit check passes the questions it judged; {read} and 2 quotations; not judged: "
-        f"picture_reads: zh: {loaded} | picture_reads: en: {loaded} | {unqualified}"
+        f"picture_reads: zh: {loaded} | picture_reads: en: {loaded} | {unqualified} | {unheld}"
     )
     # A scene that throws and a pin not compared are named the same way; a clean pass says so,
     # each with what it read of the source.
@@ -210,13 +215,13 @@ def test_a_pass_with_a_picture_not_judged_names_it_on_the_verdict_s_line(copied,
     note = "python_lock: pyproject.toml pins filmkit by something other than one tag"
     source = {"commit": "c" * 40, "documents": 2, "sections": 1, "quotations": 0}
     read = f"it read the source at {'c' * 40}: 2 documents, 1 section name and 0 quotations"
-    gaps = {"source": source, "picture_reads": reads, "not_read": [note]}
+    gaps = {"source": source, "picture_reads": reads, "calibration": None, "not_read": [note]}
     assert check.passed(gaps) == (
         f"filmkit check passes the questions it judged; {read}; not judged: "
         f"picture_reads: zh scene 03: Missing spoken cue | {note}"
     )
     clean = {**reads, "verdict": "pass", "not_judged": {"zh": [], "en": []}}
-    assert check.passed({"source": source, "picture_reads": clean, "not_read": []}) == (
+    assert check.passed({**gaps, "picture_reads": clean, "not_read": []}) == (
         f"filmkit check passes: no question of the film's sources found anything; {read}"
     )
 

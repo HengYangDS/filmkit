@@ -39,7 +39,7 @@ from filmkit.graph.records import (
 from filmkit.narration import alignment_records, readings, transcript_records
 from filmkit.narration.narrate import evidence_paths
 from filmkit.narration.pronunciation import SPOKEN
-from filmkit.places import IDENTITY, rate_reference
+from filmkit.places import CALIBRATION, IDENTITY, rate_reference
 from filmkit.production import CODES, Edition
 
 if TYPE_CHECKING:
@@ -205,6 +205,7 @@ def checked(edition: None) -> Places:
     every edition, its pronunciation and readings, its reference recording and its rate references,
     the identity recording where the film holds it (`declared_sources.holds_identity`) and it
     stands at its place, which `references` compares (`filmkit.narration.references`), the
+    recordings the film keeps to hold its sound gate to (`filmkit.soundtrack.calibration`), the
     picture's sources with its template, the entry page and the review prompt, each declared font
     subset among the picture's fonts, and the film's npm and Python manifests and locks."""
     del edition
@@ -222,6 +223,8 @@ def checked(edition: None) -> Places:
     cited = citations(repository.ROOT, [edition.places for edition in editions])
     if holds_identity(repository.ROOT, cited.values()) and stands(root(IDENTITY)):
         found |= {"identity_recording": root(IDENTITY)}
+    if root(CALIBRATION).is_dir():
+        found |= {"calibration": Folder(root(CALIBRATION), "*")}
     found |= {"entry": root(FILM.entry), "prompt": root(FILM.review.prompt)}
     picture = FILM.picture
     for font in (subset.font for subset in picture.subsets if subset.font in picture.fonts):

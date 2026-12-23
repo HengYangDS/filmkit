@@ -17,6 +17,8 @@ SCRIPT, CAST = "film-script.json", "voice-reference.json"
 WRITTEN = ("script", "cast", "readings")
 # The recording every edition's reference derives from, one for the film.
 IDENTITY = "assets/audio/narrator-identity.wav"
+# The folder of the recordings the sound gate is held to (`filmkit.soundtrack.calibration`).
+CALIBRATION = "assets/audio/calibration"
 
 
 class Places(NamedTuple):

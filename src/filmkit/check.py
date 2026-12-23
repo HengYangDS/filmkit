@@ -45,6 +45,9 @@ It asks, in one run and whatever an earlier question found:
 - `subsets`: each font subset the film declares that is none of `[picture] fonts`, and each that
   does not map a character the film draws, read from the tracked subsets
   (`filmkit.picture.subsets`).
+- `calibration`: each place where the sound gate and the record of a recording the film keeps in
+  `assets/audio/calibration/` differ (`filmkit.soundtrack.calibration`). A film that keeps none is
+  named as not judged (`calibrated`).
 - `npm_packages`, `python_lock`: the film's npm manifest and lock and its Python pin and lock
   against the engine's record of what it was released on (`filmkit.released`).
 - `documents`: each version the film's `NOTICE`, `README.md` and `CONTRIBUTING.md` state for a
@@ -56,7 +59,8 @@ It asks, in one run and whatever an earlier question found:
 
 The verdict is `build/evidence/check/verdict.json`: the outcome, each question's findings, what
 the check read of the source (`source`: the commit, and how many documents, section names and
-quotations it read there) and what the picture reads did not judge, with no digest and no time,
+quotations it read there), what the picture reads did not judge, and how many recordings the film
+keeps with the places they name (`calibration`), with no digest and no time,
 so that a passing run after an edit elsewhere writes the same bytes. The line that says the check
 passes states what it read of the source and names each question's part that was not judged or
 not compared (`passed`), so that a pass with gaps never reads as a clean pass (engine finding 2
@@ -102,6 +106,7 @@ QUESTIONS = (
     "anchors",
     "picture_reads",
     "subsets",
+    "calibration",
     "npm_packages",
     "python_lock",
     "documents",
@@ -572,6 +577,18 @@ def unqualified(root: Path) -> list[str]:
     return found
 
 
+def calibrated(root: Path, not_read: list[str]) -> tuple[list[str], dict | None]:
+    """The findings of `calibration`, and the recordings the film keeps with the places they name;
+    a film that keeps none is named as not judged."""
+    import filmkit.soundtrack.calibration as calibration
+
+    found, held = calibration.check(root)
+    if found or held["recordings"]:
+        return found, held
+    not_read.append("calibration: the film keeps no recording to hold its sound gate to")
+    return [], None
+
+
 def tracked(root: Path, not_read: list[str]) -> dict[str, list[str]]:
     """The questions of the film's tracked files that no loaded declaration answers, each with
     its findings: the npm packages, the Python lock and the engine's pin, the versions its
@@ -597,16 +614,18 @@ def tracked(root: Path, not_read: list[str]) -> dict[str, list[str]]:
 def asked(root: Path, *, write: bool = True) -> dict:
     """Every question asked of the film at a root: the verdict, its outcome `pass` or `refuse`,
     each question's findings, what it read of the source, none where the questions of the source
-    refuse, and what the picture reads judged. With `write` each edition's occurrence plan is
+    refuse, what the picture reads judged, and what the film keeps to hold its sound gate to. With `write` each edition's occurrence plan is
     written; nothing else is."""
     not_read: list[str] = []
     found = {"declaration": loaded(root)}
     reads: object = NOT_LOADED
-    read = None
+    read = held = None
     if "FILM" in vars(film):
         more, reads, read = words(root, write)
         found |= more
         not_read += unqualified(root)
+        if reads != SCRIPTS_UNREAD:
+            found["calibration"], held = calibrated(root, not_read)
     else:
         found |= dict.fromkeys(QUESTIONS[1 : QUESTIONS.index("npm_packages")], [NOT_LOADED])
     found |= tracked(root, not_read)
@@ -616,6 +635,7 @@ def asked(root: Path, *, write: bool = True) -> dict:
         "findings": {name: found[name] for name in QUESTIONS},
         "source": read,
         "picture_reads": reads,
+        "calibration": held,
         "not_read": not_read,
     }
 
@@ -639,14 +659,19 @@ def counted(count: int, noun: str) -> str:
 
 
 def passed(verdict: dict) -> str:
-    """A passing verdict in one line: what it read of the source, and what it did not judge
-    (`not_judged`)."""
+    """A passing verdict in one line: what it read of the source, the places its sound gate caught
+    on the recordings the film keeps, and what it did not judge (`not_judged`)."""
     source, gaps = verdict["source"], not_judged(verdict)
     read = (
         f"it read the source at {source['commit']}: {counted(source['documents'], 'document')}, "
         f"{counted(source['sections'], 'section name')} and "
         f"{counted(source['quotations'], 'quotation')}"
     )
+    if held := verdict["calibration"]:
+        read += (
+            f"; its sound gate caught every place named on {counted(held['recordings'], 'recording')}"
+            f": {', '.join(f'{line} {count}' for line, count in held['named'].items())}"
+        )
     if not gaps:
         return f"filmkit check passes: no question of the film's sources found anything; {read}"
     return f"filmkit check passes the questions it judged; {read}; not judged: " + " | ".join(gaps)

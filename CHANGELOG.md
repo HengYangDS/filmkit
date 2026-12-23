@@ -4,6 +4,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **A film can hold its sound gate to findings that reviewers named** (OpenSpec Change
+  `calibrate-the-sound-gates`). A film may keep, in `assets/audio/calibration/`, one-thought cuts of a
+  delivered soundtrack, each with a record of the places the lines `onset`, `ending` and `phrase` are
+  to refuse there; `python -m filmkit.soundtrack.calibration` keeps one. `filmkit check` asks the new
+  question `calibration`: it judges each recording by the sound gate's own functions, loads no model,
+  and refuses a named place the gate passes and a place it refuses that nobody named. A film that
+  keeps none changes nothing but its check's last line, which names the question as not judged. No
+  film's output bytes change.
+
 ### Changed
 
 - **The lock takes Node's `linux-arm64-musl` build from the unofficial builds** (OpenSpec Change

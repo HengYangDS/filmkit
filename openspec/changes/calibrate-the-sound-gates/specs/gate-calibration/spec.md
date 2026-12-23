@@ -1,3 +1,8 @@
+## Purpose
+
+Hold a film's sound gate to what reviewers and the owner heard: keep the thoughts in which a fault was
+named, and refuse a gate that no longer makes each named finding there or makes one that nobody named.
+
 ## ADDED Requirements
 
 ### Requirement: A film may keep recordings its sound gate is held to
@@ -48,14 +53,21 @@ place. It SHALL load no speech model for it.
 ### Requirement: A recording is kept only where its cut is judged as the whole
 
 `python -m filmkit.soundtrack.calibration` SHALL cut a named thought from an edition's soundtrack with
-its record, and SHALL write neither file where a line refuses other places on the cut than it refuses
-in that thought on the whole soundtrack.
+its record. The caller SHALL state who named the finding, and each word it names with its line. The
+command SHALL write neither file where a line refuses a place in the thought that the caller does not
+name, where it passes a named one, or where it refuses other places on the cut than it refuses in that
+thought on the whole soundtrack.
 
 #### Scenario: A cut that agrees
 
-- **WHEN** the gate refuses one onset in thought 02.5 of the edition's soundtrack and the same one on
-  its cut
+- **WHEN** the caller names the onset at 同 in thought 02.5, and the gate refuses that one place in
+  the thought, on the edition's soundtrack and on the cut
 - **THEN** the command writes the recording and its record, whose `onset` states that place
+
+#### Scenario: A finding the gate does not make
+
+- **WHEN** the caller names a word that the line passes on the soundtrack
+- **THEN** the command writes nothing and names the line and the word
 
 #### Scenario: A cut that is judged otherwise
 

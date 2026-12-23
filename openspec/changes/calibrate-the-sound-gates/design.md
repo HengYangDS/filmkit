@@ -45,7 +45,8 @@ Read on 23 December 2026 at `023e89a2`.
    - **Considered:** (a) a finding with the verdict expected of it; (b) for each line, every place in
      the recording that it is to refuse, none included, compared by equality.
    - **Chosen because:** (b) holds a miss and a false refusal in one form, and a recording kept for one
-     line guards the others too.
+     line guards the others too. The person who keeps a recording names each word the finding names, so
+     that the record states what was heard and not merely what the gate said that day.
    - **Reopened when:** a named finding is kept that its gate cannot catch yet; the record then needs a
      way to state a known miss with its reason.
 3. **The first lines are the onset, a thought's ending and a phrase's ending.**
@@ -79,6 +80,9 @@ A later line joins by one entry in the module's table of lines.
   named.
 - The check reads each recording on every run. → Three measures of one thought; the time is measured
   in task 3.2.
+- A set holds a gate to the findings it has, not to its line: the onset gate's bound is 0.15 s, the four
+  kept onsets are 0.39 to 0.43 s late, and a bound of 0.3 s would still pass them. → A finding nearer a
+  line is worth more to keep; the gate's own tests hold the bound itself.
 
 ## Open Questions
 
