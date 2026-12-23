@@ -17,6 +17,9 @@ it ships changes the reading filmkit records.
   `ethos hook install`.
 - `CHANGELOG.md`: the `Unreleased` entry that named 0.2.0-beta.18 as the release the repository
   runs now names 0.2.0.
+- `.github/workflows/ci.yml`: the file is a generated projection; under 0.2.0
+  `ethos lane project --check` reports drift on the upload step's `if:` condition, applied with
+  `ethos lane project --apply`.
 
 Out of scope: the engine's source, specs, gates and the sample film; no requirement of a
 specification changes (`skip_specs`).
@@ -34,5 +37,5 @@ the ETHOS release).
 
 ## Impact
 
-`.config/mise/config.toml`, `.config/mise/mise.lock`, `CHANGELOG.md`, and the repository
-family's runtime selection. No command, gate, record or film changes.
+`.config/mise/config.toml`, `.config/mise/mise.lock`, `.github/workflows/ci.yml`, `CHANGELOG.md`,
+and the repository family's runtime selection. No command, gate, record or film changes.
