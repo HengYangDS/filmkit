@@ -30,7 +30,7 @@ Evidence files named below are under `build/evidence/calibrate-the-sound-gates/`
       record the Change under `Unreleased` in `CHANGELOG.md`, and state in the draft
       `let-narration-converge` what of its decision 7 stands. Done when
       `npm run format:markdown:check` passes.
-- [ ] 4.2 Run `mise run check` on the lane head. Done when it passes.
+- [x] 4.2 Run `mise run check` on the lane head. Done when it passes.
 
 ## Workflow follow-up
 
