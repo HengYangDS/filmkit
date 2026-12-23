@@ -32,6 +32,9 @@ KEPT = {
     "filmkit.narration.qualification",
     "filmkit.narration.anchors",
     "filmkit.soundtrack.fit",
+    # A person's own step, once a finding on sound: it keeps the thought that holds the finding
+    # (design decision 5 of calibrate-the-sound-gates).
+    "filmkit.soundtrack.calibration",
     # R3, one picture runtime.
     "filmkit.picture.repair",
     "filmkit.picture.still_scan",

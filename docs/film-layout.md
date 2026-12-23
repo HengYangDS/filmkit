@@ -41,7 +41,7 @@ A delivery and a review round read the delivered set laid out from those folders
 
 ## The sources the engine writes
 
-The engine writes four of a film's sources whole: each edition's script, cast and readings, which `filmkit edit` writes, and the binding of an audition's or a convergence's choices writes the cast too; and the release record, which `filmkit release` writes. It writes each as the JSON object it holds, indented by two spaces, with characters outside ASCII as themselves and a final newline. `filmkit check` holds each one that stands to that form under its question `written`, and names a file in another form with its first line that differs and the command that writes it back, run in the film's folder with the film's own Python: `uv run python -m json.tool --indent 2 --no-ensure-ascii <path> <path>`. An edition's script, cast or readings that does not parse, or holds no JSON object, is named once, under `declaration`. The command that keeps a calibration recording writes its record in the same form; `written` does not ask it of the record, whose `refused` a person may edit.
+The engine writes four of a film's sources whole: each edition's script, cast and readings, which `filmkit edit` writes, and the binding of an audition's or a convergence's choices writes the cast too; and the release record, which `filmkit release` writes. It writes each as the JSON object it holds, indented by two spaces, with characters outside ASCII as themselves and a final newline. `filmkit check` holds each one that stands to that form under its question `written`, and names a file in another form with its first line that differs and the command that writes it back, run in the film's folder with the film's own Python: `uv run python -m json.tool --indent 2 --no-ensure-ascii <path> <path>`. An edition's script, cast or readings that does not parse, or holds no JSON object, is named once, under `declaration`. The record of a calibration recording is none of them: a person may edit its `refused`, the film's formatter may lay it out, and nothing is bound to its bytes.
 
 A film that ETHOS governs keeps these files from ETHOS's formatter, which would lay them out otherwise, by declaring them as a byte-bound carrier in its `.config/checks/format-selection/policy.toml`:
 
@@ -53,7 +53,6 @@ paths = [
   "content/*/voice-reference.json",
   "content/*/readings.json",
   "content/release.json",
-  "assets/audio/calibration/*.json",
 ]
 format_owner = "immutable-carrier"
 format_command = "not-applicable:engine-written-source"

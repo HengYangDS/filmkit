@@ -47,7 +47,7 @@ from filmkit.declared import Declared, named_fields
 from filmkit.graph import target
 from filmkit.languages import Stated
 from filmkit.narration.run_on import ALIGNER_STEP_SECONDS
-from filmkit.places import CALIBRATION
+from filmkit.places import CALIBRATION, calibration
 from filmkit.production import CODES, Edition
 from filmkit.soundtrack import SoundError
 from filmkit.soundtrack.support import wav_frames
@@ -276,7 +276,7 @@ def keep(edition: Edition, thought: str, named: dict[Line, list[str]], named_by:
     it judges the cut otherwise than the thought in the whole soundtrack.
     """
     where = f"{edition.code} {thought}"
-    recording = Path(CALIBRATION) / f"{edition.code}-{thought}.wav"
+    recording = Path(calibration(edition.code, thought))
     record_path = recording.with_suffix(".json")
     for path in (recording, record_path):
         if (repository.ROOT / path).exists():

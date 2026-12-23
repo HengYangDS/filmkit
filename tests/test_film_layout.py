@@ -1,7 +1,7 @@
 """The page that states a film's layout names every place the one place rule derives: each of an
-edition's places but its folder, the film's identity recording and an edition's rate reference
-at a tempo, by the patterns `<code>`, `<slug>` and `<tempo>` (design decision 3 of
-answer-the-organization-reaudit)."""
+edition's places but its folder, the film's identity recording, an edition's rate reference at a
+tempo and a calibration recording of a thought, by the patterns `<code>`, `<slug>`, `<tempo>` and
+`<thought>` (design decision 3 of answer-the-organization-reaudit)."""
 
 import inspect
 import re
@@ -38,8 +38,8 @@ def stated_places() -> set[str]:
 
 
 def test_the_layout_page_names_every_place_the_rule_derives():
-    """The rule derives its places by `places` and `rate_reference` alone, and the page's place
-    table names each of them and nothing the rule does not derive, so that a place the rule gains
+    """The rule derives its places by `places`, `rate_reference` and `calibration` alone, and the
+    page's place table names each and nothing the rule does not derive, so that a place the rule gains
     fails here until this test derives it and the page names it. The page's other table declares
     the film's own tables and states no path; the place table is found by its header, so a table
     added above it changes nothing. The page's rows for the film's own files (`content/film.toml`,
@@ -50,7 +50,8 @@ def test_the_layout_page_names_every_place_the_rule_derives():
         for name, member in inspect.getmembers(place_rule, inspect.isfunction)
         if member.__module__ == place_rule.__name__ and not name.startswith("_")
     }
-    derived_from = {place_rule.places.__name__, place_rule.rate_reference.__name__}
+    deriving = (place_rule.places, place_rule.rate_reference, place_rule.calibration)
+    derived_from = {function.__name__ for function in deriving}
     underived = sorted(functions - derived_from)
     assert not underived, (
         f"filmkit.places declares {underived} beyond {sorted(derived_from)}: derive each place "
@@ -61,6 +62,7 @@ def test_the_layout_page_names_every_place_the_rule_derives():
         *(path for field, path in edition._asdict().items() if field != "folder"),
         place_rule.IDENTITY,
         place_rule.rate_reference(edition.reference, "<tempo>"),
+        place_rule.calibration("<code>", "<thought>"),
     }
     stated = stated_places()
     missing = sorted(derived - stated)
