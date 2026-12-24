@@ -4,7 +4,7 @@
  * do not tell them apart. */
 
 import * as palette from "film/palette.js";
-import { layout as frameLayout } from "../canvas.js";
+import { ctx as drawingContext, layout as frameLayout } from "../canvas.js";
 import { measure } from "../drawing/strokes.js";
 import { stageIn, stageOut } from "../timing/stages.js";
 import { frameOf } from "./frame.js";
@@ -24,18 +24,23 @@ function paint(node, boxes, env) {
 }
 
 /* A declared scene: `build(s, t)` states the scene's stages — each its root tree, its `links` and the anchors that
- * open and close it — and this returns the scene function the registry takes. */
+ * open and close it — and this returns the scene function the registry takes. Like a hand-written scene it takes the
+ * playback's scene alpha as its third argument. Its boxes are kept per drawing context — a measuring pass swaps in
+ * its own context, whose width estimates must not fix the drawn frames' boxes — then per scene and stage index. */
 export function declareScene(build) {
-  const kept = new Map();
-  return function (s, t) {
+  const kept = new WeakMap();
+  return function (s, t, alpha = 1) {
     const scene = build(s, t);
     const frame = frameOf(scene.frame ?? palette.FRAME);
     const placer = scene.placer ?? palette.PLACER ?? "yoga";
+    if (!kept.has(drawingContext)) kept.set(drawingContext, new Map());
+    const byScene = kept.get(drawingContext);
     const key = frameLayout.scene;
-    if (!kept.has(key)) kept.set(key, new Map());
-    const stages = kept.get(key);
+    if (!byScene.has(key)) byScene.set(key, new Map());
+    const stages = byScene.get(key);
     scene.stages.forEach((stage, index) => {
       const q =
+        alpha *
         (stage.open === undefined ? 1 : stageIn(t, stage.open)) *
         (stage.close === undefined ? 1 : stageOut(t, stage.close));
       if (q <= 0) return;
@@ -46,7 +51,14 @@ export function declareScene(build) {
       }
       const env = { s, t, q, frame, placer, boxes };
       paint(stage.root, boxes, env);
-      for (const link of stage.links ?? []) kinds[link.kind].draw(link, boxes[link.id], env);
+      for (const link of stage.links ?? []) {
+        const kind = kinds[link.kind];
+        if (!kind)
+          throw new Error(
+            `The link "${link.id}" is of kind "${link.kind}", which no module registered`,
+          );
+        kind.draw(link, boxes[link.id], env);
+      }
     });
   };
 }

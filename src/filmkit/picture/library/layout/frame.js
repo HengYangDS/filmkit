@@ -10,10 +10,14 @@ export const FRAME = Object.freeze({
 });
 
 export function frameOf(declared) {
-  const given = declared ?? {};
-  const frame = { ...FRAME, ...given, margins: { ...FRAME.margins, ...(given.margins ?? {}) } };
+  if (declared === undefined || declared === null)
+    return { ...FRAME, margins: { ...FRAME.margins } };
+  const frame = { ...declared, margins: { ...(declared.margins ?? {}) } };
+  for (const field of ["w", "h", "axis", "centre"])
+    if (typeof frame[field] !== "number" || !Number.isFinite(frame[field]))
+      throw new Error(`The frame names no ${field}; a declared frame states its ${field} as a number`);
   for (const side of ["top", "right", "bottom", "left"])
-    if (!(frame.margins[side] >= 0))
+    if (typeof frame.margins[side] !== "number" || !Number.isFinite(frame.margins[side]) || frame.margins[side] < 0)
       throw new Error(`The frame names no margin for its ${side}; margins are numbers at least 0`);
   if (!(frame.w > 0 && frame.h > 0 && frame.axis >= 0 && frame.axis <= frame.w))
     throw new Error(`The frame is malformed: ${JSON.stringify(frame)}`);

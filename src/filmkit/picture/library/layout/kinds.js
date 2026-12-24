@@ -12,10 +12,11 @@ import {
   typeset,
 } from "../drawing/strokes.js";
 
-export const kinds = {};
+// A null prototype, so a name such as "toString" is not a kind.
+export const kinds = Object.create(null);
 
 export function defineKind(name, kind) {
-  if (kinds[name]) throw new Error(`The mark kind "${name}" is already registered`);
+  if (Object.hasOwn(kinds, name)) throw new Error(`The mark kind "${name}" is already registered`);
   if (typeof kind?.measure !== "function" || typeof kind?.draw !== "function")
     throw new Error(`The mark kind "${name}" must state a measure and a draw`);
   kinds[name] = kind;

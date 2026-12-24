@@ -15,7 +15,11 @@ import { kinds } from "./kinds.js";
 import { kiwiPlace } from "./kiwi.js";
 import { yogaPlace } from "./yoga.js";
 
-export const placers = { yoga: yogaPlace, kiwi: kiwiPlace };
+// A null prototype, so a name such as "toString" is not a placer.
+export const placers = Object.assign(Object.create(null), { yoga: yogaPlace, kiwi: kiwiPlace });
+/* Yoga places in 32-bit floats and sizesOf in doubles: a box that ends exactly on a margin can read a few
+ * ten-thousandths of a pixel beyond it. */
+export const MARGIN_SLACK = 1e-2;
 export const ALIGN = new Set(["start", "center", "end"]);
 export const ROOT_Y = new Set(["top", "centre", "bottom"]);
 
@@ -27,15 +31,19 @@ export function childrenOf(node) {
 
 /* The intrinsic size of every node, bottom-up: a leaf from its kind's measure, a row or a column from its children. */
 export function sizesOf(root, { frame, measure }) {
-  const sizes = new Map();
+  const sizes = new Map(),
+    named = new Set();
   const available = frame.w - frame.margins.left - frame.margins.right;
   const walk = (node, room) => {
     let size;
     if (isGroup(node)) {
-      if (node.gap !== undefined && !(node.gap >= 0))
+      if (node.id !== undefined && named.has(node.id))
+        throw new Error(`Two marks or groups are named "${node.id}"`);
+      if (node.gap !== undefined && !(typeof node.gap === "number" && Number.isFinite(node.gap) && node.gap >= 0))
         throw new Error(
           `The ${node.row ? "row" : "column"} ${node.id ?? ""} names a gap that is not a number at least 0`,
         );
+      if (node.id !== undefined) named.add(node.id);
       const align = node.align ?? "center";
       if (!ALIGN.has(align))
         throw new Error(
@@ -60,6 +68,8 @@ export function sizesOf(root, { frame, measure }) {
           `The mark "${node.id}" is of kind "${node.kind}", which no module registered`,
         );
       if (!node.id) throw new Error(`A mark of kind "${node.kind}" names no id`);
+      if (named.has(node.id)) throw new Error(`Two marks are named "${node.id}"`);
+      named.add(node.id);
       size = kind.measure(node, { measure, width: node.width ?? room });
       if (!(Number.isFinite(size?.w) && Number.isFinite(size?.h) && size.w >= 0 && size.h >= 0))
         throw new Error(`The mark "${node.id}" measured to ${JSON.stringify(size)}`);
@@ -101,15 +111,28 @@ export function place(
       `No placer is named "${placer}"; the library holds ${Object.keys(placers).join(", ")}`,
     );
   const boxes = run(root, { frame: drawFrame, sizes });
+  const groups = new Set();
+  const nameGroups = (node) => {
+    if (!isGroup(node)) return;
+    if (node.id !== undefined) groups.add(node.id);
+    childrenOf(node).forEach(nameGroups);
+  };
+  nameGroups(root);
   for (const link of links) {
-    const from = boxes[link.from],
-      to = boxes[link.to];
-    if (!from || !to)
-      throw new Error(`The link "${link.id}" joins unknown marks ${link.from} and ${link.to}`);
-    boxes[link.id] = span(from, to);
+    for (const end of [link.from, link.to]) {
+      if (groups.has(end))
+        throw new Error(`The link "${link.id}" joins the group "${end}", which has no box`);
+      if (!Object.hasOwn(boxes, end))
+        throw new Error(`The link "${link.id}" joins the unknown mark "${end}"`);
+    }
+    if (Object.hasOwn(boxes, link.id))
+      throw new Error(
+        `The link "${link.id}" names an id that a mark or an earlier link already holds`,
+      );
+    boxes[link.id] = span(boxes[link.from], boxes[link.to]);
   }
   const { margins, w, h } = drawFrame,
-    e = 1e-6;
+    e = MARGIN_SLACK;
   for (const [id, box] of Object.entries(boxes)) {
     if (
       box.x < margins.left - e ||

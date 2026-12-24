@@ -61,7 +61,16 @@ const LIBRARY = fileURLToPath(new URL("./library/", import.meta.url));
 const COMPOSER = fileURLToPath(new URL("./compose.mjs", import.meta.url));
 // yoga-layout's files that its exports map does not name, as compose.mjs resolves them for the composed script.
 const YOGA = /^yoga-layout\/(.+)$/;
-const YOGA_ROOT = join(LIBRARY, "..", "..", "..", "..", "node_modules", "yoga-layout");
+const KIWI = /^@lume\/kiwi$/;
+// A source checkout's packages; an installed engine has none, and its films carry their own.
+const ENGINE_MODULES = join(LIBRARY, "..", "..", "..", "..", "node_modules");
+const packageOf = (root, ...parts) => {
+  const inFilm = join(root, "node_modules", ...parts);
+  if (existsSync(inFilm)) return inFilm;
+  const inEngine = join(ENGINE_MODULES, ...parts);
+  if (existsSync(inEngine)) return inEngine;
+  throw new Error(`The film has no node_modules/${parts.slice(0, parts[0].startsWith("@") ? 2 : 1).join("/")}; install it in the film`);
+};
 
 export function openComposition(code, timeline) {
   const root = process.cwd();
@@ -92,15 +101,16 @@ export async function openModules(code, timeline, entry) {
       if (film)
         return { url: pathToFileURL(join(root, "picture/film", film[1])).href, shortCircuit: true };
       const yoga = YOGA.exec(specifier);
-      if (yoga) {
-        // A film installs the engine in its own environment, where the engine's node_modules is absent: the film's
-        // own locked copy stands at its root.
-        const filmCopy = join(root, "node_modules", "yoga-layout", yoga[1]);
+      if (yoga)
         return {
-          url: pathToFileURL(existsSync(filmCopy) ? filmCopy : join(YOGA_ROOT, yoga[1])).href,
+          url: pathToFileURL(packageOf(root, "yoga-layout", yoga[1])).href,
           shortCircuit: true,
         };
-      }
+      if (KIWI.test(specifier))
+        return {
+          url: pathToFileURL(packageOf(root, "@lume", "kiwi", "dist", "kiwi.js")).href,
+          shortCircuit: true,
+        };
       return nextResolve(specifier, context);
     },
   });

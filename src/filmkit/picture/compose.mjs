@@ -46,7 +46,10 @@ async function bundle(options) {
 export async function compose({ root, library }) {
   const nodeModules = (name) => {
     const inFilm = join(root, "node_modules", name);
-    return existsSync(inFilm) ? inFilm : join(ENGINE_NODE_MODULES, name);
+    if (existsSync(inFilm)) return inFilm;
+    const inEngine = join(ENGINE_NODE_MODULES, name);
+    if (existsSync(inEngine)) return inEngine;
+    throw new Error(`The film has no node_modules/${name}; install it in the film's dependencies`);
   };
   const composed = await bundle({
     absWorkingDir: root,

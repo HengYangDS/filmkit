@@ -230,6 +230,165 @@ test("a film registers a mark kind with its own measure and draw; a declared sce
   assert.ok(close(boxes.tie, { x: 920, y: 120, w: 80, h: 40 }), JSON.stringify(boxes.tie));
 });
 
+test("both placers place fractional sizes on the bottom margin alike within 0.01 px", () => {
+  const fractional = {
+    y: "bottom",
+    column: [
+      { id: "a", kind: "box", w: 300.1, h: 420.1 },
+      { id: "b", kind: "box", w: 299.9, h: 419.9 },
+    ],
+    gap: 0,
+  };
+  const boxes = {};
+  for (const placer of ["yoga", "kiwi"])
+    boxes[placer] = lib.place.place(fractional, { frame: FRAME, measure: glyphs, placer });
+  for (const id of ["a", "b"])
+    for (const key of ["x", "y", "w", "h"])
+      assert.ok(
+        Math.abs(boxes.yoga[id][key] - boxes.kiwi[id][key]) < 0.01,
+        `${id}.${key}: yoga ${boxes.yoga[id][key]}, kiwi ${boxes.kiwi[id][key]}`,
+      );
+  assert.ok(Math.abs(boxes.yoga.b.y + boxes.yoga.b.h - 960) < 0.01, `foot ${boxes.yoga.b.y}`);
+});
+
+test("the registries refuse prototype names, a non-number gap and a repeated id", () => {
+  const run = (node, placer = "yoga") => () =>
+    lib.place.place(node, { frame: FRAME, measure: glyphs, placer });
+  assert.throws(
+    () => lib.place.place(tree, { frame: FRAME, measure: glyphs, placer: "toString" }),
+    /No placer is named "toString"/,
+  );
+  assert.throws(run({ id: "x", kind: "toString" }), /which no module registered/);
+  for (const gap of ["5", true])
+    assert.throws(
+      run({ row: [{ id: "x", kind: "box", w: 10, h: 10 }], gap }),
+      /gap that is not a number/,
+    );
+  assert.throws(
+    run({
+      column: [
+        { id: "x", kind: "box", w: 10, h: 10 },
+        { id: "x", kind: "box", w: 10, h: 10 },
+      ],
+    }),
+    /Two marks are named "x"/,
+  );
+  const empty = { measure: () => ({ w: 1, h: 1 }), draw: () => {} };
+  lib.kinds.defineKind("__proto__", empty);
+  assert.equal(Object.getPrototypeOf(lib.kinds.kinds), null);
+  assert.equal(lib.kinds.kinds["__proto__"], empty);
+});
+
+test("links and ids: a group, an unknown mark and a taken id are refused", () => {
+  const base = {
+    column: [
+      { id: "a", kind: "box", w: 10, h: 10 },
+      { id: "b", kind: "box", w: 10, h: 10 },
+    ],
+  };
+  const withLinks = (links) => () =>
+    lib.place.place(base, { frame: FRAME, measure: glyphs, links });
+  assert.throws(withLinks([{ id: "l", from: "nope", to: "b" }]), /unknown mark "nope"/);
+  assert.throws(
+    withLinks([
+      { id: "l", from: "a", to: "b" },
+      { id: "l", from: "a", to: "b" },
+    ]),
+    /id that a mark or an earlier link already holds/,
+  );
+  assert.throws(
+    withLinks([{ id: "a", from: "a", to: "b" }]),
+    /id that a mark or an earlier link already holds/,
+  );
+  const grouped = { id: "g", column: [{ id: "a", kind: "box", w: 10, h: 10 }] };
+  assert.throws(
+    () =>
+      lib.place.place(grouped, {
+        frame: FRAME,
+        measure: glyphs,
+        links: [{ id: "l", from: "g", to: "a" }],
+      }),
+    /joins the group "g"/,
+  );
+});
+
+test("a frame is the library's when none is declared, and a declared frame must state each field and margin", () => {
+  const library = lib.place.place(tree, { measure: glyphs, placer: "kiwi" });
+  assert.ok(close(library.title, { x: 940, y: 120, w: 40, h: 13 }), JSON.stringify(library.title));
+  const refused = (frame) => () => lib.place.place(tree, { frame, measure: glyphs });
+  assert.throws(
+    refused({ ...FRAME, margins: { top: 120, right: 120, bottom: 120 } }),
+    /no margin for its left/,
+  );
+  assert.throws(refused({ ...FRAME, margins: { ...FRAME.margins, top: -1 } }), /no margin for its top/);
+  assert.throws(refused({ ...FRAME, centre: undefined }), /names no centre/);
+});
+
+test("a declared scene places for the context that draws it, takes the scene alpha and refuses an unknown link kind", () => {
+  lib.kinds.defineKind("square", {
+    measure: () => ({ w: 40, h: 40 }),
+    draw: () => {},
+  });
+  const layout = () => ({ texts: [], scene: "s2" });
+  // A measuring context: the drawing context, with every text width a flat estimate of 30 px a character.
+  const drawn = lib.canvas.ctx;
+  const estimating = new Proxy(drawn, {
+    get(target, key) {
+      if (key === "measureText")
+        return (v) => ({ ...target.measureText(v), width: [...String(v)].length * 30 });
+      const value = target[key];
+      return typeof value === "function" ? (...args) => value.apply(target, args) : value;
+    },
+    set(target, key, value) {
+      target[key] = value;
+      return true;
+    },
+  });
+  const row = {
+    row: [
+      { id: "m", kind: "name", text: "ab", size: 10, align: "left" },
+      { id: "b", kind: "square" },
+    ],
+    gap: 20,
+  };
+  const scene = lib.declared.declareScene(() => ({ stages: [{ root: row }] }));
+  lib.canvas.setDrawing({ ctx: estimating, layout: layout(), measuring: true, sceneFade: 1, wordFade: 1 });
+  scene({}, 0.5);
+  // 30 px a character: the name is 60 px wide, the row 60 + 20 + 40 = 120, its left at 900.
+  assert.ok(Math.abs(lib.canvas.layout.texts[0].bounds[0] - 900) < 0.05, "estimated x");
+  lib.canvas.setDrawing({
+    ctx: lib.canvas.ctx,
+    layout: layout(),
+    measuring: false,
+    sceneFade: 1,
+    wordFade: 1,
+  });
+  scene({}, 0.5, 0.5);
+  const record = lib.canvas.layout.texts[0];
+  const real = lib.strokes.measure("ab", 10, false, "label");
+  assert.ok(
+    Math.abs(record.bounds[0] - (960 - (real + 20 + 40) / 2)) < 0.05,
+    `real x ${record.bounds[0]}`,
+  );
+  assert.ok(Math.abs(record.alpha - 0.5) < 1e-6, `alpha ${record.alpha}`);
+  const linked = lib.declared.declareScene(() => ({
+    stages: [
+      {
+        root: {
+          row: [
+            { id: "a", kind: "square" },
+            { id: "b", kind: "square" },
+          ],
+          gap: 0,
+        },
+        links: [{ id: "l", kind: "nope", from: "a", to: "b" }],
+      },
+    ],
+  }));
+  lib.canvas.setDrawing({ ctx: lib.canvas.ctx, layout: layout(), measuring: false });
+  assert.throws(() => linked({}, 0.5), /link "l" is of kind "nope", which no module registered/);
+});
+
 test("a composed film runs a declared scene in the headless composition, Yoga's WASM instantiated synchronously", async () => {
   const folder = await scratchFolder();
   await mkdir(join(folder, "picture/film"), { recursive: true });

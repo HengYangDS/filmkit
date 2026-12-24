@@ -4,6 +4,19 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **The declared layout refuses malformed trees and places on the Yoga placer's precision** (OpenSpec Change
+  `repair-the-scene-layout-review`). The margins are checked with 0.01 px of slack, the rounding of Yoga's
+  32-bit positions, so a mark that ends exactly on a margin is accepted by both placers and both placers'
+  boxes agree within 0.01 px. A declared scene places for the drawing context that draws it: boxes placed
+  while a measuring pass runs are no longer kept for the drawn frames, and a declared scene takes the
+  playback's scene alpha as its third argument as a hand-written scene does. A declared frame must state
+  each field and each margin side; a gap must be a finite number; two marks may not share an id; a link may
+  not join a group or an unknown mark and may not take a mark's id; a kind or placer named as a prototype
+  property is refused; an unregistered link kind names itself. The film's npm packages are found where the
+  film's `node_modules` holds them and a missing package is named.
+
 ### Added
 
 - **A scene can be declared and a layout places it** (OpenSpec Change `declare-scenes-and-place-them`).

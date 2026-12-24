@@ -53,6 +53,7 @@ LIBRARY = {
     "layout/kinds.js": {"kinds", "defineKind", "LEADING", "linkEnds"},
     "layout/place.js": {
         "placers",
+        "MARGIN_SLACK",
         "ALIGN",
         "ROOT_Y",
         "isGroup",
