@@ -25,6 +25,10 @@ cuts off rows the picture paints.
 
 ## Capabilities
 
+### New Capabilities
+
+None.
+
 ### Modified Capabilities
 
 - `picture-gates`: the headless audits measure text with the film's fonts, vertically as well as by
