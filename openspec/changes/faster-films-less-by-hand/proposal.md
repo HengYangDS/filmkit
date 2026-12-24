@@ -44,4 +44,4 @@ This draft holds the intent in the repository. It has no specs or tasks: each sl
 
 Decisions 1, 2, 4 and 5 are built: `draw-pictures-natively`, `draw-both-pictures` and `compose-the-picture`, the last of 20 December 2026, by which a film imports the engine's drawing library. Decision 3 is built as `judge-pictures-by-drawn-digests` (24 December 2026), as `design.md` states under it.
 
-Owner: the engine's maintainer. Next action: none for decision 3; the draft's other decisions stay as it states them. Read again: 2026-12-31.
+Owner: the engine's maintainer. Next action: the design of decision 6 is written in `design.md` and waits for the owner's answer; decisions 1–5 are built and decisions 7–8 stay as stated. Read again: 2026-12-31.
