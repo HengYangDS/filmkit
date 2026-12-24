@@ -17,6 +17,7 @@
  * derivedTimeline(code) is `filmkit.api.derived_timeline(code)`, run by the film's Python, so that the timeline has one
  * source. */
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -91,7 +92,15 @@ export async function openModules(code, timeline, entry) {
       if (film)
         return { url: pathToFileURL(join(root, "picture/film", film[1])).href, shortCircuit: true };
       const yoga = YOGA.exec(specifier);
-      if (yoga) return { url: pathToFileURL(join(YOGA_ROOT, yoga[1])).href, shortCircuit: true };
+      if (yoga) {
+        // A film installs the engine in its own environment, where the engine's node_modules is absent: the film's
+        // own locked copy stands at its root.
+        const filmCopy = join(root, "node_modules", "yoga-layout", yoga[1]);
+        return {
+          url: pathToFileURL(existsSync(filmCopy) ? filmCopy : join(YOGA_ROOT, yoga[1])).href,
+          shortCircuit: true,
+        };
+      }
       return nextResolve(specifier, context);
     },
   });

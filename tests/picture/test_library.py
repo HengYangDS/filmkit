@@ -49,8 +49,25 @@ LIBRARY = {
     "framing/measuring.js": {"measuringContext"},
     "naming/lists.js": {"named", "listIn", "speaking"},
     "naming/names.js": {"NAME_GAP", "NOTE", "TERM_STACK", "hangOf"},
+    "layout/frame.js": {"FRAME", "frameOf"},
+    "layout/kinds.js": {"kinds", "defineKind", "LEADING", "linkEnds"},
+    "layout/place.js": {
+        "placers",
+        "ALIGN",
+        "ROOT_Y",
+        "isGroup",
+        "childrenOf",
+        "sizesOf",
+        "rootTop",
+        "place",
+    },
+    "layout/yoga.js": {"yogaPlace"},
+    "layout/kiwi.js": {"kiwiPlace"},
+    "layout/declared.js": {"declareScene"},
 }
 PALETTE = "film/palette.js"
+# The npm packages the placers run on, imported whole by the layout modules that place with them.
+PACKAGES = ("yoga-layout/", "@lume/kiwi")
 
 
 def scan(folder, modules):
@@ -110,7 +127,7 @@ def test_each_module_imports_the_film_only_as_its_palette(name, scanned):
     assert name in scanned, f"the library lacks {name}"
     folder = composition.library_dir().resolve()
     for spec in scanned[name]["imports"]:
-        if spec == PALETTE:
+        if spec == PALETTE or spec.startswith(PACKAGES):
             continue
         target = (folder / name).parent.joinpath(spec).resolve()
         assert spec.startswith(".") and target.is_relative_to(folder) and target.is_file(), (
