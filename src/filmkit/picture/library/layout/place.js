@@ -39,7 +39,10 @@ export function sizesOf(root, { frame, measure }) {
     if (isGroup(node)) {
       if (node.id !== undefined && named.has(node.id))
         throw new Error(`Two marks or groups are named "${node.id}"`);
-      if (node.gap !== undefined && !(typeof node.gap === "number" && Number.isFinite(node.gap) && node.gap >= 0))
+      if (
+        node.gap !== undefined &&
+        !(typeof node.gap === "number" && Number.isFinite(node.gap) && node.gap >= 0)
+      )
         throw new Error(
           `The ${node.row ? "row" : "column"} ${node.id ?? ""} names a gap that is not a number at least 0`,
         );

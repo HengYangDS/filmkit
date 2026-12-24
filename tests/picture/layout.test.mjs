@@ -252,8 +252,10 @@ test("both placers place fractional sizes on the bottom margin alike within 0.01
 });
 
 test("the registries refuse prototype names, a non-number gap and a repeated id", () => {
-  const run = (node, placer = "yoga") => () =>
-    lib.place.place(node, { frame: FRAME, measure: glyphs, placer });
+  const run =
+    (node, placer = "yoga") =>
+    () =>
+      lib.place.place(node, { frame: FRAME, measure: glyphs, placer });
   assert.throws(
     () => lib.place.place(tree, { frame: FRAME, measure: glyphs, placer: "toString" }),
     /No placer is named "toString"/,
@@ -320,7 +322,10 @@ test("a frame is the library's when none is declared, and a declared frame must 
     refused({ ...FRAME, margins: { top: 120, right: 120, bottom: 120 } }),
     /no margin for its left/,
   );
-  assert.throws(refused({ ...FRAME, margins: { ...FRAME.margins, top: -1 } }), /no margin for its top/);
+  assert.throws(
+    refused({ ...FRAME, margins: { ...FRAME.margins, top: -1 } }),
+    /no margin for its top/,
+  );
   assert.throws(refused({ ...FRAME, centre: undefined }), /names no centre/);
 });
 
@@ -352,7 +357,13 @@ test("a declared scene places for the context that draws it, takes the scene alp
     gap: 20,
   };
   const scene = lib.declared.declareScene(() => ({ stages: [{ root: row }] }));
-  lib.canvas.setDrawing({ ctx: estimating, layout: layout(), measuring: true, sceneFade: 1, wordFade: 1 });
+  lib.canvas.setDrawing({
+    ctx: estimating,
+    layout: layout(),
+    measuring: true,
+    sceneFade: 1,
+    wordFade: 1,
+  });
   scene({}, 0.5);
   // 30 px a character: the name is 60 px wide, the row 60 + 20 + 40 = 120, its left at 900.
   assert.ok(Math.abs(lib.canvas.layout.texts[0].bounds[0] - 900) < 0.05, "estimated x");

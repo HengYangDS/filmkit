@@ -69,7 +69,9 @@ const packageOf = (root, ...parts) => {
   if (existsSync(inFilm)) return inFilm;
   const inEngine = join(ENGINE_MODULES, ...parts);
   if (existsSync(inEngine)) return inEngine;
-  throw new Error(`The film has no node_modules/${parts.slice(0, parts[0].startsWith("@") ? 2 : 1).join("/")}; install it in the film`);
+  throw new Error(
+    `The film has no node_modules/${parts.slice(0, parts[0].startsWith("@") ? 2 : 1).join("/")}; install it in the film`,
+  );
 };
 
 export function openComposition(code, timeline) {
