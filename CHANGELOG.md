@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-24
+
 ### Changed
 
 - **Pictures are judged by the digests of their drawn frames, without decoding them** (OpenSpec Change
@@ -1507,7 +1509,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.51.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.52.0...HEAD
+[0.52.0]: https://github.com/HengYangDS/filmkit/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/HengYangDS/filmkit/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/HengYangDS/filmkit/compare/v0.49.1...v0.50.0
 [0.49.1]: https://github.com/HengYangDS/filmkit/compare/v0.49.0...v0.49.1
