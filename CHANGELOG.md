@@ -14,6 +14,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   that agree: `yoga-layout` 3.2.1 (its Wasm instantiated synchronously in the composed script) and
   `@lume/kiwi` 0.4.4. The scene registry accepts a declared scene as it accepts a hand-written one.
 
+## [0.52.1] - 2026-12-24
+
 ### Fixed
 
 - **A draw without an encoder keeps its memory bounded** (OpenSpec Change `repair-no-encoder-draw`).
