@@ -6,6 +6,13 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **A declared face's text box is the face's ink, and the caption band covers it** (OpenSpec Change
+  `measure-texts-by-their-faces`). The headless audits' text box for a face the film's stylesheet
+  declares now uses the face's vertical metrics read from its font: the ink its mapped glyphs reach
+  above and below the baseline, and its em square, which places the baseline for `textBaseline`. The
+  caption proof's band is the rows those boxes cover, so a caption face whose ink reaches below the
+  middle-baseline estimate (Noto Sans CJK at 26 px reaches 0.66 em below it) widens the band, and
+  `compare-pictures` accepts pictures whose captions paint only inside it.
 - **The declared layout refuses malformed trees and places on the Yoga placer's precision** (OpenSpec Change
   `repair-the-scene-layout-review`). The margins are checked with 0.01 px of slack, the rounding of Yoga's
   32-bit positions, so a mark that ends exactly on a margin is accepted by both placers and both placers'

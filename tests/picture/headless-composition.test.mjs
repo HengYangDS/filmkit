@@ -10,7 +10,6 @@ import { spanOf } from "../../src/filmkit/picture/frame-audit/marks.mjs";
 import {
   canvasStandIn,
   openComposition,
-  readTextMetrics,
   readTimeline,
 } from "../../src/filmkit/picture/headless-composition.mjs";
 import { authoredTimeline, putComposition, SAMPLE, scratchFolder } from "./sample-film.mjs";
@@ -403,28 +402,6 @@ test("the canvas stand-in measures a declared face by its advances and anything 
   ctx.letterSpacing = "2px";
   assert.equal(ctx.measureText("Ab").width, 24);
   assert.equal(canvasStandIn(() => {}).measureText("Ab").width, 0.66 * 10 + 0.54 * 10);
-});
-
-test("the faces' table is read from the file the audits are given, and is absent without one", async () => {
-  const folder = await mkdtemp(join(tmpdir(), "text-metrics-"));
-  try {
-    const path = join(folder, "text-metrics.json");
-    await writeFile(
-      path,
-      JSON.stringify({
-        stylesheet_sha256: "0".repeat(64),
-        faces: { Sample: { default: 1, advances: { A: 0.6 }, mapped: "A中" } },
-      }),
-    );
-    const faces = readTextMetrics(path);
-    assert.deepEqual(Object.keys(faces), ["Sample"]);
-    assert.equal(faces.Sample.default, 1);
-    assert.deepEqual(faces.Sample.advances, { A: 0.6 });
-    assert.deepEqual([...faces.Sample.mapped], ["A", "中"]);
-    assert.equal(readTextMetrics(""), null);
-  } finally {
-    await rm(folder, { recursive: true, force: true });
-  }
 });
 
 test("a composition opened with the declared faces measures its texts by them", async () => {

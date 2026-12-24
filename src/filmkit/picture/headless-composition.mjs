@@ -53,24 +53,54 @@ const spacingOf = (value) => Number(/(-?\d+(?:\.\d+)?)px/.exec(String(value))?.[
 const WIDE = new RegExp(`[${characterClass("wide")}]`, "u");
 const estimated = (ch) => (WIDE.test(ch) ? 1 : /\p{Lu}/u.test(ch) ? 0.66 : 0.54);
 
-/** The advance widths of the film's declared faces (filmkit.picture.metrics), read from the file that
- * `FILMKIT_TEXT_METRICS` names, or null without one: per family, its default advance, its other advances and the
- * characters its character map holds, in em. */
+/** The metrics of the film's declared faces (filmkit.picture.metrics), read from the file that
+ * `FILMKIT_TEXT_METRICS` names, or null without one: per family, its default advance, its other advances, the
+ * characters its character map holds, and its vertical metrics (the ink its glyphs reach above and below the
+ * baseline, and its em square), in em. */
 export function readTextMetrics(path = process.env.FILMKIT_TEXT_METRICS) {
   if (!path) return null;
   const { faces } = JSON.parse(readFileSync(path, "utf8"));
   return Object.fromEntries(
     Object.entries(faces).map(([family, face]) => [
       family,
-      { default: face.default, advances: face.advances, mapped: new Set(face.mapped) },
+      {
+        default: face.default,
+        advances: face.advances,
+        mapped: new Set(face.mapped),
+        ...(face.ascent === undefined
+          ? {}
+          : {
+              ascent: face.ascent,
+              descent: face.descent,
+              emAscent: face.em_ascent,
+              emDescent: face.em_descent,
+            }),
+      },
     ]),
   );
 }
 
+/* The vertical box of a text in a face whose metrics the table holds: the em square puts the baseline at the
+ * anchor as the canvas specification places it for textBaseline (top at the anchor, middle centred, bottom at the
+ * anchor, alphabetic the baseline), and the face's glyphs reach `ascent` above the baseline and `descent` below
+ * it, in em. */
+function faceBox({ ascent, descent, emAscent, emDescent }, size, baseline) {
+  const shift =
+    baseline === "top"
+      ? emAscent
+      : baseline === "bottom"
+        ? -emDescent
+        : baseline === "middle"
+          ? (emAscent - emDescent) / 2
+          : 0;
+  return { ascent: (ascent - shift) * size, descent: (descent + shift) * size };
+}
+
 /* A text's metrics. In a face the table declares, the width is the sum of the characters' advances at the size, plus
  * the letter spacing for each character, as a canvas measures it; a character the face does not map, and any text in
- * a family the table does not hold, take the estimate. The box rises and falls from its baseline in proportion to the
- * size. */
+ * a family the table does not hold, take the estimate. The vertical box of a text in a declared face is the ink its
+ * glyphs can paint, placed by the face's em square; without those metrics the box rises and falls from its baseline
+ * in proportion to the size. */
 function textMetrics(text, { font, textAlign, textBaseline, letterSpacing }, faces = null) {
   const size = fontSize(font),
     face = faces?.[fontFamily(font)] ?? null,
@@ -84,9 +114,18 @@ function textMetrics(text, { font, textAlign, textBaseline, letterSpacing }, fac
       spacingOf(letterSpacing) * chars.length
     : chars.reduce((w, ch) => w + size * estimated(ch), 0);
   const left = textAlign === "center" ? width / 2 : textAlign === "right" ? width : 0;
-  const ascent = textBaseline === "top" ? 0 : textBaseline === "middle" ? size * 0.52 : size * 0.8;
-  const descent =
-    textBaseline === "top" ? size * 1.05 : textBaseline === "middle" ? size * 0.52 : size * 0.22;
+  const { ascent, descent } =
+    face?.ascent === undefined
+      ? {
+          ascent: textBaseline === "top" ? 0 : textBaseline === "middle" ? size * 0.52 : size * 0.8,
+          descent:
+            textBaseline === "top"
+              ? size * 1.05
+              : textBaseline === "middle"
+                ? size * 0.52
+                : size * 0.22,
+        }
+      : faceBox(face, size, textBaseline);
   return {
     width,
     actualBoundingBoxLeft: left,

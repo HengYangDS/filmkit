@@ -40,14 +40,18 @@ for (const code of ["zh", "en"]) {
 
 /* A composition that paints a scene's name, a running head outside every scene and the caption of the moment, each as
  * the films do: a text in its layout with its role, and `extra` painted after them. */
-const composition = (extra = "", { scene = "960", role = "caption", hold = false } = {}) => `
+const composition = (
+  extra = "",
+  { scene = "960", role = "caption", hold = false, face = "30px sans-serif" } = {},
+) => `
 var P = { ground: "#0F1519", ink: "#ECE8DF" };
 const film = window.FILM;
 const ctx = document.getElementById("picture").getContext("2d");
 let texts = [];
 function text(value, x, y, role, scene = null) {
   window.__sceneId = scene;
-  ctx.font = "30px sans-serif";
+  ctx.font = "${face}";
+  ctx.textBaseline = "middle";
   ctx.fillStyle = P.ink;
   ctx.fillText(value, x, y);
   texts.push({ text: value, role, scene });
@@ -98,6 +102,31 @@ test("a painter that shows each cue, holds it through a short gap and sets its q
   // Held through the gap from 2 s to 2.2 s, the first cue is a caption paint there too.
   assert.ok(report.frames_with_captions > 25);
   assert.deepEqual(report.band.top < 1000 && report.band.bottom > 1000, true);
+});
+
+test("a caption in a declared face states a band that covers the face's ink", async () => {
+  const faces = {
+    Sample: {
+      default: 0.5,
+      advances: {},
+      mapped: new Set(),
+      ascent: 1.3,
+      descent: 0.6,
+      emAscent: 0.88,
+      emDescent: 0.12,
+    },
+  };
+  const estimated = await judged(composition("", { hold: true }), { step: 0.5 });
+  const declared = await judged(composition("", { hold: true, face: "30px Sample" }), {
+    step: 0.5,
+    faces,
+  });
+  // The estimate puts the box 0.52 em either side of the caption's anchor at y 1000; the face's
+  // ink reaches 1.3 − 0.38 em above and 0.6 + 0.38 em below it, and the band covers that.
+  assert.ok(estimated.band.bottom <= Math.ceil(1000 + 0.52 * 30));
+  assert.ok(declared.band.bottom >= Math.ceil(1000 + (0.6 + 0.38) * 30) - 1);
+  assert.ok(declared.band.top <= Math.floor(1000 - (1.3 - 0.38) * 30) + 1);
+  assert.ok(declared.band.top < estimated.band.top && declared.band.bottom > estimated.band.bottom);
 });
 
 test("a mark drawn from the captions is found at every instant that shows one", async () => {

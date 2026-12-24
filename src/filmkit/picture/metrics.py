@@ -1,12 +1,13 @@
-"""The advance widths of the faces a film's picture declares, for the headless audits.
+"""The advances and vertical metrics of the faces a film's picture declares, for the headless audits.
 
 The composition measures its names in the browser with the faces `picture/film.css` declares; the
 headless audits lay it out on a canvas stand-in. This module takes each face the stylesheet
-declares from one of the film's declared fonts and records its units per em and the advance of
-every character its character map holds, in em. A face's most frequent advance is recorded once as
-its default, and only the other advances are listed, so a full CJK font's ideographs cost one
-entry. The table names the stylesheet's and the fonts' SHA-256; the stand-in reads it from the file
-that `FILMKIT_TEXT_METRICS` names (headless-composition.mjs).
+declares from one of the film's declared fonts and records its units per em, the advance of every
+character its character map holds, the ink its mapped glyphs reach above and below the baseline,
+and the em square that places the baseline, all in em. A face's most frequent advance is recorded
+once as its default, and only the other advances are listed, so a full CJK font's ideographs cost
+one entry. The table names the stylesheet's and the fonts' SHA-256; the stand-in reads it from the
+file that `FILMKIT_TEXT_METRICS` names (headless-composition.mjs).
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
 import filmkit.repository as repository
@@ -32,18 +34,38 @@ def declared_faces() -> dict[str, str]:
     return {face["family"]: face["font"] for face in rendering.declared_faces()}
 
 
-def face_advances(path: Path) -> dict:
-    """A font's units per em, its most frequent advance and every other advance, in em."""
+def face_metrics(path: Path) -> dict:
+    """A font's units per em, its most frequent advance and every other advance, the ink its mapped
+    glyphs reach above and below the baseline, and the ascent and descent of its em square, in em."""
     with TTFont(path, lazy=True) as font:
         em = font["head"].unitsPerEm
         hmtx = font["hmtx"]
-        advances = {chr(code): hmtx[name][0] / em for code, name in font.getBestCmap().items()}
+        cmap = font.getBestCmap()
+        advances = {chr(code): hmtx[name][0] / em for code, name in cmap.items()}
+        glyphs = font.getGlyphSet()
+        ascent = descent = 0.0
+        for name in dict.fromkeys(cmap.values()):
+            pen = BoundsPen(glyphs)
+            glyphs[name].draw(pen)
+            if pen.bounds is not None:
+                ascent = max(ascent, pen.bounds[3] / em)
+                descent = max(descent, -pen.bounds[1] / em)
+        hhea = font["hhea"]
+        em_ascent, em_descent = hhea.ascent / em, -hhea.descent / em
+        if "OS/2" in font:
+            os2 = font["OS/2"]
+            if os2.sTypoAscender - os2.sTypoDescender > 0:
+                em_ascent, em_descent = os2.sTypoAscender / em, -os2.sTypoDescender / em
     default = Counter(advances.values()).most_common(1)[0][0] if advances else 0
     return {
         "units_per_em": em,
         "default": default,
         "advances": {char: value for char, value in sorted(advances.items()) if value != default},
         "mapped": "".join(sorted(advances)),
+        "ascent": ascent,
+        "descent": descent,
+        "em_ascent": em_ascent,
+        "em_descent": em_descent,
     }
 
 
@@ -52,7 +74,7 @@ def text_metrics() -> dict:
     return {
         **rendering.face_bindings(),
         "faces": {
-            family: {"font": font, **face_advances(repository.ROOT / font)}
+            family: {"font": font, **face_metrics(repository.ROOT / font)}
             for family, font in sorted(declared_faces().items())
         },
     }

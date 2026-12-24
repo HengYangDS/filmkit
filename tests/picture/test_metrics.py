@@ -1,10 +1,11 @@
-"""The advance widths of the faces a film's stylesheet declares, by which the headless audits
-measure text."""
+"""The advance widths and vertical metrics of the faces a film's stylesheet declares, by which the
+headless audits measure text."""
 
 import shutil
 from pathlib import Path
 
 import pytest
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
 import filmkit.picture.metrics as metrics
@@ -40,6 +41,19 @@ def width(face: dict, text: str) -> float:
     return sum(face["advances"].get(char, face["default"]) for char in text)
 
 
+def ink_vertical(font: Path) -> tuple[float, float]:
+    """The ink a font's mapped glyphs reach above and below the baseline, in em, read from its outlines."""
+    with TTFont(font, lazy=True) as face:
+        em, glyphs = face["head"].unitsPerEm, face.getGlyphSet()
+        ymin = ymax = 0
+        for name in set(face.getBestCmap().values()):
+            pen = BoundsPen(glyphs)
+            glyphs[name].draw(pen)
+            if pen.bounds is not None:
+                ymin, ymax = min(ymin, pen.bounds[1]), max(ymax, pen.bounds[3])
+        return ymax / em, -ymin / em
+
+
 def test_the_table_holds_each_declared_face_by_its_font(film):
     table = metrics.text_metrics()
     fonts = dict(
@@ -54,11 +68,20 @@ def test_the_table_holds_each_declared_face_by_its_font(film):
     assert table["fonts_sha256"] == {
         font: repository.sha(film / font) for font in FILM.picture.fonts
     }
-    # A face lists only the advances other than its default, every one a mapped character.
+    # A face lists only the advances other than its default, every one a mapped character; its
+    # vertical metrics are the ink of its mapped glyphs and its em square, read from the font.
     for face in table["faces"].values():
         assert face["units_per_em"] > 0
         assert face["default"] not in face["advances"].values()
         assert set(face["advances"]) <= set(face["mapped"])
+        ascent, descent = ink_vertical(film / face["font"])
+        assert face["ascent"] == pytest.approx(ascent)
+        assert face["descent"] == pytest.approx(descent)
+        assert face["ascent"] > 0 and face["descent"] > 0
+        with TTFont(film / face["font"], lazy=True) as font:
+            em, os2 = font["head"].unitsPerEm, font["OS/2"]
+            assert face["em_ascent"] == pytest.approx(os2.sTypoAscender / em)
+            assert face["em_descent"] == pytest.approx(-os2.sTypoDescender / em)
     # Widths by the table equal the fonts' own advance sums, for a Latin phrase and for Chinese
     # text of the subset's own characters.
     chinese = table["faces"]["Sample"]["mapped"][-8:]
