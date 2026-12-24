@@ -3,7 +3,7 @@
  * so each library module's comment names filmkit:<path> and the bundle's bytes depend on neither
  * the engine's nor the film's folder. The film's values reach the library only through
  * film/palette.js, which resolves to the film's picture/film/palette.js. */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -16,10 +16,18 @@ const BANNER = `/* Composed from picture/film/ by filmkit: edit the modules, not
 "use strict";`;
 const LIBRARY = /^filmkit\/(.+)$/;
 const FILM = /^film\/(.+)$/;
-// A library module's package import of yoga-layout's files, which the package's exports map does not name; the
-// package sits beside the library in the engine's own node_modules.
+// The npm packages a library module imports (the layout placers) are the film's: a film declares the engine's npm
+// packages in its own node_modules; the engine's own node_modules stands in where the film holds none (its tests).
+const ENGINE_NODE_MODULES = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "..",
+  "node_modules",
+);
+// A library module's package import of yoga-layout's files, which the package's exports map does not name.
 const YOGA = /^yoga-layout\/(.+)$/;
-const YOGA_ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..", "node_modules", "yoga-layout");
+const KIWI = /^@lume\/kiwi$/;
 // The WASM loader names `import.meta.url`, which a classic script does not hold; it needs the URL for nothing, since
 // the placer hands it the bytes.
 const WASM_LOADER = /yoga-wasm-base64-esm\.js$/;
@@ -36,6 +44,10 @@ async function bundle(options) {
 /** The composed text: the film's modules and the library's, in import order, unminified, with
  * each module's path as a comment. */
 export async function compose({ root, library }) {
+  const nodeModules = (name) => {
+    const inFilm = join(root, "node_modules", name);
+    return existsSync(inFilm) ? inFilm : join(ENGINE_NODE_MODULES, name);
+  };
   const composed = await bundle({
     absWorkingDir: root,
     entryPoints: [ENTRY],
@@ -76,7 +88,10 @@ export async function compose({ root, library }) {
             resolveDir: dirname(join(library, args.path)),
           }));
           instance.onResolve({ filter: YOGA }, (args) => ({
-            path: join(YOGA_ROOT, args.path.replace(YOGA, "$1")),
+            path: join(nodeModules("yoga-layout"), args.path.replace(YOGA, "$1")),
+          }));
+          instance.onResolve({ filter: KIWI }, () => ({
+            path: join(nodeModules("@lume/kiwi"), "dist", "kiwi.js"),
           }));
           instance.onLoad({ filter: WASM_LOADER }, (args) => ({
             contents: readFileSync(args.path, "utf8").replaceAll("import.meta.url", '""'),
