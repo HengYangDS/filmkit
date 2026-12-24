@@ -31,7 +31,7 @@ env)` paints into the placed box and never takes a coordinate. The `text` primit
 
 **The placers.** Yoga: each node a Yoga node with its measured width and height, rows and columns
 as flex directions with `setGap`, a frame-sized wrapper holding the root at its absolute position,
-`setPointScaleFactor(0)` so no position rounds. Its WASM is compiled and instantiated through the
+`setPointScaleFactor(0)` so no position rounds. Its Wasm is compiled and instantiated through the
 `instantiateWasm` hook from the base64 bytes the loader embeds, decoded by a small decoder because
 the composition context holds no `atob`; the composer resolves the package's unmapped subpaths and
 replaces the loader's `import.meta.url`. Kiwi: left and top as variables per node, sizes as

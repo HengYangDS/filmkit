@@ -15,7 +15,7 @@ is settled by a trial on that chapter, not by argument.
 - **The layout contract**: one function places a scene's tree of marks with the film's frame and
   the text measurer and returns `{x, y, w, h}` for every mark. Two placers implement it — Yoga
   (`yoga-layout` 3.2.1) and a constraint solver (`@lume/kiwi` 0.4.4) — and both place the same
-  tree alike. Yoga's WASM is compiled and instantiated synchronously from the bytes its package
+  tree alike. Yoga's Wasm is compiled and instantiated synchronously from the bytes its package
   embeds.
 - **Where it runs**: the registry accepts a declared scene as it accepts a hand-written one; the
   layout runs in the composed script at the first draw of a stage and is kept for that stage and
