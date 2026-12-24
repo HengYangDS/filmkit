@@ -4,8 +4,8 @@
  * the engine's nor the film's folder. The film's values reach the library only through
  * film/palette.js, which resolves to the film's picture/film/palette.js. */
 import { readFileSync, writeFileSync } from "node:fs";
-import { join, posix } from "node:path";
-import { pathToFileURL } from "node:url";
+import { dirname, join, posix } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { build } from "esbuild";
 
@@ -16,6 +16,13 @@ const BANNER = `/* Composed from picture/film/ by filmkit: edit the modules, not
 "use strict";`;
 const LIBRARY = /^filmkit\/(.+)$/;
 const FILM = /^film\/(.+)$/;
+// A library module's package import of yoga-layout's files, which the package's exports map does not name; the
+// package sits beside the library in the engine's own node_modules.
+const YOGA = /^yoga-layout\/(.+)$/;
+const YOGA_ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..", "node_modules", "yoga-layout");
+// The WASM loader names `import.meta.url`, which a classic script does not hold; it needs the URL for nothing, since
+// the placer hands it the bytes.
+const WASM_LOADER = /yoga-wasm-base64-esm\.js$/;
 
 async function bundle(options) {
   try {
@@ -65,6 +72,14 @@ export async function compose({ root, library }) {
           });
           instance.onLoad({ filter: /.*/, namespace: "filmkit" }, (args) => ({
             contents: readFileSync(join(library, args.path), "utf8"),
+            loader: "js",
+            resolveDir: dirname(join(library, args.path)),
+          }));
+          instance.onResolve({ filter: YOGA }, (args) => ({
+            path: join(YOGA_ROOT, args.path.replace(YOGA, "$1")),
+          }));
+          instance.onLoad({ filter: WASM_LOADER }, (args) => ({
+            contents: readFileSync(args.path, "utf8").replaceAll("import.meta.url", '""'),
             loader: "js",
           }));
           instance.onResolve({ filter: FILM }, (args) => ({

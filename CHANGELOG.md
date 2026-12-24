@@ -4,7 +4,15 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [0.52.1] - 2026-12-24
+### Added
+
+- **A scene can be declared and a layout places it** (OpenSpec Change `declare-scenes-and-place-them`).
+  The drawing library gains the declared form: a scene states its marks, their relations and their
+  words and types no coordinate. A film registers its own mark kinds with a measure and a draw; the
+  library holds `name`, `note`, `rule`, `box`, `dot` and `link`. One placement function takes the
+  tree, the film's frame and the text measurer and returns a box for every mark, with two placers
+  that agree: `yoga-layout` 3.2.1 (its Wasm instantiated synchronously in the composed script) and
+  `@lume/kiwi` 0.4.4. The scene registry accepts a declared scene as it accepts a hand-written one.
 
 ### Fixed
 

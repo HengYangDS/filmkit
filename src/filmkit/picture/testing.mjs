@@ -58,6 +58,9 @@ function editionOf(code, timeline) {
 /* The engine's drawing library, which a film's modules import as filmkit/<path>, and the composer that runs it. */
 const LIBRARY = fileURLToPath(new URL("./library/", import.meta.url));
 const COMPOSER = fileURLToPath(new URL("./compose.mjs", import.meta.url));
+// yoga-layout's files that its exports map does not name, as compose.mjs resolves them for the composed script.
+const YOGA = /^yoga-layout\/(.+)$/;
+const YOGA_ROOT = join(LIBRARY, "..", "..", "..", "..", "node_modules", "yoga-layout");
 
 export function openComposition(code, timeline) {
   const root = process.cwd();
@@ -87,6 +90,8 @@ export async function openModules(code, timeline, entry) {
       const film = /^film\/(.+)$/.exec(specifier);
       if (film)
         return { url: pathToFileURL(join(root, "picture/film", film[1])).href, shortCircuit: true };
+      const yoga = YOGA.exec(specifier);
+      if (yoga) return { url: pathToFileURL(join(YOGA_ROOT, yoga[1])).href, shortCircuit: true };
       return nextResolve(specifier, context);
     },
   });
