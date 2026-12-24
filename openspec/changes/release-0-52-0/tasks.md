@@ -1,10 +1,11 @@
 ## 1. The release
 
-- [ ] 1.1 Turn `Unreleased` into the section of 0.52.0, dated 2026-12-24, with its compare link; set
+- [x] 1.1 Turn `Unreleased` into the section of 0.52.0, dated 2026-12-24, with its compare link; set
       `VERSION` to 0.52.0 and the tag in `docs/install.md` to v0.52.0. Done when the release commit
-      touches those three files only and `git diff --check` finds nothing.
-- [ ] 1.2 Run `mise run bootstrap` on the lane, then `npm run format:markdown:check`. Done when both
-      pass.
+      touches those three files only and `git diff --check` finds nothing. Commit 1fc02782 touches
+      those three; `git diff --check` is clean.
+- [x] 1.2 Run `mise run bootstrap` on the lane, then `npm run format:markdown:check`. Done when both
+      pass. Bootstrap finished in 7.93 s, and every matched file uses the formatter's style.
 
 ## Workflow follow-up
 
