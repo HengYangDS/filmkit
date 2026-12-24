@@ -120,7 +120,7 @@ def preview(
             publish(judged_record, tuple(bound_shas), as_json=as_json)
             return 1 if judged.gated else 0
         with measured("draw"):
-            draw(picture, end - start)
+            draw(picture, end - start, edition)
         movie = folder / "preview.mp4"
         mux(edition, picture.file, movie, start, end - start)
         try:
@@ -260,7 +260,7 @@ def spent() -> float:
     return sum(usage.ru_utime + usage.ru_stime for usage in used)
 
 
-def draw(picture: Rendered, duration: int) -> None:
+def draw(picture: Rendered, duration: int, edition: Edition) -> None:
     """Draw a captioned stage at 60 fps in the renderer's spans, write its receipt and check the
     picture, as the render of the master draws and checks its own."""
     command = renderer.command(
@@ -273,6 +273,7 @@ def draw(picture: Rendered, duration: int) -> None:
         picture.receipt,
         renderer.DEADLINE,
         picture.name,
+        again=f"filmkit preview {edition.code}",
     )
     rendering.require_picture_media(picture.file, duration, VIEWING.size)
 

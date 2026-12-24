@@ -50,11 +50,11 @@ None.
 ## Impact
 
 - `src/filmkit/picture/native-canvas.mjs`, `renderer.py`, `encoding.py`, `equivalence.py`,
-  `qualification.py`, `rendering.py`, `composition.py`; `production.py`, `delivery/verification.py`,
-  `graph/chain.py`, `graph/bindings.py`; removed: `picture/faults.py`, `picture/slivers.py`,
-  `picture/repair.py`.
-- `docs/verbs.md`, `CHANGELOG.md`, the tests of the picture's comparison and renderer, alignment and
-  run records tests. No output byte of any delivered film changes: both pictures are drawn and
-  encoded as before, with the pictures' same encoding options.
+  `qualification.py`, `rendering.py`, `draft.py`, `preview.py`; `production.py`,
+  `delivery/verification.py`, `graph/chain.py`, `graph/bindings.py`; removed: `picture/faults.py`,
+  `picture/slivers.py`, `picture/repair.py`.
+- `CHANGELOG.md`, the tests of the picture's comparison and renderer, alignment and run records
+  tests. No output byte of any delivered film changes: both pictures are drawn and encoded as
+  before, with the pictures' same encoding options.
 - Out of scope: the encoder's small-part error that does not move a frame's PSNR, which no known
   cause produces; the choice of layouts and declared scenes.

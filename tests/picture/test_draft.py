@@ -77,6 +77,15 @@ def places(code="zh"):
     return work / code, work / f"{code}.mp4", receipt
 
 
+def test_a_draft_needs_the_current_caption_proof(film_root):
+    edition = Edition("zh")
+    edition.caption_proof.unlink()
+    missing = "caption proof is missing; run filmkit build prove-captions:zh"
+    with pytest.raises(PictureError, match=missing):
+        picture_draft.render_draft(edition, 60)
+    assert film_root.runs() == []
+
+
 def test_a_draft_is_staged_afresh_and_drawn_in_one_process(film_root, monkeypatch):
     scanning(monkeypatch, 40, 0)
     stage, draft, receipt_path = places()

@@ -111,6 +111,9 @@ def test_the_band_scales_to_the_picture_rows():
     assert equivalence.band_rows({"top": 956, "bottom": 984}, 2160) == (1912, 1968)
     assert equivalence.band_rows({"top": 10, "bottom": 1079}, 2160) == (20, 2158)
     assert equivalence.band_rows(None, 2160) == (0, 0)
+    # A band past the picture's rows is clamped to them.
+    assert equivalence.band_rows({"top": 1200, "bottom": 1300}, 54) == (54, 54)
+    assert equivalence.band_rows({"top": -10, "bottom": -5}, 54) == (0, 0)
 
 
 def test_a_frame_differs_inside_the_band_when_its_neighbours_agree():
@@ -163,8 +166,8 @@ def test_a_picture_that_differs_outside_the_band_is_refused_with_both_commands(
         equivalence.compare_pictures(edition)
     said = str(refused.value)
     assert "frame 30 (0.500 s): the captioned and the uncaptioned pictures differ outside" in said
-    assert "draw them again: filmkit build render-picture:zh, filmkit build " in said
-    assert "render-picture-uncaptioned:zh" in said
+    assert "draw them again: filmkit build render-picture:zh, after removing " in said
+    assert "render-picture-uncaptioned:zh, after removing " in said
     record = repository.read(edition.caption_equivalence)
     assert record["verdict"] == "refuse"
     assert record["outside"] == {
@@ -207,6 +210,33 @@ def test_a_picture_drawn_with_other_band_rows_is_refused(pictures):
     assert "render-picture-uncaptioned:zh" in said
     record = repository.read(edition.caption_equivalence)
     assert record["outside"] == {"not_compared": "a picture was drawn with other band rows"}
+
+
+def test_pictures_of_other_frame_counts_are_refused_and_recorded(pictures):
+    edition, _, _, _, _ = pictures
+    rendered = edition.rendered(False)
+    receipt = repository.read(rendered.receipt)
+    repository.write(rendered.receipt, {**receipt, "frames": FRAMES - 1})
+    with pytest.raises(PictureError) as refused:
+        equivalence.compare_pictures(edition)
+    assert "the two pictures hold 120 and 119 frames" in str(refused.value)
+    record = repository.read(edition.caption_equivalence)
+    assert record["verdict"] == "refuse"
+    assert record["outside"] == {"not_compared": "the two pictures hold other counts of frames"}
+
+
+def test_a_picture_under_the_psnr_floor_is_a_finding_naming_its_command(pictures):
+    edition, _, _, _, _ = pictures
+    rendered = edition.rendered(True)
+    receipt = repository.read(rendered.receipt)
+    repository.write(rendered.receipt, {**receipt, "lowest_psnr_db": 44.5, "lowest_psnr_frame": 7})
+    with pytest.raises(PictureError) as refused:
+        equivalence.compare_pictures(edition)
+    said = str(refused.value)
+    assert "captioned picture: lowest luma PSNR 44.5 dB at frame 7, under the 45.0 dB floor" in said
+    assert "draw it again: filmkit build render-picture:zh, after removing " in said
+    record = repository.read(edition.caption_equivalence)
+    assert record["psnr"]["captioned"] == {"lowest_db": 44.5, "lowest_frame": 7}
 
 
 def test_a_band_that_leaves_no_row_outside_it_refuses_the_comparison(pictures):

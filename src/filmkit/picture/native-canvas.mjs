@@ -491,7 +491,7 @@ async function render(args) {
     drawn.psnr.forEach((value, frame) => {
       if (value < lowest) [lowest, at] = [value, frame];
     });
-    report.lowest_psnr_db = lowest;
+    report.lowest_psnr_db = at === null ? null : lowest;
     report.lowest_psnr_frame = at;
   }
   if (report.frames !== frames) throw Error(`The spans drew ${report.frames} frames of ${frames}`);

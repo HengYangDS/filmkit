@@ -115,8 +115,8 @@ def band_rows(band: dict | None, height: int) -> tuple[int, int]:
     whole frame outside, without a band."""
     if band is None:
         return (0, 0)
-    top = max(0, band["top"] * height // COMPOSITION_HEIGHT)
-    bottom = min(height, -(-band["bottom"] * height // COMPOSITION_HEIGHT))
+    top = min(height, max(0, band["top"] * height // COMPOSITION_HEIGHT))
+    bottom = min(height, max(0, -(-band["bottom"] * height // COMPOSITION_HEIGHT)))
     return (top, bottom)
 
 
@@ -203,9 +203,11 @@ def proof_band(edition: Edition, height: int) -> tuple[int, int]:
 
 
 def render_command(edition: Edition, captions: bool) -> str:
-    """The command that draws one of the edition's pictures again."""
+    """The command that draws one of the edition's pictures again: its file removed first,
+    since a build runs nothing for a node that is fresh."""
     node = "render-picture" if captions else "render-picture-uncaptioned"
-    return target(node, edition.code)
+    removed = repository.relative(edition.rendered(captions).file)
+    return f"{target(node, edition.code)}, after removing {removed}"
 
 
 def digests_of(path: Path, frames: int) -> np.ndarray:
@@ -257,6 +259,7 @@ def compare_pictures(edition: Edition) -> dict:
         for name, captions in zip(PICTURES, (True, False), strict=True)
     }
     findings: list[str] = []
+    not_compared = "a picture was drawn with other band rows"
     frames = None
     for name, captions in zip(PICTURES, (True, False), strict=True):
         got = receipts[name].get("band_rows")
@@ -272,15 +275,16 @@ def compare_pictures(edition: Edition) -> dict:
             findings.append(
                 f"the two pictures hold {frames} and {receipts[name].get('frames')} frames"
             )
+            not_compared = "the two pictures hold other counts of frames"
     if not isinstance(frames, int):
         msg = "The pictures' receipts state no count of frames"
         raise PictureError(msg)
-    reads = {
-        name: digests_of(edition.rendered(captions).digests, frames)
-        for name, captions in zip(PICTURES, (True, False), strict=True)
-    }
     outside, inside = {}, {}
     if not findings:
+        reads = {
+            name: digests_of(edition.rendered(captions).digests, frames)
+            for name, captions in zip(PICTURES, (True, False), strict=True)
+        }
         captioned, uncaptioned = reads["captioned"][:, 0], reads["uncaptioned"][:, 0]
         differing = [int(frame) for frame in np.nonzero(captioned != uncaptioned)[0]]
         outside = {
@@ -331,7 +335,7 @@ def compare_pictures(edition: Edition) -> dict:
         **bound,
         "band_rows": list(band),
         "frames": frames,
-        "outside": outside or {"not_compared": "a picture was drawn with other band rows"},
+        "outside": outside or {"not_compared": not_compared},
         "inside": inside,
         "psnr": psnr,
         "findings": findings,

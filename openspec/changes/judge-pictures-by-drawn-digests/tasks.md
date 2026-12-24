@@ -15,8 +15,8 @@
       the spans, and `renderer.record_render` writes `digests_path`, `digests_sha256`, `band_rows`,
       `psnr_floor_db`, `lowest_psnr_db` and `lowest_psnr_frame` into the receipt and refuses a
       picture under the floor, naming the command that draws it again. Done when
-      `tests/picture/test_renderer.py` shows a receipt of both kinds, a refused low frame and a
-      changed bitstream being none.
+      `tests/picture/test_renderer.py` shows a receipt of both kinds and a changed bitstream being
+      none, and `tests/picture/test_rendering.py` a refused low frame and a lossless one passed.
 - [x] 1.4 Bind the digests file in `Rendered.digests`, `rendering.validate_picture` and
       `renderer.command(stage, output, fps, drawn_in, band_rows, digests, encode)`. Done when
       `tests/picture/test_rendering.py` shows a receipt whose digests are missing or differ refused.

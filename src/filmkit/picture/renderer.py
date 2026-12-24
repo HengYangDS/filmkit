@@ -17,9 +17,10 @@ A render receipt (`record_render`) states what ran, read when it runs and never 
 constants: the canvas package with its version and the integrity npm recorded when it installed
 it (`installed`), the native library the renderer's processes loaded, by its path and SHA-256,
 with the package that holds it (`drawn_by`), the text renderer the canvas ran, the operating
-system, and the renderer's own report: the spans, the frames it gave its encoders and
-`drawn_sha256`, a digest of every drawn frame's pixels. Two draws of one stage state the same
-digest; their encoded bytes are not compared.
+system, and the renderer's own report: the spans, the frames it gave its encoders, the band rows
+and the digests file of every drawn frame's rows outside and inside the band with its SHA-256,
+and, where it encoded, the lowest luma PSNR of any frame and its frame. Two draws of one stage
+state the same digests; their encoded bytes are not compared.
 
 The engine pins one build: the version `RENDERER_VERSION` of the package with the integrity
 `INTEGRITY` names, and the native library `BINARY_SHA256` names, which is the one the binary
@@ -428,7 +429,15 @@ def record_render(
         msg = "The renderer exited 0 and reported no drawn frames"
         raise PictureError(msg)
     floor = record["lowest_psnr_db"]
-    if encoded and (not isinstance(floor, (int, float)) or floor < encoding.PSNR_FLOOR_DB):
+    if encoded and "lowest_psnr_db" not in report:
+        msg = f"The {picture} picture's encode stated no luma PSNR"
+        raise PictureError(msg)
+    # A floor of None is every frame lossless: the renderer states no finite PSNR for them.
+    if (
+        encoded
+        and floor is not None
+        and (not isinstance(floor, (int, float)) or floor < encoding.PSNR_FLOOR_DB)
+    ):
         msg = (
             f"The {picture} picture's encode fell to {floor} dB at frame "
             f"{record['lowest_psnr_frame']}, under the {encoding.PSNR_FLOOR_DB} dB floor"

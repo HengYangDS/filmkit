@@ -231,6 +231,88 @@ def test_a_receipt_is_refused_for_what_it_lacks_and_by_that_name(staged):
         picture_rendering.validate_picture_binding(edition, portable)
 
 
+def test_a_receipt_whose_digests_file_is_missing_or_another_is_refused(staged):
+    edition = staged
+    receipt = completed_receipt(edition)
+    rendered = edition.rendered()
+    rendered.digests.unlink()
+    with pytest.raises(PictureError, match="digests file .* do not agree; draw the picture"):
+        picture_rendering.validate_picture_binding(edition, receipt)
+    rendered.digests.write_bytes(b"\x02" * 8)
+    with pytest.raises(PictureError, match="do not agree"):
+        picture_rendering.validate_picture_binding(edition, receipt)
+    receipt["digests_sha256"] = repository.sha(rendered.digests)
+    receipt["frames"] = 2
+    with pytest.raises(PictureError, match="do not agree"):
+        picture_rendering.validate_picture_binding(edition, receipt)
+
+
+def test_rendering_needs_the_current_caption_proof(staged):
+    edition = staged
+    edition.caption_proof.unlink()
+    missing = "caption proof is missing; run filmkit build prove-captions:zh"
+    with pytest.raises(PictureError, match=missing):
+        picture_rendering.render_picture(edition, 60)
+
+
+def test_a_render_under_the_psnr_floor_is_refused_after_its_receipt_naming_the_command(
+    staged, tmp_path, monkeypatch
+):
+    edition = staged
+    fake = renderer(
+        tmp_path,
+        """
+        output = sys.argv[sys.argv.index("--output") + 1]
+        with open(output, "w") as picture:
+            picture.write("rendered picture")
+        report(lowest_psnr_db=44.0, lowest_psnr_frame=5)
+        """,
+    )
+    with pytest.raises(PictureError) as refused:
+        render(monkeypatch, edition, fake, 60)
+    said = str(refused.value)
+    assert "encode fell to 44.0 dB at frame 5, under the 45.0 dB floor" in said
+    assert "draw it again: filmkit build render-picture:zh, after removing " in said
+    receipt = repository.read(edition.render_receipt)
+    assert (receipt["lowest_psnr_db"], receipt["lowest_psnr_frame"]) == (44.0, 5)
+
+
+def test_a_render_whose_frames_are_all_lossless_passes_the_floor(staged, tmp_path, monkeypatch):
+    edition = staged
+    fake = renderer(
+        tmp_path,
+        """
+        output = sys.argv[sys.argv.index("--output") + 1]
+        with open(output, "w") as picture:
+            picture.write("rendered picture")
+        report(lowest_psnr_db=None, lowest_psnr_frame=None)
+        """,
+    )
+    render(monkeypatch, edition, fake, 60)
+    receipt = repository.read(edition.render_receipt)
+    assert (receipt["lowest_psnr_db"], receipt["lowest_psnr_frame"]) == (None, None)
+
+
+def test_a_render_that_states_no_psnr_is_refused(staged, tmp_path, monkeypatch):
+    edition = staged
+    fake = renderer(
+        tmp_path,
+        """
+        output = sys.argv[sys.argv.index("--output") + 1]
+        with open(output, "w") as picture:
+            picture.write("rendered picture")
+        report()
+        path = pathlib.Path(sys.argv[sys.argv.index("--report") + 1])
+        said = json.loads(path.read_text())
+        said.pop("lowest_psnr_db")
+        said.pop("lowest_psnr_frame")
+        path.write_text(json.dumps(said))
+        """,
+    )
+    with pytest.raises(PictureError, match="encode stated no luma PSNR"):
+        render(monkeypatch, edition, fake, 60)
+
+
 def test_rendering_records_a_completed_render_that_binds(staged, root, tmp_path, monkeypatch):
     edition = staged
     fake = renderer(

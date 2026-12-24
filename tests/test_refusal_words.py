@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import filmkit.picture.equivalence as equivalence
+import filmkit.repository as repository
 from filmkit.graph import chain, target
 from filmkit.production import Edition
 
@@ -29,9 +30,15 @@ def test_a_node_is_named_by_the_verb_that_builds_it():
     assert target("check-picture", "zh") == "filmkit build check-picture:zh"
     assert target("check") == "filmkit build check"
     assert Edition("zh").unassembled().args[0].endswith("run filmkit build assemble:zh")
-    assert equivalence.render_command(Edition("en"), True) == "filmkit build render-picture:en"
+    assert equivalence.render_command(Edition("en"), True) == (
+        "filmkit build render-picture:en, after removing "
+        f"{repository.relative(Edition('en').rendered(True).file)}"
+    )
     uncaptioned = equivalence.render_command(Edition("zh"), False)
-    assert uncaptioned == "filmkit build render-picture-uncaptioned:zh"
+    assert uncaptioned == (
+        "filmkit build render-picture-uncaptioned:zh, after removing "
+        f"{repository.relative(Edition('zh').rendered(False).file)}"
+    )
 
 
 def test_no_string_of_the_engine_names_a_node_to_run_without_its_verb_or_names_produce():

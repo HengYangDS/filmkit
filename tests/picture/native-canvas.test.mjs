@@ -316,7 +316,7 @@ const failing = (range = false) => `window.renderFrame = (seconds) => {
 
 /* A stand-in for FFmpeg in a folder beside the stage, which it returns: it reads `frames` frames of the stage, or all
  * its input where none are named, writes its output and exits 0. */
-async function encoderStandIn(folder, frames = null) {
+async function encoderStandIn(folder, frames = null, { value = "50.00", short = 0 } = {}) {
   const bin = join(folder, "..", "bin");
   await mkdir(bin, { recursive: true });
   const reads = frames === null ? "cat" : `head -c ${1920 * 1080 * 4 * frames}`;
@@ -334,7 +334,7 @@ rm -f "$vstats.in"
 count=$((bytes / ${1920 * 1080 * 4}))
 : > "$vstats"
 i=0
-while [ "$i" -lt "$count" ]; do echo "frame=$i PSNR= 50.00" >> "$vstats"; i=$((i + 1)); done
+while [ "$i" -lt $((count - ${short})) ]; do echo "frame=$i PSNR= ${value}" >> "$vstats"; i=$((i + 1)); done
 echo "a span" > "$output"
 exit 0
 `;
@@ -354,6 +354,32 @@ test("a render whose encoder takes fewer frames than its span did not finish, th
     ),
     (error) => error.code === 2 && /The encoder took \d+ of 60 frames/.test(error.stderr),
   );
+});
+
+test("a render whose encoder states fewer frames of PSNR than its span did not finish", async () => {
+  const folder = await stage("zh");
+  const bin = await encoderStandIn(folder, null, { short: 1 });
+  await assert.rejects(
+    run(
+      process.execPath,
+      [MODULE, "render", folder, ...settings(join(folder, "..", "o.mp4"))],
+      started(bin),
+    ),
+    (error) => error.code === 2 && /The encoder stated 59 of 60 frames of PSNR/.test(error.stderr),
+  );
+});
+
+test("a render whose every frame is lossless states no finite PSNR and still finishes", async () => {
+  const folder = await stage("zh");
+  const bin = await encoderStandIn(folder, null, { value: "inf" });
+  const { stdout } = await run(
+    process.execPath,
+    [MODULE, "render", folder, ...settings(join(folder, "..", "o.mp4"))],
+    started(bin),
+  );
+  const report = JSON.parse(stdout);
+  assert.equal(report.lowest_psnr_db, null);
+  assert.equal(report.lowest_psnr_frame, null);
 });
 
 test("a render that cannot write its report did not finish", async () => {
@@ -448,6 +474,22 @@ test("a draw without an encoder writes digests equal to an encoded draw's and st
   assert.equal(report.lowest_psnr_db, undefined);
   assert.deepEqual(await readFile(digests), encoded.digests);
   assert.equal(existsSync(output), false);
+});
+
+test("a band that is missing or malformed is a wrong invocation, refused before drawing", async () => {
+  const folder = await stage("zh");
+  const base = [
+    ...[MODULE, "render", folder],
+    ...["--output", join(folder, "..", "no-band.mp4"), "--fps", "30", "--group", "15"],
+    ...["--digests", join(folder, "..", "no-band.digests"), "--encoder", JSON.stringify(ENCODER)],
+    ...["--text-renderer", "system"],
+  ];
+  for (const extra of [[], ["--band", "20-10"], ["--band", "a-b"], ["--band", "20"]]) {
+    await assert.rejects(
+      run(process.execPath, [...base, ...extra], started()),
+      (error) => error.code === 2 && /--band names rows as <top>-<bottom>/.test(error.stderr),
+    );
+  }
 });
 
 test("the band divides the frame's digests", async () => {

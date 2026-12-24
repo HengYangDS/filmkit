@@ -37,7 +37,8 @@ Read at `11a3fdba`:
 
 - A stronger encoder check: a small part of one frame written wrong with a small PSNR move stays
   unseen, as decision 3 states.
-- Any change to the pictures' encoding options or their bytes.
+- Any change to the pictures' encoded bytes or codec settings; the encoder's PSNR flag states a
+  measurement and leaves the bytes as they were.
 - Span-keyed incremental rendering (decision 7).
 
 ## Decisions
@@ -79,8 +80,8 @@ Read at `11a3fdba`:
    - `render-draft`, `render-picture` and `render-picture-uncaptioned` wait for it and read the
      band from it (`equivalence.require_caption_proof`, scaled by `equivalence.band_rows`);
      `compare-pictures` binds the proof record and requires it current.
-   - **Where it stands:** it joins the `picture` group and `render-draft`'s `waits`; its inputs are
-     the composed script and timeline.
+   - **Where it stands:** it joins the `audit` group (the `picture` group's target carries it in
+     its closure) and `render-draft`'s `waits`; its inputs are the composed script and timeline.
 5. **`compare-pictures` reads digests and nothing decodes.**
    - Both pictures validate; the proof is current and passed; each receipt's `band_rows` equals the
      band scaled for the picture's height (a picture drawn with another band is refused, naming its
