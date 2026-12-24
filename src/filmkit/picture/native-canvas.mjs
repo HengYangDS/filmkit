@@ -262,6 +262,9 @@ async function drawSpan(
     for (let frame = first, given = 0; frame < last; frame++, given++) {
       drawFrame(picture, frame, fps);
       write(picture.canvas.data(), given);
+      // canvas.data() copies the whole picture (33 MB at UHD); a tight loop never lets the collector run, and the
+      // copies pile up until the process is killed (ethos-film, 24 December 2026: 9.8 GB at 300 frames).
+      await new Promise((resolve) => setImmediate(resolve));
     }
     return { digests, psnr: null };
   }

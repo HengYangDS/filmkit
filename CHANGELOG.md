@@ -4,6 +4,14 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **A draw without an encoder keeps its memory bounded** (OpenSpec Change `repair-no-encoder-draw`).
+  The renderer's no-encoder path (`qualify-renderer`) copied the whole picture on every frame and
+  never yielded between frames, so the copies piled up until the process was killed: 10.3 GB at 300
+  UHD frames, where a draw of 51,960 frames was ended by SIGKILL. It now yields to the event loop
+  after each frame. Digests and pictures are unchanged.
+
 ## [0.52.0] - 2026-12-24
 
 ### Changed
