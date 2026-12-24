@@ -9,5 +9,5 @@
 ## 2. Record and acceptance
 
 - [x] 2.1 Spec delta for `picture-gates` and `caption-equivalence`; `CHANGELOG.md` under `[Unreleased]` records the fix.
-- [ ] 2.2 `openspec validate measure-texts-by-their-faces --strict` and the Markdown check pass.
+- [x] 2.2 `openspec validate measure-texts-by-their-faces --strict` and the Markdown check pass.
 - [ ] 2.3 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/measure-texts-by-their-faces/`.
