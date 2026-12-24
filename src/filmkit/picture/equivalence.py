@@ -1,115 +1,76 @@
 """Prove that an edition's uncaptioned picture differs from its captioned one only by its captions.
 
+`prove_captions` runs the composition's proof before any render: the caption-equivalence tool
+(`picture/caption-equivalence.mjs`) runs the composition headlessly on the edition's timeline and
+on the same timeline with no captions, at every caption's start, middle and end and every half
+second, and requires each uncaptioned frame's paints to be the captioned frame's less its caption
+paints, the texts painted outside every scene that carry a cue's display text and that the frame's
+layout names as captions. It writes the edition's caption proof record, binding the composition,
+the timeline and the engine version, with the band of rows the caption paints cover in the
+composition's 1,080-row frame. A render reads its band from that record and draws with it, stating
+two digests of every frame: of the rows outside the band and of the rows inside it.
+
 `compare_pictures` runs once both pictures are made and valid
 (`filmkit.picture.rendering.validate_picture`) and before packaging, which requires its passing
-record (`require_equivalence`). Two renders of one stage, which should show the same frames, are
-compared by `compare_renders`, the second level alone with no row left out, for the renderer's
-qualification (`filmkit.picture.qualification`). The two pictures, each drawn from its own stage,
-are compared at two levels:
-
-- the composition: the caption-equivalence tool (`picture/caption-equivalence.mjs`) runs the
-  composition headlessly on the edition's timeline and on the same timeline with no captions, at
-  every caption's start, middle and end and every half second, and requires each uncaptioned
-  frame's paints to be the captioned frame's less its caption paints, the texts painted outside
-  every scene that carry a cue's display text and that the frame's layout names as captions. Any
-  other difference refuses the edition, so a film that paints anything else from its captions is
-  refused. The tool reports the band of rows the caption paints cover.
-- the encoded pictures: both rendered pictures are decoded at every half second and at every
-  caption's start, middle and end frame, and compared outside the caption band, widened by
-  `BAND_MARGIN` rows of the 1080-row frame on each side and out to the encoder's 16-pixel blocks.
-  In each frame the mean absolute difference of every `TILE`-row square of the luma and chroma
-  planes must stay within `TILE_LIMIT`, and the PSNR of all compared samples at or above
-  `PSNR_FLOOR_DB`. The tile limit is the structural guard, which a missing label exceeds in its
-  tile; the floor only has to catch a difference spread thinly across the whole frame, and lies
-  below the encoders' noise at a keyframe of the films' denser pictures. Every frame of both
-  pictures is then scanned for a fault that lasts one frame (`filmkit.picture.faults`): outside
-  the band the two pictures are compared sample by sample, and inside it each picture against its
-  own neighbouring frames. A fault names the picture that holds it, and the refusal the command
-  that renders that picture again; a refusal whose every finding `repair-pictures` can repair
-  (`faults.repairable`) names that command as its next step. The same scan measures the edge
-  slivers (`filmkit.picture.slivers`): the samples more than 40 levels apart in each frame's
-  densest 32-pixel block outside the band. The record keeps the one-frame transients and the
-  slivers within the declared bound, and a frame beyond it is refused like a fault.
+record (`require_equivalence`). It decodes nothing: it reads both pictures' digests, and refuses
+every frame whose outside-band digest differs between the captioned and the uncaptioned picture,
+and in each picture every frame whose inside-band digest differs from both its neighbours' while
+those two are equal. Each refusal names the command that draws the picture again. The band rows
+are the proof's band scaled to the picture's rows, first rounded down and last up.
 
 The record, build/evidence/editions/<code>/caption-equivalence.json below its run's key folder
-(`filmkit.graph.places`), binds the composition, the timeline, the engine version and both
-pictures' stage documents, files and receipts, and holds
-each level's measures and its findings; a refusal raises `PictureError` after it is written.
+(`filmkit.graph.places`), binds the composition, the timeline, the engine version, the caption
+proof and both pictures' stage documents, files, receipts and digests, and holds the band rows the
+frames were compared at, the frames that differ outside the band, each picture's inside-band
+outliers and lowest luma PSNR, and its findings; a refusal raises `PictureError` after it is
+written.
 
-Run by `filmkit build compare-pictures:<code>`.
+Run by `filmkit build prove-captions:<code>` and `filmkit build compare-pictures:<code>`.
 """
 
 from __future__ import annotations
 
-import contextlib
 import json
-import math
-import subprocess
-import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
 
-import filmkit.child_processes as child_processes
 import filmkit.graph.runs as seam
-import filmkit.media as media
-import filmkit.picture.faults as faults
 import filmkit.released as released
 import filmkit.repository as repository
 import filmkit.surface as surface
 import filmkit.tools as tools
 from filmkit.graph import target
-from filmkit.picture import composition
+from filmkit.picture import composition, encoding
 from filmkit.picture.rendering import PICTURE_SIZE, PictureError, validate_picture
 from filmkit.specification import FPS
 
 if TYPE_CHECKING:
     from filmkit.production import Edition
 
-# The composition-level report and the work of a comparison, below the film's root.
+# The work of a comparison, below the film's root.
 WORK = Path("build/runtime/work/caption-equivalence")
-# Seconds between the instants both levels sample beside every caption's start, middle and end.
+# Seconds between the instants the composition's proof samples beside every caption's start,
+# middle and end.
 STEP = 0.5
 # The frame the composition draws in, whose rows the caption band is given in.
 COMPOSITION_HEIGHT = 1080
-# Rows of the 1080-row frame that widen the caption band on each side, and the encoder's block,
-# in picture pixels, out to whose edges it is widened.
-BAND_MARGIN = 24
-BLOCK = 16
-# The side of a compared tile in rows of the 1080-row frame, the largest mean absolute difference
-# in 8-bit levels a tile may show, and the lowest PSNR in dB of a frame's compared samples. On the
-# sample film the encoder's noise between the two pictures reached 1.51 levels and 60.2 dB at
-# worst, and a picture missing one label outside the captions 17.2 and 24.8 levels in its tile.
-# The sample's frames are sparse: the essentials film's pairs reached 53.69 and 54.78 dB, and the
-# ETHOS film's Chinese pair fell to 49.76 dB at one of its 2,495 compared frames, frame 50580, a
-# keyframe of both encodes (an I-frame every 12 frames), where the difference spread thinly over
-# the whole content box, its largest tile 1.847 levels and its largest sample 47, while the frames
-# around it measured about 72 and 62 dB and the composition-level comparison found no differing
-# paint. The tile limit catches a missing label; the floor catches a diffuse difference across the
-# frame, such as a uniform shift of 2 levels, which measures 42.1 dB, and passes that keyframe
-# noise with a margin of 4.8 dB.
-TILE = 32
-TILE_LIMIT = 4.0
-PSNR_FLOOR_DB = 45.0
-# How many of the frames that differ most the record lists.
+# How many findings the record lists in full; it counts them all.
 WORST = 10
-# Seconds a picture's decode may take.
-DECODE_DEADLINE = 7200
-# What a comparison of two renders records of every decoded frame, and what decides nothing: the
-# frames that decode identically, the first that does not, and the lowest PSNR of any frame,
-# with that frame.
-DECODED = ("identical_frames", "first_differing_frame", "lowest_psnr_db", "lowest_psnr_frame")
+# The names of the two pictures, as a refusal speaks of them.
+PICTURES = ("captioned", "uncaptioned")
 
 
 def picture_places(edition: Edition, captions: bool) -> dict[str, Path]:
     """The files a record binds of one picture, by the key of each one's SHA-256: its stage
-    document, its file and its receipt."""
+    document, its file, its receipt and its digests."""
     rendered = edition.rendered(captions)
     return {
         "stage_sha256": rendered.page,
         "picture_sha256": rendered.file,
         "receipt_sha256": rendered.receipt,
+        "digests_sha256": rendered.digests,
     }
 
 
@@ -119,24 +80,44 @@ def picture_bindings(edition: Edition, captions: bool) -> dict:
 
 
 def bound_inputs(edition: Edition) -> dict[str, Path]:
-    """The inputs a record binds besides the pictures (`picture_places`), by the key of each
-    one's SHA-256: the composition and the timeline."""
+    """The inputs the caption proof binds besides the engine, by the key of each one's SHA-256:
+    the composition and the timeline."""
     return {
         "composition_sha256": composition.place(),
         "timeline_sha256": edition.timeline,
     }
 
 
-def current_bindings(edition: Edition) -> dict:
-    """The inputs a record binds: the composition, the timeline, the engine and both pictures."""
+def proof_bindings(edition: Edition) -> dict:
+    """What the caption proof binds: the composition, the timeline and the engine version."""
     return {
         **{key: repository.sha(path) for key, path in bound_inputs(edition).items()},
         "engine_version": released.version(),
+    }
+
+
+def current_bindings(edition: Edition) -> dict:
+    """The inputs the equivalence record binds: the proof's, the proof itself and both
+    pictures."""
+    return {
+        **proof_bindings(edition),
+        "caption_proof_sha256": repository.sha(edition.caption_proof),
         "pictures": {
             name: picture_bindings(edition, captions)
             for name, captions in (("captioned", True), ("uncaptioned", False))
         },
     }
+
+
+def band_rows(band: dict | None, height: int) -> tuple[int, int]:
+    """The caption band's rows in a picture of `height` rows: the band's top rounded down and
+    its bottom rounded up, from the composition's 1,080 rows; no rows and no band at all, the
+    whole frame outside, without a band."""
+    if band is None:
+        return (0, 0)
+    top = max(0, band["top"] * height // COMPOSITION_HEIGHT)
+    bottom = min(height, -(-band["bottom"] * height // COMPOSITION_HEIGHT))
+    return (top, bottom)
 
 
 def composition_report(edition: Edition, work: Path) -> dict:
@@ -149,370 +130,210 @@ def composition_report(edition: Edition, work: Path) -> dict:
     return repository.read(report)
 
 
-def sampled_frames(timeline: dict, frames: int) -> list[int]:
-    """The frames the encoded level compares of a film of `frames` frames: every STEP seconds
-    and every caption's start, middle and end frame, each once, in order."""
-    last = frames - 1
-    frames = set(range(0, last + 1, round(STEP * FPS)))
-    for cue in timeline.get("captions", []):
-        for t in (cue["start"], (cue["start"] + cue["end"]) / 2, cue["end"]):
-            frames.add(min(last, max(0, math.floor(t * FPS))))
-    return sorted(frames)
-
-
-def excluded_rows(band: dict | None, height: int) -> tuple[int, int]:
-    """The rows of a picture of `height` rows left out of the comparison: the caption band,
-    widened by BAND_MARGIN on each side and out to BLOCK edges; none without a band."""
-    if band is None:
-        return (0, 0)
-    scale = height / COMPOSITION_HEIGHT
-    top = max(0, math.floor((band["top"] - BAND_MARGIN) * scale / BLOCK) * BLOCK)
-    bottom = min(height, math.ceil((band["bottom"] + BAND_MARGIN) * scale / BLOCK) * BLOCK)
-    return (top, bottom)
-
-
-def selection(frames: list[int]) -> str:
-    """An FFmpeg select expression true at exactly these frames: every STEP seconds by its
-    remainder, and each other frame by its number, the sum balanced so that its depth stays
-    logarithmic."""
-    step = round(STEP * FPS)
-    terms = [f"not(mod(n,{step}))", *(f"eq(n,{frame})" for frame in frames if frame % step)]
-    while len(terms) > 1:
-        paired = [f"({a}+{b})" for a, b in zip(terms[::2], terms[1::2], strict=False)]
-        terms = paired + terms[len(paired) * 2 :]
-    return terms[0]
-
-
-def decode_command(path: Path, frames: list[int]) -> list[str]:
-    """The FFmpeg command that decodes a picture's sampled frames as raw 8-bit 4:2:0 frames."""
-    return [
-        "ffmpeg",
-        "-v",
-        "error",
-        "-nostdin",
-        "-i",
-        str(path),
-        "-map",
-        "0:v:0",
-        "-vf",
-        f"select='{selection(frames)}'",
-        "-fps_mode",
-        "passthrough",
-        "-f",
-        "rawvideo",
-        "-pix_fmt",
-        "yuv420p",
-        "pipe:1",
-    ]
-
-
-def compare_decoded(
-    pictures: dict[str, Path],
-    size: tuple[int, int],
-    frames: list[int],
-    rows: tuple[int, int],
-    work: Path,
-) -> list[dict]:
-    """Decode both pictures' sampled frames side by side and measure each pair; refused unless
-    both decodes yield exactly the sampled frames without a message within the deadline."""
-    length = size[0] * size[1] * 3 // 2
-    paths = list(pictures.values())
-    logs = [work / f"decode-{name}.log" for name in pictures]
-    measured = []
-    with contextlib.ExitStack() as stack:
-        errors = [stack.enter_context(log.open("wb")) for log in logs]
-        processes = [
-            subprocess.Popen(
-                decode_command(path, frames),
-                cwd=repository.ROOT,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=error,
-            )
-            for path, error in zip(paths, errors, strict=True)
-        ]
-        # The deadline's thread never keeps the interpreter from exiting, and it is cancelled
-        # whatever cuts the wait for the decodes short.
-        deadline = threading.Timer(DECODE_DEADLINE, lambda: [p.kill() for p in processes])
-        deadline.daemon = True
-        try:
-            with child_processes.held_back():
-                deadline.start()
-            for frame in frames:
-                pair = [process.stdout.read(length) for process in processes]
-                if any(len(data) != length for data in pair):
-                    break
-                a, b = (np.frombuffer(data, dtype=np.uint8) for data in pair)
-                measured.append({"frame": frame, **frame_measures(a, b, size, rows)})
-            extra = [process.stdout.read(1) for process in processes]
-        finally:
-            try:
-                for process in processes:
-                    process.stdout.close()
-                    process.wait()
-            finally:
-                deadline.cancel()
-    messages = [log.read_text(errors="replace").strip() for log in logs]
-    if (
-        any(process.returncode for process in processes)
-        or any(messages)
-        or any(extra)
-        or len(measured) != len(frames)
-    ):
-        shown = "; ".join(message[:300] for message in messages if message)
-        msg = (
-            f"Decoding both pictures gave {len(measured)} of their {len(frames)} sampled "
-            f"frames{': ' + shown if shown else ''}"
-        )
-        raise PictureError(msg)
-    return measured
-
-
-def planes(frame: np.ndarray, size: tuple[int, int]) -> list[np.ndarray]:
-    """A 4:2:0 frame's luma and two chroma planes."""
-    width, height = size
-    luma = width * height
-    return [
-        frame[:luma].reshape(height, width),
-        frame[luma : luma * 5 // 4].reshape(height // 2, width // 2),
-        frame[luma * 5 // 4 :].reshape(height // 2, width // 2),
-    ]
-
-
-def largest_tile(difference: np.ndarray, tile: int) -> float:
-    """The largest mean absolute difference over the tiles of side `tile` that cover a region;
-    the tiles at its right and bottom edges hold the pixels that are left."""
-    if not difference.size:
-        return 0.0
-    rows, columns = range(0, difference.shape[0], tile), range(0, difference.shape[1], tile)
-    sums = np.add.reduceat(np.add.reduceat(difference, rows, axis=0), columns, axis=1)
-    heights = np.diff([*rows, difference.shape[0]])
-    widths = np.diff([*columns, difference.shape[1]])
-    return float((sums / np.outer(heights, widths)).max())
-
-
-def frame_measures(
-    captioned: np.ndarray, uncaptioned: np.ndarray, size: tuple[int, int], rows: tuple[int, int]
-) -> dict:
-    """One frame's measures outside the excluded rows: the largest tile difference of any plane,
-    the PSNR of all compared samples, None where they are identical, and the largest sample
-    difference."""
-    tile = round(TILE * size[1] / COMPOSITION_HEIGHT)
-    largest, squared, count, peak = 0.0, 0.0, 0, 0
-    for scale, a, b in zip(
-        (1, 2, 2), planes(captioned, size), planes(uncaptioned, size), strict=True
-    ):
-        top, bottom = rows[0] // scale, rows[1] // scale
-        for region in (slice(0, top), slice(bottom, a.shape[0])):
-            difference = np.abs(a[region].astype(np.int32) - b[region].astype(np.int32))
-            largest = max(largest, largest_tile(difference, max(1, tile // scale)))
-            squared += float(np.square(difference, dtype=np.float64).sum())
-            count += difference.size
-            peak = max(peak, int(difference.max(initial=0)))
-    mse = squared / count if count else 0.0
-    psnr = None if mse == 0 else round(10 * math.log10(255**2 / mse), 2)
-    return {"largest_tile": round(largest, 3), "psnr_db": psnr, "largest_sample": peak}
-
-
-def differs(measures: dict) -> bool:
-    """Whether a frame's measures exceed the encoder's noise."""
-    psnr = measures["psnr_db"]
-    return measures["largest_tile"] > TILE_LIMIT or (psnr is not None and psnr < PSNR_FLOOR_DB)
-
-
-def encoded_comparison(
-    pictures: dict[str, Path],
-    size: tuple[int, int],
-    count: int,
-    sampled: list[int],
-    rows: tuple[int, int],
-    work: Path,
-) -> dict:
-    """Compare two pictures of one stage as they are encoded, outside the rows given: decoded at
-    the sampled frames and measured against the tile limit and the PSNR floor, then scanned at
-    every one of their `count` frames for one-frame faults, lasting differences and edge slivers
-    (`filmkit.picture.faults`). The one owner of this comparison and of its thresholds: an
-    edition's rendered pair is compared with its caption band left out (`compare_pictures`),
-    and two renders of one stage with no row left out (`compare_renders`)."""
-    with seam.phase("sampled-frames"):
-        measured = compare_decoded(pictures, size, sampled, rows, work)
-    failing = [m for m in measured if differs(m)]
-    worst = sorted(measured, key=lambda m: (-m["largest_tile"], m["psnr_db"] or math.inf))[:WORST]
-    finite = [m["psnr_db"] for m in measured if m["psnr_db"] is not None]
-    report = {
-        "frames": len(measured),
-        "excluded_rows": list(rows),
-        "tile_pixels": round(TILE * size[1] / COMPOSITION_HEIGHT),
-        "tile_limit": TILE_LIMIT,
-        "psnr_floor_db": PSNR_FLOOR_DB,
-        "largest_tile": max((m["largest_tile"] for m in measured), default=0.0),
-        "lowest_psnr_db": min(finite, default=None),
-        "identical_frames": len(measured) - len(finite),
-        "largest_sample": max((m["largest_sample"] for m in measured), default=0),
-        "worst": worst,
-        "failing": failing[:WORST],
-        "failing_frames": len(failing),
-    }
-    with seam.phase("every-frame-scan"):
-        report["every_frame"] = faults.scan(pictures, size, rows, count, FPS, work)
-    return report
-
-
-def encoded_findings(encoded: dict, code: str | None) -> list[str]:
-    """An encoded comparison's findings: the sampled frames that differ beyond the encoders'
-    noise, then the one-frame faults and lasting differences that the scan of every frame found
-    (`faults.findings`). `code` names the edition whose pair it is; two renders of one stage
-    have none, and no finding of theirs speaks of a caption band."""
-    outside = " outside the caption band" if code else ""
-    found = [
-        f"encoded frame {row['frame']}: tile difference {row['largest_tile']} levels, "
-        f"PSNR {row['psnr_db']} dB{outside}"
-        for row in encoded["failing"]
-    ]
-    hidden = encoded["failing_frames"] - len(encoded["failing"])
-    found += [f"encoded: {hidden} more frames differ"] if hidden > 0 else []
-    return found + faults.findings(encoded["every_frame"], code)
-
-
-def findings_of(composition: dict, encoded: dict | None, code: str) -> list[str]:
-    """The record's findings: each composition instant that differs beyond its captions, then the
-    encoded comparison's (`encoded_findings`)."""
+def composition_findings(composition_report: dict) -> list[str]:
+    """The proof's findings: each instant that differs beyond its captions."""
     found = [
         f"composition at {row['time']:.3f} s: the captioned frame paints "
         f"{json.dumps(row['captioned'], ensure_ascii=False)}, the uncaptioned frame "
         f"{json.dumps(row['uncaptioned'], ensure_ascii=False)}"
-        for row in composition["findings"]
+        for row in composition_report["findings"]
     ]
-    hidden = composition["differing_instants"] - len(composition["findings"])
-    found += [f"composition: {hidden} more instants differ"] if hidden > 0 else []
-    return found + (encoded_findings(encoded, code) if encoded is not None else [])
+    hidden = composition_report["differing_instants"] - len(composition_report["findings"])
+    return found + ([f"composition: {hidden} more instants differ"] if hidden > 0 else [])
 
 
-def compare_renders(first: Path, second: Path, work: Path) -> dict:
-    """Compare two renders of one stage, two picture files that should show the same frames, by
-    the measure of a rendered pair (`encoded_comparison`) with no row left out, in `work`.
-
-    A renderer's hardware encode of one stage is not the same from run to run, so two renders
-    are not asked to decode alike: they pass when the comparison finds nothing beyond the
-    encoders' noise, no one-frame fault and no lasting difference, and both hold the same count
-    of frames of the same size. The result holds each render's frames, the comparison's report,
-    its findings and the verdict, and, as facts that decide nothing, how many frames decode
-    identically, the first that does not, and the lowest PSNR of any frame with that frame:
-    one pass over both renders that measures every frame's PSNR, which is infinite where the
-    two frames are equal (`filmkit.media.frame_psnr`, as a rebuilt film is compared with a
-    published one). That pass decides nothing, so its failure refuses nothing either: the
-    facts are then None and `psnr_unmeasured` says why, beside a comparison that has decided.
-    A file whose container states no count of frames is refused in words.
-    """
+def prove_captions(edition: Edition) -> dict:
+    """Prove that the composition's captions paint only their band and write the proof record;
+    refuse a composition that differs."""
+    work = repository.ROOT / WORK / edition.code
     work.mkdir(parents=True, exist_ok=True)
-    pictures = {"first": first, "second": second}
-    streams = {name: media.video_stream(media.probe(path)) for name, path in pictures.items()}
-    counts = {name: stated_frames(pictures[name], stream) for name, stream in streams.items()}
-    sizes = {name: (stream["width"], stream["height"]) for name, stream in streams.items()}
-    encoded, decoded, unmeasured = None, dict.fromkeys(DECODED), None
-    if counts["first"] != counts["second"]:
-        findings = [f"the renders hold {counts['first']} and {counts['second']} frames"]
-    elif sizes["first"] != sizes["second"]:
-        findings = [f"the renders' frames are {sizes['first']} and {sizes['second']} pixels"]
-    else:
-        count, step = counts["first"], round(STEP * FPS)
-        encoded = encoded_comparison(
-            pictures, sizes["first"], count, list(range(0, count, step)), (0, 0), work
-        )
-        findings = encoded_findings(encoded, None)
-        with seam.phase("every-frame-psnr"):
-            psnr, unmeasured = every_frame_psnr(first, second, count)
-        if psnr is not None:
-            unlike = sorted((v, frame) for frame, v in enumerate(psnr) if math.isfinite(v))
-            lowest = unlike[0] if unlike else (None, None)
-            first_unlike = min((frame for _, frame in unlike), default=None)
-            decoded = dict(zip(DECODED, (count - len(unlike), first_unlike, *lowest), strict=True))
-    return {
-        "frames": counts,
-        "comparison": encoded,
-        **decoded,
-        "psnr_unmeasured": unmeasured,
+    bound = proof_bindings(edition)
+    report = composition_report(edition, work)
+    if proof_bindings(edition) != bound:
+        msg = "The composition or the timeline changed while its captions were proved"
+        raise PictureError(msg)
+    findings = composition_findings(report)
+    record = {
+        **bound,
+        "composition": {
+            "report": {
+                "path": repository.relative(work / "composition.json"),
+                "sha256": repository.sha(work / "composition.json"),
+            },
+            **{key: value for key, value in report.items() if key != "findings"},
+        },
         "findings": findings,
         "verdict": "refuse" if findings else "pass",
     }
-
-
-def stated_frames(path: Path, stream: dict) -> int:
-    """The count of frames a picture file's container states for its picture; refused in words
-    for a file that states none, as a stream or a fragment without an index does not."""
-    stated = stream.get("nb_frames")
-    if stated is None or not str(stated).isdigit():
+    repository.write(edition.caption_proof, record)
+    surface.log("prove_captions", verdict=record["verdict"], findings=len(findings))
+    if findings:
         msg = (
-            f"{path.name} states no count of frames in its container ({stated!r}), so two "
-            "renders cannot be compared frame by frame; compare picture files as the renderer "
-            "and the engine write them"
+            f"The {edition.code} composition's captions change more than their band: "
+            + "; ".join(findings)
         )
         raise PictureError(msg)
-    return int(stated)
+    return record
 
 
-def every_frame_psnr(
-    first: Path, second: Path, count: int
-) -> tuple[list[float] | None, str | None]:
-    """Every frame's PSNR between two renders of `count` frames, or else None and why it was
-    not measured: FFmpeg's failure or deadline, or a count of measures other than the frames."""
-    try:
-        psnr = media.frame_psnr(first, second, DECODE_DEADLINE)
-    except media.MediaError as error:
-        return None, str(error)
-    if len(psnr) != count:
-        return None, f"the PSNR of {len(psnr)} of the renders' {count} frames was measured"
-    return psnr, None
+def require_caption_proof(edition: Edition) -> dict:
+    """The edition's current passing caption proof, refused unless it binds the current
+    composition, timeline and engine."""
+    path = edition.caption_proof
+    again = target("prove-captions", edition.code)
+    if not path.is_file():
+        msg = f"The {edition.code} caption proof is missing; run {again}"
+        raise PictureError(msg)
+    record = repository.read(path)
+    stale = [key for key, value in proof_bindings(edition).items() if record.get(key) != value]
+    if stale:
+        msg = f"The {edition.code} caption proof binds another {', '.join(stale)}; run {again}"
+        raise PictureError(msg)
+    if record.get("verdict") != "pass":
+        msg = f"The {edition.code} caption proof did not pass; run {again}"
+        raise PictureError(msg)
+    return record
 
 
-def next_step(record: dict, code: str) -> str:
-    """The clause that names `repair-pictures` as a refused record's next step where the repair
-    accepts the record, and nothing where it would refuse it."""
-    try:
-        faults.repairable(record, code)
-    except PictureError:
-        return ""
-    return f"; next: {faults.REPAIR.format(code=code)}"
+def proof_band(edition: Edition, height: int) -> tuple[int, int]:
+    """The band rows a picture of `height` rows is drawn with: the current proof's band scaled
+    to the picture's rows."""
+    proof = require_caption_proof(edition)
+    return band_rows(proof["composition"]["band"], height)
+
+
+def render_command(edition: Edition, captions: bool) -> str:
+    """The command that draws one of the edition's pictures again."""
+    node = "render-picture" if captions else "render-picture-uncaptioned"
+    return target(node, edition.code)
+
+
+def digests_of(path: Path, frames: int) -> np.ndarray:
+    """A draw's per-frame digests: `frames` rows of the outside-band and inside-band CRC-32."""
+    data = path.read_bytes()
+    if len(data) != frames * 8:
+        msg = f"{path.name} holds {len(data)} bytes of digests, not {frames * 8}"
+        raise PictureError(msg)
+    return np.frombuffer(data, dtype=">u4").reshape(frames, 2)
+
+
+def outliers(inside: np.ndarray) -> list[int]:
+    """The frames that are neither first nor last whose inside-band digest differs from both
+    their neighbours' while those two are equal."""
+    if len(inside) < 3:
+        return []
+    middle = inside[1:-1]
+    found = np.nonzero(
+        (middle != inside[:-2]) & (middle != inside[2:]) & (inside[:-2] == inside[2:])
+    )
+    return [int(frame) for frame in found[0] + 1]
+
+
+def seconds(frame: int) -> str:
+    """A frame's time in the film, as a refusal states it."""
+    return f"{frame / FPS:.3f} s"
 
 
 def compare_pictures(edition: Edition) -> dict:
-    """Compare the edition's two pictures at both levels, write the record and refuse a
+    """Compare the edition's two pictures by their drawn digests, write the record and refuse a
     finding."""
     with seam.phase("validation"):
         for captions in (True, False):
             validate_picture(edition, captions=captions)
     work = repository.ROOT / WORK / edition.code
     work.mkdir(parents=True, exist_ok=True)
+    proof = require_caption_proof(edition)
     bound = current_bindings(edition)
-    timeline = repository.read(edition.timeline)
-    with seam.phase("composition"):
-        composition = composition_report(edition, work)
-    encoded = None
-    if composition["differing_instants"] == 0:
-        files = {r.name: r.file for r in (edition.rendered(True), edition.rendered(False))}
-        rows = excluded_rows(composition["band"], PICTURE_SIZE[1])
-        if rows == (0, PICTURE_SIZE[1]):
-            msg = (
-                f"The {edition.code} caption band {composition['band']} leaves no row of its "
-                f"{PICTURE_SIZE[1]}-row picture outside it, so its pictures cannot be compared; "
-                "narrow the band in the composition's captions"
-            )
-            raise PictureError(msg)
-        frames = edition.runtime_in(timeline) * FPS
-        sampled = sampled_frames(timeline, frames)
-        encoded = encoded_comparison(files, PICTURE_SIZE, frames, sampled, rows, work)
-    if current_bindings(edition) != bound:
-        msg = "A picture, the composition or the timeline changed while they were compared"
+    band = band_rows(proof["composition"]["band"], PICTURE_SIZE[1])
+    if band == (0, PICTURE_SIZE[1]):
+        msg = (
+            f"The {edition.code} caption band {proof['composition']['band']} leaves no row of "
+            f"its {PICTURE_SIZE[1]}-row picture outside it, so its pictures cannot be compared; "
+            "narrow the band in the composition's captions"
+        )
         raise PictureError(msg)
-    findings = findings_of(composition, encoded, edition.code)
-    report = work / "composition.json"
+    receipts = {
+        name: repository.read(edition.rendered(captions).receipt)
+        for name, captions in zip(PICTURES, (True, False), strict=True)
+    }
+    findings: list[str] = []
+    frames = None
+    for name, captions in zip(PICTURES, (True, False), strict=True):
+        got = receipts[name].get("band_rows")
+        if got != list(band):
+            findings.append(
+                f"the {name} picture's receipt names band rows {got}, not the proof's "
+                f"{list(band)}; "
+                f"draw it again: {render_command(edition, captions)}"
+            )
+        if frames is None:
+            frames = receipts[name].get("frames")
+        elif receipts[name].get("frames") != frames:
+            findings.append(
+                f"the two pictures hold {frames} and {receipts[name].get('frames')} frames"
+            )
+    if not isinstance(frames, int):
+        msg = "The pictures' receipts state no count of frames"
+        raise PictureError(msg)
+    reads = {
+        name: digests_of(edition.rendered(captions).digests, frames)
+        for name, captions in zip(PICTURES, (True, False), strict=True)
+    }
+    outside, inside = {}, {}
+    if not findings:
+        captioned, uncaptioned = reads["captioned"][:, 0], reads["uncaptioned"][:, 0]
+        differing = [int(frame) for frame in np.nonzero(captioned != uncaptioned)[0]]
+        outside = {
+            "frames_compared": frames,
+            "differing_frames": len(differing),
+            "differing": differing[:WORST],
+        }
+        both = f"{render_command(edition, True)}, {render_command(edition, False)}"
+        for frame in differing[:WORST]:
+            findings.append(
+                f"frame {frame} ({seconds(frame)}): the captioned and the uncaptioned pictures "
+                f"differ outside the caption band; draw them again: {both}"
+            )
+        hidden = len(differing) - len(differing[:WORST])
+        if hidden:
+            findings.append(f"{hidden} more frames differ outside the caption band")
+        inside_outliers = {}
+        for name, captions in zip(PICTURES, (True, False), strict=True):
+            found = outliers(reads[name][:, 1])
+            inside_outliers[name] = found
+            for frame in found:
+                findings.append(
+                    f"{name} picture frame {frame} ({seconds(frame)}): its draw differs inside "
+                    "the caption band from both neighbours, which are equal; draw it again: "
+                    f"{render_command(edition, captions)}"
+                )
+        inside = {"outliers": inside_outliers}
+    psnr = {}
+    for name, captions in zip(PICTURES, (True, False), strict=True):
+        lowest, at = (
+            receipts[name].get("lowest_psnr_db"),
+            receipts[name].get("lowest_psnr_frame"),
+        )
+        psnr[name] = {"lowest_db": lowest, "lowest_frame": at}
+        if isinstance(lowest, (int, float)) and lowest < encoding.PSNR_FLOOR_DB:
+            findings.append(
+                f"{name} picture: lowest luma PSNR {lowest} dB at frame {at}, under the "
+                f"{encoding.PSNR_FLOOR_DB} dB floor; draw it again: "
+                f"{render_command(edition, captions)}"
+            )
+    if current_bindings(edition) != bound:
+        msg = (
+            "A picture, the caption proof, the composition or the timeline changed while they "
+            "were compared"
+        )
+        raise PictureError(msg)
     record = {
         **bound,
-        "composition": {
-            "report": {"path": repository.relative(report), "sha256": repository.sha(report)},
-            **{key: value for key, value in composition.items() if key != "findings"},
-        },
-        "encoded": encoded or {"not_compared": "the compositions differ beyond their captions"},
+        "band_rows": list(band),
+        "frames": frames,
+        "outside": outside or {"not_compared": "a picture was drawn with other band rows"},
+        "inside": inside,
+        "psnr": psnr,
         "findings": findings,
         "verdict": "refuse" if findings else "pass",
     }
@@ -520,13 +341,13 @@ def compare_pictures(edition: Edition) -> dict:
     surface.log("compare_pictures", verdict=record["verdict"], findings=len(findings))
     if findings:
         msg = f"The {edition.code} pictures differ beyond their captions: " + "; ".join(findings)
-        raise PictureError(msg + next_step(record, edition.code))
+        raise PictureError(msg)
     return record
 
 
 def require_equivalence(edition: Edition) -> dict:
     """The edition's passing equivalence record, refused unless it binds the current pictures,
-    composition, timeline and engine."""
+    caption proof, composition, timeline and engine."""
     path = edition.caption_equivalence
     if not path.is_file():
         again = target("compare-pictures", edition.code)

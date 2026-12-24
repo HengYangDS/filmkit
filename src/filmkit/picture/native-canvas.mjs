@@ -18,11 +18,14 @@
  * writes there; a folder that holds anything else is refused, and the spans are removed before a run and after a join.
  *
  * The report states what ran, as each drawing process read it of itself: the frames given to the encoders, the
- * spans, the text renderer, the native library the canvas loaded (its path, its SHA-256 and the package that holds
- * it) and `drawn_sha256`, the SHA-256 of the CRC-32 of every drawn frame's pixels in the film's order (four bytes
- * each, big-endian). Two draws of one stage state the same digest whatever their span counts; the encoded bytes are
- * not part of it. A CRC-32 costs 1 ms a UHD frame in this thread where a SHA-256 costs 10 ms, which is more than
- * drawing the frame.
+ * spans, the band's rows, the text renderer, the native library the canvas loaded (its path, its SHA-256 and the
+ * package that holds it) and `digests_sha256`, the SHA-256 of the digests file: for every drawn frame in the film's
+ * order, eight bytes big-endian, the CRC-32 of the rows outside the caption band (`--band <top>-<bottom>`, in the
+ * picture's rows) and then of the rows inside it. A CRC-32 costs 1 ms a UHD frame in this thread where a SHA-256
+ * costs 10 ms, which is more than drawing the frame. With `--output` and `--encoder` together the render encodes;
+ * with neither it draws and digests only, starting no encoder and writing no picture, and the report states no PSNR.
+ * An encoder runs with `-flags +psnr` and states each frame's luma PSNR in its `vstats_file`; the report states
+ * `lowest_psnr_db` and the frame it belongs to, read in frame order across the spans.
  *
  * It ends as the engine's tools end (design decision 19 of build-a-film-by-its-verbs): with 1 for what it refuses,
  * a `StageError` of the stage's contract, and with 2 for a wrong invocation. A stage it refuses is a record that names
@@ -41,6 +44,7 @@ import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -48,6 +52,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -62,13 +67,15 @@ import * as surface from "../surface.mjs";
 const SPAN_THREADS = 2;
 const SELF = fileURLToPath(import.meta.url);
 const USAGE =
-  "Usage: node native-canvas.mjs render <stage> --output <picture.mp4> --fps <n> --group <frames> --encoder <json> --text-renderer <name> [--spans <n>] [--work <folder>] [--report <report.json>]";
+  "Usage: node native-canvas.mjs render <stage> --fps <n> --group <frames> --band <top>-<bottom> --digests <file> --text-renderer <name> [--output <picture.mp4> --encoder <json>] [--spans <n>] [--work <folder>] [--report <report.json>]";
 // The pixels' conversion: full-range RGBA to BT.709 in limited range, 4:2:0, with the primaries and the transfer
 // stated on each frame, since FFmpeg takes neither from an output option once a filter has made the frames.
 const CONVERSION =
   "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709";
 // What a render writes in its spans' folder.
-const SPAN_FILE = /^(span-\d+\.(mp4|crc|json)|spans\.txt)$/;
+const SPAN_FILE = /^(span-\d+\.(mp4|vstats|digests|json)|spans\.txt)$/;
+// The PSNR FFmpeg states at the end of each line of a vstats file, in dB of the luma plane.
+const PSNR_LINE = /PSNR=\s*(\S+)/;
 // Node hands a child its input as a socket, whose size FFmpeg reads as its input's size, so every encoder prints
 // this one line at its error level before its first frame and then reads every frame whole. From a shell's pipe
 // the same input prints nothing (18 November 2026, FFmpeg 9.0.2, frames of 8.3 MB).
@@ -91,17 +98,39 @@ export function planSpans(frames, group, spans) {
   return plan;
 }
 
-/** FFmpeg's arguments for the frames of one process: raw RGBA in, converted, and encoded by the options given. */
-export function encoderArguments({ width, height, fps, encoder, threads, faststart, output }) {
+/** FFmpeg's arguments for the frames of one process: raw RGBA in, converted, and encoded by the options given,
+ * with each frame's luma PSNR stated in the `vstats` file. */
+export function encoderArguments({ width, height, fps, encoder, threads, faststart, output, vstats }) {
   return [
     ...["-hide_banner", "-loglevel", "error", "-nostdin", "-y"],
     ...["-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps)],
     ...["-i", "-", "-vf", CONVERSION],
     ...encoder,
+    ...["-flags", "+psnr", "-vstats_file", vstats],
     ...(threads ? ["-threads", String(threads)] : []),
     ...(faststart ? ["-movflags", "+faststart"] : []),
     output,
   ];
+}
+
+/** The luma PSNR values FFmpeg's vstats file states, one per frame, in the order it wrote them. */
+function statedPsnr(vstats) {
+  return readFileSync(vstats, "utf8")
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => {
+      const found = PSNR_LINE.exec(line);
+      if (!found) throw Error(`The encoder's vstats file states no PSNR in a line: ${line}`);
+      return found[1] === "inf" ? Infinity : Number(found[1]);
+    });
+}
+
+/** One frame's digests: the CRC-32 of the rows outside the caption band, then of the rows inside it. */
+function digestFrame(pixels, width, band) {
+  const row = width * 4,
+    top = band[0] * row,
+    bottom = band[1] * row;
+  return [crc32(pixels.subarray(bottom), crc32(pixels.subarray(0, top))), crc32(pixels.subarray(top, bottom))];
 }
 
 /** The native library this process loaded for the canvas: its path, its SHA-256, and the package that holds it by
@@ -203,11 +232,25 @@ function drawFrame(picture, frame, fps) {
   }
 }
 
-/** Draw the frames first to last exclusive into one encoder; the frames' CRC-32, four bytes each. A draw that
- * fails ends the encoder before the failure goes on, and an encoder that takes fewer frames than the span fails it. */
-async function drawSpan(picture, { first, last, fps, encoder, threads, faststart, output }) {
+/** Draw the frames first to last exclusive, into one encoder where encoding and into nothing where not; the frames'
+ * digests, eight bytes each, and the luma PSNR of each frame where encoded. A draw that fails ends the encoder before
+ * the failure goes on, and an encoder that takes fewer frames than the span fails it. */
+async function drawSpan(picture, { first, last, fps, encoder, threads, faststart, output, band, vstats }) {
   const { width, height } = picture.record;
-  const settings = { width, height, fps, encoder, threads, faststart, output };
+  const digests = Buffer.alloc((last - first) * 8);
+  const write = (pixels, given) => {
+    const [outside, inside] = digestFrame(pixels, width, band);
+    digests.writeUInt32BE(outside, given * 8);
+    digests.writeUInt32BE(inside, given * 8 + 4);
+  };
+  if (encoder === null) {
+    for (let frame = first, given = 0; frame < last; frame++, given++) {
+      drawFrame(picture, frame, fps);
+      write(picture.canvas.data(), given);
+    }
+    return { digests, psnr: null };
+  }
+  const settings = { width, height, fps, encoder, threads, faststart, output, vstats };
   const child = spawn("ffmpeg", encoderArguments(settings), {
     stdio: ["pipe", "inherit", "pipe"],
   });
@@ -217,12 +260,11 @@ async function drawSpan(picture, { first, last, fps, encoder, threads, faststart
   const closed = ended(child, (ending) => (status = ending));
   // An encoder that ends early is read from its status, not from the closed pipe.
   child.stdin.on("error", () => {});
-  const checksums = Buffer.alloc((last - first) * 4);
   try {
     for (let frame = first; frame < last && status === null; frame++, given++) {
       drawFrame(picture, frame, fps);
       const pixels = picture.canvas.data();
-      checksums.writeUInt32BE(crc32(pixels), given * 4);
+      write(pixels, given);
       if (!child.stdin.write(pixels))
         await Promise.race([once(child.stdin, "drain").catch(() => {}), closed]);
     }
@@ -238,29 +280,34 @@ async function drawSpan(picture, { first, last, fps, encoder, threads, faststart
   if ((await closed) !== 0) throw Error(`The encoder ended with ${status} at ${output}`);
   if (given !== last - first)
     throw Error(`The encoder took ${given} of ${last - first} frames at ${output}`);
-  return checksums;
+  const psnr = statedPsnr(vstats);
+  if (psnr.length !== given)
+    throw Error(`The encoder stated ${psnr.length} of ${given} frames of PSNR at ${output}`);
+  return { digests, psnr };
 }
 
-/** Draw a film in several spans, each a process of this module, and join them; every frame's CRC-32 in order and
- * what the spans state of themselves. */
+/** Draw a film in several spans, each a process of this module, and join them where encoding; every frame's digests
+ * in order, every frame's luma PSNR where encoded, and what the spans state of themselves. */
 async function drawInSpans(options, plan) {
-  const { stage, work } = options;
+  const { stage, work, band, fps, group, encode } = options;
   mkdirSync(work, { recursive: true });
   const spans = plan.map(([first, last], index) => ({ name: `span-${index}`, first, last }));
   let failed = null;
-  const children = spans.map((span) =>
-    spawn(
+  const children = spans.map((span) => {
+    const output = encode ? join(work, `${span.name}.mp4`) : null;
+    return spawn(
       process.execPath,
       [
-        ...[SELF, "render", stage, "--output", join(work, `${span.name}.mp4`)],
-        ...["--fps", String(options.fps), "--group", String(options.group)],
-        ...["--encoder", JSON.stringify(options.encoder)],
+        ...[SELF, "render", stage, "--digests", join(work, `${span.name}.digests`)],
+        ...["--fps", String(fps), "--group", String(group), "--band", band.join("-")],
         ...["--text-renderer", options.textRenderer],
-        ...["--span", `${span.first}-${span.last}`, "--checksums", join(work, `${span.name}.crc`)],
+        ...(encode ? ["--encoder", JSON.stringify(options.encoder), "--output", output] : []),
+        ...["--vstats", join(work, `${span.name}.vstats`)],
+        ...["--span", `${span.first}-${span.last}`],
       ],
       { stdio: ["ignore", "inherit", "inherit"] },
-    ),
-  );
+    );
+  });
   await Promise.all(
     children.map((child, index) =>
       ended(child, (status) => {
@@ -276,25 +323,30 @@ async function drawInSpans(options, plan) {
     const ended = `Span ${failed.index + 1} of ${spans.length} ended with ${failed.status}`;
     throw failed.status === 1 ? new StageError(ended) : Error(ended);
   }
-  // The list names the spans beside it, in the film's order.
-  writeFileSync(join(work, "spans.txt"), spans.map((span) => `file '${span.name}.mp4'\n`).join(""));
-  const joining = spawn(
-    "ffmpeg",
-    [
-      ...["-hide_banner", "-loglevel", "error", "-nostdin", "-y"],
-      ...["-f", "concat", "-i", join(work, "spans.txt")],
-      ...["-c", "copy", "-movflags", "+faststart", options.output],
-    ],
-    { stdio: ["ignore", "inherit", "inherit"] },
-  );
-  const joined = await ended(joining);
-  if (joined !== 0) throw Error(`The join of ${spans.length} spans ended with ${joined}`);
+  if (encode) {
+    // The list names the spans beside it, in the film's order.
+    writeFileSync(join(work, "spans.txt"), spans.map((span) => `file '${span.name}.mp4'\n`).join(""));
+    const joining = spawn(
+      "ffmpeg",
+      [
+        ...["-hide_banner", "-loglevel", "error", "-nostdin", "-y"],
+        ...["-f", "concat", "-i", join(work, "spans.txt")],
+        ...["-c", "copy", "-movflags", "+faststart", options.output],
+      ],
+      { stdio: ["ignore", "inherit", "inherit"] },
+    );
+    const joined = await ended(joining);
+    if (joined !== 0) throw Error(`The join of ${spans.length} spans ended with ${joined}`);
+  }
   const stated = spans.map((span) => JSON.parse(readFileSync(join(work, `${span.name}.json`))));
   const alike = (fact) => new Set(stated.map((span) => JSON.stringify(fact(span)))).size === 1;
   if (!alike((span) => [span.text_renderer, span.binary]))
     throw Error("The spans did not run one canvas with one text renderer");
   return {
-    checksums: Buffer.concat(spans.map((span) => readFileSync(join(work, `${span.name}.crc`)))),
+    digests: Buffer.concat(spans.map((span) => readFileSync(join(work, `${span.name}.digests`)))),
+    psnr: encode
+      ? spans.flatMap((span) => statedPsnr(join(work, `${span.name}.vstats`)))
+      : null,
     ran: { text_renderer: stated[0].text_renderer, binary: stated[0].binary },
   };
 }
@@ -322,88 +374,126 @@ function whole(values, name, least) {
 
 function readArguments(args) {
   const text = { type: "string" };
-  let parsed, encoder;
+  let parsed, encoder, band;
   try {
     parsed = parseArgs({
       args,
       allowPositionals: true,
       options: {
-        ...{ output: text, fps: text, group: text, encoder: text, "text-renderer": text },
-        ...{ spans: text, work: text, report: text, span: text, checksums: text },
+        ...{ fps: text, group: text, output: text, encoder: text, "text-renderer": text },
+        ...{ spans: text, work: text, report: text, span: text, digests: text, band: text },
+        ...{ vstats: text },
       },
     });
-    encoder = JSON.parse(parsed.values.encoder ?? "null");
+    encoder = parsed.values.encoder === undefined ? null : JSON.parse(parsed.values.encoder);
+    band = (parsed.values.band ?? "").split("-").map(Number);
   } catch (error) {
     throw new UsageError(`${error.message}\n${USAGE}`);
   }
   const { values, positionals } = parsed;
-  if (positionals.length !== 2 || positionals[0] !== "render" || !values.output)
+  if (positionals.length !== 2 || positionals[0] !== "render")
     throw new UsageError(USAGE);
-  if (!Array.isArray(encoder) || !encoder.every((word) => typeof word === "string"))
+  if (values.output === undefined !== (encoder === null))
+    throw new UsageError("--output and --encoder are given together or neither");
+  if (encoder !== null && !(Array.isArray(encoder) && encoder.every((word) => typeof word === "string")))
     throw new UsageError("--encoder names no JSON list of FFmpeg's options");
   if (!values["text-renderer"]) throw new UsageError("--text-renderer names no text renderer");
+  if (!values.digests) throw new UsageError("--digests names no digests file");
+  if (band.length !== 2 || !band.every((row) => Number.isInteger(row) && row >= 0) || band[0] > band[1])
+    throw new UsageError("--band names rows as <top>-<bottom>, whole and top at most bottom");
   const options = {
     stage: resolve(positionals[1]),
-    output: resolve(values.output),
+    output: values.output === undefined ? null : resolve(values.output),
+    encoder,
     fps: whole(values, "fps", 1),
     group: whole(values, "group", 1),
-    encoder,
+    band,
+    digests: resolve(values.digests),
     textRenderer: values["text-renderer"],
     spans: values.spans === undefined ? 1 : whole(values, "spans", 1),
     report: values.report,
-    work: resolve(values.work ?? `${values.output}.spans`),
+    work: resolve(values.work ?? `${values.output ?? values.digests}.spans`),
+    vstats: values.vstats ?? null,
   };
   if (values.span === undefined) return options;
   const [first, last] = values.span.split("-").map(Number);
-  if (
-    !(Number.isInteger(first) && Number.isInteger(last) && 0 <= first && first < last) ||
-    !values.checksums
-  ) {
-    throw new UsageError("--span names frames as <first>-<last> and needs --checksums");
-  }
-  return { ...options, span: { first, last, checksums: values.checksums } };
+  if (!Number.isInteger(first) || !Number.isInteger(last) || first < 0 || first >= last)
+    throw new UsageError("--span names frames as <first>-<last>");
+  return { ...options, span: { first, last } };
 }
 
 /** Render a stage as the arguments ask; the report, or for one span of a film nothing. */
 async function render(args) {
   const options = readArguments(args);
-  const { stage, output, fps, group, encoder, textRenderer, work } = options;
+  const { stage, output, fps, group, encoder, textRenderer, work, band, digests } = options;
+  const record = JSON.parse(readFileSync(join(stage, RECORD), "utf8"));
+  if (band[1] > record.height)
+    throw new UsageError(`--band names rows past the picture's ${record.height} rows`);
+  const encode = encoder !== null;
   // What this process ran, read once it has drawn: the text renderer the canvas holds and the library it loaded.
   const ran = () => ({ text_renderer: getTextRenderer(), binary: loadedLibrary() });
   if (options.span) {
-    const { first, last, checksums } = options.span;
-    const settings = { first, last, fps, encoder, threads: SPAN_THREADS, faststart: false, output };
-    writeFileSync(checksums, await drawSpan(openPicture(stage, textRenderer), settings));
-    writeFileSync(checksums.replace(/\.crc$/, "") + ".json", JSON.stringify(ran()));
+    const { first, last } = options.span;
+    const settings = {
+      first,
+      last,
+      fps,
+      encoder,
+      threads: SPAN_THREADS,
+      faststart: false,
+      output,
+      band,
+      vstats: options.vstats,
+    };
+    const drawn = await drawSpan(openPicture(stage, textRenderer), settings);
+    writeFileSync(digests, drawn.digests);
+    writeFileSync(digests.replace(/\.digests$/, "") + ".json", JSON.stringify(ran()));
     return null;
   }
-  const record = JSON.parse(readFileSync(join(stage, RECORD), "utf8"));
   const frames = Math.round(record.duration * fps),
     plan = planSpans(frames, group, options.spans);
   clearSpans(work);
-  rmSync(output, { force: true });
+  if (output) rmSync(output, { force: true });
   let drawn;
   if (plan.length === 1) {
-    const settings = {
-      first: 0,
-      last: frames,
-      fps,
-      encoder,
-      threads: null,
-      faststart: true,
-      output,
-    };
-    drawn = { checksums: await drawSpan(openPicture(stage, textRenderer), settings), ran: ran() };
+    const scratch = mkdtempSync(join(tmpdir(), "filmkit-render-"));
+    try {
+      drawn = await drawSpan(openPicture(stage, textRenderer), {
+        first: 0,
+        last: frames,
+        fps,
+        encoder,
+        threads: null,
+        faststart: encode,
+        output,
+        band,
+        vstats: join(scratch, "vstats.log"),
+      });
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+    drawn.ran = ran();
   } else {
-    drawn = await drawInSpans(options, plan);
+    drawn = await drawInSpans({ ...options, encode }, plan);
     clearSpans(work);
   }
+  writeFileSync(digests, drawn.digests);
   const report = {
-    frames: drawn.checksums.length / 4,
+    frames: drawn.digests.length / 8,
     spans: plan.length,
+    band_rows: band,
     ...drawn.ran,
-    drawn_sha256: createHash("sha256").update(drawn.checksums).digest("hex"),
+    digests_sha256: createHash("sha256").update(drawn.digests).digest("hex"),
   };
+  if (drawn.psnr !== null) {
+    let lowest = Infinity,
+      at = null;
+    drawn.psnr.forEach((value, frame) => {
+      if (value < lowest) [lowest, at] = [value, frame];
+    });
+    report.lowest_psnr_db = lowest;
+    report.lowest_psnr_frame = at;
+  }
   if (report.frames !== frames) throw Error(`The spans drew ${report.frames} frames of ${frames}`);
   if (options.report) writeFileSync(options.report, JSON.stringify(report, null, 2) + "\n");
   return report;

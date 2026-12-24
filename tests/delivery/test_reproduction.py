@@ -351,7 +351,7 @@ def test_under_another_ffmpeg_audio_and_pictures_are_compared_before_encoding(re
 def test_under_another_ffmpeg_a_picture_drawn_otherwise_is_refused(release, decodes, released):
     packaged_anew(release, "zh")
     receipt = production.Edition("zh").rendered(captions=True).receipt
-    repository.write(receipt, {"picture": "captioned", "drawn_sha256": "0" * 64})
+    repository.write(receipt, {"picture": "captioned", "digests_sha256": "0" * 64})
     release.running = ANOTHER
     films = release.compare()["editions"]["zh"]["films"]
     assert [film["failing"] for film in films] == [["picture"], ["picture"], [], []]

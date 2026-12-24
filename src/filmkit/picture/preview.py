@@ -61,7 +61,11 @@ JUDGED = ("composition_sha256", "timeline_sha256")
 
 
 def preview(
-    code: str, chapter: int | None, span: str | None, audit_only: bool, as_json: bool = True
+    code: str,
+    chapter: int | None,
+    span: str | None,
+    audit_only: bool,
+    as_json: bool = True,
 ) -> int:
     """Preview the stretch of edition `code` that `chapter` or `span` names, or the whole edition;
     with `audit_only`, stage and judge it alone. The exit status: 1 where a gated finding or a
@@ -203,7 +207,11 @@ def judgement(folder: Path, bounds: tuple[int, int], bound: dict, judged: gates.
 
 
 def publish(
-    record: dict, bound: tuple[str, ...], *, as_json: bool = True, stills: list[str] = ()
+    record: dict,
+    bound: tuple[str, ...],
+    *,
+    as_json: bool = True,
+    stills: list[str] = (),
 ) -> None:
     """Write the preview's judgement and each still run at the limit as the document under
     `as_json`, else as the frame; refused where a gated finding or a still run stands."""
@@ -255,9 +263,16 @@ def spent() -> float:
 def draw(picture: Rendered, duration: int) -> None:
     """Draw a captioned stage at 60 fps in the renderer's spans, write its receipt and check the
     picture, as the render of the master draws and checks its own."""
-    command = renderer.command(picture.stage, picture.file, FPS, renderer.spans())
+    command = renderer.command(
+        picture.stage, picture.file, FPS, renderer.spans(), (0, 0), picture.digests
+    )
     renderer.record_render(
-        command, picture.page, picture.file, picture.receipt, renderer.DEADLINE, picture.name
+        command,
+        picture.page,
+        picture.file,
+        picture.receipt,
+        renderer.DEADLINE,
+        picture.name,
     )
     rendering.require_picture_media(picture.file, duration, VIEWING.size)
 

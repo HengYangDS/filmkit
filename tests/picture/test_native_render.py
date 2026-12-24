@@ -81,9 +81,14 @@ def stage(film_root, monkeypatch):
 
 
 def drawn(folder, spans):
-    """Draw a stage at FPS in `spans` spans through the engine's own run and receipt."""
-    output, receipt = folder.with_suffix(f".{spans}.mp4"), folder.with_suffix(f".{spans}.json")
-    command = picture_renderer.command(folder, output, FPS, spans)
+    """Draw a stage at FPS in `spans` spans through the engine's own run and receipt, with the
+    fixture proof's band rows at the stage's 1,080 rows."""
+    output, receipt = (
+        folder.with_suffix(f".{spans}.mp4"),
+        folder.with_suffix(f".{spans}.json"),
+    )
+    digests = folder.with_suffix(f".{spans}.digests")
+    command = picture_renderer.command(folder, output, FPS, spans, (10, 20), digests)
     page = folder / STAGE_PAGE
     return output, picture_renderer.record_render(command, page, output, receipt, 120, "test")
 
@@ -102,7 +107,7 @@ def test_a_native_picture_meets_the_engines_contract_of_a_picture(
     joined, receipt = drawn(folder, 3)
     assert not started.exists()
     # The receipt states what ran: the pinned canvas with the host's text and the native library
-    # its spans loaded, three spans, every frame, and a digest of what was drawn.
+    # its spans loaded, three spans, every frame, and the digest of its digests file.
     assert picture_renderer.unqualified(receipt) is None
     picture_renderer.require_receipt_renderer(receipt)
     library = receipt["renderer"]["binary"]
@@ -112,20 +117,32 @@ def test_a_native_picture_meets_the_engines_contract_of_a_picture(
     )
     assert repository.sha(library["path"]) == picture_renderer.BINARY_SHA256
     assert (receipt["spans"], receipt["frames"], receipt["exit"]) == (3, frames, 0)
-    assert len(receipt["drawn_sha256"]) == 64
+    assert receipt["band_rows"] == [10, 20]
+    assert len(receipt["digests_sha256"]) == 64
+    assert receipt["digests_sha256"] == repository.sha(folder.with_suffix(".3.digests"))
+    assert receipt["lowest_psnr_db"] >= 45.0
     # The film joined from spans is the picture the engine validates: every frame on the grid,
     # no B-frame, and a keyframe at every two seconds and nowhere else.
     media.require_video(
-        media.probe(joined), frames=frames, fps=FPS, size=(1920, 1080), duration=frames // FPS
+        media.probe(joined),
+        frames=frames,
+        fps=FPS,
+        size=(1920, 1080),
+        duration=frames // FPS,
     )
     group = 2 * FPS
     assert media.video_cadence(joined, frames, FPS)["keyframes"] == list(range(0, frames, group))
     # Neither the spans' folder nor the renderer's report is left.
     left = sorted(path.name for path in folder.parent.iterdir())
-    assert left == ["captioned", "captioned.3.json", "captioned.3.mp4"]
+    assert left == [
+        "captioned",
+        "captioned.3.digests",
+        "captioned.3.json",
+        "captioned.3.mp4",
+    ]
     # One process draws the same frames and writes the same keyframes.
     whole, again = drawn(folder, 1)
-    assert (again["spans"], again["drawn_sha256"]) == (1, receipt["drawn_sha256"])
+    assert (again["spans"], again["digests_sha256"]) == (1, receipt["digests_sha256"])
     assert media.video_cadence(whole, frames, FPS)["keyframes"] == list(range(0, frames, group))
 
 
@@ -136,7 +153,7 @@ def test_the_uncaptioned_stage_draws_other_frames_than_the_captioned_one(stage):
     )
     first, second = drawn(captioned, 1)[1], drawn(uncaptioned, 1)[1]
     assert first["frames"] == second["frames"] == Edition("zh").runtime * FPS
-    assert first["drawn_sha256"] != second["drawn_sha256"]
+    assert first["digests_sha256"] != second["digests_sha256"]
 
 
 def test_a_face_that_does_not_register_fails_the_render(stage, film_root):
@@ -146,13 +163,14 @@ def test_a_face_that_does_not_register_fails_the_render(stage, film_root):
     with pytest.raises(picture_rendering.PictureError, match="did not complete"):
         drawn(folder, 1)
     receipt = repository.read(folder.with_suffix(".1.json"))
-    assert (receipt["exit"], receipt["drawn_sha256"]) == (1, None)
+    assert (receipt["exit"], receipt["digests_sha256"]) == (1, None)
 
 
 def test_a_draw_that_fails_midway_fails_the_render_at_once(stage, film_root):
     # The composition draws the first second and then fails, as a scene that fails at one time.
     failing = COMPOSITION.replace(
-        "  picture.fillText(", "  if (seconds > 1) picture.noSuchCall();\n  picture.fillText("
+        "  picture.fillText(",
+        "  if (seconds > 1) picture.noSuchCall();\n  picture.fillText(",
     )
     assert failing != COMPOSITION
     (film_root.path / picture_rendering.COMPOSITION_SCRIPT).write_text(failing)
@@ -164,7 +182,8 @@ def test_a_draw_that_fails_midway_fails_the_render_at_once(stage, film_root):
         # It ended by its own status, far from its deadline of 120 s, with nothing left running.
         assert time.monotonic() - began < 60
         receipt = repository.read(folder.with_suffix(f".{spans}.json"))
-        assert (receipt["exit"], receipt["timed_out"], receipt["drawn_sha256"]) == (1, False, None)
+        ends = (receipt["exit"], receipt["timed_out"], receipt["digests_sha256"])
+        assert ends == (1, False, None)
         found = subprocess.run(["pgrep", "-f", str(folder)], capture_output=True, text=True)
         assert found.stdout.split() == []
 
@@ -178,7 +197,7 @@ def test_a_span_that_a_signal_ends_leaves_the_render_unfinished(stage, tmp_path,
     (encoders / "ffmpeg").chmod(0o755)
     monkeypatch.setenv("PATH", f"{encoders}:{os.environ['PATH']}")
     folder = stage("held", 1920, 1080)
-    first = folder.with_name(folder.name + "-spans") / "span-0.crc"
+    first = folder.with_name(folder.name + "-spans") / "span-0.digests"
 
     def running(named):
         found = subprocess.run(["pgrep", "-f", str(named)], capture_output=True, text=True)
@@ -197,7 +216,11 @@ def test_a_span_that_a_signal_ends_leaves_the_render_unfinished(stage, tmp_path,
     finally:
         ending.join()
     receipt = repository.read(folder.with_suffix(".2.json"))
-    assert (receipt["exit"], receipt["timed_out"], receipt["drawn_sha256"]) == (2, False, None)
+    assert (receipt["exit"], receipt["timed_out"], receipt["digests_sha256"]) == (
+        2,
+        False,
+        None,
+    )
     # Neither span and neither encoder is left.
     assert wait_for(lambda: running(folder) == [], 20)
 
@@ -206,7 +229,8 @@ def test_a_render_asked_to_end_leaves_no_span_and_no_encoder(stage, film_root, p
     # A film at the pictures' frame rate, in two spans, takes long enough to be met midway.
     folder = stage("whole", 1920, 1080)
     output = folder.with_suffix(".mp4")
-    command = picture_renderer.command(folder, output, 60, 2)
+    digests = folder.with_suffix(".digests")
+    command = picture_renderer.command(folder, output, 60, 2, (10, 20), digests)
     asked = processes.python(
         processes.script("command", COMMAND), str(film_root.path), json.dumps(command)
     )

@@ -112,9 +112,10 @@ class EditionRecord(Declared):
     """What an edition's published films were made from, and each film's PSNR floor.
 
     `ffmpeg` states, for each published film, the FFmpeg that encoded it, and `drawn_sha256`
-    each of the edition's UHD pictures by its drawn-frame digest. A record written before the
-    release that added them states neither, and its films are of an unknown encoder; one written
-    while an uncaptioned picture could be derived from the captioned one holds no digest for it.
+    each of the edition's UHD pictures by the digest of its drawn frames' digests file. A record
+    written before the release that added them states neither, and its films are of an unknown
+    encoder; one written while an uncaptioned picture could be derived from the captioned one
+    holds no digest for it.
     """
 
     soundtrack_sha256: Digest
@@ -258,7 +259,7 @@ def drawn(edition: production.Edition) -> dict[str, str]:
     for captions in (True, False):
         picture = edition.rendered(captions)
         if picture.receipt.is_file():
-            digest = json.loads(picture.receipt.read_text()).get("drawn_sha256")
+            digest = json.loads(picture.receipt.read_text()).get("digests_sha256")
             if isinstance(digest, str):
                 found[picture.name] = digest
     return found

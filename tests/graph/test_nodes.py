@@ -204,7 +204,7 @@ SOURCE = Path(chain.__file__).resolve().parents[1]
 
 def test_every_command_the_seam_measures_is_a_node_or_named_with_its_reason(table):
     commands = measured()
-    assert {"check", "narrate", "fit", "repair-pictures", converge.COMMAND} <= commands
+    assert {"check", "narrate", "fit", converge.COMMAND} <= commands
     unnamed = commands - set(table.nodes) - set(chain.NOT_NODES)
     assert unnamed == set()
     assert set(table.nodes).isdisjoint(chain.NOT_NODES)
@@ -286,6 +286,7 @@ OWNERS = {
     "stage-picture": ("filmkit.picture.rendering", "stage_picture"),
     "stage-picture-uncaptioned": ("filmkit.picture.rendering", "stage_picture"),
     "check-picture": ("filmkit.picture.gates", "check_picture"),
+    "prove-captions": ("filmkit.picture.equivalence", "prove_captions"),
     "render-draft": ("filmkit.picture.draft", "render_draft"),
     "render-picture": ("filmkit.picture.rendering", "render_picture"),
     "render-picture-uncaptioned": ("filmkit.picture.rendering", "render_picture"),

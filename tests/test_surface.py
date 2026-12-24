@@ -35,8 +35,6 @@ KEPT = {
     # A person's own step, once a finding on sound: it keeps the thought that holds the finding
     # (design decision 5 of calibrate-the-sound-gates).
     "filmkit.soundtrack.calibration",
-    # R3, one picture runtime.
-    "filmkit.picture.repair",
     "filmkit.picture.still_scan",
     "filmkit.picture.sync_audit",
     # R6, the review's seams.
@@ -67,7 +65,9 @@ def test_every_module_the_package_runs_is_one_that_decision_17_keeps_or_one_reti
     assert not KEPT & set(retired.VERBS)
 
 
-def test_every_retired_command_and_withdrawn_option_refuses_naming_its_replacement(capsys):
+def test_every_retired_command_and_withdrawn_option_refuses_naming_its_replacement(
+    capsys,
+):
     # Each withdrawn option in the suite's own process: the verb refuses it before it runs.
     for verb, withdrawn in cli.WITHDRAWN.items():
         for option, replacement in withdrawn.items():
@@ -82,7 +82,15 @@ def test_every_retired_command_and_withdrawn_option_refuses_naming_its_replaceme
     # With the options the films' gates and tasks pass, so that none of them is read.
     for module, verb in retired.VERBS.items():
         done = subprocess.run(
-            [sys.executable, "-I", "-B", "-m", module, "--read-only", "--technical-only"],
+            [
+                sys.executable,
+                "-I",
+                "-B",
+                "-m",
+                module,
+                "--read-only",
+                "--technical-only",
+            ],
             cwd=repository.ROOT,
             capture_output=True,
             text=True,
@@ -105,7 +113,6 @@ def test_the_register_command_refuses_in_the_suite_s_own_process():
     ("module", "options"),
     [
         ("filmkit.soundtrack.fit", ["--language", "--variants"]),
-        ("filmkit.picture.repair", ["--language", "--attempts"]),
     ],
 )
 def test_the_commands_moved_out_of_the_production_command_name_their_options(module, options):

@@ -20,7 +20,7 @@ Read at `11a3fdba`:
 - Measured on 24 December 2026: a draw without an encoder runs at 162.5 frames a second in four
   processes and 92.0 in one, against 59.0 encoded; the per-frame digests of both equal the encoded
   draw's (`f1a78a68baae006d` over 6,000 UHD frames). FFmpeg 9.1's libx264 with `-flags +psnr
-  -vstats_file` writes each frame's `PSNR` line equal to a decode-and-compare and leaves the
+-vstats_file` writes each frame's `PSNR` line equal to a decode-and-compare and leaves the
   bitstream identical. The DDWG Chinese pictures differ only in rows 1914–1968, inside the band
   956–984 of 1,080 rows scaled to 1,912–1,968.
 

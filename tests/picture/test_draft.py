@@ -31,11 +31,14 @@ DREW = {
 
 def draft_command(stage, draft):
     """The draft's command after the renderer's launcher: one process at 10 fps, the pictures'
-    encoding with a keyframe every two seconds, the host's text renderer."""
+    encoding with a keyframe every two seconds, the proof's band rows and the host's text
+    renderer."""
     work = stage.with_name(stage.name + "-spans")
     return [
-        *["render", str(stage), "--output", str(draft), "--fps", "10", "--group", "20"],
-        *["--encoder", json.dumps(encoding.encoder(10)), "--text-renderer", "system"],
+        *["render", str(stage), "--output", str(draft)],
+        *["--encoder", json.dumps(encoding.encoder(10))],
+        *["--fps", "10", "--group", "20", "--band", "10-20"],
+        *["--digests", str(draft.with_suffix(".digests")), "--text-renderer", "system"],
         *["--spans", "1"],
         *["--work", str(work), "--report", str(work.with_name(work.name + ".json"))],
     ]
@@ -89,7 +92,10 @@ def test_a_draft_is_staged_afresh_and_drawn_in_one_process(film_root, monkeypatc
     assert members == sorted([*declared, "film.json", "index.html", "stage.json"])
     receipt = repository.read(receipt_path)
     assert receipt["command"][:2] == ["nice", "-n"]
-    assert receipt["command"][3:] == [str(film_root.renderer), *draft_command(stage, draft)]
+    assert receipt["command"][3:] == [
+        str(film_root.renderer),
+        *draft_command(stage, draft),
+    ]
     assert [run["argv"] for run in film_root.runs()] == [draft_command(stage, draft)]
     assert (receipt["picture"], receipt["spans"], receipt["exit"]) == ("draft", 1, 0)
     assert (receipt["timed_out"], receipt["deadline_seconds"]) == (False, 60)
@@ -112,13 +118,26 @@ def test_the_draft_renders_at_niceness_10_or_the_callers_with_its_input_closed_i
 def test_the_draft_scan_lands_in_the_draft_s_still_record(film_root, tmp_path):
     edition = Edition("zh")
     film_root.timeline(edition, words=[{"text": "先看", "start": 1.0, "end": 2.0}])
+    film_root.proved(edition)
     # The stand-in draft holds the film's seconds, as the timeline it is scanned against states
     # them: its square moves for four seconds and then stands, under no speech.
     whole = edition.runtime * picture_draft.DRAFT_FPS
     movie = tmp_path / "moving.mp4"
     grey = f"{still_scan.WIDTH}x{still_scan.HEIGHT}"
     encode = ["ffmpeg", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "gray"]
-    encode += ["-s", grey, "-r", "10", "-i", "-", "-c:v", "libx264", "-qp", "0", str(movie)]
+    encode += [
+        "-s",
+        grey,
+        "-r",
+        "10",
+        "-i",
+        "-",
+        "-c:v",
+        "libx264",
+        "-qp",
+        "0",
+        str(movie),
+    ]
     pixels = b"".join(frame.tobytes() for frame in frames(40, whole - 40))
     subprocess.run(encode, input=pixels, check=True, capture_output=True, timeout=60)
     _, draft, _ = places()
@@ -187,6 +206,7 @@ def test_a_draft_with_a_still_picture_is_recorded_and_refused(film_root, monkeyp
     # The square stops after 0.9 s; the picture then stands for 5 s, 4 s of them under speech.
     edition = Edition("zh")
     film_root.timeline(edition, words=[{"text": "先看数据", "start": 1.0, "end": 5.0}])
+    film_root.proved(edition)
     scanning(monkeypatch, 10, 50)
     named = (
         "The zh draft holds a still picture with 3.5 s of speech or more: 0.90-5.90 s with "
@@ -201,6 +221,7 @@ def test_a_draft_with_a_still_picture_is_recorded_and_refused(film_root, monkeyp
 def test_the_limit_has_one_wording_which_the_draft_and_the_scan_ask(film_root, monkeypatch):
     edition = Edition("zh")
     film_root.timeline(edition, words=[{"text": "先看数据", "start": 1.0, "end": 5.0}])
+    film_root.proved(edition)
     scanning(monkeypatch, 10, 50)
     # Worded otherwise in its one place (`still_scan.limit_words`), the limit reads so in the
     # draft's refusal and in the scan's own refusal.

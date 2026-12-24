@@ -133,11 +133,22 @@ def cover_refusal(status: int, report: Path, cover: str, painting: Path) -> str 
 def cover_check(edition: Edition) -> None:
     """Paint the cover the edition's composition draws and compare it with the tracked cover,
     refusing a tracked cover other than the painting (`cover_refusal`)."""
-    painting, report = work("cover-{code}.png")(edition), work("cover-{code}.json")(edition)
+    painting, report = (
+        work("cover-{code}.png")(edition),
+        work("cover-{code}.json")(edition),
+    )
     stage_folder = repository.relative(edition.rendered().stage)
-    arguments = ["cover", stage_folder, str(edition.cover), repository.relative(painting)]
+    arguments = [
+        "cover",
+        stage_folder,
+        str(edition.cover),
+        repository.relative(painting),
+    ]
     refused = cover_refusal(
-        tools.run("player-check", arguments, stdout=report), report, edition.cover, painting
+        tools.run("player-check", arguments, stdout=report),
+        report,
+        edition.cover,
+        painting,
     )
     if refused:
         raise tools.ToolError(refused)
@@ -294,8 +305,15 @@ TABLE = (
         run=lambda e: picture_gates.check_picture(e),
     ),
     Node(
+        "prove-captions",
+        lambda e: pictured(e) | named(equivalence.bound_inputs(e)),
+        only("caption_proof", lambda e: e.caption_proof),
+        "light",
+        run=lambda e: equivalence.prove_captions(e),
+    ),
+    Node(
         "render-draft",
-        staging,
+        lambda e: staging(e) | {"caption_proof": e.caption_proof},
         lambda e: {
             "draft_stage": Folder(e.draft_stage, "**/*"),
             "draft_picture": e.draft_picture,
@@ -306,11 +324,14 @@ TABLE = (
         tools=MEDIA,
         # Only a film that declares drafts renders them (`[picture] drafts`).
         editions=lambda codes: codes if FILM.picture.drafts else (),
+        waits=(Wait("prove-captions"),),
         run=lambda e: draft.render_draft(e, draft.DEADLINE),
     ),
     Node(
         "render-picture",
-        lambda e: staged_picture(e) | {"picture_gates": e.picture_gates},
+        lambda e: (
+            staged_picture(e) | {"picture_gates": e.picture_gates, "caption_proof": e.caption_proof}
+        ),
         rendered,
         "heavy",
         tools=MEDIA,
@@ -319,7 +340,10 @@ TABLE = (
     ),
     Node(
         "render-picture-uncaptioned",
-        lambda e: staged_picture(e, captions=False) | {"picture_gates": e.picture_gates},
+        lambda e: (
+            staged_picture(e, captions=False)
+            | {"picture_gates": e.picture_gates, "caption_proof": e.caption_proof}
+        ),
         lambda e: rendered(e, captions=False),
         "heavy",
         tools=MEDIA,
@@ -360,6 +384,7 @@ TABLE = (
         "heavy",
         tools=MEDIA,
         run=lambda e: equivalence.compare_pictures(e),
+        waits=(Wait("prove-captions"),),
     ),
     Node(
         "entry",
@@ -440,7 +465,6 @@ def aside(name: str, edition: Edition) -> Places:
 # of record-every-run).
 NOT_NODES = {
     "fit": "it reports pause-policy variants and derives nothing a later step reads",
-    "repair-pictures": "it redoes the renders and comparisons of other nodes and runs as them",
     "converge": "a search that writes the cast, a tracked source; its narrations are whole runs",
     "verify": "it judges the whole build and derives nothing a later step reads",
     "reproduce": "it judges a rebuild against the release record and derives nothing",
@@ -458,6 +482,7 @@ GROUPS = {
         "geometry-check",
         "player-check-cover",
         "check-picture",
+        "prove-captions",
         "render-draft",
     ),
     "picture": (

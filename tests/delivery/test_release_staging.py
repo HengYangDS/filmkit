@@ -33,7 +33,9 @@ pytestmark = pytest.mark.usefixtures("unleveled")
 # The record the writer builds (task 2.2).
 
 
-def test_the_record_states_the_version_each_editions_digests_the_sources_and_every_asset(built):
+def test_the_record_states_the_version_each_editions_digests_the_sources_and_every_asset(
+    built,
+):
     record, replaced = release.record(list(reversed(SOURCES)))
     assert replaced is None
     assert record.version == built.fixture_version
@@ -48,7 +50,8 @@ def test_the_record_states_the_version_each_editions_digests_the_sources_and_eve
         # Each film was encoded by the FFmpeg that runs, and each picture was drawn.
         assert held.ffmpeg == dict.fromkeys([film.name for film in edition.films], FFMPEG)
         assert held.drawn_sha256 == {
-            name: repository.content_sha(f"{name} drawn") for name in ("captioned", "uncaptioned")
+            name: repository.sha(edition.rendered(name == "captioned").digests)
+            for name in ("captioned", "uncaptioned")
         }
     # The sources stand in sorted order, however they were stated.
     assert list(record.sources.items()) == [(path, repository.sha(path)) for path in SOURCES]
@@ -61,7 +64,10 @@ def test_the_record_states_the_version_each_editions_digests_the_sources_and_eve
     assert [asset.name for asset in record.assets] == [*files, reproduction.CHECKSUMS]
     for asset in record.assets[:-1]:
         source = files[asset.name]
-        assert (asset.bytes, asset.sha256) == (source.stat().st_size, repository.sha(source))
+        assert (asset.bytes, asset.sha256) == (
+            source.stat().st_size,
+            repository.sha(source),
+        )
     sums = reproduction.checksums(record)
     assert (record.assets[-1].bytes, record.assets[-1].sha256) == (
         len(sums.encode()),
@@ -103,7 +109,9 @@ def test_a_first_record_states_no_floor_and_names_each_film_as_without_one(built
     assert " dB" not in out
 
 
-def test_a_script_changed_since_the_last_release_is_recorded_at_its_current_bytes(built):
+def test_a_script_changed_since_the_last_release_is_recorded_at_its_current_bytes(
+    built,
+):
     # The replaced record lists each script by the digest it had at the last release.
     built.track()
     replaced = reproduction.Release.model_validate_json(built.manifest.read_bytes())
@@ -129,7 +137,10 @@ def test_the_declared_set_replaces_whatever_the_replaced_record_listed(built):
 def test_a_replaced_record_whose_asset_names_changed_still_gives_its_floors(built):
     film = Edition("en").film("uhd").name
     built.track(
-        floors={"en": {film: 44.0, "sample-reel-en-4k.mp4": 45.0}, "fr": {"another.mp4": 45.0}},
+        floors={
+            "en": {film: 44.0, "sample-reel-en-4k.mp4": 45.0},
+            "fr": {"another.mp4": 45.0},
+        },
         assets=("sample-reel-en-4k.mp4", "sample-reel-en-notes.md"),
     )
     # The comparison's rules refuse such a record; the writer reads it by the model alone.
@@ -239,7 +250,10 @@ def test_a_run_stages_exactly_the_recorded_assets_then_writes_the_manifest_and_t
     assert (built.release / reproduction.CHECKSUMS).read_text() == reproduction.checksums(manifest)
     # The manifest and then the changelog were the last files written, the whole folder
     # standing by then.
-    assert staged_when_written == [(str(reproduction.MANIFEST), names), ("CHANGELOG.md", names)]
+    assert staged_when_written == [
+        (str(reproduction.MANIFEST), names),
+        ("CHANGELOG.md", names),
+    ]
     assert built.manifest.read_text() == release.serialized(manifest)
     assert not (built.root / release.STAGING).exists()
     out = capsys.readouterr().out
@@ -296,7 +310,9 @@ def test_the_films_of_the_release_before_refuse_by_name_and_keep_every_byte(buil
     assert said in capsys.readouterr().out
 
 
-def test_a_record_written_again_after_its_review_was_recorded_again_replaces_the_folder(built):
+def test_a_record_written_again_after_its_review_was_recorded_again_replaces_the_folder(
+    built,
+):
     cli.main(["release"])
     built.editions["zh"].review("# Review of zh, recorded again\n")
     line = unchanged_refusal(built)

@@ -148,7 +148,11 @@ def substitute(html: str, old: str, new: str, count: int = 1) -> str:
 
 
 def film_data(
-    edition: Edition, start: float, *, timeline: dict | None = None, captions: bool = True
+    edition: Edition,
+    start: float,
+    *,
+    timeline: dict | None = None,
+    captions: bool = True,
 ) -> str:
     """The picture's data as JSON, the document's `window.FILM`: the timeline, with the edition
     the assembly wrote into it, its render offset, and with `captions` False no captions. A
@@ -375,7 +379,10 @@ def require_current_stage(edition: Edition, stage: Path, *, captions: bool = Tru
     if document.read_bytes() != derived.encode("utf-8"):
         msg = "The staged document differs from the one the current sources derive"
         raise PictureError(msg)
-    data, held = film_data(edition, 0, timeline=timeline, captions=captions), stage / DATA
+    data, held = (
+        film_data(edition, 0, timeline=timeline, captions=captions),
+        stage / DATA,
+    )
     if not held.is_file() or held.read_bytes() != data.encode("utf-8"):
         msg = "The stage's picture data differs from what the current sources derive"
         raise PictureError(msg)
@@ -415,6 +422,24 @@ def require_receipt_places(receipt: dict, stage: Path, picture: Path) -> None:
         raise PictureError(msg)
     if not picture.is_file() or receipt.get("output_sha256") != sha(picture):
         msg = "The rendered picture differs from its receipt"
+        raise PictureError(msg)
+
+
+def require_receipt_digests(receipt: dict, rendered: Rendered) -> None:
+    """Refuse a receipt unless the digests file it names is the one its draw wrote, of eight
+    bytes for each of its frames."""
+    frames = receipt.get("frames")
+    digests = rendered.digests
+    if (
+        not isinstance(frames, int)
+        or not digests.is_file()
+        or receipt.get("digests_sha256") != sha(digests)
+        or digests.stat().st_size != frames * 8
+    ):
+        msg = (
+            f"The {rendered.name} picture's receipt and its digests file at "
+            f"{repository.relative(digests)} do not agree; draw the picture again"
+        )
         raise PictureError(msg)
 
 
@@ -475,9 +500,21 @@ def render_picture(edition: Edition, deadline: int, *, captions: bool = True) ->
     require_passing_gates(edition)
     rendered = edition.rendered(captions)
     require_current_stage(edition, rendered.stage, captions=captions)
-    command = renderer.command(rendered.stage, rendered.file, FPS, renderer.spans())
+    # The band comes from the composition's proof, which runs before any render.
+    from filmkit.picture import equivalence
+
+    band = equivalence.proof_band(edition, PICTURE_SIZE[1])
+    command = renderer.command(
+        rendered.stage, rendered.file, FPS, renderer.spans(), band, rendered.digests
+    )
     renderer.record_render(
-        command, rendered.page, rendered.file, rendered.receipt, deadline, rendered.name
+        command,
+        rendered.page,
+        rendered.file,
+        rendered.receipt,
+        deadline,
+        rendered.name,
+        again=equivalence.render_command(edition, captions),
     )
 
 
@@ -512,6 +549,7 @@ def validate_picture_binding(edition: Edition, receipt: dict, *, captions: bool 
     renderer.require_receipt_renderer(receipt)
     require_current_stage(edition, rendered.stage, captions=captions)
     require_receipt_places(receipt, rendered.stage, rendered.file)
+    require_receipt_digests(receipt, rendered)
 
 
 def validate_picture(edition: Edition, *, captions: bool = True) -> dict:

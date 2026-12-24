@@ -7,6 +7,7 @@ import shutil
 
 import sourced
 
+import filmkit.picture.equivalence as picture_equivalence
 import filmkit.picture.gates as picture_gates
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
@@ -52,7 +53,12 @@ def root(tmp_path, monkeypatch):
         script = {"segments": [{"id": "01", "text": text}]}
         put(root / edition.script, script)
         segment = {"id": "01", "text": text, "words": []}
-        timeline = {**script, "edition": code, "duration": RUNTIME, "segments": [segment]}
+        timeline = {
+            **script,
+            "edition": code,
+            "duration": RUNTIME,
+            "segments": [segment],
+        }
         timeline["captions"] = []
         put(edition.timeline, timeline)
         put(edition.soundtrack, f"{code} narration")
@@ -97,10 +103,26 @@ def passing_gates(edition, **changes):
     put(edition.picture_gates, record)
 
 
+def proved(edition, band=None, verdict="pass"):
+    """The caption proof of the edition's current composition and timeline."""
+    band = {"left": 0, "top": 100, "bottom": 200, "right": 1920} if band is None else band
+    put(
+        edition.caption_proof,
+        {
+            **picture_equivalence.proof_bindings(edition),
+            "composition": {"band": band, "instants": 1, "differing_instants": 0},
+            "findings": [],
+            "verdict": verdict,
+        },
+    )
+
+
 def staged():
-    """The Chinese edition, both its pictures staged complete at the UHD frame and checked."""
+    """The Chinese edition, both its pictures staged complete at the UHD frame, checked and
+    proved."""
     edition = Edition("zh")
     for captions in (True, False):
         picture_rendering.stage_picture(edition, None, RUNTIME, 3840, 2160, captions=captions)
     passing_gates(edition)
+    proved(edition)
     return edition

@@ -6,7 +6,7 @@ import ast
 import re
 from pathlib import Path
 
-import filmkit.picture.faults as faults
+import filmkit.picture.equivalence as equivalence
 from filmkit.graph import chain, target
 from filmkit.production import Edition
 
@@ -29,8 +29,9 @@ def test_a_node_is_named_by_the_verb_that_builds_it():
     assert target("check-picture", "zh") == "filmkit build check-picture:zh"
     assert target("check") == "filmkit build check"
     assert Edition("zh").unassembled().args[0].endswith("run filmkit build assemble:zh")
-    assert faults.render_again("en", "captioned").startswith("filmkit build render-picture:en, ")
-    assert faults.REPAIR.format(code="zh") == "python -m filmkit.picture.repair --language zh"
+    assert equivalence.render_command(Edition("en"), True) == "filmkit build render-picture:en"
+    uncaptioned = equivalence.render_command(Edition("zh"), False)
+    assert uncaptioned == "filmkit build render-picture-uncaptioned:zh"
 
 
 def test_no_string_of_the_engine_names_a_node_to_run_without_its_verb_or_names_produce():

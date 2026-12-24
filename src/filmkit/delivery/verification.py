@@ -66,7 +66,10 @@ def verify_captions(timeline: dict, code: str) -> int:
     """Captions stay single-line, typeset, within their limit and before the credits: the
     timeline's runtime less its credits as laid out, which must lie within it."""
     limit, prior_end = languages.language(code).captions.limit, 0.0
-    runtime, laid = production.Edition(code).runtime_in(timeline), timeline.get("credits_duration")
+    runtime, laid = (
+        production.Edition(code).runtime_in(timeline),
+        timeline.get("credits_duration"),
+    )
     if type(laid) not in {int, float} or not 0 <= laid < runtime:
         msg = f"The {code} timeline states no credits within its runtime"
         raise VerificationError(msg)
@@ -146,7 +149,10 @@ def geometry_gaps(edition: production.Edition, geometry: dict) -> list[str]:
     if geometry.get("format") != "picture-geometry":
         return ["it is no picture geometry record"]
     step, runtime = geometry.get("step_frames"), edition.runtime
-    size, wanted = (geometry.get("width"), geometry.get("height")), picture_rendering.PICTURE_SIZE
+    size, wanted = (
+        (geometry.get("width"), geometry.get("height")),
+        picture_rendering.PICTURE_SIZE,
+    )
     gaps = [] if geometry.get("passed") is True else ["it did not pass"]
     if geometry.get("findings") or geometry.get("errors"):
         gaps.append("it holds findings or errors")
@@ -189,8 +195,8 @@ def verify_picture(edition: production.Edition) -> dict:
         "picture_sha256": render["output_sha256"],
         "uncaptioned_picture_sha256": uncaptioned["output_sha256"],
         "caption_equivalence": {
-            "composition_instants": equivalence["composition"]["instants"],
-            "encoded_frames": equivalence["encoded"]["frames"],
+            "frames": equivalence["frames"],
+            "band_rows": equivalence["band_rows"],
         },
         "geometry_frames": geometry["checked"],
         "browser": geometry["browser"],
@@ -212,7 +218,10 @@ def verify_media(edition: production.Edition, path: Path, rendition: production.
     audio = next((s for s in data["streams"] if s["codec_type"] == "audio"), None)
     tags = data["format"]["tags"]
     language = edition.declaration.iso639_2
-    release, names = packaging.delivered_tags(edition, rendition), packaging.track_names(edition)
+    release, names = (
+        packaging.delivered_tags(edition, rendition),
+        packaging.track_names(edition),
+    )
     if not (
         audio is not None
         and video.get("field_order", "progressive") in ("progressive", "unknown")

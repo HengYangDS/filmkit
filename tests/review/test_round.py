@@ -228,7 +228,11 @@ def test_a_declaration_s_accepted_severities_reach_the_record_through_the_loader
         path = put(tmp_path / f"build/artifacts/film/zh/sample-reel-zh-{name}.mp4", name)
         media.append({"path": str(path), "sha256": repository.content_sha(name)})
     scores = dict.fromkeys(review_record.DIMENSIONS, 96)
-    entry = {"media": media, "scores": scores, "findings": [{"id": "R5-1", "severity": "minor"}]}
+    entry = {
+        "media": media,
+        "scores": scores,
+        "findings": [{"id": "R5-1", "severity": "minor"}],
+    }
     put(folder / "review-zh.json", {"reviewer": "Reviewer", "editions": {"zh": entry}})
     put(folder / "zh-review.md", "# zh review\n")
 
@@ -286,17 +290,16 @@ def test_a_preparation_is_refused_for_a_film_changed_by_no_declared_writer(put, 
     assert "prompts" not in [step for step, _ in ready]
 
 
-def test_a_preparation_after_a_repair_writes_the_round(ready, table_of):
+def test_a_preparation_after_a_picture_drawn_again_writes_the_round(ready, table_of):
     # A build of the three nodes alone, whole for `filmkit verify` (`table_of`).
     table_of("render-picture", "compare-pictures", "package-film")
     for code in CODES:
         ran_over(("render-picture", code), ("compare-pictures", code))
     edition = Edition("zh")
-    with runs.run("zh", "repair-pictures"):
-        with runs.node("zh", "render-picture", attempt=1):
-            repository.write_bytes(edition.rendered(True).file, b"the repaired picture")
-        with runs.node("zh", "compare-pictures", attempt=1):
-            repository.write(edition.caption_equivalence, {"verdict": "pass", "findings": []})
+    with runs.node("zh", "render-picture", attempt=1):
+        repository.write_bytes(edition.rendered(True).file, b"the repaired picture")
+    with runs.node("zh", "compare-pictures", attempt=1):
+        repository.write(edition.caption_equivalence, {"verdict": "pass", "findings": []})
     ran_over(*(("package-film", code) for code in CODES))
     assert verify.verify().refusals == ()
     prepare()

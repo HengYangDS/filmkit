@@ -92,7 +92,7 @@ def held_json(path: Path) -> dict:
     """The JSON object a file holds, or none where it cannot be read or holds no object."""
     try:
         value = json.loads(path.read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
     return value if isinstance(value, dict) else {}
 
@@ -140,14 +140,21 @@ def drawn_by(report: dict) -> dict:
         "path": loaded.get("path"),
         "sha256": loaded.get("sha256"),
     }
-    return {**installed(), "binary": binary, "text_renderer": report.get("text_renderer")}
+    return {
+        **installed(),
+        "binary": binary,
+        "text_renderer": report.get("text_renderer"),
+    }
 
 
 def build(drawn: dict) -> dict:
     """A receipt's canvas without the place its library was loaded from: what two renders by
     one build state alike in any checkout."""
     binary = drawn.get("binary") if isinstance(drawn.get("binary"), dict) else {}
-    return {**drawn, "binary": {key: value for key, value in binary.items() if key != "path"}}
+    return {
+        **drawn,
+        "binary": {key: value for key, value in binary.items() if key != "path"},
+    }
 
 
 def unqualified(receipt: dict) -> str | None:
@@ -224,24 +231,38 @@ def launcher() -> list[str]:
     return [node, str(tools.stage_tools() / MODULE)]
 
 
-def command(stage: Path, output: Path, fps: int, drawn_in: int) -> list[str]:
+def command(
+    stage: Path,
+    output: Path | None,
+    fps: int,
+    drawn_in: int,
+    band_rows: tuple[int, int],
+    digests: Path,
+    *,
+    encode: bool = True,
+) -> list[str]:
     """The renderer's command for a stage: the pictures' encoding at a frame rate, a group of
-    frames for every `encoding.KEYFRAME_SECONDS`, the host's text renderer, drawn in `drawn_in`
-    spans. The spans' folder and the report stand beside the stage, outside the edition's
-    artifacts."""
+    frames for every `encoding.KEYFRAME_SECONDS`, the band's rows in the picture, the host's text
+    renderer, drawn in `drawn_in` spans into a digests file. With `encode` the stage is encoded
+    to `output`; without it the stage is drawn and digested only and `output` is ignored. The
+    spans' folder and the report stand beside the stage, outside the edition's artifacts."""
     work = stage.with_name(stage.name + "-spans")
+    encoded = (
+        ["--output", str(output), "--encoder", json.dumps(encoding.encoder(fps))] if encode else []
+    )
     return [
         *launcher(),
         "render",
         str(stage),
-        "--output",
-        str(output),
+        *encoded,
         "--fps",
         str(fps),
         "--group",
         str(encoding.KEYFRAME_SECONDS * fps),
-        "--encoder",
-        json.dumps(encoding.encoder(fps)),
+        "--band",
+        f"{band_rows[0]}-{band_rows[1]}",
+        "--digests",
+        str(digests),
         "--text-renderer",
         TEXT_RENDERER,
         "--spans",
@@ -327,26 +348,48 @@ def unfinished_end(exit_code: int | None, timed_out: bool, deadline: float) -> s
     return None
 
 
+def command_digests(command: list[str]) -> Path | None:
+    """The digests file a renderer command names, or None where it names none."""
+    if "--digests" not in command[:-1]:
+        return None
+    return Path(command[command.index("--digests") + 1])
+
+
 def record_render(
-    command: list[str], page: Path, output: Path, receipt: Path, deadline: float, picture: str
+    command: list[str],
+    page: Path,
+    output: Path | None,
+    receipt: Path,
+    deadline: float,
+    picture: str,
+    *,
+    again: str | None = None,
 ) -> dict:
     """Run a renderer command on a stage to its exit or deadline and write its receipt; `page`
-    is the page the stage holds, whose SHA-256 the receipt binds.
+    is the page the stage holds, whose SHA-256 the receipt binds, and `output` the picture the
+    command encodes to, or None for a draw that encodes nothing.
 
     The receipt names the picture, the command, the canvas that drew it with the native library
     and the text renderer its processes report, the operating system, and what else the
-    renderer reports: the spans, the frames it gave its encoders and the digest of the drawn
-    frames. After its receipt is written, a renderer that could not finish (`unfinished_end`)
+    renderer reports: the spans, the frames, the band rows, the digests file and its SHA-256,
+    and, where it encoded, the 45 dB floor with the lowest luma PSNR of any frame and its
+    frame. After its receipt is written, a renderer that could not finish (`unfinished_end`)
     raises `child_processes.UnfinishedError`, in one line that names how it ended and its
-    receipt; a render that exits 1, that reports no drawn frames, or whose staged page changed
-    meanwhile, raises `PictureError`, a refusal.
+    receipt; a render that exits 1, that reports no digests, or whose staged page changed
+    meanwhile raises `PictureError`, a refusal; so does an encoded picture whose lowest frame
+    lies under the floor, naming `again`, the command that draws it again.
     """
     source = sha(page)
+    named = command_digests(command)
+    if named is not None:
+        named.parent.mkdir(parents=True, exist_ok=True)
     # A report left by a run that was cut short is not this run's.
     take_report(command)
     started = datetime.now(UTC)
     exit_code, timed_out = run_renderer(command, deadline)
     report = take_report(command)
+    digests = command_digests(command)
+    encoded = output is not None
     record = {
         "picture": picture,
         "command": command,
@@ -354,15 +397,20 @@ def record_render(
         "operating_system": operating_system(),
         "spans": report.get("spans"),
         "frames": report.get("frames"),
-        "drawn_sha256": report.get("drawn_sha256"),
+        "band_rows": report.get("band_rows"),
+        "digests_path": str(digests) if digests is not None else None,
+        "digests_sha256": sha(digests) if digests is not None and digests.is_file() else None,
+        "psnr_floor_db": encoding.PSNR_FLOOR_DB if encoded else None,
+        "lowest_psnr_db": report.get("lowest_psnr_db"),
+        "lowest_psnr_frame": report.get("lowest_psnr_frame"),
         "exit": exit_code,
         "timed_out": timed_out,
         "deadline_seconds": deadline,
         "started_at": started.isoformat(),
         "elapsed_seconds": (datetime.now(UTC) - started).total_seconds(),
         "source_sha256": source,
-        "output_path": str(output),
-        "output_sha256": sha(output) if output.is_file() else None,
+        "output_path": str(output) if encoded else None,
+        "output_sha256": sha(output) if encoded and output.is_file() else None,
     }
     write(receipt, record)
     surface.log(
@@ -376,7 +424,15 @@ def record_render(
     if exit_code != 0 or source != sha(page):
         msg = "Native picture render did not complete from the current stage"
         raise PictureError(msg)
-    if not isinstance(record["drawn_sha256"], str):
+    if not isinstance(record["digests_sha256"], str):
         msg = "The renderer exited 0 and reported no drawn frames"
+        raise PictureError(msg)
+    floor = record["lowest_psnr_db"]
+    if encoded and (not isinstance(floor, (int, float)) or floor < encoding.PSNR_FLOOR_DB):
+        msg = (
+            f"The {picture} picture's encode fell to {floor} dB at frame "
+            f"{record['lowest_psnr_frame']}, under the {encoding.PSNR_FLOOR_DB} dB floor"
+            + (f"; draw it again: {again}" if again else "")
+        )
         raise PictureError(msg)
     return record

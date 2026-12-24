@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 import sourced
 
+import filmkit.picture.equivalence as picture_equivalence
 import filmkit.picture.gates as picture_gates
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
@@ -41,7 +42,10 @@ BINARY_RECORDED = "sha512-as-npm-recorded-the-binary-package"
 STAND_IN = """
 import hashlib, json, os, pathlib, sys
 here = pathlib.Path(sys.argv[0]).parent
-output = pathlib.Path(sys.argv[sys.argv.index("--output") + 1])
+has_output = "--output" in sys.argv[:-1]
+output = pathlib.Path(sys.argv[sys.argv.index("--output") + 1]) if has_output else None
+digests = pathlib.Path(sys.argv[sys.argv.index("--digests") + 1])
+band = [int(row) for row in sys.argv[sys.argv.index("--band") + 1].split("-")]
 run = {
     "argv": sys.argv[1:],
     "niceness": os.getpriority(os.PRIO_PROCESS, 0),
@@ -50,21 +54,28 @@ run = {
 }
 with open(here / "runs.jsonl", "a") as runs:
     runs.write(json.dumps(run) + "\\n")
-queue = here / "queue" / output.name
-queued = sorted(queue.iterdir()) if queue.is_dir() else []
-if queued:
-    queued[0].replace(output)
-else:
-    output.write_text("rendered " + sys.argv[2])
+if output is not None:
+    queue = here / "queue" / output.name
+    queued = sorted(queue.iterdir()) if queue.is_dir() else []
+    if queued:
+        queued[0].replace(output)
+    else:
+        output.write_text("rendered " + sys.argv[2])
 drawn = here / "drawn"
+data = drawn.read_bytes() if drawn.exists() else hashlib.sha256(sys.argv[2].encode()).digest()[:8]
+digests.parent.mkdir(parents=True, exist_ok=True)
+digests.write_bytes(data)
 report = {
-    "frames": 1,
+    "frames": len(data) // 8,
     "spans": int(sys.argv[sys.argv.index("--spans") + 1]),
+    "band_rows": band,
     "text_renderer": sys.argv[sys.argv.index("--text-renderer") + 1],
     "binary": json.loads((here / "loaded.json").read_text()),
-    "drawn_sha256": drawn.read_text() if drawn.exists()
-    else hashlib.sha256(sys.argv[2].encode()).hexdigest(),
+    "digests_sha256": hashlib.sha256(data).hexdigest(),
 }
+if output is not None:
+    report["lowest_psnr_db"] = 50.0
+    report["lowest_psnr_frame"] = 0
 pathlib.Path(sys.argv[sys.argv.index("--report") + 1]).write_text(json.dumps(report))
 """
 
@@ -88,12 +99,33 @@ class FilmRoot:
         runtime."""
         script = film_script.read(edition.code)
         segment = {**script["segments"][0], "words": list(words)}
-        timeline = {**script, "edition": edition.code, "duration": runtime, "segments": [segment]}
+        timeline = {
+            **script,
+            "edition": edition.code,
+            "duration": runtime,
+            "segments": [segment],
+        }
         put(edition.timeline, {**timeline, "captions": list(captions)})
+
+    def proved(self, edition: Edition, band=None, verdict: str = "pass") -> None:
+        """Record the caption proof of the edition's current composition and timeline."""
+        band = {"left": 0, "top": 10, "bottom": 20, "right": 1920} if band is None else band
+        put(
+            edition.caption_proof,
+            {
+                **picture_equivalence.proof_bindings(edition),
+                "composition": {"band": band, "instants": 1, "differing_instants": 0},
+                "findings": [],
+                "verdict": verdict,
+            },
+        )
 
     def checked(self, edition: Edition) -> None:
         """Record that check-picture passed the edition's current picture, by its bindings."""
-        put(edition.picture_gates, {**picture_gates.current_bindings(edition), "verdict": "pass"})
+        put(
+            edition.picture_gates,
+            {**picture_gates.current_bindings(edition), "verdict": "pass"},
+        )
 
     def staged(self, edition: Edition) -> None:
         """Stage both of the edition's pictures complete and record their passing check."""
@@ -118,10 +150,19 @@ class FilmRoot:
         pinned = picture_renderer.INTEGRITY
         name, binary = picture_renderer.RENDERER_NAME, picture_renderer.BINARY_PACKAGE
         packages = {
-            f"node_modules/{name}": {"version": version, "integrity": integrity or pinned[name]},
-            f"node_modules/{binary}": {"version": version, "integrity": BINARY_RECORDED},
+            f"node_modules/{name}": {
+                "version": version,
+                "integrity": integrity or pinned[name],
+            },
+            f"node_modules/{binary}": {
+                "version": version,
+                "integrity": BINARY_RECORDED,
+            },
         }
-        put(self.path / "node_modules" / picture_renderer.INSTALLED, {"packages": packages})
+        put(
+            self.path / "node_modules" / picture_renderer.INSTALLED,
+            {"packages": packages},
+        )
 
     def loads(self, sha256: str | None = None, package: str | None = None) -> dict:
         """Have the stand-in report the native library it loaded: the pinned one of the pinned
@@ -189,4 +230,5 @@ def film_root(tmp_path, monkeypatch) -> FilmRoot:
     film.loads()
     for code in TEXTS:
         film.timeline(Edition(code))
+        film.proved(Edition(code))
     return film

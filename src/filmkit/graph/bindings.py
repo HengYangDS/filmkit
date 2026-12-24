@@ -21,7 +21,12 @@ import filmkit.picture.equivalence as equivalence
 import filmkit.picture.rendering as rendering
 import filmkit.repository as repository
 import filmkit.soundtrack.clarity as clarity
-from filmkit.declared_sources import CAST_LOADED, citations, holds_identity, rate_references
+from filmkit.declared_sources import (
+    CAST_LOADED,
+    citations,
+    holds_identity,
+    rate_references,
+)
 from filmkit.film import FILM, read_with
 from filmkit.graph.nodes import Places, stands
 from filmkit.graph.records import CODES as EDITION_CODES
@@ -315,9 +320,15 @@ def stage(edition: Edition, captions: bool = True) -> Places:
 
 
 def rendered(edition: Edition, captions: bool = True) -> Places:
-    """A picture and its receipt."""
+    """A picture, its receipt and its digests."""
     picture = edition.rendered(captions)
-    return Places({"picture": picture.file, "receipt": picture.receipt})
+    return Places(
+        {
+            "picture": picture.file,
+            "receipt": picture.receipt,
+            "digests": picture.digests,
+        }
+    )
 
 
 def staged_picture(edition: Edition, captions: bool = True) -> Places:
@@ -326,9 +337,10 @@ def staged_picture(edition: Edition, captions: bool = True) -> Places:
 
 
 def compared(edition: Edition) -> Places:
-    """What the comparison of the two pictures reads: the equivalence's list and both pictures,
-    each with its stage."""
+    """What the comparison of the two pictures reads: the equivalence's list, the caption proof
+    and both pictures, each with its stage."""
     found = pictured(edition) | named(equivalence.bound_inputs(edition)) | staged_picture(edition)
+    found |= Places({"caption_proof": edition.caption_proof})
     for captions, side in ((True, "captioned"), (False, "uncaptioned")):
         found |= {f"{side}_{name}": path for name, path in rendered(edition, captions).items()}
     return found | {"uncaptioned_stage": stage(edition, captions=False)["stage"]}

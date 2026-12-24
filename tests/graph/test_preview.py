@@ -32,7 +32,12 @@ from filmkit.graph import bindings, cli, records, runs
 from filmkit.production import STAGE_RECORD, Edition
 
 # The reports of a clean picture as the gate reads them, the frame audit's and the others'.
-FRAME = {**dict.fromkeys(gates.FRAME_GATES, {}), "errors": [], "overlaps": [], "frames_checked": 30}
+FRAME = {
+    **dict.fromkeys(gates.FRAME_GATES, {}),
+    "errors": [],
+    "overlaps": [],
+    "frames_checked": 30,
+}
 REPORTS = {
     "motion": {"still": [], "followed": {"findings": []}},
     "detail": {
@@ -46,7 +51,10 @@ REPORTS = {
     },
     "mass": {"off_centre_mass": {}, "thin_during_speech": []},
 }
-SYNC = {"findings": [], "continuity": {"unnamed_speech": [], "held_over": [], "seats": []}}
+SYNC = {
+    "findings": [],
+    "continuity": {"unnamed_speech": [], "held_over": [], "seats": []},
+}
 TEXTS = {"opening_title": None, "low_contrast": []}
 # The ratio a step prints of the CPU time of its children over its wall time.
 RATIO = re.compile(r"(audits|draw): \d+\.\d s of CPU over \d+\.\d s of wall time, \d+\.\d\d")
@@ -120,7 +128,24 @@ def drawing(monkeypatch, status=0, stills=()):
         given["drawn"].append(command)
         Path(command[command.index("--output") + 1]).write_bytes(b"a picture")
         spans = int(command[command.index("--spans") + 1])
-        report = {"spans": spans, "frames": 300, "drawn_sha256": "0" * 64}
+        digests = Path(command[command.index("--digests") + 1])
+        digests.parent.mkdir(parents=True, exist_ok=True)
+        digests.write_bytes(b"\x01" * 8)
+        report = {
+            "spans": spans,
+            "frames": 1,
+            "band_rows": [0, 0],
+            "text_renderer": "system",
+            "binary": {
+                "path": "/packages/skia.node",
+                "sha256": renderer.BINARY_SHA256,
+                "package": renderer.BINARY_PACKAGE,
+                "version": renderer.RENDERER_VERSION,
+            },
+            "digests_sha256": repository.sha(digests),
+            "lowest_psnr_db": 50.0,
+            "lowest_psnr_frame": 0,
+        }
         repository.write(Path(command[command.index("--report") + 1]), report)
         return status, False
 
@@ -165,12 +190,18 @@ def test_an_audit_only_preview_stages_a_chapter_and_judges_it_as_the_gate_does(
     folder = film / "build/runtime/work/preview" / f"zh-{start}-{end}"
     staged = repository.read(folder / "stage-uncaptioned" / STAGE_RECORD)
     assert (staged["start"], staged["duration"]) == (start, end - start)
-    assert (staged["width"], staged["height"], staged["picture"]) == (1920, 1080, "uncaptioned")
+    assert (staged["width"], staged["height"], staged["picture"]) == (
+        1920,
+        1080,
+        "uncaptioned",
+    )
     # It draws nothing; the four audits run one after another over the chapter's whole seconds.
     assert not (folder / "stage").exists() and not (folder / "picture.mp4").exists()
-    assert [tool for tool, _ in calls] == ["frame-audit", "motion-audit", "detail-audit"] + [
-        "mass-audit"
-    ]
+    assert [tool for tool, _ in calls] == [
+        "frame-audit",
+        "motion-audit",
+        "detail-audit",
+    ] + ["mass-audit"]
     assert most == [1]
     assert calls[0][1][2:] == ["--from", str(start), "--to", str(end)]
     assert asked == [(start, end), (start, end)]
@@ -374,7 +405,14 @@ def test_a_preview_draws_its_captioned_stage_muxes_its_sound_and_scans_it_from_i
     assert given["checked"] == [(folder / "picture.mp4", 5, (1920, 1080))]
     (muxed,) = given["muxed"]
     sound = muxed.index("-ss")
-    assert muxed[sound : sound + 6] == ["-ss", "2", "-t", "5", "-i", str(edition.soundtrack)]
+    assert muxed[sound : sound + 6] == [
+        "-ss",
+        "2",
+        "-t",
+        "5",
+        "-i",
+        str(edition.soundtrack),
+    ]
     package = list(audio_arguments())
     assert any(muxed[k : k + len(package)] == package for k in range(len(muxed)))
     assert given["scanned"] == [(folder / "preview.mp4", edition.timeline, 2)]
@@ -447,7 +485,9 @@ def test_a_host_without_ffmpeg_is_named_before_anything_is_staged_and_audits_alo
     found = shutil.which
     lacking = ("ffmpeg", "ffprobe")
     monkeypatch.setattr(
-        shutil, "which", lambda name, *a, **k: None if name in lacking else found(name, *a, **k)
+        shutil,
+        "which",
+        lambda name, *a, **k: None if name in lacking else found(name, *a, **k),
     )
     status, out, err = ended(capsys, "zh", "--span", "2-7", "--json")
     assert status == child_processes.UNFINISHED

@@ -4,6 +4,21 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **Pictures are judged by the digests of their drawn frames, without decoding them** (OpenSpec Change
+  `judge-pictures-by-drawn-digests`). Each draw states two CRC-32 digests of every frame, of the rows
+  inside the caption band and of the rows outside it, and the composition's proof, `prove-captions`,
+  runs before any render and states the band. `qualify-renderer` draws the captioned stage again
+  without an encoder in another count of spans and requires equal digests; `compare-pictures` refuses
+  a frame whose outside digests differ between the two pictures and, in each picture, a frame inside
+  the band that differs from both its neighbours while they are equal, naming the command that draws
+  the picture again. Each encoder states every frame's luma PSNR, held to 45 dB. The decoded
+  comparison, the one-frame fault scan, the edge sliver measure and `repair-pictures` leave.
+  **Breaking:** render receipts state `digests_sha256`, `band_rows` and the lowest PSNR in place of
+  `drawn_sha256`; pictures rendered by an earlier engine are rendered again. No output byte of a
+  delivered film changes.
+
 ## [0.51.0] - 2026-12-24
 
 ### Added

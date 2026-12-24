@@ -205,7 +205,10 @@ class Inputs:
             "longest_fine_speech": longest,
         }
         phases = [report] * len(picture_still_scan.PHASES)
-        with pytest.MonkeyPatch.context() as patch, contextlib.redirect_stdout(io.StringIO()):
+        with (
+            pytest.MonkeyPatch.context() as patch,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             patch.setattr(picture_still_scan, "phase_reports", lambda *_: phases)
             with contextlib.suppress(picture_rendering.PictureError):
                 picture_still_scan.scan_film(self.edition)
@@ -268,13 +271,39 @@ def picture(inputs: Inputs) -> None:
         rendered = edition.rendered(captions)
         write_input(rendered.page, f"<html>{rendered.name}</html>")
         write_input(rendered.file, f"{rendered.name} picture")
+        write_input(
+            rendered.digests,
+            bytes([len(rendered.name)]) * 8 * RUNTIME * specification.FPS,
+        )
         receipt = {"picture": rendered.name, "output_sha256": sha(rendered.file)}
-        receipt["drawn_sha256"] = repository.content_sha(f"{rendered.name} drawn")
+        receipt |= {
+            "frames": RUNTIME * specification.FPS,
+            "band_rows": [20, 40],
+            "digests_sha256": sha(rendered.digests),
+            "lowest_psnr_db": 50.0,
+            "lowest_psnr_frame": 0,
+        }
         write_input(rendered.receipt, receipt)
+    proof = {
+        **picture_equivalence.proof_bindings(edition),
+        "composition": {
+            "instants": 5,
+            "differing_instants": 0,
+            "band": {"left": 0, "top": 10, "bottom": 20, "right": 1920},
+        },
+        "findings": [],
+        "verdict": "pass",
+    }
+    write_input(edition.caption_proof, proof)
     equivalence = {
         **picture_equivalence.current_bindings(edition),
-        "composition": {"instants": 5, "differing_instants": 0},
-        "encoded": {"frames": 4, "failing_frames": 0},
+        "band_rows": [20, 40],
+        "frames": RUNTIME * specification.FPS,
+        "outside": {
+            "frames_compared": RUNTIME * specification.FPS,
+            "differing_frames": 0,
+        },
+        "inside": {"outliers": {"captioned": [], "uncaptioned": []}},
         "findings": [],
         "verdict": "pass",
     }
@@ -315,7 +344,8 @@ def packages(inputs: Inputs) -> None:
     write_input(root / edition.cover, b"cover png")
     for name in delivery_packaging.viewing_members(edition):
         write_input(
-            output / name, b"cover png" if name == delivery_packaging.COVER_PNG else f"{name}\n"
+            output / name,
+            b"cover png" if name == delivery_packaging.COVER_PNG else f"{name}\n",
         )
     for film in edition.films:
         write_input(film, f"{film.name}\n")
@@ -400,7 +430,11 @@ def editions(inputs) -> dict[str, Inputs]:
     pinned = {"path": "README.md", "sha256": repository.content_sha("# The source\n")}
     write_input(
         inputs.root / sources.MANIFEST,
-        {"repository": "https://example.test/source", "commit": "0" * 40, "members": [pinned]},
+        {
+            "repository": "https://example.test/source",
+            "commit": "0" * 40,
+            "members": [pinned],
+        },
     )
     return {"zh": inputs, "en": english}
 
@@ -471,7 +505,9 @@ def release(tmp_path, monkeypatch, films) -> Release:
         write_input(tmp_path / module, "/* module */")
     published = Release(tmp_path, films)
     monkeypatch.setattr(
-        runs, "encoder", lambda tool: published.running if tool == "FFmpeg" else runs.ABSENT
+        runs,
+        "encoder",
+        lambda tool: published.running if tool == "FFmpeg" else runs.ABSENT,
     )
     for code in production.CODES:
         edition = production.Edition(code)
@@ -483,7 +519,10 @@ def release(tmp_path, monkeypatch, films) -> Release:
             picture = edition.rendered(captions)
             picture.stage.mkdir(parents=True)
             (picture.stage / production.STAGE_PAGE).write_text(f"<html>{code} {captions}</html>")
-            drawn = {"picture": picture.name, "drawn_sha256": drawn_digest(code, picture.name)}
+            drawn = {
+                "picture": picture.name,
+                "digests_sha256": drawn_digest(code, picture.name),
+            }
             repository.write(picture.receipt, drawn)
         edition.soundtrack.write_bytes(f"soundtrack {code}".encode())
         for film in edition.films:

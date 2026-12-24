@@ -19,6 +19,10 @@ from __future__ import annotations
 
 KEYFRAME_SECONDS = 2
 RATE_FACTOR = 12
+# The lowest luma PSNR in dB any frame of a picture's encode may show, stated by the encoder itself.
+# It lies below the encoders' noise at the films' denser pictures, three decibels under the lowest
+# sampled frame a pair of pictures once measured (49.76 dB).
+PSNR_FLOOR_DB = 45.0
 
 
 def encoder(fps: int) -> tuple[str, ...]:
@@ -41,4 +45,6 @@ def encoder(fps: int) -> tuple[str, ...]:
         "0",
         "-pix_fmt",
         "yuv420p",
+        "-flags",
+        "+psnr",
     )

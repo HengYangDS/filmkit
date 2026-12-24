@@ -1,8 +1,7 @@
-"""The equivalence gate: an edition's uncaptioned picture differs from its captioned one only by its
-captions, at the composition and in the encoded pictures."""
+"""The equivalence gate by drawn digests: the composition's proof before any render, and the two
+pictures' per-frame digests outside and inside the caption band."""
 
 import json
-import subprocess
 
 import numpy as np
 import pytest
@@ -12,29 +11,13 @@ import filmkit.repository as repository
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, PictureError
 from filmkit.production import Edition
 
-# The test pictures: two seconds at 60 fps of 96x54 frames, the composition's frame scaled by 1/20.
-SIZE, SECONDS = (96, 54), 2
-GROUND = "0x0F1519"
-# A caption drawn from 0.5 s to 1 s in the bottom rows, and a label beside it high in the frame.
-CAPTION = "drawbox=x=30:y=44:w=36:h=6:color=white:t=fill:enable='between(t,0.5,1)'"
-LABEL = "drawbox=x=8:y=6:w=24:h=8:color=white:t=fill:enable='between(t,0.5,1)'"
-# The band the composition's caption paints cover, in rows of the 1080-row frame.
+# The test pictures: two seconds at 60 fps.
+SIZE, SECONDS, FRAMES = (96, 54), 2, 120
+# The band the composition's caption paints cover, in rows of the 1080-row frame: rows 44 to 50
+# of a 54-row picture.
 BAND = {"left": 600, "top": 880, "right": 1320, "bottom": 1000}
+ROWS = (44, 50)
 CUES = [{"start": 0.5, "end": 1.0, "text": "One."}]
-
-
-def encode(path, *boxes, seconds=SECONDS):
-    """A lossless picture of the ground with the given boxes drawn on it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    picture = f"color=c={GROUND}:s={SIZE[0]}x{SIZE[1]}:r=60:d={seconds}"
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "lavfi", "-i", picture]
-        + (["-vf", ",".join(boxes)] if boxes else [])
-        + ["-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p", str(path)],
-        check=True,
-        capture_output=True,
-        timeout=60,
-    )
 
 
 def composition_report(differing=0, band=BAND):
@@ -55,9 +38,18 @@ def composition_report(differing=0, band=BAND):
     }
 
 
+def write_digests(path, outside=None, inside=None):
+    """Write a draw's per-frame digests: equal outside, zero inside, unless given."""
+    outside = np.zeros(FRAMES, dtype=">u4") if outside is None else np.asarray(outside, dtype=">u4")
+    inside = np.zeros(FRAMES, dtype=">u4") if inside is None else np.asarray(inside, dtype=">u4")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(np.column_stack([outside, inside]).astype(">u4").tobytes())
+
+
 @pytest.fixture
 def pictures(tmp_path, monkeypatch):
-    """The Chinese edition's two rendered pictures, valid, and their timeline and composition."""
+    """The Chinese edition's two pictures with their digests and receipts, its proof, timeline
+    and composition."""
     monkeypatch.setattr(repository, "ROOT", tmp_path.resolve())
     monkeypatch.setattr(equivalence, "PICTURE_SIZE", SIZE)
     monkeypatch.setattr(equivalence, "validate_picture", lambda _edition, captions: {})
@@ -65,13 +57,42 @@ def pictures(tmp_path, monkeypatch):
     repository.write(edition.timeline, {"duration": SECONDS, "captions": CUES})
     (tmp_path / COMPOSITION_SCRIPT).parent.mkdir(parents=True)
     (tmp_path / COMPOSITION_SCRIPT).write_text("/* film */")
-    for captions in (True, False):
+
+    def draw(captions, outside=None, inside=None, band=None):
         rendered = edition.rendered(captions)
-        rendered.stage.mkdir(parents=True)
+        rendered.stage.mkdir(parents=True, exist_ok=True)
         rendered.page.write_text(f"<html>{rendered.name}</html>")
-        repository.write(rendered.receipt, {"picture": rendered.name})
-    encode(edition.rendered(True).file, CAPTION)
-    encode(edition.rendered(False).file)
+        rendered.file.write_bytes(b"picture " + rendered.name.encode())
+        write_digests(rendered.digests, outside, inside)
+        repository.write(
+            rendered.receipt,
+            {
+                "picture": rendered.name,
+                "frames": FRAMES,
+                "band_rows": list(equivalence.band_rows(BAND, SIZE[1])) if band is None else band,
+                "digests_sha256": repository.sha(rendered.digests),
+                "lowest_psnr_db": 52.0,
+                "lowest_psnr_frame": 3,
+                "output_sha256": repository.sha(rendered.file),
+            },
+        )
+
+    for captions in (True, False):
+        draw(captions)
+
+    def prove(report=None):
+        report = composition_report() if report is None else report
+        repository.write(
+            edition.caption_proof,
+            {
+                **equivalence.proof_bindings(edition),
+                "composition": report,
+                "findings": [],
+                "verdict": "pass" if report["differing_instants"] == 0 else "refuse",
+            },
+        )
+
+    prove()
     reports = []
 
     def run(tool, arguments, *, stdout, environment=None):
@@ -82,163 +103,172 @@ def pictures(tmp_path, monkeypatch):
     run.differing = 0
     run.band = BAND
     monkeypatch.setattr(equivalence.tools, "run", run)
-    return edition, run, reports
+    return edition, draw, prove, run, reports
 
 
-def test_the_sampled_frames_are_every_half_second_and_each_cue_s_start_middle_and_end():
-    timeline = {"captions": [{"start": 0.51, "end": 1.0}, {"start": 1.9, "end": 2.5}]}
-    # A cue's instants fall on the frames that show them, and none past the last frame.
-    assert equivalence.sampled_frames(timeline, SECONDS * 60) == [0, 30, 45, 60, 90, 114, 119]
+def test_the_band_scales_to_the_picture_rows():
+    assert equivalence.band_rows({"top": 971, "bottom": 1008}, 2160) == (1942, 2016)
+    assert equivalence.band_rows({"top": 956, "bottom": 984}, 2160) == (1912, 1968)
+    assert equivalence.band_rows({"top": 10, "bottom": 1079}, 2160) == (20, 2158)
+    assert equivalence.band_rows(None, 2160) == (0, 0)
 
 
-def test_the_caption_band_is_widened_and_aligned_to_the_encoder_s_blocks():
-    assert equivalence.excluded_rows({"top": 971, "bottom": 1008}, 2160) == (1888, 2064)
-    assert equivalence.excluded_rows({"top": 10, "bottom": 1079}, 2160) == (0, 2160)
-    assert equivalence.excluded_rows(None, 2160) == (0, 0)
+def test_a_frame_differs_inside_the_band_when_its_neighbours_agree():
+    assert equivalence.outliers(np.array([1, 1, 2, 1, 1])) == [2]
+    # A caption that appears and leaves: no frame is an outlier.
+    assert equivalence.outliers(np.array([0, 0, 1, 1, 1, 0, 0])) == []
+    # Two frames that differ together are neither an outlier.
+    assert equivalence.outliers(np.array([1, 1, 2, 3, 3])) == []
+    # The first and the last frames have no two neighbours.
+    assert equivalence.outliers(np.array([7, 1, 1, 1, 8])) == []
+    assert equivalence.outliers(np.array([1, 2])) == []
 
 
-@pytest.mark.ffmpeg
+def test_pictures_that_differ_only_in_the_caption_band_pass_and_bind_both(pictures):
+    edition, draw, _, _, _ = pictures
+    draw(
+        True,
+        inside=np.where((np.arange(FRAMES) >= 30) & (np.arange(FRAMES) < 60), 9, 0),
+    )
+    record = equivalence.compare_pictures(edition)
+    assert record["verdict"] == "pass" and record["findings"] == []
+    assert record["band_rows"] == list(ROWS) and record["frames"] == FRAMES
+    assert record["outside"] == {
+        "frames_compared": FRAMES,
+        "differing_frames": 0,
+        "differing": [],
+    }
+    assert record["inside"] == {"outliers": {"captioned": [], "uncaptioned": []}}
+    assert record["psnr"] == {
+        "captioned": {"lowest_db": 52.0, "lowest_frame": 3},
+        "uncaptioned": {"lowest_db": 52.0, "lowest_frame": 3},
+    }
+    assert record["caption_proof_sha256"] == repository.sha(edition.caption_proof)
+    assert record["pictures"]["uncaptioned"]["digests_sha256"] == repository.sha(
+        edition.rendered(False).digests
+    )
+    assert repository.read(edition.caption_equivalence) == record
+    assert equivalence.require_equivalence(edition) == record
+
+
+def test_a_picture_that_differs_outside_the_band_is_refused_with_both_commands(
+    pictures,
+):
+    edition, draw, _, _, _ = pictures
+    outside = np.zeros(FRAMES, dtype=">u4")
+    outside[30] = 7
+    outside[45] = 8
+    draw(False, outside=outside)
+    with pytest.raises(PictureError) as refused:
+        equivalence.compare_pictures(edition)
+    said = str(refused.value)
+    assert "frame 30 (0.500 s): the captioned and the uncaptioned pictures differ outside" in said
+    assert "draw them again: filmkit build render-picture:zh, filmkit build " in said
+    assert "render-picture-uncaptioned:zh" in said
+    record = repository.read(edition.caption_equivalence)
+    assert record["verdict"] == "refuse"
+    assert record["outside"] == {
+        "frames_compared": FRAMES,
+        "differing_frames": 2,
+        "differing": [30, 45],
+    }
+    with pytest.raises(PictureError, match="did not pass; run filmkit build compare-pictures"):
+        equivalence.require_equivalence(edition)
+
+
+def test_a_one_frame_outlier_inside_the_band_names_its_picture_and_command(pictures):
+    edition, draw, _, _, _ = pictures
+    inside = np.zeros(FRAMES, dtype=">u4")
+    inside[50] = 4
+    draw(True, inside=inside)
+    with pytest.raises(PictureError, match="captioned picture frame 50 .*render-picture:zh"):
+        equivalence.compare_pictures(edition)
+    record = repository.read(edition.caption_equivalence)
+    assert record["inside"]["outliers"] == {"captioned": [50], "uncaptioned": []}
+    inside = np.zeros(FRAMES, dtype=">u4")
+    inside[60] = 5
+    draw(False, inside=inside)
+    draw(True)
+    with pytest.raises(PictureError) as refused:
+        equivalence.compare_pictures(edition)
+    assert "uncaptioned picture frame 60" in str(refused.value)
+    assert "render-picture-uncaptioned:zh" in str(refused.value)
+    record = repository.read(edition.caption_equivalence)
+    assert record["inside"]["outliers"] == {"captioned": [], "uncaptioned": [60]}
+
+
+def test_a_picture_drawn_with_other_band_rows_is_refused(pictures):
+    edition, draw, _, _, _ = pictures
+    draw(False, band=[0, 0])
+    with pytest.raises(PictureError) as refused:
+        equivalence.compare_pictures(edition)
+    said = str(refused.value)
+    assert "uncaptioned picture's receipt names band rows [0, 0]" in said
+    assert "render-picture-uncaptioned:zh" in said
+    record = repository.read(edition.caption_equivalence)
+    assert record["outside"] == {"not_compared": "a picture was drawn with other band rows"}
+
+
 def test_a_band_that_leaves_no_row_outside_it_refuses_the_comparison(pictures):
-    edition, run, _ = pictures
-    # A band widened to the whole picture leaves nothing to compare, so the pair cannot pass.
-    run.band = {"left": 0, "top": 10, "right": 1920, "bottom": 1079}
+    edition, _, prove, _, _ = pictures
+    prove(composition_report(band={"left": 0, "top": 0, "right": 1920, "bottom": 1080}))
     with pytest.raises(PictureError, match="leaves no row of its 54-row picture outside it"):
         equivalence.compare_pictures(edition)
     assert not edition.caption_equivalence.exists()
 
 
-def test_the_selection_stays_shallow_for_any_number_of_frames():
-    expression = equivalence.selection([0, 1, 30, 31, 45])
-    assert expression == "((not(mod(n,30))+eq(n,1))+(eq(n,31)+eq(n,45)))"
-    deep = equivalence.selection(list(range(0, 90000, 7)))
-    assert deep.count("eq(") == len([f for f in range(0, 90000, 7) if f % 30])
-    assert max(len(part) for part in deep.split("+")) < 200
-
-
-def test_the_measures_name_tiles_that_differ_and_the_psnr_of_the_rest():
-    size, rows = (96, 54), (40, 54)
-    ground = np.full(96 * 54 * 3 // 2, 20, dtype=np.uint8)
-    same = equivalence.frame_measures(ground, ground.copy(), size, rows)
-    assert same == {"largest_tile": 0.0, "psnr_db": None, "largest_sample": 0}
-    assert not equivalence.differs(same)
-    changed = ground.copy().reshape(-1)
-    luma = changed[: 96 * 54].reshape(54, 96)
-    luma[45:50, 10:20] = 255
-    # Inside the excluded rows a difference counts for nothing.
-    assert equivalence.frame_measures(ground, changed, size, rows)["largest_sample"] == 0
-    luma[2:4, 2:4] = 120
-    measured = equivalence.frame_measures(ground, changed, size, rows)
-    assert measured["largest_sample"] == 100
-    assert measured["largest_tile"] == pytest.approx(100 * 4 / 4)
-    # A whole frame two levels lighter is under the PSNR floor, though no tile reaches its limit;
-    # one level lighter lies within the encoders' noise.
-    shifted = equivalence.frame_measures(ground, ground + 2, size, (0, 0))
-    assert shifted["psnr_db"] == pytest.approx(42.11, abs=0.01)
-    assert shifted["largest_tile"] == 2.0
-    assert equivalence.differs(shifted)
-    lighter = equivalence.frame_measures(ground, ground + 1, size, (0, 0))
-    assert lighter["psnr_db"] == pytest.approx(48.13, abs=0.01)
-    assert not equivalence.differs(lighter)
-    # A tile at the edge holds the pixels that are left.
-    assert equivalence.largest_tile(np.ones((5, 7)), 4) == 1.0
-
-
-def test_keyframe_noise_passes_while_a_shift_or_a_missing_label_fails():
-    # At 1080p, outside a caption band of rows 880-1000, as the films compare their pictures.
-    size, rows = (1920, 1080), (880, 1000)
-    samples = size[0] * size[1] * 3 // 2
-    ground = np.full(samples, 30, dtype=np.uint8)
-    # A keyframe's noise spreads thinly over the frame: 7.5% of the samples 3 levels off and a few
-    # 47 off, as the ETHOS film's frame 50580 measured 49.76 dB with its largest tile 1.847.
-    rng = np.random.default_rng(50580)
-    noise = np.where(rng.random(samples) < 0.075, rng.choice([-3, 3], size=samples), 0)
-    noise[rng.choice(samples, 40, replace=False)] = 47
-    keyframe = (ground + noise).clip(0, 255).astype(np.uint8)
-    measured = equivalence.frame_measures(ground, keyframe, size, rows)
-    assert 49.5 < measured["psnr_db"] < 50.0
-    assert measured["largest_tile"] < 2 and measured["largest_sample"] == 47
-    assert not equivalence.differs(measured)
-    # A uniform shift of two levels fails on the PSNR floor alone.
-    shifted = equivalence.frame_measures(ground, ground + 2, size, rows)
-    assert shifted["psnr_db"] == pytest.approx(42.11, abs=0.01)
-    assert shifted["largest_tile"] < equivalence.TILE_LIMIT and equivalence.differs(shifted)
-    # A label missing outside the captions fails on its tile, whatever the PSNR of the frame.
-    missing = ground.copy()
-    missing[: size[0] * size[1]].reshape(size[1], size[0])[200:212, 400:424] = 90
-    label = equivalence.frame_measures(ground, missing, size, rows)
-    assert label["largest_tile"] > equivalence.TILE_LIMIT
-    assert label["psnr_db"] > equivalence.PSNR_FLOOR_DB and equivalence.differs(label)
-
-
-@pytest.mark.ffmpeg
-def test_pictures_that_differ_only_in_the_caption_band_pass_and_bind_both(pictures):
-    edition, _, reports = pictures
-    record = equivalence.compare_pictures(edition)
+def test_the_proof_runs_first_and_binds_its_sources(pictures):
+    edition, _, _, run, reports = pictures
+    record = equivalence.prove_captions(edition)
     assert reports == [("caption-equivalence", [str(edition.timeline), "0.5"])]
-    assert record["verdict"] == "pass" and record["findings"] == []
-    assert record["pictures"]["uncaptioned"]["picture_sha256"] == repository.sha(
-        edition.rendered(False).file
-    )
-    encoded = record["encoded"]
-    assert (encoded["frames"], encoded["excluded_rows"]) == (5, [32, 54])
-    assert encoded["identical_frames"] == 5
-    assert encoded["largest_tile"] == 0.0
-    composition = record["composition"]
-    assert (composition["instants"], composition["band"]) == (7, BAND)
-    assert repository.read(edition.caption_equivalence) == record
-    assert equivalence.require_equivalence(edition) == record
-
-
-@pytest.mark.ffmpeg
-def test_an_uncaptioned_picture_that_differs_outside_the_captions_is_refused(pictures):
-    edition, _, _ = pictures
-    encode(edition.rendered(False).file, LABEL)
-    with pytest.raises(PictureError, match="differ beyond their captions: encoded frame 30"):
-        equivalence.compare_pictures(edition)
-    record = repository.read(edition.caption_equivalence)
-    assert record["verdict"] == "refuse"
-    assert record["encoded"]["failing_frames"] == 3
-    assert [row["frame"] for row in record["encoded"]["failing"]] == [30, 45, 60]
-    with pytest.raises(PictureError, match="did not pass; run filmkit build compare-pictures"):
-        equivalence.require_equivalence(edition)
-
-
-@pytest.mark.ffmpeg
-def test_a_composition_that_paints_more_from_its_captions_is_refused_before_decoding(pictures):
-    edition, run, _ = pictures
+    assert (record["verdict"], record["findings"]) == ("pass", [])
+    assert record["composition"]["band"] == BAND
+    assert record["composition"]["instants"] == 7
+    assert record["timeline_sha256"] == repository.sha(edition.timeline)
+    assert record["composition_sha256"] == repository.sha(equivalence.composition.place())
+    assert equivalence.require_caption_proof(edition) == record
+    # A composition that paints more from its captions is refused, and its record written.
     run.differing = 2
-    edition.rendered(False).file.write_bytes(b"not decoded")
     with pytest.raises(PictureError) as refused:
-        equivalence.compare_pictures(edition)
+        equivalence.prove_captions(edition)
     finding = (
         'composition at 1.500 s: the captioned frame paints {"kind": "fill", "scene": null}, '
         "the uncaptioned frame null"
     )
     assert str(refused.value) == (
-        f"The zh pictures differ beyond their captions: {finding}; {finding}"
+        f"The zh composition's captions change more than their band: {finding}; {finding}"
     )
-    record = repository.read(edition.caption_equivalence)
-    assert record["encoded"] == {"not_compared": "the compositions differ beyond their captions"}
-    assert len(record["findings"]) == 2
+    proof = repository.read(edition.caption_proof)
+    assert (proof["verdict"], len(proof["findings"])) == ("refuse", 2)
+    refused_proof = "caption proof did not pass; run filmkit build prove-captions:zh"
+    with pytest.raises(PictureError, match=refused_proof):
+        equivalence.require_caption_proof(edition)
+    # A proof of other sources is stale.
+    run.differing = 0
+    equivalence.prove_captions(edition)
+    repository.write(edition.timeline, {"duration": SECONDS, "captions": []})
+    with pytest.raises(PictureError, match="caption proof binds another timeline_sha256"):
+        equivalence.require_caption_proof(edition)
 
 
-@pytest.mark.ffmpeg
-def test_a_picture_short_of_the_sampled_frames_is_refused(pictures):
-    edition, _, _ = pictures
-    encode(edition.rendered(False).file, seconds=1)
-    with pytest.raises(PictureError, match=r"gave 3 of their 5 sampled frames"):
+def test_a_missing_proof_names_prove_captions(pictures):
+    edition, _, _, _, _ = pictures
+    edition.caption_proof.unlink()
+    missing = "caption proof is missing; run filmkit build prove-captions:zh"
+    with pytest.raises(PictureError, match=missing):
+        equivalence.require_caption_proof(edition)
+    with pytest.raises(PictureError, match="caption proof is missing"):
         equivalence.compare_pictures(edition)
 
 
-@pytest.mark.ffmpeg
 def test_packaging_needs_a_record_of_the_current_pictures(pictures):
-    edition, _, _ = pictures
+    edition, _, _, _, _ = pictures
     with pytest.raises(
         PictureError, match="no equivalence record; run filmkit build compare-pictures"
     ):
         equivalence.require_equivalence(edition)
     equivalence.compare_pictures(edition)
-    encode(edition.rendered(False).file, CAPTION)
+    write_digests(edition.rendered(False).digests, outside=np.ones(FRAMES, dtype=">u4"))
     with pytest.raises(
         PictureError, match="binds another pictures; run filmkit build compare-pictures"
     ):

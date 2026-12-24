@@ -30,6 +30,7 @@ import filmkit.picture.rendering as rendering
 import filmkit.picture.still_scan as still_scan
 import filmkit.repository as repository
 import filmkit.surface as surface
+from filmkit.graph import target
 from filmkit.picture import renderer
 from filmkit.picture.rendering import PictureError
 from filmkit.production import STAGE_PAGE, VIEWING
@@ -54,12 +55,30 @@ def render_draft(edition: Edition, deadline: float = DEADLINE) -> dict:
     for earlier in (draft, edition.draft_stills, edition.draft_receipt):
         earlier.unlink(missing_ok=True)
     rendering.stage_picture(edition, stage, edition.runtime, *DRAFT_SIZE)
-    command = renderer.command(stage, draft, DRAFT_FPS, renderer.DRAFT_SPANS)
+    from filmkit.picture import equivalence
+
+    band = equivalence.proof_band(edition, DRAFT_SIZE[1])
+    command = renderer.command(
+        stage,
+        draft,
+        DRAFT_FPS,
+        renderer.DRAFT_SPANS,
+        band,
+        draft.with_suffix(".digests"),
+    )
     # nice raises the niceness by its increment, so a caller nicer than NICENESS stays as it is.
     increment = max(0, NICENESS - os.getpriority(os.PRIO_PROCESS, 0))
     niced = ["nice", "-n", str(increment), *command]
     page = stage / STAGE_PAGE
-    renderer.record_render(niced, page, draft, edition.draft_receipt, deadline, "draft")
+    renderer.record_render(
+        niced,
+        page,
+        draft,
+        edition.draft_receipt,
+        deadline,
+        "draft",
+        again=target("render-draft", edition.code),
+    )
     try:
         record = still_scan.record_draft(edition, draft)
     except still_scan.StillScanError as error:

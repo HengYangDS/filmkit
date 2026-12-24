@@ -21,7 +21,7 @@ def test_the_current_picture_passes(inputs, monkeypatch):
     assert delivery_verification.verify_picture(edition) == {
         "picture_sha256": repository.sha(edition.picture),
         "uncaptioned_picture_sha256": repository.sha(edition.rendered(captions=False).file),
-        "caption_equivalence": {"composition_instants": 5, "encoded_frames": 4},
+        "caption_equivalence": {"frames": 8 * 60, "band_rows": [20, 40]},
         # Every second frame of the 8 s runtime.
         "geometry_frames": 240,
         "browser": "Chromium",

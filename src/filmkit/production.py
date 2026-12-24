@@ -165,6 +165,12 @@ class Rendered:
         """The page the stage holds, which the renderer draws."""
         return self.stage / STAGE_PAGE
 
+    @property
+    def digests(self) -> Path:
+        """The per-frame digests of the picture's draw (`filmkit.picture.renderer`), beside
+        its receipt."""
+        return self.receipt.with_name("digests.bin" if self.captions else "digests-uncaptioned.bin")
+
 
 class UnassembledError(ValueError):
     """An edition whose runtime no assembled timeline states: it has no timeline, or its timeline
@@ -284,7 +290,7 @@ class Edition:
             raise self.unassembled() from None
         try:
             timeline = json.loads(text)
-        except (ValueError, RecursionError):
+        except ValueError, RecursionError:
             timeline = None
         return self.runtime_in(timeline)
 
@@ -380,6 +386,12 @@ class Edition:
         return self.rendered().receipt
 
     @property
+    def caption_proof(self) -> Path:
+        """The composition's proof that the captions paint only their band
+        (`filmkit.picture.equivalence.prove_captions`)."""
+        return self.evidence / "caption-proof.json"
+
+    @property
     def caption_equivalence(self) -> Path:
         """The record that the uncaptioned picture differs from the captioned one only by its
         captions (`filmkit.picture.equivalence`)."""
@@ -387,7 +399,7 @@ class Edition:
 
     @property
     def renderer_qualification(self) -> Path:
-        """The record that two renders of the captioned stage decode to the same frames
+        """The record that two draws of the captioned stage state the same digests
         (`filmkit.picture.qualification`)."""
         return self.evidence / "renderer-qualification.json"
 
@@ -430,12 +442,6 @@ class Edition:
     def draft_receipt(self) -> Path:
         """The render receipt of the edition's draft, beside its pictures' receipts."""
         return self.evidence / "render/receipt-draft.json"
-
-    @property
-    def picture_repairs(self) -> Path:
-        """The numbered attempts of `filmkit.picture.repair`, each holding the pictures it found
-        faulty and rendered again."""
-        return self.evidence / "picture-repairs"
 
     @property
     def film_package(self) -> Path:

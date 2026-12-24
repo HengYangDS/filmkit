@@ -98,7 +98,11 @@ def test_a_receipt_names_the_canvas_installed_and_the_library_loaded(film_root):
     )
     # Packages that record nothing of what npm installed name no integrity, and no pinned build.
     (film_root.path / "node_modules" / picture_renderer.INSTALLED).unlink()
-    assert picture_renderer.installed() == {"package": name, "version": version, "integrity": None}
+    assert picture_renderer.installed() == {
+        "package": name,
+        "version": version,
+        "integrity": None,
+    }
     why = picture_renderer.unqualified({"renderer": {**drawn, "integrity": None}})
     assert why == (
         f"it was drawn by {name} {version} with the integrity None, and the engine pins "
@@ -120,7 +124,10 @@ def test_a_library_that_is_not_the_pinned_one_is_named_as_itself_on_any_host(fil
     # Another platform's package is recorded as it is, with what npm recorded of it: nothing.
     linux = film_root.loads(sha256="dd" * 32, package="@napi-rs/canvas-linux-x64-gnu")
     drawn = picture_renderer.drawn_by({"text_renderer": "system", "binary": linux})
-    assert (drawn["binary"]["package"], drawn["binary"]["integrity"]) == (linux["package"], None)
+    assert (drawn["binary"]["package"], drawn["binary"]["integrity"]) == (
+        linux["package"],
+        None,
+    )
     assert "@napi-rs/canvas-linux-x64-gnu" in picture_renderer.unqualified({"renderer": drawn})
     # The receipt still validates as the engine's renderer: only the qualification asks for the
     # pin.
@@ -158,7 +165,11 @@ def test_a_stage_holds_the_data_its_document_inlines(film_root):
     data = (captioned / picture_rendering.DATA).read_text()
     assert f"window.FILM={data};</script>" in (captioned / "index.html").read_text()
     film = json.loads(data)
-    assert (film["edition"], film["render_offset"], len(film["captions"])) == ("zh", 0, 1)
+    assert (film["edition"], film["render_offset"], len(film["captions"])) == (
+        "zh",
+        0,
+        1,
+    )
     # The uncaptioned stage's data is the same timeline with no captions.
     assert json.loads((uncaptioned / picture_rendering.DATA).read_text()) == {
         **film,
@@ -178,17 +189,24 @@ def test_both_pictures_are_encoded_by_one_definition(film_root):
     assert encoding.encoder(FPS) == (
         *("-c:v", "libx264", "-preset", "veryfast", "-crf", "12"),
         *("-g", "120", "-keyint_min", "120", "-sc_threshold", "0", "-bf", "0"),
-        *("-pix_fmt", "yuv420p"),
+        *("-pix_fmt", "yuv420p", "-flags", "+psnr"),
     )
     stage = Edition("zh").picture_stage
-    command = picture_renderer.command(stage, stage.with_suffix(".mp4"), FPS, 4)
+    digests = stage.with_suffix(".digests")
+    command = picture_renderer.command(stage, stage.with_suffix(".mp4"), FPS, 4, (20, 40), digests)
     assert json.loads(command[command.index("--encoder") + 1]) == list(encoding.encoder(FPS))
     assert command[command.index("--group") + 1] == "120"
+    assert command[command.index("--band") + 1] == "20-40"
+    assert command[command.index("--digests") + 1] == str(digests)
     # A draft's ten frames a second keep the two seconds between keyframes.
-    draft = picture_renderer.command(stage, stage.with_suffix(".mp4"), 10, 1)
+    draft = picture_renderer.command(stage, stage.with_suffix(".mp4"), 10, 1, (10, 20), digests)
     options = json.loads(draft[draft.index("--encoder") + 1])
     assert draft[draft.index("--group") + 1] == options[options.index("-g") + 1] == "20"
     assert options[options.index("-keyint_min") + 1] == "20"
+    # A draw without an encoder names no output and no encoder, and the same band and digests.
+    drawn = picture_renderer.command(stage, None, FPS, 2, (20, 40), digests, encode=False)
+    assert "--output" not in drawn and "--encoder" not in drawn
+    assert drawn[drawn.index("--band") + 1] == "20-40"
     # The text renderer has one owner, and the command names it to the module.
     assert command[command.index("--text-renderer") + 1] == picture_renderer.TEXT_RENDERER
 
@@ -220,8 +238,9 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
     receipt = repository.read(edition.render_receipt)
     # The command is the one every film runs, and the receipt holds exactly the render's fields.
     stage, picture = edition.picture_stage, edition.picture
+    band, digests = receipt["band_rows"], edition.rendered().digests
     assert receipt["command"] == picture_renderer.command(
-        stage, picture, FPS, picture_renderer.spans()
+        stage, picture, FPS, picture_renderer.spans(), band, digests
     )
     receipt_keys = {
         "picture",
@@ -230,7 +249,12 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
         "operating_system",
         "spans",
         "frames",
-        "drawn_sha256",
+        "band_rows",
+        "digests_path",
+        "digests_sha256",
+        "psnr_floor_db",
+        "lowest_psnr_db",
+        "lowest_psnr_frame",
         "exit",
         "timed_out",
         "deadline_seconds",
@@ -251,6 +275,8 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
         edition.draft_picture,
         picture_draft.DRAFT_FPS,
         picture_renderer.DRAFT_SPANS,
+        draft["band_rows"],
+        edition.draft_picture.with_suffix(".digests"),
     )
     assert set(draft) == receipt_keys
 
@@ -281,18 +307,31 @@ def test_a_render_that_reports_no_drawn_frames_is_refused_after_its_receipt(
 ):
     edition = Edition("zh")
     film_root.staged(edition)
-    launched(monkeypatch, tmp_path, "open(sys.argv[sys.argv.index('--output') + 1], 'w').close()")
+    launched(
+        monkeypatch,
+        tmp_path,
+        "open(sys.argv[sys.argv.index('--output') + 1], 'w').close()",
+    )
     with pytest.raises(PictureError, match="exited 0 and reported no drawn frames"):
         picture_rendering.render_picture(edition, 60)
     receipt = repository.read(edition.render_receipt)
-    assert (receipt["exit"], receipt["drawn_sha256"], receipt["spans"]) == (0, None, None)
+    assert (receipt["exit"], receipt["digests_sha256"], receipt["spans"]) == (
+        0,
+        None,
+        None,
+    )
 
 
 @pytest.mark.parametrize(
     ("body", "deadline", "ended", "exit_code"),
     [
         ("raise SystemExit(2)", 60, "exited with status 2", 2),
-        ("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)", 60, "was ended by SIGKILL", -9),
+        (
+            "import os, signal\nos.kill(os.getpid(), signal.SIGKILL)",
+            60,
+            "was ended by SIGKILL",
+            -9,
+        ),
         ("import time\ntime.sleep(30)", 1, "passed its deadline of 1 s", None),
     ],
 )
@@ -326,11 +365,11 @@ def test_a_report_left_by_an_earlier_run_is_not_this_runs(film_root, tmp_path, m
     film_root.staged(edition)
     stage = edition.picture_stage
     left = stage.with_name(stage.name + "-spans.json")
-    left.write_text(json.dumps({"drawn_sha256": "cd" * 32}))
+    left.write_text(json.dumps({"digests_sha256": "cd" * 32}))
     launched(monkeypatch, tmp_path, "raise SystemExit(3)")
     with pytest.raises(child_processes.UnfinishedError, match="exited with status 3"):
         picture_rendering.render_picture(edition, 60)
-    assert repository.read(edition.render_receipt)["drawn_sha256"] is None
+    assert repository.read(edition.render_receipt)["digests_sha256"] is None
     assert not left.exists()
 
 
@@ -393,7 +432,11 @@ def test_the_rendered_picture_meets_the_shared_video_contract(film_root, monkeyp
             picture_rendering.validate_picture(edition)
     keyframes = list(range(0, runtime * FPS, 2 * FPS))
     frames = str(runtime * FPS - 1)
-    for change in ({"nb_frames": frames}, {"avg_frame_rate": "30/1"}, {"has_b_frames": 2}):
+    for change in (
+        {"nb_frames": frames},
+        {"avg_frame_rate": "30/1"},
+        {"has_b_frames": 2},
+    ):
         probed["streams"] = [cover, {**video, **change}]
         with pytest.raises(media.MediaError, match="Video differs"):
             picture_rendering.validate_picture(edition)

@@ -9,6 +9,7 @@ import textwrap
 import pytest
 import sourced
 
+import filmkit.picture.equivalence as picture_equivalence
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
 import filmkit.released as released
@@ -50,7 +51,13 @@ def edition(tmp_path, monkeypatch):
     script = {"segments": [{"id": "01", "text": "先看数据。"}]}
     put(root / edition.script, script)
     segment = {"id": "01", "text": "先看数据。", "words": []}
-    timeline = {**script, "edition": "zh", "duration": 60, "segments": [segment], "captions": CUES}
+    timeline = {
+        **script,
+        "edition": "zh",
+        "duration": 60,
+        "segments": [segment],
+        "captions": CUES,
+    }
     put(edition.timeline, timeline)
     put(edition.soundtrack, "zh narration")
     assembly = {
@@ -59,15 +66,33 @@ def edition(tmp_path, monkeypatch):
     }
     put(edition.audio_assembly, assembly)
     composition = repository.sha(root / picture_rendering.COMPOSITION_SCRIPT)
-    gates = {"composition_sha256": composition, "timeline_sha256": repository.sha(edition.timeline)}
+    gates = {
+        "composition_sha256": composition,
+        "timeline_sha256": repository.sha(edition.timeline),
+    }
     gates |= {"engine_version": released.version(), **picture_rendering.face_bindings()}
     put(edition.picture_gates, {**gates, "verdict": "pass"})
+    put(
+        edition.caption_proof,
+        {
+            **picture_equivalence.proof_bindings(edition),
+            "composition": {"band": {"left": 0, "top": 10, "bottom": 20, "right": 1920}},
+            "findings": [],
+            "verdict": "pass",
+        },
+    )
     fake = tmp_path / "native-canvas"
     body = """
-        import json, sys
+        import hashlib, json, pathlib, sys
         with open(sys.argv[sys.argv.index("--output") + 1], "w") as picture:
             picture.write("rendered " + sys.argv[2])
-        said = {"frames": 1, "spans": 4, "text_renderer": "system", "drawn_sha256": "0" * 64}
+        digests = pathlib.Path(sys.argv[sys.argv.index("--digests") + 1])
+        digests.parent.mkdir(parents=True, exist_ok=True)
+        digests.write_bytes(b"\\x01" * 8)
+        band = [int(row) for row in sys.argv[sys.argv.index("--band") + 1].split("-")]
+        said = {"frames": 1, "spans": 4, "band_rows": band, "text_renderer": "system",
+                "digests_sha256": hashlib.sha256(b"\\x01" * 8).hexdigest(),
+                "lowest_psnr_db": 50.0, "lowest_psnr_frame": 0}
         with open(sys.argv[sys.argv.index("--report") + 1], "w") as report:
             json.dump(said, report)
         """
@@ -89,7 +114,10 @@ def test_the_uncaptioned_stage_inlines_the_timeline_without_its_captions(edition
     captioned, uncaptioned = edition.rendered(True), edition.rendered(False)
     assert uncaptioned.stage.name == "final-delivery-zh-uhd-uncaptioned"
     assert staged_film(captioned.stage)["captions"] == CUES
-    assert staged_film(uncaptioned.stage) == {**staged_film(captioned.stage), "captions": []}
+    assert staged_film(uncaptioned.stage) == {
+        **staged_film(captioned.stage),
+        "captions": [],
+    }
     # Apart from the timeline it inlines, the uncaptioned document is the captioned one.
     for stage in (captioned.stage, uncaptioned.stage):
         assert (stage / "index.html").read_text().count("window.FILM=") == 1
@@ -132,7 +160,11 @@ def test_the_uncaptioned_picture_renders_to_its_own_file_and_receipt(edition):
     assert rendered.receipt.name == "receipt-uncaptioned.json"
     assert rendered.file.name == "sample-reel-final-picture-uncaptioned.mp4"
     assert receipt["picture"] == "uncaptioned"
-    assert receipt["command"][2:5] == [str(rendered.stage), "--output", str(rendered.file)]
+    assert receipt["command"][2:5] == [
+        str(rendered.stage),
+        "--output",
+        str(rendered.file),
+    ]
     assert rendered.file.read_text() == f"rendered {rendered.stage}"
     assert not edition.picture.exists() and not edition.render_receipt.exists()
     picture_rendering.validate_picture_binding(edition, receipt, captions=False)

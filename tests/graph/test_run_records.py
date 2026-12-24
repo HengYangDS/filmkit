@@ -17,7 +17,6 @@ import stand_ins
 import filmkit.narration.fitting as fitting
 import filmkit.narration.narrate as narrate
 import filmkit.picture.browser as picture_browser
-import filmkit.picture.repair as picture_repair
 import filmkit.repository as repository
 import filmkit.soundtrack.gates as sound_gates
 from filmkit.graph import nodes, opens, plan, records, runs
@@ -106,51 +105,6 @@ def test_a_retake_writes_narrate_s_partial_record_and_leaves_its_record(root, mo
     assert isinstance(read("narrate", partial=True), records.PartialRecord)
 
 
-@pytest.fixture
-def repairable(root, monkeypatch):
-    """The Chinese edition's two pictures, their receipts and a refused comparison of them, with
-    the repair's owners replaced by stand-ins that write what each writes: a render its picture
-    and receipt, the comparison its record, which passes."""
-    edition, named = Edition("zh"), iter([{"captioned": ["a"], "uncaptioned": ["a"]}, {}])
-
-    def render(edition, deadline, captions=True, made=b"repaired"):
-        picture = edition.rendered(captions)
-        picture.file.parent.mkdir(parents=True, exist_ok=True)
-        picture.file.write_bytes(made + picture.name.encode())
-        repository.write(picture.receipt, {"exit": 0, "timed_out": False, "made": made.decode()})
-
-    def compare(edition):
-        repository.write(edition.caption_equivalence, {"verdict": "pass", "findings": []})
-        return repository.read(edition.caption_equivalence)
-
-    for captions in (True, False):
-        render(edition, 60, captions, b"faulty")
-    repository.write(edition.caption_equivalence, {"verdict": "refuse", "findings": ["a"]})
-    monkeypatch.setattr(
-        picture_repair, "current_record", lambda e: repository.read(e.caption_equivalence)
-    )
-    monkeypatch.setattr(picture_repair.faults, "repairable", lambda record, code: next(named))
-    monkeypatch.setattr(picture_repair, "require_renderable", lambda e, named: None)
-    monkeypatch.setattr(picture_repair.rendering, "render_picture", render)
-    monkeypatch.setattr(picture_repair.equivalence, "compare_pictures", compare)
-    return edition
-
-
-def test_a_repair_writes_the_records_of_the_renders_and_the_comparison_it_runs(repairable):
-    edition = repairable
-    picture_repair.main(["--language", "zh"])
-    captioned, uncaptioned = read("render-picture"), read("render-picture-uncaptioned")
-    compared = read("compare-pictures")
-    for record, captions in ((captioned, True), (uncaptioned, False)):
-        assert record.outputs["picture"].sha256 == records.digest(edition.rendered(captions).file)
-        assert record.outcome == "pass"
-    assert compared.outcome == "pass"
-    assert compared.outputs["caption_equivalence"].sha256 == records.digest(
-        edition.caption_equivalence
-    )
-    assert opens.NODE not in os.environ
-
-
 def test_a_convergence_s_selection_writes_the_record_of_select(root, monkeypatch):
     edition, paths = Edition("zh"), narrate.evidence_paths("zh")
     for name in ("receipt", "alignment"):
@@ -163,7 +117,9 @@ def test_a_convergence_s_selection_writes_the_record_of_select(root, monkeypatch
 
     monkeypatch.setattr(fitting, "select", select)
     monkeypatch.setattr(
-        fitting.soundtrack_fit, "asked", lambda e: [({"verdict": "too long"}, "too long")]
+        fitting.soundtrack_fit,
+        "asked",
+        lambda e: [({"verdict": "too long"}, "too long")],
     )
     with runs.run("zh", "converge"):
         fitting.read("zh")
@@ -179,7 +135,9 @@ def below_root(places):
 
 
 @pytest.mark.ffmpeg
-def test_the_sample_s_sound_chain_records_each_node_as_its_table_entry_declares(sound_chain):
+def test_the_sample_s_sound_chain_records_each_node_as_its_table_entry_declares(
+    sound_chain,
+):
     edition, table = Edition("zh"), runs.table()
     found = {name: read(name) for name in sample_sound.SOUND}
     for name, record in found.items():
@@ -383,7 +341,10 @@ def test_another_ffmpeg_makes_a_node_that_encodes_stale_naming_both_versions(
     version["FFmpeg"] = "ffmpeg version 9.1"
     found = {e.key: e for e in plan.plan(nodes.load(held.values(), ("zh",))).entries}
     assert found["stand:zh"].state == "fresh"
-    assert (found["encode:zh"].state, [reason.text for reason in found["encode:zh"].reasons]) == (
+    assert (
+        found["encode:zh"].state,
+        [reason.text for reason in found["encode:zh"].reasons],
+    ) == (
         "stale",
         ["another FFmpeg: recorded ffmpeg version 8.0.1, running ffmpeg version 9.1"],
     )
@@ -400,7 +361,10 @@ def test_a_narration_pins_the_ffmpeg_its_takes_are_judged_on(root, monkeypatch):
     narrate.narrate("zh", "", narrate.Scope.ALL)
     recorded = read("narrate").engine
     models = (snapshots.VOICE, snapshots.RECOGNIZER, snapshots.ALIGNER)
-    assert recorded.pins == {**{model.repo: model.revision for model in models}, **version}
+    assert recorded.pins == {
+        **{model.repo: model.revision for model in models},
+        **version,
+    }
     node = runs.table()["narrate"]
     assert records.engine_reasons(recorded, records.engine(runs.pins(node))) == []
     version["FFmpeg"] = "ffmpeg version 9.2"

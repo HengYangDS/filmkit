@@ -33,7 +33,12 @@ RECEIPT_KEYS = [
     "operating_system",
     "spans",
     "frames",
-    "drawn_sha256",
+    "band_rows",
+    "digests_path",
+    "digests_sha256",
+    "psnr_floor_db",
+    "lowest_psnr_db",
+    "lowest_psnr_frame",
     "exit",
     "timed_out",
     "deadline_seconds",
@@ -59,9 +64,20 @@ LOADED = {
     "version": picture_renderer.RENDERER_VERSION,
 }
 REPORT = """
-import json, sys
+import hashlib, json, pathlib, sys
 def report(**facts):
-    said = {"frames": 1, "spans": 4, "text_renderer": "system", "drawn_sha256": "0" * 64}
+    digests = pathlib.Path(sys.argv[sys.argv.index("--digests") + 1])
+    band = [int(row) for row in sys.argv[sys.argv.index("--band") + 1].split("-")]
+    frames = facts.get("frames", 1)
+    if not digests.is_file():
+        digests.parent.mkdir(parents=True, exist_ok=True)
+        digests.write_bytes(hashlib.sha256(digests.name.encode()).digest()[:8] * frames)
+    data = digests.read_bytes()
+    said = {"frames": len(data) // 8, "spans": 4, "band_rows": band, "text_renderer": "system",
+            "digests_sha256": hashlib.sha256(data).hexdigest()}
+    if "--output" in sys.argv[:-1]:
+        said["lowest_psnr_db"] = 50.0
+        said["lowest_psnr_frame"] = 0
     said["binary"] = LOADED
     with open(sys.argv[sys.argv.index("--report") + 1], "w") as file:
         json.dump({**said, **facts}, file)
@@ -84,20 +100,32 @@ def render(monkeypatch, edition, fake, deadline):
 
 def completed_receipt(edition):
     """A receipt of a completed render of the current stage by the engine's renderer, beside its
-    picture."""
-    stage, picture = edition.picture_stage, edition.picture
+    picture and its digests."""
+    rendered = edition.rendered()
+    stage, picture = rendered.stage, rendered.file
     put(picture, "rendered picture")
+    rendered.digests.parent.mkdir(parents=True, exist_ok=True)
+    rendered.digests.write_bytes(b"\x01" * 8)
     drawn_by = {
         "package": picture_renderer.RENDERER_NAME,
         "version": picture_renderer.RENDERER_VERSION,
         "text_renderer": picture_renderer.TEXT_RENDERER,
     }
     return {
-        "command": ["node", "native-canvas.mjs", "render", str(stage), "--output", str(picture)],
+        "command": [
+            "node",
+            "native-canvas.mjs",
+            "render",
+            str(stage),
+            "--output",
+            str(picture),
+        ],
         "renderer": drawn_by,
+        "frames": 1,
+        "digests_sha256": repository.sha(rendered.digests),
         "exit": 0,
         "timed_out": False,
-        "source_sha256": repository.sha(edition.rendered().page),
+        "source_sha256": repository.sha(rendered.page),
         "output_path": str(picture),
         "output_sha256": repository.sha(picture),
     }
@@ -125,7 +153,15 @@ def test_a_completed_render_binds_only_the_current_stage(staged):
         {"timed_out": True},
         {"output_sha256": "0" * 64},
         {"output_path": "/elsewhere/build/artifacts/film/en/sample-reel-final-picture.mp4"},
-        {"command": ["node", "native-canvas.mjs", "render", "/elsewhere/stage", "--output"]},
+        {
+            "command": [
+                "node",
+                "native-canvas.mjs",
+                "render",
+                "/elsewhere/stage",
+                "--output",
+            ]
+        },
         # A picture that a browser drew, whose receipt names no canvas.
         {"renderer": None},
         {"renderer": {**receipt["renderer"], "text_renderer": "portable"}},
@@ -169,18 +205,28 @@ def test_a_receipt_is_refused_for_what_it_lacks_and_by_that_name(staged):
     receipt = completed_receipt(edition)
     # A render that failed reports no text renderer: it is refused as a render that did not
     # complete, not as another renderer's.
-    failed = {**receipt, "exit": 1, "renderer": {**receipt["renderer"], "text_renderer": None}}
+    failed = {
+        **receipt,
+        "exit": 1,
+        "renderer": {**receipt["renderer"], "text_renderer": None},
+    }
     with pytest.raises(PictureError, match="records no completed render of the staged document"):
         picture_rendering.validate_picture_binding(edition, failed)
     # A receipt that names no canvas, as a browser's render wrote it, is another renderer's,
     # whether or not its stage is the current one.
-    for browsers in ({**receipt, "renderer": None}, {**receipt, "source_sha256": "0" * 64}):
+    for browsers in (
+        {**receipt, "renderer": None},
+        {**receipt, "source_sha256": "0" * 64},
+    ):
         browsers.pop("renderer") if browsers["renderer"] is None else None
         named = "no native canvas" if "renderer" not in browsers else "no completed render"
         with pytest.raises(PictureError, match=named):
             picture_rendering.validate_picture_binding(edition, browsers)
     # A completed render with another text renderer is refused by the renderer's name.
-    portable = {**receipt, "renderer": {**receipt["renderer"], "text_renderer": "portable"}}
+    portable = {
+        **receipt,
+        "renderer": {**receipt["renderer"], "text_renderer": "portable"},
+    }
     with pytest.raises(PictureError, match="with portable text"):
         picture_rendering.validate_picture_binding(edition, portable)
 
@@ -201,24 +247,37 @@ def test_rendering_records_a_completed_render_that_binds(staged, root, tmp_path,
         }
         with open(sys.argv[0] + ".json", "w") as record:
             json.dump(observed, record)
-        report(frames=7, drawn_sha256="ab" * 32)
+        report(frames=7)
         """,
     )
     render(monkeypatch, edition, fake, 60)
     receipt = repository.read(edition.render_receipt)
     assert list(receipt) == RECEIPT_KEYS
     stage, picture = edition.picture_stage, edition.picture
+    rendered = edition.rendered()
     work = stage.with_name(stage.name + "-spans")
     report = work.with_name(work.name + ".json")
     # The engine's renderer on the stage: the pictures' frame rate, a keyframe every two
-    # seconds, the rate factor and four spans.
+    # seconds, the rate factor, the proof's band rows and four spans.
     assert receipt["command"] == [
-        *[str(fake), "render", str(stage), "--output", str(picture), "--fps", str(FPS)],
-        *["--group", str(2 * FPS), "--encoder", json.dumps(encoding.encoder(FPS))],
-        *["--text-renderer", "system", "--spans", "4"],
+        *[str(fake), "render", str(stage), "--output", str(picture)],
+        *["--encoder", json.dumps(encoding.encoder(FPS))],
+        *["--fps", str(FPS), "--group", str(2 * FPS), "--band", "200-400"],
+        *[
+            "--digests",
+            str(rendered.digests),
+            "--text-renderer",
+            "system",
+            "--spans",
+            "4",
+        ],
         *["--work", str(work), "--report", str(report)],
     ]
-    assert (receipt["exit"], receipt["timed_out"], receipt["deadline_seconds"]) == (0, False, 60)
+    assert (receipt["exit"], receipt["timed_out"], receipt["deadline_seconds"]) == (
+        0,
+        False,
+        60,
+    )
     # The canvas the film's packages install, which is the engine's, and the text renderer, the
     # spans, the frames and the digest that the renderer reported; its report is taken.
     reported = {"text_renderer": "system", "binary": LOADED}
@@ -230,7 +289,21 @@ def test_rendering_records_a_completed_render_that_binds(staged, root, tmp_path,
         "release": platform.release(),
         "macos": platform.mac_ver()[0] or None,
     }
-    assert (receipt["spans"], receipt["frames"], receipt["drawn_sha256"]) == (4, 7, "ab" * 32)
+    assert (receipt["spans"], receipt["frames"], receipt["band_rows"]) == (
+        4,
+        7,
+        [200, 400],
+    )
+    assert receipt["digests_sha256"] == repository.sha(rendered.digests)
+    assert (
+        receipt["psnr_floor_db"],
+        receipt["lowest_psnr_db"],
+        receipt["lowest_psnr_frame"],
+    ) == (
+        45.0,
+        50.0,
+        0,
+    )
     assert not report.exists()
     assert receipt["source_sha256"] == repository.sha(stage / "index.html")
     assert receipt["output_sha256"] == repository.sha(picture)
@@ -244,7 +317,11 @@ def test_rendering_refuses_a_failed_render_after_recording_it(staged, tmp_path, 
     with pytest.raises(PictureError, match="did not complete"):
         render(monkeypatch, edition, renderer(tmp_path, "raise SystemExit(1)"), 60)
     receipt = repository.read(edition.render_receipt)
-    assert (receipt["exit"], receipt["timed_out"], receipt["output_sha256"]) == (1, False, None)
+    assert (receipt["exit"], receipt["timed_out"], receipt["output_sha256"]) == (
+        1,
+        False,
+        None,
+    )
 
 
 def test_failed_rendering_stops_its_remaining_workers(staged, tmp_path, monkeypatch):
@@ -307,7 +384,10 @@ def test_another_renderer_version_stops_staging_and_rendering_as_a_missing_tool(
             {"engine_version": "0.0.0"},
             "binds another engine_version; run filmkit build check-picture",
         ),
-        ({"fonts_sha256": {}}, "binds another fonts_sha256; run filmkit build check-picture"),
+        (
+            {"fonts_sha256": {}},
+            "binds another fonts_sha256; run filmkit build check-picture",
+        ),
         (
             {"stylesheet_sha256": "0" * 64},
             "binds another stylesheet_sha256; run filmkit build check-picture",
@@ -335,7 +415,8 @@ def test_rendering_refuses_a_composition_changed_after_its_check(
     script.write_text(script.read_text() + "\n// changed after its check\n")
     fake = renderer(tmp_path, "open(__file__ + '.ran', 'w').close()")
     with pytest.raises(
-        PictureError, match="binds another composition_sha256; run filmkit build check-picture"
+        PictureError,
+        match="binds another composition_sha256; run filmkit build check-picture",
     ):
         render(monkeypatch, staged, fake, 60)
     assert not Path(f"{fake}.ran").exists()
