@@ -17,4 +17,4 @@
 ## 4. Record and acceptance
 
 - [x] 4.1 `CHANGELOG.md` under `[Unreleased]` records the repair; `openspec validate repair-the-scene-layout-review --strict` passes and the Markdown check passes.
-- [ ] 4.2 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/repair-the-scene-layout-review/`.
+- [x] 4.2 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/repair-the-scene-layout-review/`.
