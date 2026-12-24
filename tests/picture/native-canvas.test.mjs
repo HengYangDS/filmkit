@@ -102,10 +102,14 @@ const settings = (output, ...more) => [
 async function render(folder, name, spans, options = {}) {
   const output = join(folder, "..", `${name}.mp4`);
   const digests = join(folder, "..", `${name}.digests`);
-  const { stdout, stderr } = await run(process.execPath, [
-    ...[MODULE, "render", folder],
-    ...settings(output, "--spans", String(spans), ...(options.args ?? [])),
-  ], options.run ?? {});
+  const { stdout, stderr } = await run(
+    process.execPath,
+    [
+      ...[MODULE, "render", folder],
+      ...settings(output, "--spans", String(spans), ...(options.args ?? [])),
+    ],
+    options.run ?? {},
+  );
   const probe = ["-v", "error", "-select_streams", "v:0", "-of", "csv=p=0"];
   const packets = (await run("ffprobe", [...probe, "-show_entries", "packet=flags", output])).stdout
     .trim()
@@ -254,7 +258,11 @@ test("an invocation that names no render is refused with the usage's status", as
     ["render", "stage", ...settings("o.mp4"), "--unknown"],
     ["render", "stage", ...settings("o.mp4").slice(0, 2), "--fps", "30", "--group", "15"],
     ["render", "stage", "--encoder", JSON.stringify(ENCODER), "--fps", "30", "--group", "15"],
-    ["render", "stage", ...settings("o.mp4").map((word) => (word === "200-400" ? "400-200" : word))],
+    [
+      "render",
+      "stage",
+      ...settings("o.mp4").map((word) => (word === "200-400" ? "400-200" : word)),
+    ],
   ]) {
     await assert.rejects(run(process.execPath, [MODULE, ...args]), (error) => error.code === 2);
   }
@@ -505,5 +513,6 @@ test("the band divides the frame's digests", async () => {
     (error) => error.code === 2 && /past the picture's 1080 rows/.test(error.stderr),
   );
   // With no band every frame's inside digest is the empty CRC and its outside the whole frame's.
-  for (let at = 0; at < whole.digests.length; at += 8) assert.equal(whole.digests.readUInt32BE(at + 4), 0);
+  for (let at = 0; at < whole.digests.length; at += 8)
+    assert.equal(whole.digests.readUInt32BE(at + 4), 0);
 });

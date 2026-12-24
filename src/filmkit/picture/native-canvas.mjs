@@ -100,7 +100,16 @@ export function planSpans(frames, group, spans) {
 
 /** FFmpeg's arguments for the frames of one process: raw RGBA in, converted, and encoded by the options given,
  * with each frame's luma PSNR stated in the `vstats` file. */
-export function encoderArguments({ width, height, fps, encoder, threads, faststart, output, vstats }) {
+export function encoderArguments({
+  width,
+  height,
+  fps,
+  encoder,
+  threads,
+  faststart,
+  output,
+  vstats,
+}) {
   return [
     ...["-hide_banner", "-loglevel", "error", "-nostdin", "-y"],
     ...["-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps)],
@@ -130,7 +139,10 @@ function digestFrame(pixels, width, band) {
   const row = width * 4,
     top = band[0] * row,
     bottom = band[1] * row;
-  return [crc32(pixels.subarray(bottom), crc32(pixels.subarray(0, top))), crc32(pixels.subarray(top, bottom))];
+  return [
+    crc32(pixels.subarray(bottom), crc32(pixels.subarray(0, top))),
+    crc32(pixels.subarray(top, bottom)),
+  ];
 }
 
 /** The native library this process loaded for the canvas: its path, its SHA-256, and the package that holds it by
@@ -235,7 +247,10 @@ function drawFrame(picture, frame, fps) {
 /** Draw the frames first to last exclusive, into one encoder where encoding and into nothing where not; the frames'
  * digests, eight bytes each, and the luma PSNR of each frame where encoded. A draw that fails ends the encoder before
  * the failure goes on, and an encoder that takes fewer frames than the span fails it. */
-async function drawSpan(picture, { first, last, fps, encoder, threads, faststart, output, band, vstats }) {
+async function drawSpan(
+  picture,
+  { first, last, fps, encoder, threads, faststart, output, band, vstats },
+) {
   const { width, height } = picture.record;
   const digests = Buffer.alloc((last - first) * 8);
   const write = (pixels, given) => {
@@ -325,7 +340,10 @@ async function drawInSpans(options, plan) {
   }
   if (encode) {
     // The list names the spans beside it, in the film's order.
-    writeFileSync(join(work, "spans.txt"), spans.map((span) => `file '${span.name}.mp4'\n`).join(""));
+    writeFileSync(
+      join(work, "spans.txt"),
+      spans.map((span) => `file '${span.name}.mp4'\n`).join(""),
+    );
     const joining = spawn(
       "ffmpeg",
       [
@@ -344,9 +362,7 @@ async function drawInSpans(options, plan) {
     throw Error("The spans did not run one canvas with one text renderer");
   return {
     digests: Buffer.concat(spans.map((span) => readFileSync(join(work, `${span.name}.digests`)))),
-    psnr: encode
-      ? spans.flatMap((span) => statedPsnr(join(work, `${span.name}.vstats`)))
-      : null,
+    psnr: encode ? spans.flatMap((span) => statedPsnr(join(work, `${span.name}.vstats`))) : null,
     ran: { text_renderer: stated[0].text_renderer, binary: stated[0].binary },
   };
 }
@@ -391,15 +407,21 @@ function readArguments(args) {
     throw new UsageError(`${error.message}\n${USAGE}`);
   }
   const { values, positionals } = parsed;
-  if (positionals.length !== 2 || positionals[0] !== "render")
-    throw new UsageError(USAGE);
-  if (values.output === undefined !== (encoder === null))
+  if (positionals.length !== 2 || positionals[0] !== "render") throw new UsageError(USAGE);
+  if ((values.output === undefined) !== (encoder === null))
     throw new UsageError("--output and --encoder are given together or neither");
-  if (encoder !== null && !(Array.isArray(encoder) && encoder.every((word) => typeof word === "string")))
+  if (
+    encoder !== null &&
+    !(Array.isArray(encoder) && encoder.every((word) => typeof word === "string"))
+  )
     throw new UsageError("--encoder names no JSON list of FFmpeg's options");
   if (!values["text-renderer"]) throw new UsageError("--text-renderer names no text renderer");
   if (!values.digests) throw new UsageError("--digests names no digests file");
-  if (band.length !== 2 || !band.every((row) => Number.isInteger(row) && row >= 0) || band[0] > band[1])
+  if (
+    band.length !== 2 ||
+    !band.every((row) => Number.isInteger(row) && row >= 0) ||
+    band[0] > band[1]
+  )
     throw new UsageError("--band names rows as <top>-<bottom>, whole and top at most bottom");
   const options = {
     stage: resolve(positionals[1]),
