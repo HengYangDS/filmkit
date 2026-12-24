@@ -1,3 +1,7 @@
+## Purpose
+
+Let a film declare a scene's marks, relations and words with no typed coordinate, and let one layout contract place them, whichever placer runs, inside the composed script the gates already read.
+
 ## ADDED Requirements
 
 ### Requirement: A scene is declared as marks, relations and words

@@ -12,5 +12,5 @@
 
 ## 3. Acceptance
 
-- [ ] 3.1 `openspec validate declare-scenes-and-place-them --strict` passes, the Markdown check passes, and the layout tests and the picture tests pass.
-- [ ] 3.2 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/declare-scenes-and-place-them/`.
+- [x] 3.1 `openspec validate declare-scenes-and-place-them --strict` passes, the Markdown check passes, and the layout tests and the picture tests pass.
+- [x] 3.2 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/declare-scenes-and-place-them/`.
