@@ -6,15 +6,6 @@ Keep one record of every run of a film's build: what each node read and wrote, b
 
 ## Requirements
 
-### Requirement: A redo writes the records of the nodes it redoes
-
-A command that is no node but runs a node's work again SHALL open that node's run inside its own, with the node's inputs and outputs, and write that node's run record. The repair (`python -m filmkit.picture.repair`) SHALL so write the records of each render and comparison it runs.
-
-#### Scenario: A repaired picture verifies
-
-- **WHEN** `python -m filmkit.picture.repair --language zh` renders the captioned picture again and its comparison passes
-- **THEN** the records of `render-picture` and `compare-pictures` bind the repaired picture and the new comparison, and `filmkit verify` passes on a build whose other nodes are fresh
-
 ### Requirement: Each node's inputs are what its run reads, stated once
 
 Each node SHALL take its inputs from one function of paths, the owner's where the owner binds its inputs. When `FILMKIT_OPENS` names a file, every engine Python process SHALL record its opens, renames and child processes there and Node SHALL run in permission audit mode, publishing each access outside the node's declaration to that file; a check SHALL fail an undeclared read or write below the film's root.
@@ -903,3 +894,12 @@ A node SHALL be fresh when its record passed, binds the running engine and pins 
 
 - **WHEN** the sample film's uncaptioned pictures are planned
 - **THEN** each edition's `render-picture-uncaptioned` binds that edition's uncaptioned stage and no captioned picture
+
+### Requirement: A command that is no node writes the record of each node it runs
+
+A command that is no node but runs a node's work again SHALL open that node's run inside its own, with the node's inputs and outputs, and write that node's run record. The convergence (`filmkit narrate`) SHALL so write the record of the `select` node when it reads an edition's fit.
+
+#### Scenario: A selection read by the convergence
+
+- **WHEN** the convergence reads an edition's fit and runs its selection
+- **THEN** the `select` node's run record holds that run's selection and its inputs, and `filmkit verify` passes on a build whose other nodes are fresh

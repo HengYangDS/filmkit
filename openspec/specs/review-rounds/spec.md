@@ -414,20 +414,6 @@ A round's preparation SHALL fill `{editions}` with every edition's script, timel
 - **WHEN** the template cites `{other}` or `{other_language}`
 - **THEN** the engine refuses at load, before the preparation writes anything, and names `{others}`
 
-### Requirement: A round is prepared only on records that verify
-
-A round's preparation SHALL run `filmkit verify` before it writes anything, and SHALL refuse with each of its lines when it refuses. A node that is stale, behind or without a record SHALL refuse it too.
-
-#### Scenario: A package changed by no declared writer
-
-- **WHEN** an edition's 1080p captioned film is changed after its `package-film` record by a command that is no node, and a round is prepared
-- **THEN** the preparation refuses, naming that film and the node, and writes no prompt
-
-#### Scenario: A round after a repair
-
-- **WHEN** a round is prepared after `repair-pictures` rendered a picture again and `package-film` ran on it
-- **THEN** the preparation writes the prompts
-
 ### Requirement: A round lays out the members it reads
 
 A round's preparation SHALL lay the delivered set out by clone in the round's folder of films, `build/artifacts/review/round-<n>/`, read the players back there, name each film there with its SHA-256 in `{media}`, and write beside its prompts the list of each place `{outputs}` names with its SHA-256. Recording a review SHALL compare the reviewed films with the current ones by name and SHA-256. Each preparation SHALL remove the laid-out folder of every round that holds each edition's review.
@@ -516,3 +502,17 @@ subject, the note's prefix and the current one. A record whose first line binds 
 
 - **WHEN** a cited record's first line is not a `subject:` line, or names no bound subject
 - **THEN** the command prepares the round as it did without the check
+
+### Requirement: A round's preparation runs verify on current records
+
+A round's preparation SHALL run `filmkit verify` before it writes anything, and SHALL refuse with each of its lines when it refuses. A node that is stale, behind or without a record SHALL refuse it too.
+
+#### Scenario: A package changed by no declared writer
+
+- **WHEN** an edition's 1080p captioned film is changed after its `package-film` record by a command that is no node, and a round is prepared
+- **THEN** the preparation refuses, naming that film and the node, and writes no prompt
+
+#### Scenario: A round after a picture drawn again
+
+- **WHEN** a round is prepared after `render-picture` drew a picture again, `compare-pictures` passed on it and `package-film` ran on it
+- **THEN** the preparation writes the prompts
