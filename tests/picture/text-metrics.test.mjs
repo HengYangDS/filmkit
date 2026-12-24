@@ -75,10 +75,9 @@ test("the stand-in gives a declared face's text the face's ink box at each basel
     near(m.actualBoundingBoxDescent, descent);
   }
   // A face whose entry holds no vertical metrics keeps the estimate.
-  const plain = canvasStandIn(
-    () => {},
-    { Sample: { default: 0.5, advances: {}, mapped: new Set(["中"]) } },
-  );
+  const plain = canvasStandIn(() => {}, {
+    Sample: { default: 0.5, advances: {}, mapped: new Set(["中"]) },
+  });
   plain.font = "20px Sample";
   plain.textBaseline = "middle";
   near(plain.measureText("中").actualBoundingBoxAscent, 0.52 * 20);
