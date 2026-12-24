@@ -42,7 +42,8 @@ def width(face: dict, text: str) -> float:
 
 
 def ink_vertical(font: Path) -> tuple[float, float]:
-    """The ink a font's mapped glyphs reach above and below the baseline, in em, read from its outlines."""
+    """The ink a font's mapped glyphs reach above and below the baseline, in em, read from the
+    outlines."""
     with TTFont(font, lazy=True) as face:
         em, glyphs = face["head"].unitsPerEm, face.getGlyphSet()
         ymin = ymax = 0

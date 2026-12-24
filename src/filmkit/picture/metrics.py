@@ -1,4 +1,5 @@
-"""The advances and vertical metrics of the faces a film's picture declares, for the headless audits.
+"""The advances and vertical metrics of the faces a film's picture declares, for the headless
+audits.
 
 The composition measures its names in the browser with the faces `picture/film.css` declares; the
 headless audits lay it out on a canvas stand-in. This module takes each face the stylesheet
@@ -36,7 +37,8 @@ def declared_faces() -> dict[str, str]:
 
 def face_metrics(path: Path) -> dict:
     """A font's units per em, its most frequent advance and every other advance, the ink its mapped
-    glyphs reach above and below the baseline, and the ascent and descent of its em square, in em."""
+    glyphs reach above and below the baseline, and the ascent and descent of its em square, in
+    em."""
     with TTFont(path, lazy=True) as font:
         em = font["head"].unitsPerEm
         hmtx = font["hmtx"]
