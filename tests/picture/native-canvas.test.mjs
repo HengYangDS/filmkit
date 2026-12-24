@@ -489,7 +489,8 @@ test("a draw without an encoder yields each frame, so its pixel copies are colle
   // 400 frames at 1080p: canvas.data() copies 8.3 MB a frame, so a loop that never yields holds 3.3 GB of copies
   // (ethos-film's UHD qualification was killed at about 9.8 GB in 300 frames, 24 December 2026).
   const scratch = await scratchFolder(),
-    peak = join(scratch, "peak"), probe = join(scratch, "peak.mjs");
+    peak = join(scratch, "peak"),
+    probe = join(scratch, "peak.mjs");
   await writeFile(
     probe,
     `import { writeFileSync } from "node:fs";\nprocess.on("exit", () => writeFileSync(${JSON.stringify(peak)}, String(process.resourceUsage().maxRSS)));\n`,
@@ -500,7 +501,14 @@ test("a draw without an encoder yields each frame, so its pixel copies are colle
     process.execPath,
     [
       ...[MODULE, "render", folder, "--fps", "30", "--group", "15", "--band", "200-400"],
-      ...["--digests", join(scratch, "drawn.digests"), "--text-renderer", "system", "--span", "0-400"],
+      ...[
+        "--digests",
+        join(scratch, "drawn.digests"),
+        "--text-renderer",
+        "system",
+        "--span",
+        "0-400",
+      ],
     ],
     runOptions,
   );
