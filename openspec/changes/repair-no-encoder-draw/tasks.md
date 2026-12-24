@@ -6,5 +6,5 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 `openspec validate repair-no-encoder-draw --strict` passes and the Markdown and Python checks pass.
-- [ ] 2.2 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/repair-no-encoder-draw/`.
+- [x] 2.1 `openspec validate repair-no-encoder-draw --strict` passes and the Markdown and Python checks pass.
+- [x] 2.2 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/repair-no-encoder-draw/`.
