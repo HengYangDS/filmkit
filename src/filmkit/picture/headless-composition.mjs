@@ -75,7 +75,11 @@ export function readTextMetrics(path = process.env.FILMKIT_TEXT_METRICS) {
         mapped: new Set(face.mapped),
         ...(face.ink === undefined
           ? {}
-          : { ink: new Map(Object.entries(face.ink)), emAscent: face.em_ascent, emDescent: face.em_descent }),
+          : {
+              ink: new Map(Object.entries(face.ink)),
+              emAscent: face.em_ascent,
+              emDescent: face.em_descent,
+            }),
       },
     ]),
   );

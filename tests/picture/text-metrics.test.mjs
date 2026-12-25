@@ -33,10 +33,13 @@ test("the faces' table is read from the file the audits are given, and is absent
     assert.equal(faces.Sample.default, 1);
     assert.deepEqual(faces.Sample.advances, { A: 0.6 });
     assert.deepEqual([...faces.Sample.mapped], ["A", "中"]);
-    assert.deepEqual([...faces.Sample.ink], [
-      ["A", [0.7, 0.0]],
-      ["中", [0.84, 0.08]],
-    ]);
+    assert.deepEqual(
+      [...faces.Sample.ink],
+      [
+        ["A", [0.7, 0.0]],
+        ["中", [0.84, 0.08]],
+      ],
+    );
     assert.deepEqual([faces.Sample.emAscent, faces.Sample.emDescent], [0.88, 0.12]);
     assert.equal(readTextMetrics(""), null);
   } finally {
