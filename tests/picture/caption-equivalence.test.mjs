@@ -104,14 +104,13 @@ test("a painter that shows each cue, holds it through a short gap and sets its q
   assert.deepEqual(report.band.top < 1000 && report.band.bottom > 1000, true);
 });
 
-test("a caption in a declared face states a band that covers the face's ink", async () => {
+test("a caption in a declared face states a band that covers the ink of its glyphs", async () => {
   const faces = {
     Sample: {
       default: 0.5,
       advances: {},
-      mapped: new Set(),
-      ascent: 1.3,
-      descent: 0.6,
+      mapped: new Set(["e"]),
+      ink: new Map([["e", [0.73, 0.66]]]),
       emAscent: 0.88,
       emDescent: 0.12,
     },
@@ -121,12 +120,12 @@ test("a caption in a declared face states a band that covers the face's ink", as
     step: 0.5,
     faces,
   });
-  // The estimate puts the box 0.52 em either side of the caption's anchor at y 1000; the face's
-  // ink reaches 1.3 − 0.38 em above and 0.6 + 0.38 em below it, and the band covers that.
+  // The estimate puts the box 0.52 em either side of the caption's anchor at y 1000; the glyph "e"
+  // reaches 0.66 em below a middle baseline (0.66 + 0.38 em below the anchor), and the band covers
+  // that, while the top stays the estimate.
   assert.ok(estimated.band.bottom <= Math.ceil(1000 + 0.52 * 30));
-  assert.ok(declared.band.bottom >= Math.ceil(1000 + (0.6 + 0.38) * 30) - 1);
-  assert.ok(declared.band.top <= Math.floor(1000 - (1.3 - 0.38) * 30) + 1);
-  assert.ok(declared.band.top < estimated.band.top && declared.band.bottom > estimated.band.bottom);
+  assert.ok(declared.band.bottom >= Math.ceil(1000 + (0.66 + 0.38) * 30) - 1);
+  assert.equal(declared.band.top, estimated.band.top);
 });
 
 test("a mark drawn from the captions is found at every instant that shows one", async () => {

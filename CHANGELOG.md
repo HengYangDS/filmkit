@@ -6,6 +6,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Fixed
 
+- **A text's box is widened by the ink of its own glyphs** (OpenSpec Change `measure-a-text-by-its-glyphs`).
+  The headless audits give a text in a declared face the estimate widened by the ink of the glyphs the
+  text draws, placed by the face's em square for its baseline, rather than the ink of the face's widest
+  glyph. A label whose glyphs stay inside the estimate keeps the box it had before; a caption holding
+  `|` still reaches its ink. `metrics.py` records each mapped character's ink in place of the face's
+  widest.
 - **A declared face's text box is the face's ink, and the caption band covers it** (OpenSpec Change
   `measure-texts-by-their-faces`). The headless audits' text box for a face the film's stylesheet
   declares now uses the face's vertical metrics read from its font: the ink its mapped glyphs reach

@@ -61,8 +61,8 @@ export function placerOf(environment = process.env) {
 
 /** The metrics of the film's declared faces (filmkit.picture.metrics), read from the file that
  * `FILMKIT_TEXT_METRICS` names, or null without one: per family, its default advance, its other advances, the
- * characters its character map holds, and its vertical metrics (the ink its glyphs reach above and below the
- * baseline, and its em square), in em. */
+ * characters its character map holds, each mapped character's ink (its glyph's ascent and descent above and below
+ * the baseline, in em) and its em square, in em. */
 export function readTextMetrics(path = process.env.FILMKIT_TEXT_METRICS) {
   if (!path) return null;
   const { faces } = JSON.parse(readFileSync(path, "utf8"));
@@ -73,24 +73,27 @@ export function readTextMetrics(path = process.env.FILMKIT_TEXT_METRICS) {
         default: face.default,
         advances: face.advances,
         mapped: new Set(face.mapped),
-        ...(face.ascent === undefined
+        ...(face.ink === undefined
           ? {}
-          : {
-              ascent: face.ascent,
-              descent: face.descent,
-              emAscent: face.em_ascent,
-              emDescent: face.em_descent,
-            }),
+          : { ink: new Map(Object.entries(face.ink)), emAscent: face.em_ascent, emDescent: face.em_descent }),
       },
     ]),
   );
 }
 
-/* The vertical box of a text in a face whose metrics the table holds: the em square puts the baseline at the
- * anchor as the canvas specification places it for textBaseline (top at the anchor, middle centred, bottom at the
- * anchor, alphabetic the baseline), and the face's glyphs reach `ascent` above the baseline and `descent` below
- * it, in em. */
-function faceBox({ ascent, descent, emAscent, emDescent }, size, baseline) {
+/* The estimate a text's box rises and falls from its baseline, in em, by textBaseline. */
+function estimateBox(size, baseline) {
+  return {
+    ascent: (baseline === "top" ? 0 : baseline === "middle" ? 0.52 : 0.8) * size,
+    descent: (baseline === "top" ? 1.05 : baseline === "middle" ? 0.52 : 0.22) * size,
+  };
+}
+
+/* The vertical box of a text in a face whose ink the table holds: the estimate, widened by the ink of the text's
+ * own mapped glyphs. The em square puts the baseline at the anchor as the canvas specification places it for
+ * textBaseline (top at the anchor, middle centred, bottom at the anchor, alphabetic the baseline), and the glyphs
+ * reach their ink above and below it (design decision 2 of measure-a-text-by-its-glyphs). */
+function faceBox({ ink, emAscent, emDescent }, chars, size, baseline) {
   const shift =
     baseline === "top"
       ? emAscent
@@ -99,14 +102,26 @@ function faceBox({ ascent, descent, emAscent, emDescent }, size, baseline) {
         : baseline === "middle"
           ? (emAscent - emDescent) / 2
           : 0;
-  return { ascent: (ascent - shift) * size, descent: (descent + shift) * size };
+  let ascent = 0,
+    descent = 0;
+  for (const ch of chars) {
+    const glyph = ink.get(ch);
+    if (!glyph) continue;
+    if (glyph[0] > ascent) ascent = glyph[0];
+    if (glyph[1] > descent) descent = glyph[1];
+  }
+  const estimate = estimateBox(size, baseline);
+  return {
+    ascent: Math.max(estimate.ascent, (ascent - shift) * size),
+    descent: Math.max(estimate.descent, (descent + shift) * size),
+  };
 }
 
 /* A text's metrics. In a face the table declares, the width is the sum of the characters' advances at the size, plus
  * the letter spacing for each character, as a canvas measures it; a character the face does not map, and any text in
- * a family the table does not hold, take the estimate. The vertical box of a text in a declared face is the ink its
- * glyphs can paint, placed by the face's em square; without those metrics the box rises and falls from its baseline
- * in proportion to the size. */
+ * a family the table does not hold, take the estimate. The vertical box of a text in a declared face is the estimate
+ * widened by the ink of the glyphs it draws, placed by the face's em square; without those metrics the box rises and
+ * falls from its baseline in proportion to the size. */
 function textMetrics(text, { font, textAlign, textBaseline, letterSpacing }, faces = null) {
   const size = fontSize(font),
     face = faces?.[fontFamily(font)] ?? null,
@@ -121,17 +136,9 @@ function textMetrics(text, { font, textAlign, textBaseline, letterSpacing }, fac
     : chars.reduce((w, ch) => w + size * estimated(ch), 0);
   const left = textAlign === "center" ? width / 2 : textAlign === "right" ? width : 0;
   const { ascent, descent } =
-    face?.ascent === undefined
-      ? {
-          ascent: textBaseline === "top" ? 0 : textBaseline === "middle" ? size * 0.52 : size * 0.8,
-          descent:
-            textBaseline === "top"
-              ? size * 1.05
-              : textBaseline === "middle"
-                ? size * 0.52
-                : size * 0.22,
-        }
-      : faceBox(face, size, textBaseline);
+    face?.ink === undefined
+      ? estimateBox(size, textBaseline)
+      : faceBox(face, chars, size, textBaseline);
   return {
     width,
     actualBoundingBoxLeft: left,

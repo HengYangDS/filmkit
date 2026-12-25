@@ -21,8 +21,7 @@ test("the faces' table is read from the file the audits are given, and is absent
             default: 1,
             advances: { A: 0.6 },
             mapped: "A中",
-            ascent: 1.2,
-            descent: 0.5,
+            ink: { A: [0.7, 0.0], 中: [0.84, 0.08] },
             em_ascent: 0.88,
             em_descent: 0.12,
           },
@@ -34,47 +33,57 @@ test("the faces' table is read from the file the audits are given, and is absent
     assert.equal(faces.Sample.default, 1);
     assert.deepEqual(faces.Sample.advances, { A: 0.6 });
     assert.deepEqual([...faces.Sample.mapped], ["A", "中"]);
-    assert.deepEqual(
-      [faces.Sample.ascent, faces.Sample.descent, faces.Sample.emAscent, faces.Sample.emDescent],
-      [1.2, 0.5, 0.88, 0.12],
-    );
+    assert.deepEqual([...faces.Sample.ink], [
+      ["A", [0.7, 0.0]],
+      ["中", [0.84, 0.08]],
+    ]);
+    assert.deepEqual([faces.Sample.emAscent, faces.Sample.emDescent], [0.88, 0.12]);
     assert.equal(readTextMetrics(""), null);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
 });
 
-test("the stand-in gives a declared face's text the face's ink box at each baseline", () => {
+test("the stand-in widens the estimate by the ink of a text's own glyphs at each baseline", () => {
   const faces = {
       Sample: {
         default: 0.5,
         advances: {},
-        mapped: new Set(["中"]),
-        ascent: 1.3,
-        descent: 0.6,
+        mapped: new Set(["中", "|", "〱"]),
+        ink: new Map([
+          ["中", [0.84, 0.08]],
+          ["|", [0.73, 0.66]],
+          ["〱", [0.93, 0.93]],
+        ]),
         emAscent: 0.88,
         emDescent: 0.12,
       },
     },
     ctx = canvasStandIn(() => {}, faces),
     near = (actual, expected) =>
-      assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`);
-  ctx.font = "20px Sample";
+      assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`),
+    box = (text, baseline) => {
+      ctx.font = "20px Sample";
+      ctx.textBaseline = baseline;
+      const m = ctx.measureText(text);
+      return [m.actualBoundingBoxAscent, m.actualBoundingBoxDescent];
+    };
+  // A glyph inside the estimate keeps the estimate, whatever wider glyphs the face maps.
+  near(box("中", "middle")[0], 0.52 * 20);
+  near(box("中", "middle")[1], 0.52 * 20);
+  // A glyph below the estimate reaches its ink: `|` reaches 0.66 em below a middle baseline.
+  near(box("|", "middle")[1], (0.66 + 0.38) * 20);
   // The em square places the baseline: middle centres it on the anchor, top its top, bottom its
-  // bottom, alphabetic the baseline; the face's ink reaches ascent above and descent below it.
-  const boxes = {
-    middle: [(1.3 - 0.38) * 20, (0.6 + 0.38) * 20],
-    top: [(1.3 - 0.88) * 20, (0.6 + 0.88) * 20],
-    bottom: [(1.3 + 0.12) * 20, (0.6 - 0.12) * 20],
-    alphabetic: [1.3 * 20, 0.6 * 20],
-  };
-  for (const [baseline, [ascent, descent]] of Object.entries(boxes)) {
-    ctx.textBaseline = baseline;
-    const m = ctx.measureText("中");
-    near(m.actualBoundingBoxAscent, ascent);
-    near(m.actualBoundingBoxDescent, descent);
-  }
-  // A face whose entry holds no vertical metrics keeps the estimate.
+  // bottom, alphabetic the baseline; the glyphs' ink is placed by it.
+  near(box("〱", "top")[0], (0.93 - 0.88) * 20);
+  near(box("〱", "top")[1], (0.93 + 0.88) * 20);
+  near(box("〱", "bottom")[0], (0.93 + 0.12) * 20);
+  near(box("〱", "bottom")[1], (0.93 - 0.12) * 20);
+  near(box("〱", "alphabetic")[0], 0.93 * 20);
+  near(box("〱", "alphabetic")[1], 0.93 * 20);
+  // A character the face does not map adds no ink.
+  near(box("中X", "middle")[1], 0.52 * 20);
+  // A face whose entry holds no ink keeps the estimate.
   const plain = canvasStandIn(() => {}, {
     Sample: { default: 0.5, advances: {}, mapped: new Set(["中"]) },
   });
