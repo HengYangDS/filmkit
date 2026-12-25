@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { launchBrowser } from "./headless-browser.mjs";
+import { placerOf } from "./headless-composition.mjs";
 import { analysis } from "./rules/frame.mjs";
 import { inkLevel, readingLoad } from "./rules/ink.mjs";
 import { faintLabels, listTracker, nameRules } from "./rules/names.mjs";
@@ -14,7 +15,8 @@ import * as surface from "../surface.mjs";
 
 /** Page instrumentation: record every painted path and fill in logical frame coordinates, and the paint order of
  * each text. */
-export function instrument() {
+export function instrument(placer) {
+  if (placer) window.__placer = placer;
   const proto = CanvasRenderingContext2D.prototype;
   const state = new WeakMap();
   const shapes = (window.__paintedShapes = []);
@@ -264,7 +266,7 @@ export async function inspectWorkspace(workspace, { step = 2 } = {}) {
   });
   try {
     const page = await browser.newPage();
-    await page.evaluateOnNewDocument(instrument);
+    await page.evaluateOnNewDocument(instrument, placerOf());
     await page.goto(pathToFileURL(entry).href, { waitUntil: "load", timeout: 45000 });
     await page.evaluate(() => window.__filmReady);
     const result = await page.evaluate(

@@ -27,6 +27,10 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 ### Added
 
 - **A scene can be declared and a layout places it** (OpenSpec Change `declare-scenes-and-place-them`).
+- **The audits and the renderer take the placer from `FILMKIT_PLACER`** (OpenSpec Change
+  `choose-the-placer-in-the-audits`). When the variable names a placer, the composition's window carries it
+  as `__placer` in the headless composition, the native canvas renderer and the geometry check's page, so
+  one declaration is audited and drawn under either placer; unset or empty leaves the window as before.
   The drawing library gains the declared form: a scene states its marks, their relations and their
   words and types no coordinate. A film registers its own mark kinds with a measure and a draw; the
   library holds `name`, `note`, `rule`, `box`, `dot` and `link`. One placement function takes the

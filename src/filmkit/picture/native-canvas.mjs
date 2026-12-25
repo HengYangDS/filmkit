@@ -59,7 +59,7 @@ import { parseArgs } from "node:util";
 import vm from "node:vm";
 import { crc32 } from "node:zlib";
 import { createCanvas, getTextRenderer, GlobalFonts, setTextRenderer } from "@napi-rs/canvas";
-import { compositionScope } from "./headless-composition.mjs";
+import { compositionScope, placerOf } from "./headless-composition.mjs";
 import { RECORD, SCRIPT, StageError } from "./stage-contract.mjs";
 import * as surface from "../surface.mjs";
 
@@ -194,7 +194,11 @@ export function openPicture(stage, textRenderer, width = null) {
   const context = canvas.getContext("2d", { alpha: false });
   // The language is the staged document's; the canvas's default follows the host's.
   context.lang = record.language;
-  const window = { FILM: JSON.parse(readFileSync(join(stage, "film.json"), "utf8")) };
+  const placer = placerOf();
+  const window = {
+    FILM: JSON.parse(readFileSync(join(stage, "film.json"), "utf8")),
+    ...(placer ? { __placer: placer } : {}),
+  };
   const composition = join(stage, "film.js");
   vm.runInContext(readFileSync(composition, "utf8"), compositionScope(window, context, wide), {
     filename: SCRIPT,

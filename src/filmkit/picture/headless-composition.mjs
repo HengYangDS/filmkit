@@ -53,6 +53,12 @@ const spacingOf = (value) => Number(/(-?\d+(?:\.\d+)?)px/.exec(String(value))?.[
 const WIDE = new RegExp(`[${characterClass("wide")}]`, "u");
 const estimated = (ch) => (WIDE.test(ch) ? 1 : /\p{Lu}/u.test(ch) ? 0.66 : 0.54);
 
+/** The placer a run names in `FILMKIT_PLACER`, put on the composition's window as `__placer` for a film's declared
+ * scenes to read, or null without one (design decision 1 of choose-the-placer-in-the-audits). */
+export function placerOf(environment = process.env) {
+  return environment.FILMKIT_PLACER || null;
+}
+
 /** The metrics of the film's declared faces (filmkit.picture.metrics), read from the file that
  * `FILMKIT_TEXT_METRICS` names, or null without one: per family, its default advance, its other advances, the
  * characters its character map holds, and its vertical metrics (the ink its glyphs reach above and below the
@@ -483,7 +489,8 @@ export function openComposition(timeline, { faces = null, source = null } = {}) 
   const segments = Array.isArray(timeline.segments)
     ? { segments: timeline.segments.map((s) => ({ ...s, anchors: anchorRecorder(s, note) })) }
     : {};
-  const window = { FILM: { ...timeline, ...segments } };
+  const placer = placerOf();
+  const window = { FILM: { ...timeline, ...segments }, ...(placer ? { __placer: placer } : {}) };
   // Paints reach the caller only while it renders a frame, not while film.js paints its first frame on loading.
   let onPaint = null,
     declarationErrors = [];

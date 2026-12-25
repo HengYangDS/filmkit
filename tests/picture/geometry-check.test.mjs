@@ -96,6 +96,16 @@ async function testRealmPage(film) {
   };
 }
 
+test("the page instrumentation carries the placer it is given and none without one", async () => {
+  const film = await authoredTimeline("en");
+  const named = pageCanvas(film),
+    plain = pageCanvas(film);
+  vm.runInContext(`(${instrument})("kiwi")`, vm.createContext(named));
+  vm.runInContext(`(${instrument})()`, vm.createContext(plain));
+  assert.equal(named.window.__placer, "kiwi");
+  assert.equal(plain.window.__placer, undefined);
+});
+
 test("the stand-in samples every path as the real-browser instrumentation does", async () => {
   const film = await authoredTimeline("en"),
     { window } = await headlessPage(film),

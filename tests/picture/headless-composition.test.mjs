@@ -35,6 +35,29 @@ test("the composition is the composed script of the film the tool runs in", asyn
   }
 });
 
+test("the window carries the placer FILMKIT_PLACER names and none without it", async () => {
+  const film = await mkdtemp(join(tmpdir(), "film-root-")),
+    before = process.cwd(),
+    named = process.env.FILMKIT_PLACER;
+  try {
+    await putComposition(
+      film,
+      'var P = { ground: "#0F1519", ink: "#ECE8DF" };\n' +
+        "window.renderFrame = (t) => { window.__filmLayout = { time: t, texts: [] }; };\n",
+    );
+    process.chdir(film);
+    delete process.env.FILMKIT_PLACER;
+    assert.equal(openComposition({}).evaluate("window.__placer"), undefined);
+    process.env.FILMKIT_PLACER = "kiwi";
+    assert.equal(openComposition({}).evaluate("window.__placer"), "kiwi");
+  } finally {
+    process.chdir(before);
+    if (named === undefined) delete process.env.FILMKIT_PLACER;
+    else process.env.FILMKIT_PLACER = named;
+    await rm(film, { recursive: true, force: true });
+  }
+});
+
 for (const code of ["zh", "en"]) {
   test(`${code} composition paints every authored scene from its own spoken cues`, async () => {
     const film = await authoredTimeline(code);
