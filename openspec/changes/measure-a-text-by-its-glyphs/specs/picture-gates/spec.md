@@ -1,6 +1,6 @@
 ## MODIFIED Requirements
 
-### Requirement: The headless audits give a declared face's text the estimate widened by its glyphs' ink
+### Requirement: The headless audits give a declared face's text the face's ink box
 
 The frame and motion audits SHALL give each text in a face the film's stylesheet declares a vertical box whose ascent and descent are each the larger of the estimate and the ink of the text's own mapped glyphs, placed by the face's em square for `top`, `middle`, `alphabetic` or `bottom`. The estimate SHALL be the one the audits use for a family the stylesheet does not declare. A character the face does not map SHALL add no ink. A table without ink SHALL keep the estimate.
 
