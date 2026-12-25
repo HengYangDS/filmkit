@@ -1053,12 +1053,17 @@ The sync audit SHALL take a " · " piece as legible in the frames of a text with
 
 ### Requirement: The headless audits give a declared face's text the face's ink box
 
-The frame and motion audits SHALL give each text in a face the film's stylesheet declares a vertical box covering the ink of the face's mapped glyphs above and below the baseline. The box SHALL place the face's em square at the anchor for `top`, `middle`, `alphabetic` or `bottom`, less the face's ascent above and plus its descent below. A family the stylesheet does not declare, and a table without those metrics, SHALL keep the estimate.
+The frame and motion audits SHALL give each text in a face the film's stylesheet declares a vertical box whose ascent and descent are each the larger of the estimate and the ink of the text's own mapped glyphs, placed by the face's em square for its baseline. A family the stylesheet does not declare, and a table without those metrics, SHALL keep the estimate.
 
 #### Scenario: A glyph's ink below the estimate
 
-- **WHEN** the declared face's glyphs reach 0.66 em below a middle baseline and the composition draws a text in that face
+- **WHEN** a text in the declared face holds a glyph that reaches 0.66 em below a middle baseline and the composition draws it
 - **THEN** the audit's box of that text reaches that far below its anchor
+
+#### Scenario: A glyph inside the estimate
+
+- **WHEN** every glyph the text draws reaches inside the estimate at its baseline
+- **THEN** the audit's box of that text is the estimate, whatever wider glyphs the face maps
 
 #### Scenario: The baselines place the em square
 
