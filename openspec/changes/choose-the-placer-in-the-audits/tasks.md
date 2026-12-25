@@ -10,4 +10,4 @@
 
 - [x] 2.1 Spec delta for `scene-layout`; `CHANGELOG.md` under `[Unreleased]` records the variable.
 - [x] 2.2 `openspec validate choose-the-placer-in-the-audits --strict` and the Markdown check pass.
-- [ ] 2.3 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/choose-the-placer-in-the-audits/`.
+- [x] 2.3 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/choose-the-placer-in-the-audits/`.
