@@ -625,7 +625,7 @@ def write(*, replace: bool, dry_run: bool, json_output: bool = False) -> dict:
             "assets": len(written.assets),
             "state": None if dry_run else ("already held" if whole else "staged"),
         },
-        "manifest": MANIFEST,
+        "manifest": str(MANIFEST),
         "record": json.loads(serialized(written)),
     }
     if json_output:

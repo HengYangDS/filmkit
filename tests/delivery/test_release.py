@@ -253,3 +253,21 @@ def test_a_release_is_written_beside_the_declaration_from_the_declared_sources(b
     written = json.loads((built.root / "content/release.json").read_text())
     assert written["sources"] == {path: repository.sha(path) for path in SOURCES[:2]}
     assert not (built.root / "release.json").exists()
+
+
+# The result document (task 1.1 of repair-release-json-and-the-text-table).
+
+
+def test_a_release_dry_run_writes_one_json_document(built, capsys):
+    cli.main(["release", "--dry-run", "--json"])
+    document = json.loads(capsys.readouterr().out)
+    assert document["schema_version"] == 1 and document["ok"] is True
+    assert document["manifest"] == repository.RELEASE_RECORD
+    assert document["release"]["path"] == str(reproduction.RELEASE)
+
+
+def test_a_recorded_release_writes_one_json_document(built, capsys):
+    cli.main(["release", "--json"])
+    document = json.loads(capsys.readouterr().out)
+    assert document["ok"] is True and document["release"]["state"] == "staged"
+    assert document["manifest"] == repository.RELEASE_RECORD

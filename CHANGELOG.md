@@ -14,6 +14,18 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   the moved supply, and the design rules take the shared derived-measures rule of the 0.3.0-beta.1
   paradigm. No command, gate or film behavior changes.
 
+### Fixed
+
+- **`filmkit release --json` writes its result document** (OpenSpec Change
+  `repair-release-json-and-the-text-table`). The result's `manifest` is the path as a string, as
+  `release.path` is, so `--dry-run --json` and a recorded release no longer fail with `TypeError: Object
+of type PosixPath is not JSON serializable`.
+- **The headless audits measure text again when another engine wrote the stored table** (the same
+  Change). The table records the version of the engine that wrote it beside the stylesheet's and
+  fonts' digests, and `current_table` keeps a stored table only when those bindings are the running
+  engine's. A table written before 0.53.0 lacks the per-glyph ink the 0.53.0 stand-in reads, so the
+  audits kept measuring by the estimate and `ethos-film` met a wrong caption band.
+
 ## [0.53.0] - 2026-12-26
 
 ### Changed

@@ -9,6 +9,7 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
 import filmkit.picture.metrics as metrics
+import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.picture.errors import PictureError
@@ -114,3 +115,14 @@ def test_the_table_is_written_once_and_again_when_a_font_changes(film):
     assert table["fonts_sha256"][FILM.picture.fonts[2]] == repository.sha(latin)
     bold = repository.read(path)["faces"]["SampleLatinBold"]
     assert table["faces"]["SampleLatin"]["advances"] == bold["advances"]
+
+
+def test_a_table_of_another_engine_is_measured_again(film):
+    path = metrics.current_table()
+    table = repository.read(path)
+    assert table["engine_version"] == released.version()
+    # An earlier release wrote no engine version; a release that changed the metrics wrote another.
+    without = {key: value for key, value in table.items() if key != "engine_version"}
+    for recorded in (without, {**table, "engine_version": "0.0.0"}):
+        repository.write(path, recorded)
+        assert repository.read(metrics.current_table()) == table

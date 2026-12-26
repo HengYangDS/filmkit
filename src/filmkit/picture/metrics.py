@@ -19,6 +19,7 @@ from pathlib import Path
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 
+import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.picture import rendering
 
@@ -73,10 +74,16 @@ def face_metrics(path: Path) -> dict:
     }
 
 
+def bindings() -> dict:
+    """What the table is bound to: the stylesheet's and each declared font's SHA-256, and the
+    version of the engine that measured it, as `gates.current_bindings` binds its record."""
+    return {**rendering.face_bindings(), "engine_version": released.version()}
+
+
 def text_metrics() -> dict:
-    """The table of the film's declared faces, with the digests of what it was read from."""
+    """The table of the film's declared faces, with the bindings of what it was read from."""
     return {
-        **rendering.face_bindings(),
+        **bindings(),
         "faces": {
             family: {"font": font, **face_metrics(repository.ROOT / font)}
             for family, font in sorted(declared_faces().items())
@@ -90,9 +97,7 @@ def current_table() -> Path:
     path = repository.ROOT / TABLE
     if path.is_file():
         recorded = repository.read(path)
-        if {
-            key: recorded.get(key) for key in ("stylesheet_sha256", "fonts_sha256")
-        } == rendering.face_bindings():
+        if {key: recorded.get(key) for key in bindings()} == bindings():
             return path
     path.parent.mkdir(parents=True, exist_ok=True)
     repository.write(path, text_metrics())
