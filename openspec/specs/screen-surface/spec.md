@@ -42,6 +42,11 @@ that document and nothing else.
 - **THEN** standard output is one JSON object with `schema_version` 1, then `ok` or its closed
   `verdict`, indented by two spaces and ended by one newline, and nothing else
 
+#### Scenario: A verb's success is one document
+
+- **WHEN** `filmkit release --dry-run --json` succeeds on a film's build, or `filmkit release --json` records it
+- **THEN** standard output is one JSON object with `schema_version` 1, then `ok` true, every value is JSON data, and the manifest's path is the string `content/release.json`
+
 #### Scenario: A refusal is a document
 
 - **WHEN** an engine tool refuses with `--json`
