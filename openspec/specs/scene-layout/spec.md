@@ -34,25 +34,6 @@ A film SHALL be able to register a mark kind with a measure and a draw. The meas
 - **WHEN** a film registers a kind whose measure states a square and whose draw paints a dot in the box
 - **THEN** the layout places the square and the dot is painted at the box's centre
 
-### Requirement: The layout contract has two placers that agree
-
-One placement function SHALL take a scene's tree, the film's frame, the text measurer and a placer's name, and return a placed box `{x, y, w, h}` for every mark. The library SHALL hold a placer by Yoga and a placer by a constraint solver, and both SHALL place the same tree alike within 0.01 px, the rounding of Yoga's 32-bit arithmetic. An unknown placer SHALL be refused. A link SHALL join two placed marks, take no room in the layout, and have their span as its box.
-
-#### Scenario: Both placers place one tree alike
-
-- **WHEN** one tree of marks, rows and columns is placed by Yoga and by the constraint solver
-- **THEN** every mark's box is the same for both within 0.01 px
-
-#### Scenario: Fractional sizes at the bottom margin
-
-- **WHEN** a tree of marks with fractional widths and heights, ending on the bottom margin, is placed by either placer
-- **THEN** both place it and every box is the same for both within 0.01 px
-
-#### Scenario: An unknown placer
-
-- **WHEN** the placement names a placer the library does not hold, a name such as `toString` among them
-- **THEN** it is refused
-
 ### Requirement: The frame is declared once for the film
 
 The frame SHALL be the palette's `FRAME` — its width, height, axis, centre and margins — or the library's own when a film declares none. A frame a film declares SHALL state its width, height, axis, centre and each of its four margins; a missing field or a negative margin SHALL be refused.
@@ -87,7 +68,7 @@ A declared scene SHALL draw its marks through the library's text, stroke, fill a
 
 ### Requirement: A margin is crossed only beyond the placer's precision
 
-Every mark SHALL stand within the frame's margins. A mark outside them by more than 0.01 px, the rounding of Yoga's 32-bit arithmetic, SHALL be refused, naming the mark and its box.
+Every mark SHALL stand within the frame's margins. A mark outside them by more than 0.01 px, the floating-point remainder of a box that ends exactly on a margin, SHALL be refused, naming the mark and its box.
 
 #### Scenario: A mark outside the frame's margins
 
@@ -96,7 +77,7 @@ Every mark SHALL stand within the frame's margins. A mark outside them by more t
 
 #### Scenario: A mark exactly on a margin
 
-- **WHEN** a column whose height exactly fills the frame between its margins stands at the bottom margin and is placed by either placer
+- **WHEN** a column whose height exactly fills the frame between its margins stands at the bottom margin and is placed
 - **THEN** it is accepted and its last mark ends on the margin within 0.01 px
 
 ### Requirement: A tree names each mark once and its gaps are numbers
@@ -144,3 +125,22 @@ When `FILMKIT_PLACER` names a placer, the composition's window SHALL carry it as
 
 - **WHEN** `FILMKIT_PLACER` is unset or empty
 - **THEN** the composition's window holds no `__placer`
+
+### Requirement: The layout contract has one placer, the constraint solver
+
+One placement function SHALL take a scene's tree, the film's frame, the text measurer and a placer's name, and return a placed box `{x, y, w, h}` for every mark. The library SHALL hold one placer, by a constraint solver, and SHALL place with it when no placer is named. An unknown placer SHALL be refused. A link SHALL join two placed marks, take no room in the layout, and have their span as its box.
+
+#### Scenario: A tree placed with no placer named
+
+- **WHEN** one tree of marks, rows and columns is placed with the constraint solver and with no placer named
+- **THEN** every mark's box is the same for both
+
+#### Scenario: An unknown placer
+
+- **WHEN** the placement names a placer the library does not hold
+- **THEN** it is refused, naming the placer and the one the library holds
+
+#### Scenario: Fractional sizes at the bottom margin
+
+- **WHEN** a tree of marks with fractional widths and heights, ending on the bottom margin, is placed
+- **THEN** it is placed and every box stands where the sizes and gaps state, within 0.01 px
