@@ -2,7 +2,7 @@
 
 All notable changes to filmkit are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 the declaration format may change in a minor release.
 
-## [Unreleased]
+## [0.53.0] - 2026-12-26
 
 ### Changed
 
@@ -1567,7 +1567,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.52.1...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.53.0...HEAD
+[0.53.0]: https://github.com/HengYangDS/filmkit/compare/v0.52.1...v0.53.0
 [0.52.1]: https://github.com/HengYangDS/filmkit/compare/v0.52.0...v0.52.1
 [0.52.0]: https://github.com/HengYangDS/filmkit/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/HengYangDS/filmkit/compare/v0.50.0...v0.51.0
