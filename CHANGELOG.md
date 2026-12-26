@@ -18,8 +18,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 - **`filmkit release --json` writes its result document** (OpenSpec Change
   `repair-release-json-and-the-text-table`). The result's `manifest` is the path as a string, as
-  `release.path` is, so `--dry-run --json` and a recorded release no longer fail with `TypeError: Object
-of type PosixPath is not JSON serializable`.
+  `release.path` is, so `--dry-run --json` and a recorded release no longer fail with a `TypeError`
+  that `PosixPath` is not JSON serializable.
 - **The headless audits measure text again when another engine wrote the stored table** (the same
   Change). The table records the version of the engine that wrote it beside the stylesheet's and
   fonts' digests, and `current_table` keeps a stored table only when those bindings are the running

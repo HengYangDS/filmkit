@@ -7,8 +7,9 @@ declares from one of the film's declared fonts and records its units per em, the
 character its character map holds, the ink each mapped character's glyph reaches above and below
 the baseline, and the em square that places the baseline, all in em. A face's most frequent advance
 is recorded once as its default, and only the other advances are listed, so a full CJK font's
-ideographs cost one entry. The table names the stylesheet's and the fonts' SHA-256; the stand-in
-reads it from the file that `FILMKIT_TEXT_METRICS` names (headless-composition.mjs).
+ideographs cost one entry. The table names the stylesheet's and the fonts' SHA-256 and the version
+of the engine that wrote it; the stand-in reads it from the file that `FILMKIT_TEXT_METRICS` names
+(headless-composition.mjs).
 """
 
 from __future__ import annotations
@@ -92,12 +93,13 @@ def text_metrics() -> dict:
 
 
 def current_table() -> Path:
-    """The table's file for the film's current stylesheet and fonts, written when it is missing
-    or stale."""
+    """The table's file for the film's current stylesheet, fonts and engine version, written when
+    it is missing or stale."""
     path = repository.ROOT / TABLE
     if path.is_file():
         recorded = repository.read(path)
-        if {key: recorded.get(key) for key in bindings()} == bindings():
+        bound = bindings()
+        if {key: recorded.get(key) for key in bound} == bound:
             return path
     path.parent.mkdir(parents=True, exist_ok=True)
     repository.write(path, text_metrics())
