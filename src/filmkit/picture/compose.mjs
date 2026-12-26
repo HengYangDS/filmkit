@@ -16,7 +16,7 @@ const BANNER = `/* Composed from picture/film/ by filmkit: edit the modules, not
 "use strict";`;
 const LIBRARY = /^filmkit\/(.+)$/;
 const FILM = /^film\/(.+)$/;
-// The npm packages a library module imports (the layout placers) are the film's: a film declares the engine's npm
+// The npm packages a library module imports (the layout placer) are the film's: a film declares the engine's npm
 // packages in its own node_modules; the engine's own node_modules stands in where the film holds none (its tests).
 const ENGINE_NODE_MODULES = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -25,12 +25,7 @@ const ENGINE_NODE_MODULES = join(
   "..",
   "node_modules",
 );
-// A library module's package import of yoga-layout's files, which the package's exports map does not name.
-const YOGA = /^yoga-layout\/(.+)$/;
 const KIWI = /^@lume\/kiwi$/;
-// The WASM loader names `import.meta.url`, which a classic script does not hold; it needs the URL for nothing, since
-// the placer hands it the bytes.
-const WASM_LOADER = /yoga-wasm-base64-esm\.js$/;
 
 async function bundle(options) {
   try {
@@ -90,15 +85,8 @@ export async function compose({ root, library }) {
             loader: "js",
             resolveDir: dirname(join(library, args.path)),
           }));
-          instance.onResolve({ filter: YOGA }, (args) => ({
-            path: join(nodeModules("yoga-layout"), args.path.replace(YOGA, "$1")),
-          }));
           instance.onResolve({ filter: KIWI }, () => ({
             path: join(nodeModules("@lume/kiwi"), "dist", "kiwi.js"),
-          }));
-          instance.onLoad({ filter: WASM_LOADER }, (args) => ({
-            contents: readFileSync(args.path, "utf8").replaceAll("import.meta.url", '""'),
-            loader: "js",
           }));
           instance.onResolve({ filter: FILM }, (args) => ({
             path: join(root, "picture/film", args.path.replace(FILM, "$1")),

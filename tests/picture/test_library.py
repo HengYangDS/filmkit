@@ -62,13 +62,12 @@ LIBRARY = {
         "rootTop",
         "place",
     },
-    "layout/yoga.js": {"yogaPlace"},
     "layout/kiwi.js": {"kiwiPlace"},
     "layout/declared.js": {"declareScene"},
 }
 PALETTE = "film/palette.js"
-# The npm packages the placers run on, imported whole by the layout modules that place with them.
-PACKAGES = ("yoga-layout/", "@lume/kiwi")
+# The npm package the placer runs on, imported whole by the layout module that places with it.
+PACKAGES = ("@lume/kiwi",)
 
 
 def scan(folder, modules):

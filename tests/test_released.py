@@ -61,7 +61,6 @@ def test_the_record_names_the_packages_a_film_declares_and_the_runtime_closure()
         "@puppeteer/browsers",
         "esbuild",
         "puppeteer-core",
-        "yoga-layout",
     }
     assert {"mlx-audio", "transformers", "pydantic"} <= set(record["python"])
     assert not {"pytest", "coverage", "filmkit"} & set(record["python"])

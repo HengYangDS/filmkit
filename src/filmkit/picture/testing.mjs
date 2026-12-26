@@ -59,8 +59,6 @@ function editionOf(code, timeline) {
 /* The engine's drawing library, which a film's modules import as filmkit/<path>, and the composer that runs it. */
 const LIBRARY = fileURLToPath(new URL("./library/", import.meta.url));
 const COMPOSER = fileURLToPath(new URL("./compose.mjs", import.meta.url));
-// yoga-layout's files that its exports map does not name, as compose.mjs resolves them for the composed script.
-const YOGA = /^yoga-layout\/(.+)$/;
 const KIWI = /^@lume\/kiwi$/;
 // A source checkout's packages; an installed engine has none, and its films carry their own.
 const ENGINE_MODULES = join(LIBRARY, "..", "..", "..", "..", "node_modules");
@@ -102,12 +100,6 @@ export async function openModules(code, timeline, entry) {
       const film = /^film\/(.+)$/.exec(specifier);
       if (film)
         return { url: pathToFileURL(join(root, "picture/film", film[1])).href, shortCircuit: true };
-      const yoga = YOGA.exec(specifier);
-      if (yoga)
-        return {
-          url: pathToFileURL(packageOf(root, "yoga-layout", yoga[1])).href,
-          shortCircuit: true,
-        };
       if (KIWI.test(specifier))
         return {
           url: pathToFileURL(packageOf(root, "@lume", "kiwi", "dist", "kiwi.js")).href,

@@ -32,7 +32,7 @@ export function declareScene(build) {
   return function (s, t, alpha = 1) {
     const scene = build(s, t);
     const frame = frameOf(scene.frame ?? palette.FRAME);
-    const placer = scene.placer ?? palette.PLACER ?? "yoga";
+    const placer = scene.placer ?? palette.PLACER ?? "kiwi";
     if (!kept.has(drawingContext)) kept.set(drawingContext, new Map());
     const byScene = kept.get(drawingContext);
     const key = frameLayout.scene;

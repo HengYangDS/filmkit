@@ -4,6 +4,14 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **The layout library keeps one placer, the constraint solver** (OpenSpec Change `keep-the-constraint-solver`).
+  The declared scene form places through `@lume/kiwi` alone; `yoga-layout` leaves the engine's
+  dependencies and its npm record. A placement with no placer named places with the constraint solver,
+  and a placer name the library does not hold is refused naming it. The margin slack stays 0.01 px; it
+  now covers the floating-point remainder of a double-precision sum, not Yoga's 32-bit rounding.
+
 ### Fixed
 
 - **A text's box is widened by the ink of its own glyphs** (OpenSpec Change `measure-a-text-by-its-glyphs`).

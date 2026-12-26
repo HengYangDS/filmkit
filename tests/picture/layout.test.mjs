@@ -93,53 +93,41 @@ const tree = {
   align: "center",
 };
 
-test("both placers place one tree alike: root on the axis, a column centred, a row with its gap", () => {
-  for (const placer of ["yoga", "kiwi"]) {
-    const boxes = lib.place.place(tree, { frame: FRAME, measure: glyphs, placer });
-    assert.ok(
-      close(boxes.title, { x: 940, y: 120, w: 40, h: 13 }),
-      `${placer} title ${JSON.stringify(boxes.title)}`,
-    );
-    assert.ok(
-      close(boxes.left, { x: 890, y: 163, w: 20, h: 13 }),
-      `${placer} left ${JSON.stringify(boxes.left)}`,
-    );
-    assert.ok(
-      close(boxes.right, { x: 930, y: 163, w: 100, h: 40 }),
-      `${placer} right ${JSON.stringify(boxes.right)}`,
-    );
-  }
+test("the constraint solver places one tree with no placer named as it does by name: root on the axis, a column centred, a row with its gap", () => {
+  const named = lib.place.place(tree, { frame: FRAME, measure: glyphs, placer: "kiwi" });
+  const unnamed = lib.place.place(tree, { frame: FRAME, measure: glyphs });
+  assert.ok(
+    close(named.title, { x: 940, y: 120, w: 40, h: 13 }),
+    `title ${JSON.stringify(named.title)}`,
+  );
+  assert.ok(
+    close(named.left, { x: 890, y: 163, w: 20, h: 13 }),
+    `left ${JSON.stringify(named.left)}`,
+  );
+  assert.ok(
+    close(named.right, { x: 930, y: 163, w: 100, h: 40 }),
+    `right ${JSON.stringify(named.right)}`,
+  );
+  assert.deepEqual(unnamed, named);
 });
 
 test("a root stands at the frame's centre or foot, and a mark outside the margins is refused", () => {
-  for (const placer of ["yoga", "kiwi"]) {
-    const centred = lib.place.place(
-      { ...tree, y: "centre" },
-      { frame: FRAME, measure: glyphs, placer },
-    );
-    assert.ok(near(centred.title.y, 510 - 83 / 2), `${placer} centred ${centred.title.y}`);
-    const foot = lib.place.place(
-      { ...tree, y: "bottom" },
-      { frame: FRAME, measure: glyphs, placer },
-    );
-    assert.ok(
-      near(foot.right.y + foot.right.h, 960),
-      `${placer} foot ${JSON.stringify(foot.right)}`,
-    );
-    assert.throws(
-      () =>
-        lib.place.place(
-          { id: "wide", kind: "box", w: 1700, h: 40 },
-          { frame: FRAME, measure: glyphs, placer },
-        ),
-      /outside the frame's margins/,
-    );
-  }
+  const centred = lib.place.place({ ...tree, y: "centre" }, { frame: FRAME, measure: glyphs });
+  assert.ok(near(centred.title.y, 510 - 83 / 2), `centred ${centred.title.y}`);
+  const foot = lib.place.place({ ...tree, y: "bottom" }, { frame: FRAME, measure: glyphs });
+  assert.ok(near(foot.right.y + foot.right.h, 960), `foot ${JSON.stringify(foot.right)}`);
+  assert.throws(
+    () =>
+      lib.place.place(
+        { id: "wide", kind: "box", w: 1700, h: 40 },
+        { frame: FRAME, measure: glyphs },
+      ),
+    /outside the frame's margins/,
+  );
 });
 
 test("a malformed tree is refused: an unknown kind, a gap below 0, an unknown alignment", () => {
-  const run = (node) => () =>
-    lib.place.place(node, { frame: FRAME, measure: glyphs, placer: "yoga" });
+  const run = (node) => () => lib.place.place(node, { frame: FRAME, measure: glyphs });
   assert.throws(run({ id: "x", kind: "unknown" }), /which no module registered/);
   assert.throws(
     run({ row: [{ id: "x", kind: "box", w: 1, h: 1 }], gap: -1 }),
@@ -230,7 +218,7 @@ test("a film registers a mark kind with its own measure and draw; a declared sce
   assert.ok(close(boxes.tie, { x: 920, y: 120, w: 80, h: 40 }), JSON.stringify(boxes.tie));
 });
 
-test("both placers place fractional sizes on the bottom margin alike within 0.01 px", () => {
+test("the constraint solver places fractional sizes on the bottom margin within 0.01 px", () => {
   const fractional = {
     y: "bottom",
     column: [
@@ -239,21 +227,16 @@ test("both placers place fractional sizes on the bottom margin alike within 0.01
     ],
     gap: 0,
   };
-  const boxes = {};
-  for (const placer of ["yoga", "kiwi"])
-    boxes[placer] = lib.place.place(fractional, { frame: FRAME, measure: glyphs, placer });
-  for (const id of ["a", "b"])
-    for (const key of ["x", "y", "w", "h"])
-      assert.ok(
-        Math.abs(boxes.yoga[id][key] - boxes.kiwi[id][key]) < 0.01,
-        `${id}.${key}: yoga ${boxes.yoga[id][key]}, kiwi ${boxes.kiwi[id][key]}`,
-      );
-  assert.ok(Math.abs(boxes.yoga.b.y + boxes.yoga.b.h - 960) < 0.01, `foot ${boxes.yoga.b.y}`);
+  const boxes = lib.place.place(fractional, { frame: FRAME, measure: glyphs });
+  assert.ok(near(boxes.a.x, (FRAME.w - 300.1) / 2), `a.x ${boxes.a.x}`);
+  assert.ok(near(boxes.b.x, (FRAME.w - 299.9) / 2), `b.x ${boxes.b.x}`);
+  assert.ok(near(boxes.b.y, boxes.a.y + 420.1), `b.y ${boxes.b.y}`);
+  assert.ok(Math.abs(boxes.b.y + boxes.b.h - 960) < 0.01, `foot ${boxes.b.y}`);
 });
 
 test("the registries refuse prototype names, a non-number gap and a repeated id", () => {
   const run =
-    (node, placer = "yoga") =>
+    (node, placer = "kiwi") =>
     () =>
       lib.place.place(node, { frame: FRAME, measure: glyphs, placer });
   assert.throws(
@@ -400,7 +383,7 @@ test("a declared scene places for the context that draws it, takes the scene alp
   assert.throws(() => linked({}, 0.5), /link "l" is of kind "nope", which no module registered/);
 });
 
-test("a composed film runs a declared scene in the headless composition, Yoga's WASM instantiated synchronously", async () => {
+test("a composed film runs a declared scene in the headless composition, the constraint solver placing it", async () => {
   const folder = await scratchFolder();
   await mkdir(join(folder, "picture/film"), { recursive: true });
   await writeFile(join(folder, "picture/film/palette.js"), PALETTE);

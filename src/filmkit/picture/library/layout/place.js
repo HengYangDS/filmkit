@@ -1,6 +1,6 @@
 /* The layout contract: given a scene's tree of marks with their relations, the film's frame and the text measurer, it
- * returns a placed box {x, y, w, h} for every mark. A placer implements it (yoga.js, kiwi.js); the declaration and the
- * drawing are the same whichever placer runs.
+ * returns a placed box {x, y, w, h} for every mark. A placer implements it (kiwi.js); the declaration and the drawing
+ * do not depend on the placer.
  *
  * A tree node is one of:
  *   mark     { id, kind, ...props }                        a leaf, sized by its kind's measure
@@ -13,12 +13,11 @@ import { measure as canvasMeasure } from "../drawing/strokes.js";
 import { frameOf } from "./frame.js";
 import { kinds } from "./kinds.js";
 import { kiwiPlace } from "./kiwi.js";
-import { yogaPlace } from "./yoga.js";
 
 // A null prototype, so a name such as "toString" is not a placer.
-export const placers = Object.assign(Object.create(null), { yoga: yogaPlace, kiwi: kiwiPlace });
-/* Yoga places in 32-bit floats and sizesOf in doubles: a box that ends exactly on a margin can read a few
- * ten-thousandths of a pixel beyond it. */
+export const placers = Object.assign(Object.create(null), { kiwi: kiwiPlace });
+/* The constraint solver places in doubles and sizesOf sums the children's sizes: a box that ends exactly on a margin
+ * can read a few ten-thousandths of a pixel beyond it. */
 export const MARGIN_SLACK = 1e-2;
 export const ALIGN = new Set(["start", "center", "end"]);
 export const ROOT_Y = new Set(["top", "centre", "bottom"]);
@@ -104,7 +103,7 @@ const span = (a, b) => ({
 
 export function place(
   root,
-  { frame = frameOf(), measure = canvasMeasure, placer = "yoga", links = [] } = {},
+  { frame = frameOf(), measure = canvasMeasure, placer = "kiwi", links = [] } = {},
 ) {
   const drawFrame = frameOf(frame);
   const sizes = sizesOf(root, { frame: drawFrame, measure });
