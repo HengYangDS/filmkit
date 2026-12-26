@@ -13,4 +13,4 @@
 - [x] 3.1 `CHANGELOG.md` under `[Unreleased]` records both repairs.
 - [x] 3.2 `openspec validate repair-release-json-and-the-text-table --strict` and the Markdown check pass.
 - [x] 3.3 `mise run check` passes at the Change's head, with `tests/delivery/test_release.py` and `tests/picture/test_metrics.py` among its tests.
-- [ ] 3.4 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/repair-release-json-and-the-text-table/`.
+- [x] 3.4 A full proof passes under one host ticket at the Change's head; its record is kept under `build/evidence/repair-release-json-and-the-text-table/`.
