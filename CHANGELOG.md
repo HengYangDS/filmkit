@@ -4,6 +4,16 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **The repository pins ETHOS 0.3.0-beta.1 and moves its locked supply to the latest stable releases.**
+  `.config/mise/config.toml` and its lock move ETHOS 0.2.0 to 0.3.0-beta.1 and the tools to node
+  26.15.1, python 3.14.11, uv 0.14.0 and Vale 3.33.1 for the five declared platforms. The npm
+  dependencies move `puppeteer-core` to 26.3.0, `@puppeteer/browsers` to 3.3.3 and `prettier` to
+  3.10.3, and `uv.lock` follows. The engine's release record (`src/filmkit/released.json`) names
+  the moved supply, and the design rules take the shared derived-measures rule of the 0.3.0-beta.1
+  paradigm. No command, gate or film behavior changes.
+
 ## [0.53.0] - 2026-12-26
 
 ### Changed
