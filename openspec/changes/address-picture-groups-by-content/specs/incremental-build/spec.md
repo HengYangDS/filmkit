@@ -1,3 +1,7 @@
+## Purpose
+
+Draw a picture once and reuse what still stands: frames read in groups addressed by the content of their inputs, each drawn group kept in a store and redrawn only when what it reads changes.
+
 ## ADDED Requirements
 
 ### Requirement: A picture render draws in groups addressed by the content of their inputs
