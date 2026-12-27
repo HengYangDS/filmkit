@@ -95,7 +95,9 @@ export async function renderPlan(options, record) {
   let at = 0;
   for (const group of groups) {
     if (group.first !== at || group.last <= group.first || group.last - group.first > options.group)
-      throw new StageError(`--plan names the group ${group.first}-${group.last} out of the film's order`);
+      throw new StageError(
+        `--plan names the group ${group.first}-${group.last} out of the film's order`,
+      );
     at = group.last;
   }
   const frames = Math.round(record.duration * options.fps);
@@ -116,8 +118,20 @@ export async function renderPlan(options, record) {
         [
           ...[RENDERER, "render", options.stage],
           ...["--runs", JSON.stringify(mine)],
-          ...["--fps", String(options.fps), "--group", String(options.group), "--band", options.band.join("-")],
-          ...["--text-renderer", options.textRenderer, "--encoder", JSON.stringify(options.encoder)],
+          ...[
+            "--fps",
+            String(options.fps),
+            "--group",
+            String(options.group),
+            "--band",
+            options.band.join("-"),
+          ],
+          ...[
+            "--text-renderer",
+            options.textRenderer,
+            "--encoder",
+            JSON.stringify(options.encoder),
+          ],
           ...["--store", store, "--work", options.work],
         ],
         { stdio: ["ignore", "inherit", "inherit"] },
@@ -138,12 +152,17 @@ export async function renderPlan(options, record) {
     const words = `Run ${failed.index + 1} of ${children.length} ended with ${failed.status}`;
     throw failed.status === 1 ? new StageError(words) : Error(words);
   }
-  const stated = groups.map((group) => JSON.parse(readFileSync(join(store, `${group.key}.json`), "utf8")));
+  const stated = groups.map((group) =>
+    JSON.parse(readFileSync(join(store, `${group.key}.json`), "utf8")),
+  );
   const alike = (fact) => new Set(stated.map((group) => JSON.stringify(fact(group)))).size === 1;
   const canvas = (group) => [group.text_renderer, binaryOf(group.binary)];
   if (!alike(canvas)) throw Error("The groups did not run one canvas with one text renderer");
   const list = join(options.work, "groups.txt");
-  writeFileSync(list, groups.map((group) => `file '${join(store, `${group.key}.mp4`)}'\n`).join(""));
+  writeFileSync(
+    list,
+    groups.map((group) => `file '${join(store, `${group.key}.mp4`)}'\n`).join(""),
+  );
   const joining = spawn(
     "ffmpeg",
     [
@@ -155,17 +174,25 @@ export async function renderPlan(options, record) {
   );
   if ((await ended(joining)) !== 0) throw Error(`The join of ${groups.length} groups failed`);
   clearSpans(options.work);
-  const digests = Buffer.concat(groups.map((group) => readFileSync(join(store, `${group.key}.digests`))));
+  const digests = Buffer.concat(
+    groups.map((group) => readFileSync(join(store, `${group.key}.digests`))),
+  );
   let lowest = Infinity,
     lowestAt = null;
   for (const group of stated) {
     if (group.lowest_psnr_frame === null || group.lowest_psnr_frame === undefined) continue;
-    if (group.lowest_psnr_db < lowest) [lowest, lowestAt] = [group.lowest_psnr_db, group.lowest_psnr_frame];
+    if (group.lowest_psnr_db < lowest)
+      [lowest, lowestAt] = [group.lowest_psnr_db, group.lowest_psnr_frame];
   }
   return {
     frames: digests.length / 8,
     spans: children.length,
-    groups: groups.map((group) => ({ key: group.key, first: group.first, last: group.last, reused: !group.draw })),
+    groups: groups.map((group) => ({
+      key: group.key,
+      first: group.first,
+      last: group.last,
+      reused: !group.draw,
+    })),
     band_rows: options.band,
     text_renderer: stated[0].text_renderer,
     binary: stated[0].binary,
