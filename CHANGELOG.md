@@ -4,6 +4,11 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Lock ETHOS `0.3.0-beta.2` instead of `0.3.0-beta.1` and rebind the hook runtime to it. No
+  specification requirement changes (`skip_specs`).
+
 ## [0.53.1] - 2026-12-27
 
 ### Changed
