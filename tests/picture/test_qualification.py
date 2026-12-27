@@ -65,7 +65,7 @@ def test_two_draws_that_agree_pass_and_the_second_digests_are_removed(rendered, 
     first, second = record["first"], record["second"]
     assert first["digests_sha256"] == repository.sha(edition.rendered().digests) is not None
     assert first["digests_sha256"] == second["digests_sha256"]
-    assert (first["spans"], second["spans"]) == (30, 1)
+    assert (first["spans"], second["spans"]) == (4, 1)
     assert (first["frames"], second["frames"]) == (3600, 3600)
     logged = json.loads(capsys.readouterr().err.splitlines()[-1])
     assert {key: logged[key] for key in ("verdict", "findings", "drawn_alike")} == {

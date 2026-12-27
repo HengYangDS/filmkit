@@ -35,7 +35,7 @@ The group's key SHALL be the first 16 hexadecimal digits of the SHA-256 of a can
 #### Scenario: What the key names of the renderer and the stage
 
 - **WHEN** a group's key is computed
-- **THEN** it names the canvas package with its version and integrity, the native library's SHA-256, the text renderer, the host operating system's version, the rate factor, preset, group size, the composed script's SHA-256, the template's and stylesheet's digests, each face's family and font file digest, the picture's name, the edition's code and language, the frame's size and rate, and the band's rows
+- **THEN** it names the canvas package with its version and integrity, the native library's SHA-256, the text renderer, the host operating system's version, the render node's pins (its FFmpeg version among them), the rate factor, preset, group size, the composed script's SHA-256, the template's and stylesheet's digests, each face's family and font file digest, the picture's name, the edition's code and language, the frame's size and rate, and the band's rows
 
 ### Requirement: The timeline part a group reads follows the film's declared lead
 
@@ -63,19 +63,24 @@ The timeline part SHALL be the fields every frame reads and every segment and ca
 
 ### Requirement: Drawn groups stand in a store a successful build trims
 
-Drawn groups SHALL stand in a store at `build/evidence/editions/<code>/render-groups/`, each group by its key in `<key>.mp4`, `<key>.digests` and `<key>.json`: its encoded file, its digests, its report and a record binding them by SHA-256. The store SHALL keep its place as a store of the render nodes. After a build in which every node is fresh, the cleanup SHALL remove store entries no standing record of the render nodes names.
+Drawn groups SHALL stand in a store at `build/evidence/editions/<code>/render-groups/`, apart from any run's key folder, each group by its key in `<key>.mp4`, `<key>.digests` and `<key>.json`: its encoded file, its digests and a record binding them by SHA-256 and naming no time and no path. After a build in which every node is fresh, the cleanup SHALL remove store entries that no standing receipt of the render nodes names.
 
-#### Scenario: A record whose files
+#### Scenario: A record names no time and no path
 
-- **WHEN** a stored group's record names no time and no path
-- **THEN** it holds the SHA-256 of the group's encoded file, its digests and its report
+- **WHEN** a stored group's record is written
+- **THEN** it holds the SHA-256 of the group's encoded file and of its digests, and no time and no path
 
 #### Scenario: A record whose file is missing
 
 - **WHEN** a stored group's encoded file is missing
 - **THEN** the group is not reused and is drawn again
 
+#### Scenario: A build keeps both pictures' groups
+
+- **WHEN** every node is fresh and the two render nodes' standing receipts each name their picture's groups
+- **THEN** the cleanup keeps every group either receipt names
+
 #### Scenario: A build removes unnamed entries
 
-- **WHEN** every node is fresh and a stored group's key is named by no standing record of the render nodes
+- **WHEN** every node is fresh and a stored group's key is named by no standing receipt of the render nodes
 - **THEN** the cleanup removes that store entry

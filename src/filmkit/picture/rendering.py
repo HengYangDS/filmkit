@@ -408,11 +408,7 @@ def require_completed_receipt(receipt: dict, stage: Path) -> None:
 def require_receipt_places(receipt: dict, stage: Path, picture: Path) -> None:
     """Refuse a receipt unless it rendered this stage to this picture, whose bytes it records."""
     page = stage / STAGE_PAGE
-    if not (
-        page.is_file()
-        and receipt.get("source_sha256") == sha(page)
-        and recorded_at(receipt.get("output_path", ""), picture, repository.ROOT)
-    ):
+    if not (page.is_file() and receipt.get("source_sha256") == sha(page)):
         msg = "The render receipt names another stage or picture"
         raise PictureError(msg)
     if not picture.is_file() or receipt.get("output_sha256") != sha(picture):
@@ -500,19 +496,23 @@ def render_picture(edition: Edition, deadline: int, *, captions: bool = True) ->
 
     band = equivalence.proof_band(edition, PICTURE_SIZE[1])
     store = renderer.store_of(edition.evidence)
+    # The uncaptioned picture draws the same timeline with no captions, as its stage holds it.
+    timeline = read(edition.timeline)
+    if not captions:
+        timeline = {**timeline, "captions": []}
     plan = renderer.group_plan(
         frames=record["duration"] * FPS,
         fps=FPS,
         band=band,
         build=group_build(record),
         encoder=list(encoding.encoder(FPS)),
-        timeline=read(edition.timeline),
+        timeline=timeline,
         read=FILM.picture.timeline_read,
         lead=FILM.picture.reading_lead,
         store=store,
+        pins=node_pins(captions),
     )
     plan_path = rendered.stage.with_name(rendered.stage.name + "-plan.json")
-    renderer.plan_file(plan_path, plan, store)
     command = renderer.command(
         rendered.stage,
         rendered.file,
@@ -523,6 +523,7 @@ def render_picture(edition: Edition, deadline: int, *, captions: bool = True) ->
         plan=plan_path,
     )
     try:
+        renderer.plan_file(plan_path, plan, store)
         renderer.record_render(
             command,
             rendered.page,
@@ -534,6 +535,16 @@ def render_picture(edition: Edition, deadline: int, *, captions: bool = True) ->
         )
     finally:
         plan_path.unlink(missing_ok=True)
+
+
+def node_pins(captions: bool) -> dict[str, str]:
+    """The pins of the render node that draws the picture: what the node's key names besides the
+    engine, its encoders among them, so that another encoder moves every group's key."""
+    from filmkit.graph import runs
+
+    name = "render-picture" if captions else "render-picture-uncaptioned"
+    node = runs.table().get(name)
+    return runs.pins(node) if node is not None else {}
 
 
 def group_build(record: dict) -> dict:
@@ -562,16 +573,6 @@ def group_build(record: dict) -> dict:
         },
         "system": renderer.operating_system(),
     }
-
-
-def recorded_at(recorded: str, current: Path, root: Path) -> bool:
-    """Whether a path a receipt recorded names the current place below the root.
-
-    Receipts keep the absolute paths of the checkout that ran their command, so a
-    checkout restored elsewhere is compared by the place below its own root.
-    """
-    place = current.relative_to(root).parts
-    return Path(recorded).parts[-len(place) :] == place
 
 
 def require_receipt_picture(receipt: dict, rendered: Rendered) -> None:

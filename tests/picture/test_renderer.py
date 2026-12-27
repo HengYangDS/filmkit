@@ -90,7 +90,6 @@ def test_a_receipt_names_the_canvas_installed_and_the_library_loaded(film_root):
             "package": binary,
             "version": version,
             "integrity": recorded,
-            "path": loaded["path"],
             "sha256": picture_renderer.BINARY_SHA256,
         },
         "text_renderer": "system",
@@ -98,9 +97,7 @@ def test_a_receipt_names_the_canvas_installed_and_the_library_loaded(film_root):
     assert picture_renderer.unqualified({"renderer": drawn}) is None
     # A render that reported nothing names no library, and is no render by the pinned build.
     unreported = picture_renderer.drawn_by({})
-    assert unreported["binary"] == dict.fromkeys(
-        ("package", "version", "integrity", "path", "sha256")
-    )
+    assert unreported["binary"] == dict.fromkeys(("package", "version", "integrity", "sha256"))
     assert "native library of None None with the SHA-256 None" in picture_renderer.unqualified(
         {"renderer": {**unreported, "text_renderer": "system"}}
     )
@@ -267,7 +264,6 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
         "spans",
         "frames",
         "band_rows",
-        "digests_path",
         "digests_sha256",
         "psnr_floor_db",
         "lowest_psnr_db",
@@ -275,7 +271,6 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
         "exit",
         "timed_out",
         "source_sha256",
-        "output_path",
         "output_sha256",
     }
     assert set(receipt) == receipt_keys
@@ -390,18 +385,16 @@ def test_a_report_left_by_an_earlier_run_is_not_this_runs(film_root, tmp_path, m
     assert not left.exists()
 
 
-def test_receipt_paths_name_their_place_below_any_checkout_root(tmp_path):
-    root = tmp_path / "restored"
-    picture = root / "build/artifacts/film/zh/sample-reel-final-picture.mp4"
-    elsewhere = "/elsewhere/checkout/build/artifacts/film"
-    assert picture_rendering.recorded_at(
-        f"{elsewhere}/zh/sample-reel-final-picture.mp4", picture, root
-    )
-    assert picture_rendering.recorded_at(str(picture), picture, root)
-    assert not picture_rendering.recorded_at(
-        f"{elsewhere}/en/sample-reel-final-picture.mp4", picture, root
-    )
-    assert not picture_rendering.recorded_at("sample-reel-final-picture.mp4", picture, root)
+def test_a_receipt_holds_no_path_of_the_checkout_that_ran_it(film_root):
+    # A receipt bound by SHA-256 names the same whether the checkout stands here or elsewhere:
+    # no digests path, output path or library path stands in it.
+    edition = Edition("zh")
+    film_root.staged(edition)
+    picture_rendering.render_picture(edition, 60)
+    text = edition.render_receipt.read_text()
+    assert str(repository.ROOT) not in text
+    assert "digests_path" not in text and "output_path" not in text
+    assert "path" not in repository.read(edition.render_receipt)["renderer"]["binary"]
 
 
 def test_the_checks_browser_is_the_supplied_one_unless_another_is_named(film_root, monkeypatch):
@@ -457,3 +450,21 @@ def test_the_rendered_picture_meets_the_shared_video_contract(film_root, monkeyp
         probed["streams"] = [cover, {**video, **change}]
         with pytest.raises(media.MediaError, match="Video differs"):
             picture_rendering.validate_picture(edition)
+
+
+def test_a_second_render_of_one_stage_reuses_every_stored_group(film_root):
+    edition = Edition("zh")
+    film_root.staged(edition)
+    picture_rendering.render_picture(edition, 60)
+    first = repository.read(edition.render_receipt)
+    assert len(first["groups"]) > 1 and not any(group["reused"] for group in first["groups"])
+    picture_rendering.render_picture(edition, 60)
+    second = repository.read(edition.render_receipt)
+    assert all(group["reused"] for group in second["groups"])
+    assert [group["key"] for group in second["groups"]] == [
+        group["key"] for group in first["groups"]
+    ]
+    assert (second["digests_sha256"], second["frames"]) == (
+        first["digests_sha256"],
+        first["frames"],
+    )

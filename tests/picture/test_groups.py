@@ -71,10 +71,8 @@ def test_a_caption_change_moves_only_the_groups_whose_windows_hold_it():
         for first in range(0, 30 * FPS, GROUP)
         if key_for(before, first) != key_for(after, first)
     ]
-    assert changed == [9 * FPS - (9 * FPS) % GROUP] or changed
-    # The caption sits at 9 to 12 s; no group before 8 s or from 12 s on moves.
-    assert all(8 * FPS <= first < 12 * FPS for first in changed)
-    assert changed
+    # The caption sits at 9 to 12 s; the two groups whose seconds [8, 10) and [10, 12) meet it move.
+    assert changed == [8 * FPS, 10 * FPS]
 
 
 def test_a_lead_widens_the_window():
@@ -85,6 +83,34 @@ def test_a_lead_widens_the_window():
     assert [segment["id"] for segment in part["segments"]] == ["01", "04"]
     narrow = renderer.timeline_part(timeline, 0, GROUP, FPS, read="window", lead=0.0)
     assert [segment["id"] for segment in narrow["segments"]] == ["01"]
+
+
+def test_another_encoder_or_pin_moves_every_key():
+    timeline = a_timeline()
+    plain = renderer.engine_part()
+    pinned = renderer.engine_part({"ffmpeg": "8.0"})
+    assert plain != pinned
+    first = renderer.group_key(
+        engine=pinned,
+        build=BUILD,
+        encoder=ENCODER,
+        band=(0, 10),
+        frames=30 * FPS,
+        first=0,
+        last=GROUP,
+        part=renderer.timeline_part(timeline, 0, GROUP, FPS, read="whole", lead=0.0),
+    )
+    whole = renderer.group_key(
+        engine=plain,
+        build=BUILD,
+        encoder=ENCODER,
+        band=(0, 10),
+        frames=30 * FPS,
+        first=0,
+        last=GROUP,
+        part=renderer.timeline_part(timeline, 0, GROUP, FPS, read="whole", lead=0.0),
+    )
+    assert first != whole
 
 
 def test_a_script_or_face_change_moves_every_key():

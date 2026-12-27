@@ -7,7 +7,13 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { StageError } from "./stage-contract.mjs";
-import { SPAN_THREADS, drawSpan, loadedLibrary, openPicture } from "./native-canvas.mjs";
+import {
+  SPAN_THREADS,
+  clearSpans,
+  drawSpan,
+  loadedLibrary,
+  openPicture,
+} from "./native-canvas.mjs";
 
 const RENDERER = fileURLToPath(new URL("./native-canvas.mjs", import.meta.url));
 
@@ -21,6 +27,12 @@ function ended(child, onEnd = () => {}) {
     child.once("error", (error) => end(error.message));
     child.once("close", (code, signal) => end(code ?? signal));
   });
+}
+
+/** The canvas a group's record names: the library's package, version and SHA-256, with no path of the
+ * checkout that loaded it. */
+function binaryOf(loaded) {
+  return { package: loaded.package, version: loaded.version, sha256: loaded.sha256 };
 }
 
 /** Draw a run of groups in `--runs` mode: each group in its own encoder, into the store by its key, with its
@@ -64,7 +76,7 @@ export async function drawRun(stage, options, groups) {
       lowest_psnr_db: at === null ? null : lowest,
       lowest_psnr_frame: at,
       text_renderer: options.textRenderer,
-      binary: loadedLibrary(),
+      binary: binaryOf(loadedLibrary()),
     };
     writeFileSync(join(options.store, `${key}.json`), JSON.stringify(record, null, 2) + "\n");
   }
@@ -88,19 +100,16 @@ export async function renderPlan(options, record) {
   }
   const frames = Math.round(record.duration * options.fps);
   if (at !== frames) throw new StageError(`--plan ends at frame ${at}, not the film's ${frames}`);
+  clearSpans(options.work);
   mkdirSync(options.work, { recursive: true });
-  const runs = [];
-  for (const group of groups) {
-    if (!group.draw) continue;
-    const last = runs[runs.length - 1];
-    if (last && last[last.length - 1].last === group.first) last.push(group);
-    else runs.push([group]);
-  }
-  const workers = Math.max(1, Math.min(options.spans, runs.length));
+  if (options.output) rmSync(options.output, { force: true });
+  // Up to `--spans` processes at once, each drawing its share of the groups that must be drawn.
+  const drawn = groups.filter((group) => group.draw);
+  const workers = Math.min(options.spans, drawn.length);
   let failed = null;
   const children = [];
   for (let index = 0; index < workers; index++) {
-    const mine = runs.filter((_, run) => run % workers === index).flat();
+    const mine = drawn.filter((_, at) => at % workers === index);
     children.push(
       spawn(
         process.execPath,
@@ -131,8 +140,8 @@ export async function renderPlan(options, record) {
   }
   const stated = groups.map((group) => JSON.parse(readFileSync(join(store, `${group.key}.json`), "utf8")));
   const alike = (fact) => new Set(stated.map((group) => JSON.stringify(fact(group)))).size === 1;
-  if (!alike((group) => [group.text_renderer, group.binary]))
-    throw Error("The groups did not run one canvas with one text renderer");
+  const canvas = (group) => [group.text_renderer, binaryOf(group.binary)];
+  if (!alike(canvas)) throw Error("The groups did not run one canvas with one text renderer");
   const list = join(options.work, "groups.txt");
   writeFileSync(list, groups.map((group) => `file '${join(store, `${group.key}.mp4`)}'\n`).join(""));
   const joining = spawn(
@@ -145,7 +154,7 @@ export async function renderPlan(options, record) {
     { stdio: ["ignore", "inherit", "inherit"] },
   );
   if ((await ended(joining)) !== 0) throw Error(`The join of ${groups.length} groups failed`);
-  rmSync(list, { force: true });
+  clearSpans(options.work);
   const digests = Buffer.concat(groups.map((group) => readFileSync(join(store, `${group.key}.digests`))));
   let lowest = Infinity,
     lowestAt = null;

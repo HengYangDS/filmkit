@@ -34,7 +34,6 @@ RECEIPT_KEYS = [
     "spans",
     "frames",
     "band_rows",
-    "digests_path",
     "digests_sha256",
     "psnr_floor_db",
     "lowest_psnr_db",
@@ -42,7 +41,6 @@ RECEIPT_KEYS = [
     "exit",
     "timed_out",
     "source_sha256",
-    "output_path",
     "output_sha256",
 ]
 
@@ -115,7 +113,6 @@ def completed_receipt(edition):
         "exit": 0,
         "timed_out": False,
         "source_sha256": repository.sha(rendered.page),
-        "output_path": str(picture),
         "output_sha256": repository.sha(picture),
     }
 
@@ -141,7 +138,6 @@ def test_a_completed_render_binds_only_the_current_stage(staged):
         {"exit": 1},
         {"timed_out": True},
         {"output_sha256": "0" * 64},
-        {"output_path": "/elsewhere/build/artifacts/film/en/sample-reel-final-picture.mp4"},
         {"source_sha256": "0" * 64},
         # A picture that a browser drew, whose receipt names no canvas.
         {"renderer": None},

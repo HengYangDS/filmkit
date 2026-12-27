@@ -21,24 +21,29 @@ the owners of each fact and the boundaries; the draft holds the argument and its
 
 ## Decisions
 
-- **The group is the unit; a run is the work.** The group is `KEYFRAME_SECONDS * FPS` frames, the
-  encoder's keyframe grid; a run is a maximal stretch of consecutive groups that must be drawn.
-  The renderer draws each run in one process and one encoder, up to `SPANS` runs at once. The
-  renderer plans the runs from the groups the engine says miss; the engine owns the keys.
+- **The group is the unit; up to `SPANS` processes draw its shares.** The group is
+  `KEYFRAME_SECONDS * FPS` frames, the encoder's keyframe grid. The groups a draw must draw are
+  shared among up to `SPANS` processes at once, each group encoded to its own file, so a whole
+  redraw still draws in `SPANS` processes. The engine owns the plan and the keys; the renderer
+  draws the groups the plan marks.
 - **The engine owns the key.** `filmkit.picture.renderer` computes each group's key from the
-  engine version and `released.json` digest, the renderer pins, the encoder's settings, the stage's
-  fixed inputs, the frame count and the group's frames, and the timeline part (decision in the
-  spec `incremental-build`). `native-canvas.mjs` receives the groups in order with their keys and
+  engine version, the `released.json` digest and the render node's pins (the FFmpeg version among
+  them), the renderer's build, the encoder's settings, the stage's fixed inputs, the frame count
+  and the group's frames, and the timeline part (decision in the spec `incremental-build`). The
+  uncaptioned picture is keyed by the timeline without captions, as its stage draws it. `native-canvas.mjs` receives the groups in order with their keys and
   the ones to draw, and writes each drawn group to the store by its key.
 - **The store is a store of the render nodes.** The store stands below the edition's evidence
-  folder, as the narration's stores stand below it; the node table names it in `stores`, so the
-  record check leaves it and the cleanup leaves it until the standing records no longer name it.
+  folder at `renderer.STORE_FOLDER` as flat `<key>.mp4`, `<key>.digests` and `<key>.json` files,
+  apart from any run's key folder; `chain.GROUP_NODES` names the two render nodes. After a whole
+  build, `keep.trim_groups` reads the standing receipts these nodes' records state and removes
+  every entry neither picture names; a picture with no standing record leaves the store whole.
 - **The receipt is the picture's content.** `renderer.record_render` writes the receipt without
-  `started_at`, `elapsed_seconds`, `deadline_seconds` or the command paths; the seam's run record
-  already holds a node's times.
-- **Whole draws are explicit.** `--groups` names what to draw; a draw without the store (the
-  second draw of `qualify-renderer`, a reproduction) names every group and no store, so no stored
-  group is compared with itself.
+  times, without the command, and without any path of the checkout — no digests path, no output
+  path, no loaded library path — so its SHA-256 stands in any checkout; the seam's run record
+  already holds a node's times and command.
+- **Whole draws are explicit.** `--plan` names the groups to draw and the store; a draw without
+  the store (the second draw of `qualify-renderer`, a reproduction) marks every group to draw and
+  names no store, so no stored group is compared with itself.
 
 ## Risks / Trade-offs
 

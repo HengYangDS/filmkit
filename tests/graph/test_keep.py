@@ -353,22 +353,55 @@ def test_a_kept_narration_is_adopted_only_where_its_store_holds_what_its_record_
     assert key_of("narrate") == first
 
 
-def test_a_successful_build_trims_a_render_nodes_group_store(stand_in_table):
+def standing_render(node, edition, run_key, keys):
+    """A render node's standing record whose receipt, in the node's key folder, names `keys`."""
+    receipt = records.place(node, edition.code).parent / node / run_key / "receipt.json"
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    receipt.write_text(json.dumps({"groups": [{"key": key} for key in keys]}))
+    records.write(
+        records.RunRecord(
+            node=node,
+            edition=edition.code,
+            engine=records.Engine(version="0.53.1", released_sha256="0" * 64, pins={}),
+            inputs={},
+            outputs={"receipt": records.state(receipt)},
+            outcome="pass",
+            refusal=None,
+            started_at="2026-12-27T00:00:00.000+00:00",
+            seconds=1.0,
+            load_1m={"start": 1.0, "end": 1.0},
+            phases={},
+            settings={},
+            measured=records.Measured(cpu_seconds=0.5, cpu_per_wall=0.25, samples=0, above=0),
+            host_class="heavy",
+            key=run_key,
+        )
+    )
+
+
+def test_a_successful_build_trimms_the_group_store_by_both_render_nodes_standing_receipts(
+    stand_in_table,
+):
     edition = Edition("zh")
     store = edition.evidence / "render-groups"
     store.mkdir(parents=True)
-    receipt = edition.evidence / "render" / "receipt.json"
-    receipt.parent.mkdir(parents=True)
-    named, unnamed = "0123456789abcdef", "f" * 16
-    receipt.write_text(json.dumps({"groups": [{"key": named, "first": 0, "last": 120}]}))
-    for key in (named, unnamed):
+    captioned, uncaptioned, unnamed = "01" * 8, "02" * 8, "f" * 16
+    # Two render nodes share one store; each standing receipt names its own picture's groups.
+    standing_render("render-picture", edition, "a" * 16, [captioned])
+    standing_render("render-picture-uncaptioned", edition, "b" * 16, [uncaptioned])
+    for key in (captioned, uncaptioned, unnamed):
         for suffix in (".mp4", ".digests", ".json"):
             (store / f"{key}{suffix}").write_text(key)
-    keep.trim_groups("render-picture", edition, object(), receipt, set())
+    keep.trim_groups(edition, set())
     assert sorted(path.name for path in store.iterdir()) == sorted(
-        f"{named}{suffix}" for suffix in (".mp4", ".digests", ".json")
+        f"{key}{suffix}"
+        for key in (captioned, uncaptioned)
+        for suffix in (".mp4", ".digests", ".json")
     )
-    # Another node's sweep leaves the store alone.
+    # A receipt at a place of today is no standing record's receipt: with no standing render
+    # record the store is left whole.
+    for name in ("render-picture", "render-picture-uncaptioned"):
+        records.place(name, "zh").unlink()
     (store / f"{unnamed}.mp4").write_text("left")
-    keep.trim_groups("assemble", edition, object(), receipt, set())
+    keep.trim_groups(edition, set())
     assert (store / f"{unnamed}.mp4").is_file()

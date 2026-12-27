@@ -497,6 +497,10 @@ GROUPS = {
 }
 NOT_IN_ALL = ("narrate",)
 
+# The render nodes whose draws store drawn groups under the edition's evidence folder
+# (`renderer.STORE_FOLDER`), which the cleanup trims by their standing receipts (`keep.trim_groups`).
+GROUP_NODES = ("render-picture", "render-picture-uncaptioned")
+
 
 def table() -> Table:
     """The engine's table over the film's editions."""

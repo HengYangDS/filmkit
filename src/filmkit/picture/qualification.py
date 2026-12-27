@@ -110,7 +110,7 @@ def qualify_renderer(edition: Edition, deadline: float = renderer.DEADLINE) -> d
             again=target("render-picture", edition.code),
         )
     ran = second_receipt["renderer"]
-    if renderer.build(ran) != renderer.build(drew):
+    if ran != drew:
         msg = (
             f"The {edition.code} captioned picture was drawn by {build_of(drew)}, and the second "
             f"draw by {build_of(ran)}: a qualification compares two draws by one build; "
@@ -144,8 +144,8 @@ def qualify_renderer(edition: Edition, deadline: float = renderer.DEADLINE) -> d
         "drawn_alike": alike,
         "stage_sha256": repository.sha(rendered.page),
         "band_rows": band,
-        "first": render_of(rendered.digests, first_receipt),
-        "second": render_of(again, second_receipt),
+        "first": render_of(first_receipt),
+        "second": render_of(second_receipt),
         "first_differing_frame": differing,
         "findings": findings,
         "verdict": "refuse" if findings else "pass",
@@ -170,11 +170,11 @@ def qualify_renderer(edition: Edition, deadline: float = renderer.DEADLINE) -> d
     return record
 
 
-def render_of(digests: Path, receipt: dict) -> dict:
-    """One draw as the record names it: its spans, its frames and the digest of its digests file."""
-    groups = receipt.get("groups")
+def render_of(receipt: dict) -> dict:
+    """One draw as the record names it: the processes it drew in, its frames and the digest of its
+    digests file."""
     return {
-        "spans": len(groups) if isinstance(groups, list) else receipt.get("spans"),
+        "spans": receipt.get("spans"),
         "digests_sha256": receipt.get("digests_sha256"),
         "frames": receipt.get("frames"),
     }

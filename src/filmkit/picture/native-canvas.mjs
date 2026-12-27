@@ -68,13 +68,13 @@ import * as surface from "../surface.mjs";
 export const SPAN_THREADS = 2;
 const SELF = fileURLToPath(import.meta.url);
 const USAGE =
-  "Usage: node native-canvas.mjs render <stage> --fps <n> --group <frames> --band <top>-<bottom> --digests <file> --text-renderer <name> [--output <picture.mp4> --encoder <json>] [--spans <n>] [--plan <plan.json>] [--work <folder>] [--report <report.json>]";
+  "Usage: node native-canvas.mjs render <stage> --fps <n> --group <frames> --band <top>-<bottom> --digests <file> --text-renderer <name> [--output <picture.mp4> --encoder <json>] [--spans <n>] [--plan <plan.json>] [--runs <json> --store <folder>] [--work <folder>] [--report <report.json>]";
 // The pixels' conversion: full-range RGBA to BT.709 in limited range, 4:2:0, with the primaries and the transfer
 // stated on each frame, since FFmpeg takes neither from an output option once a filter has made the frames.
 const CONVERSION =
   "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709";
 // What a render writes in its spans' folder.
-const SPAN_FILE = /^(span-\d+\.(mp4|vstats|digests|json)|spans\.txt)$/;
+const SPAN_FILE = /^(span-\d+\.(mp4|vstats|digests|json)|spans\.txt|groups\.txt)$/;
 // The PSNR FFmpeg states at the end of each line of a vstats file, in dB of the luma plane.
 const PSNR_LINE = /PSNR=\s*(\S+)/;
 // Node hands a child its input as a socket, whose size FFmpeg reads as its input's size, so every encoder prints
@@ -376,7 +376,7 @@ async function drawInSpans(options, plan) {
 }
 
 /** Remove what an earlier render left in the spans' folder, and the folder; refuse one that holds anything else. */
-function clearSpans(work) {
+export function clearSpans(work) {
   if (!existsSync(work)) return;
   const names = readdirSync(work),
     other = names.filter((name) => !SPAN_FILE.test(name));

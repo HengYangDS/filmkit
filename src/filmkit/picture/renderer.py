@@ -9,18 +9,21 @@ tools (`filmkit.tools.stage_tools`) on a stage. The module runs the film's compo
 on a canvas of the `@napi-rs/canvas` package the film's npm packages install, registers the
 faces the stage's record names, sets the canvas's text renderer to the one the command names,
 and pipes each frame to an x264 encoder with the pictures' encoding
-(`filmkit.picture.encoding`). A picture is drawn in `SPANS` spans of whole groups of frames,
-one process each, joined by stream copy, or in the count `SPANS_VARIABLE` names for a
-measurement; a draft in one process.
+(`filmkit.picture.encoding`). A picture is drawn in groups of whole keyframe groups of frames
+into a store by key, the groups a draw must draw shared among up to `SPANS` processes at once,
+one process each and each group its own encoder file, joined by stream copy; `SPANS_VARIABLE`
+names the count for a measurement, and a draft is drawn in one process.
 
 A render receipt (`record_render`) states what ran, read when it runs and never the engine's
 constants: the canvas package with its version and the integrity npm recorded when it installed
-it (`installed`), the native library the renderer's processes loaded, by its path and SHA-256,
-with the package that holds it (`drawn_by`), the text renderer the canvas ran, the operating
-system, and the renderer's own report: the spans, the frames it gave its encoders, the band rows
-and the digests file of every drawn frame's rows outside and inside the band with its SHA-256,
-and, where it encoded, the lowest luma PSNR of any frame and its frame. Two draws of one stage
-state the same digests; their encoded bytes are not compared.
+it (`installed`), the native library the renderer's processes loaded, by its SHA-256 with the
+package and version that hold it (`drawn_by`), the text renderer the canvas ran, the operating
+system, the groups with their keys and whether the render drew or reused each, and the
+renderer's own report: the processes drawn in (`spans`), the frames it gave its encoders, the
+band rows and the digests file of every drawn frame's rows outside and inside the band with its
+SHA-256, and, where it encoded, the lowest luma PSNR of any frame and its frame, the picture's
+SHA-256. It holds no time and no path of the checkout. Two draws of one stage state the same
+digests; their encoded bytes are not compared.
 
 The engine pins one build: the version `RENDERER_VERSION` of the package with the integrity
 `INTEGRITY` names, and the native library `BINARY_SHA256` names, which is the one the binary
@@ -139,9 +142,14 @@ def timeline_part(
     }
 
 
-def engine_part() -> dict:
-    """The engine as a group's key names it: its version and the digest of `released.json`."""
-    return {"version": released.version(), "released_sha256": sha(released.RECORD)}
+def engine_part(pins: dict[str, str] | None = None) -> dict:
+    """The engine as a group's key names it: its version, the digest of `released.json` and the
+    node's pins, as a node's key names them."""
+    return {
+        "version": released.version(),
+        "released_sha256": sha(released.RECORD),
+        "pins": dict(sorted((pins or {}).items())),
+    }
 
 
 def group_key(
@@ -209,10 +217,11 @@ def group_plan(
     read: str,
     lead: float,
     store: Path | None,
+    pins: dict[str, str] | None = None,
 ) -> list[dict]:
     """A picture's groups in frame order, each with its key and whether it must be drawn: a group
     whose stored record and files stand as stated is reused; with no store every group is drawn."""
-    engine = engine_part()
+    engine = engine_part(pins)
     plan = []
     for first, last in groups(frames, group_frames(fps)):
         part = timeline_part(timeline, first, last, fps, read=read, lead=lead)
@@ -277,32 +286,22 @@ def require_renderer() -> None:
 
 def drawn_by(report: dict) -> dict:
     """The canvas of a render as its receipt names it: what the film installs, the text
-    renderer the render's processes ran, and the native library they loaded: its path, its
-    SHA-256, the package that holds it with the version that package's manifest states, and
-    the integrity npm recorded for that package. What a render did not report is None."""
+    renderer the render's processes ran, and the native library they loaded: its SHA-256, the
+    package that holds it with the version that package's manifest states, and the integrity npm
+    recorded for that package. What a render did not report is None; the receipt holds no path
+    of the checkout its render ran in."""
     loaded = report.get("binary") if isinstance(report.get("binary"), dict) else {}
     package = loaded.get("package")
     binary = {
         "package": package,
         "version": loaded.get("version"),
         "integrity": recorded(package).get("integrity"),
-        "path": loaded.get("path"),
         "sha256": loaded.get("sha256"),
     }
     return {
         **installed(),
         "binary": binary,
         "text_renderer": report.get("text_renderer"),
-    }
-
-
-def build(drawn: dict) -> dict:
-    """A receipt's canvas without the place its library was loaded from: what two renders by
-    one build state alike in any checkout."""
-    binary = drawn.get("binary") if isinstance(drawn.get("binary"), dict) else {}
-    return {
-        **drawn,
-        "binary": {key: value for key, value in binary.items() if key != "path"},
     }
 
 
@@ -520,11 +519,12 @@ def record_render(
     is the page the stage holds, whose SHA-256 the receipt binds, and `output` the picture the
     command encodes to, or None for a draw that encodes nothing.
 
-    The receipt names the picture, the command, the canvas that drew it with the native library
-    and the text renderer its processes report, the operating system, and what else the
-    renderer reports: the spans, the frames, the band rows, the digests file and its SHA-256,
-    and, where it encoded, the 45 dB floor with the lowest luma PSNR of any frame and its
-    frame. After its receipt is written, a renderer that could not finish (`unfinished_end`)
+    The receipt names the picture, the canvas that drew it with the native library and the text
+    renderer its processes report, the operating system, the groups with their keys and whether
+    the render drew or reused each, and what else the renderer reports: the spans (processes
+    drawn), the frames, the band rows, the digests file's SHA-256, and, where it encoded, the
+    45 dB floor with the lowest luma PSNR of any frame and its frame, the picture's SHA-256. It
+    holds no time and no absolute path. After its receipt is written, a renderer that could not finish (`unfinished_end`)
     raises `child_processes.UnfinishedError`, in one line that names how it ended and its
     receipt; a render that exits 1, that reports no digests, or whose staged page changed
     meanwhile raises `PictureError`, a refusal; so does an encoded picture whose lowest frame
@@ -549,7 +549,6 @@ def record_render(
         "spans": report.get("spans"),
         "frames": report.get("frames"),
         "band_rows": report.get("band_rows"),
-        "digests_path": str(digests) if digests is not None else None,
         "digests_sha256": sha(digests) if digests is not None and digests.is_file() else None,
         "psnr_floor_db": encoding.PSNR_FLOOR_DB if encoded else None,
         "lowest_psnr_db": report.get("lowest_psnr_db"),
@@ -557,7 +556,6 @@ def record_render(
         "exit": exit_code,
         "timed_out": timed_out,
         "source_sha256": source,
-        "output_path": str(output) if encoded else None,
         "output_sha256": sha(output) if encoded and output.is_file() else None,
     }
     write(receipt, record)

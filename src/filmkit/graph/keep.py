@@ -135,6 +135,8 @@ def clean(table: nodes.Table, closure: Iterable[str]) -> None:
         for code in table.codes:
             if (name, code) not in held:
                 sweep(node, Edition(code), None, table, kept)
+    for code in table.codes:
+        trim_groups(Edition(code), kept)
 
 
 def sweep(
@@ -165,31 +167,40 @@ def sweep(
         for replaced in sorted(records.replaced(node.name, code, record.key).parent.glob("*.json")):
             if replaced.stem not in held:
                 removed(replaced, kept)
-    if edition is not None and "receipt" in outputs:
-        trim_groups(node.name, edition, record, records.file_of(outputs["receipt"]), kept)
 
 
-# The nodes whose draw writes a store of groups below the edition's evidence folder, by group key.
-GROUP_NODES = ("render-picture", "render-picture-uncaptioned")
+def trim_groups(edition: Edition, kept: set[Path]) -> None:
+    """Remove stored groups of the edition's pictures that no standing receipt of the render
+    nodes names; the store holds each group as `<key>.mp4`, `<key>.digests` and `<key>.json`
+    below the edition's evidence folder (`renderer.STORE_FOLDER`). A picture whose node holds no
+    standing record of this engine is left as it stands, and with neither node standing the
+    store is left whole."""
+    from filmkit.graph import chain
+    from filmkit.picture import renderer
 
-
-def trim_groups(
-    name: str, edition: Edition, record: records.RunRecord | None, receipt: Path, kept: set[Path]
-) -> None:
-    """Remove the stored groups of a render node that its standing receipt names in no group;
-    the store holds them as `<key>.mp4`, `<key>.digests` and `<key>.json`."""
-    if name not in GROUP_NODES:
-        return
-    store = edition.evidence / "render-groups"
+    store = edition.evidence / renderer.STORE_FOLDER
     if not store.is_dir():
         return
     keys: set[str] = set()
-    if record is not None and receipt.is_file():
+    stood = False
+    for name in chain.GROUP_NODES:
+        record = places.standing(name, edition.code)
+        stated = record.outputs.get("receipt") if record is not None else None
+        if stated is None:
+            continue
+        stood = True
         try:
-            groups = json.loads(receipt.read_text()).get("groups") or []
-        except (OSError, ValueError):
-            groups = []
-        keys = {str(group["key"]) for group in groups if isinstance(group, dict) and "key" in group}
+            held = json.loads(records.at(stated).read_text())
+        except OSError, ValueError:
+            continue
+        groups = held.get("groups") if isinstance(held, dict) else None
+        keys |= {
+            str(group["key"])
+            for group in groups or ()
+            if isinstance(group, dict) and "key" in group
+        }
+    if not stood:
+        return
     named = {f"{key}{suffix}" for key in keys for suffix in (".mp4", ".digests", ".json")}
     for entry in sorted(store.iterdir()):
         if entry.name not in named:

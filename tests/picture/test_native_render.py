@@ -115,7 +115,7 @@ def test_a_native_picture_meets_the_engines_contract_of_a_picture(
         picture_renderer.BINARY_PACKAGE,
         picture_renderer.BINARY_SHA256,
     )
-    assert repository.sha(library["path"]) == picture_renderer.BINARY_SHA256
+    assert "path" not in library
     assert (receipt["spans"], receipt["frames"], receipt["exit"]) == (3, frames, 0)
     assert receipt["band_rows"] == [10, 20]
     assert len(receipt["digests_sha256"]) == 64

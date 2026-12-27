@@ -43,7 +43,7 @@ the picture render nodes.
 ## Impact
 
 `src/filmkit/picture/renderer.py`, `src/filmkit/picture/native-canvas.mjs`,
-`src/filmkit/picture/rendering.py`, `src/filmkit/picture/equivalence.py`,
+`src/filmkit/picture/native-plan.mjs`, `src/filmkit/picture/rendering.py`,
 `src/filmkit/picture/qualification.py`, `src/filmkit/graph/chain.py`, `src/filmkit/graph/keep.py`,
 `src/filmkit/film_picture.py`, `CHANGELOG.md`, and the picture tests. A picture drawn by this
 engine keeps its frames; a film that declares nothing draws as it does today.

@@ -161,7 +161,7 @@ def test_the_uncaptioned_picture_renders_to_its_own_file_and_receipt(edition):
     assert rendered.file.name == "sample-reel-final-picture-uncaptioned.mp4"
     assert receipt["picture"] == "uncaptioned"
     assert receipt["source_sha256"] == repository.sha(rendered.stage / STAGE_PAGE)
-    assert receipt["output_path"] == str(rendered.file)
+    assert receipt["output_sha256"] == repository.sha(rendered.file)
     assert rendered.file.read_text() == f"rendered {rendered.stage}"
     assert not edition.picture.exists() and not edition.render_receipt.exists()
     picture_rendering.validate_picture_binding(edition, receipt, captions=False)
