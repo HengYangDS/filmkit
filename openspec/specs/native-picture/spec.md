@@ -73,7 +73,7 @@ A render of either picture SHALL encode its frames with x264 by one definition: 
 - **WHEN** one stage is drawn in one process and again in three spans
 - **THEN** both films hold the same count of frames and the same keyframes
 
-### Requirement: A picture is drawn in four spans unless a count is named for a measurement
+### Requirement: A picture is drawn in runs of whole groups, up to four at once
 
 A picture SHALL be drawn in 4 contiguous spans of whole groups of frames, one process and one encoder each, joined by stream copy, unless `FILMKIT_RENDER_SPANS` names a positive whole number, which it then uses; a draft SHALL be drawn in one process. A value that is no positive whole number SHALL be refused by the variable's name before the renderer starts. A span that fails, by its draw or by its encoder, SHALL end the others and fail the render at once.
 
