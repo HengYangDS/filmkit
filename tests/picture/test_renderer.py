@@ -242,7 +242,6 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
     picture_rendering.render_picture(edition, 60)
     receipt = repository.read(edition.render_receipt)
     # The command is the one every film runs, and the receipt holds exactly the render's fields.
-    stage, picture = edition.picture_stage, edition.picture
     band, digests = receipt["band_rows"], edition.rendered().digests
     run = film_root.runs()[-1]["argv"]
     assert (

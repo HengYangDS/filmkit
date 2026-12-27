@@ -96,7 +96,10 @@ if "--plan" in sys.argv[:-1]:
     report = {
         "frames": len(data) // 8,
         "spans": int(sys.argv[sys.argv.index("--spans") + 1]) if "--spans" in sys.argv[:-1] else 1,
-        "groups": [{"key": g["key"], "first": g["first"], "last": g["last"], "reused": not g["draw"]} for g in groups],
+        "groups": [
+            {"key": g["key"], "first": g["first"], "last": g["last"], "reused": not g["draw"]}
+            for g in groups
+        ],
         "band_rows": band,
         "text_renderer": text,
         "binary": binary,

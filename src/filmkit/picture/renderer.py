@@ -524,8 +524,9 @@ def record_render(
     the render drew or reused each, and what else the renderer reports: the spans (processes
     drawn), the frames, the band rows, the digests file's SHA-256, and, where it encoded, the
     45 dB floor with the lowest luma PSNR of any frame and its frame, the picture's SHA-256. It
-    holds no time and no absolute path. After its receipt is written, a renderer that could not finish (`unfinished_end`)
-    raises `child_processes.UnfinishedError`, in one line that names how it ended and its
+    holds no time and no absolute path. After its receipt is written, a renderer that could not
+    finish (`unfinished_end`) raises `child_processes.UnfinishedError`, in one line that names how
+    it ended and its
     receipt; a render that exits 1, that reports no digests, or whose staged page changed
     meanwhile raises `PictureError`, a refusal; so does an encoded picture whose lowest frame
     lies under the floor, naming `again`, the command that draws it again.

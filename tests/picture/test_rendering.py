@@ -97,7 +97,7 @@ def completed_receipt(edition):
     """A receipt of a completed render of the current stage by the engine's renderer, beside its
     picture and its digests."""
     rendered = edition.rendered()
-    stage, picture = rendered.stage, rendered.file
+    picture = rendered.file
     put(picture, "rendered picture")
     rendered.digests.parent.mkdir(parents=True, exist_ok=True)
     rendered.digests.write_bytes(b"\x01" * 8)
