@@ -15,7 +15,7 @@ import filmkit.picture.rendering as picture_rendering
 import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.picture.rendering import PictureError
-from filmkit.production import STAGE_RECORD, Edition
+from filmkit.production import STAGE_PAGE, STAGE_RECORD, Edition
 
 # The real composition, found before a test rebinds the repository root.
 COMPOSITION = repository.ROOT / picture_rendering.COMPOSITION
@@ -160,11 +160,8 @@ def test_the_uncaptioned_picture_renders_to_its_own_file_and_receipt(edition):
     assert rendered.receipt.name == "receipt-uncaptioned.json"
     assert rendered.file.name == "sample-reel-final-picture-uncaptioned.mp4"
     assert receipt["picture"] == "uncaptioned"
-    assert receipt["command"][2:5] == [
-        str(rendered.stage),
-        "--output",
-        str(rendered.file),
-    ]
+    assert receipt["source_sha256"] == repository.sha(rendered.stage / STAGE_PAGE)
+    assert receipt["output_path"] == str(rendered.file)
     assert rendered.file.read_text() == f"rendered {rendered.stage}"
     assert not edition.picture.exists() and not edition.render_receipt.exists()
     picture_rendering.validate_picture_binding(edition, receipt, captions=False)
