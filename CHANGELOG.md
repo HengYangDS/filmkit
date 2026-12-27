@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.53.1] - 2026-12-27
+
 ### Changed
 
 - **The repository pins ETHOS 0.3.0-beta.1 and moves its locked supply to the latest stable releases.**
@@ -1591,7 +1593,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.53.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.53.1...HEAD
+[0.53.1]: https://github.com/HengYangDS/filmkit/compare/v0.53.0...v0.53.1
 [0.53.0]: https://github.com/HengYangDS/filmkit/compare/v0.52.1...v0.53.0
 [0.52.1]: https://github.com/HengYangDS/filmkit/compare/v0.52.0...v0.52.1
 [0.52.0]: https://github.com/HengYangDS/filmkit/compare/v0.51.0...v0.52.0
