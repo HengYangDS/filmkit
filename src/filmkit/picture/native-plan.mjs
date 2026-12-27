@@ -5,10 +5,11 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { StageError } from "./stage-contract.mjs";
 import { SPAN_THREADS, drawSpan, loadedLibrary, openPicture } from "./native-canvas.mjs";
 
-const SELF = new URL(import.meta.url).pathname;
+const RENDERER = fileURLToPath(new URL("./native-canvas.mjs", import.meta.url));
 
 /** A child's end: its exit status, the signal that ended it, or why it could not start. */
 function ended(child, onEnd = () => {}) {
@@ -87,6 +88,7 @@ export async function renderPlan(options, record) {
   }
   const frames = Math.round(record.duration * options.fps);
   if (at !== frames) throw new StageError(`--plan ends at frame ${at}, not the film's ${frames}`);
+  mkdirSync(options.work, { recursive: true });
   const runs = [];
   for (const group of groups) {
     if (!group.draw) continue;
@@ -103,7 +105,7 @@ export async function renderPlan(options, record) {
       spawn(
         process.execPath,
         [
-          ...[SELF.replace(/native-plan\.mjs$/, "native-canvas.mjs"), "render", options.stage],
+          ...[RENDERER, "render", options.stage],
           ...["--runs", JSON.stringify(mine)],
           ...["--fps", String(options.fps), "--group", String(options.group), "--band", options.band.join("-")],
           ...["--text-renderer", options.textRenderer, "--encoder", JSON.stringify(options.encoder)],

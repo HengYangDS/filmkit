@@ -8,6 +8,7 @@ runs of a node write, the key folders that the node's records of another edition
 what a later build adopts of what a refused build left (design decision 8): a kept key, made the
 standing one where its outputs hash as its record states."""
 
+import json
 import os
 from dataclasses import replace
 
@@ -17,7 +18,8 @@ from stand_ins import CODES
 import filmkit.repository as repository
 import filmkit.review.files as review_files
 import filmkit.review.prompts as review_prompts
-from filmkit.graph import build, nodes, places, plan, records, runs
+from filmkit.graph import build, keep, nodes, places, plan, records, runs
+from filmkit.production import Edition
 from filmkit.soundtrack.assembly import AssemblyError
 
 # A key no stand-in run gives, as a refused or interrupted build of other inputs leaves one.
@@ -349,3 +351,24 @@ def test_a_kept_narration_is_adopted_only_where_its_store_holds_what_its_record_
     assert (built.refused, built.status) == ([], 0)
     assert (built.ran, built.adopted) == ([], ["narrate:zh"])
     assert key_of("narrate") == first
+
+
+def test_a_successful_build_trims_a_render_nodes_group_store(stand_in_table):
+    edition = Edition("zh")
+    store = edition.evidence / "render-groups"
+    store.mkdir(parents=True)
+    receipt = edition.evidence / "render" / "receipt.json"
+    receipt.parent.mkdir(parents=True)
+    named, unnamed = "0123456789abcdef", "f" * 16
+    receipt.write_text(json.dumps({"groups": [{"key": named, "first": 0, "last": 120}]}))
+    for key in (named, unnamed):
+        for suffix in (".mp4", ".digests", ".json"):
+            (store / f"{key}{suffix}").write_text(key)
+    keep.trim_groups("render-picture", edition, object(), receipt, set())
+    assert sorted(path.name for path in store.iterdir()) == sorted(
+        f"{named}{suffix}" for suffix in (".mp4", ".digests", ".json")
+    )
+    # Another node's sweep leaves the store alone.
+    (store / f"{unnamed}.mp4").write_text("left")
+    keep.trim_groups("assemble", edition, object(), receipt, set())
+    assert (store / f"{unnamed}.mp4").is_file()

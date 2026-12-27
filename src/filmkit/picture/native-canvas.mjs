@@ -416,7 +416,7 @@ function readArguments(args) {
   }
   const { values, positionals } = parsed;
   if (positionals.length !== 2 || positionals[0] !== "render") throw new UsageError(USAGE);
-  if ((values.output === undefined) !== (encoder === null))
+  if ((values.output === undefined) !== (encoder === null) && values.runs === undefined)
     throw new UsageError("--output and --encoder are given together or neither");
   if (
     encoder !== null &&
@@ -424,7 +424,8 @@ function readArguments(args) {
   )
     throw new UsageError("--encoder names no JSON list of FFmpeg's options");
   if (!values["text-renderer"]) throw new UsageError("--text-renderer names no text renderer");
-  if (!values.digests) throw new UsageError("--digests names no digests file");
+  if (!values.digests && values.runs === undefined)
+    throw new UsageError("--digests names no digests file");
   if (
     band.length !== 2 ||
     !band.every((row) => Number.isInteger(row) && row >= 0) ||
@@ -438,7 +439,7 @@ function readArguments(args) {
     fps: whole(values, "fps", 1),
     group: whole(values, "group", 1),
     band,
-    digests: resolve(values.digests),
+    digests: values.digests === undefined ? null : resolve(values.digests),
     textRenderer: values["text-renderer"],
     spans: values.spans === undefined ? 1 : whole(values, "spans", 1),
     report: values.report,
