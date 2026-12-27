@@ -13,7 +13,7 @@
 
 - [x] 3.1 `qualify-renderer`'s second draw draws every group without the store and stores nothing (`picture/qualification.py`); `tests/picture/test_qualification.py` covers it.
 - [x] 3.2 The store is a store of the render nodes and a successful build trims it: the node table names it, the record check leaves it, and the cleanup removes entries no standing record of the render nodes names; `tests/graph/` covers the kept and the removed entry.
-- [ ] 3.3 A drain of the disclosure: run the sample film's build twice through the sample tests; evidence of the reuse and the equal frame digests is kept under `build/evidence/address-picture-groups-by-content/`.
+- [x] 3.3 A drain of the disclosure: run the sample film's build twice through the sample tests; evidence of the reuse and the equal frame digests is kept under `build/evidence/address-picture-groups-by-content/` (`task-3.3-evidence.md`, `native-draw-tests.out`: the sample stage drawn whole and by plan, 22 Node tests pass, reused group digests equal).
 
 ## 4. Record and process
 
@@ -22,6 +22,6 @@
 
 ## 5. Acceptance
 
-- [ ] 5.1 `openspec validate address-picture-groups-by-content --strict` passes, the Markdown check passes, and the picture tests and graph tests pass.
+- [x] 5.1 `openspec validate address-picture-groups-by-content --strict` passes, the Markdown check passes, and the picture tests and graph tests pass (graph 359, picture 494; `tests-graph.out`, `tests-picture.out`).
 
 Workflow follow-up, not tasks: the independent review of the whole change; archive; one full proof of the archive head under one host ticket; landing; closeout; publication; the lane's retirement.
