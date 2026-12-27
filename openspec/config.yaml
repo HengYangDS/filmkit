@@ -56,6 +56,7 @@ rules:
       design prose or a parallel ledger.
     - Separate implementation tasks from lifecycle preconditions and effects; a Change never records
       its own landing, archive or Lane retirement as a completed task.
+    - A full proof of the archive head is a lifecycle effect, written under `Workflow follow-up, not tasks` and never a checkbox; the independent review of the change runs before the proof.
     - A task that verifies code names the test file that verifies it, as a path in backticks, or
       the command where no test file can hold the check, so that a reader of the Change, person or
       tool, finds a code task's focused tests from the task itself.

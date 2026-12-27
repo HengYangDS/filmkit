@@ -23,12 +23,13 @@ read as each code and a cited folder as the files that stand directly in it.
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import filmkit.repository as repository
+from filmkit import repository
 from filmkit.graph import nodes, places, records
 from filmkit.production import CODES, Edition
 
@@ -164,6 +165,35 @@ def sweep(
         for replaced in sorted(records.replaced(node.name, code, record.key).parent.glob("*.json")):
             if replaced.stem not in held:
                 removed(replaced, kept)
+    if edition is not None and "receipt" in outputs:
+        trim_groups(node.name, edition, record, records.file_of(outputs["receipt"]), kept)
+
+
+# The nodes whose draw writes a store of groups below the edition's evidence folder, by group key.
+GROUP_NODES = ("render-picture", "render-picture-uncaptioned")
+
+
+def trim_groups(
+    name: str, edition: Edition, record: records.RunRecord | None, receipt: Path, kept: set[Path]
+) -> None:
+    """Remove the stored groups of a render node that its standing receipt names in no group;
+    the store holds them as `<key>.mp4`, `<key>.digests` and `<key>.json`."""
+    if name not in GROUP_NODES:
+        return
+    store = edition.evidence / "render-groups"
+    if not store.is_dir():
+        return
+    keys: set[str] = set()
+    if record is not None and receipt.is_file():
+        try:
+            groups = json.loads(receipt.read_text()).get("groups") or []
+        except (OSError, ValueError):
+            groups = []
+        keys = {str(group["key"]) for group in groups if isinstance(group, dict) and "key" in group}
+    named = {f"{key}{suffix}" for key in keys for suffix in (".mp4", ".digests", ".json")}
+    for entry in sorted(store.iterdir()):
+        if entry.name not in named:
+            removed(entry, kept)
 
 
 def listed(todays: list[Path], node: str, kept: set[Path]) -> set[str]:

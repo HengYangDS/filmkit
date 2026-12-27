@@ -4,6 +4,18 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **A picture render draws again only the groups of frames whose inputs changed.** A picture is
+  drawn in groups of the encoder's keyframe grid (2 s, 120 frames at 60 fps), each addressed by a
+  key naming the engine and its pins, the renderer's build, the encoder's settings, the stage's
+  fixed inputs and the part of the timeline its window reads; a film declares `reading_lead` and
+  `timeline_read = "window"` in `[picture]` to key by the window rather than the whole timeline.
+  Drawn groups stand in a store below the edition's evidence folder at `render-groups/`, trimmed
+  by a successful build to what the standing render receipts name.
+- **The render receipt holds no time and no absolute path.** It names each group's key and
+  whether the render drew or reused it; the run's times stay in the node's run record.
+
 ### Changed
 
 - Lock ETHOS `0.3.0-beta.2` instead of `0.3.0-beta.1` and rebind the hook runtime to it. No

@@ -59,7 +59,7 @@ The timeline part SHALL be the fields every frame reads and every segment and ca
 
 ### Requirement: Drawn groups stand in a store a successful build trims
 
-Drawn groups SHALL stand in a store at `build/evidence/editions/<code>/render-groups/<key>/` holding the group's encoded file, its digests, its report and a record binding them by SHA-256. The store SHALL keep its place as a store of the render nodes. After a build in which every node is fresh, the cleanup SHALL remove store entries no standing record of the render nodes names.
+Drawn groups SHALL stand in a store at `build/evidence/editions/<code>/render-groups/`, each group by its key in `<key>.mp4`, `<key>.digests` and `<key>.json`: its encoded file, its digests, its report and a record binding them by SHA-256. The store SHALL keep its place as a store of the render nodes. After a build in which every node is fresh, the cleanup SHALL remove store entries no standing record of the render nodes names.
 
 #### Scenario: A record whose files
 
