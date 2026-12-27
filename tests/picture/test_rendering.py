@@ -16,21 +16,21 @@ import pytest
 import staged_inputs
 from staged_inputs import RUNTIME, passing_gates, put
 
-import filmkit.picture.encoding as encoding
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
-import filmkit.repository as repository
+from filmkit import repository
 from filmkit.child_processes import MissingToolError, UnfinishedError
 from filmkit.film import FILM
+from filmkit.picture import encoding
 from filmkit.picture.rendering import PictureError
 from filmkit.production import STAGE_RECORD
 from filmkit.specification import FPS
 
 RECEIPT_KEYS = [
     "picture",
-    "command",
     "renderer",
     "operating_system",
+    "groups",
     "spans",
     "frames",
     "band_rows",
@@ -41,9 +41,6 @@ RECEIPT_KEYS = [
     "lowest_psnr_frame",
     "exit",
     "timed_out",
-    "deadline_seconds",
-    "started_at",
-    "elapsed_seconds",
     "source_sha256",
     "output_path",
     "output_sha256",
@@ -112,14 +109,6 @@ def completed_receipt(edition):
         "text_renderer": picture_renderer.TEXT_RENDERER,
     }
     return {
-        "command": [
-            "node",
-            "native-canvas.mjs",
-            "render",
-            str(stage),
-            "--output",
-            str(picture),
-        ],
         "renderer": drawn_by,
         "frames": 1,
         "digests_sha256": repository.sha(rendered.digests),
@@ -153,15 +142,7 @@ def test_a_completed_render_binds_only_the_current_stage(staged):
         {"timed_out": True},
         {"output_sha256": "0" * 64},
         {"output_path": "/elsewhere/build/artifacts/film/en/sample-reel-final-picture.mp4"},
-        {
-            "command": [
-                "node",
-                "native-canvas.mjs",
-                "render",
-                "/elsewhere/stage",
-                "--output",
-            ]
-        },
+        {"source_sha256": "0" * 64},
         # A picture that a browser drew, whose receipt names no canvas.
         {"renderer": None},
         {"renderer": {**receipt["renderer"], "text_renderer": "portable"}},
@@ -329,6 +310,8 @@ def test_rendering_records_a_completed_render_that_binds(staged, root, tmp_path,
         }
         with open(sys.argv[0] + ".json", "w") as record:
             json.dump(observed, record)
+        with open(sys.argv[0] + ".argv", "w") as record:
+            json.dump(sys.argv[1:], record)
         report(frames=7)
         """,
     )
@@ -341,8 +324,12 @@ def test_rendering_records_a_completed_render_that_binds(staged, root, tmp_path,
     report = work.with_name(work.name + ".json")
     # The engine's renderer on the stage: the pictures' frame rate, a keyframe every two
     # seconds, the rate factor, the proof's band rows and four spans.
-    assert receipt["command"] == [
-        *[str(fake), "render", str(stage), "--output", str(picture)],
+    called = json.loads(Path(str(fake) + ".argv").read_text())
+    plan = called[called.index("--plan") + 1]
+    assert not Path(plan).exists()
+    called = called[: called.index("--plan")] + called[called.index("--plan") + 2 :]
+    assert called == [
+        *["render", str(stage), "--output", str(picture)],
         *["--encoder", json.dumps(encoding.encoder(FPS))],
         *["--fps", str(FPS), "--group", str(2 * FPS), "--band", "200-400"],
         *[
@@ -355,11 +342,7 @@ def test_rendering_records_a_completed_render_that_binds(staged, root, tmp_path,
         ],
         *["--work", str(work), "--report", str(report)],
     ]
-    assert (receipt["exit"], receipt["timed_out"], receipt["deadline_seconds"]) == (
-        0,
-        False,
-        60,
-    )
+    assert (receipt["exit"], receipt["timed_out"]) == (0, False)
     # The canvas the film's packages install, which is the engine's, and the text renderer, the
     # spans, the frames and the digest that the renderer reported; its report is taken.
     reported = {"text_renderer": "system", "binary": LOADED}
@@ -554,7 +537,7 @@ def test_rendering_stops_the_whole_process_group_at_its_deadline(staged, tmp_pat
     assert time.monotonic() - started < 10
     receipt = repository.read(edition.render_receipt)
     assert (receipt["exit"], receipt["timed_out"]) == (None, True)
-    assert receipt["elapsed_seconds"] >= 2
+    assert time.monotonic() - started >= 2
     assert (tmp_path / "worker-terminated").exists()
     assert gone(int((tmp_path / "renderer.pid").read_text()))
     assert gone(int((tmp_path / "worker.pid").read_text()))

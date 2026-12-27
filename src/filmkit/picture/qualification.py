@@ -31,12 +31,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import filmkit.graph.runs as seam
-import filmkit.picture.equivalence as equivalence
-import filmkit.picture.rendering as rendering
-import filmkit.repository as repository
-import filmkit.surface as surface
+from filmkit import repository, surface
 from filmkit.graph import target
-from filmkit.picture import renderer
+from filmkit.picture import equivalence, renderer, rendering
 from filmkit.picture.errors import PictureError
 from filmkit.specification import FPS
 
@@ -175,8 +172,9 @@ def qualify_renderer(edition: Edition, deadline: float = renderer.DEADLINE) -> d
 
 def render_of(digests: Path, receipt: dict) -> dict:
     """One draw as the record names it: its spans, its frames and the digest of its digests file."""
+    groups = receipt.get("groups")
     return {
-        "spans": receipt.get("spans"),
+        "spans": len(groups) if isinstance(groups, list) else receipt.get("spans"),
         "digests_sha256": receipt.get("digests_sha256"),
         "frames": receipt.get("frames"),
     }

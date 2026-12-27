@@ -34,6 +34,7 @@ the renderer's qualification records. The canvas's loader takes the library
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import platform
@@ -43,10 +44,7 @@ import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
-import filmkit.child_processes as child_processes
-import filmkit.released as released
-import filmkit.repository as repository
-import filmkit.surface as surface
+from filmkit import child_processes, released, repository, surface
 from filmkit.picture import encoding
 from filmkit.picture.errors import PictureError
 from filmkit.repository import relative, sha, write
@@ -84,9 +82,159 @@ MODULE = "picture/native-canvas.mjs"
 SPANS_VARIABLE = "FILMKIT_RENDER_SPANS"
 SPANS = 4
 DRAFT_SPANS = 1
+# The timeline's fields every frame reads, whatever its window.
+EVERY_FRAME = (
+    "author",
+    "credits_duration",
+    "duration",
+    "edition",
+    "fps",
+    "render_offset",
+    "timing_state",
+)
+# The hexadecimal digits of a group's key.
+KEY_DIGITS = 16
+# The store of drawn groups below an edition's evidence folder, by group key.
+STORE_FOLDER = "render-groups"
 # Seconds a render may take, and its process group has to exit after SIGTERM before SIGKILL.
 DEADLINE = 10800
 STOP_GRACE_SECONDS = 10
+
+
+def group_frames(fps: int) -> int:
+    """The frames of one group: the encoder's keyframe grid, `KEYFRAME_SECONDS * fps`."""
+    return encoding.KEYFRAME_SECONDS * fps
+
+
+def groups(frames: int, group: int) -> list[tuple[int, int]]:
+    """A picture's groups of frames, first to last exclusive, numbered by their first frame; the
+    last group is shorter where the frame count is no whole number of groups."""
+    return [(first, min(first + group, frames)) for first in range(0, frames, group)]
+
+
+def timeline_part(
+    timeline: dict, first: int, last: int, fps: int, *, read: str, lead: float
+) -> object:
+    """What the frames first to last read of a picture's data: the whole timeline where the film
+    reads it whole, else the fields every frame reads and every segment and caption whose shown
+    interval, widened by the lead on each side, overlaps the group's seconds."""
+    if read != "window":
+        return timeline
+    start, end = first / fps - lead, last / fps + lead
+
+    def overlapping(records: list[dict]) -> list[dict]:
+        return [
+            record
+            for record in records
+            if isinstance(record.get("start"), (int, float))
+            and isinstance(record.get("end"), (int, float))
+            and record["start"] < end
+            and record["end"] > start
+        ]
+
+    return {
+        "fields": {key: timeline.get(key) for key in EVERY_FRAME},
+        "segments": overlapping(timeline.get("segments", [])),
+        "captions": overlapping(timeline.get("captions", [])),
+    }
+
+
+def engine_part() -> dict:
+    """The engine as a group's key names it: its version and the digest of `released.json`."""
+    return {"version": released.version(), "released_sha256": sha(released.RECORD)}
+
+
+def group_key(
+    *,
+    engine: dict,
+    build: dict,
+    encoder: list[str] | None,
+    band: tuple[int, int],
+    frames: int,
+    first: int,
+    last: int,
+    part: object,
+) -> str:
+    """A group's key: the first 16 hexadecimal digits of the SHA-256 of a canonical JSON naming
+    the engine, the renderer's build and the stage's fixed inputs (`build`), the encoder's
+    options, the band, the film's frame count, the group's frames and its timeline part. It names
+    no path."""
+    stated = {
+        "engine": engine,
+        "build": build,
+        "encoder": encoder,
+        "band": list(band),
+        "frames": frames,
+        "first": first,
+        "last": last,
+        "part": part,
+    }
+    text = json.dumps(stated, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()[:KEY_DIGITS]
+
+
+def store_of(evidence: Path) -> Path:
+    """The store of an edition's drawn groups, below its evidence folder."""
+    return evidence / STORE_FOLDER
+
+
+def stored(store: Path, key: str, first: int, last: int) -> dict | None:
+    """A stored group's record where its record, its encoded file and its digests stand as the
+    record states, else None."""
+    record = held_json(store / f"{key}.json")
+    if (record.get("key"), record.get("first"), record.get("last")) != (
+        key,
+        first,
+        last,
+    ):
+        return None
+    picture, digests = store / f"{key}.mp4", store / f"{key}.digests"
+    if not (picture.is_file() and digests.is_file()):
+        return None
+    if record.get("mp4_sha256") != sha(picture) or record.get("digests_sha256") != sha(digests):
+        return None
+    if digests.stat().st_size != (last - first) * 8:
+        return None
+    return record
+
+
+def group_plan(
+    *,
+    frames: int,
+    fps: int,
+    band: tuple[int, int],
+    build: dict,
+    encoder: list[str] | None,
+    timeline: dict,
+    read: str,
+    lead: float,
+    store: Path | None,
+) -> list[dict]:
+    """A picture's groups in frame order, each with its key and whether it must be drawn: a group
+    whose stored record and files stand as stated is reused; with no store every group is drawn."""
+    engine = engine_part()
+    plan = []
+    for first, last in groups(frames, group_frames(fps)):
+        part = timeline_part(timeline, first, last, fps, read=read, lead=lead)
+        key = group_key(
+            engine=engine,
+            build=build,
+            encoder=encoder,
+            band=band,
+            frames=frames,
+            first=first,
+            last=last,
+            part=part,
+        )
+        reused = store is not None and stored(store, key, first, last) is not None
+        plan.append({"key": key, "first": first, "last": last, "draw": not reused})
+    return plan
+
+
+def plan_file(path: Path, plan: list[dict], store: Path | None) -> Path:
+    """Write a draw's plan of groups and the store it draws into, and name the file."""
+    write(path, {"groups": plan, "store": str(store) if store is not None else None})
+    return path
 
 
 def held_json(path: Path) -> dict:
@@ -222,7 +370,7 @@ def spans() -> int:
 def launcher() -> list[str]:
     """What starts the renderer: Node on the film's copy of the engine's module, once the host
     holds the FFmpeg it encodes with (`child_processes.required`)."""
-    import filmkit.tools as tools
+    from filmkit import tools
 
     node = shutil.which("node")
     if node is None:
@@ -241,6 +389,7 @@ def command(
     digests: Path,
     *,
     encode: bool = True,
+    plan: Path | None = None,
 ) -> list[str]:
     """The renderer's command for a stage: the pictures' encoding at a frame rate, a group of
     frames for every `encoding.KEYFRAME_SECONDS`, the band's rows in the picture, the host's text
@@ -268,6 +417,7 @@ def command(
         TEXT_RENDERER,
         "--spans",
         str(drawn_in),
+        *(["--plan", str(plan)] if plan is not None else []),
         "--work",
         str(work),
         "--report",
@@ -393,9 +543,9 @@ def record_render(
     encoded = output is not None
     record = {
         "picture": picture,
-        "command": command,
         "renderer": drawn_by(report),
         "operating_system": operating_system(),
+        "groups": report.get("groups"),
         "spans": report.get("spans"),
         "frames": report.get("frames"),
         "band_rows": report.get("band_rows"),
@@ -406,9 +556,6 @@ def record_render(
         "lowest_psnr_frame": report.get("lowest_psnr_frame"),
         "exit": exit_code,
         "timed_out": timed_out,
-        "deadline_seconds": deadline,
-        "started_at": started.isoformat(),
-        "elapsed_seconds": (datetime.now(UTC) - started).total_seconds(),
         "source_sha256": source,
         "output_path": str(output) if encoded else None,
         "output_sha256": sha(output) if encoded and output.is_file() else None,
@@ -416,7 +563,9 @@ def record_render(
     write(receipt, record)
     surface.log(
         "render",
-        **{key: record[key] for key in ("exit", "timed_out", "elapsed_seconds")},
+        exit=exit_code,
+        timed_out=timed_out,
+        elapsed_seconds=(datetime.now(UTC) - started).total_seconds(),
     )
     ended = unfinished_end(exit_code, timed_out, deadline)
     if ended is not None:

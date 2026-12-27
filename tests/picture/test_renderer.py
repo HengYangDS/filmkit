@@ -9,15 +9,13 @@ from pathlib import Path
 
 import pytest
 
-import filmkit.child_processes as child_processes
-import filmkit.media as media
 import filmkit.picture.browser as picture_browser
 import filmkit.picture.draft as picture_draft
-import filmkit.picture.encoding as encoding
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
-import filmkit.repository as repository
+from filmkit import child_processes, media, repository
 from filmkit.film import FILM
+from filmkit.picture import encoding
 from filmkit.picture.rendering import PictureError
 from filmkit.production import Edition
 from filmkit.specification import FPS
@@ -25,6 +23,14 @@ from filmkit.specification import FPS
 
 def spans_of(command):
     return command[command.index("--spans") + 1]
+
+
+def digest_arg(command):
+    return command[command.index("--digests") + 1]
+
+
+def band_arg(command):
+    return [int(row) for row in command[command.index("--band") + 1].split("-")]
 
 
 def test_a_picture_is_drawn_in_four_spans_and_a_draft_in_one(film_root, monkeypatch):
@@ -35,7 +41,8 @@ def test_a_picture_is_drawn_in_four_spans_and_a_draft_in_one(film_root, monkeypa
     film_root.staged(edition)
     picture_rendering.render_picture(edition, 60)
     receipt = repository.read(edition.render_receipt)
-    assert (spans_of(receipt["command"]), receipt["spans"]) == ("4", 4)
+    run = film_root.runs()[-1]["argv"]
+    assert (spans_of(run), "--plan" in run, receipt["groups"] is not None) == ("4", True, True)
 
 
 def test_a_count_named_for_a_measurement_is_passed_and_recorded(film_root, monkeypatch):
@@ -45,7 +52,8 @@ def test_a_count_named_for_a_measurement_is_passed_and_recorded(film_root, monke
     film_root.staged(edition)
     picture_rendering.render_picture(edition, 60)
     receipt = repository.read(edition.render_receipt)
-    assert (spans_of(receipt["command"]), receipt["spans"]) == ("6", 6)
+    run = film_root.runs()[-1]["argv"]
+    assert (spans_of(run), receipt["groups"] is not None) == ("6", True)
 
 
 @pytest.mark.parametrize("named", ["many", "0", "-1", "1.5", "４"])
@@ -228,7 +236,7 @@ class Declared:
 
 @pytest.mark.parametrize("capture", ["fast", "screenshot", "software"])
 def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
-    import filmkit.film as film
+    from filmkit import film
 
     for module in (picture_rendering, film):
         monkeypatch.setattr(module, "FILM", Declared(FILM, capture))
@@ -239,14 +247,23 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
     # The command is the one every film runs, and the receipt holds exactly the render's fields.
     stage, picture = edition.picture_stage, edition.picture
     band, digests = receipt["band_rows"], edition.rendered().digests
-    assert receipt["command"] == picture_renderer.command(
-        stage, picture, FPS, picture_renderer.spans(), band, digests
+    run = film_root.runs()[-1]["argv"]
+    assert (
+        spans_of(run),
+        "--plan" in run,
+        digest_arg(run) == str(digests),
+        band_arg(run) == band,
+    ) == (
+        str(picture_renderer.spans()),
+        True,
+        True,
+        True,
     )
     receipt_keys = {
         "picture",
-        "command",
         "renderer",
         "operating_system",
+        "groups",
         "spans",
         "frames",
         "band_rows",
@@ -257,9 +274,6 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
         "lowest_psnr_frame",
         "exit",
         "timed_out",
-        "deadline_seconds",
-        "started_at",
-        "elapsed_seconds",
         "source_sha256",
         "output_path",
         "output_sha256",
@@ -270,13 +284,16 @@ def test_no_render_reads_the_declared_capture(film_root, monkeypatch, capture):
     monkeypatch.setattr(picture_draft.still_scan, "record_draft", lambda *_: scanned)
     picture_draft.render_draft(edition, 60)
     draft = repository.read(edition.draft_receipt)
-    assert draft["command"][3:] == picture_renderer.command(
-        edition.draft_stage,
-        edition.draft_picture,
-        picture_draft.DRAFT_FPS,
-        picture_renderer.DRAFT_SPANS,
-        draft["band_rows"],
-        edition.draft_picture.with_suffix(".digests"),
+    assert (
+        film_root.runs()[-1]["argv"]
+        == picture_renderer.command(
+            edition.draft_stage,
+            edition.draft_picture,
+            picture_draft.DRAFT_FPS,
+            picture_renderer.DRAFT_SPANS,
+            draft["band_rows"],
+            edition.draft_picture.with_suffix(".digests"),
+        )[1:]
     )
     assert set(draft) == receipt_keys
 
@@ -315,7 +332,7 @@ def test_a_render_that_reports_no_drawn_frames_is_refused_after_its_receipt(
     with pytest.raises(PictureError, match="exited 0 and reported no drawn frames"):
         picture_rendering.render_picture(edition, 60)
     receipt = repository.read(edition.render_receipt)
-    assert (receipt["exit"], receipt["digests_sha256"], receipt["spans"]) == (
+    assert (receipt["exit"], receipt["digests_sha256"], receipt["groups"]) == (
         0,
         None,
         None,

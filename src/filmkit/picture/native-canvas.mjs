@@ -61,13 +61,14 @@ import { crc32 } from "node:zlib";
 import { createCanvas, getTextRenderer, GlobalFonts, setTextRenderer } from "@napi-rs/canvas";
 import { compositionScope, placerOf } from "./headless-composition.mjs";
 import { RECORD, SCRIPT, StageError } from "./stage-contract.mjs";
+import { drawRun, renderPlan } from "./native-plan.mjs";
 import * as surface from "../surface.mjs";
 
 // The encoder threads of each span of a film drawn in several: the count the whole-film measurements ran with.
-const SPAN_THREADS = 2;
+export const SPAN_THREADS = 2;
 const SELF = fileURLToPath(import.meta.url);
 const USAGE =
-  "Usage: node native-canvas.mjs render <stage> --fps <n> --group <frames> --band <top>-<bottom> --digests <file> --text-renderer <name> [--output <picture.mp4> --encoder <json>] [--spans <n>] [--work <folder>] [--report <report.json>]";
+  "Usage: node native-canvas.mjs render <stage> --fps <n> --group <frames> --band <top>-<bottom> --digests <file> --text-renderer <name> [--output <picture.mp4> --encoder <json>] [--spans <n>] [--plan <plan.json>] [--work <folder>] [--report <report.json>]";
 // The pixels' conversion: full-range RGBA to BT.709 in limited range, 4:2:0, with the primaries and the transfer
 // stated on each frame, since FFmpeg takes neither from an output option once a filter has made the frames.
 const CONVERSION =
@@ -147,7 +148,7 @@ function digestFrame(pixels, width, band) {
 
 /** The native library this process loaded for the canvas: its path, its SHA-256, and the package that holds it by
  * the manifest beside it, which is none where the loader was pointed at a bare file. */
-function loadedLibrary() {
+export function loadedLibrary() {
   const loaded = process.report.getReport().sharedObjects.filter((path) => path.endsWith(".node"));
   if (loaded.length !== 1)
     throw Error(`This process loaded ${loaded.length} native libraries, not the canvas's one`);
@@ -251,7 +252,7 @@ function drawFrame(picture, frame, fps) {
 /** Draw the frames first to last exclusive, into one encoder where encoding and into nothing where not; the frames'
  * digests, eight bytes each, and the luma PSNR of each frame where encoded. A draw that fails ends the encoder before
  * the failure goes on, and an encoder that takes fewer frames than the span fails it. */
-async function drawSpan(
+export async function drawSpan(
   picture,
   { first, last, fps, encoder, threads, faststart, output, band, vstats },
 ) {
@@ -405,7 +406,7 @@ function readArguments(args) {
       options: {
         ...{ fps: text, group: text, output: text, encoder: text, "text-renderer": text },
         ...{ spans: text, work: text, report: text, span: text, digests: text, band: text },
-        ...{ vstats: text },
+        ...{ vstats: text, plan: text, runs: text, store: text },
       },
     });
     encoder = parsed.values.encoder === undefined ? null : JSON.parse(parsed.values.encoder);
@@ -443,6 +444,9 @@ function readArguments(args) {
     report: values.report,
     work: resolve(values.work ?? `${values.output ?? values.digests}.spans`),
     vstats: values.vstats ?? null,
+    plan: values.plan === undefined ? null : resolve(values.plan),
+    runs: values.runs ?? null,
+    store: values.store === undefined ? null : resolve(values.store),
   };
   if (values.span === undefined) return options;
   const [first, last] = values.span.split("-").map(Number);
@@ -461,6 +465,10 @@ async function render(args) {
   const encode = encoder !== null;
   // What this process ran, read once it has drawn: the text renderer the canvas holds and the library it loaded.
   const ran = () => ({ text_renderer: getTextRenderer(), binary: loadedLibrary() });
+  if (options.runs) {
+    await drawRun(stage, options, JSON.parse(options.runs));
+    return null;
+  }
   if (options.span) {
     const { first, last } = options.span;
     const settings = {
@@ -478,6 +486,19 @@ async function render(args) {
     writeFileSync(digests, drawn.digests);
     writeFileSync(digests.replace(/\.digests$/, "") + ".json", JSON.stringify(ran()));
     return null;
+  }
+  if (options.plan) {
+    const planned = await renderPlan(options, record);
+    writeFileSync(digests, planned.digests);
+    delete planned.digests;
+    const report = {
+      ...planned,
+      frames: planned.frames,
+      band_rows: band,
+      digests_sha256: planned.digests_sha256,
+    };
+    if (options.report) writeFileSync(options.report, JSON.stringify(report, null, 2) + "\n");
+    return report;
   }
   const frames = Math.round(record.duration * fps),
     plan = planSpans(frames, group, options.spans);

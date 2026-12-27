@@ -12,12 +12,11 @@ import pytest
 import still_records
 
 import filmkit.picture.draft as picture_draft
-import filmkit.picture.encoding as encoding
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
-import filmkit.picture.still_scan as still_scan
-import filmkit.repository as repository
+from filmkit import repository
 from filmkit.child_processes import MissingToolError, UnfinishedError
+from filmkit.picture import encoding, still_scan
 from filmkit.picture.rendering import PictureError
 from filmkit.production import Edition
 
@@ -100,14 +99,10 @@ def test_a_draft_is_staged_afresh_and_drawn_in_one_process(film_root, monkeypatc
     declared = [path for path, _ in picture_rendering.staged_members()]
     assert members == sorted([*declared, "film.json", "index.html", "stage.json"])
     receipt = repository.read(receipt_path)
-    assert receipt["command"][:2] == ["nice", "-n"]
-    assert receipt["command"][3:] == [
-        str(film_root.renderer),
-        *draft_command(stage, draft),
-    ]
     assert [run["argv"] for run in film_root.runs()] == [draft_command(stage, draft)]
+    assert all(run["niceness"] == 10 for run in film_root.runs())
     assert (receipt["picture"], receipt["spans"], receipt["exit"]) == ("draft", 1, 0)
-    assert (receipt["timed_out"], receipt["deadline_seconds"]) == (False, 60)
+    assert receipt["timed_out"] is False
     assert receipt["source_sha256"] == repository.sha(stage / "index.html")
     assert receipt["output_sha256"] == repository.sha(draft)
 
@@ -187,7 +182,7 @@ def test_a_draft_that_does_not_complete_writes_its_receipt_and_no_scan(
         picture_draft.render_draft(edition, deadline)
     receipt = repository.read(receipt_path)
     assert {key: receipt[key] for key in ends} == ends
-    assert (receipt["deadline_seconds"], receipt["output_sha256"]) == (deadline, None)
+    assert (receipt["timed_out"], receipt["output_sha256"]) == (ends["timed_out"], None)
     assert not draft.exists()
     assert not edition.draft_stills.exists()
 

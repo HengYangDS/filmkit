@@ -286,6 +286,8 @@ class Picture(Declared):
     lit: Lit | None = None
     drafts: bool = False
     qualified_edition: Code | None = None
+    timeline_read: Literal["window", "whole"] = "whole"
+    reading_lead: float = Field(default=0, ge=0)
 
     @field_validator("fonts")
     @classmethod

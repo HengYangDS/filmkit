@@ -5,11 +5,11 @@ import json
 
 import pytest
 
-import filmkit.picture.qualification as qualification
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
-import filmkit.repository as repository
+from filmkit import repository
 from filmkit.child_processes import MissingToolError
+from filmkit.picture import qualification
 from filmkit.picture.rendering import PictureError
 from filmkit.production import Edition
 
@@ -65,8 +65,8 @@ def test_two_draws_that_agree_pass_and_the_second_digests_are_removed(rendered, 
     first, second = record["first"], record["second"]
     assert first["digests_sha256"] == repository.sha(edition.rendered().digests) is not None
     assert first["digests_sha256"] == second["digests_sha256"]
-    assert (first["spans"], second["spans"]) == (4, 1)
-    assert (first["frames"], second["frames"]) == (1, 1)
+    assert (first["spans"], second["spans"]) == (30, 1)
+    assert (first["frames"], second["frames"]) == (3600, 3600)
     logged = json.loads(capsys.readouterr().err.splitlines()[-1])
     assert {key: logged[key] for key in ("verdict", "findings", "drawn_alike")} == {
         "verdict": "pass",
@@ -170,7 +170,7 @@ def test_two_draws_that_differ_are_refused_naming_the_first_frame(rendered):
     render()
     first = repository.read(edition.rendered().receipt)
     # The second draw writes other bytes for its digests than the first.
-    (film_root.renderer.parent / "drawn").write_bytes(b"\x02" * 8)
+    (film_root.renderer.parent / "drawn").write_bytes(b"\x02" * 8 * 3600)
     with pytest.raises(PictureError, match="the two draws drew different frames"):
         qualification.qualify_renderer(edition, 60)
     record = repository.read(edition.renderer_qualification)
@@ -193,12 +193,12 @@ def test_two_draws_that_differ_are_refused_naming_the_first_frame(rendered):
 def test_draws_of_other_lengths_are_refused(rendered):
     edition, film_root, render = rendered
     render()
-    # The first draw states one frame; the second states two.
-    (film_root.renderer.parent / "drawn").write_bytes(b"\x03" * 16)
-    with pytest.raises(PictureError, match="the two draws hold 1 and 2 frames"):
+    # The first draw states the film's frames; the second one fewer.
+    (film_root.renderer.parent / "drawn").write_bytes(b"\x03" * 8 * 3599)
+    with pytest.raises(PictureError, match="the two draws hold 3600 and 3599 frames"):
         qualification.qualify_renderer(edition, 60)
     record = repository.read(edition.renderer_qualification)
-    assert (record["first"]["frames"], record["second"]["frames"]) == (1, 2)
+    assert (record["first"]["frames"], record["second"]["frames"]) == (3600, 3599)
     assert (
         record["drawn_alike"],
         record["first_differing_frame"],

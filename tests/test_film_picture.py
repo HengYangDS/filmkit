@@ -8,8 +8,7 @@ import re
 import pytest
 from declaring import rewrite
 
-import filmkit.film as film
-import filmkit.film_picture as film_picture
+from filmkit import film, film_picture
 from filmkit.film import FilmError
 
 # A wrapping declaration with its own shares, a lead word and one exception.
@@ -299,4 +298,21 @@ def test_a_lit_declaration_refuses_naming_its_fault(declared, old, new, refusal)
     rewrite(declared, "[review]\n", LIT + "[review]\n")
     rewrite(declared, old, new)
     with pytest.raises(FilmError, match=re.escape(refusal)):
+        film.load(declared)
+
+
+def test_the_timeline_read_defaults_to_whole_and_is_declared_with_its_lead(declared):
+    assert film.FILM.picture.timeline_read == "whole"
+    assert film.FILM.picture.reading_lead == 0
+    rewrite(
+        declared, "drafts = true\n", 'drafts = true\ntimeline_read = "window"\nreading_lead = 1.2\n'
+    )
+    picture = film.load(declared).picture
+    assert (picture.timeline_read, picture.reading_lead) == ("window", 1.2)
+
+
+@pytest.mark.parametrize("line", ['timeline_read = "chapter"', "reading_lead = -0.5"])
+def test_a_timeline_read_or_lead_other_than_declared_is_refused_naming_its_field(declared, line):
+    rewrite(declared, "drafts = true\n", f"drafts = true\n{line}\n")
+    with pytest.raises(FilmError, match=line.split(" =")[0]):
         film.load(declared)

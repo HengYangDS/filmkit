@@ -21,8 +21,8 @@ import filmkit.picture.equivalence as picture_equivalence
 import filmkit.picture.gates as picture_gates
 import filmkit.picture.renderer as picture_renderer
 import filmkit.picture.rendering as picture_rendering
-import filmkit.repository as repository
 import filmkit.script as film_script
+from filmkit import repository
 from filmkit.production import Edition
 
 # The real composition, found before a test rebinds the repository root.
@@ -62,20 +62,63 @@ if output is not None:
     else:
         output.write_text("rendered " + sys.argv[2])
 drawn = here / "drawn"
-data = drawn.read_bytes() if drawn.exists() else hashlib.sha256(sys.argv[2].encode()).digest()[:8]
-digests.parent.mkdir(parents=True, exist_ok=True)
-digests.write_bytes(data)
-report = {
-    "frames": len(data) // 8,
-    "spans": int(sys.argv[sys.argv.index("--spans") + 1]),
-    "band_rows": band,
-    "text_renderer": sys.argv[sys.argv.index("--text-renderer") + 1],
-    "binary": json.loads((here / "loaded.json").read_text()),
-    "digests_sha256": hashlib.sha256(data).hexdigest(),
-}
-if output is not None:
-    report["lowest_psnr_db"] = 50.0
-    report["lowest_psnr_frame"] = 0
+binary = json.loads((here / "loaded.json").read_text())
+text = sys.argv[sys.argv.index("--text-renderer") + 1]
+record = json.loads((pathlib.Path(sys.argv[2]) / "stage.json").read_text())
+total = round(record["duration"] * int(sys.argv[sys.argv.index("--fps") + 1]))
+seed = hashlib.sha256(sys.argv[2].encode()).digest()[:8]
+if "--plan" in sys.argv[:-1]:
+    plan = json.loads(pathlib.Path(sys.argv[sys.argv.index("--plan") + 1]).read_text())
+    store = pathlib.Path(plan["store"])
+    store.mkdir(parents=True, exist_ok=True)
+    groups = plan["groups"]
+    for group in groups:
+        if not group["draw"]:
+            continue
+        frames = group["last"] - group["first"]
+        data = seed * frames
+        picture = store / f"{group['key']}.mp4"
+        digests_file = store / f"{group['key']}.digests"
+        picture.write_bytes(b"group " + group["key"].encode())
+        digests_file.write_bytes(data)
+        record = {
+            "key": group["key"], "first": group["first"], "last": group["last"],
+            "frames": frames, "width": 1920, "height": 1080,
+            "digests_sha256": hashlib.sha256(data).hexdigest(),
+            "mp4_sha256": hashlib.sha256(picture.read_bytes()).hexdigest(),
+            "lowest_psnr_db": 50.0, "lowest_psnr_frame": group["first"],
+            "text_renderer": text, "binary": binary,
+        }
+        (store / f"{group['key']}.json").write_text(json.dumps(record))
+    data = b"".join((store / f"{g['key']}.digests").read_bytes() for g in groups)
+    digests.parent.mkdir(parents=True, exist_ok=True)
+    digests.write_bytes(data)
+    report = {
+        "frames": len(data) // 8,
+        "spans": int(sys.argv[sys.argv.index("--spans") + 1]) if "--spans" in sys.argv[:-1] else 1,
+        "groups": [{"key": g["key"], "first": g["first"], "last": g["last"], "reused": not g["draw"]} for g in groups],
+        "band_rows": band,
+        "text_renderer": text,
+        "binary": binary,
+        "digests_sha256": hashlib.sha256(data).hexdigest(),
+        "lowest_psnr_db": 50.0,
+        "lowest_psnr_frame": 0,
+    }
+else:
+    data = drawn.read_bytes() if drawn.exists() else seed * total
+    digests.parent.mkdir(parents=True, exist_ok=True)
+    digests.write_bytes(data)
+    report = {
+        "frames": len(data) // 8,
+        "spans": int(sys.argv[sys.argv.index("--spans") + 1]),
+        "band_rows": band,
+        "text_renderer": text,
+        "binary": binary,
+        "digests_sha256": hashlib.sha256(data).hexdigest(),
+    }
+    if output is not None:
+        report["lowest_psnr_db"] = 50.0
+        report["lowest_psnr_frame"] = 0
 pathlib.Path(sys.argv[sys.argv.index("--report") + 1]).write_text(json.dumps(report))
 """
 

@@ -22,11 +22,8 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import filmkit.media as media
-import filmkit.repository as repository
 import filmkit.script as film_script
-import filmkit.sources as sources
-import filmkit.surface as surface
+from filmkit import media, repository, sources, surface
 from filmkit.film import CHAPTER_VALUES, FILM
 from filmkit.graph import target
 from filmkit.narration import anchors
@@ -410,12 +407,10 @@ def require_completed_receipt(receipt: dict, stage: Path) -> None:
 
 def require_receipt_places(receipt: dict, stage: Path, picture: Path) -> None:
     """Refuse a receipt unless it rendered this stage to this picture, whose bytes it records."""
-    command = receipt.get("command") or []
-    output = command[command.index("--output") + 1] if "--output" in command[:-1] else ""
-    staged = command[command.index("render") + 1] if "render" in command[:-1] else ""
+    page = stage / STAGE_PAGE
     if not (
-        recorded_at(staged, stage, repository.ROOT)
-        and recorded_at(output, picture, repository.ROOT)
+        page.is_file()
+        and receipt.get("source_sha256") == sha(page)
         and recorded_at(receipt.get("output_path", ""), picture, repository.ROOT)
     ):
         msg = "The render receipt names another stage or picture"
@@ -499,23 +494,74 @@ def render_picture(edition: Edition, deadline: int, *, captions: bool = True) ->
     renderer.require_renderer()
     require_passing_gates(edition)
     rendered = edition.rendered(captions)
-    require_current_stage(edition, rendered.stage, captions=captions)
+    record = require_current_stage(edition, rendered.stage, captions=captions)
     # The band comes from the composition's proof, which runs before any render.
     from filmkit.picture import equivalence
 
     band = equivalence.proof_band(edition, PICTURE_SIZE[1])
+    store = renderer.store_of(edition.evidence)
+    plan = renderer.group_plan(
+        frames=record["duration"] * FPS,
+        fps=FPS,
+        band=band,
+        build=group_build(record),
+        encoder=list(encoding.encoder(FPS)),
+        timeline=read(edition.timeline),
+        read=FILM.picture.timeline_read,
+        lead=FILM.picture.reading_lead,
+        store=store,
+    )
+    plan_path = rendered.stage.with_name(rendered.stage.name + "-plan.json")
+    renderer.plan_file(plan_path, plan, store)
     command = renderer.command(
-        rendered.stage, rendered.file, FPS, renderer.spans(), band, rendered.digests
-    )
-    renderer.record_render(
-        command,
-        rendered.page,
+        rendered.stage,
         rendered.file,
-        rendered.receipt,
-        deadline,
-        rendered.name,
-        again=equivalence.render_command(edition, captions),
+        FPS,
+        renderer.spans(),
+        band,
+        rendered.digests,
+        plan=plan_path,
     )
+    try:
+        renderer.record_render(
+            command,
+            rendered.page,
+            rendered.file,
+            rendered.receipt,
+            deadline,
+            rendered.name,
+            again=equivalence.render_command(edition, captions),
+        )
+    finally:
+        plan_path.unlink(missing_ok=True)
+
+
+def group_build(record: dict) -> dict:
+    """What a group's key names of the stage and the renderer: the stage's fixed inputs, the
+    declared faces and fonts, the picture and edition, the renderer's pinned build and the host's
+    operating system."""
+    return {
+        "script_sha256": record.get("script_sha256"),
+        "template_sha256": record.get("template_sha256"),
+        "faces": [[face.get("family"), face.get("path")] for face in record.get("faces", [])],
+        "members": [
+            [member.get("path"), member.get("sha256")] for member in record.get("members", [])
+        ],
+        "picture": record.get("picture"),
+        "edition": record.get("edition"),
+        "language": record.get("language"),
+        "width": record.get("width"),
+        "height": record.get("height"),
+        "fps": record.get("fps"),
+        "renderer": {
+            "package": renderer.RENDERER_NAME,
+            "version": renderer.RENDERER_VERSION,
+            "integrity": renderer.INTEGRITY,
+            "binary_sha256": renderer.BINARY_SHA256,
+            "text_renderer": renderer.TEXT_RENDERER,
+        },
+        "system": renderer.operating_system(),
+    }
 
 
 def recorded_at(recorded: str, current: Path, root: Path) -> bool:
