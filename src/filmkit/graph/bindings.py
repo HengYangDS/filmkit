@@ -220,6 +220,7 @@ def checked(edition: None) -> Places:
         code, places = edition.code, edition.places
         found |= {f"cast_{code}": Part(root(places.cast), CAST_LOADED)}
         found |= {f"pronunciation_{code}": root(places.pronunciation)}
+        found |= {f"picture_values_{code}": root(places.picture)}
         if stands(root(places.readings)):
             found |= {f"readings_{code}": root(places.readings)}
         if stands(root(places.reference)):
