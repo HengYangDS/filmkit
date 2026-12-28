@@ -9,4 +9,7 @@ The repository's check and the full proof run as children of host tickets.
 ## 2. Check
 
 - [x] 2.1 Run `mise run check`. Done when it passes and its counts are recorded here. (2026-12-29 at head 5fdf082b: `prove: observed`; Node suite passed; pytest 3900 passed in 259 s.)
-- [ ] 2.2 Adopt-filmkit-0-55-1 in `ethos-film` rebuilds and passes `prove-captions` and `check-picture` (observed there, recorded in that Change). Done when its rebuild part 1 passes.
+
+## Workflow follow-up
+
+- The `ethos-film` Change adopts v0.55.1 and records that its rebuild passes `prove-captions` and `check-picture`; its part 1 passing is that Change's acceptance.
