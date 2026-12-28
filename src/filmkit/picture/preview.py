@@ -57,7 +57,7 @@ WORK = Path("build/runtime/work/preview")
 # The bindings of a gate record that a judgement names, read before the stage and after the
 # judgement (`gates.bound_inputs`), beside the declaration's tables that the picture gate's node
 # binds (`judged_inputs`; design decision 4 of key-outputs-by-their-inputs).
-JUDGED = ("composition_sha256", "timeline_sha256")
+JUDGED = ("composition_sha256", "timeline_sha256", "picture_values_sha256")
 
 
 def preview(
@@ -176,9 +176,9 @@ def stretch(timeline: dict, runtime: int, chapter: int | None, span: str | None)
 
 
 def judged_inputs(edition: Edition) -> dict[str, State]:
-    """The composition and the timeline as a gate record binds them (`JUDGED`), and each table of
-    the declaration that the picture gate's node binds (`bindings.pictured`), as a run record
-    states each: its path below the root and its digest."""
+    """The composition, the timeline and the edition's picture values file as a gate record binds
+    them (`JUDGED`), and each table of the declaration that the picture gate's node binds
+    (`bindings.pictured`), as a run record states each: its path below the root and its digest."""
     from filmkit.graph import bindings, records
 
     places = gates.bound_inputs(edition)

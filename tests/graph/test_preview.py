@@ -206,11 +206,15 @@ def test_an_audit_only_preview_stages_a_chapter_and_judges_it_as_the_gate_does(
     assert calls[0][1][2:] == ["--from", str(start), "--to", str(end)]
     assert asked == [(start, end), (start, end)]
     # The judgement names what it judged by SHA-256, and the preview prints it: the composition,
-    # the timeline and each table of the declaration that the picture gate's node binds (design
-    # decision 4 of key-outputs-by-their-inputs), and no digest of the declaration whole.
+    # the timeline, the edition's picture values file and each table of the declaration that the
+    # picture gate's node binds (design decision 4 of key-outputs-by-their-inputs), and no digest
+    # of the declaration whole.
     judged = repository.read(folder / "judgement.json")
     places = gates.bound_inputs(edition)
-    named = {key: repository.sha(places[key]) for key in ("composition_sha256", "timeline_sha256")}
+    named = {
+        key: repository.sha(places[key])
+        for key in ("composition_sha256", "timeline_sha256", "picture_values_sha256")
+    }
     tables = {
         name: records.stated(part).sha256 for name, part in bindings.pictured(edition).items()
     }

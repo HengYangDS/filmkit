@@ -33,9 +33,13 @@ timeline throws before drawing.
    `gates.audited` (for `frame-audit`, its lead-in run, `motion-audit` and `detail-audit`).
    `anchor-reads` already receives the derived timeline, which holds `picture`.
 3. **The edition's picture file is bound.** `equivalence.bound_inputs` and
-   `gates.bound_inputs` gain `picture_values_sha256` from `edition.places.picture`. The
-   language's `[picture]` values (`illustrative`, `chapter_size`) are engine code, bound already
-   by `engine_version`.
+   `gates.bound_inputs` gain `picture_values_sha256` from `edition.places.picture`, rooted at the
+   film root as the graph's node places bind it. `preview.JUDGED` names the same binding, so a
+   preview's judgement reports an edit of the file the audits read. The language's `[picture]`
+   values (`illustrative`, `chapter_size`) are engine code, bound already by `engine_version`.
+4. **The owning capability specs change with the code.** `caption-equivalence` and `picture-gates`
+   each carry a MODIFIED requirement naming the edition's picture values file among the caption
+   proof's and the gate record's bindings; `film-engine` states the tools' reading of it.
 
 ## Risks / Trade-offs
 

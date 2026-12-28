@@ -13,7 +13,8 @@
  * The strokes and the texts outside scenes are followed through every frame at 60 frames per second, the rate of the
  * film, since a line that opens within one frame of the film may be whole again in the next.
  * Its usage is `USAGE`, which it prints when it is invoked wrongly.
- * FILMKIT_TEXT_METRICS=<file> names the advance widths of the film's declared faces, as for the frame audit. */
+ * FILMKIT_TEXT_METRICS=<file> names the advance widths of the film's declared faces, as for the frame audit;
+ * FILMKIT_PICTURE=<file> names the edition's picture values, as for the frame audit. */
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 

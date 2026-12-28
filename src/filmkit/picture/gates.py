@@ -6,8 +6,9 @@ those traces, the text measures of `filmkit.picture.text_trace`, the motion audi
 per second and the detail audit at the film's 60, the audits measuring text by the advance
 widths of the film's declared faces (`filmkit.picture.metrics`). Their reports go to the gate's
 key folder of build/runtime/work/picture-gates/<code>/ (`filmkit.graph.places`). The
-edition's gate record binds the SHA-256 of the composition, the timeline, the stylesheet and each
-declared font, the engine version and the frames the frame audit checked; it holds each report's
+edition's gate record binds the SHA-256 of the composition, the timeline, the edition's picture
+values file, the stylesheet, each declared font and the uncaptioned stage's record, the engine
+version and the frames the frame audit checked; it holds each report's
 SHA-256, every gated finding and every recorded finding, and passes only when there is no gated
 one. Besides the labels out of sync, each line or part of a name named with its name, the sync
 audit's seats and its unnamed speech are gated, and so are an opening that shows the declared

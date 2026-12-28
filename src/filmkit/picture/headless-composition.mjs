@@ -37,13 +37,12 @@ export function readTimeline(path) {
   const authored = JSON.parse(readFileSync(path, "utf8"));
   // The composition draws an edition's words by its code, which the assembly writes.
   if (!authored.edition) throw new Error(`${path} states no edition; assemble it again`);
-  const picture = process.env.FILMKIT_PICTURE
-    ? JSON.parse(readFileSync(process.env.FILMKIT_PICTURE, "utf8"))
-    : null;
+  const named = !authored.picture && process.env.FILMKIT_PICTURE;
+  const picture = named ? JSON.parse(readFileSync(named, "utf8")) : null;
   return {
     ...authored,
     render_offset: authored.render_offset ?? 0,
-    ...(picture && !authored.picture ? { picture } : {}),
+    ...(picture ? { picture } : {}),
   };
 }
 

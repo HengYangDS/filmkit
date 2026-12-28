@@ -6,7 +6,7 @@
 
 #### Scenario: A tool opens a film whose assembled timeline holds no picture
 
-- **WHEN** `caption-equivalence` or any of the three audits opens a film whose picture code reads `film.picture` and calls `word(id)`, given the timeline `FILMKIT_PICTURE` names
+- **WHEN** `caption-equivalence` or any of the three audits opens the assembled timeline of a film whose picture code reads `film.picture` and calls `word(id)`, and the edition's picture values file is named by `FILMKIT_PICTURE`
 - **THEN** it draws the film's edition with its picture words and caption size
 
 #### Scenario: The edition's picture file changes

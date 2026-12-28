@@ -19,11 +19,11 @@ those two are equal. Each refusal names the command that draws the picture again
 are the proof's band scaled to the picture's rows, first rounded down and last up.
 
 The record, build/evidence/editions/<code>/caption-equivalence.json below its run's key folder
-(`filmkit.graph.places`), binds the composition, the timeline, the engine version, the caption
-proof and both pictures' stage documents, files, receipts and digests, and holds the band rows the
-frames were compared at, the frames that differ outside the band, each picture's inside-band
-outliers and lowest luma PSNR, and its findings; a refusal raises `PictureError` after it is
-written.
+(`filmkit.graph.places`), binds the composition, the timeline, the edition's picture values
+file, the engine version, the caption proof and both pictures' stage documents, files, receipts
+and digests, and holds the band rows the frames were compared at, the frames that differ outside
+the band, each picture's inside-band outliers and lowest luma PSNR, and its findings; a refusal
+raises `PictureError` after it is written.
 
 Run by `filmkit build prove-captions:<code>` and `filmkit build compare-pictures:<code>`.
 """
@@ -90,7 +90,8 @@ def bound_inputs(edition: Edition) -> dict[str, Path]:
 
 
 def proof_bindings(edition: Edition) -> dict:
-    """What the caption proof binds: the composition, the timeline and the engine version."""
+    """What the caption proof binds: the composition, the timeline, the edition's picture values
+    file and the engine version."""
     return {
         **{key: repository.sha(path) for key, path in bound_inputs(edition).items()},
         "engine_version": released.version(),
@@ -185,7 +186,7 @@ def prove_captions(edition: Edition) -> dict:
 
 def require_caption_proof(edition: Edition) -> dict:
     """The edition's current passing caption proof, refused unless it binds the current
-    composition, timeline and engine."""
+    composition, timeline, edition's picture values and engine."""
     path = edition.caption_proof
     again = target("prove-captions", edition.code)
     if not path.is_file():
@@ -358,7 +359,7 @@ def compare_pictures(edition: Edition) -> dict:
 
 def require_equivalence(edition: Edition) -> dict:
     """The edition's passing equivalence record, refused unless it binds the current pictures,
-    caption proof, composition, timeline and engine."""
+    caption proof, composition, timeline, edition's picture values and engine."""
     path = edition.caption_equivalence
     if not path.is_file():
         again = target("compare-pictures", edition.code)

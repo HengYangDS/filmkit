@@ -12,7 +12,9 @@
  * (headless-composition.mjs), which filmkit.picture.gates refuses by.
  * FILMKIT_TEXT_METRICS=<file> names the
  * advance widths of the film's declared faces (filmkit.picture.metrics), by which the headless canvas measures text;
- * without it the canvas estimates text metrics (headless-composition.mjs). FILMKIT_WRAPPING=<file> names the film's
+ * without it the canvas estimates text metrics (headless-composition.mjs). FILMKIT_PICTURE=<file> names the edition's
+ * picture values, which the composition opens as film.picture when the timeline holds none (headless-composition.mjs).
+ * FILMKIT_WRAPPING=<file> names the film's
  * rules for wrapped labels (filmkit.picture.gates); without it the defaults of frame-audit/typography/breaks.mjs
  * judge them. FILMKIT_SPACING=<file> names the floors of the space around a label that the film declares
  * (frame-audit/spacing.mjs); without it no space is read. geometry-check.mjs measures real geometry. */

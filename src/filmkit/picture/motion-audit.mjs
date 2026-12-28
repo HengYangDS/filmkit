@@ -7,7 +7,8 @@
  * Every mark a scene paints is recorded with its ink level (opacity times its colour's rise above the ground), its
  * screen box, its box in its own drawing coordinates (its identity across frames), for words the size shown, and for a
  * stroke or fill its drawn pieces and its dash pattern.
- * FILMKIT_TEXT_METRICS=<file> names the advance widths of the film's declared faces, as for the frame audit. */
+ * FILMKIT_TEXT_METRICS=<file> names the advance widths of the film's declared faces, as for the frame audit;
+ * FILMKIT_PICTURE=<file> names the edition's picture values, as for the frame audit. */
 import { writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
