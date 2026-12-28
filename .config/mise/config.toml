@@ -29,11 +29,11 @@ run = [
 ]
 
 [tasks.check]
-description = "Run the engine's Node and Python tests and check the Markdown formatting without writing"
+description = "Run the proof's static gates, the engine's Node suite and its Python suite without writing"
 depends = ["check:dependencies"]
 run = [
+  "ethos prove --readiness --execute",
   "npm test",
-  "npm run format:markdown:check",
   "uv run --python 3.14 --frozen --offline --group dev python -m pytest -q -c .config/checks/pytest/pytest.toml --rootdir=. tests",
 ]
 

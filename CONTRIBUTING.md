@@ -41,7 +41,7 @@ Every change is an OpenSpec Change, worked in its own ETHOS Work Lane:
 mise run check
 ```
 
-The check confirms that the locks are current, runs the Node suite, runs the Python suite in two workers as [`.config/checks/pytest/pytest.toml`](.config/checks/pytest/pytest.toml) declares for the check and the proof alike, and checks the Markdown format without writing; `mise run fix` applies the Markdown formatter. A committed head must then pass the full proof, which runs every gate the repository declares in [`system/gates.toml`](system/gates.toml):
+The check confirms that the locks are current, runs the proof's readiness tier (`ethos prove --readiness --execute`), every static gate of the proof's plan — among them the source format, the static analysis and the prose — judged by the proof's own providers, and then the Node suite and the Python suite in two workers as [`.config/checks/pytest/pytest.toml`](.config/checks/pytest/pytest.toml) declares for the check and the proof alike, without writing a file. The readiness tier judges the committed head, so commit before running the check; `mise run fix` applies the Markdown formatter. A committed head must then pass the full proof, which runs every gate of its plan, the repository's gates declared in [`system/gates.toml`](system/gates.toml) among them:
 
 ```sh
 mise exec --locked -- ethos prove --host --execute --full --json
