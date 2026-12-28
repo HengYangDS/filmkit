@@ -4,6 +4,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **The headless picture tools open the composition with the edition's picture values.** The
+  assembled timeline holds no `picture`, so under 0.55.0 `caption-equivalence`, `frame-audit`,
+  `motion-audit` and `detail-audit` stopped with `TypeError: Cannot read properties of undefined
+(reading 'caption_size')` on a film whose picture code reads `film.picture`. The engine now writes
+  the edition's picture values into each tool's work folder and the tools read them from the file
+  `FILMKIT_PICTURE` names. A caption proof and a picture gate record now bind
+  `content/<code>/picture.json` as `picture_values_sha256`, so an edit of an edition's picture
+  words or caption size stales both.
+
 ## [0.55.0] - 2026-12-28
 
 ### Added

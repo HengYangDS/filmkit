@@ -1,11 +1,14 @@
 """The values the page reads under `film.picture`: an edition's picture words and caption size from
 `content/<code>/picture.json`, and its language's `illustrative` word and `chapter_size`
-(`filmkit.languages`). One reader serves the stage's film data (`filmkit.picture.rendering`) and the
-timeline the checks before narration draw (`filmkit.narration.anchors`)."""
+(`filmkit.languages`). One reader serves the stage's film data (`filmkit.picture.rendering`), the
+timeline the checks before narration draw (`filmkit.narration.anchors`), and the headless picture
+tools, which open the assembled timeline, which holds no `picture`, and read the file
+`FILMKIT_PICTURE` names."""
 
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import filmkit.repository as repository
@@ -13,6 +16,9 @@ from filmkit.picture.errors import PictureError
 
 if TYPE_CHECKING:
     from filmkit.production import Edition
+
+# The variable that names the file a headless picture tool reads the edition's picture values from.
+VARIABLE = "FILMKIT_PICTURE"
 
 
 def picture_values(edition: Edition) -> dict:
@@ -44,3 +50,12 @@ def picture_values(edition: Edition) -> dict:
         "illustrative": language.illustrative,
         "chapter_size": language.chapter_size,
     }
+
+
+def written(edition: Edition, folder: Path) -> Path:
+    """Write the edition's picture values into `folder` for a headless picture tool, whose
+    composition opens the assembled timeline, which holds none, and return the path that
+    `FILMKIT_PICTURE` names."""
+    path = folder / f"picture-{edition.code}.json"
+    repository.write(path, picture_values(edition))
+    return path

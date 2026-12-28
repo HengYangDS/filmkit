@@ -85,6 +85,7 @@ from filmkit.picture import (
     rendering,
     sync_audit,
     text_trace,
+    values,
 )
 from filmkit.picture.detail_gates import detail_findings, left_over
 from filmkit.picture.lit_gates import lit_findings, lit_rules
@@ -481,14 +482,15 @@ def motion_findings(
 
 def bound_inputs(edition: Edition) -> dict[str, Path]:
     """The inputs a gate record binds besides the faces, by the key of each one's SHA-256: the
-    composition, the timeline, and the record of the uncaptioned stage the mass audit draws,
-    which binds the stage's inputs and each member it copies. The tables of the declaration whose
-    wrapping, motion and detail exceptions, spacing floors, lead of a name over its words and lit
-    floor the gates apply its node binds (`graph.bindings.pictured`; design decision 4 of
-    key-outputs-by-their-inputs)."""
+    composition, the timeline, the edition's picture values, and the record of the uncaptioned
+    stage the mass audit draws, which binds the stage's inputs and each member it copies. The
+    tables of the declaration whose wrapping, motion and detail exceptions, spacing floors, lead
+    of a name over its words and lit floor the gates apply its node binds
+    (`graph.bindings.pictured`; design decision 4 of key-outputs-by-their-inputs)."""
     return {
         "composition_sha256": composition.place(),
         "timeline_sha256": edition.timeline,
+        "picture_values_sha256": repository.ROOT / edition.places.picture,
         "uncaptioned_stage_sha256": edition.rendered(captions=False).stage / STAGE_RECORD,
     }
 
@@ -569,7 +571,10 @@ def audited(
     work.mkdir(parents=True, exist_ok=True)
     at = {name: work / file for name, file in AUDIT_FILES.items()}
     timeline = str(edition.timeline)
-    faces = {metrics.VARIABLE: str(metrics.current_table())}
+    faces = {
+        metrics.VARIABLE: str(metrics.current_table()),
+        values.VARIABLE: str(values.written(edition, work)),
+    }
     repository.write(at["wrapping"], wrapping_rules(FILM.picture.wrapping, edition.code))
     repository.write(at["spacing"], spacing_rules(FILM.picture.spacing))
     lit = FILM.picture.lit

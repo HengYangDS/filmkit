@@ -70,6 +70,7 @@ def edition(tmp_path, monkeypatch):
     gates = {
         "composition_sha256": composition,
         "timeline_sha256": repository.sha(edition.timeline),
+        "picture_values_sha256": repository.sha(edition.places.picture),
     }
     gates |= {"engine_version": released.version(), **picture_rendering.face_bindings()}
     put(edition.picture_gates, {**gates, "verdict": "pass"})

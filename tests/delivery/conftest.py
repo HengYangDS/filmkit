@@ -221,6 +221,7 @@ def narration(inputs: Inputs, texts: dict[str, str]) -> None:
         root / edition.script,
         {"segments": [{"id": key, "text": text} for key, text in texts.items()]},
     )
+    write_input(root / edition.places.picture, {"words": {}, "caption_size": 26})
     write_input(root / edition.places.reference, b"reference")
     reference = {"reference_sha256": sha(edition.places.reference)}
     cast = write_input(root / edition.cast, reference)

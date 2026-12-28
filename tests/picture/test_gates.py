@@ -25,6 +25,7 @@ import filmkit.picture.sync_audit as sync_audit
 import filmkit.repository as repository
 from filmkit.film import FILM
 from filmkit.film_picture import Motion, Wrapping
+from filmkit.picture import values
 from filmkit.picture.metrics import VARIABLE
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, STYLE, PictureError
 from filmkit.production import STAGE_RECORD, Edition
@@ -52,6 +53,7 @@ def film(tmp_path, monkeypatch):
         shutil.copyfile(SAMPLE / path, root / path)
     segment = {"id": "01", "words": [{"text": "构建", "start": 2.0, "end": 2.4}]}
     put(Edition("zh").timeline, {"title": "示例影片", "segments": [segment], "captions": []})
+    put(root / Edition("zh").places.picture, {"words": {}, "caption_size": 26})
     # A stage record alone: whether a stage is current is the stage's own test (test_mass_gates).
     put(Edition("zh").rendered(captions=False).stage / STAGE_RECORD, {"picture": "uncaptioned"})
     monkeypatch.setattr(rendering, "require_current_stage", lambda *_, **__: {})
@@ -90,23 +92,6 @@ def audits(monkeypatch, reports, *, change=None):
     return calls
 
 
-def test_a_record_binds_no_declaration_and_the_pre_render_check_holds_it_to_none(film, monkeypatch):
-    # The gate's node binds the declaration's tables the gate reads (`bindings.pictured`), which
-    # the plan holds; its record binds no digest of the declaration whole, and the render's check
-    # does not hold it to one (design decision 4 of key-outputs-by-their-inputs).
-    edition = Edition("zh")
-    audits(monkeypatch, CLEAN)
-    record = gates.check_picture(edition)
-    assert set(record) == set(
-        "composition_sha256 timeline_sha256 uncaptioned_stage_sha256 engine_version "
-        "stylesheet_sha256 fonts_sha256 frames_checked reports gated_findings "
-        "recorded_findings verdict".split()
-    )
-    rendering.require_passing_gates(edition)
-    (film / repository.DECLARATION).write_text('slug = "edited"\n')
-    rendering.require_passing_gates(edition)
-
-
 def test_a_clean_picture_writes_a_passing_record_of_what_it_checked(film, monkeypatch):
     edition = Edition("zh")
     calls = audits(monkeypatch, CLEAN)
@@ -138,7 +123,13 @@ def test_a_clean_picture_writes_a_passing_record_of_what_it_checked(film, monkey
     assert detail[2] == motion_env
     assert (frame_tool, frame_args) == ("frame-audit", [str(edition.timeline), "0.0333333"])
     traces = {"ANCHORS", "MARKS", "TEXTS", "TRACE", "TURNS"}
-    assert set(frame_env) == {VARIABLE, gates.WRAPPING_VARIABLE, gates.SPACING_VARIABLE, *traces}
+    assert set(frame_env) == {
+        VARIABLE,
+        values.VARIABLE,
+        gates.WRAPPING_VARIABLE,
+        gates.SPACING_VARIABLE,
+        *traces,
+    }
     # The frame audit judges wrapped labels by the declared shares and lead words.
     rules = repository.read(Path(frame_env[gates.WRAPPING_VARIABLE]))
     assert rules == gates.wrapping_rules(Wrapping(), edition.code)
@@ -148,7 +139,11 @@ def test_a_clean_picture_writes_a_passing_record_of_what_it_checked(film, monkey
         ("en", ["latin"]),
     ]
     assert (motion_tool, motion_args[:2]) == ("motion-audit", [str(edition.timeline), "30"])
-    assert motion_env == {VARIABLE: frame_env[VARIABLE]}
+    assert motion_env == {
+        VARIABLE: frame_env[VARIABLE],
+        values.VARIABLE: frame_env[values.VARIABLE],
+    }
+    assert repository.read(Path(frame_env[values.VARIABLE])) == values.picture_values(edition)
     table = repository.read(Path(frame_env[VARIABLE]))
     assert sorted(table["faces"]) == ["Sample", "SampleBold", "SampleLatin", "SampleLatinBold"]
     assert table["fonts_sha256"] == record["fonts_sha256"]

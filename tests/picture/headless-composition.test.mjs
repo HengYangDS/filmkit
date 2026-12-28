@@ -128,6 +128,28 @@ test("the headless timeline is the staged one: the edition the assembly wrote, n
   assert.throws(() => readTimeline(path), /states no edition; assemble it again/);
 });
 
+test("the headless timeline reads the edition's picture values from FILMKIT_PICTURE when it holds none", async () => {
+  const folder = await scratchFolder(),
+    path = join(folder, "timeline.json"),
+    picture = join(folder, "picture-zh.json"),
+    before = process.env.FILMKIT_PICTURE;
+  try {
+    await writeFile(path, JSON.stringify({ edition: "zh", duration: 10 }));
+    await writeFile(picture, JSON.stringify({ words: { title: "标题" }, caption_size: 36 }));
+    process.env.FILMKIT_PICTURE = picture;
+    assert.deepEqual(readTimeline(path).picture, { words: { title: "标题" }, caption_size: 36 });
+    // A timeline that holds its own picture values keeps them.
+    await writeFile(
+      path,
+      JSON.stringify({ edition: "zh", picture: { words: { title: "自己" }, caption_size: 26 } }),
+    );
+    assert.deepEqual(readTimeline(path).picture, { words: { title: "自己" }, caption_size: 26 });
+  } finally {
+    if (before === undefined) delete process.env.FILMKIT_PICTURE;
+    else process.env.FILMKIT_PICTURE = before;
+  }
+});
+
 test("each rendered frame hands over every paint with the scene that drew it", async () => {
   const film = await authoredTimeline("zh"),
     paints = [];

@@ -30,13 +30,21 @@ import { SCRIPT } from "./stage-contract.mjs";
  * node compose-picture. */
 const COMPOSITION = "build/runtime/work/composition/film.js";
 
-/** The timeline as staging hands it to the composition: with the edition the assembly wrote into it, and no render
- * offset unless the timeline gives one. */
+/** The timeline as staging hands it to the composition: with the edition the assembly wrote into it, the edition's
+ * picture values as `film.picture` where `FILMKIT_PICTURE` names them and the timeline holds none (the assembled
+ * timeline holds no picture), and no render offset unless the timeline gives one. */
 export function readTimeline(path) {
   const authored = JSON.parse(readFileSync(path, "utf8"));
   // The composition draws an edition's words by its code, which the assembly writes.
   if (!authored.edition) throw new Error(`${path} states no edition; assemble it again`);
-  return { ...authored, render_offset: authored.render_offset ?? 0 };
+  const picture = process.env.FILMKIT_PICTURE
+    ? JSON.parse(readFileSync(process.env.FILMKIT_PICTURE, "utf8"))
+    : null;
+  return {
+    ...authored,
+    render_offset: authored.render_offset ?? 0,
+    ...(picture && !authored.picture ? { picture } : {}),
+  };
 }
 
 const fontSize = (font) => Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 30);

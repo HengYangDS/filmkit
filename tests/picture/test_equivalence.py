@@ -2,6 +2,7 @@
 pictures' per-frame digests outside and inside the caption band."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -55,6 +56,7 @@ def pictures(tmp_path, monkeypatch):
     monkeypatch.setattr(equivalence, "validate_picture", lambda _edition, captions: {})
     edition = Edition("zh")
     repository.write(edition.timeline, {"duration": SECONDS, "captions": CUES})
+    repository.write(edition.places.picture, {"words": {"title": "标题"}, "caption_size": 26})
     (tmp_path / COMPOSITION_SCRIPT).parent.mkdir(parents=True)
     (tmp_path / COMPOSITION_SCRIPT).write_text("/* film */")
 
@@ -96,7 +98,7 @@ def pictures(tmp_path, monkeypatch):
     reports = []
 
     def run(tool, arguments, *, stdout, environment=None):
-        reports.append((tool, arguments))
+        reports.append((tool, arguments, environment))
         repository.write(stdout, composition_report(run.differing, run.band))
         return 0
 
@@ -250,7 +252,19 @@ def test_a_band_that_leaves_no_row_outside_it_refuses_the_comparison(pictures):
 def test_the_proof_runs_first_and_binds_its_sources(pictures):
     edition, _, _, run, reports = pictures
     record = equivalence.prove_captions(edition)
-    assert reports == [("caption-equivalence", [str(edition.timeline), "0.5"])]
+    ((tool, arguments, environment),) = reports
+    assert (tool, arguments) == ("caption-equivalence", [str(edition.timeline), "0.5"])
+    # The tool opens the assembled timeline, which holds no picture, so the proof names the
+    # edition's picture values in FILMKIT_PICTURE, the file holding what the page reads as
+    # film.picture.
+    picture = Path(environment["FILMKIT_PICTURE"])
+    assert json.loads(picture.read_text()) == {
+        "words": {"title": "标题"},
+        "caption_size": 26,
+        "illustrative": "示意",
+        "chapter_size": 60,
+    }
+    assert record["picture_values_sha256"] == repository.sha(edition.places.picture)
     assert (record["verdict"], record["findings"]) == ("pass", [])
     assert record["composition"]["band"] == BAND
     assert record["composition"]["instants"] == 7
@@ -278,6 +292,11 @@ def test_the_proof_runs_first_and_binds_its_sources(pictures):
     equivalence.prove_captions(edition)
     repository.write(edition.timeline, {"duration": SECONDS, "captions": []})
     with pytest.raises(PictureError, match="caption proof binds another timeline_sha256"):
+        equivalence.require_caption_proof(edition)
+    # So is a proof whose edition's picture words changed.
+    equivalence.prove_captions(edition)
+    repository.write(edition.places.picture, {"words": {"title": "另一个标题"}, "caption_size": 26})
+    with pytest.raises(PictureError, match="caption proof binds another picture_values_sha256"):
         equivalence.require_caption_proof(edition)
 
 

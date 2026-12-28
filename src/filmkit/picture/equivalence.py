@@ -42,7 +42,7 @@ import filmkit.repository as repository
 import filmkit.surface as surface
 import filmkit.tools as tools
 from filmkit.graph import target
-from filmkit.picture import composition, encoding
+from filmkit.picture import composition, encoding, values
 from filmkit.picture.rendering import PICTURE_SIZE, PictureError, validate_picture
 from filmkit.specification import FPS
 
@@ -81,10 +81,11 @@ def picture_bindings(edition: Edition, captions: bool) -> dict:
 
 def bound_inputs(edition: Edition) -> dict[str, Path]:
     """The inputs the caption proof binds besides the engine, by the key of each one's SHA-256:
-    the composition and the timeline."""
+    the composition, the timeline and the edition's picture values."""
     return {
         "composition_sha256": composition.place(),
         "timeline_sha256": edition.timeline,
+        "picture_values_sha256": repository.ROOT / edition.places.picture,
     }
 
 
@@ -123,7 +124,13 @@ def band_rows(band: dict | None, height: int) -> tuple[int, int]:
 def composition_report(edition: Edition, work: Path) -> dict:
     """Run the caption-equivalence tool on the edition's timeline; its report."""
     report = work / "composition.json"
-    status = tools.run("caption-equivalence", [str(edition.timeline), str(STEP)], stdout=report)
+    picture = values.written(edition, work)
+    status = tools.run(
+        "caption-equivalence",
+        [str(edition.timeline), str(STEP)],
+        environment={values.VARIABLE: str(picture)},
+        stdout=report,
+    )
     if status != 0:
         msg = f"The caption-equivalence tool exited with status {status}"
         raise PictureError(msg)
