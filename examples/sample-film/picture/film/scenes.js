@@ -10,20 +10,8 @@ import { LABEL, NOTE, P } from "./palette.js";
  * file; the three light as one when the narration names them, and each is named, then explained, as its words are
  * said. */
 const SOURCES = [
-  [
-    word("sources.script"),
-    "script",
-    word("sources.script-note"),
-    "what-is-said",
-    ".json",
-  ],
-  [
-    word("sources.reference"),
-    "reference",
-    word("sources.reference-note"),
-    "voice",
-    ".wav",
-  ],
+  [word("sources.script"), "script", word("sources.script-note"), "what-is-said", ".json"],
+  [word("sources.reference"), "reference", word("sources.reference-note"), "voice", ".wav"],
   [
     word("sources.composition"),
     "composition",
