@@ -106,3 +106,17 @@ The stage's check SHALL compare each staged member with its source where the pla
 
 - **WHEN** an edition is staged after `compose-picture` passed, the node's standing record states its output in the run's key folder, and no file stands at the place of today
 - **THEN** the stage's check reads the composed script where the place rule resolves it and passes
+
+### Requirement: The library holds no branch on a language
+
+The library under `src/filmkit/picture/library/` SHALL hold no branch on an edition's language code, name, tag or script. `timeline.js` SHALL export `film` and `word(id)`, the edition's picture word by id, refused when the edition declares none, and no flag or pair of languages; `framing/chapters.js` SHALL read its chapter title size and illustrative chip word from `film.picture`.
+
+#### Scenario: A word by id
+
+- **WHEN** the library's `word("title")` is called in an edition whose picture words hold `title`
+- **THEN** it returns that edition's text for `title`
+
+#### Scenario: A word the edition does not declare
+
+- **WHEN** the library's `word("title")` is called in an edition whose picture words hold no `title`
+- **THEN** it is refused, naming the id
