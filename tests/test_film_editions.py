@@ -200,6 +200,7 @@ def test_every_place_of_an_edition_comes_from_its_code_alone():
             f"content/{code}/voice-reference.json",
             f"content/{code}/pronunciation.json",
             f"content/{code}/readings.json",
+            f"content/{code}/picture.json",
             f"assets/audio/{code}/narration-reference.wav",
             f"assets/cover/sample-reel-cover-{code}.png",
         )

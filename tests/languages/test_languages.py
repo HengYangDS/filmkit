@@ -160,12 +160,35 @@ def declared(**changes) -> dict:
         (declared(scripts=["cyrillic"]), "scripts names cyrillic: the scripts are han, latin"),
         (declared(embedded={"han": "zh"}), "embedded names han, which is no other script"),
         (declared(register=["slang"]), "register names slang; the register holds address"),
+        (declared(picture=None), "picture: Field required"),
+        (
+            declared(picture={"illustrative": "示意"}),
+            "picture.chapter_size: Field required",
+        ),
+        (
+            declared(picture={"illustrative": "示意", "chapter_size": 0}),
+            "picture.chapter_size: Input should be greater than 0",
+        ),
     ],
 )
 def test_a_declaration_that_misses_adds_or_names_an_unknown_kind_is_refused(data, named):
     with pytest.raises(languages.LanguageError, match="^The language declaration xq.toml") as error:
         languages.parse("xq", data)
     assert named in str(error.value)
+
+
+def test_each_language_declares_the_library_s_picture_values():
+    assert (
+        languages.language("zh").picture.illustrative,
+        languages.language("zh").picture.chapter_size,
+    ) == (
+        "示意",
+        60,
+    )
+    assert (
+        languages.language("en").picture.illustrative,
+        languages.language("en").picture.chapter_size,
+    ) == ("Illustrative", 54)
 
 
 def test_a_folder_whose_language_reads_a_script_in_an_undeclared_one_is_refused(tmp_path):

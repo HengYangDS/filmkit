@@ -103,3 +103,8 @@ languages = "语言"
 entry = "选择语言"
 play_from = "从 {} 播放"
 unplayable = "这个浏览器播放不了当前的编码，可以用系统的播放器打开文件里的影片。"
+
+# The engine's drawing library in it: the illustrative chip's word and the chapter title's size.
+[picture]
+illustrative = "示意"
+chapter_size = 60

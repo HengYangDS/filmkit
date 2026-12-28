@@ -10,7 +10,7 @@ from filmkit.picture import composition
 
 LIBRARY = {
     "canvas.js": {"ctx", "layout", "sceneFade", "wordFade", "measuring", "setDrawing"},
-    "timeline.js": {"film", "en", "L"},
+    "timeline.js": {"film", "word"},
     "scenes/registry.js": {"scenes"},
     "timing/easing.js": {"clamp", "mix", "ease", "ramp", "soon", "standard"},
     "timing/stages.js": {"STAGE_CUT", "stageCuts", "stageOut", "stageIn"},

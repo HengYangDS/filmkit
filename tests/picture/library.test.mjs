@@ -60,6 +60,12 @@ const TIMELINE = {
       words: [{ text: "丁", start: 3.5, end: 5.5 }],
     },
   ],
+  picture: {
+    caption_size: 36,
+    chapter_size: 60,
+    illustrative: "示意",
+    words: { title: "证据" },
+  },
 };
 
 // The entry a film's page loads: the library's modules exposed on the window, and a frame that runs a test's scene.
@@ -143,10 +149,10 @@ function renderAt(t, scene) {
   return paints;
 }
 
-test("timeline.js reads the page's film and picks its edition's words", () => {
+test("timeline.js reads the page's film and its edition's picture word by id", () => {
   assert.equal(lib.timeline.film, TIMELINE);
-  assert.equal(lib.timeline.en, false);
-  assert.equal(lib.timeline.L("证据", "evidence"), "证据");
+  assert.equal(lib.timeline.word("title"), "证据");
+  assert.throws(() => lib.timeline.word("missing"), /declares no picture word "missing"/);
 });
 
 test("easing.js clamps, mixes and eases a change", () => {

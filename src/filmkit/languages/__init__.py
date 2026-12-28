@@ -172,6 +172,14 @@ class PlayerWords(Declared):
     unplayable: Stated
 
 
+class PictureWords(Declared):
+    """The values the engine's drawing library writes about a picture in a language: the word of
+    its illustrative chip and the size of a chapter title (`filmkit.picture.library`)."""
+
+    illustrative: Stated
+    chapter_size: Annotated[int, Field(gt=0)]
+
+
 class Language(Declared):
     """One language's declaration, under its code.
 
@@ -185,7 +193,7 @@ class Language(Declared):
     finds a label's words in other forms, or `none`, and `lead_words` the words a wrapped line
     other than the last may not end on. `rules`, declared as `register`, names the register's
     rules its words meet. `quotation` holds the marks its straight quotes are set as and its
-    leading elisions.
+    leading elisions, and `picture` the library's values for a picture in it.
     """
 
     code: Code
@@ -207,6 +215,7 @@ class Language(Declared):
     # Declared as `register`, which would shadow the model class's own (ABCMeta's).
     rules: tuple[str, ...] = Field(min_length=1, alias="register")
     quotation: Quotation
+    picture: PictureWords
     player: PlayerWords
 
     @field_validator("scripts")

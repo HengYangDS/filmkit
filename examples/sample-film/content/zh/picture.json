@@ -1,0 +1,31 @@
+{
+  "caption_size": 36,
+  "words": {
+    "sources.title": "一部影片的源文件",
+    "sources.script": "脚本",
+    "sources.script-note": "要说的话",
+    "sources.reference": "参考录音",
+    "sources.reference-note": "旁白的嗓音",
+    "sources.composition": "画面合成",
+    "sources.composition-note": "每一帧画什么",
+    "build.title": "构建的步骤",
+    "build.step": "步骤",
+    "build.seed": "固定的种子",
+    "build.voice": "声音都一样",
+    "build.offline": "不联网",
+    "build.kept": "所有文件都留在构建目录",
+    "stages.narration": "旁白",
+    "stages.soundtrack": "音轨",
+    "stages.captions": "字幕",
+    "stages.picture": "画面",
+    "stages.films": "成片",
+    "check.title": "核对成片",
+    "check.sources": "源文件",
+    "check.recordings": "录音",
+    "check.packages": "打包记录",
+    "check.complete": "完成",
+    "title.film": "示例影片",
+    "title.subtitle": "从源文件到成片",
+    "credits.rebuilt": "由 filmkit 重建"
+  }
+}

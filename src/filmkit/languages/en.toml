@@ -162,3 +162,8 @@ languages = "Languages"
 entry = "Choose a language"
 play_from = "Play from {}"
 unplayable = "This browser cannot play this encoding; open the film from the files below in your system’s player."
+
+# The engine's drawing library in it: the illustrative chip's word and the chapter title's size.
+[picture]
+illustrative = "Illustrative"
+chapter_size = 54

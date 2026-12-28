@@ -715,10 +715,16 @@ PLAYER_TEMPLATE = "player.html"
 
 
 def edition_files(code: str, slug: str) -> tuple[str, ...]:
-    """The files every edition holds at the places its code derives: its script, cast and
-    pronunciation, and its reference recording."""
+    """The files every edition holds at the places its code derives: its script, cast,
+    pronunciation and picture, and its reference recording."""
     edition = places(code, slug)
-    return edition.script, edition.cast, edition.pronunciation, edition.reference
+    return (
+        edition.script,
+        edition.cast,
+        edition.pronunciation,
+        edition.picture,
+        edition.reference,
+    )
 
 
 def named_files(film: Film, *, editions: bool = True) -> list[tuple[str, str]]:

@@ -1,0 +1,31 @@
+{
+  "caption_size": 34,
+  "words": {
+    "sources.title": "A film’s sources",
+    "sources.script": "Script",
+    "sources.script-note": "What is said",
+    "sources.reference": "Reference",
+    "sources.reference-note": "The narrator’s voice",
+    "sources.composition": "Composition",
+    "sources.composition-note": "Every frame",
+    "build.title": "Build steps",
+    "build.step": "Step",
+    "build.seed": "A fixed seed",
+    "build.voice": "The same voice",
+    "build.offline": "Offline",
+    "build.kept": "Everything stays in the build folder",
+    "stages.narration": "Narration",
+    "stages.soundtrack": "Soundtrack",
+    "stages.captions": "Captions",
+    "stages.picture": "Picture",
+    "stages.films": "Films",
+    "check.title": "Checking the films",
+    "check.sources": "Sources",
+    "check.recordings": "Recordings",
+    "check.packages": "Packages",
+    "check.complete": "Complete",
+    "title.film": "Sample Reel",
+    "title.subtitle": "From Sources to Film",
+    "credits.rebuilt": "Rebuilt with filmkit"
+  }
+}

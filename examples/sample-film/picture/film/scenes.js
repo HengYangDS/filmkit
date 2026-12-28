@@ -1,6 +1,6 @@
 /* The sample film's four scenes: a film's sources, the build's steps, the rest of the steps, and the
  * check of the films. */
-import { L } from "filmkit/timeline.js";
+import { word } from "filmkit/timeline.js";
 import { cue, card, line, outline, shown, tag, text } from "./drawing.js";
 import { LABEL, NOTE, P } from "./palette.js";
 
@@ -10,25 +10,31 @@ import { LABEL, NOTE, P } from "./palette.js";
  * file; the three light as one when the narration names them, and each is named, then explained, as its words are
  * said. */
 const SOURCES = [
-  [L("脚本", "Script"), "script", L("要说的话", "What is said"), "what-is-said", ".json"],
   [
-    L("参考录音", "Reference"),
+    word("sources.script"),
+    "script",
+    word("sources.script-note"),
+    "what-is-said",
+    ".json",
+  ],
+  [
+    word("sources.reference"),
     "reference",
-    L("旁白的嗓音", "The narrator’s voice"),
+    word("sources.reference-note"),
     "voice",
     ".wav",
   ],
   [
-    L("画面合成", "Composition"),
+    word("sources.composition"),
     "composition",
-    L("每一帧画什么", "Every frame"),
+    word("sources.composition-note"),
     "every-frame",
     ".js",
   ],
 ];
 
 function sourcesScene(s, t, alpha) {
-  text(L("一部影片的源文件", "A film’s sources"), 960, 382, {
+  text(word("sources.title"), 960, 382, {
     size: NOTE,
     color: P.muted,
     alpha,
@@ -51,30 +57,30 @@ function sourcesScene(s, t, alpha) {
 }
 
 const STAGES = [
-  [L("旁白", "Narration"), "narration"],
-  [L("音轨", "Soundtrack"), "soundtrack"],
-  [L("字幕", "Captions"), "captions"],
-  [L("画面", "Picture"), "picture"],
-  [L("成片", "Films"), "films"],
+  [word("stages.narration"), "narration"],
+  [word("stages.soundtrack"), "soundtrack"],
+  [word("stages.captions"), "captions"],
+  [word("stages.picture"), "picture"],
+  [word("stages.films"), "films"],
 ];
 
 /* The build's five stages stand in a row from its first scene, each tagged with its step; the stages before `from` are
  * named already, those up to `to` are named as the narration names them, and the rest are named in the next scene. The
  * first scene shows what keeps a rebuild's voice the same, the second that the build stays offline. */
 function buildScene(s, t, alpha, from, to) {
-  text(L("构建的步骤", "Build steps"), 960, 382, { size: NOTE, color: P.muted, alpha });
+  text(word("build.title"), 960, 382, { size: NOTE, color: P.muted, alpha });
   STAGES.forEach(([name, id], i) => {
     const x = 206 + i * 312;
     card(x, 492, 260, 140, alpha);
     const named = i < from ? 1 : i < to ? shown(t, cue(s, id)) : 0;
-    tag(L(`步骤 ${i + 1}`, `Step ${i + 1}`), x, 492, alpha * (1 - named));
+    tag(`${word("build.step")} ${i + 1}`, x, 492, alpha * (1 - named));
     text(name, x + 130, 576, { size: LABEL, alpha: alpha * named });
   });
   if (from === 0) {
     const seed = alpha * shown(t, cue(s, "fixed-seed"));
-    text(L("固定的种子", "A fixed seed"), 336, 682, { size: NOTE, color: P.muted, alpha: seed });
+    text(word("build.seed"), 336, 682, { size: NOTE, color: P.muted, alpha: seed });
     const same = alpha * shown(t, cue(s, "same-voice"));
-    text(L("声音都一样", "The same voice"), 336, 732, { size: NOTE, color: P.done, alpha: same });
+    text(word("build.voice"), 336, 732, { size: NOTE, color: P.done, alpha: same });
     return;
   }
   const offline = alpha * shown(t, cue(s, "offline"));
@@ -91,10 +97,10 @@ function buildScene(s, t, alpha, from, to) {
     offline,
     { color: P.accent, width: 2, dash: [14, 10] },
   );
-  text(L("不联网", "Offline"), 960, 437, { size: NOTE, color: P.accent, alpha: offline });
+  text(word("build.offline"), 960, 437, { size: NOTE, color: P.accent, alpha: offline });
   window.__paintGroup = null;
   const kept = alpha * shown(t, cue(s, "build-folder"));
-  text(L("所有文件都留在构建目录", "Everything stays in the build folder"), 960, 732, {
+  text(word("build.kept"), 960, 732, {
     size: NOTE,
     color: P.muted,
     alpha: kept,
@@ -103,11 +109,11 @@ function buildScene(s, t, alpha, from, to) {
 
 /* What the check covers, as the narration lists it. */
 const CHECKED = [
-  [L("录音", "Recordings"), "recordings"],
-  [L("音轨", "Soundtrack"), "soundtrack"],
-  [L("字幕", "Captions"), "captions"],
-  [L("画面", "Picture"), "picture"],
-  [L("打包记录", "Packages"), "packages"],
+  [word("check.recordings"), "recordings"],
+  [word("stages.soundtrack"), "soundtrack"],
+  [word("stages.captions"), "captions"],
+  [word("stages.picture"), "picture"],
+  [word("check.packages"), "packages"],
 ];
 /* Each check stands from x 870 to 898, and its item starts one gap after it, so the items share one left edge. */
 const CHECK_LEFT = 870;
@@ -117,11 +123,11 @@ const ITEM_LEFT = CHECK_RIGHT + 26;
 /* Each film beside its sources, and between them what the check covers; each item is marked as it is said to match,
  * and the check completes when everything does. */
 function checkScene(s, t, alpha) {
-  text(L("核对成片", "Checking the films"), 960, 382, { size: NOTE, color: P.muted, alpha });
+  text(word("check.title"), 960, 382, { size: NOTE, color: P.muted, alpha });
   const complete = alpha * shown(t, cue(s, "everything"));
   for (const [x, kind, name, id] of [
-    [330, ".mp4", L("成片", "Films"), "film"],
-    [1290, ".json .wav .js", L("源文件", "Sources"), "sources"],
+    [330, ".mp4", word("stages.films"), "film"],
+    [1290, ".json .wav .js", word("check.sources"), "sources"],
   ]) {
     card(x, 477, 300, 170, alpha);
     outline(x, 477, 300, 170, complete, P.done);
@@ -147,7 +153,7 @@ function checkScene(s, t, alpha) {
       { color: P.done, width: 4 },
     );
   });
-  text(L("完成", "Complete"), 960, 752, {
+  text(word("check.complete"), 960, 752, {
     size: LABEL,
     color: P.done,
     alpha: alpha * shown(t, cue(s, "complete")),

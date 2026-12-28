@@ -61,7 +61,16 @@ def test_staging_twice_writes_the_same_complete_document(code):
     assert binding["inputs"] == inputs
     # The edition is the one the assembly wrote into the timeline, which staging copies.
     assert timeline["edition"] == code
-    assert film == {**timeline, "render_offset": 0}
+    assert film == {
+        **timeline,
+        "render_offset": 0,
+        "picture": {
+            "words": {"title": {"zh": "先看数据。", "en": "Read the data."}[code]},
+            "caption_size": 36,
+            "illustrative": {"zh": "示意", "en": "Illustrative"}[code],
+            "chapter_size": {"zh": 60, "en": 54}[code],
+        },
+    }
     assert [(member["path"], member["source"]) for member in binding["members"]] == [
         (path, str(source)) for path, source in picture_rendering.staged_members()
     ]

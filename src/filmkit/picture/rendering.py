@@ -144,6 +144,38 @@ def substitute(html: str, old: str, new: str, count: int = 1) -> str:
     return html.replace(old, new)
 
 
+def picture_values(edition: Edition) -> dict:
+    """The edition's picture values, as the page reads them under `film.picture`: its words and
+    caption size from `content/<code>/picture.json`, and its language's `illustrative` word and
+    `chapter_size` (`filmkit.languages`). A file that cannot be read, or holds no `words` object
+    of texts or no positive whole `caption_size`, is refused, naming the file."""
+    path = edition.places.picture
+    try:
+        held = json.loads((repository.ROOT / path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        msg = f"{path} cannot be read: {error}"
+        raise PictureError(msg) from None
+    words = held.get("words") if isinstance(held, dict) else None
+    caption = held.get("caption_size") if isinstance(held, dict) else None
+    text_into = isinstance(words, dict) and all(
+        isinstance(word, str) and isinstance(text, str) for word, text in words.items()
+    )
+    whole = isinstance(caption, int) and not isinstance(caption, bool) and caption > 0
+    if not (text_into and whole):
+        msg = (
+            f"{path} is no picture values: it states a words object of word ids to texts and a "
+            "positive whole caption_size"
+        )
+        raise PictureError(msg)
+    language = edition.declaration.picture
+    return {
+        "words": words,
+        "caption_size": caption,
+        "illustrative": language.illustrative,
+        "chapter_size": language.chapter_size,
+    }
+
+
 def film_data(
     edition: Edition,
     start: float,
@@ -152,9 +184,10 @@ def film_data(
     captions: bool = True,
 ) -> str:
     """The picture's data as JSON, the document's `window.FILM`: the timeline, with the edition
-    the assembly wrote into it, its render offset, and with `captions` False no captions. A
-    timeline that states no edition, or another edition's, is refused: the composition draws an
-    edition's words by that code, so it would draw another language's without a word said."""
+    the assembly wrote into it, its render offset, its picture values (`picture_values`), and with
+    `captions` False no captions. A timeline that states no edition, or another edition's, is
+    refused: the composition draws an edition's words by its code, so it would draw another
+    language's without a word said."""
     data = dict(timeline) if timeline is not None else read(edition.timeline)
     if data.get("edition") != edition.code:
         stated = f"states {data['edition']}" if data.get("edition") else "states no edition"
@@ -164,6 +197,7 @@ def film_data(
         )
         raise PictureError(msg)
     data["render_offset"] = start
+    data["picture"] = picture_values(edition)
     if not captions:
         data["captions"] = []
     return json.dumps(data, ensure_ascii=False)

@@ -23,14 +23,15 @@ CALIBRATION = "assets/audio/calibration"
 
 class Places(NamedTuple):
     """Where an edition's files stand: its folder below `content/`, its script, cast,
-    pronunciation and readings there, its reference recording below `assets/audio/` and its cover
-    below `assets/cover/`."""
+    pronunciation, readings and picture there, its reference recording below `assets/audio/` and
+    its cover below `assets/cover/`."""
 
     folder: str
     script: str
     cast: str
     pronunciation: str
     readings: str
+    picture: str
     reference: str
     cover: str
 
@@ -44,6 +45,7 @@ def places(code: str, slug: str) -> Places:
         f"{folder}/{CAST}",
         f"{folder}/pronunciation.json",
         f"{folder}/readings.json",
+        f"{folder}/picture.json",
         f"assets/audio/{code}/narration-reference.wav",
         f"assets/cover/{slug}-cover-{code}.png",
     )

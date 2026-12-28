@@ -262,6 +262,7 @@ def film_root(tmp_path, monkeypatch) -> FilmRoot:
         edition = Edition(code)
         script = {"segments": [{"id": "01", "text": text}]}
         put(root / edition.script, script)
+        put(root / edition.places.picture, {"words": {"title": text}, "caption_size": 36})
         put(edition.soundtrack, f"{code} narration")
         assembly = {
             "script_sha256": repository.sha(edition.script),

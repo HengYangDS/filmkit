@@ -52,6 +52,7 @@ def root(tmp_path, monkeypatch):
         edition = Edition(code)
         script = {"segments": [{"id": "01", "text": text}]}
         put(root / edition.script, script)
+        put(root / edition.places.picture, {"words": {"title": text}, "caption_size": 36})
         segment = {"id": "01", "text": text, "words": []}
         timeline = {
             **script,

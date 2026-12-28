@@ -4,7 +4,7 @@
 import { ctx, measuring } from "../canvas.js";
 import { font, line, measure, text } from "../drawing/strokes.js";
 import { FRAME_WIDTH, HEAD_INK, P, TYPE } from "film/palette.js";
-import { L, en, film } from "../timeline.js";
+import { film } from "../timeline.js";
 import { ramp } from "../timing/easing.js";
 
 const resolution = Number(document.getElementById("film").dataset.width) / FRAME_WIDTH;
@@ -44,7 +44,7 @@ export function chapterCard(s, t) {
   if (shown <= 0) return;
   const chapter = film.chapters.find((c) => c.id === s.chapter),
     number = chapterNumber(s.chapter);
-  const size = en ? 54 : 60;
+  const size = film.picture.chapter_size;
   // The head's own spacing, scaled with the line: the number, two spaces, then the title.
   ctx.save();
   ctx.font = font(24, false, `${number}  ${chapter.title}`);
@@ -64,7 +64,7 @@ export function illustrative(alpha, pill) {
   if (alpha < 0.015 || measuring) return;
   ctx.save();
   ctx.setTransform(resolution, 0, 0, resolution, 0, 0);
-  pill(L("示意", "Illustrative"), 1824, 74, {
+  pill(film.picture.illustrative, 1824, 74, {
     alpha,
     color: P.muted,
     border: P.line,

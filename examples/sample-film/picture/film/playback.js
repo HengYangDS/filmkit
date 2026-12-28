@@ -1,12 +1,12 @@
 /* Sample reel: how a film is rebuilt from its sources, in four scenes over three chapters. */
-import { en, film, L } from "filmkit/timeline.js";
+import { film, word } from "filmkit/timeline.js";
 import { ramp } from "filmkit/timing/easing.js";
 import { beginFrame, ctx, enterScene, frameTexts, resolution, text } from "./drawing.js";
 import { CARD_GONE, FADE, LEAD, P } from "./palette.js";
 import { scenes } from "./scenes.js";
 
 /* Captions, cards and credits keep their own size. */
-const CAPTION = en ? 34 : 36;
+const CAPTION = film.picture.caption_size;
 const creditStart = film.duration - film.credits_duration;
 
 const segments = film.segments;
@@ -28,8 +28,8 @@ function drawScene(i, t) {
 
 /* The film's title card, before the first scene. */
 function titleCard(alpha, chapter) {
-  text(L("示例影片", "Sample Reel"), 960, 470, { size: 84, bold: true, alpha, role: "title" });
-  text(L("从源文件到成片", "From Sources to Film"), 960, 560, {
+  text(word("title.film"), 960, 470, { size: 84, bold: true, alpha, role: "title" });
+  text(word("title.subtitle"), 960, 560, {
     size: 40,
     color: P.muted,
     alpha,
@@ -54,7 +54,7 @@ function chapterCard(i, t) {
 function credits(t) {
   const alpha = ramp(t, creditStart, 0.4);
   titleCard(alpha, film.author);
-  text(L("由 filmkit 重建", "Rebuilt with filmkit"), 960, 760, {
+  text(word("credits.rebuilt"), 960, 760, {
     size: 28,
     color: P.muted,
     alpha,
