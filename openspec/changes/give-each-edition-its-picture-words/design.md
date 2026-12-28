@@ -20,7 +20,7 @@ render offset and, for the uncaptioned picture, no captions.
 
 **Non-Goals:**
 
-- Adopting this release in ddwg-film and ethos-film, which do so in their own Changes.
+- Adopting this release in `ddwg-film` and `ethos-film`, which do so in their own Changes.
 - Writing a third real language's declaration (plan 2026-12-23: no language code in advance).
 
 ## Decisions
