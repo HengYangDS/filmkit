@@ -11,6 +11,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   `prose` and the rest of its static gates judge a change before its proof; the check's own
   Markdown format step and its `format:markdown:check` script leave, since `source-format` covers
   it. `mise run fix` still applies the Markdown formatter.
+- Lock ETHOS `0.3.0-beta.3` instead of `0.3.0-beta.2` and rebind the hook runtime to it. No
+  specification requirement changes (`skip_specs`).
 
 ## [0.54.0] - 2026-12-28
 
