@@ -9,8 +9,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 - **`mise run check` runs the proof's static gates.** The check runs the ETHOS proof's readiness
   tier at the committed head before the two suites, so the proof's `source-format`, `native-static`,
   `prose` and the rest of its static gates judge a change before its proof; the check's own
-  Markdown format step leaves the task, since `source-format` covers it. `mise run fix` still
-  applies the Markdown formatter.
+  Markdown format step and its `format:markdown:check` script leave, since `source-format` covers
+  it. `mise run fix` still applies the Markdown formatter.
 
 ## [0.54.0] - 2026-12-28
 

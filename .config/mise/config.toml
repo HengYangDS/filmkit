@@ -29,7 +29,7 @@ run = [
 ]
 
 [tasks.check]
-description = "Run the proof's static gates, the engine's Node suite and its Python suite without writing"
+description = "Run the proof's static gates, then the engine's Node suite and its Python suite"
 depends = ["check:dependencies"]
 run = [
   "ethos prove --readiness --execute",

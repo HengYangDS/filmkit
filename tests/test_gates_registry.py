@@ -110,12 +110,15 @@ def test_the_page_s_carrier_of_the_sources_the_engine_writes_is_the_sample_s():
 
 
 def test_the_whole_check_runs_the_proof_s_readiness_gates_before_the_suites():
-    """`mise run check` runs the proof's readiness tier, its static gates, before the suites, so
-    that no static rule of the proof is missing from the check or kept in a second place."""
+    """`mise run check` starts with the proof's readiness tier and keeps no static step of its
+    own, so that the proof's static rules have one owner."""
     tasks = tomllib.loads((ENGINE / ".config/mise/config.toml").read_text(encoding="utf-8"))[
         "tasks"
     ]
     check = tasks["check"]
+    assert check["description"] == (
+        "Run the proof's static gates, then the engine's Node suite and its Python suite"
+    )
     assert check["depends"] == ["check:dependencies"]
     assert check["run"] == [
         "ethos prove --readiness --execute",

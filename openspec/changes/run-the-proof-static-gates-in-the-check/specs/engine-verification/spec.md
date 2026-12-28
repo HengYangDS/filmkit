@@ -2,7 +2,7 @@
 
 ### Requirement: The whole check runs the proof's static gates
 
-`mise run check` SHALL run the proof's readiness tier, `ethos prove --readiness --execute`, at the committed head before the Node and Python suites, so that every static gate of the proof's plan — the source format, the static analysis, the prose and the rest — is judged by the proof's own providers, and SHALL NOT carry a static rule, formatter setting or lint selection of its own.
+`mise run check` SHALL run the proof's readiness tier, `ethos prove --readiness --execute` — every gate of the proof's plan that is neither a test nor a package gate — at the committed head before the Node and Python suites, so that the proof's static gates are judged by the proof's own providers, and SHALL NOT carry a static rule, formatter setting or lint selection of its own.
 
 #### Scenario: A source-format drift
 
@@ -21,5 +21,5 @@
 
 #### Scenario: A working tree that differs from the committed head
 
-- **WHEN** `mise run check` runs in a checkout whose working tree holds changes not committed to its head
+- **WHEN** `mise run check` runs in a checkout whose working tree holds a staged, unstaged or untracked non-ignored file not committed to its head
 - **THEN** the readiness tier fails with `proof_execution_source_mismatch` before the suites start

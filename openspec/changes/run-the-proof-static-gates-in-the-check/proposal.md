@@ -12,9 +12,10 @@ the Markdown rule was also a second place for one fact.
 - `mise run check` runs the proof's readiness tier, `ethos prove --readiness --execute`, at the
   committed head before the Node and Python suites; that tier is the proof's own static gates,
   judged by ETHOS's providers with the proof's rules.
-- The check drops its own `npm run format:markdown:check` step: the `source-format` gate of the
-  readiness tier already judges the Markdown format, with the other formats and files the check never
-  read. `mise run fix` still applies the Markdown formatter.
+- The check drops its own `npm run format:markdown:check` step, and that script leaves
+  `package.json`: the `source-format` gate of the readiness tier already judges the Markdown format,
+  with the other formats and files the check never read. `mise run fix` still applies the Markdown
+  formatter through `npm run format:markdown`.
 - `CONTRIBUTING.md` states what the check runs and that its readiness tier judges the committed
   head.
 
