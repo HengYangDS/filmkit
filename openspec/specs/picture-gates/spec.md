@@ -27,7 +27,7 @@ The frame audit SHALL measure, in every voiced frame it exercises, the box aroun
 
 ### Requirement: An edition's picture is checked before it renders
 
-On the edition's current composition and timeline, `check-picture` SHALL run the frame audit over every frame at 1/30 s, the sync audit on its trace and marks, the motion audit at 30 fps and the detail audit at 60, and the mass audit on the uncaptioned stage. Its record SHALL name the SHA-256 of the composition, timeline, stylesheet, each declared font and the uncaptioned stage's record, the engine version, each report and every gated finding, and it SHALL refuse when a gated finding exists.
+On the edition's current composition and timeline, `check-picture` SHALL run the frame audit over every frame at 1/30 s, the sync audit on its trace and marks, the motion audit at 30 fps and the detail audit at 60, and the mass audit on the uncaptioned stage. Its record SHALL name the SHA-256 of the composition, timeline, picture values file, stylesheet, fonts and uncaptioned stage's record, the engine version, each report and gated finding, and SHALL refuse when a gated finding exists.
 
 #### Scenario: A clean picture passes
 
@@ -61,7 +61,7 @@ On the edition's current composition and timeline, `check-picture` SHALL run the
 
 ### Requirement: A render waits for a passing gate record
 
-`render-picture` SHALL refuse an edition before it starts the renderer unless the edition's gate record passed and names the current composition's, timeline's, stylesheet's, declared fonts' and uncaptioned stage record's SHA-256 and the running engine version.
+`render-picture` SHALL refuse an edition before it starts the renderer unless the edition's gate record passed and names the current composition's, timeline's, edition's picture values file's, stylesheet's, declared fonts' and uncaptioned stage record's SHA-256 and the running engine version.
 
 #### Scenario: The composition changed after its check
 
@@ -71,6 +71,11 @@ On the edition's current composition and timeline, `check-picture` SHALL run the
 #### Scenario: A font changed after its check
 
 - **WHEN** a declared font changed after `check-picture` passed
+- **THEN** `render-picture` refuses and names `check-picture` as the step to run again
+
+#### Scenario: The edition's picture values changed after its check
+
+- **WHEN** `content/<code>/picture.json` changes after `check-picture` passed
 - **THEN** `render-picture` refuses and names `check-picture` as the step to run again
 
 #### Scenario: An edition that was never checked
