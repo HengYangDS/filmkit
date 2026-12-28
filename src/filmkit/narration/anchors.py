@@ -58,6 +58,7 @@ from filmkit.graph import target
 from filmkit.languages import pattern
 from filmkit.narration.spoken_units import units
 from filmkit.narration.thought_groups import segment_words
+from filmkit.picture.values import picture_values
 from filmkit.production import CODES, Edition
 
 # A mark: an id in braces, after a slash when it closes its anchor.
@@ -327,6 +328,7 @@ def derived_timeline(script: dict, code: str) -> dict:
         "captions": [],
         "edition": code,
         "render_offset": 0,
+        "picture": picture_values(Edition(code)),
     }
     place(timeline, code)
     return timeline

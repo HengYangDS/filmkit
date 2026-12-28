@@ -13,6 +13,9 @@
       `framing/chapters.js` reads `film.picture.chapter_size` and `film.picture.illustrative`;
       `tests/picture/library.test.mjs` and `tests/picture/test_library.py` hold the exports and the
       refusals.
+- [x] 1.4 The timeline the checks before narration draw (`filmkit.narration.anchors.derived_timeline`)
+      and the stage inputs (`filmkit.picture.rendering.stage_places`) carry the edition's picture
+      values; `tests/narration/test_anchors.py` and `tests/picture/test_staging.py` hold them.
 
 ## 2. Sample film and the third language
 
@@ -21,7 +24,7 @@
       same.
 - [x] 2.2 A test in `tests/picture/test_picture_words.py` copies the sample, adds a third language
       `xa` (derived from Chinese) with its declaration and folder only, and holds that its edition's
-      picture draws `xa`'s words and sizes, with no engine code change.
+      picture values are `xa`'s words and sizes, with no engine code change.
 
 ## 3. Docs
 

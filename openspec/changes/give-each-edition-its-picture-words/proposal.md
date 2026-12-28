@@ -17,15 +17,16 @@ add a third language without editing engine code. The owner chose this way on 28
   `[picture]`: the `illustrative` chip's word and the `chapter_size` of a chapter title.
 - **The library holds no language branch**: `filmkit/timeline.js` exports `film` and `word(id)`
   (the edition's word by id, refused when the edition declares none) and no `en` or `L`;
-  `filmkit/framing/chapters.js` reads `film.picture.chapter_size` and `word("illustrative")`.
+  `filmkit/framing/chapters.js` reads `film.picture.chapter_size` and `film.picture.illustrative`.
 - **The sample film** declares its zh and en words and caption sizes in `content/{zh,en}/picture.json`
   and its picture code reads them by id.
 - A test adds a third language to a copy of the sample with only its declaration and folder, and
-  its picture draws that edition's own words.
+  holds that the engine gives its edition that language's own picture values.
 
-BREAKING for a film's picture code that imports `L` or `en` from `filmkit/timeline.js`: it reads
-its words by id from its edition's picture file. Out of scope: the two production films'
-adoption (their own Changes), and a real third language's declaration.
+BREAKING for a film: every edition declares `content/<code>/picture.json`, and picture code that
+imported `L` or `en` from `filmkit/timeline.js` reads its words by id from that file. Out of
+scope: the two production films' adoption (their own Changes), and a real third language's
+declaration.
 
 ## Capabilities
 

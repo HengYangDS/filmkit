@@ -36,18 +36,24 @@ render offset and, for the uncaptioned picture, no captions.
 3. **`filmkit/timeline.js` exports `film` and `word(id)` only.** `word(id)` returns the edition's
    declared text for the id, and refuses an id the edition does not declare. The `en` flag and the
    `L` pair go: a film names its words by id and its sizes come from `film.picture`.
-4. **A word the library draws by id is declared by the language, not by the edition.** The
-   illustrative chip is the library's own word; its English and Chinese values are what the two
-   languages already say, and a third language declares its own.
+4. **The library's own words and sizes are declared by the language.** The illustrative chip is
+   the library's own word and a chapter title's size its own size: they are facts of a language,
+   declared under its `[picture]`, not by each edition. The edition's `picture.json` holds the
+   words its film's picture code calls by id and its caption size.
 5. **The sample's picture reads its words by id and no edition code.** Its zh and en picture files
    hold every id the sample draws.
 
 ## Risks / Trade-offs
 
-- A film's picture code that imported `L` or `en` from `filmkit/timeline.js` breaks at adoption
-  and reads its words by id from its edition's picture file.
+- A film that adopts this release must declare `content/<code>/picture.json` for every edition,
+  and its picture code that imported `L` or `en` from `filmkit/timeline.js` breaks until it reads
+  its words by id from that file. Every language declaration must hold `[picture]`.
+- The engine's own language declarations are not node inputs: a change to a language's
+  `[picture]` values is a change to engine code and ships in a release whose engine version or
+  released record is in every node's key. The edition's `content/<code>/picture.json` is an input
+  of `stage-picture`, so an edit of it builds that edition's picture again.
 - A word id the edition omits is refused when the picture draws, not at staging: the engine cannot
   know which ids a film's picture code will call.
-- The stage's film data gains `picture`, so a picture whose inputs name the file's digest is built
-  again once. The sample's drawn texts stay the same in both languages and its pictures' bytes
-  are as before; its stage data gains the words it already draws.
+- The stage's film data gains `picture` and its inputs gain the edition's `picture_values`, so the
+  sample's pictures are built again once. Its drawn texts are the same strings as before in both
+  languages; no test compares the drawn pixels against the base head.

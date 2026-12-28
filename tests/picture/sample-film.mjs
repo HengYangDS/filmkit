@@ -82,6 +82,12 @@ const READ =
   "import json, sys; import filmkit.script as script; " +
   "print(json.dumps(script.read(sys.argv[1]), ensure_ascii=False))";
 
+/* The picture's values for an edition as staging hands them to the page (filmkit.picture.rendering.picture_values). */
+const PICTURE =
+  "import json, sys; from filmkit.picture.rendering import picture_values; " +
+  "from filmkit.production import Edition; " +
+  "print(json.dumps(picture_values(Edition(sys.argv[1])), ensure_ascii=False))";
+
 /* A Chinese text's words: each Han character, and each run of Latin letters and digits, joined inside by the marks
  * that join a word. */
 const LETTERS = characterClass("latin") + characterClass("digits");
@@ -136,6 +142,7 @@ export async function authoredTimeline(code) {
     credits_duration: credits,
     edition: code,
     render_offset: 0,
+    picture: JSON.parse(engine(PICTURE, code)),
   };
   return withAnchors(timeline, code);
 }

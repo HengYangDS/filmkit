@@ -14,9 +14,11 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
-- **BREAKING: `filmkit/timeline.js` exports `film` and `word(id)` instead of `en` and `L`.** A
-  film's picture code reads its words by id from the edition's `picture.json` and its sizes from
-  `film.picture`; the library holds no branch on a language.
+- **BREAKING: each edition declares `content/<code>/picture.json`, and `filmkit/timeline.js` exports
+  `film` and `word(id)` instead of `en` and `L`.** A film's edition states its picture `words` and
+  `caption_size` there, as the engine's sample does; a film's picture code reads its words by id
+  from it and its sizes from `film.picture`; each language declaration states `[picture]`; the
+  library holds no branch on a language.
 - **`mise run check` runs the proof's static gates.** The check runs the ETHOS proof's readiness
   tier at the committed head before the two suites, so the proof's `source-format`, `native-static`,
   `prose` and the rest of its static gates judge a change before its proof; the check's own

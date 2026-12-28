@@ -29,6 +29,7 @@ from filmkit.graph import target
 from filmkit.narration import anchors
 from filmkit.picture import composition, encoding, faces, renderer, template
 from filmkit.picture.errors import PictureError
+from filmkit.picture.values import picture_values
 from filmkit.production import ASSEMBLED, RENDITIONS, STAGE_PAGE, STAGE_RECORD
 from filmkit.repository import content_sha, read, sha, write
 from filmkit.specification import FPS
@@ -84,13 +85,15 @@ def follows_script(timeline: dict, script: dict) -> bool:
 
 def stage_places(edition: Edition) -> dict[str, str | Path]:
     """The inputs a stage record binds, by name: the source manifest, the script, the timeline,
-    the assembly record and the soundtrack (`candidate_picture_inputs`)."""
+    the assembly record, the soundtrack and the edition's picture values
+    (`candidate_picture_inputs`)."""
     return {
         "source_manifest": SOURCE_MANIFEST,
         "script": edition.script,
         "timeline": edition.timeline,
         "assembly": edition.audio_assembly,
         "soundtrack": edition.soundtrack,
+        "picture_values": edition.places.picture,
     }
 
 
@@ -128,6 +131,7 @@ def candidate_picture_inputs(edition: Edition) -> tuple[dict, dict]:
         "timeline": timeline_sha256,
         "assembly": assembly_sha256,
         "soundtrack": soundtrack_sha256,
+        "picture_values": sha(places["picture_values"]),
     }
     # By digest alone: an upstream run of equal bytes leaves them in another key folder (design
     # decision 2 of key-outputs-by-their-inputs).
@@ -144,38 +148,6 @@ def substitute(html: str, old: str, new: str, count: int = 1) -> str:
     return html.replace(old, new)
 
 
-def picture_values(edition: Edition) -> dict:
-    """The edition's picture values, as the page reads them under `film.picture`: its words and
-    caption size from `content/<code>/picture.json`, and its language's `illustrative` word and
-    `chapter_size` (`filmkit.languages`). A file that cannot be read, or holds no `words` object
-    of texts or no positive whole `caption_size`, is refused, naming the file."""
-    path = edition.places.picture
-    try:
-        held = json.loads((repository.ROOT / path).read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        msg = f"{path} cannot be read: {error}"
-        raise PictureError(msg) from None
-    words = held.get("words") if isinstance(held, dict) else None
-    caption = held.get("caption_size") if isinstance(held, dict) else None
-    text_into = isinstance(words, dict) and all(
-        isinstance(word, str) and isinstance(text, str) for word, text in words.items()
-    )
-    whole = isinstance(caption, int) and not isinstance(caption, bool) and caption > 0
-    if not (text_into and whole):
-        msg = (
-            f"{path} is no picture values: it states a words object of word ids to texts and a "
-            "positive whole caption_size"
-        )
-        raise PictureError(msg)
-    language = edition.declaration.picture
-    return {
-        "words": words,
-        "caption_size": caption,
-        "illustrative": language.illustrative,
-        "chapter_size": language.chapter_size,
-    }
-
-
 def film_data(
     edition: Edition,
     start: float,
@@ -186,8 +158,8 @@ def film_data(
     """The picture's data as JSON, the document's `window.FILM`: the timeline, with the edition
     the assembly wrote into it, its render offset, its picture values (`picture_values`), and with
     `captions` False no captions. A timeline that states no edition, or another edition's, is
-    refused: the composition draws an edition's words by its code, so it would draw another
-    language's without a word said."""
+    refused: the composition draws an edition's words by the code its data states, so it would
+    draw another language's without a word said."""
     data = dict(timeline) if timeline is not None else read(edition.timeline)
     if data.get("edition") != edition.code:
         stated = f"states {data['edition']}" if data.get("edition") else "states no edition"

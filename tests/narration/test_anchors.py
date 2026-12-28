@@ -277,6 +277,7 @@ def editions(tmp_path, monkeypatch):
     for code, value in scripts.items():
         put(tmp_path / Edition(code).script, value)
         put(tmp_path / Edition(code).places.pronunciation, {"normalization": []})
+        put(tmp_path / Edition(code).places.picture, {"words": {"title": "甲"}, "caption_size": 36})
     return scripts
 
 

@@ -2,9 +2,10 @@
 
 export const film = window.FILM;
 export const word = (id) => {
-  const text = film.picture?.words?.[id];
-  if (typeof text !== "string") {
+  if (!film.picture) throw new Error(`The ${film.edition} edition's timeline holds no picture values`);
+  const { words = {} } = film.picture;
+  if (!Object.hasOwn(words, id) || typeof words[id] !== "string") {
     throw new Error(`The ${film.edition} edition declares no picture word "${id}"`);
   }
-  return text;
+  return words[id];
 };

@@ -660,7 +660,14 @@ def placement_problems(root: Path, declared: dict) -> list[str]:
         # A place named missing, a folder standing there or nothing, is not named unreadable too.
         found += [
             problem
-            for path in (*edition_files(code, slug)[:3], derived.readings, *moved.values())
+            for path in (
+                derived.script,
+                derived.cast,
+                derived.pronunciation,
+                derived.picture,
+                derived.readings,
+                *moved.values(),
+            )
             if path.endswith(".json")
             and path not in missing
             and (problem := unreadable(root, path, as_object=path != derived.pronunciation))

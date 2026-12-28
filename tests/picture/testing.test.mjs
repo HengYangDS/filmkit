@@ -79,12 +79,12 @@ test("openModules resolves filmkit/ and film/ as the bundle does", async () => {
   );
   await writeFile(
     join(folder, "picture/film/entry.js"),
-    'import { L } from "filmkit/timeline.js";\n' +
+    'import { word } from "filmkit/timeline.js";\n' +
       'import { P } from "film/palette.js";\n' +
       'const ctx = document.getElementById("picture").getContext("2d");\n' +
       "window.renderFrame = (t) => {\n" +
       "  ctx.fillStyle = P.ink;\n" +
-      '  ctx.fillText(L("证据", "evidence"), 10, 20);\n' +
+      '  ctx.fillText(word("sources.script"), 10, 20);\n' +
       "  window.__filmLayout = { time: t, texts: [] };\n" +
       "};\n",
   );
@@ -95,7 +95,7 @@ test("openModules resolves filmkit/ and film/ as the bundle does", async () => {
     const layout = modules.render(1.5, (paint) => paints.push(paint));
     assert.equal(layout.time, 1.5);
     assert.equal(paints.length, 1);
-    assert.equal(paints[0].text, "证据");
+    assert.equal(paints[0].text, "脚本");
     assert.equal(paints[0].color, "#123456");
   } finally {
     process.chdir(SAMPLE);
