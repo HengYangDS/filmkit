@@ -409,12 +409,16 @@ test("chapters.js holds the card fully opaque for chapter_hold and begins the sc
     { id: "s5", start: 30.0, voice: 31.2, opening: 30.65, full: [30.2, 30.55] },
   ];
   for (const c of cases) {
-    const s = { id: c.id, chapter: "c1", start: c.start, end: c.start + 3.4, voice_start: c.voice, voice_end: c.voice + 1, utterance_groups: [], words: [] };
+    const s = { id: c.id, chapter: "c1", start: c.start, voice_start: c.voice };
     TIMELINE.segments.push(s);
     try {
       assert.equal(ch.opensChapter(s), true);
       assert.ok(near(ch.opening(s), c.opening));
-      const shown = (t) => { reset(s.id); renderAt(t, () => ch.chapterCard(s, t)); return lib.canvas.layout.texts[0].alpha; };
+      const shown = (t) => {
+        reset(s.id);
+        renderAt(t, () => ch.chapterCard(s, t));
+        return lib.canvas.layout.texts[0].alpha;
+      };
       assert.ok(shown(c.full[0] - 0.01) < 1 && near(shown(c.full[0]), 1));
       assert.ok(near(shown(c.full[1]), 1) && shown(c.full[1] + 0.01) < 1);
     } finally {
