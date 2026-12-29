@@ -22,9 +22,9 @@ from __future__ import annotations
 import json
 import re
 import tomllib
+from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
-from collections.abc import Iterable
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -386,11 +386,32 @@ ENGINE = dict(LANGUAGES)
 _admitted: set[str] = set()
 
 
+def declared(root: Path) -> set[str]:
+    """The codes of the language declarations a film holds at `languages/` below its root."""
+    folder = root / places.LANGUAGES
+    return {path.stem for path in folder.glob("*.toml")} if folder.is_dir() else set()
+
+
+def snapshot() -> tuple[dict[str, Language], set[str]]:
+    """The language table and the codes the film read last admitted, to restore on a refusal."""
+    return dict(LANGUAGES), set(_admitted)
+
+
+def restore(state: tuple[dict[str, Language], set[str]]) -> None:
+    """Put the language table and the admitted codes back to `state`."""
+    held, admitted = state
+    LANGUAGES.clear()
+    LANGUAGES.update(held)
+    _admitted.clear()
+    _admitted.update(admitted)
+
+
 def admit(root: Path, editions: Iterable[str]) -> list[str]:
     """Admit the languages a film declares at `languages/` below its root into the language
     table, before the film's editions are judged; refuse a declaration for a code the engine
     holds, one whose code no edition names, and one that cannot load, each by its path. A refused
-    film changes nothing, and the film read before it contributes no declaration."""
+    declaration leaves the table as it was, and the film read before it contributes no
+    declaration; `filmkit.film.read` restores the table when the film itself is refused."""
     for code in _admitted:
         LANGUAGES.pop(code, None)
     _admitted.clear()
@@ -422,7 +443,7 @@ def admit(root: Path, editions: Iterable[str]) -> list[str]:
         except LanguageError as error:
             problems.append(f"{rel}: {error}")
     for language in found.values():
-        missing = sorted(set(language.embedded.values()) - set(LANGUAGES) - set(found))
+        missing = sorted(set(language.embedded.values()) - set(ENGINE) - set(found))
         if missing:
             problems.append(
                 f"{places.LANGUAGES}/{language.code}.toml reads a script in "

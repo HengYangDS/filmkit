@@ -102,8 +102,11 @@ def test_a_film_declaration_for_an_engine_language_is_refused(declared):
     (declared / "languages/en.toml").write_text(text, encoding="utf-8")
     with pytest.raises(FilmError) as refusal:
         film.load(declared)
-    line = "languages/en.toml: the engine declares en; a film declares only a language the engine"
-    assert any(line in found for found in str(refusal.value).splitlines())
+    line = (
+        "languages/en.toml: the engine declares en; a film declares only a language the engine "
+        "does not hold"
+    )
+    assert line in str(refusal.value).splitlines()
     assert languages.LANGUAGES["en"] is languages.ENGINE["en"]
 
 
@@ -125,6 +128,71 @@ def test_a_film_declaration_naming_an_unknown_rule_is_refused(declared):
     before = dict(languages.LANGUAGES)
     with pytest.raises(FilmError) as refusal:
         film.load(declared)
-    assert "languages/xc.toml:" in str(refusal.value)
-    assert "address-xc" in str(refusal.value)
+    lines = str(refusal.value).splitlines()
+    refused = next(line for line in lines if line.startswith("languages/xc.toml:"))
+    assert "register names address-xc; the register holds" in refused
+    assert "the engine holds no language declaration" not in str(refusal.value)
     assert languages.LANGUAGES == before
+
+
+def refused_declaration(declared, text: str) -> str:
+    """The refusal of the film below `declared` holding `languages/xc.toml` as `text`."""
+    edition_table(declared, "zh", "xc")
+    (declared / "languages").mkdir(exist_ok=True)
+    (declared / "languages/xc.toml").write_text(text, encoding="utf-8")
+    with pytest.raises(FilmError) as refusal:
+        film.load(declared)
+    return str(refusal.value)
+
+
+def test_a_malformed_declaration_is_refused_by_its_file(declared):
+    before = dict(languages.LANGUAGES)
+    value = refused_declaration(declared, "not = [toml")
+    line = next(x for x in value.splitlines() if x.startswith("languages/xc.toml:"))
+    assert "the language declaration cannot load" in line
+    assert "the engine holds no language declaration" not in value
+    assert languages.LANGUAGES == before
+
+
+def test_a_declaration_naming_an_unknown_caption_phrasing_is_refused(declared):
+    text = declaration("xc").replace("full-width-punctuation", "other-phrasing", 1)
+    value = refused_declaration(declared, text)
+    line = next(x for x in value.splitlines() if x.startswith("languages/xc.toml:"))
+    assert "captions.phrasing" in line and "full-width-punctuation" in line
+    assert "xc" not in languages.LANGUAGES
+
+
+def test_a_declaration_naming_an_unknown_script_is_refused(declared):
+    text = declaration("xc").replace('scripts = ["han"]', 'scripts = ["han", "kana"]', 1)
+    value = refused_declaration(declared, text)
+    line = next(x for x in value.splitlines() if x.startswith("languages/xc.toml:"))
+    assert "kana" in line
+    assert "xc" not in languages.LANGUAGES
+
+
+def test_a_declaration_that_states_its_code_is_refused(declared):
+    value = refused_declaration(declared, 'code = "xc"\n' + declaration("xc"))
+    line = next(x for x in value.splitlines() if x.startswith("languages/xc.toml:"))
+    assert "states code" in line
+    assert "xc" not in languages.LANGUAGES
+
+
+def test_a_refused_declaration_admits_none_of_the_films_declarations(declared):
+    third_language(declared)
+    (declared / "languages/xd.toml").write_text(declaration("xd"), encoding="utf-8")
+    before = dict(languages.LANGUAGES)
+    with pytest.raises(FilmError) as refusal:
+        film.load(declared)
+    assert "languages/xd.toml: no edition of the film names xd" in str(refusal.value)
+    assert languages.LANGUAGES == before
+    assert "xc" not in languages.LANGUAGES
+
+
+def test_a_film_refused_for_another_fault_leaves_the_language_table_as_it_was(declared):
+    third_language(declared)
+    (declared / "content/xc/film-script.json").unlink()
+    before = dict(languages.LANGUAGES)
+    with pytest.raises(FilmError, match="names a missing file"):
+        film.load(declared)
+    assert languages.LANGUAGES == before
+    assert "xc" not in languages.LANGUAGES

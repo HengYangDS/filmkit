@@ -706,13 +706,22 @@ def read(root: Path) -> tuple[Film | None, list[str]]:
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         return None, [f"{DECLARATION} is not a film declaration: {error}"]
     found = []
-    # An edition whose language the engine does not declare is named, and set aside so that its
-    # absence hides no other field; the film is then not loaded.
+    # A film's own language declarations are admitted before its editions are judged, and the
+    # table is restored when the film is refused for any fault.
+    held = languages.snapshot()
     editions = declared.get("editions")
     named = list(editions) if isinstance(editions, dict) else []
     found += languages.admit(root, named)
+    # An edition whose language neither the engine nor the film declares is named, and set aside
+    # so that its absence hides no other field; the film is then not loaded. An edition whose
+    # film declaration was refused is named by that refusal alone.
+    declared_by_film = languages.declared(root)
     unknown = (
-        [code for code in editions if code not in languages.LANGUAGES]
+        [
+            code
+            for code in editions
+            if code not in languages.LANGUAGES and code not in declared_by_film
+        ]
         if isinstance(editions, dict)
         else []
     )
@@ -748,6 +757,7 @@ def read(root: Path) -> tuple[Film | None, list[str]]:
     try:
         film = Film.model_validate(declared)
     except ValidationError as error:
+        languages.restore(held)
         return None, [*found, f"{DECLARATION} is not a film declaration: {error}"]
     # Each edition's files were judged before the fields (`declared_sources.placement_problems`).
     named = named_files(film, editions=False)
@@ -757,6 +767,8 @@ def read(root: Path) -> tuple[Film | None, list[str]]:
     copied = copied_players(root, film)
     if copied:
         found.append(copied)
+    if found or undeclared or unknown:
+        languages.restore(held)
     return (None if undeclared or unknown else film), found
 
 

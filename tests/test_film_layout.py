@@ -1,7 +1,8 @@
 """The page that states a film's layout names every place the one place rule derives: each of an
 edition's places but its folder, the film's identity recording, an edition's rate reference at a
-tempo and a calibration recording of a thought and a film's language declaration, by the patterns `<code>`, `<slug>`, `<tempo>` and
-`<thought>` (design decision 3 of answer-the-organization-reaudit)."""
+tempo, a calibration recording of a thought and a film's language declaration, by the patterns
+`<code>`, `<slug>`, `<tempo>` and `<thought>` (design decision 3 of
+answer-the-organization-reaudit)."""
 
 import inspect
 import re

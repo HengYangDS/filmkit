@@ -25,7 +25,8 @@ already loads any folder of declarations (`load(folder)`) and validates each thr
    both is refused in favour of the engine's (one declaration per language; a change to an
    engine-held language is an engine Change). A film file whose code no `[editions.<code>]` names
    is refused as stale. The admission is all or nothing: a refused film declaration changes no
-   entry of the table.
+   entry of the table, and a film refused for any other fault restores the table as it stood. An
+   edition whose film declaration was refused is named by that refusal alone.
 3. **The declaration may name only what the engine holds:** the scripts of `scripts.json`, the
    register rule files, the stemmers, the reading-check kinds and their data, and the word shapes.
    A film declaration that names anything the engine does not hold is refused by the same line a
@@ -39,9 +40,9 @@ already loads any folder of declarations (`load(folder)`) and validates each thr
 
 ## Risks / Trade-offs
 
-- **Process-wide table:** admitted film declarations live in `languages.LANGUAGES` for the life of
-  the process. A process builds one film, and tests restore the table through `monkeypatch`; a
-  second film loaded in one process sees the first's declarations. Accepted for the engine's one
-  film per process.
+- **Process-wide table:** admitted film declarations live in `languages.LANGUAGES` while the film
+  is read, and reading another film drops the declarations the film before admitted. A process
+  builds one film, and tests restore the table through `monkeypatch`. Accepted for the engine's
+  one film per process.
 - **A third language reusing a script the engine knows** may not fit a language whose script is
   unknown to `scripts.json`; stated under decision 3.
