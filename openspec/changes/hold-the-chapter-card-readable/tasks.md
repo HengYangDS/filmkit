@@ -25,7 +25,12 @@
 - [x] 3.2 `examples/sample-film` declares `chapter_hold` if its own card needs it; `mise run check`
       passes.
 
-## 4. Release
+## 4. Documents
 
-- [ ] 4.1 `CHANGELOG.md` `Unreleased` states the added field and the timing change; release as
-      0.56.0 after the proof.
+- [x] 4.1 `CHANGELOG.md` `Unreleased` states the added field and the timing change.
+
+## Workflow follow-up
+
+- One independent review of the whole Change before its archive; then the archive, the full proof
+  on the archived head under one host ticket, land and closeout, release 0.56.0, publication, the
+  hosted runs on the tagged head and the lane's retirement.
