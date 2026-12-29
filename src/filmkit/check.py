@@ -45,6 +45,9 @@ It asks, in one run and whatever an earlier question found:
 - `subsets`: each font subset the film declares that is none of `[picture] fonts`, and each that
   does not map a character the film draws, read from the tracked subsets
   (`filmkit.picture.subsets`).
+- `chapter-pause`: each edition with more than one chapter whose declared designed chapter pause
+  is shorter than the least pause that affords the film's declared `chapter_hold`
+  (`chapter_pauses`).
 - `calibration`: each place where the sound gate and the record of a recording the film keeps in
   `assets/audio/calibration/` differ (`filmkit.soundtrack.calibration`). A film that keeps none is
   named as not judged (`calibrated`).
@@ -563,15 +566,18 @@ def words(
 
 
 def chapter_pauses(scripts: dict) -> list[str]:
-    """The findings of `chapter-pause`: each edition whose declared designed chapter pause is
-    shorter than the least pause that affords the film's declared chapter_hold -- the outgoing
-    scene's fade tail (CHAPTER_TAIL), the chapter card's beat (CARD_BEAT) and the hold."""
+    """The findings of `chapter-pause`: each edition with more than one chapter whose declared
+    designed chapter pause is shorter than the least pause that affords the film's declared
+    chapter_hold -- the outgoing scene's fade tail (CHAPTER_TAIL), the chapter card's beat
+    (CARD_BEAT) and the hold. An edition of one chapter has no chapter boundary to pause at."""
     from filmkit.soundtrack.pauses import CARD_BEAT, CHAPTER_TAIL
 
     hold = film.FILM.picture.chapter_hold
     least = round(hold + CARD_BEAT + CHAPTER_TAIL, 3)
     found = []
     for code, script in scripts.items():
+        if len(script.get("chapters") or {}) < 2:
+            continue
         pauses = (script.get("voice_performance") or {}).get("designed_pauses") or {}
         pause = pauses.get("chapter")
         if isinstance(pause, (int, float)) and not isinstance(pause, bool) and pause < least:

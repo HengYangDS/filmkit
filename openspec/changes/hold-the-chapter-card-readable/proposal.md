@@ -19,18 +19,19 @@ at `voice_start − 0.55`, so a 2.005 s chapter pause leaves at most 0.30 s for 
 
 - A film declares `[picture] chapter_hold`, in seconds (default 1.0, from 0.2 to 5): the time each
   chapter card stands at full opacity.
-- The library gives the card its declared hold: the card is full from
-  `s.start − CARD_LEAD + CARD_IN`, stands `chapter_hold` seconds, and begins to leave `AHEAD`
-  (0.1, was 0.15) before the chapter's first scene; `opening` is the leave time plus `AHEAD`,
-  capped at `voice_start − 0.55` and floored at `s.start`.
+- The library gives the card its declared hold: the card is full from `s.start + 0.2`, begins to
+  leave `AHEAD` (0.1, was 0.15) before the chapter's first scene, and the scene begins 0.1 s
+  after it starts to leave; `opening` is the leave time plus `AHEAD`, capped at
+  `voice_start − 0.55` and floored at `s.start`, so the hold is `chapter_hold` whenever the lead
+  is at least `chapter_hold + 0.85` and shorter only where the voice's cap binds.
 - The timeline starts a chapter's first segment's picture early enough for the hold: `lead =
-max(PICTURE_LEAD × gap, chapter_hold + 0.85)` seconds before its voice, capped so the outgoing
-  scene keeps its 0.5 s fade tail (`CHAPTER_TAIL`).
-- `filmkit check` asks a new question, `chapter-pause`: a film whose designed chapter pause is
-  shorter than `chapter_hold + CHAPTER_TAIL + 0.85` is a finding naming the edition, the declared
-  pause, the declared hold and the least pause.
-- Release as 0.56.0 (a new declared field; a film's drawn picture and timeline change when it
-  adopts it).
+min(gap − CHAPTER_TAIL, max(PICTURE_LEAD × gap, chapter_hold + 0.85))` seconds before its
+  voice, never below zero, so the outgoing scene keeps its 0.5 s fade tail (`CHAPTER_TAIL`).
+- `filmkit check` asks a new question, `chapter-pause`: each edition with more than one chapter
+  whose designed chapter pause is shorter than `chapter_hold + CHAPTER_TAIL + 0.85` is a finding
+  naming the edition, the declared pause, the declared hold and the least pause.
+- Release as 0.56.0 (a new declared field; every film's chapter card and timeline change when it
+  upgrades, and a film declaring nothing gets the 1.0 s default).
 
 ## Capabilities
 

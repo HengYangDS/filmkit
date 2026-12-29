@@ -378,11 +378,12 @@ def _picture_lead(gap: int, kind: str) -> float:
     """The seconds a segment's picture starts before its voice: PICTURE_LEAD of its gap; at a
     chapter boundary at least what the chapter card's beat needs (the card's ink-in to full
     opacity, the film's declared chapter_hold, the scene's departure and its lead), and never
-    the outgoing scene's fade tail (CHAPTER_TAIL)."""
+    the outgoing scene's fade tail (CHAPTER_TAIL), nor before the voice where the gap is under
+    that tail."""
     seconds, hold = gap / RATE, FILM.picture.chapter_hold
     if kind != "chapter":
         return PICTURE_LEAD * seconds
-    return min(seconds - CHAPTER_TAIL, max(PICTURE_LEAD * seconds, hold + CARD_BEAT))
+    return max(0.0, min(seconds - CHAPTER_TAIL, max(PICTURE_LEAD * seconds, hold + CARD_BEAT)))
 
 
 def _timed_segment(clip: Clip, gap: int, kind: str, begin: float, end: float) -> dict:

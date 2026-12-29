@@ -13,22 +13,24 @@ hand it to the page as `film.picture.chapter_hold` with the edition's other pict
 
 ### Requirement: A chapter's first segment starts its picture where the card's hold needs it
 
-The timeline SHALL start the picture of a segment whose gap kind is `chapter` `lead = max(0.6 ×
-gap, chapter_hold + 0.85)` seconds before its voice, and never earlier than `gap − 0.5` seconds
-before it, so that the outgoing scene keeps its 0.5 s fade tail. A segment with any other gap
-kind SHALL start `0.6 × gap` before its voice, as before.
+The timeline SHALL start the picture of a segment whose gap kind is `chapter` `lead = max(0,
+min(gap − 0.5, max(0.6 × gap, chapter_hold + 0.85)))` seconds before its voice, so that the
+outgoing scene keeps its 0.5 s fade tail and the picture never starts after its voice. A segment
+with any other gap kind SHALL start `0.6 × gap` before its voice, as before.
 
 #### Scenario: A chapter gap that affords the hold
 
 - **WHEN** the chapter gap is 2.5 s and the film declares `chapter_hold = 1.0`
-- **THEN** the chapter's first segment starts 1.85 s before its first word, and the card holds
-  full opacity for 1.0 s
+- **THEN** the chapter's first segment starts 1.85 s before its first word, the card is fully
+  opaque for 1.0 s, and the first scene begins 0.1 s after the card starts to leave
 
 ### Requirement: The check refuses a chapter pause that cannot afford the card's hold
 
-`filmkit check` SHALL ask the question `chapter-pause`: for each edition whose script loads, a
-`designed_pauses.chapter` shorter than `chapter_hold + 1.35` seconds SHALL be a finding that
-names the edition, the declared pause, the declared hold and the least chapter pause.
+`filmkit check` SHALL ask the question `chapter-pause`: for each edition with more than one
+chapter whose script loads, a `designed_pauses.chapter` shorter than `chapter_hold + 1.35`
+seconds SHALL be a finding that names the edition, the declared pause, the declared hold and the
+least chapter pause. An edition of one chapter has no chapter boundary to pause at and SHALL
+report no finding.
 
 #### Scenario: A chapter pause under the least pause
 

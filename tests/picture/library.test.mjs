@@ -402,31 +402,24 @@ test("chapters.js opens each chapter with its card and running head", () => {
 
 test("chapters.js holds the card fully opaque for chapter_hold and begins the scene 0.1 s after it leaves", () => {
   const ch = lib.chapters;
-  const s3 = {
-    id: "s3",
-    chapter: "c1",
-    start: 10.6,
-    end: 14,
-    voice_start: 12.5,
-    voice_end: 13.5,
-    utterance_groups: [],
-    words: [],
-  };
-  TIMELINE.segments.push(s3);
-  const shownAt = (t) => {
-    reset("s3");
-    renderAt(t, () => ch.chapterCard(s3, t));
-    return lib.canvas.layout.texts[0].alpha;
-  };
-  try {
-    assert.equal(ch.opensChapter(s3), true);
-    assert.ok(near(ch.opening(s3), 11.9));
-    assert.ok(shownAt(10.7) < 1);
-    assert.ok(near(shownAt(10.8), 1));
-    assert.ok(near(shownAt(11.8), 1));
-    assert.ok(shownAt(11.81) < 1);
-  } finally {
-    TIMELINE.segments.pop();
+  // A lead of 1.9 s affords the 1.0 s hold; 2.4 s lets the scene stand whole on the word; 1.2 s is capped by the voice.
+  const cases = [
+    { id: "s3", start: 10.6, voice: 12.5, opening: 11.9, full: [10.8, 11.8] },
+    { id: "s4", start: 20.0, voice: 22.4, opening: 21.65, full: [20.2, 21.55] },
+    { id: "s5", start: 30.0, voice: 31.2, opening: 30.65, full: [30.2, 30.55] },
+  ];
+  for (const c of cases) {
+    const s = { id: c.id, chapter: "c1", start: c.start, end: c.start + 3.4, voice_start: c.voice, voice_end: c.voice + 1, utterance_groups: [], words: [] };
+    TIMELINE.segments.push(s);
+    try {
+      assert.equal(ch.opensChapter(s), true);
+      assert.ok(near(ch.opening(s), c.opening));
+      const shown = (t) => { reset(s.id); renderAt(t, () => ch.chapterCard(s, t)); return lib.canvas.layout.texts[0].alpha; };
+      assert.ok(shown(c.full[0] - 0.01) < 1 && near(shown(c.full[0]), 1));
+      assert.ok(near(shown(c.full[1]), 1) && shown(c.full[1] + 0.01) < 1);
+    } finally {
+      TIMELINE.segments.pop();
+    }
   }
 });
 

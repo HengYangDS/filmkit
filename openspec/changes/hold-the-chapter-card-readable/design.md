@@ -50,34 +50,39 @@ Python and would each carry a copy of it.
 so the first scene begins within 0.1 s of the card starting to leave (the review's reverification).
 
 - full at `s.start − CARD_LEAD + CARD_IN` = `s.start + 0.2`
-- `cardLeaves(s) = s.start + 0.2 + chapter_hold`
-- `opening(s) = max(s.start, min(voice_start − 0.55, max(voice_start − 0.75, cardLeaves(s) + AHEAD)))`
+- `opening(s) = max(s.start, min(voice_start − 0.55, max(voice_start − 0.75, s.start + 0.2 + chapter_hold + AHEAD)))`
+- `cardLeaves(s) = opening(s) − AHEAD`
 
-The full-opacity time is `opening − AHEAD − (s.start + 0.2)`: `chapter_hold` whenever the lead
-(`voice_start − s.start`) is at least `chapter_hold + 0.85`, more when the lead exceeds
-`chapter_hold + 1.05` (the scene then stands whole on the first word, as before), and less only
-when the timeline's cap (`voice − 0.55`) binds — the state `filmkit check` refuses (D4).
+The scene therefore always begins `AHEAD` after the card starts to leave, on a long pause as on a
+short one. The full-opacity time is `opening − AHEAD − (s.start + 0.2)`: `chapter_hold` whenever
+the lead (`voice_start − s.start`) is at least `chapter_hold + 0.85`, where the voice's cap
+`voice_start − 0.55` still leaves `opening = s.start + 0.2 + chapter_hold + AHEAD`; more when the
+lead exceeds `chapter_hold + 1.05` (the scene then stands whole on the first word, as before);
+and less only when the lead is under `chapter_hold + 0.85`, where the cap binds — the state
+`filmkit check` refuses (D4).
 
 ### D3. The timeline gives a chapter's first segment the lead the hold needs
 
-A segment with `gap_kind == "chapter"` starts its picture `lead = max(PICTURE_LEAD × gap,
-chapter_hold + 0.85)` before its voice, where `chapter_hold + 0.85` = the card's in (0.2 after
-`s.start`), the hold, the departure (0.1) and the scene's nine-tenths lead (0.55). The lead never
-takes the outgoing scene's fade tail: `lead ≤ gap − CHAPTER_TAIL`, `CHAPTER_TAIL = 0.5` (the tail
-the timeline already gives a paragraph gap of 1.25 s or more, and the films' fade-out length). A
-chapter gap of 2.35 s or more therefore gives a 1.0 s hold; with the 2.0 s pause of today it gives
-0.75 s and the check refuses.
+A segment with `gap_kind == "chapter"` starts its picture `lead = max(0, min(gap − CHAPTER_TAIL,
+max(PICTURE_LEAD × gap, chapter_hold + 0.85)))` before its voice, where `chapter_hold + 0.85` = the
+card's in (0.2 after `s.start`), the hold, the departure (0.1) and the scene's nine-tenths lead
+(0.55). The cap takes none of the outgoing scene's fade tail: `CHAPTER_TAIL = 0.5` (the tail the
+timeline already gives a paragraph gap of 1.25 s or more, and the films' fade-out length), and the
+floor keeps a gap under that tail from starting the picture after its voice. A chapter gap of
+2.35 s or more therefore gives a 1.0 s hold; with the 2.0 s pause of today it gives a 1.5 s lead
+and a 0.65 s hold, and the check refuses.
 
 Alternative rejected: keep `lead = PICTURE_LEAD × gap` and require a 3.083 s chapter pause for a
 1.0 s hold; that leaves 0.8 s of every chapter pause unused after the last word.
 
 ### D4. `filmkit check` asks `chapter-pause`
 
-A new question in `src/filmkit/check.py`, after `subsets`: for each edition whose script loads
-and whose `voice_performance.designed_pauses.chapter` is shorter than
+A new question in `src/filmkit/check.py`, after `subsets`: for each edition with more than one
+chapter whose script loads and whose `voice_performance.designed_pauses.chapter` is shorter than
 `chapter_hold + CHAPTER_TAIL + 0.85`, one finding naming the edition, the declared pause, the
-declared hold and the least chapter pause. The question is asked from the declaration and the
-scripts alone, as the other questions of `filmkit check` are.
+declared hold and the least chapter pause. An edition of one chapter has no chapter boundary to
+pause at and is not judged. The question is asked from the declaration and the scripts alone, as
+the other questions of `filmkit check` are.
 
 ## Risks / Trade-offs
 
@@ -85,7 +90,11 @@ scripts alone, as the other questions of `filmkit check` are.
   `filmkit check` until it lengthens `designed_pauses.chapter`; its runtime grows by the
   difference in each chapter.
 - `start` of a chapter's first segment moves later (by `lead − 0.6 × gap`), so the timeline, the
-  captions' chapter bounds and the releases that bind them change on adoption.
+  captions' chapter bounds and the releases that bind them change when a film upgrades.
+- A film that declares no `chapter_hold` still gets the 1.0 s default: its card timing and its
+  chapter starts change when it upgrades, and `filmkit check` refuses its chapter pause until it
+  lengthens `designed_pauses.chapter` to `chapter_hold + 1.35` s or more or declares a smaller
+  hold.
 - `CHAPTER_TAIL = 0.5` restates the films' fade-out length (`playback.js`, `s.end − 0.5`); the
   library and the timeline cannot read a film's playback, so the engine states it as its own
   contract and the films follow it.
