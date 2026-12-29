@@ -13,13 +13,10 @@
       `film.picture.chapter_hold`, with `AHEAD` 0.1; `tests/picture/library.test.mjs` holds the
       full-opacity window and the `AHEAD` gap on a long pause, the cap on a short one, and the
       sample.
-- [ ] 2.2 `soundtrack/assembly.py` starts a chapter's first segment `max(0.6 × gap, chapter_hold +
-    0.85)` before its voice, capped at `gap − CHAPTER_TAIL` (`CHAPTER_TAIL = 0.5` in
-      `soundtrack/pauses.py`); `tests/soundtrack` holds the start of a chapter and a paragraph
-      segment.
-
-## 3. Check and sample
-
+- [ ] 2.2 `soundtrack/assembly.py` starts a chapter's first segment before its voice at
+      `max(0.6 × gap, chapter_hold + 0.85)` s, capped so the outgoing scene keeps its
+      `CHAPTER_TAIL` (0.5 s, in `soundtrack/pauses.py`); `tests/soundtrack` holds the start
+      of a chapter segment and a paragraph segment.
 - [ ] 3.1 `filmkit check` asks `chapter-pause` (`src/filmkit/check.py`); `tests/test_check*` holds
       a short pause as a finding and the sample film as clean.
 - [ ] 3.2 `examples/sample-film` declares `chapter_hold` if its own card needs it; `mise run check`
