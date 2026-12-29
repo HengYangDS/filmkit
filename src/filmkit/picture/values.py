@@ -1,9 +1,9 @@
 """The values the page reads under `film.picture`: an edition's picture words and caption size from
 `content/<code>/picture.json`, its language's `illustrative` word and `chapter_size`
-(`filmkit.languages`), and the film's declared `chapter_hold` (`filmkit.film_picture`). One reader serves the stage's film data (`filmkit.picture.rendering`), the
-timeline the checks before narration draw (`filmkit.narration.anchors`), and the headless picture
-tools, which open the assembled timeline, which holds no `picture`, and read the file
-`FILMKIT_PICTURE` names."""
+(`filmkit.languages`), and the film's declared `chapter_hold` (`filmkit.film_picture`). One reader
+serves the stage's film data (`filmkit.picture.rendering`), the timeline the checks before
+narration draw (`filmkit.narration.anchors`), and the headless picture tools, which open the
+assembled timeline, which holds no `picture`, and read the file `FILMKIT_PICTURE` names."""
 
 from __future__ import annotations
 
