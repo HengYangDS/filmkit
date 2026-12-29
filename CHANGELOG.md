@@ -4,6 +4,19 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **The repository declares its Ruff settings, and `mise run fix` applies them.**
+  `.config/checks/ruff/ruff.toml` states 100 columns, the Python 3.14 target, the shipped format
+  settings and the `E,F,B,I,UP` lint selection, the one carrier the pre-commit format check, the
+  `source-format` gate and `mise run fix` read; `mise run fix` now runs `ruff format` over `src`
+  and `tests`. The `source-format` gate lays the engine out at the declared 3.14 target, so nine
+  files take 3.14 layout (`except (A, B):` becomes `except A, B:`; the engine's output is
+  unchanged). `mise run check` runs the repository-convention tests (`tests/test_surface.py`,
+  `tests/test_film_layout.py`, `tests/test_gates_registry.py`) after the readiness tier and before
+  the suites; `CONTRIBUTING.md` states `--expect-head` with `--release-head` for
+  `ethos land --release` and the `## Workflow follow-up` rule for steps that follow the archive.
+
 ## [0.56.0] - 2026-12-29
 
 ### Added

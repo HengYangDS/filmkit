@@ -41,4 +41,7 @@ None.
 ## Impact
 
 `.config/checks/ruff/ruff.toml`, `.config/mise/config.toml`, `CONTRIBUTING.md`,
-`tests/test_gates_registry.py` and this Change only.
+`tests/test_gates_registry.py`, `CHANGELOG.md`, the nine engine source files reflowed to the 3.14
+layout (`src/filmkit/declared_sources.py`, `graph/host.py`, `graph/records.py`,
+`narration/carry.py`, `narration/references.py`, `picture/composition.py`, `register/__init__.py`,
+`script.py`, `sources.py`) and this Change. The engine's output is unchanged.

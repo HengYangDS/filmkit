@@ -134,6 +134,10 @@ def test_the_whole_check_runs_the_proof_s_readiness_gates_then_the_conventions_b
         pytest_command + "tests",
     ]
     fix = tasks["fix"]
+    assert fix["description"] == (
+        "Apply the Python and Markdown formatters to the files they own and write the engine's"
+        " record of what it was released on"
+    )
     assert fix["run"] == [
         (
             "uv run --python 3.14 --frozen --offline --group dev ruff format"

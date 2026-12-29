@@ -20,7 +20,7 @@ SHALL NOT carry a static rule, formatter setting or lint selection of its own.
 #### Scenario: A clean committed head
 
 - **WHEN** `mise run check` runs at a committed head whose proof's static gates pass
-- **THEN** the readiness tier passes and the Node suite and the Python suite run after it
+- **THEN** the readiness tier passes, the repository-convention tests pass, and the Node suite and the Python suite run after them
 
 #### Scenario: A working tree that differs from the committed head
 

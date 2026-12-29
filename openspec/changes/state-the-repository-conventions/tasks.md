@@ -21,7 +21,8 @@
 
 - [x] 3.1 `CONTRIBUTING.md` names `--expect-head` and `--release-head`, the convention tests' place
       in the check, `mise run fix`'s Python formatter, and the `## Workflow follow-up` rule.
-- [x] 3.2 Run `mise run check` on the lane head. Done when it passes.
+- [x] 3.2 Run `mise run check` on the lane head; its log stands at
+      `build/evidence/state-the-repository-conventions/check.log`. Done when it passes.
 
 ## Workflow follow-up
 
