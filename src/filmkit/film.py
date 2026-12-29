@@ -709,6 +709,8 @@ def read(root: Path) -> tuple[Film | None, list[str]]:
     # An edition whose language the engine does not declare is named, and set aside so that its
     # absence hides no other field; the film is then not loaded.
     editions = declared.get("editions")
+    named = list(editions) if isinstance(editions, dict) else []
+    found += languages.admit(root, named)
     unknown = (
         [code for code in editions if code not in languages.LANGUAGES]
         if isinstance(editions, dict)

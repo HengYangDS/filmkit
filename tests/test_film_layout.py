@@ -1,6 +1,6 @@
 """The page that states a film's layout names every place the one place rule derives: each of an
 edition's places but its folder, the film's identity recording, an edition's rate reference at a
-tempo and a calibration recording of a thought, by the patterns `<code>`, `<slug>`, `<tempo>` and
+tempo and a calibration recording of a thought and a film's language declaration, by the patterns `<code>`, `<slug>`, `<tempo>` and
 `<thought>` (design decision 3 of answer-the-organization-reaudit)."""
 
 import inspect
@@ -50,7 +50,12 @@ def test_the_layout_page_names_every_place_the_rule_derives():
         for name, member in inspect.getmembers(place_rule, inspect.isfunction)
         if member.__module__ == place_rule.__name__ and not name.startswith("_")
     }
-    deriving = (place_rule.places, place_rule.rate_reference, place_rule.calibration)
+    deriving = (
+        place_rule.places,
+        place_rule.rate_reference,
+        place_rule.calibration,
+        place_rule.language,
+    )
     derived_from = {function.__name__ for function in deriving}
     underived = sorted(functions - derived_from)
     assert not underived, (
@@ -63,6 +68,7 @@ def test_the_layout_page_names_every_place_the_rule_derives():
         place_rule.IDENTITY,
         place_rule.rate_reference(edition.reference, "<tempo>"),
         place_rule.calibration("<code>", "<thought>"),
+        place_rule.language("<code>"),
     }
     stated = stated_places()
     missing = sorted(derived - stated)

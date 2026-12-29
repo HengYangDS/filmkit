@@ -24,6 +24,7 @@ import re
 import tomllib
 from functools import cache
 from pathlib import Path
+from collections.abc import Iterable
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -34,6 +35,7 @@ from pydantic import (
     model_validator,
 )
 
+from filmkit import places
 from filmkit.declared import Declared
 
 FOLDER = Path(__file__).parent
@@ -378,6 +380,59 @@ def load(folder: Path = FOLDER) -> dict[str, Language]:
 
 # The languages the engine holds, by code. Tests add their own languages here.
 LANGUAGES = load()
+# The codes the engine itself declares: a film declares only a language the engine does not hold.
+ENGINE = dict(LANGUAGES)
+# The codes the film read last admitted into the table, dropped when another film is read.
+_admitted: set[str] = set()
+
+
+def admit(root: Path, editions: Iterable[str]) -> list[str]:
+    """Admit the languages a film declares at `languages/` below its root into the language
+    table, before the film's editions are judged; refuse a declaration for a code the engine
+    holds, one whose code no edition names, and one that cannot load, each by its path. A refused
+    film changes nothing, and the film read before it contributes no declaration."""
+    for code in _admitted:
+        LANGUAGES.pop(code, None)
+    _admitted.clear()
+    folder = root / places.LANGUAGES
+    if not folder.is_dir():
+        return []
+    named = set(editions)
+    problems: list[str] = []
+    found: dict[str, Language] = {}
+    for path in sorted(folder.glob("*.toml")):
+        rel = f"{places.LANGUAGES}/{path.name}"
+        code = path.stem
+        if code in ENGINE:
+            problems.append(
+                f"{rel}: the engine declares {code}; a film declares only a language the engine "
+                "does not hold"
+            )
+            continue
+        if code not in named:
+            problems.append(f"{rel}: no edition of the film names {code}")
+            continue
+        try:
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+            problems.append(f"{rel}: the language declaration cannot load: {error}")
+            continue
+        try:
+            found[code] = parse(code, data)
+        except LanguageError as error:
+            problems.append(f"{rel}: {error}")
+    for language in found.values():
+        missing = sorted(set(language.embedded.values()) - set(LANGUAGES) - set(found))
+        if missing:
+            problems.append(
+                f"{places.LANGUAGES}/{language.code}.toml reads a script in "
+                f"{', '.join(missing)}, which no declaration holds"
+            )
+    if problems:
+        return problems
+    LANGUAGES.update(found)
+    _admitted.update(found)
+    return []
 
 
 def language(code: str) -> Language:

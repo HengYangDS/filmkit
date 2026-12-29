@@ -19,6 +19,8 @@ WRITTEN = ("script", "cast", "readings")
 IDENTITY = "assets/audio/narrator-identity.wav"
 # The folder of the recordings the sound gate is held to (`filmkit.soundtrack.calibration`).
 CALIBRATION = "assets/audio/calibration"
+# The folder of a film's own language declarations, below the film's root.
+LANGUAGES = "languages"
 
 
 class Places(NamedTuple):
@@ -61,3 +63,9 @@ def calibration(code: str, thought: str) -> str:
     """Where a recording that holds the sound gate to a finding in one of an edition's thoughts
     stands, its record beside it by the same name (`filmkit.soundtrack.calibration`)."""
     return f"{CALIBRATION}/{code}-{thought}.wav"
+
+
+def language(code: str) -> str:
+    """Where a film declares a language the engine does not hold: below `languages/`, by its
+    code (`filmkit.languages.admit`)."""
+    return f"{LANGUAGES}/{code}.toml"

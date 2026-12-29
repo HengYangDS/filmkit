@@ -4,6 +4,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **A film declares a language the engine does not hold.** A film may hold `languages/<code>.toml`
+  at its root beside `content/`, in the same form and with the same refusals as the engine's own
+  declarations at `src/filmkit/languages/<code>.toml`. The engine reads the film's declarations when
+  it reads the film, before it judges the film's editions: a declaration for a language the engine
+  declares, or for a code no edition of the film names, is refused, and a refused declaration
+  leaves the language table as it was. A declaration may name the scripts of `scripts.json`, the
+  engine's register rule files, its stemmers, its reading checks and their data.
+  `filmkit.places.language` derives the place.
+
 ### Changed
 
 - **The repository declares its Ruff settings, and `mise run fix` applies them.**
