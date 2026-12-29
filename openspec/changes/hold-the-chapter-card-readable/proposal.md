@@ -24,7 +24,7 @@ at `voice_start − 0.55`, so a 2.005 s chapter pause leaves at most 0.30 s for 
   (0.1, was 0.15) before the chapter's first scene; `opening` is the leave time plus `AHEAD`,
   capped at `voice_start − 0.55` and floored at `s.start`.
 - The timeline starts a chapter's first segment's picture early enough for the hold: `lead =
-  max(PICTURE_LEAD × gap, chapter_hold + 0.85)` seconds before its voice, capped so the outgoing
+max(PICTURE_LEAD × gap, chapter_hold + 0.85)` seconds before its voice, capped so the outgoing
   scene keeps its 0.5 s fade tail (`CHAPTER_TAIL`).
 - `filmkit check` asks a new question, `chapter-pause`: a film whose designed chapter pause is
   shorter than `chapter_hold + CHAPTER_TAIL + 0.85` is a finding naming the edition, the declared

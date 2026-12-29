@@ -14,7 +14,7 @@
       full-opacity window and the `AHEAD` gap on a long pause, the cap on a short one, and the
       sample.
 - [ ] 2.2 `soundtrack/assembly.py` starts a chapter's first segment `max(0.6 × gap, chapter_hold +
-      0.85)` before its voice, capped at `gap − CHAPTER_TAIL` (`CHAPTER_TAIL = 0.5` in
+    0.85)` before its voice, capped at `gap − CHAPTER_TAIL` (`CHAPTER_TAIL = 0.5` in
       `soundtrack/pauses.py`); `tests/soundtrack` holds the start of a chapter and a paragraph
       segment.
 
