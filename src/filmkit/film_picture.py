@@ -274,6 +274,11 @@ class Picture(Declared):
     renders again (`filmkit.picture.qualification`), once a build: every engine release qualifies
     the canvas build it pins, so one edition does. It is the film's first declared edition where
     the declaration names none (`Film.qualified_edition`).
+
+    `chapter_hold` is the seconds a chapter card stands at full opacity before the chapter's
+    first scene begins (`filmkit.picture.library/framing/chapters.js`); the timeline starts a
+    chapter's first segment's picture early enough for it, and `filmkit check` refuses a designed
+    chapter pause that cannot afford it. It is one second where the declaration names none.
     """
 
     fonts: tuple[str, ...] = Field(min_length=1)
@@ -288,6 +293,7 @@ class Picture(Declared):
     qualified_edition: Code | None = None
     timeline_read: Literal["window", "whole"] = "whole"
     reading_lead: float = Field(default=0, ge=0)
+    chapter_hold: float = Field(default=1.0, ge=0.2, le=5.0)
 
     @field_validator("fonts")
     @classmethod

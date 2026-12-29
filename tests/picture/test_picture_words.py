@@ -86,6 +86,7 @@ def test_a_third_language_draws_its_own_picture_words_with_no_engine_code_change
         "caption_size": 40,
         "illustrative": xa.picture.illustrative,
         "chapter_size": 58,
+        "chapter_hold": 0.6,
     }
     zh = picture_rendering.picture_values(Edition("zh"))
     assert (zh["words"], zh["caption_size"], zh["illustrative"]) == (

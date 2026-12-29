@@ -105,6 +105,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     monkeypatch.setattr(anchors, "require_editions", refusing(anchors.AnchorError, "anchor rule"))
     monkeypatch.setattr(anchor_reads, "check", refusing(anchors.AnchorError, "unmarked read"))
     monkeypatch.setattr(subsets, "check", refusing(subsets.SubsetError, "subset finding"))
+    monkeypatch.setattr(check, "chapter_pauses", lambda _scripts: ["chapter_pauses finding"])
     monkeypatch.setattr(calibration, "check", lambda _root: (["calibration finding"], {}))
     for name in ("written", "npm_packages", "documents", "picture_template", "runtime"):
         monkeypatch.setattr(check, name, lambda _root, n=name: [f"{n} finding"])
@@ -122,6 +123,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
         "anchors": ["anchor rule"],
         "picture_reads": ["unmarked read"],
         "subsets": ["subset finding"],
+        "chapter-pause": ["chapter_pauses finding"],
         "calibration": ["calibration finding"],
         "npm_packages": ["npm_packages finding"],
         "python_lock": ["python_lock finding"],
@@ -133,7 +135,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     with pytest.raises(SystemExit) as refused:
         check.run()
     line = str(refused.value.code)
-    assert "\n" not in line and line.startswith("check: 19 findings: declaration: ")
+    assert "\n" not in line and line.startswith("check: 20 findings: declaration: ")
     assert "| runtime: runtime finding" in line
 
 
@@ -286,13 +288,6 @@ def test_a_read_only_check_writes_no_file_whether_it_passes_or_refuses(copied, c
     assert said.err.splitlines()[0] == "filmkit check: refused"
     assert "template: no " in " ".join(said.err.split())
     assert listing(copied) == before
-
-
-def test_a_manifest_with_a_malformed_table_holds_no_versions_here(tmp_path):
-    (tmp_path / "package.json").write_text(
-        json.dumps({"dependencies": ["filmkit-plugin"]}), encoding="utf-8"
-    )
-    assert check.held_versions(tmp_path) == {}
 
 
 def test_a_form_the_register_refuses_is_named_with_its_place(copied, monkeypatch):

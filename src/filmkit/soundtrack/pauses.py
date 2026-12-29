@@ -38,6 +38,14 @@ from filmkit.soundtrack.quiet import (
 
 # A segment's picture starts this share of its gap before its voice.
 PICTURE_LEAD = 0.6
+# At a chapter boundary the outgoing scene keeps this tail after its last word, the fade it leaves
+# over in the films' playback; a chapter's first segment starts its picture no earlier than this
+# tail after the last word.
+CHAPTER_TAIL = 0.5
+# What the chapter card needs after its segment's picture starts: ink-in to full opacity, its
+# declared chapter_hold, the scene's departure ahead of it and the scene's nine-tenths lead
+# (framing/chapters.js: CARD_IN - CARD_LEAD + AHEAD + 0.55).
+CARD_BEAT = 0.85
 # A soft edge (peak at most -24 dBFS) beside digital silence fades over 10 ms instead
 # of stopping on a step.
 EDGE_PCM = 2048

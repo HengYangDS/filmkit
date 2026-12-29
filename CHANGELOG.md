@@ -4,6 +4,16 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **A film declares how long its chapter card stands at full opacity.** `[picture] chapter_hold`
+  (seconds, 0.2 to 5, 1.0 where the declaration names none) is handed to the page as
+  `film.picture.chapter_hold`. The library's `framing/chapters.js` holds the card fully opaque for
+  that time and begins the chapter's first scene 0.1 s after the card starts to leave (was 0.15 s),
+  and the timeline starts a chapter's first segment's picture `max(0.6 x gap, chapter_hold + 0.85)`
+  seconds before its voice, leaving the outgoing scene's 0.5 s fade tail. `filmkit check` asks
+  `chapter-pause`: a designed chapter pause shorter than `chapter_hold + 1.35` s is a finding.
+
 ## [0.55.1] - 2026-12-29
 
 ### Fixed

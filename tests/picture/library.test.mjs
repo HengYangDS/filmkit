@@ -63,6 +63,7 @@ const TIMELINE = {
   picture: {
     caption_size: 36,
     chapter_size: 60,
+    chapter_hold: 1.0,
     illustrative: "示意",
     words: { title: "证据" },
   },
@@ -397,6 +398,36 @@ test("chapters.js opens each chapter with its card and running head", () => {
   assert.equal(first.text, "01  系统");
   assert.equal(first.color, P.muted);
   assert.ok(near(first.alpha, 0.8 * lib.easing.ease(0.5 / 0.6)));
+});
+
+test("chapters.js holds the card fully opaque for chapter_hold and begins the scene 0.1 s after it leaves", () => {
+  const ch = lib.chapters;
+  const s3 = {
+    id: "s3",
+    chapter: "c1",
+    start: 10.6,
+    end: 14,
+    voice_start: 12.5,
+    voice_end: 13.5,
+    utterance_groups: [],
+    words: [],
+  };
+  TIMELINE.segments.push(s3);
+  const shownAt = (t) => {
+    reset("s3");
+    renderAt(t, () => ch.chapterCard(s3, t));
+    return lib.canvas.layout.texts[0].alpha;
+  };
+  try {
+    assert.equal(ch.opensChapter(s3), true);
+    assert.ok(near(ch.opening(s3), 11.9));
+    assert.ok(shownAt(10.7) < 1);
+    assert.ok(near(shownAt(10.8), 1));
+    assert.ok(near(shownAt(11.8), 1));
+    assert.ok(shownAt(11.81) < 1);
+  } finally {
+    TIMELINE.segments.pop();
+  }
 });
 
 test("chapters.js places the illustrative chip unless a measuring pass surveys the scene", () => {

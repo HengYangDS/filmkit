@@ -54,6 +54,8 @@ from filmkit.soundtrack.level import (
     program_gain,
 )
 from filmkit.soundtrack.pauses import (
+    CARD_BEAT,
+    CHAPTER_TAIL,
     PICTURE_LEAD,
     allocate_designed_gaps,
     begin_clip,
@@ -372,15 +374,28 @@ def gap_seconds(kinds: list[str], gaps: list[int]) -> list[dict]:
     return [{"kind": kind, "seconds": gap / RATE} for kind, gap in zip(kinds, gaps, strict=True)]
 
 
+def _picture_lead(gap: int, kind: str) -> float:
+    """The seconds a segment's picture starts before its voice: PICTURE_LEAD of its gap; at a
+    chapter boundary at least what the chapter card's beat needs (the card's ink-in to full
+    opacity, the film's declared chapter_hold, the scene's departure and its lead), and never
+    the outgoing scene's fade tail (CHAPTER_TAIL)."""
+    seconds = gap / RATE
+    if kind != "chapter":
+        return PICTURE_LEAD * seconds
+    return min(
+        seconds - CHAPTER_TAIL, max(PICTURE_LEAD * seconds, FILM.picture.chapter_hold + CARD_BEAT)
+    )
+
+
 def _timed_segment(clip: Clip, gap: int, kind: str, begin: float, end: float) -> dict:
     """The timeline segment of a laid-out clip: its picture and voice times and its words.
 
     The segment after the opening gap starts the film's picture; a later segment's picture
-    starts within its gap, before its voice.
+    starts within its gap, before its voice, by `_picture_lead`.
     """
     return {
         **clip.segment,
-        "start": 0.0 if kind == "opening" else begin - PICTURE_LEAD * gap / RATE,
+        "start": 0.0 if kind == "opening" else begin - _picture_lead(gap, kind),
         "voice_start": begin,
         "voice_end": end,
         "gap_before": gap / RATE,

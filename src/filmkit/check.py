@@ -106,6 +106,7 @@ QUESTIONS = (
     "anchors",
     "picture_reads",
     "subsets",
+    "chapter-pause",
     "calibration",
     "npm_packages",
     "python_lock",
@@ -551,6 +552,7 @@ def words(
         "anchors": lines(anchors.require_editions, anchors.AnchorError),
         "picture_reads": [],
         "subsets": lines(lambda: subsets.check(film.FILM.picture), subsets.SubsetError),
+        "chapter-pause": chapter_pauses(scripts),
     }
     try:
         with contextlib.nullcontext() if write else tools.outside_the_film():
@@ -558,6 +560,26 @@ def words(
     except anchors.AnchorError as error:
         found["picture_reads"], reads = str(error).splitlines(), "refuse"
     return found, reads, read
+
+
+def chapter_pauses(scripts: dict) -> list[str]:
+    """The findings of `chapter-pause`: each edition whose declared designed chapter pause is
+    shorter than the least pause that affords the film's declared chapter_hold -- the outgoing
+    scene's fade tail (CHAPTER_TAIL), the chapter card's beat (CARD_BEAT) and the hold."""
+    from filmkit.soundtrack.pauses import CARD_BEAT, CHAPTER_TAIL
+
+    hold = film.FILM.picture.chapter_hold
+    least = round(hold + CARD_BEAT + CHAPTER_TAIL, 3)
+    found = []
+    for code, script in scripts.items():
+        pauses = (script.get("voice_performance") or {}).get("designed_pauses") or {}
+        pause = pauses.get("chapter")
+        if isinstance(pause, (int, float)) and not isinstance(pause, bool) and pause < least:
+            found.append(
+                f"{code}: the designed chapter pause is {pause:g} s, shorter than the {least:g} s"
+                f" a chapter_hold of {hold:g} s needs"
+            )
+    return found
 
 
 def unqualified(root: Path) -> list[str]:

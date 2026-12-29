@@ -1,6 +1,6 @@
 """The values the page reads under `film.picture`: an edition's picture words and caption size from
-`content/<code>/picture.json`, and its language's `illustrative` word and `chapter_size`
-(`filmkit.languages`). One reader serves the stage's film data (`filmkit.picture.rendering`), the
+`content/<code>/picture.json`, its language's `illustrative` word and `chapter_size`
+(`filmkit.languages`), and the film's declared `chapter_hold` (`filmkit.film_picture`). One reader serves the stage's film data (`filmkit.picture.rendering`), the
 timeline the checks before narration draw (`filmkit.narration.anchors`), and the headless picture
 tools, which open the assembled timeline, which holds no `picture`, and read the file
 `FILMKIT_PICTURE` names."""
@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import filmkit.repository as repository
+from filmkit.film import FILM
 from filmkit.picture.errors import PictureError
 
 if TYPE_CHECKING:
@@ -49,6 +50,7 @@ def picture_values(edition: Edition) -> dict:
         "caption_size": caption,
         "illustrative": language.illustrative,
         "chapter_size": language.chapter_size,
+        "chapter_hold": FILM.picture.chapter_hold,
     }
 
 

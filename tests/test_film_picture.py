@@ -316,3 +316,17 @@ def test_a_timeline_read_or_lead_other_than_declared_is_refused_naming_its_field
     rewrite(declared, "drafts = true\n", f"drafts = true\n{line}\n")
     with pytest.raises(FilmError, match=line.split(" =")[0]):
         film.load(declared)
+
+
+def test_the_chapter_hold_defaults_to_one_second_and_is_declared_in_picture(declared):
+    rewrite(declared, "chapter_hold = 0.6\n", "")
+    assert film.load(declared).picture.chapter_hold == 1.0
+    rewrite(declared, "drafts = true\n", "drafts = true\nchapter_hold = 1.2\n")
+    assert film.load(declared).picture.chapter_hold == 1.2
+
+
+@pytest.mark.parametrize("value", ["0.1", "5.5", "nan"])
+def test_a_chapter_hold_outside_its_range_is_refused_naming_its_field(declared, value):
+    rewrite(declared, "chapter_hold = 0.6\n", f"chapter_hold = {value}\n")
+    with pytest.raises(FilmError, match="chapter_hold"):
+        film.load(declared)

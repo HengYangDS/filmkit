@@ -76,6 +76,9 @@ clarity_minimum_db = 16.0
 # audits of every frame declares no drafts.
 [picture]
 drafts = true
+# The sample's own chapter card (picture/film/playback.js) is not the library's; it declares the
+# hold its 2.0 s English chapter pause affords.
+chapter_hold = 0.6
 fonts = [
   "assets/fonts/noto-sans-cjk-sc-subset-regular.otf",
   "assets/fonts/noto-sans-cjk-sc-subset-bold.otf",

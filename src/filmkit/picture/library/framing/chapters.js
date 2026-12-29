@@ -16,24 +16,24 @@ export const opensChapter = (s) => {
   return i > 0 && film.segments[i - 1].chapter !== s.chapter;
 };
 /* A chapter opens on its card, one centred line that stands still, and its first scene begins as the card leaves: 0.75 s
- * before the first word, so the scene stands whole on that word, or up to 0.2 s later where the chapter pause is short,
- * so the card has stood CARD_STANDS seconds and the scene still stands at nine tenths on the word. Within a chapter a
- * scene begins under the dissolve. The card inks in from CARD_LEAD before its segment, once the previous chapter's last
- * scene has faded below a tenth, so the two never show together. */
+ * before the first word, so the scene stands whole on that word, or later where the chapter pause is short, so the
+ * card has been fully shown for the film's declared chapter_hold (film.picture.chapter_hold) and the scene still
+ * stands at nine tenths on the word. Within a chapter a scene begins under the dissolve. The card inks in from
+ * CARD_LEAD before its segment, once the previous chapter's last scene has faded below a tenth, so the two never show
+ * together; it is fully opaque CARD_IN - CARD_LEAD after the segment starts and stands there for chapter_hold. */
 const CARD_IN = 0.3,
   CARD_LEAD = 0.1,
   CARD_OUT = 0.35,
-  CARD_STANDS = 0.6,
-  AHEAD = 0.15;
+  AHEAD = 0.1;
+/* The card begins to leave AHEAD of the scene, so the scene's marks are faint while the card still reads. */
+const cardLeaves = (s) => s.start - CARD_LEAD + CARD_IN + film.picture.chapter_hold;
 export const opening = (s) =>
   opensChapter(s)
     ? Math.max(
         s.start,
-        Math.min(s.voice_start - 0.55, Math.max(s.voice_start - 0.75, s.start + CARD_STANDS)),
+        Math.min(s.voice_start - 0.55, Math.max(s.voice_start - 0.75, cardLeaves(s) + AHEAD)),
       )
     : s.start - 0.25;
-/* The card begins to leave AHEAD of the scene, so the scene's marks are faint while the card still reads. */
-const cardLeaves = (s) => opening(s) - AHEAD;
 /* A chapter opens on one centred line, its number and title, with a short rule beneath, once the previous chapter has
  * faded. Nothing of it travels: the card dissolves where it stands over CARD_OUT seconds while the running head, the
  * same words, fades in at its own place in the head band (see runningHead). The head stands in the muted colour at HEAD_INK
