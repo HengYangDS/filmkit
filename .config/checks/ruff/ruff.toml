@@ -1,0 +1,17 @@
+# The repository's Ruff settings, the carrier the pre-commit format check, the proof's
+# `source-format` gate and `mise run fix` read: 100 columns and the shipped format settings, so a
+# local formatter run writes the form the gate accepts. The lint selection is the one the
+# `native-static` gate applies to `src` and `tests`.
+cache-dir = "build/runtime/tool-cache/ruff"
+line-length = 100
+target-version = "py314"
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+skip-magic-trailing-comma = false
+docstring-code-format = true
+
+[lint]
+select = ["E", "F", "B", "I", "UP"]

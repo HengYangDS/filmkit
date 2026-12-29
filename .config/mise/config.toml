@@ -29,17 +29,19 @@ run = [
 ]
 
 [tasks.check]
-description = "Run the proof's static gates, then the engine's Node suite and its Python suite"
+description = "Run the proof's static gates, the repository-convention tests, then the engine's Node suite and its Python suite"
 depends = ["check:dependencies"]
 run = [
   "ethos prove --readiness --execute",
+  "uv run --python 3.14 --frozen --offline --group dev python -m pytest -q -c .config/checks/pytest/pytest.toml --rootdir=. tests/test_surface.py tests/test_film_layout.py tests/test_gates_registry.py",
   "npm test",
   "uv run --python 3.14 --frozen --offline --group dev python -m pytest -q -c .config/checks/pytest/pytest.toml --rootdir=. tests",
 ]
 
 [tasks.fix]
-description = "Apply the Markdown formatter to the files it owns and write the engine's record of what it was released on"
+description = "Apply the Python and Markdown formatters to the files they own and write the engine's record of what it was released on"
 run = [
+  "uv run --python 3.14 --frozen --offline --group dev ruff format --config .config/checks/ruff/ruff.toml src tests",
   "npm run format:markdown",
   "uv run --python 3.14 --frozen --offline python -m filmkit.released",
 ]

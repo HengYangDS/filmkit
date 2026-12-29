@@ -109,22 +109,36 @@ def test_the_page_s_carrier_of_the_sources_the_engine_writes_is_the_sample_s():
     assert sample == {**stated, "paths": below, "validation_owner": "sample-sources"}
 
 
-def test_the_whole_check_runs_the_proof_s_readiness_gates_before_the_suites():
+def test_the_whole_check_runs_the_proof_s_readiness_gates_then_the_conventions_before_the_suites():
     """`mise run check` starts with the proof's readiness tier and keeps no static step of its
-    own, so that the proof's static rules have one owner."""
+    own, so that the proof's static rules have one owner; the repository-convention tests then
+    fail the check in seconds, before either suite."""
     tasks = tomllib.loads((ENGINE / ".config/mise/config.toml").read_text(encoding="utf-8"))[
         "tasks"
     ]
     check = tasks["check"]
     assert check["description"] == (
-        "Run the proof's static gates, then the engine's Node suite and its Python suite"
+        "Run the proof's static gates, the repository-convention tests, then the engine's Node"
+        " suite and its Python suite"
     )
     assert check["depends"] == ["check:dependencies"]
+    pytest_command = (
+        "uv run --python 3.14 --frozen --offline --group dev python -m pytest -q"
+        " -c .config/checks/pytest/pytest.toml --rootdir=. "
+    )
     assert check["run"] == [
         "ethos prove --readiness --execute",
+        pytest_command
+        + "tests/test_surface.py tests/test_film_layout.py tests/test_gates_registry.py",
         "npm test",
+        pytest_command + "tests",
+    ]
+    fix = tasks["fix"]
+    assert fix["run"] == [
         (
-            "uv run --python 3.14 --frozen --offline --group dev python -m pytest -q"
-            " -c .config/checks/pytest/pytest.toml --rootdir=. tests"
+            "uv run --python 3.14 --frozen --offline --group dev ruff format"
+            " --config .config/checks/ruff/ruff.toml src tests"
         ),
+        "npm run format:markdown",
+        "uv run --python 3.14 --frozen --offline python -m filmkit.released",
     ]

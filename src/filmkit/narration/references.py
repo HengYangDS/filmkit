@@ -253,7 +253,7 @@ def _refusals(cast_path: str, reference: str) -> list[str]:
     (`filmkit.declared_sources.cast_loaded`)."""
     try:
         cast = repository.read(cast_path)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return []
     if not isinstance(cast, dict):
         return []

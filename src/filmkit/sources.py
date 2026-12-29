@@ -92,7 +92,7 @@ def receipt(pinned: dict) -> dict | None:
     member paths, in their order; None where there is none or it names others."""
     try:
         held = json.loads((repository.ROOT / receipt_path(pinned["commit"])).read_text("utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     listed = held.get("members") if isinstance(held, dict) else None
     if not isinstance(listed, list) or not all(isinstance(member, dict) for member in listed):

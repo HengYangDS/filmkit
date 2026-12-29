@@ -223,7 +223,7 @@ def problems(root: Path, declared: dict) -> list[str]:
         path = f"{folder}/{SCRIPT}"
         try:
             value = json.loads((root / path).read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, ValueError):
+        except OSError, UnicodeDecodeError, ValueError:
             continue
         if isinstance(value, dict):
             scripts[path] = value

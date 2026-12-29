@@ -113,7 +113,7 @@ class Meter:
                 listed = subprocess.run(
                     PS, capture_output=True, text=True, check=True, timeout=SAMPLE_SECONDS
                 ).stdout
-            except (OSError, subprocess.SubprocessError):
+            except OSError, subprocess.SubprocessError:
                 continue
             self.samples.append(tree_percent(listed, os.getpid()))
 

@@ -360,7 +360,7 @@ def part_digest(part: Part, found: os.stat_result) -> str:
     data = part.path.read_bytes()
     try:
         value = json.loads(data)
-    except (UnicodeDecodeError, ValueError, RecursionError):
+    except UnicodeDecodeError, ValueError, RecursionError:
         value = None
     return canonical(read(value)) if isinstance(value, dict) else hashlib.sha256(data).hexdigest()
 

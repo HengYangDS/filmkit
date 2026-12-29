@@ -275,7 +275,7 @@ def _found(linted: subprocess.CompletedProcess) -> list[dict]:
         found = json.loads(printed)
         alerts = [alert for held in found.values() for alert in held]
         severities = [alert["Severity"] for alert in alerts]
-    except (ValueError, AttributeError, TypeError, KeyError):
+    except ValueError, AttributeError, TypeError, KeyError:
         message = f"Vale printed no JSON object of alerts: {' '.join(printed.split())[:120]}"
         raise RegisterError(message) from None
     if status == 1 and "error" not in severities:
@@ -291,7 +291,7 @@ def _alert(found: dict, table: dict[int, tuple[str, str]]) -> _Alert:
     """One alert of Vale's at its place, whose span must hold its form."""
     try:
         where, text = table[found["Line"]]
-    except (KeyError, TypeError):
+    except KeyError, TypeError:
         message = f"Vale reported an alert that names no place: {json.dumps(found)[:120]}"
         raise RegisterError(message) from None
     form, severity, rule, said = (found.get(k) for k in ("Match", "Severity", "Check", "Message"))

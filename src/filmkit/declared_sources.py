@@ -77,7 +77,7 @@ def prompt_problems(root: Path, declared: dict) -> list[str]:
         return []
     try:
         text = (root / prompt).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return []
     from filmkit.places import CAST, SCRIPT, places
 
@@ -146,7 +146,7 @@ def entry_problems(root: Path, declared: dict) -> list[str]:
         return []
     try:
         text = (root / page).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return []
     tags = {code: languages.LANGUAGES[code].tag for code in editions if code in languages.LANGUAGES}
     return entry.problems(text, tags, page)
@@ -157,7 +157,7 @@ def _json(path: Path) -> object:
     malformed is a problem of the declaration or of the step that reads it, not of this one."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError):
+    except OSError, UnicodeDecodeError, ValueError:
         return None
 
 
@@ -166,7 +166,7 @@ def _toml(path: Path) -> object:
     malformed is a problem of the declaration or of the step that reads it, not of this one."""
     try:
         return tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+    except OSError, UnicodeDecodeError, tomllib.TOMLDecodeError:
         return None
 
 
@@ -485,7 +485,7 @@ def _text(path: Path) -> str | None:
     """A source's text, every byte as it stands, or None where it cannot be read."""
     try:
         return path.read_bytes().decode("utf-8")
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return None
 
 

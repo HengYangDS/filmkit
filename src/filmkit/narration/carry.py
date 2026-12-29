@@ -327,7 +327,7 @@ def _heard(folders: list[Path], index: int, take: str, planned: dict) -> Kept | 
                 continue
             try:
                 recording = group_path(entry["path"], root)
-            except (RetainedUtteranceError, TypeError):
+            except RetainedUtteranceError, TypeError:
                 continue
             if repository.sha(recording) == take:
                 return Kept(path, take)
