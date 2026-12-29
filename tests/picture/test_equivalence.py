@@ -263,6 +263,7 @@ def test_the_proof_runs_first_and_binds_its_sources(pictures):
         "caption_size": 26,
         "illustrative": "示意",
         "chapter_size": 60,
+        "chapter_hold": 0.6,
     }
     assert record["picture_values_sha256"] == repository.sha(edition.places.picture)
     assert (record["verdict"], record["findings"]) == ("pass", [])

@@ -69,6 +69,7 @@ def test_staging_twice_writes_the_same_complete_document(code):
             "caption_size": 36,
             "illustrative": {"zh": "示意", "en": "Illustrative"}[code],
             "chapter_size": {"zh": 60, "en": 54}[code],
+            "chapter_hold": 0.6,
         },
     }
     assert [(member["path"], member["source"]) for member in binding["members"]] == [

@@ -72,9 +72,10 @@ NARRATED = (*LOADED, "pronunciation")
 # (`narration.selection`); its own edition's hearings besides (`selected`).
 SELECTED = (*NARRATED, FLOW_AND_TERMS)
 # The assembly's: the pronunciation that derives each segment's spoken text in its timeline
-# (`film.timeline_values`), and the narration's flow and terms, which the assembled speech is held
-# to (`soundtrack.assembly`).
-ASSEMBLED = (*NARRATED, FLOW_AND_TERMS)
+# (`film.timeline_values`), the narration's flow and terms, which the assembled speech is held
+# to (`soundtrack.assembly`), and the picture's declared chapter_hold, which sets a chapter's
+# picture lead (`_picture_lead`).
+ASSEMBLED = (*NARRATED, FLOW_AND_TERMS, "picture")
 # The sound gate's: the reading rate's exceptions (`captions`) and its own lines, the margin and
 # the kept thoughts (`sound`), with each edition's floor in the edition's part (`soundtrack.gates`,
 # `soundtrack.clarity`); its own edition's hearings besides where it reads them (`gated`).
