@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-29
+
 ### Added
 
 - **A film declares how long its chapter card stands at full opacity.** `[picture] chapter_hold`
@@ -1665,7 +1667,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.55.1...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.56.0...HEAD
+[0.56.0]: https://github.com/HengYangDS/filmkit/compare/v0.55.1...v0.56.0
 [0.55.1]: https://github.com/HengYangDS/filmkit/compare/v0.55.0...v0.55.1
 [0.55.0]: https://github.com/HengYangDS/filmkit/compare/v0.54.0...v0.55.0
 [0.54.0]: https://github.com/HengYangDS/filmkit/compare/v0.53.1...v0.54.0
