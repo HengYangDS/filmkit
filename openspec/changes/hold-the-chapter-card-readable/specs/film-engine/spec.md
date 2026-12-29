@@ -1,4 +1,4 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: A film declares its picture values
 
@@ -10,8 +10,6 @@ hand it to the page as `film.picture.chapter_hold` with the edition's other pict
 
 - **WHEN** a film's `[picture]` names no `chapter_hold`
 - **THEN** its films declare `film.picture.chapter_hold` 1.0
-
-## ADDED Requirements
 
 ### Requirement: A chapter's first segment starts its picture where the card's hold needs it
 
@@ -40,5 +38,6 @@ names the edition, the declared pause, the declared hold and the least chapter p
 
 #### Scenario: The sample film
 
-- **WHEN** `filmkit check` runs on the sample film, whose chapter pause is 2.5 s
+- **WHEN** `filmkit check` runs on the sample film, which declares `chapter_hold = 0.6` s
+  and chapter pauses of 2.0 s and 2.5 s
 - **THEN** `chapter-pause` reports no finding
