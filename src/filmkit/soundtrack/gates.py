@@ -258,10 +258,10 @@ def sound_findings(clarity_measured: dict, endings_measured: dict) -> list[str]:
 PREVIOUS_MARGIN_DB = 0.3
 
 
-def previous_path() -> Path | None:
-    """The previous edition's sound gate record the film declares at `sound.previous`, relative to
-    the film's root unless absolute; None where the film declares none."""
-    previous = FILM.sound.previous
+def previous_path(edition: Edition) -> Path | None:
+    """The edition's previous sound gate record the film declares at `sound.previous.<code>`,
+    relative to the film's root unless absolute; None where the film declares none for it."""
+    previous = FILM.sound.previous.get(edition.code)
     if previous is None:
         return None
     path = Path(previous)
@@ -283,24 +283,28 @@ def previous_rows(path: Path) -> dict[str, dict]:
         raise AssemblyError(f"{where} cannot be read as JSON: {error}") from None
     clarity = record.get("clarity") if isinstance(record, dict) else None
     thoughts = clarity.get("thoughts") if isinstance(clarity, dict) else None
-    rows = (
-        [row for row in thoughts if isinstance(row, dict) and "id" in row]
-        if isinstance(thoughts, list)
-        else None
-    )
-    if rows is None or len(rows) != len(thoughts):
+    if not isinstance(thoughts, list):
         raise AssemblyError(f"{where} holds no clarity thoughts rows")
-    return {row["id"]: row for row in rows}
+    rows = {}
+    for row in thoughts:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+            raise AssemblyError(f"{where} holds a clarity thoughts row without an id")
+        name, take, cpp = row["id"], row.get("take_sha256"), row.get("cpp_db")
+        if take is not None and not isinstance(take, str):
+            raise AssemblyError(f"{where} thought {name} states take_sha256 of another form")
+        if cpp is not None and (isinstance(cpp, bool) or not isinstance(cpp, int | float)):
+            raise AssemblyError(f"{where} thought {name} states cpp_db of another form")
+        rows[name] = row
+    return rows
 
 
-def previous_findings(measured: dict, path: Path, margin: float) -> list[str]:
+def previous_findings(rows: dict[str, dict], measured: dict, margin: float) -> list[str]:
     """Each thought whose selected take differs from the previous edition's and whose clarity on
     the soundtrack reads lower than the previous edition's by more than `margin`, in one finding
     naming the thought, both readings, the margin and both takes."""
-    previous = previous_rows(path)
     found = []
     for row in measured.get("thoughts", []):
-        name, before = row["id"], previous.get(row["id"])
+        name, before = row["id"], rows.get(row["id"])
         if before is None:
             continue
         old_take, new_take = before.get("take_sha256"), row.get("take_sha256")
@@ -330,7 +334,7 @@ def bound_inputs(edition: Edition) -> dict[str, Path]:
         "timeline_sha256": edition.timeline,
         "assembly_sha256": edition.audio_assembly,
     }
-    previous = previous_path()
+    previous = previous_path(edition)
     if previous is not None:
         found |= {"previous_sha256": previous}
     return found
@@ -347,21 +351,23 @@ def check_sound(edition: Edition) -> dict:
     """Measure the edition's assembled soundtrack, write its gate record and refuse a finding."""
     timeline = repository.read(edition.timeline)
     assembly = repository.read(edition.audio_assembly)
-    previous = previous_path()
-    if previous is not None:
-        previous_rows(previous)
+    previous = previous_path(edition)
+    rows = previous_rows(previous) if previous is not None else None
     bound = bindings(edition)
-    takes, assembled = selected_takes(edition)
-    held = {name: digest for name, digest in takes.items() if name in assembled}
-    clarity_measured = clarity.voice_clarity(edition.code, edition.soundtrack, timeline, held)
+    if rows is not None:
+        takes, assembled = selected_takes(edition)
+        held = {name: digest for name, digest in takes.items() if name in assembled}
+        clarity_measured = clarity.voice_clarity(edition.code, edition.soundtrack, timeline, held)
+    else:
+        clarity_measured = clarity.voice_clarity(edition.code, edition.soundtrack, timeline)
     endings_measured = endings.endings(edition, timeline, assembly)
     onsets = sentence_onsets(edition.soundtrack, timeline, assembly)
     findings = sound_findings(clarity_measured, endings_measured)
     findings += thought_findings(edition, clarity_measured)
-    if previous is not None:
+    if rows is not None:
         margin = FILM.sound.previous_margin_db
         findings += previous_findings(
-            clarity_measured, previous, PREVIOUS_MARGIN_DB if margin is None else margin
+            rows, clarity_measured, PREVIOUS_MARGIN_DB if margin is None else margin
         )
     findings += rate_findings(edition, timeline["captions"])
     findings += onset_findings(onsets)

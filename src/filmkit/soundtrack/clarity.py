@@ -196,17 +196,20 @@ def thought_rows(
     takes: dict[str, str] | None = None,
 ) -> list[dict]:
     """Every thought's record, named `segment.thought`, from the kept frames of each grid and
-    marked against `thought_floor`, with `take_sha256` the audio SHA-256 of the selected take it
-    names in `takes`, null where none stands."""
-    return [
-        {
-            "id": f"{segment['id']}.{number}",
-            **phased([within(frames, start, end) for frames in grids], thought_floor),
-            "take_sha256": (takes or {}).get(f"{segment['id']}.{number}"),
-        }
-        for segment in timeline["segments"]
-        for number, (start, end) in enumerate(thought_spans(segment), 1)
-    ]
+    marked against `thought_floor`; where `takes` is given, each also states `take_sha256`, the
+    audio SHA-256 of the selected take it names, null where none stands."""
+    rows = []
+    for segment in timeline["segments"]:
+        for number, (start, end) in enumerate(thought_spans(segment), 1):
+            name = f"{segment['id']}.{number}"
+            row = {
+                "id": name,
+                **phased([within(frames, start, end) for frames in grids], thought_floor),
+            }
+            if takes is not None:
+                row["take_sha256"] = takes.get(name)
+            rows.append(row)
+    return rows
 
 
 def report(
@@ -217,8 +220,8 @@ def report(
     takes: dict[str, str] | None = None,
 ) -> dict:
     """The clarity of 16 kHz samples: the soundtrack and each segment against `floor`, and each
-    thought against `thought_floor`, None where the film holds no thought to a line; each thought
-    names the selected take `takes` gives it, where the soundtrack holds one."""
+    thought against `thought_floor`, None where the film holds no thought to a line; where
+    `takes` is given, each thought names its `take_sha256`."""
     samples = np.asarray(samples, dtype=np.float64)
     level = threshold(samples)
     grids = [kept_frames(samples, level, phase) for phase in PHASES]

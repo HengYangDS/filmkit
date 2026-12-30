@@ -9,8 +9,8 @@ what the viewer hears.
 
 ## What Changes
 
-- `[sound]` gains `previous`, a path to the previous edition's sound gate record, and
-  `previous_margin_db` (default 0.3 dB).
+- `[sound]` gains `previous`, a table of each edition's path to its previous sound gate record,
+  and `previous_margin_db` (default 0.3 dB).
 - The sound gate record states each thought's selected take's audio SHA-256, and binds the
   previous record where one is declared.
 - `check-sound` refuses a thought whose take changed and whose clarity on the assembled
@@ -33,4 +33,4 @@ None.
 ## Impact
 
 `src/filmkit/film.py`, `src/filmkit/soundtrack/clarity.py`, `src/filmkit/soundtrack/gates.py`,
-`src/filmkit/graph/bindings.py`, `docs/film-layout.md`, `CHANGELOG.md` and tests.
+`docs/film-layout.md`, `CHANGELOG.md` and tests.

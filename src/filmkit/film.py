@@ -239,20 +239,22 @@ class Review(Declared):
 
 class Sound(Declared):
     """The sound gate's lines: the margin under an edition's clarity floor that a single thought
-    may read, and the thoughts the film keeps under it.
+    may read, the thoughts the film keeps under it, and each edition's previous sound gate record
+    a retake is compared with.
 
     A single thought varies about its segment, so a film may keep a thought under the edition's
     floor by a `clarity_exceptions` entry, and with `clarity_thought_margin_db` states the line no
     kept thought may read under, the floor less that margin (`filmkit.soundtrack.gates`). A
     margin of zero holds every thought to the floor itself, and such a film keeps none.
+    `previous`, keyed by each edition's code, names that edition's previous sound gate record (a
+    path relative to the film's root or absolute): a retake is compared on the soundtrack with
+    the take it replaces (decision 7 of decide-before-heavy-work), refusing one that reads lower
+    by more than `previous_margin_db`, 0.3 dB where the film states none.
     """
 
     clarity_thought_margin_db: Annotated[float, Field(ge=0, le=6)] | None = None
     clarity_exceptions: tuple[ClarityException, ...] = ()
-    # The previous edition's sound gate record (a path relative to the film's root or absolute):
-    # a retake is compared on the soundtrack with the take it replaces (decision 7 of
-    # decide-before-heavy-work), refusing one that reads lower by more than `previous_margin_db`.
-    previous: str | None = None
+    previous: dict[Code, str] = Field(default_factory=dict)
     previous_margin_db: Annotated[float, Field(ge=0, le=6)] | None = None
 
     @model_validator(mode="after")
@@ -274,7 +276,7 @@ class Sound(Declared):
         if len(set(names)) != len(names):
             message = "sound.clarity_exceptions names a thought of one edition twice"
             raise ValueError(message)
-        if self.previous_margin_db is not None and self.previous is None:
+        if self.previous_margin_db is not None and not self.previous:
             message = "sound.previous_margin_db needs sound.previous"
             raise ValueError(message)
         return self
@@ -622,6 +624,7 @@ class Film(Declared):
                 self.picture.qualified_edition or next(iter(self.editions))
             ],
             "sound.clarity_exceptions": [e.edition for e in self.sound.clarity_exceptions],
+            "sound.previous": list(self.sound.previous),
             "narration.flow.exceptions": [e.edition for e in self.narration.flow.exceptions],
             "narration.terms": [code for t in self.narration.terms for code in t.reference],
             "narration.heard": [record.edition for record in self.narration.heard],
