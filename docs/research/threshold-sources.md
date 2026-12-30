@@ -4,10 +4,10 @@ role: research
 state: canonical
 relations:
   projects:
-    - ../openspec/specs/picture-motion/spec.md
-    - ../openspec/specs/picture-detail/spec.md
-    - ../openspec/specs/sound-gates/spec.md
-    - ../openspec/specs/caption-text/spec.md
+    - ../../openspec/specs/picture-motion/spec.md
+    - ../../openspec/specs/picture-detail/spec.md
+    - ../../openspec/specs/sound-gates/spec.md
+    - ../../openspec/specs/caption-text/spec.md
 ---
 
 # The sources of the threshold lines
@@ -17,9 +17,9 @@ Research date 2026-12-30. Review by 2027-06-30, or when a line below changes.
 Question: where did the pace line, the row floor, the step between adjacent thoughts and the
 reading rate come from, and what does each line not cover?
 
-These four values are lines of the engine's gates that came from a review record of a film and
-that more than one film is held to. Decision 10 of `decide-before-heavy-work` keeps their sources
-in one page so that the films cite one reading of each.
+These four values are lines the engine reads or a film declares, each taken from a review record
+of a film and each used or declared by more than one film. Decision 10 of `decide-before-heavy-work`
+keeps their sources in one page so that the films cite one reading of each.
 
 ## Method
 
@@ -49,12 +49,12 @@ What it does not cover:
 
 ## The row floor: 1.5 em
 
-| Field            | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| In the engine    | `picture.spacing.row` in `content/film.toml`, an em floor of the smaller face; `picture/rules/rows.mjs` finds a pair of neighbouring names on one row under it. `--gate-row-gaps` and `[picture] gate_row_gaps` are withdrawn.                                                                                                                                                                                                                                                                                                                                |
-| Films            | The DDWG film and the ETHOS film declare `row = 1.5`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Source records   | DDWG film, review round 40 (2026-11-14): note EN40-16 lists five rows where two names stand 30 to 43 px apart. Essentials film, review round 16: note ZH16-n3, cited in filmkit's calibration note. The space stated in em is in the Change record of `read-the-space-around-a-label` (2026-11-29): one review held a row's names 1.5 em apart, 87 px of a 58 px face at UHD. DDWG film, review round 41 (2026-11-16): note Z41-3 measured 17 to 19 px between names on alternating baselines and asked for 48 px at 1080p (about 1.63 em of the label face). |
-| Where it entered | `gate-the-review-measures` (2026-11-14) recorded pairs under 1.5 em; `read-the-space-around-a-label` (2026-11-29) made the floor the film's declaration, 1.5 em by default.                                                                                                                                                                                                                                                                                                                                                                                   |
+| Field            | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| In the engine    | `picture.spacing.row` in `content/film.toml`, each floor positive and optional, in em of the smaller face; the frame audit (`src/filmkit/picture/frame-audit/spacing.mjs`) reads each floor the film declares and reports each pair under it as `label_spacing`, which `check-picture` refuses unless an exception names it. `--gate-row-gaps` and `[picture] gate_row_gaps` are withdrawn.                                                                                                                                 |
+| Films            | The DDWG film and the ETHOS film declare `row = 1.5`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Source records   | DDWG film, review round 40 (2026-11-14): note EN40-16 lists five rows where two names stand 30 to 43 px apart. Essentials film, review round 16: note ZH16-n3, cited in filmkit's calibration note. The space stated in em is in the Change record of `read-the-space-around-a-label` (2026-11-29): one review held a row's names 1.5 em apart, 87 px of a 58 px face at UHD. DDWG film, review round 41 (2026-11-16): note Z41-3 measured 17 to 19 px between names on alternating baselines and asked for 48 px at 1080p. |
+| Where it entered | `gate-the-review-measures` (2026-11-14) recorded pairs under 1.5 em; `read-the-space-around-a-label` (2026-11-29) made the floor the film's declaration, with no default: a film that declared `gate_row_gaps = true` declares `row = 1.5`, and a film that declares no `row` is read for no row floor.                                                                                                                                                                                                                     |
 
 What it does not cover:
 
@@ -84,6 +84,7 @@ What it does not cover:
 | Field            | Content                                                                                                                                                                                                                                                                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | In the engine    | `reading_rate = 25` in `src/filmkit/languages/en.toml` under `[captions]`; Chinese declares `"none"`. `check-sound` refuses each cue above the rate unless the film declares the cue's shown text in `[[captions.rate_exceptions]]`; the narration's judgment holds a take to the line (`rate`).                                          |
+| Films            | Both editions of English are held to it; the DDWG film declares cues by their shown text in `[[captions.rate_exceptions]]`, and the ETHOS film declares none.                                                                                                                                                                             |
 | Source record    | ETHOS film, English edition, review round 10 (2026-11-07): note EN-R10-07 measured three cues above 25 characters per second (27.6, 26.0, 28.6) and asked filmkit to join each with a neighbour to stay at or under 25 characters per second. Carried in round 13 (EN-R13-02, 2026-11-09), round 15 and round 16 (EN-R16-02, 2026-11-11). |
 | Where it entered | filmkit Change `answer-the-engine-notes` (commit `6fb8d747`, 2026-11-12): `READING_RATES = {"en": 25}`, the measure of the English reviews; Chinese cues have no reading rate.                                                                                                                                                            |
 

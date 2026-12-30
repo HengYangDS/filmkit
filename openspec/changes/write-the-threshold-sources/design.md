@@ -31,12 +31,13 @@ front matter (`subject`, `role`, `state`, `relations`).
    local evidence under `build/evidence/`, so the page cites them by name rather than by path.
    The essentials film's records are not on the host and are cited through filmkit's calibration
    note of 14 November 2026; the page says so under what it does not cover.
-4. **The draft `decide-before-heavy-work` is not edited.** The study is the admission; the
-   earlier slices did not write their `Admitted` lines into its design either.
+4. **The draft `decide-before-heavy-work` is not edited.** Decision 10 names the study itself as
+   the admission; a Change does not edit another Change's design.
 
 ## Risks / Trade-offs
 
 - A review record named here is untracked local evidence and may not exist on another host. → The
   citation names the film, round, note and date, and a film's archive can be read beside it.
-- The one em-sourced review note behind the 1.5 em floor is named by its Change record, not by
-  its own round, since the essentials film's records are not on this host. → Stated on the page.
+- The review note behind the 1.5 em floor is named only through the Change record of
+  `read-the-space-around-a-label`, without its film or round, since that record is not on this
+  host. → Stated on the page.

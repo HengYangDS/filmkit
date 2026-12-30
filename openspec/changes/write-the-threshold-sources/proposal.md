@@ -2,7 +2,7 @@
 
 Decision 10 of the draft `decide-before-heavy-work`: the pace line, the row floor, the step
 between adjacent thoughts and the reading rate are each used by more than one film and each
-taken from a review record of one film. One page names their sources so that the films cite one
+taken from the films' review records. One page names their sources so that the films cite one
 reading of each, and what each line does not cover.
 
 ## What Changes
