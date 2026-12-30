@@ -98,7 +98,12 @@ function marksAt(t) {
     const mark = markOf(paint);
     if (mark) marks.push(mark);
   });
-  return { marks, texts: layout.texts, flows: Array.isArray(layout.flows) ? layout.flows : null };
+  return {
+    marks,
+    texts: layout.texts,
+    flows: Array.isArray(layout.flows) ? layout.flows : null,
+    hasFlows: Array.isArray(layout.flows),
+  };
 }
 
 const segments = timeline.segments;
@@ -140,10 +145,12 @@ const typeSizes = new Map(),
 let previous = [],
   previousSeen = new Map();
 const flowFrames = [];
+let flowsPublished = false;
 const viewer = follower(dt);
 for (let i = Math.round(from * fps); i * dt < to; i++) {
   const t = i * dt;
-  const { marks, texts, flows } = marksAt(t);
+  const { marks, texts, flows, hasFlows } = marksAt(t);
+  if (hasFlows) flowsPublished = true;
   if (flows?.length) flowFrames.push({ t, flows });
   // Words: the role comes from the engine's own registration, in the same order as painting.
   const painted = marks.filter((v) => v.kind === "text");
@@ -422,9 +429,17 @@ const { report, summary } = motionReport({
   cameras,
 });
 const { followed, summary: counts } = followedReport({ film, markOf, dt, found: viewer.finish() });
-const sweep = flowSweep({ film, frames: flowFrames, dt, fps, markOf });
+const sweep = flowSweep({ film, frames: flowFrames, published: flowsPublished, dt, markOf });
+for (const f of sweep.findings) {
+  // The review reads its counts from `paces` and each scene's fastest flow from `speeds`.
+  followed.paces.push({ ...f, box: [] });
+  const best = (followed.speeds[f.scene] ??= {}).flow;
+  if (!best || f.speed > best.speed) followed.speeds[f.scene].flow = { speed: f.speed, t: f.at };
+}
 followed.findings.push(...sweep.findings);
-followed.findings.sort((a, b) => a.start - b.start || a.scene.localeCompare(b.scene));
+followed.findings.sort(
+  (a, b) => a.start - b.start || String(a.scene).localeCompare(String(b.scene)),
+);
 report.followed = followed;
 summary.followed = counts;
 report.flows = sweep.report;

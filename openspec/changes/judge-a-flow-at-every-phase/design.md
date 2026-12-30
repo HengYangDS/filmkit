@@ -33,17 +33,24 @@ but no flow primitive; the ETHOS film draws its flows in `picture/film/drawing/l
    while the stage geometry stays at `t`.
 3. **The sweep is in the motion audit** (`motion-audit/flows.mjs`). Each frame's `layout.flows` is collected; a
    flow's way is moving where its `way` points move between consecutive frames (or their count changes). Each run of
-   consecutive moving frames is a window: the clock is swept every 0.1 s over the longest period of the window,
-   each frame of the window re-rendered at each phase, each dot matched to the nearest dot of the previous frame
-   (80 px) and its screen speed taken; the fastest phase's peak over 450 px/s becomes a `pace` finding with
-   `move: "flow"`, gated by `picture.motion.pace_limit` as any pace stretch; `report.flows` records `published`,
-   `step` and each window (`scene`, `start`, `end`, `phases`, `worst_phase`, `speed`, `at`).
-4. **Cost, measured before the spec.** On the headless stand-in with a 240-frame window (8 s at 30 fps) and 22
-   phases (period 2.2 s), `flowSweep` took 7.8 ms (~0.001 ms a re-render) on a small composition. On a production
-   film's bundle each re-render is heavier; the ETHOS film's own 2026-11-16 scan rendered 22 phases × 8 s at
-   60 fps (10,560 frames) for its single moving-way flow. The sweep therefore runs in the motion audit at its own
-   rate over the window's frames, and costs the motion audit's frame rate × phases × window frames of renders,
-   no mark extraction.
+   consecutive moving frames of one scene is a window: the clock is swept every 0.1 s over the longest period of the
+   window apart from 0 (the timeline's own phase, which the audit's own pass judges), each frame of the window
+   re-rendered at each phase; rows of two frames pair by the middle of their way within 40 px, a dot pairs with the next frame's dot nearest ahead
+   of it along the way within 160 px, and the fastest dot's speed is taken. Each window whose worst
+   phase is over 450 px/s yields one `pace` finding with `move: "flow"` and the `phase` it was found at, spanning the window, with the line that drew
+   the dot traced by a re-render at the worst phase, gated by `picture.motion.pace_limit` as any pace stretch; the
+   finding is added to `followed.findings`, `followed.paces` and the scene's fastest flow speed in `followed.speeds`
+   so `review/motion.py` counts it. `report.flows` records `published` (whether any frame's layout held a `flows`
+   array), `step` and each window (`scene`, `start`, `end`, `phases`, `worst_phase`, `speed`, `at`).
+4. **Cost, measured before the spec, and its bound.** A sweep costs `window frames × (ceil(longest period / 0.1) - 1)`
+   re-renders of the window's frames, with no mark extraction; a film with no moving way on a flow costs nothing.
+   On the headless stand-in with a 240-frame window (8 s at 30 fps) and 22 phases (period 2.2 s), `flowSweep` took
+   7.8 ms in one run and about 21 ms in an independent reviewer's run on a small composition (~0.001 to 0.003 ms a
+   re-render), so the measurement varies with the host. A production film's bundle could not be timed: the ETHOS
+   film's timeline on this host lacked fields the current picture composition requires, so its render cost is
+   unproved. The bound rests on the sweep running only over moving-way windows at the audit's own 30 fps; for the
+   ETHOS film's one moving-way flow the 22-phase scan at 60 fps was its own evidence file, and adding the sweep to
+   `check-picture` (85 s in its 2026-12-23 slot run) is measured by the film's own check-picture run after adoption.
 
 ## Risks / Trade-offs
 

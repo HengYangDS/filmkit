@@ -13,7 +13,7 @@
  * travel, the way's points and the dots it drew, so the audit can read which marks ride it. */
 import { ctx, layout } from "../canvas.js";
 import { voiceTime } from "../timing/pauses.js";
-import { P } from "film/palette.js";
+import { FRAME_WIDTH, P } from "film/palette.js";
 import { along, dot } from "./strokes.js";
 import { ease } from "../timing/easing.js";
 
@@ -50,7 +50,11 @@ export function flowAlong(
   for (let i = 1; i < points.length; i++)
     total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
   const m = ctx.getTransform(),
-    screen = ([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f],
+    scale = Number(document.getElementById("film").dataset.width) / FRAME_WIDTH,
+    screen = ([x, y]) => [
+      (m.a * x + m.c * y + m.e) / scale,
+      (m.b * x + m.d * y + m.f) / scale,
+    ],
     travel = total / FLOW_PACE,
     period = single
       ? Math.max(every ?? FLOW_EVERY, travel)

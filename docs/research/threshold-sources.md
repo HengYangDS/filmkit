@@ -43,8 +43,9 @@ What it does not cover:
 
 - The motion audit follows the marks of scenes; text that no scene draws is followed by the
   detail audit, held to the same 450 and 900 px/s (`picture-detail`).
-- A flow drawn on a way that moves is judged at the one phase the timeline gives; the sweep at
-  every phase is still open (decision 11 of `decide-before-heavy-work`).
+- A flow drawn with the shared library on a way that moves is judged at every phase of its clock
+  since `judge-a-flow-at-every-phase` (decision 11 of `decide-before-heavy-work`); a film that
+  draws its flows privately is still judged at the timeline's phase alone.
 - The line is in 1080p px/s. A film's own limit above 450 is the film's declaration.
 
 ## The row floor: 1.5 em
