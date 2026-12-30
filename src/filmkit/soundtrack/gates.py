@@ -24,7 +24,9 @@ between thoughts, stays with the review's measurement.
 
 from __future__ import annotations
 
+import json
 import wave
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -43,8 +45,6 @@ from filmkit.graph import target
 from filmkit.soundtrack.assembly import AssemblyError
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from filmkit.production import Edition
 
 
@@ -253,16 +253,87 @@ def sound_findings(clarity_measured: dict, endings_measured: dict) -> list[str]:
     return clarity_findings(clarity_measured) + ending_findings(endings_measured)
 
 
+# The margin under the previous edition's reading a retaken thought may read, unless the film
+# declares another (`sound.previous_margin_db`).
+PREVIOUS_MARGIN_DB = 0.3
+
+
+def previous_path() -> Path | None:
+    """The previous edition's sound gate record the film declares at `sound.previous`, relative to
+    the film's root unless absolute; None where the film declares none."""
+    previous = FILM.sound.previous
+    if previous is None:
+        return None
+    path = Path(previous)
+    return path if path.is_absolute() else repository.ROOT / path
+
+
+def previous_rows(path: Path) -> dict[str, dict]:
+    """Each thought row of the previous edition's sound gate record by its id, or one refusal
+    naming the path and the problem."""
+    shown = repository.relative(path)
+    where = f"the previous edition's sound gate record {shown}"
+    try:
+        record = json.loads(path.read_text())
+    except FileNotFoundError:
+        raise AssemblyError(f"{where} is missing") from None
+    except OSError as error:
+        raise AssemblyError(f"{where} cannot be read: {error}") from None
+    except ValueError as error:
+        raise AssemblyError(f"{where} cannot be read as JSON: {error}") from None
+    clarity = record.get("clarity") if isinstance(record, dict) else None
+    thoughts = clarity.get("thoughts") if isinstance(clarity, dict) else None
+    rows = (
+        [row for row in thoughts if isinstance(row, dict) and "id" in row]
+        if isinstance(thoughts, list)
+        else None
+    )
+    if rows is None or len(rows) != len(thoughts):
+        raise AssemblyError(f"{where} holds no clarity thoughts rows")
+    return {row["id"]: row for row in rows}
+
+
+def previous_findings(measured: dict, path: Path, margin: float) -> list[str]:
+    """Each thought whose selected take differs from the previous edition's and whose clarity on
+    the soundtrack reads lower than the previous edition's by more than `margin`, in one finding
+    naming the thought, both readings, the margin and both takes."""
+    previous = previous_rows(path)
+    found = []
+    for row in measured.get("thoughts", []):
+        name, before = row["id"], previous.get(row["id"])
+        if before is None:
+            continue
+        old_take, new_take = before.get("take_sha256"), row.get("take_sha256")
+        if old_take is None or new_take is None or old_take == new_take:
+            continue
+        old, new = before.get("cpp_db"), row.get("cpp_db")
+        if old is None or new is None:
+            continue
+        drop = round(old - new, 2)
+        if drop > margin:
+            found.append(
+                f"thought {name} reads {new} dB on the soundtrack, {drop} dB under the take it "
+                f"replaces ({old} dB), more than the {margin} dB margin; takes {new_take} (now) "
+                f"and {old_take} (replaced)"
+            )
+    return found
+
+
 def bound_inputs(edition: Edition) -> dict[str, Path]:
     """The inputs the gate record binds, by the key of each one's SHA-256: the soundtrack and
-    the timeline it measures and the assembly record whose levels its endings read. The tables of
-    the declaration whose floors it holds them to its node binds (`graph.bindings.gated`; design
+    the timeline it measures and the assembly record whose levels its endings read, with the
+    previous edition's sound gate record where the film declares one. The tables of the
+    declaration whose floors it holds them to its node binds (`graph.bindings.gated`; design
     decision 4 of key-outputs-by-their-inputs)."""
-    return {
+    found = {
         "soundtrack_sha256": edition.soundtrack,
         "timeline_sha256": edition.timeline,
         "assembly_sha256": edition.audio_assembly,
     }
+    previous = previous_path()
+    if previous is not None:
+        found |= {"previous_sha256": previous}
+    return found
 
 
 def bindings(edition: Edition) -> dict:
@@ -276,12 +347,22 @@ def check_sound(edition: Edition) -> dict:
     """Measure the edition's assembled soundtrack, write its gate record and refuse a finding."""
     timeline = repository.read(edition.timeline)
     assembly = repository.read(edition.audio_assembly)
+    previous = previous_path()
+    if previous is not None:
+        previous_rows(previous)
     bound = bindings(edition)
-    clarity_measured = clarity.voice_clarity(edition.code, edition.soundtrack, timeline)
+    takes, assembled = selected_takes(edition)
+    held = {name: digest for name, digest in takes.items() if name in assembled}
+    clarity_measured = clarity.voice_clarity(edition.code, edition.soundtrack, timeline, held)
     endings_measured = endings.endings(edition, timeline, assembly)
     onsets = sentence_onsets(edition.soundtrack, timeline, assembly)
     findings = sound_findings(clarity_measured, endings_measured)
     findings += thought_findings(edition, clarity_measured)
+    if previous is not None:
+        margin = FILM.sound.previous_margin_db
+        findings += previous_findings(
+            clarity_measured, previous, PREVIOUS_MARGIN_DB if margin is None else margin
+        )
     findings += rate_findings(edition, timeline["captions"])
     findings += onset_findings(onsets)
     record = {

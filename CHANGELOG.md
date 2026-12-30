@@ -6,6 +6,15 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Added
 
+- **The sound gate compares a retaken thought on the soundtrack with the previous edition's
+  take.** A film that declares `[sound] previous`, a path to its previous edition's sound gate
+  record, and optionally `previous_margin_db` (default 0.3 dB; refused without `previous`), has
+  each thought whose selected take changed refused when its clarity on the assembled soundtrack
+  reads lower than the previous edition's by more than the margin, in one finding naming the
+  thought, both readings, the margin and both takes. Each row of the record's
+  `clarity.thoughts` states `take_sha256`, the selected take the soundtrack holds, and the gate
+  binds the previous record by SHA-256 so a change of it makes `check-sound` stale. A film that
+  declares no previous edition is unchanged.
 - **A script edit reports the picture words it leaves behind.** `filmkit edit`, on a dry run
   too, adds `picture_words` to the entry of each segment whose text it changed where one stands:
   each quoted phrase of the film's `picture/` modules (`.js`, `.mjs`, `.html`) whose spoken units

@@ -189,13 +189,20 @@ def phased(phases: list[Clarity], thought_floor: float | None) -> dict:
     }
 
 
-def thought_rows(grids: list[Frames], timeline: dict, thought_floor: float | None) -> list[dict]:
+def thought_rows(
+    grids: list[Frames],
+    timeline: dict,
+    thought_floor: float | None,
+    takes: dict[str, str] | None = None,
+) -> list[dict]:
     """Every thought's record, named `segment.thought`, from the kept frames of each grid and
-    marked against `thought_floor`."""
+    marked against `thought_floor`, with `take_sha256` the audio SHA-256 of the selected take it
+    names in `takes`, null where none stands."""
     return [
         {
             "id": f"{segment['id']}.{number}",
             **phased([within(frames, start, end) for frames in grids], thought_floor),
+            "take_sha256": (takes or {}).get(f"{segment['id']}.{number}"),
         }
         for segment in timeline["segments"]
         for number, (start, end) in enumerate(thought_spans(segment), 1)
@@ -203,10 +210,15 @@ def thought_rows(grids: list[Frames], timeline: dict, thought_floor: float | Non
 
 
 def report(
-    samples: np.ndarray, timeline: dict, floor: float | None, thought_floor: float | None
+    samples: np.ndarray,
+    timeline: dict,
+    floor: float | None,
+    thought_floor: float | None,
+    takes: dict[str, str] | None = None,
 ) -> dict:
     """The clarity of 16 kHz samples: the soundtrack and each segment against `floor`, and each
-    thought against `thought_floor`, None where the film holds no thought to a line."""
+    thought against `thought_floor`, None where the film holds no thought to a line; each thought
+    names the selected take `takes` gives it, where the soundtrack holds one."""
     samples = np.asarray(samples, dtype=np.float64)
     level = threshold(samples)
     grids = [kept_frames(samples, level, phase) for phase in PHASES]
@@ -214,7 +226,7 @@ def report(
         {"id": segment["id"], **judged(within(grids[0], segment["start"], segment["end"]), floor)}
         for segment in timeline["segments"]
     ]
-    thoughts = thought_rows(grids, timeline, thought_floor)
+    thoughts = thought_rows(grids, timeline, thought_floor, takes)
     return {
         "soundtrack": judged(within(grids[0]), floor),
         "segments": segments,
@@ -277,11 +289,14 @@ def under_its_line(value: float | None, thought: str, lines: ThoughtLines) -> bo
     return value is not None and value < held_to(thought, lines)
 
 
-def voice_clarity(code: str, soundtrack: Path, timeline: dict) -> dict:
+def voice_clarity(
+    code: str, soundtrack: Path, timeline: dict, takes: dict[str, str] | None = None
+) -> dict:
     """An edition's clarity over its soundtrack, segments and thoughts: the soundtrack and the
-    segments against its floor, each thought against the floor it is marked against."""
+    segments against its floor, each thought against the floor it is marked against, with the
+    selected take `takes` gives each thought the soundtrack holds."""
     lines = thought_lines(code)
-    measured = report(decode(soundtrack), timeline, lines.floor, lines.marked)
+    measured = report(decode(soundtrack), timeline, lines.floor, lines.marked, takes)
     return {"method": METHOD, "floor_db": lines.floor, **measured}
 
 

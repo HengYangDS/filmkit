@@ -156,6 +156,7 @@ def test_a_thought_is_measured_by_its_median_over_the_grids_phases():
             "lowest_db": round(min(phases), 2),
             "highest_db": round(max(phases), 2),
             "short": name == "01.1",
+            "take_sha256": None,
         }
         assert row["lowest_db"] < row["highest_db"]
     # Fewer than 150 kept frames, about 2.4 s of voice, make a thought short.

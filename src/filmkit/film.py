@@ -249,6 +249,11 @@ class Sound(Declared):
 
     clarity_thought_margin_db: Annotated[float, Field(ge=0, le=6)] | None = None
     clarity_exceptions: tuple[ClarityException, ...] = ()
+    # The previous edition's sound gate record (a path relative to the film's root or absolute):
+    # a retake is compared on the soundtrack with the take it replaces (decision 7 of
+    # decide-before-heavy-work), refusing one that reads lower by more than `previous_margin_db`.
+    previous: str | None = None
+    previous_margin_db: Annotated[float, Field(ge=0, le=6)] | None = None
 
     @model_validator(mode="after")
     def thoughts_judged_against_a_declared_line(self) -> Sound:
@@ -268,6 +273,9 @@ class Sound(Declared):
         names = [(e.edition, e.thought) for e in self.clarity_exceptions]
         if len(set(names)) != len(names):
             message = "sound.clarity_exceptions names a thought of one edition twice"
+            raise ValueError(message)
+        if self.previous_margin_db is not None and self.previous is None:
+            message = "sound.previous_margin_db needs sound.previous"
             raise ValueError(message)
         return self
 
