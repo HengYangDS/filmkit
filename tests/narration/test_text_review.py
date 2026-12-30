@@ -26,6 +26,7 @@ def record(editions: dict, **top) -> dict:
         ({"schema_version": 2, "editions": {}}, "has schema_version 2; it must be 1"),
         ({"schema_version": True, "editions": {}}, "has schema_version True; it must be 1"),
         ({"schema_version": 1}, "holds no editions object"),
+        ({"schema_version": 1, "editions": []}, "holds no editions object"),
         (record({"fr": {"script_sha256": DIGEST, "verdict": "pass"}}), "names edition 'fr'"),
         (record({"zh": {"script_sha256": DIGEST, "verdict": "pass", "note": "x"}}), "entry for zh"),
         (record({"zh": {"script_sha256": DIGEST}}), "entry for zh"),
