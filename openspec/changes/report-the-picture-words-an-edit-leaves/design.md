@@ -23,11 +23,14 @@ given the label, not the phrases of a module's source.
 ## Decisions
 
 1. **The report lists phrases of the picture modules' quoted strings.** Each string literal in a
-   `.js`, `.mjs` or `.html` file below `picture/`, single, double or back-quoted, on one line,
-   is a candidate; its spoken units (`filmkit.narration.spoken_units`) compared to the old and
-   new texts' units as a contiguous sequence. A candidate of fewer than two units is left out,
-   and so is a string that reads as an identifier, a path or a colour (a single token without a
-   space or a CJK character).
+   `.js`, `.mjs` or `.html` file from `concepts.picture_files()` (installed packages and `.json`
+   left out), single, double or back-quoted, on one line, and outside JavaScript and HTML
+   comments (`filmkit.narration.picture_words._uncommented`), is a candidate; its escapes are
+   resolved (`_unescaped`), and its spoken units (`filmkit.narration.spoken_units`) are compared
+   to the old and new texts' units as a contiguous sequence at word edges where the edition's
+   language spaces words, by the same `spoken_units.unit_places_in` that the anchor matching
+   uses. A candidate of fewer than two units is left out, and so is a single token without a
+   space or a Han character, so a bare identifier, path or colour is left out.
 2. **Per changed segment, only where something is left.** The entry gains `picture_words` only
    when at least one phrase stands, each `{"module", "line", "phrase"}`; an entry with none
    stays as it was, as with `caption_lines` and `readings`.
@@ -40,3 +43,9 @@ given the label, not the phrases of a module's source.
   is not listed; the list is a prompt for the author, and the film's picture tests stay the proof.
 - A short phrase of two units may be listed without being a label; the list names its module
   and line so the author judges it in a glance.
+
+## Layout
+
+`filmkit.narration.picture_words` scans and lists; `script_edits` adds the
+entry; `spoken_units.unit_places_in` is the shared word-edge search; `concepts.picture_files`
+lists the picture's source files.

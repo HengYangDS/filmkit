@@ -82,6 +82,35 @@ def units(text: str) -> str:
     return "".join(UNIT.findall(text)).lower()
 
 
+# The marks that continue a word, its apostrophes and its hyphen, so that an occurrence beside one
+# is inside a word.
+WORD_JOINS = characters("apostrophes") + characters("hyphens")
+
+
+def unit_places(text: str) -> list[int]:
+    """The place in a text of each of its units, in order."""
+    return [place for place, character in enumerate(text) if units(character)]
+
+
+def joins(character: str) -> bool:
+    """Whether a character beside a word continues it: a letter, a digit or a word join."""
+    return bool(units(character)) or character in WORD_JOINS
+
+
+def unit_places_in(text: str, wanted: str, spaced: bool) -> list[int]:
+    """Each first unit of `text` where the wanted units are said in sequence, in order; where
+    words spaces delimit, only those that begin and end at a word's edge."""
+    spoken, places, found = units(text), unit_places(text), []
+    for first in range(len(spoken) - len(wanted) + 1):
+        if spoken[first : first + len(wanted)] != wanted:
+            continue
+        begin, end = places[first], places[first + len(wanted) - 1] + 1
+        inside = (begin > 0 and joins(text[begin - 1])) or (end < len(text) and joins(text[end]))
+        if not spaced or not inside:
+            found.append(first)
+    return found
+
+
 def _require_cover(stream: str, text: str) -> None:
     if stream != units(text):
         msg = f"Alignment does not cover exact text: {stream[:50]}"

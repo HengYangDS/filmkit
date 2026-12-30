@@ -92,14 +92,13 @@ Paths are relative to the film's root.
 from __future__ import annotations
 
 import copy
-import re
 from dataclasses import replace as replaced
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import filmkit.captions.phrasing as phrasing
-import filmkit.concepts as concepts
 import filmkit.edition_texts as edition_texts
 import filmkit.languages as languages
+import filmkit.narration.picture_words as picture_words
 import filmkit.repository as repository
 import filmkit.review.listening_plan as listening_plan
 import filmkit.script as film_script
@@ -110,7 +109,7 @@ from filmkit.narration.anchors import Mark, Thought
 from filmkit.narration.pronunciation import pronunciation
 from filmkit.narration.retakes import rebind, stale_retakes
 from filmkit.narration.run_on import script_thoughts
-from filmkit.narration.spoken_units import units
+from filmkit.narration.spoken_units import unit_places, unit_places_in, units
 from filmkit.narration.text_map import TextMap
 from filmkit.production import CODES, Edition
 from filmkit.repository import DECLARATION
@@ -125,13 +124,6 @@ KINDS = (*THOUGHT_KINDS, "captions", "text", "reference", "rate_reference")
 # What a report names of a segment's anchors, each kind apart.
 ANOTHER_THOUGHT = "moved_to_another_thought"
 ANCHOR_REPORT = ("marked", "restated", "removed", "reworded", "moved", "moved_by_rank")
-# The picture modules a report scans for quoted phrases: their suffixes below `picture/`.
-PICTURE_MODULES = (".js", ".mjs", ".html")
-# A quoted phrase on one line, single, double or back-quoted, its escapes kept as written.
-QUOTED = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|`(?:[^`\\\n]|\\.)*`')
-# The marks that continue a word, its apostrophes and its hyphen, so that an occurrence beside one
-# is inside a word.
-WORD_JOINS = languages.characters("apostrophes") + languages.characters("hyphens")
 
 
 def edit(
@@ -318,11 +310,6 @@ def _split(thoughts: dict, key: str, seam: str, code: str) -> None:
     groups[at : at + 1] = [Thought(text[:cut], first_marks), Thought(text[cut:], rest)]
 
 
-def unit_places(text: str) -> list[int]:
-    """The place in a text of each of its units, in order."""
-    return [place for place, character in enumerate(text) if units(character)]
-
-
 def _marked(thought: Thought, first: int, after: int, name: str) -> Thought:
     """A thought with an anchor marked on its units first to after: the open mark immediately
     before the first unit, after any mark already there, and the close mark immediately after
@@ -366,25 +353,12 @@ def occurrences(groups: list[Thought], words: str, code: str) -> list[tuple[int,
     """Each place in a segment's thoughts where words are said, compared by their units, as
     (thought, first unit), both from 0, in order; in a language whose words spaces delimit, only
     those that begin and end at a word's edge."""
-    wanted, found = units(words), []
-    for index, thought in enumerate(groups):
-        text, places = thought.text, unit_places(thought.text)
-        spoken = units(text)
-        for first in range(len(spoken) - len(wanted) + 1):
-            if spoken[first : first + len(wanted)] != wanted:
-                continue
-            begin, end = places[first], places[first + len(wanted) - 1] + 1
-            inside = (begin > 0 and _joins(text[begin - 1])) or (
-                end < len(text) and _joins(text[end])
-            )
-            if not languages.language(code).spaced or not inside:
-                found.append((index, first))
-    return found
-
-
-def _joins(character: str) -> bool:
-    """Whether a character beside a word continues it: a letter, a digit or a word join."""
-    return bool(units(character)) or character in WORD_JOINS
+    wanted, spaced = units(words), languages.language(code).spaced
+    return [
+        (index, first)
+        for index, thought in enumerate(groups)
+        for first in unit_places_in(thought.text, wanted, spaced)
+    ]
 
 
 def _rewrite(thoughts: dict, sid: str, written: list, old: list, code: str, notes: dict) -> None:
@@ -577,7 +551,8 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     entries = {entry["segment"]: entry for entry in changed}
     _carry_lines(code, script, edited, asked["captions"], entries)
     readings = _carry_readings(code, script, edited, entries)
-    _carry_picture_words(script, edited, entries)
+    for sid, left in picture_words.left_behind(code, script, edited).items():
+        entries[sid]["picture_words"] = left
     texts, written = {}, edited if film_script.listed(own) else film_script.split(edited)
     if asked["text"]:
         summary = FILM.editions[code].summary
@@ -685,49 +660,6 @@ def _unchanged_report(segment: dict) -> dict:
     if "anchored_groups" in segment:
         entry |= {f"anchors_{kind}": [] for kind in (*ANCHOR_REPORT, ANOTHER_THOUGHT)}
     return entry
-
-
-def _quoted_phrases() -> list[tuple[str, int, str, str]]:
-    """Each quoted phrase of the film's picture modules as its module's path, its line, the phrase
-    and its spoken units: a one-line string of two or more units that is no single ASCII token,
-    so a bare identifier, path or colour is left out."""
-    found, root = [], repository.ROOT / concepts.PICTURE
-    if not root.is_dir():
-        return found
-    for path in sorted(root.rglob("*")):
-        if path.suffix not in PICTURE_MODULES or "node_modules" in path.parts or not path.is_file():
-            continue
-        text = path.read_text(encoding="utf-8", errors="replace")
-        module = path.relative_to(repository.ROOT).as_posix()
-        for match in QUOTED.finditer(text):
-            phrase = match.group(0)[1:-1]
-            spoken = units(phrase)
-            if len(spoken) < 2 or (phrase.isascii() and not any(c.isspace() for c in phrase)):
-                continue
-            line = text.count("\n", 0, match.start()) + 1
-            found.append((module, line, phrase, spoken))
-    return found
-
-
-def _carry_picture_words(former: dict, script: dict, entries: dict) -> None:
-    """List in each changed segment's entry, under `picture_words`, each quoted phrase of the
-    film's picture modules whose units the segment's old text said in sequence and its new text
-    no longer says; a segment that leaves none holds no key."""
-    before = {segment["id"]: segment["text"] for segment in former["segments"]}
-    changed = [
-        segment for segment in script["segments"] if segment["text"] != before[segment["id"]]
-    ]
-    phrases = _quoted_phrases() if changed else []
-    for segment in changed:
-        sid = segment["id"]
-        old, new = units(before[sid]), units(segment["text"])
-        left = [
-            {"module": module, "line": line, "phrase": phrase}
-            for module, line, phrase, spoken in phrases
-            if spoken in old and spoken not in new
-        ]
-        if left:
-            entries[sid]["picture_words"] = left
 
 
 def _carry_readings(code: str, former: dict, script: dict, entries: dict) -> dict | None:

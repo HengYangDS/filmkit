@@ -39,6 +39,7 @@ import re
 import tomllib
 from collections.abc import Collection
 from html.parser import HTMLParser
+from pathlib import Path
 from typing import Annotated, NamedTuple
 
 from pydantic import (
@@ -373,17 +374,22 @@ def standing(name: str, names: Collection[str]) -> str:
     return segment if dot and number.isdigit() and segment in names else name
 
 
+def picture_files() -> list[Path]:
+    """Each source file of the picture, outside installed packages."""
+    folder = repository.ROOT / PICTURE
+    if not folder.is_dir():
+        return []
+    return [
+        path
+        for path in sorted(folder.rglob("*"))
+        if path.suffix in PICTURE_SUFFIXES and "node_modules" not in path.parts and path.is_file()
+    ]
+
+
 def picture_places() -> list[Place]:
     """Each line of the picture's text sources, outside installed packages."""
-    folder = repository.ROOT / PICTURE
     places = []
-    for path in sorted(folder.rglob("*")) if folder.is_dir() else ():
-        if (
-            path.suffix not in PICTURE_SUFFIXES
-            or "node_modules" in path.parts
-            or not path.is_file()
-        ):
-            continue
+    for path in picture_files():
         name = path.relative_to(repository.ROOT).as_posix()
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         places += [Place(f"{name}:{number}", line) for number, line in enumerate(lines, 1)]

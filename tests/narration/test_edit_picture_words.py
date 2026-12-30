@@ -82,3 +82,48 @@ def test_a_chinese_phrase_without_spaces_is_listed(tmp_path, write_edition, caps
         {"module": "picture/film/scenes.js", "line": 1, "phrase": "先有证据"}
     ]
     assert repository.read(Edition("zh").script)["segments"][0]["text"] == "先有依据，再有结论。"
+
+
+def test_units_inside_longer_words_are_not_a_phrase(tmp_path, write_edition, capsys):
+    write_edition("en", {"01": ["Look at that handsome boy."]}, {})
+    module(tmp_path, 'const label = "at hand";\n')
+    report = edit(tmp_path, capsys, {"replace": {"en": [["01.1", "handsome", "handy"]]}})
+    assert "picture_words" not in report["editions"]["en"][0]
+
+
+def test_quotes_escapes_and_comments(tmp_path, write_edition, capsys):
+    write_edition("en", {"01": [SENTENCE]}, {})
+    module(
+        tmp_path,
+        '// "what the film says"\n'
+        "const a = 'the film says';\n"
+        '/* "what the film says" */\n'
+        "const b = `what the film\\nsays`;\n"
+        'const c = "what the film says"; // trailing\n',
+    )
+    report = edit(
+        tmp_path, capsys, {"replace": {"en": [["01.1", "what the film says", "what it shows"]]}}
+    )
+    left = report["editions"]["en"][0]["picture_words"]
+    assert [(item["line"], item["phrase"]) for item in left] == [
+        (2, "the film says"),
+        (4, "what the film\nsays"),
+        (5, "what the film says"),
+    ]
+
+
+def test_html_and_mjs_modules_and_ignored_places(tmp_path, write_edition, capsys):
+    write_edition("en", {"01": [SENTENCE]}, {})
+    module(
+        tmp_path,
+        '<!-- "what the film says" -->\n<p title="the film says"></p>\n',
+        "picture/index.html",
+    )
+    module(tmp_path, 'export const x = "what the film says";\n', "picture/film/extra.mjs")
+    module(tmp_path, '{"what the film says": 1}\n', "picture/values.json")
+    module(tmp_path, 'const x = "what the film says";\n', "picture/node_modules/pkg/a.js")
+    report = edit(tmp_path, capsys, {"replace": {"en": [["01.1", "says", "shows"]]}})
+    assert report["editions"]["en"][0]["picture_words"] == [
+        {"module": "picture/film/extra.mjs", "line": 1, "phrase": "what the film says"},
+        {"module": "picture/index.html", "line": 2, "phrase": "the film says"},
+    ]
