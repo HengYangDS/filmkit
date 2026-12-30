@@ -2,7 +2,7 @@
 edition's places but its folder, the film's identity recording, an edition's rate reference at a
 tempo, a calibration recording of a thought and a film's language declaration, by the patterns
 `<code>`, `<slug>`, `<tempo>` and `<thought>` (design decision 3 of
-answer-the-organization-reaudit)."""
+answer-the-organization-reaudit), the film's text review record."""
 
 import inspect
 import re
@@ -70,6 +70,7 @@ def test_the_layout_page_names_every_place_the_rule_derives():
         place_rule.rate_reference(edition.reference, "<tempo>"),
         place_rule.calibration("<code>", "<thought>"),
         place_rule.language("<code>"),
+        place_rule.TEXT_REVIEW,
     }
     stated = stated_places()
     missing = sorted(derived - stated)

@@ -47,6 +47,7 @@ from filmkit.graph import places as place_rule
 from filmkit.narration import processes
 from filmkit.narration.snapshots import ALIGNER as ALIGNER_SNAPSHOT
 from filmkit.production import CODES, Edition
+from filmkit.review import text_review
 
 if TYPE_CHECKING:
     from filmkit.graph.nodes import Table
@@ -182,13 +183,15 @@ def main(argv: list[str] | None = None) -> None:
     )
     options = parser.parse_args(argv)
     scope = Scope.PLAN if options.dry_run else Scope.ALL
-    if scope is not Scope.PLAN and not options.converging:
-        refused, stale = judged(options.language)
-        if not refused and stale and not options.ids:
-            # A narration by hand judges no take; the convergence judges every take after it.
-            node = key("narrate", options.language)
-            refused = f"{node} is stale and a narration by hand judges no take: "
-            refused += narrate_command(options.language)
+    if scope is not Scope.PLAN:
+        refused = text_review.refusal(options.language)
+        if not refused and not options.converging:
+            refused, stale = judged(options.language)
+            if not refused and stale and not options.ids:
+                # A narration by hand judges no take; the convergence judges every take after it.
+                node = key("narrate", options.language)
+                refused = f"{node} is stale and a narration by hand judges no take: "
+                refused += narrate_command(options.language)
         if refused:
             raise SystemExit(refused)
     stopped = "The narration was stopped by {request}; its running step was ended with it"

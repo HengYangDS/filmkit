@@ -382,6 +382,13 @@ class ReleaseDeclaration(Declared):
     sources: tuple[str, ...] = ()
 
 
+class TextReview(Declared):
+    """Whether an edition's narration requires a passed text review of its current script
+    (`filmkit.review.text_review`). False where the film declares none."""
+
+    required: bool = False
+
+
 class Narration(Declared):
     """How the narration must flow and say its terms (`narration.flow`, `narration.terms`), and
     the owner's hearings of its takes (`narration.heard`, refused by `hearings.refusals`)."""
@@ -552,6 +559,7 @@ class Film(Declared):
     player: Player
     review: Review
     sound: Sound = Field(default_factory=Sound)
+    text_review: TextReview = Field(default_factory=TextReview)
     pronunciation: Pronunciation
     narration: Narration = Field(default_factory=Narration)
     captions: Captions = Field(default_factory=Captions)

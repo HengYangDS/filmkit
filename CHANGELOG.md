@@ -4,6 +4,16 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **A film can require a passed text review before its narration.** A film that declares
+  `[text_review] required = true` narrates an edition only when
+  `content/review/text-review.json` holds a `pass` entry for the edition whose `script_sha256`
+  equals its script's SHA-256 now. `filmkit narrate` and its convergence are refused in one line,
+  naming the record, the edition and both digests where the script changed; a dry run and the
+  reference qualification's own run are not refused. A film that does not declare the table
+  behaves as before. `filmkit.places.TEXT_REVIEW` derives the place.
+
 ## [0.57.0] - 2026-12-29
 
 ### Added

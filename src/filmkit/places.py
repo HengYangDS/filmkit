@@ -21,6 +21,9 @@ IDENTITY = "assets/audio/narrator-identity.wav"
 CALIBRATION = "assets/audio/calibration"
 # The folder of a film's own language declarations, below the film's root.
 LANGUAGES = "languages"
+# The film's text review record: the script digests an independent recheck passed, and its verdict
+# (`filmkit.review.text_review`).
+TEXT_REVIEW = "content/review/text-review.json"
 
 
 class Places(NamedTuple):

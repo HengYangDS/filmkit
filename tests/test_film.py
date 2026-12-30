@@ -488,3 +488,10 @@ def test_a_declared_thought_or_cue_refuses_naming_its_fault(declared, old, new, 
     rewrite(declared, old, new)
     with pytest.raises(FilmError, match=re.escape(refusal)):
         film.load(declared)
+
+
+def test_text_review_required_defaults_to_false_and_is_declared(declared):
+    assert film.FILM.text_review.required is False
+    path = declared / film.DECLARATION
+    path.write_text(path.read_text() + "\n[text_review]\nrequired = true\n")
+    assert film.load(declared).text_review.required is True
