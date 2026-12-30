@@ -59,8 +59,10 @@ thought, each kind apart, a move by rank into another thought among both; an anc
 restates on its own words in its own thought is kept, as a replacement keeps one, and named among
 none. For a segment that authors its lines, it names each line carried, joined or broken again
 (`caption_lines`); and for one whose readings key an offset in it or with an occurrence to record,
-each reading moved, released or to record (`readings`). Beside them, `texts` names each text
-outside the narration that changed, before and after.
+each reading moved, released or to record (`readings`); and, for a changed segment, under
+`picture_words` each quoted phrase of the film's `picture/` modules (`.js`, `.mjs`, `.html`) whose
+units the old text said in sequence and the new no longer says, with its module, line and phrase.
+Beside them, `texts` names each text outside the narration that changed, before and after.
 
 A `reference` edit [record, recording], one per edition, binds the edition's reference recording
 from the record of its voice (`filmkit.narration.references.bind`), after the edition's other edits
@@ -90,10 +92,12 @@ Paths are relative to the film's root.
 from __future__ import annotations
 
 import copy
+import re
 from dataclasses import replace as replaced
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import filmkit.captions.phrasing as phrasing
+import filmkit.concepts as concepts
 import filmkit.edition_texts as edition_texts
 import filmkit.languages as languages
 import filmkit.repository as repository
@@ -121,6 +125,10 @@ KINDS = (*THOUGHT_KINDS, "captions", "text", "reference", "rate_reference")
 # What a report names of a segment's anchors, each kind apart.
 ANOTHER_THOUGHT = "moved_to_another_thought"
 ANCHOR_REPORT = ("marked", "restated", "removed", "reworded", "moved", "moved_by_rank")
+# The picture modules a report scans for quoted phrases: their suffixes below `picture/`.
+PICTURE_MODULES = (".js", ".mjs", ".html")
+# A quoted phrase on one line, single, double or back-quoted, its escapes kept as written.
+QUOTED = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|`(?:[^`\\\n]|\\.)*`')
 # The marks that continue a word, its apostrophes and its hyphen, so that an occurrence beside one
 # is inside a word.
 WORD_JOINS = languages.characters("apostrophes") + languages.characters("hyphens")
@@ -569,6 +577,7 @@ def _edition(code: str, asked: dict, declared: str | None) -> tuple[Edited, str 
     entries = {entry["segment"]: entry for entry in changed}
     _carry_lines(code, script, edited, asked["captions"], entries)
     readings = _carry_readings(code, script, edited, entries)
+    _carry_picture_words(script, edited, entries)
     texts, written = {}, edited if film_script.listed(own) else film_script.split(edited)
     if asked["text"]:
         summary = FILM.editions[code].summary
@@ -676,6 +685,49 @@ def _unchanged_report(segment: dict) -> dict:
     if "anchored_groups" in segment:
         entry |= {f"anchors_{kind}": [] for kind in (*ANCHOR_REPORT, ANOTHER_THOUGHT)}
     return entry
+
+
+def _quoted_phrases() -> list[tuple[str, int, str, str]]:
+    """Each quoted phrase of the film's picture modules as its module's path, its line, the phrase
+    and its spoken units: a one-line string of two or more units that is no single ASCII token,
+    so a bare identifier, path or colour is left out."""
+    found, root = [], repository.ROOT / concepts.PICTURE
+    if not root.is_dir():
+        return found
+    for path in sorted(root.rglob("*")):
+        if path.suffix not in PICTURE_MODULES or "node_modules" in path.parts or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        module = path.relative_to(repository.ROOT).as_posix()
+        for match in QUOTED.finditer(text):
+            phrase = match.group(0)[1:-1]
+            spoken = units(phrase)
+            if len(spoken) < 2 or (phrase.isascii() and not any(c.isspace() for c in phrase)):
+                continue
+            line = text.count("\n", 0, match.start()) + 1
+            found.append((module, line, phrase, spoken))
+    return found
+
+
+def _carry_picture_words(former: dict, script: dict, entries: dict) -> None:
+    """List in each changed segment's entry, under `picture_words`, each quoted phrase of the
+    film's picture modules whose units the segment's old text said in sequence and its new text
+    no longer says; a segment that leaves none holds no key."""
+    before = {segment["id"]: segment["text"] for segment in former["segments"]}
+    changed = [
+        segment for segment in script["segments"] if segment["text"] != before[segment["id"]]
+    ]
+    phrases = _quoted_phrases() if changed else []
+    for segment in changed:
+        sid = segment["id"]
+        old, new = units(before[sid]), units(segment["text"])
+        left = [
+            {"module": module, "line": line, "phrase": phrase}
+            for module, line, phrase, spoken in phrases
+            if spoken in old and spoken not in new
+        ]
+        if left:
+            entries[sid]["picture_words"] = left
 
 
 def _carry_readings(code: str, former: dict, script: dict, entries: dict) -> dict | None:
