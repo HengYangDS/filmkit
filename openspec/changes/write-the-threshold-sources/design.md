@@ -31,8 +31,8 @@ front matter (`subject`, `role`, `state`, `relations`).
    local evidence under `build/evidence/`, so the page cites them by name rather than by path.
    The essentials film's records are not on the host and are cited through filmkit's calibration
    note of 14 November 2026; the page says so under what it does not cover.
-4. **Decision 10 gains an `Admitted` line** in `decide-before-heavy-work/design.md`, in the form
-   the earlier admitted decisions use.
+4. **The draft `decide-before-heavy-work` is not edited.** The study is the admission; the
+   earlier slices did not write their `Admitted` lines into its design either.
 
 ## Risks / Trade-offs
 

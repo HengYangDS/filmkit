@@ -22,6 +22,11 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   language spaces words, with its module, line and phrase. Strings are read outside comments
   and with their escapes resolved; a string of fewer than two units, or one token without a
   space or a Han character, is left out. The report refuses nothing and changes no byte.
+- **A research page names the sources of the engine's threshold lines.**
+  `docs/research/threshold-sources.md` gives, for the pace line (450 px/s), the row floor
+  (1.5 em), the thought level tolerance (0.5 dB, floor 0.25 dB) and the English reading rate
+  (25 characters per second), the value as the engine reads it, the review record and date it
+  came from, and what it does not cover.
 
 ## [0.58.0] - 2026-12-30
 

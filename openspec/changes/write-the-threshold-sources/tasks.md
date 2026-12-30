@@ -6,8 +6,7 @@
       level tolerance and the English reading rate, the value in the engine today, the source
       review record with its date, where it entered filmkit, and what it does not cover; its
       front matter is `role: research`, `state: canonical`.
-- [x] 1.2 `docs/README.md` routes to the page; `CHANGELOG.md` records it under `Added`; decision 10
-      of `decide-before-heavy-work/design.md` gains its `Admitted` line.
+- [x] 1.2 `docs/README.md` routes to the page; `CHANGELOG.md` records it under `Added`.
 
 ## 2. Verification
 

@@ -10,8 +10,7 @@ reading of each, and what each line does not cover.
 - A new research page, `docs/research/threshold-sources.md`, in the `research` role home ETHOS
   declared in 0.2.0-beta.16, names for each of the four values where the engine reads it today,
   the review record and date it came from, where it entered filmkit, and what it does not cover.
-- `docs/README.md` routes to the page; the Changelog records it under `Added`; decision 10 of
-  `decide-before-heavy-work` gains its `Admitted` line.
+- `docs/README.md` routes to the page and the Changelog records it under `Added`.
 
 Out of scope: any change to the lines themselves or to engine behaviour; the essentials film's
 review records, which are not on the host and are cited through filmkit's calibration note.
@@ -28,5 +27,4 @@ None. A study is an input, not a requirement.
 
 ## Impact
 
-`docs/research/threshold-sources.md` (new), `docs/README.md`, `CHANGELOG.md`, and
-`openspec/changes/decide-before-heavy-work/design.md` (decision 10).
+`docs/research/threshold-sources.md` (new), `docs/README.md`, `CHANGELOG.md`.
