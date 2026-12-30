@@ -33,5 +33,5 @@ head under one host ticket; landing; closeout; publication; the lane's retiremen
 
 - Acceptance on the real consumer: the `ethos-film` Change adopts this release, moves its flows onto the library's
   `flowAlong` and publishes `flows: layout.flows`; its owner runs `check-picture` there and reads the motion
-  report's `flows.windows`, `followed.paces` and `followed.speeds`, and that Change's passing is the film
-  acceptance. No released film publishes flows at this head; the sample film publishes none.
+  report's `flows.windows`, `followed.paces` and `followed.speeds`; that Change dates and records the run, and its
+  passing is the film acceptance. No released film publishes flows at this head; the sample film publishes none.

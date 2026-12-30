@@ -39,10 +39,10 @@ but no flow primitive; the ETHOS film draws its flows in `picture/film/drawing/l
    40 px, so a way moving more than 40 px between frames (about 1200 px/s at 30 fps) is not paired and a row that
    appears mid-scene pairs with no other flow; a dot pairs with the next frame's dot nearest ahead of it along the
    way within 160 px and only while both stand within 2 px of their own way, and the fastest dot's speed is taken. A
-   window whose longest period is 0.1 s or less has no phase apart from the timeline's and is not swept. Each window whose worst
+   window whose longest period is 0.1 s or less has no phase apart from the timeline's and yields no window. Each window whose worst
    phase is over 450 px/s yields one `pace` finding with `move: "flow"` and the `phase` it was found at, spanning the window, with the line that drew
-   the dot traced by a re-render at the worst phase within 12 px of the dot (otherwise null), gated by
-   `picture.motion.pace_limit` as any pace stretch; the finding is added to `followed.findings` and `followed.paces`
+   the dot traced by a re-render at the worst phase within 12 px of the dot (otherwise null, which the gate names an
+   untraced line and still refuses or records), gated by `picture.motion.pace_limit` as any pace stretch; the finding is added to `followed.findings` and `followed.paces`
    (with `t` as on every pace row), and every window's worst speed, over the line or not, counts toward the scene's
    fastest flow speed in `followed.speeds`, which `review/motion.py` reads; its `METHOD` states the sweep. `report.flows` records `published` (whether any frame's layout held a `flows`
    array), `step` and each window (`scene`, `start`, `end`, `phases`, `worst_phase`, `speed`, `at`).

@@ -76,8 +76,8 @@ const APPEARING_B = playback(`
 const neighbours = (glide, painted) => playback(`
   const shift = ${glide} * Math.max(t - 0.9, 0);
   const upto = ${painted ? "Math.min(1, 0.9 + 0.1 * (t - 0.9) / 0.1)" : "1"};
-  flowAlong([[400, 800 + shift], [580, 800 + shift]], flowClock(t), 5, { color: P.evidence, upto });
-  flowAlong([[400, 820 + shift], [580, 820 + shift]], flowClock(t), 5, { color: P.ink });
+  flowAlong([[400 + shift, 800], [580 + shift, 800]], flowClock(t), 5, { color: P.evidence, upto });
+  flowAlong([[400 + shift, 820], [580 + shift, 820]], flowClock(t), 5, { color: P.ink });
 `);
 const NEIGHBOURS_STILL = neighbours(0, true);
 const NEIGHBOURS_GLIDE = neighbours(60, true);
@@ -272,11 +272,11 @@ test("a way that does not move next to a flow published mid-scene is not swept",
 test("two gliding ways 20 px apart sweep only their own dots, at 240 px/s", async () => {
   const report = await audit(NEIGHBOURS_GLIDE);
   assert.equal(report.flows.windows.length, 1);
-  assert.ok(report.flows.windows[0].speed <= 300);
+  assert.equal(report.flows.windows[0].speed, 240);
   assert.ok(!report.followed.findings.some((f) => f.kind === "pace" && f.speed > 450));
   // The same two gliding ways with no row appearing mid-scene read the same speeds.
   const plain = await audit(NEIGHBOURS_GLIDE_NOW);
-  assert.ok(plain.flows.windows[0].speed <= 300);
+  assert.equal(plain.flows.windows[0].speed, 240);
   assert.ok(!plain.followed.findings.some((f) => f.kind === "pace" && f.speed > 450));
 });
 

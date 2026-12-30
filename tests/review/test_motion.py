@@ -18,7 +18,10 @@ FOLLOWED = {
     "pops": [{"t": 51.0, "scene": "06", "way": "in"}],
     "jumps": [{"t": 60.2, "scene": "07", "shift": [-224, 0], "distance": 224, "marks": 4}],
     "dash_snaps": [],
-    "paces": [{"t": 70.5, "scene": "08", "speed": 520, "move": "glide"}],
+    "paces": [
+        {"t": 70.5, "scene": "08", "speed": 520, "move": "glide"},
+        {"t": 71.2, "at": 71.2, "scene": "08", "speed": 480, "move": "flow", "phase": 0.8},
+    ],
     "findings": [
         {
             "kind": "halt",
@@ -86,10 +89,27 @@ FOLLOWED = {
             "paints": ["text"],
             "texts": ["目录"],
         },
+        {
+            "kind": "pace",
+            "scene": "08",
+            "start": 70.9,
+            "end": 71.5,
+            "origin": "film.js:620",
+            "module": "filmkit:drawing/strokes.js",
+            "at": 71.2,
+            "phase": 0.8,
+            "speed": 480,
+            "move": "flow",
+            "marks": 1,
+            "frames": 19,
+            "paints": ["fill"],
+            "texts": [],
+        },
     ],
     "speeds": {
         "02": {"flow": {"speed": 240, "t": 12.2}},
         "03": {"glide": {"speed": 1200, "t": 40.1}},
+        "08": {"flow": {"speed": 480, "t": 71.2}},
     },
 }
 
@@ -133,13 +153,13 @@ def test_the_measurement_reports_each_edition_s_motion_from_its_gate(gated):
             "pops": 1,
             "jumps": 1,
             "dash_snaps": 0,
-            "paces": 1,
+            "paces": 2,
         },
-        "findings": 5,
+        "findings": 6,
         "declared": 2,
         "speeds": FOLLOWED["speeds"],
         "largest": {
-            "flow": {"speed": 240, "t": 12.2, "scene": "02"},
+            "flow": {"speed": 480, "t": 71.2, "scene": "08"},
             "glide": {"speed": 1200, "t": 40.1, "scene": "03"},
         },
         "events": FOLLOWED["findings"],

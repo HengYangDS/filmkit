@@ -162,6 +162,7 @@ export function flowSweep({ film, frames, published, dt, markOf = null }) {
     const list = frames.slice(w.k0, w.k1 + 2),
       periods = list.flatMap((f) => sceneRows(f.flows, w.scene).map((v) => v.period)),
       phases = phasesOf(periods);
+    if (!phases.length) continue;
     let worst = null;
     for (const phase of phases) {
       film.flowPhase(phase);

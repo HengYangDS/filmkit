@@ -429,7 +429,12 @@ def motion_finding(finding: dict) -> str:
     words = MOTION_WORDS[finding["kind"]].format(
         **finding, appears="appears" if way == "in" else "vanishes", pace=PACE
     ) + (DECLARED_CUT if finding.get("declared_cut") else "")
-    drawn = finding["origin"] + (f" ({finding['module']})" if finding["module"] else "")
+    origin = finding["origin"]
+    drawn = (
+        origin + (f" ({finding['module']})" if finding["module"] else "")
+        if origin
+        else "an untraced line"
+    )
     measure = MOTION_GATES[finding["kind"]]
     return f"{measure} {finding['scene']} {span}: {marks} {words}, drawn at {drawn}"
 

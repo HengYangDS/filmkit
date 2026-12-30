@@ -152,6 +152,18 @@ def test_a_pace_stretch_is_recorded_until_the_film_declares_its_pace_limit():
     )
 
 
+def test_a_finding_with_no_traced_line_is_still_gated_or_recorded():
+    untraced = {**PACE, "origin": None, "module": None}
+    named = gates.motion_finding(untraced)
+    assert named.endswith(", drawn at an untraced line")
+    motion = {"followed": {"findings": [untraced]}}
+    assert gates.motion_findings(motion, Motion(pace_limit=450), "en") == ([named], [])
+    assert gates.motion_findings(motion, Motion(), "en") == (
+        [],
+        [f"{named}; recorded: the film declares no pace limit"],
+    )
+
+
 def test_a_declared_pace_stretch_is_kept_with_its_reason():
     kept = Motion(
         pace_limit=450,
