@@ -46,7 +46,8 @@ ${body}
 /* A U-shaped way (180 px down, 80 across, 180 px up) carried down 300 px/s over 1.5-2.0 s: on the way up the dot's
  * screen speed is |300 - 180| = 120 px/s, and on the way down 300 + 180 = 480 px/s. At the timeline's own phase the
  * dot is on the way up throughout the glide, so only the sweep at another phase finds 480. */
-const glideU = (speed) => playback(`
+const glideU = (speed) =>
+  playback(`
   const dy = ${speed} * Math.min(Math.max(t - 1.5, 0), 0.5);
   flowAlong([[800, 300 + dy], [800, 480 + dy], [880, 480 + dy], [880, 300 + dy]], flowClock(t), 5, { color: P.ink });
 `);
@@ -73,7 +74,8 @@ const APPEARING_B = playback(`
 /* Two static ways 20 px apart, both with dots at the flow's own pace, the second drawn first and published only after
  * t = 0.9 s: neither way moves, and the newly published row must not pair with the other flow. With `glide` 60 the
  * two ways glide right together at 60 px/s (240 px/s with their dots). */
-const neighbours = (glide, painted) => playback(`
+const neighbours = (glide, painted) =>
+  playback(`
   const shift = ${glide} * Math.max(t - 0.9, 0);
   const upto = ${painted ? "Math.min(1, 0.9 + 0.1 * (t - 0.9) / 0.1)" : "1"};
   flowAlong([[400 + shift, 800], [580 + shift, 800]], flowClock(t), 5, { color: P.evidence, upto });
@@ -153,13 +155,48 @@ async function audit(source, authored = timeline()) {
 const swept = (report) => report.followed.findings.filter((f) => f.kind === "pace" && "phase" in f);
 
 test("a way the polyline moved is a moving way; the phases step 0.1 s over the longest period, apart from 0", () => {
-  assert.equal(wayMoved([[0, 0], [10, 0]], [[0, 0], [10, 0]]), false);
-  assert.equal(wayMoved([[0, 0], [10, 0]], [[0, 0.4], [10, 0]]), true);
-  assert.equal(wayMoved([[0, 0], [10, 0]], [[0, 0]]), true);
+  assert.equal(
+    wayMoved(
+      [
+        [0, 0],
+        [10, 0],
+      ],
+      [
+        [0, 0],
+        [10, 0],
+      ],
+    ),
+    false,
+  );
+  assert.equal(
+    wayMoved(
+      [
+        [0, 0],
+        [10, 0],
+      ],
+      [
+        [0, 0.4],
+        [10, 0],
+      ],
+    ),
+    true,
+  );
+  assert.equal(
+    wayMoved(
+      [
+        [0, 0],
+        [10, 0],
+      ],
+      [[0, 0]],
+    ),
+    true,
+  );
   assert.deepEqual(
     phasesOf([2.2]),
-    [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8,
-      1.9, 2.0, 2.1],
+    [
+      0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9,
+      2.0, 2.1,
+    ],
   );
   assert.equal(phasesOf([1.0]).length, 9);
   assert.ok(phasesOf([2.2]).every((p) => p > 0));
@@ -168,15 +205,58 @@ test("a way the polyline moved is a moving way; the phases step 0.1 s over the l
 });
 
 test("rows of two frames pair by their way's middle, not their order", () => {
-  const a = { way: [[0, 0], [100, 60]], dots: [[10, 10, 5]] };
-  const b = { way: [[900, 800], [1000, 860]], dots: [[910, 810, 5]] };
-  const pairs = pairRows([a], [b, { way: [[2, 0], [102, 60]], dots: [[12, 10, 5]] }]);
+  const a = {
+    way: [
+      [0, 0],
+      [100, 60],
+    ],
+    dots: [[10, 10, 5]],
+  };
+  const b = {
+    way: [
+      [900, 800],
+      [1000, 860],
+    ],
+    dots: [[910, 810, 5]],
+  };
+  const pairs = pairRows(
+    [a],
+    [
+      b,
+      {
+        way: [
+          [2, 0],
+          [102, 60],
+        ],
+        dots: [[12, 10, 5]],
+      },
+    ],
+  );
   assert.equal(pairs.length, 1);
   assert.equal(pairs[0][0], a);
   assert.equal(pairs[0][1].way[0][0], 2);
-  assert.deepEqual(pairRows([a], [{ way: [[900, 0], [1000, 60]] }]), []);
+  assert.deepEqual(
+    pairRows(
+      [a],
+      [
+        {
+          way: [
+            [900, 0],
+            [1000, 60],
+          ],
+        },
+      ],
+    ),
+    [],
+  );
   // One to one: a second next row within the distance of the same prev row is left unpaired.
-  const near = { way: [[0, 20], [100, 80]], dots: [[10, 30, 5]] };
+  const near = {
+    way: [
+      [0, 20],
+      [100, 80],
+    ],
+    dots: [[10, 30, 5]],
+  };
   const one = pairRows([a], [near, a]);
   assert.deepEqual(
     one.map(([p, n]) => [p, n]),
@@ -230,7 +310,12 @@ test("a flow on a way gliding down is swept to 480 px/s at another phase, and th
     execFileSync(
       "uv",
       ["run", "--frozen", "--offline", "--no-sync", "python", "-I", "-B", "-c", program],
-      { cwd: SAMPLE, input: JSON.stringify([f]), encoding: "utf8", stdio: ["pipe", "pipe", "inherit"] },
+      {
+        cwd: SAMPLE,
+        input: JSON.stringify([f]),
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "inherit"],
+      },
     ),
   );
   assert.equal(verdict.gated[0].length, 1);
