@@ -21,7 +21,7 @@
 
 - [x] 3.1 `openspec/specs/picture-motion` delta: two requirement additions; `CHANGELOG.md` under `[Unreleased]`;
       `docs/research/threshold-sources.md` pace section names the sweep; `openspec validate
-      judge-a-flow-at-every-phase --strict` passes.
+    judge-a-flow-at-every-phase --strict` passes.
 - [x] 3.2 The gate and the review resolve a swept finding: `tests/picture/motion-flow-phases.test.mjs` passes real
       swept findings through `filmkit.picture.gates.motion_findings` (recorded without a declared limit, refused at
       450); `tests/review/test_motion.py` covers `followed.paces` and `followed.speeds`, whose `METHOD` states the
