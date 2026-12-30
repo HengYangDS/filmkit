@@ -22,16 +22,21 @@ from filmkit.narration.spoken_units import unit_places_in, units
 PICTURE_MODULES = tuple(s for s in concepts.PICTURE_SUFFIXES if s != ".json")
 # A quoted phrase on one line, single, double or back-quoted, its escapes kept as written.
 QUOTED = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|`(?:[^`\\\n]|\\.)*`')
-# An escape in a quoted phrase: a unicode escape or any escaped character.
-ESCAPE = re.compile(r"\\(u[0-9a-fA-F]{4}|.)")
+# An escape in a quoted phrase: a unicode or hex escape or any escaped character.
+ESCAPE = re.compile(r"\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)")
 # The Han characters, which a single token of them is a word a picture may show.
 _HAN = re.compile(rf"[{languages.pattern('han')}]")
 
 
-def _uncommented(text: str, html: bool) -> str:
-    """The text with its comments blanked to spaces, its newlines kept, so a phrase in a comment
-    is no phrase and every line number stays. A quoted string is read through its escapes."""
-    out, at, quoted, length = list(text), 0, "", len(text)
+# The characters after which a slash opens a regular expression in JavaScript.
+REGEX_AFTER = "=(:,[!&|?{};+-*%<>~^"
+
+
+def _uncommented_js(text: str) -> str:
+    """JavaScript text with its comments blanked to spaces and its newlines kept, so a phrase in
+    a comment is no phrase and every line number stays. Quoted strings and regular expressions
+    are read through, so a `//` inside one is no comment."""
+    out, at, length, quoted, previous = list(text), 0, len(text), "", ""
     while at < length:
         char = text[at]
         if quoted:
@@ -43,27 +48,71 @@ def _uncommented(text: str, html: bool) -> str:
             at += 1
             continue
         if char in "\"'`":
-            quoted, at = char, at + 1
+            quoted, previous, at = char, char, at + 1
             continue
-        if html and text.startswith("<!--", at):
-            end = text.find("-->", at + 4)
-            end = length if end < 0 else end + 3
-            out[at:end] = [c if c == "\n" else " " for c in text[at:end]]
-            at = end
-            continue
-        if not html and text.startswith("//", at):
+        if text.startswith("//", at):
             end = text.find("\n", at)
             end = length if end < 0 else end
             out[at:end] = " " * (end - at)
             at = end
             continue
-        if not html and text.startswith("/*", at):
+        if text.startswith("/*", at):
             end = text.find("*/", at + 2)
             end = length if end < 0 else end + 2
             out[at:end] = [c if c == "\n" else " " for c in text[at:end]]
             at = end
             continue
+        if char == "/" and (not previous or previous in REGEX_AFTER):
+            at, in_class = at + 1, False
+            while at < length and text[at] != "\n":
+                step = text[at]
+                if step == "\\":
+                    at += 2
+                    continue
+                if step == "[":
+                    in_class = True
+                elif step == "]":
+                    in_class = False
+                elif step == "/" and not in_class:
+                    at += 1
+                    break
+                at += 1
+            previous = "/"
+            continue
+        if not char.isspace():
+            previous = char
         at += 1
+    return "".join(out)
+
+
+def _uncommented(text: str, html: bool) -> str:
+    """The text with its comments blanked to spaces and its newlines kept: JavaScript comments
+    in `.js` and `.mjs` modules and inside an HTML module's `script` and `style` elements, HTML
+    comments in an HTML module. An HTML module's text and attributes know no quoted strings."""
+    if not html:
+        return _uncommented_js(text)
+    out, at, length, lower = list(text), 0, len(text), text.lower()
+    while at < length:
+        if text.startswith("<!--", at):
+            end = text.find("-->", at + 4)
+            end = length if end < 0 else end + 3
+            out[at:end] = [c if c == "\n" else " " for c in text[at:end]]
+            at = end
+            continue
+        for tag in ("script", "style"):
+            opener = f"<{tag}"
+            if lower.startswith(opener, at) and (
+                at + len(opener) == length or lower[at + len(opener)] in " >\n\t"
+            ):
+                start = text.find(">", at)
+                start = length if start < 0 else start + 1
+                close = lower.find(f"</{tag}", start)
+                close = length if close < 0 else close
+                out[start:close] = list(_uncommented_js(text[start:close]))
+                at = close
+                break
+        else:
+            at += 1
     return "".join(out)
 
 
@@ -75,6 +124,8 @@ def _unescaped(phrase: str) -> str:
         lambda m: (
             chr(int(m.group(1)[1:], 16))
             if m.group(1)[0] == "u"
+            else chr(int(m.group(1)[1:], 16))
+            if m.group(1)[0] == "x"
             else named.get(m.group(1), m.group(1))
         ),
         phrase,

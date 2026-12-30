@@ -127,3 +127,50 @@ def test_html_and_mjs_modules_and_ignored_places(tmp_path, write_edition, capsys
         {"module": "picture/film/extra.mjs", "line": 1, "phrase": "what the film says"},
         {"module": "picture/index.html", "line": 2, "phrase": "the film says"},
     ]
+
+
+def test_html_prose_quotes_do_not_hide_a_comment_and_script_comments_are_stripped(
+    tmp_path, write_edition, capsys
+):
+    write_edition("en", {"01": [SENTENCE]}, {})
+    module(
+        tmp_path,
+        '<p>Don\'t stop</p>\n<!-- "what the film says" -->\n<script>// "the film says"\n'
+        'const a = "what the film says";</script>\n',
+        "picture/index.html",
+    )
+    report = edit(tmp_path, capsys, {"replace": {"en": [["01.1", "says", "shows"]]}})
+    assert report["editions"]["en"][0]["picture_words"] == [
+        {"module": "picture/index.html", "line": 4, "phrase": "what the film says"}
+    ]
+
+
+def test_a_quote_in_a_regular_expression_is_no_comment_start(tmp_path, write_edition, capsys):
+    write_edition("en", {"01": [SENTENCE]}, {})
+    module(
+        tmp_path,
+        'const re = /"/;\n// "what the film says"\nconst label = "the film says";\n',
+    )
+    report = edit(tmp_path, capsys, {"replace": {"en": [["01.1", "says", "shows"]]}})
+    assert report["editions"]["en"][0]["picture_words"] == [
+        {"module": "picture/film/scenes.js", "line": 3, "phrase": "the film says"}
+    ]
+
+
+def test_escaped_quotes_hex_and_unicode_escapes_and_one_non_ascii_token(
+    tmp_path, write_edition, capsys
+):
+    write_edition("en", {"01": ['He said "the film says" at café.']}, {})
+    module(
+        tmp_path,
+        'const a = "He said \\"the film says\\"";\n'
+        'const b = "\\u0063af\\u00e9";\n'
+        'const c = "caf\\xE9";\n'
+        "const d = 'the film\\'s';\n",
+    )
+    report = edit(
+        tmp_path, capsys, {"replace": {"en": [["01.1", "the film says", "the film shows"]]}}
+    )
+    assert report["editions"]["en"][0]["picture_words"] == [
+        {"module": "picture/film/scenes.js", "line": 1, "phrase": 'He said "the film says"'}
+    ]

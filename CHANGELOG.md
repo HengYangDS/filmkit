@@ -9,9 +9,10 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 - **A script edit reports the picture words it leaves behind.** `filmkit edit`, on a dry run
   too, adds `picture_words` to the entry of each segment whose text it changed where one stands:
   each quoted phrase of the film's `picture/` modules (`.js`, `.mjs`, `.html`) whose spoken units
-  the old text said in sequence and the new text no longer says, with its module, line and
-  phrase. A string of fewer than two units, or a single ASCII token, is left out. The report
-  refuses nothing and changes no byte.
+  the old text said in sequence and the new text no longer says, at word edges where the
+  language spaces words, with its module, line and phrase. Strings are read outside comments
+  and with their escapes resolved; a string of fewer than two units, or one token without a
+  space or a Han character, is left out. The report refuses nothing and changes no byte.
 
 ## [0.58.0] - 2026-12-30
 
