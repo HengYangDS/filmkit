@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { pairRows, phasesOf, wayMoved } from "../../src/filmkit/picture/motion-audit/flows.mjs";
+import { openModules } from "../../src/filmkit/picture/testing.mjs";
 import { SAMPLE, putComposition, scratchFolder } from "./sample-film.mjs";
 
 const AUDIT_MOTION = fileURLToPath(
@@ -399,4 +400,80 @@ test("two scenes each get their window and their finding", async () => {
     report.flows.windows.map((w) => [w.start, w.end]),
   );
   assert.ok(found[0].end < 2 && found[1].start > 2);
+});
+
+/* The test entry a film's page loads: the library's modules exposed on the window; the frame runs a test's scene. */
+const MODULE_ENTRY = `
+import * as canvas from "filmkit/canvas.js";
+import * as flows from "filmkit/drawing/flows.js";
+window.library = { canvas, flows };
+window.renderFrame = (t) => {
+  if (window.__scene) window.__scene(t);
+  window.__filmLayout = canvas.layout;
+};
+`;
+
+test("flows.js sets dots along a way on the flow clock and publishes the flow", async () => {
+  const folder = await scratchFolder();
+  await mkdir(join(folder, "picture/film"), { recursive: true });
+  await writeFile(join(folder, "picture/film/palette.js"), PALETTE);
+  await writeFile(join(folder, "picture/film/entry.js"), MODULE_ENTRY);
+  process.chdir(folder);
+  let render;
+  try {
+    ({ render } = await openModules("en", timeline(), "picture/film/entry.js"));
+  } finally {
+    process.chdir(SAMPLE);
+  }
+  const { canvas, flows: f } = globalThis.window.library;
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.equal(f.FLOW_PACE, 180);
+  assert.equal(f.FLOW_EVERY, 2.2);
+  assert.equal(f.FLOW_SOONEST, 1);
+  assert.equal(f.FLOW_EDGE, 0.25);
+  assert.equal(f.flowClock(0.3), 0.3);
+  const draw = (upto, body) => {
+    canvas.setDrawing({
+      ctx: canvas.ctx,
+      layout: { texts: [], scene: "01" },
+      sceneFade: 1,
+      wordFade: 1,
+      measuring: false,
+    });
+    globalThis.window.__scene = (t) =>
+      f.flowAlong(
+        [
+          [0, 0],
+          [180, 0],
+        ],
+        f.flowClock(t),
+        5,
+        { color: "#ECE8DF", upto },
+      );
+    try {
+      render(0.2, body ?? (() => {}));
+    } finally {
+      globalThis.window.__scene = null;
+    }
+    return canvas.layout;
+  };
+  globalThis.window.FILMKIT_FLOW_PHASE = 0.5;
+  try {
+    assert.ok(near(f.flowClock(0.3, 1), 0.3 + 2.2 + 0.5));
+    const layout = draw(1);
+    const row = layout.flows[0];
+    assert.equal(row.scene, "01");
+    assert.equal(row.period, 1);
+    assert.equal(row.travel, 1);
+    assert.deepEqual(row.way, [
+      [0, 0],
+      [180, 0],
+    ]);
+    assert.equal(row.dots.length, 1);
+    assert.ok(near(row.dots[0][0], 126));
+    assert.ok(near(row.dots[0][2], 5));
+  } finally {
+    globalThis.window.FILMKIT_FLOW_PHASE = 0;
+  }
+  assert.equal(draw(0.9).flows, undefined);
 });
