@@ -38,6 +38,14 @@ LIBRARY = {
         "typeset",
     },
     "drawing/links.js": {"rounded", "along"},
+    "drawing/flows.js": {
+        "FLOW_PACE",
+        "FLOW_EVERY",
+        "FLOW_SOONEST",
+        "FLOW_EDGE",
+        "flowClock",
+        "flowAlong",
+    },
     "framing/camera.js": {"cameraOf", "push"},
     "framing/chapters.js": {
         "opensChapter",
