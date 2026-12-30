@@ -435,6 +435,7 @@ def test_the_film_s_chapters_are_a_table_of_their_own_and_move_no_other_field(tm
         "pronunciation",
         "narration",
         "captions",
+        "text_review",
     )
     assert records.table_names(film.Film) == {
         **dict.fromkeys((*own, "concepts"), records.IDENTITY),
