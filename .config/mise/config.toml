@@ -102,7 +102,7 @@ run = "uv run --python 3.14 --frozen --offline filmkit verify --technical-only"
 node = "26.15.1"
 python = "3.14.11"
 uv = "0.14.0"
-"github:vale-cli/vale" = "3.33.1"
+"github:vale-cli/vale" = "3.33.2"
 
 # ETHOS, the governance release, through the one pin its distribution names: an install checks
 # each archive against the release's GitHub artifact attestation as well as its SHA256SUMS digest.
