@@ -603,5 +603,8 @@ export function openComposition(timeline, { faces = null, source = null } = {}) 
       return new Map(cuts ? [...cuts.entries()].map(([scene, at]) => [scene, new Set(at)]) : []);
     },
     evaluate: (expression) => vm.runInContext(expression, context),
+    flowPhase(seconds) {
+      window.FILMKIT_FLOW_PHASE = seconds;
+    },
   };
 }

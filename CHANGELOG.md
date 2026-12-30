@@ -4,6 +4,15 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+- **The motion audit judges a flow on a moving way at every phase of its clock.** The shared drawing library
+  now holds the flow primitive (`flowClock`, `flowAlong`, `FLOW_*`): `flowClock` adds the phase the audit sets on
+  `window.FILMKIT_FLOW_PHASE` (0 by default), and `flowAlong` publishes each flow it draws in `layout.flows`
+  (scene, period, travel, way and dots in screen px). Where a flow's way moves between consecutive frames, the
+  motion audit sweeps the clock every 0.1 s over the longest period of the window, re-rendering the window's
+  frames, and records the worst phase's peak as a pace finding (`move: "flow"`), refused over the film's declared
+  pace limit; `report.flows` states whether flows are published and each window's worst phase and speed. A
+  composition that publishes no flows is recorded as not publishing them.
+
 ## [0.59.0] - 2026-12-30
 
 ### Added

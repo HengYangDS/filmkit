@@ -15,6 +15,7 @@ import { parseArgs } from "node:util";
 import { openComposition, readTextMetrics, readTimeline } from "./headless-composition.mjs";
 import { follower, VIEWER } from "./motion-audit/follow.mjs";
 import { followedReport } from "./motion-audit/followed.mjs";
+import { flowSweep } from "./motion-audit/flows.mjs";
 import { motionReport, round } from "./motion-audit/report.mjs";
 import { inkLevel } from "./rules/ink.mjs";
 import * as surface from "../surface.mjs";
@@ -93,11 +94,11 @@ const markOf = (paint) =>
 /* The marks of the frame at t, in paint order. */
 function marksAt(t) {
   const marks = [];
-  const { texts } = film.render(t, (paint) => {
+  const layout = film.render(t, (paint) => {
     const mark = markOf(paint);
     if (mark) marks.push(mark);
   });
-  return { marks, texts };
+  return { marks, texts: layout.texts, flows: Array.isArray(layout.flows) ? layout.flows : null };
 }
 
 const segments = timeline.segments;
@@ -138,10 +139,12 @@ const typeSizes = new Map(),
   cameras = new Map();
 let previous = [],
   previousSeen = new Map();
+const flowFrames = [];
 const viewer = follower(dt);
 for (let i = Math.round(from * fps); i * dt < to; i++) {
   const t = i * dt;
-  const { marks, texts } = marksAt(t);
+  const { marks, texts, flows } = marksAt(t);
+  if (flows?.length) flowFrames.push({ t, flows });
   // Words: the role comes from the engine's own registration, in the same order as painting.
   const painted = marks.filter((v) => v.kind === "text");
   if (painted.length === texts.length)
@@ -419,7 +422,11 @@ const { report, summary } = motionReport({
   cameras,
 });
 const { followed, summary: counts } = followedReport({ film, markOf, dt, found: viewer.finish() });
+const sweep = flowSweep({ film, frames: flowFrames, dt, fps, markOf });
+followed.findings.push(...sweep.findings);
+followed.findings.sort((a, b) => a.start - b.start || a.scene.localeCompare(b.scene));
 report.followed = followed;
 summary.followed = counts;
+report.flows = sweep.report;
 if (values.out) writeFileSync(values.out, JSON.stringify(report, null, 1) + "\n");
 surface.document(summary);
