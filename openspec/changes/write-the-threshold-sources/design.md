@@ -39,5 +39,5 @@ front matter (`subject`, `role`, `state`, `relations`).
 - A review record named here is untracked local evidence and may not exist on another host. → The
   citation names the film, round, note and date, and a film's archive can be read beside it.
 - The review note behind the 1.5 em floor is named only through the Change record of
-  `read-the-space-around-a-label`, without its film or round, since that record is not on this
-  host. → Stated on the page.
+  `read-the-space-around-a-label`, without its film or round, since the film's review record is
+  not on this host. → Stated on the page.
