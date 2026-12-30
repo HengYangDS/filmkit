@@ -6,10 +6,12 @@ are narrated, into a receipt, alignment and transcript named after them, such as
 narration-receipt-06-07.json, alignment-06-07.json and asr-06-07.json.
 
 The film's sources are checked by the film-wide node `check` (`filmkit.check`), not here: a run
-that loads models is refused, before any step, while the plan calls the edition's narration not
-ready (`judged`), as while the source check is refused, has no record or is stale by a reason
-other than a changed input, is stale by an input it alone judges, or is stale by an input the
-narration reads anew (`filmkit.graph.plan.holds`), unless the convergence of `filmkit narrate`
+that loads models is refused, before any step, while the film requires a passed text review
+that the record does not cover (`filmkit.review.text_review.refusal`) or while the plan calls
+the edition's narration not ready (`judged`), as while the source check is refused, has no record
+or is stale by a reason other than a changed input, is stale by an input it alone judges, or is
+stale by an input the narration reads anew (`filmkit.graph.plan.holds`), unless the convergence
+of `filmkit narrate`
 runs it (--converging), which asked the plan before its first model loaded. A whole narration
 that the convergence does not run is refused too while the plan calls the node ready and stale,
 naming `filmkit narrate`: it judges no take, and its record would make the node fresh on what

@@ -31,7 +31,7 @@ A film's declaration MAY hold `[text_review]` with `required`, a boolean false w
 
 ### Requirement: The text review record's form
 
-The record at `content/review/text-review.json` SHALL be a JSON object holding `schema_version` 1 and `editions`, keyed by the film's declared edition codes, each entry holding exactly `script_sha256`, 64 lowercase hexadecimal digits, and `verdict`, `pass` or `fail`. The engine SHALL refuse a record of another form, naming an undeclared edition, or unreadable, in one line naming the record and the problem.
+When a film declares `[text_review] required = true`, the record at `content/review/text-review.json` SHALL be a JSON object holding `schema_version` 1 and `editions`, keyed by the film's declared edition codes, each entry holding exactly `script_sha256`, 64 lowercase hexadecimal digits, and `verdict`, `pass` or `fail`. The engine SHALL refuse a record of another form, naming an undeclared edition, or unreadable, in one line naming the record and the problem.
 
 #### Scenario: A record for an undeclared edition
 

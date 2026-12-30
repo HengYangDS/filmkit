@@ -25,13 +25,15 @@ covers the edition's current script.
    lowercase hexadecimal digits) and `verdict` (`pass` or `fail`); an unknown key, an undeclared
    edition code or another form is refused. The film's session writes it after an independent
    recheck; the engine only reads and validates it, in `filmkit.review.text_review`.
-3. **The refusal stands in `narration/narrate.py`'s `main` for every run that is not a dry run**,
-   before the convergence or the narration starts, so both `filmkit narrate` and the convergence
-   subprocess pass it. When the film declares `required = true`, the edition's entry must exist,
-   read `pass`, and carry the SHA-256 of `content/<code>/film-script.json` now; otherwise one line
-   names the record, the edition, the digest the entry was made for and the digest now, and what
-   the verdict says. A dry run and the reference qualification, which does not go through `main`,
-   are not refused.
+3. **The refusal stands with the narration's other refusals before its first effect**:
+   `admission.checked`, which `foreseen` asks and so both the `filmkit narrate` verb and the plan
+   state before any convergence writes its record or loads a model, and
+   `narration/narrate.py`'s `main` for every run that is not a dry run, including the convergence
+   subprocess. When the film declares `required = true`, the edition's entry must exist, read
+   `pass`, and carry the SHA-256 of `content/<code>/film-script.json` now; otherwise one line
+   names the record and the edition, the verdict where it is `fail`, and both the digest the
+   entry was made for and the digest now where the script changed. A dry run and the reference
+   qualification, which does not go through `main`, are not refused.
 4. **A refused record reads as a refusal, not a fault:** an unreadable record refuses in the same
    one-line form, naming the record and the problem.
 

@@ -2,7 +2,8 @@
 
 Before it opens an edition's run, `filmkit narrate` asks what the edition's narration refuses
 (`foreseen`), for every edition asked before any converges, and the run asks it again
-(`admitted`): the script's pause policy can be read (`fitting.declared`), the pronunciations the
+(`admitted`): the text review the film requires covers the current script (`text_review.refusal`),
+the script's pause policy can be read (`fitting.declared`), the pronunciations the
 edition's Latin units are heard by are in place (`recognition.pronunciations`), no narration left
 a thought's request started (`leftovers`), the record that a former run left can be read
 (`left`), the cast conditions the narrator on its exact reference (`jobs.check_cast`), no
@@ -42,6 +43,7 @@ from filmkit.narration.run_on import script_thoughts
 from filmkit.narration.snapshots import ALIGNER, RECOGNIZER, VOICE
 from filmkit.narration.thought_groups import group_settings
 from filmkit.production import Edition
+from filmkit.review import text_review
 
 # The convergence's record of an edition, beside its receipt.
 RECORD = "convergence.json"
@@ -240,11 +242,12 @@ def first_cast(code: str) -> tuple[dict, list[str]]:
 
 
 def checked(code: str) -> list[str]:
-    """The refusals of the checks that read no request, in order, each in its own words: the
-    script's pause policy (`fitting.declared`), the pronunciations
-    (`recognition.pronunciations`), a request a narration left started (`unresolved`) and the
-    record that a former run left (`left`)."""
-    found = []
+    """The refusals of the checks that read no request, in order, each in its own words: a text
+    review the film requires and the record does not cover (`text_review.refusal`), the script's
+    pause policy (`fitting.declared`), the pronunciations (`recognition.pronunciations`), a
+    request a narration left started (`unresolved`) and the record that a former run left
+    (`left`)."""
+    found = [line for line in [text_review.refusal(code)] if line]
     for check in (fitting.declared, recognition.pronunciations, unresolved, left):
         try:
             check(code)

@@ -28,6 +28,8 @@ def record(editions: dict, **top) -> dict:
         ({"schema_version": 1}, "holds no editions object"),
         (record({"fr": {"script_sha256": DIGEST, "verdict": "pass"}}), "names edition 'fr'"),
         (record({"zh": {"script_sha256": DIGEST, "verdict": "pass", "note": "x"}}), "entry for zh"),
+        (record({"zh": {"script_sha256": DIGEST}}), "entry for zh"),
+        (record({"zh": {"verdict": "pass"}}), "entry for zh"),
         (record({"zh": {"script_sha256": DIGEST.upper(), "verdict": "pass"}}), "script_sha256"),
         (record({"zh": {"script_sha256": "abc", "verdict": "pass"}}), "script_sha256"),
         (record({"zh": {"script_sha256": DIGEST, "verdict": "ok"}}), "verdict 'ok'"),
@@ -51,7 +53,11 @@ def test_a_missing_or_unreadable_record_is_refused_in_one_line(tmp_path, monkeyp
         text_review.entries()
     (tmp_path / TEXT_REVIEW).parent.mkdir(parents=True)
     (tmp_path / TEXT_REVIEW).write_text("{not json")
-    with pytest.raises(text_review.TextReviewError, match=f"^{TEXT_REVIEW} cannot be read"):
+    with pytest.raises(text_review.TextReviewError, match=f"^{TEXT_REVIEW} cannot be read as JSON"):
+        text_review.entries()
+    (tmp_path / TEXT_REVIEW).unlink()
+    (tmp_path / TEXT_REVIEW).mkdir()
+    with pytest.raises(text_review.TextReviewError, match=f"^{TEXT_REVIEW} cannot be read: "):
         text_review.entries()
 
 
@@ -108,6 +114,38 @@ def test_a_missing_record_is_refused_before_any_step(gated, capsys):
     assert (TEXT_REVIEW in line, "missing" in line, "zh" in line) == (True, True, True)
     assert "\n" not in line and not (root / "build/evidence").exists()
     assert capsys.readouterr().out == ""
+
+
+def test_a_malformed_or_undeclared_record_refuses_the_narration_in_one_line(gated):
+    root, commands = gated
+    (root / TEXT_REVIEW).parent.mkdir(parents=True, exist_ok=True)
+    (root / TEXT_REVIEW).write_text(json.dumps(record({"fr": {"script_sha256": DIGEST}})))
+    with pytest.raises(SystemExit) as refused:
+        narration_narrate.main(["--language", "zh"])
+    line = refused.value.code
+    assert commands == [] and "\n" not in line
+    assert (TEXT_REVIEW in line, "names edition 'fr'" in line, "zh" in line) == (True, True, True)
+
+
+def test_required_false_narrates_with_no_record(monkeypatch, tmp_path):
+    import declaring
+
+    declared = declaring.copied(tmp_path)
+    declaration = declared / film.DECLARATION
+    declaration.write_text(declaration.read_text() + "\n[text_review]\nrequired = false\n")
+    monkeypatch.setattr(repository, "ROOT", declared)
+    monkeypatch.setattr(film, "FILM", film.load(declared))
+    assert text_review.refusal("zh") is None
+
+
+def test_the_narrate_verb_refuses_before_any_convergence_record_is_written(gated):
+    from filmkit.graph.verbs import narration
+
+    root, commands = gated
+    with pytest.raises(SystemExit) as refused:
+        narration.narrated("zh", 1, 1)
+    assert TEXT_REVIEW in refused.value.code and "missing" in refused.value.code
+    assert commands == [] and not (root / "build").exists()
 
 
 def test_a_record_without_an_entry_for_the_edition_is_refused(gated):

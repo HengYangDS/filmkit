@@ -70,8 +70,10 @@ def entries(record: dict | None = None) -> dict[str, dict]:
         path = repository.ROOT / TEXT_REVIEW
         try:
             record = json.loads(path.read_text())
-        except OSError:
+        except FileNotFoundError:
             raise TextReviewError(f"{TEXT_REVIEW} is missing") from None
+        except OSError as error:
+            raise TextReviewError(f"{TEXT_REVIEW} cannot be read: {error}") from None
         except ValueError as error:
             raise TextReviewError(f"{TEXT_REVIEW} cannot be read as JSON: {error}") from None
     problem = refusal_problem(record, tuple(film.FILM.editions))
