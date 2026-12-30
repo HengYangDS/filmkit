@@ -17,6 +17,10 @@ const MOVE_PX = 0.05;
 const WAY_MATCH_PX = 40;
 /* A dot pairs with the next frame's dot ahead of it along the way within this many px. */
 const MATCH_PX = 160;
+/* A dot stands on its own way: one further off than this many px is not a dot of that flow. */
+const DOT_OFF_PX = 2;
+/* A traced dot's nearest fill paint stands within this many px of it; otherwise the origin is left null. */
+const TRACE_PX = 12;
 
 /* Whether the polyline `a` moved to `b` between two frames. */
 export function wayMoved(a, b) {
@@ -36,24 +40,29 @@ function middle(way) {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
 
-/* Each flow of `next` paired with the flow of `prev` whose way's middle is nearest, within WAY_MATCH_PX. */
+/* Flows of two frames paired one to one: each next flow with the unused flow of `prev` whose way's middle is nearest,
+ * within WAY_MATCH_PX, nearest pairs first; a next flow with no unused partner within the distance is left unpaired. */
 export function pairRows(prev, next) {
-  const pairs = [];
-  for (const row of next) {
-    if (!row.way?.length) continue;
+  const candidates = [];
+  next.forEach((row, j) => {
+    if (!row.way?.length) return;
     const [mx, my] = middle(row.way);
-    let best = null,
-      dist = WAY_MATCH_PX;
-    for (const p of prev) {
-      if (!p.way?.length) continue;
+    prev.forEach((p, i) => {
+      if (!p.way?.length) return;
       const [px, py] = middle(p.way),
         d = Math.hypot(px - mx, py - my);
-      if (d < dist) {
-        dist = d;
-        best = p;
-      }
-    }
-    if (best) pairs.push([best, row]);
+      if (d < WAY_MATCH_PX) candidates.push([d, i, j]);
+    });
+  });
+  candidates.sort((a, b) => a[0] - b[0]);
+  const takenPrev = new Set(),
+    takenNext = new Set(),
+    pairs = [];
+  for (const [, i, j] of candidates) {
+    if (takenPrev.has(i) || takenNext.has(j)) continue;
+    takenPrev.add(i);
+    takenNext.add(j);
+    pairs.push([prev[i], next[j]]);
   }
   return pairs;
 }
@@ -61,18 +70,20 @@ export function pairRows(prev, next) {
 /* The phases of one window: every PHASE_STEP seconds of a cycle of the longest period, apart from 0, the timeline's
  * own phase that the audit's own pass judges. */
 export function phasesOf(periods) {
-  const period = Math.max(...periods, PHASE_STEP);
-  const n = Math.max(2, Math.ceil(period / PHASE_STEP - 1e-9));
+  const period = Math.max(...periods, 0);
+  if (period <= PHASE_STEP + 1e-9) return [];
+  const n = Math.ceil(period / PHASE_STEP - 1e-9);
   return Array.from({ length: n - 1 }, (_, k) => round((k + 1) * PHASE_STEP));
 }
 
-/* The distance along the way of each dot's nearest point on it, in screen px. */
+/* The distance along the way of each dot's nearest point on it (`at`) and its distance off the way (`off`), in screen
+ * px. */
 function alongWay(way, dots) {
   const cum = [0];
   for (let i = 1; i < way.length; i++)
     cum.push(cum[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
   return dots.map(([x, y]) => {
-    let best = Infinity,
+    let off = Infinity,
       at = 0;
     for (let i = 1; i < way.length; i++) {
       const [ax, ay] = way[i - 1],
@@ -82,12 +93,12 @@ function alongWay(way, dots) {
         len2 = dx * dx + dy * dy,
         q = len2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0,
         d = Math.hypot(x - (ax + q * dx), y - (ay + q * dy));
-      if (d < best) {
-        best = d;
+      if (d < off) {
+        off = d;
         at = cum[i - 1] + q * Math.sqrt(len2);
       }
     }
-    return at;
+    return { at, off };
   });
 }
 
@@ -100,10 +111,12 @@ function dotSpeed(prev, next, dt) {
     s1 = alongWay(next.way, next.dots);
   let best = null;
   prev.dots.forEach((p, i) => {
+    if (s0[i].off > DOT_OFF_PX) return;
     let pick = null,
       gap = MATCH_PX;
     next.dots.forEach((d, j) => {
-      const ahead = s1[j] - s0[i];
+      if (s1[j].off > DOT_OFF_PX) return;
+      const ahead = s1[j].at - s0[i].at;
       if (ahead < -0.05 || ahead >= gap) return;
       gap = ahead;
       pick = d;
@@ -204,10 +217,10 @@ export function flowSweep({ film, frames, published, dt, markOf = null }) {
 }
 
 /* The line that drew the dot at its worst frame and phase: re-render and take the line of the nearest fill paint of
- * the scene. */
+ * the scene, within TRACE_PX of the dot; a dot not painted there leaves the origin null. */
 function traceDot({ film, markOf, scene, t, phase, dot }) {
   let pick = null,
-    dist = Infinity;
+    dist = TRACE_PX;
   film.flowPhase(phase);
   film.render(t, (paint) => {
     const mark = markOf?.(paint);

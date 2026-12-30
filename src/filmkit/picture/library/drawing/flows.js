@@ -17,6 +17,8 @@ import { FRAME_WIDTH, P } from "film/palette.js";
 import { along, dot } from "./strokes.js";
 import { ease } from "../timing/easing.js";
 
+const resolution = Number(document.getElementById("film").dataset.width) / FRAME_WIDTH;
+
 export const FLOW_PACE = 180,
   FLOW_EVERY = 2.2,
   FLOW_SOONEST = 1,
@@ -50,10 +52,9 @@ export function flowAlong(
   for (let i = 1; i < points.length; i++)
     total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
   const m = ctx.getTransform(),
-    scale = Number(document.getElementById("film").dataset.width) / FRAME_WIDTH,
     screen = ([x, y]) => [
-      (m.a * x + m.c * y + m.e) / scale,
-      (m.b * x + m.d * y + m.f) / scale,
+      (m.a * x + m.c * y + m.e) / resolution,
+      (m.b * x + m.d * y + m.f) / resolution,
     ],
     travel = total / FLOW_PACE,
     period = single

@@ -12,8 +12,9 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   (scene, period, travel, way and dots in screen px). Where a flow's way moves between consecutive frames, the
   motion audit sweeps the clock every 0.1 s over the longest period of the window apart from the timeline's own
   phase, re-rendering the window's frames, and records each window's worst phase over the pace line as a pace
-  finding (`move: "flow"`), refused over the film's declared pace limit; `report.flows` states whether flows are
-  published and each window's worst phase and speed. A
+  finding (`move: "flow"`), refused over the film's declared pace limit; the finding joins `followed.paces` and the scene's fastest
+  flow speed in `followed.speeds`, every window's worst speed counting there; `report.flows` states whether flows
+  are published and each window's worst phase and speed. A
   composition that publishes no flows is recorded as not publishing them.
 
 ## [0.59.0] - 2026-12-30

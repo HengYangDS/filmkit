@@ -430,12 +430,15 @@ const { report, summary } = motionReport({
 });
 const { followed, summary: counts } = followedReport({ film, markOf, dt, found: viewer.finish() });
 const sweep = flowSweep({ film, frames: flowFrames, published: flowsPublished, dt, markOf });
-for (const f of sweep.findings) {
-  // The review reads its counts from `paces` and each scene's fastest flow from `speeds`.
-  followed.paces.push({ ...f, box: [] });
-  const best = (followed.speeds[f.scene] ??= {}).flow;
-  if (!best || f.speed > best.speed) followed.speeds[f.scene].flow = { speed: f.speed, t: f.at };
+// The review reads its counts from `paces` and each scene's fastest flow from `speeds`: every swept window's worst
+// phase counts toward the scene's fastest flow, and each window over the line adds a pace row.
+for (const w of sweep.report.windows) {
+  if (w.at === null) continue;
+  const best = (followed.speeds[w.scene] ??= {}).flow;
+  if (!best || w.speed > best.speed) followed.speeds[w.scene].flow = { speed: w.speed, t: w.at };
 }
+for (const f of sweep.findings) followed.paces.push({ ...f, t: f.at, box: [] });
+counts.paces = followed.paces.length;
 followed.findings.push(...sweep.findings);
 followed.findings.sort(
   (a, b) => a.start - b.start || String(a.scene).localeCompare(String(b.scene)),

@@ -35,12 +35,16 @@ but no flow primitive; the ETHOS film draws its flows in `picture/film/drawing/l
    flow's way is moving where its `way` points move between consecutive frames (or their count changes). Each run of
    consecutive moving frames of one scene is a window: the clock is swept every 0.1 s over the longest period of the
    window apart from 0 (the timeline's own phase, which the audit's own pass judges), each frame of the window
-   re-rendered at each phase; rows of two frames pair by the middle of their way within 40 px, a dot pairs with the next frame's dot nearest ahead
-   of it along the way within 160 px, and the fastest dot's speed is taken. Each window whose worst
+   re-rendered at each phase; rows of two frames pair one to one, nearest first, by the middle of their way within
+   40 px, so a way moving more than 40 px between frames (about 1200 px/s at 30 fps) is not paired and a row that
+   appears mid-scene pairs with no other flow; a dot pairs with the next frame's dot nearest ahead of it along the
+   way within 160 px and only while both stand within 2 px of their own way, and the fastest dot's speed is taken. A
+   window whose longest period is 0.1 s or less has no phase apart from the timeline's and is not swept. Each window whose worst
    phase is over 450 px/s yields one `pace` finding with `move: "flow"` and the `phase` it was found at, spanning the window, with the line that drew
-   the dot traced by a re-render at the worst phase, gated by `picture.motion.pace_limit` as any pace stretch; the
-   finding is added to `followed.findings`, `followed.paces` and the scene's fastest flow speed in `followed.speeds`
-   so `review/motion.py` counts it. `report.flows` records `published` (whether any frame's layout held a `flows`
+   the dot traced by a re-render at the worst phase within 12 px of the dot (otherwise null), gated by
+   `picture.motion.pace_limit` as any pace stretch; the finding is added to `followed.findings` and `followed.paces`
+   (with `t` as on every pace row), and every window's worst speed, over the line or not, counts toward the scene's
+   fastest flow speed in `followed.speeds`, which `review/motion.py` reads; its `METHOD` states the sweep. `report.flows` records `published` (whether any frame's layout held a `flows`
    array), `step` and each window (`scene`, `start`, `end`, `phases`, `worst_phase`, `speed`, `at`).
 4. **Cost, measured before the spec, and its bound.** A sweep costs `window frames × (ceil(longest period / 0.1) - 1)`
    re-renders of the window's frames, with no mark extraction; a film with no moving way on a flow costs nothing.

@@ -26,9 +26,9 @@ frames with its worst phase, peak speed and peak time.
 ### Requirement: A flow over the pace line at its worst phase is judged as a pace stretch
 
 A window whose worst-phase peak is over 450 px/s SHALL yield one `pace` finding of its scene, carrying the line that
-drew the dot and the window's span; the finding enters the motion audit's `paces` rows and each scene's fastest flow
-speed, so the picture review counts it as any pace stretch; `check-picture` SHALL refuse it over the film's declared
-`picture.motion.pace_limit` and record it otherwise.
+drew the dot, the phase and the window's span; it enters the motion audit's `paces` rows, so the picture review
+counts it as any pace stretch; `check-picture` SHALL refuse it over the film's declared `picture.motion.pace_limit`
+and record it otherwise. Every window's worst-phase peak SHALL count toward its scene's fastest flow speed.
 
 #### Scenario: Over the declared limit
 

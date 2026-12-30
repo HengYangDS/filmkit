@@ -22,10 +22,16 @@
 - [x] 3.1 `openspec/specs/picture-motion` delta: two requirement additions; `CHANGELOG.md` under `[Unreleased]`;
       `docs/research/threshold-sources.md` pace section names the sweep; `openspec validate
       judge-a-flow-at-every-phase --strict` passes.
-- [x] 3.2 `check-picture` on the sample film and the picture review (`review/motion.py` `picture_motion`) on the
-      audit's report count a swept finding among `paces` and the scene's fastest flow speed; no moving flow in the
-      sample film, so the refusal by `picture.gates.motion_findings` over a declared `pace_limit` is exercised in
-      `tests/picture/motion-flow-phases.test.mjs`.
+- [x] 3.2 The gate and the review resolve a swept finding: `tests/picture/motion-flow-phases.test.mjs` passes real
+      swept findings through `filmkit.picture.gates.motion_findings` (recorded without a declared limit, refused at
+      450); `tests/review/test_motion.py` covers `followed.paces` and `followed.speeds`, whose `METHOD` states the
+      sweep; `src/filmkit/picture/motion-audit.mjs` adds every window's worst speed to `followed.speeds` and each
+      finding to `followed.paces`.
 
 Workflow follow-up, not tasks: the independent review of the whole change; archive; one full proof of the archive
 head under one host ticket; landing; closeout; publication; the lane's retirement.
+
+- Acceptance on the real consumer: the `ethos-film` Change adopts this release, moves its flows onto the library's
+  `flowAlong` and publishes `flows: layout.flows`; its owner runs `check-picture` there and reads the motion
+  report's `flows.windows`, `followed.paces` and `followed.speeds`, and that Change's passing is the film
+  acceptance. No released film publishes flows at this head; the sample film publishes none.

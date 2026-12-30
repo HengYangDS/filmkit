@@ -46,10 +46,11 @@ ${body}
 /* A U-shaped way (180 px down, 80 across, 180 px up) carried down 300 px/s over 1.5-2.0 s: on the way up the dot's
  * screen speed is |300 - 180| = 120 px/s, and on the way down 300 + 180 = 480 px/s. At the timeline's own phase the
  * dot is on the way up throughout the glide, so only the sweep at another phase finds 480. */
-const GLIDE_U = playback(`
-  const dy = 300 * Math.min(Math.max(t - 1.5, 0), 0.5);
+const glideU = (speed) => playback(`
+  const dy = ${speed} * Math.min(Math.max(t - 1.5, 0), 0.5);
   flowAlong([[800, 300 + dy], [800, 480 + dy], [880, 480 + dy], [880, 300 + dy]], flowClock(t), 5, { color: P.ink });
 `);
+const GLIDE_U = glideU(300);
 /* The same way standing still: the dot moves at its own FLOW_PACE of 180 px/s. */
 const STILL_U = playback(`
   flowAlong([[800, 300], [800, 480], [880, 480], [880, 300]], flowClock(t), 5, { color: P.ink });
@@ -68,6 +69,19 @@ const APPEARING_B = playback(`
   });
   flowAlong([[400, 300 + 60 * t], [580, 300 + 60 * t]], flowClock(t), 5, { color: P.ink });
 `);
+
+/* Two static ways 20 px apart, both with dots at the flow's own pace, the second drawn first and published only after
+ * t = 0.9 s: neither way moves, and the newly published row must not pair with the other flow. With `glide` 60 the
+ * two ways glide right together at 60 px/s (240 px/s with their dots). */
+const neighbours = (glide, painted) => playback(`
+  const shift = ${glide} * Math.max(t - 0.9, 0);
+  const upto = ${painted ? "Math.min(1, 0.9 + 0.1 * (t - 0.9) / 0.1)" : "1"};
+  flowAlong([[400, 800 + shift], [580, 800 + shift]], flowClock(t), 5, { color: P.evidence, upto });
+  flowAlong([[400, 820 + shift], [580, 820 + shift]], flowClock(t), 5, { color: P.ink });
+`);
+const NEIGHBOURS_STILL = neighbours(0, true);
+const NEIGHBOURS_GLIDE = neighbours(60, true);
+const NEIGHBOURS_GLIDE_NOW = neighbours(60, false);
 
 /* Two scenes, each with a 450 px horizontal way gliding right 300 px/s over part of its speech while its dots ride it
  * at FLOW_PACE: the flow is longer than a period, so a dot always stands on it, and every moving way gives 480 px/s. */
@@ -149,6 +163,8 @@ test("a way the polyline moved is a moving way; the phases step 0.1 s over the l
   );
   assert.equal(phasesOf([1.0]).length, 9);
   assert.ok(phasesOf([2.2]).every((p) => p > 0));
+  assert.deepEqual(phasesOf([0.05]), []);
+  assert.deepEqual(phasesOf([0.1]), []);
 });
 
 test("rows of two frames pair by their way's middle, not their order", () => {
@@ -159,6 +175,14 @@ test("rows of two frames pair by their way's middle, not their order", () => {
   assert.equal(pairs[0][0], a);
   assert.equal(pairs[0][1].way[0][0], 2);
   assert.deepEqual(pairRows([a], [{ way: [[900, 0], [1000, 60]] }]), []);
+  // One to one: a second next row within the distance of the same prev row is left unpaired.
+  const near = { way: [[0, 20], [100, 80]], dots: [[10, 30, 5]] };
+  const one = pairRows([a], [near, a]);
+  assert.deepEqual(
+    one.map(([p, n]) => [p, n]),
+    [[a, a]],
+  );
+  assert.equal(pairRows([a], [near]).length, 1);
 });
 
 test("a flow on a way gliding down is swept to 480 px/s at another phase, and the gate judges it", async () => {
@@ -189,7 +213,9 @@ test("a flow on a way gliding down is swept to 480 px/s at another phase, and th
   assert.match(f.origin, /^film\.js:\d+$/);
   assert.deepEqual(f.paints, ["fill"]);
   // The review reads its counts and the scene's fastest flow from `followed`.
-  assert.ok(report.followed.paces.some((p) => "phase" in p && p.speed === 480));
+  const row = report.followed.paces.find((p) => "phase" in p);
+  assert.equal(row.speed, 480);
+  assert.equal(row.t, row.at);
   assert.equal(report.followed.speeds["01"].flow.speed, 480);
   // The picture gate: recorded without a declared pace limit, refused at a declared 450.
   const program =
@@ -235,6 +261,33 @@ test("a flow published mid-scene behind another pairs by its way, with no false 
   assert.equal(report.flows.windows.length, 1);
   assert.ok(report.flows.windows[0].speed <= 300);
   assert.ok(!report.followed.findings.some((f) => f.kind === "pace" && f.speed > 450));
+});
+
+test("a way that does not move next to a flow published mid-scene is not swept", async () => {
+  const report = await audit(NEIGHBOURS_STILL);
+  assert.deepEqual(report.flows.windows, []);
+  assert.ok(!report.followed.findings.some((f) => f.kind === "pace" && f.speed > 450));
+});
+
+test("two gliding ways 20 px apart sweep only their own dots, at 240 px/s", async () => {
+  const report = await audit(NEIGHBOURS_GLIDE);
+  assert.equal(report.flows.windows.length, 1);
+  assert.ok(report.flows.windows[0].speed <= 300);
+  assert.ok(!report.followed.findings.some((f) => f.kind === "pace" && f.speed > 450));
+  // The same two gliding ways with no row appearing mid-scene read the same speeds.
+  const plain = await audit(NEIGHBOURS_GLIDE_NOW);
+  assert.ok(plain.flows.windows[0].speed <= 300);
+  assert.ok(!plain.followed.findings.some((f) => f.kind === "pace" && f.speed > 450));
+});
+
+test("a window under the pace line still sets the scene's fastest flow speed", async () => {
+  const report = await audit(glideU(260));
+  const [w] = report.flows.windows;
+  assert.equal(w.speed, 440);
+  assert.equal(swept(report).length, 0);
+  assert.equal(report.followed.speeds["01"].flow.speed, 440);
+  assert.equal(report.followed.speeds["01"].flow.t, w.at);
+  assert.ok(!report.followed.paces.some((p) => "phase" in p));
 });
 
 test("two scenes each get their window and their finding", async () => {

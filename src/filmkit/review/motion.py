@@ -6,7 +6,9 @@ its halts, starts, races, pops, jumps, dash snaps and stretches over the pace li
 measurement reports that same judgment, so reviewers judge motion from measurement rather than
 from contact sheets: the counts of each kind of event, the findings and how many of them the
 film declares, the fastest glide and flow of each scene and of the edition, and every finding
-with its time, scene and drawing line. The gate record must be bound to the current composition
+with its time, scene and drawing line. A flow a film publishes on a way that moves is also swept
+over every phase of its clock, and its worst phase over the pace line is a pace row of its own,
+carrying that `phase`; a flow paced at both phases holds both rows. The gate record must be bound to the current composition
 and timeline, the report must be the one the record binds, and it must judge every kind.
 
 `bound_report` is the one reader of a report through the gate's record: the measurement reads
@@ -36,7 +38,10 @@ METHOD = (
     "or more beyond their own motion, holding half the scene's firm ink; each finding is a run of "
     "frames of one kind, scene and line; a pace is a stretch of consecutive frames in which marks "
     "of one scene move over 450 px/s, a stage with the marks it carries and those moving within "
-    "it counted once, by its fastest mark"
+    "it counted once, by its fastest mark; a flow a film's drawing library publishes on a way that "
+    "moves is also swept over the phases of its clock in 0.1 s steps apart from the film's own, and "
+    "its worst phase over 450 px/s is a pace row of its own carrying that `phase`, its `at` the "
+    "time of the peak"
 )
 KINDS = ("halts", "starts", "races", "pops", "jumps", "dash_snaps", "paces")
 # The prefixes of the gate record's motion findings.
