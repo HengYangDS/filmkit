@@ -4,6 +4,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-31
+
 ### Added
 
 - **The motion audit judges a flow on a moving way at every phase of its clock.** The shared drawing library
@@ -1744,7 +1746,8 @@ This breaks a film packaged by an earlier release: the verifier refuses its film
 - ETHOS governance, with the portable proof projected into GitHub Actions and GitLab CI.
 - The MIT License for the code, with the sample film's recordings and fonts and the third-party software in `NOTICE`.
 
-[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.59.0...HEAD
+[Unreleased]: https://github.com/HengYangDS/filmkit/compare/v0.60.0...HEAD
+[0.60.0]: https://github.com/HengYangDS/filmkit/compare/v0.59.0...v0.60.0
 [0.59.0]: https://github.com/HengYangDS/filmkit/compare/v0.58.0...v0.59.0
 [0.58.0]: https://github.com/HengYangDS/filmkit/compare/v0.57.0...v0.58.0
 [0.57.0]: https://github.com/HengYangDS/filmkit/compare/v0.56.0...v0.57.0
