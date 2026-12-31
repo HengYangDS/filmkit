@@ -1,14 +1,15 @@
 """The seam: a command's run measured, and a node's run recorded (design decisions 2 and 10 of
 build-a-film-by-its-verbs, 2 of record-every-run).
 
-A run measures one command on one edition (`Run`): when it started, the host's 1-minute load at
-its start and at its end (`host_load`), its seconds, whether it completed, the seconds of each
-phase and any setting its owner names as bearing on its time, such as the count of narration
-processes. `run` opens it; the code that does the work names a phase with `phase`, wherever it
-runs, and outside a run a phase measures nothing. Work on another thread adds its seconds to the
-run it was given (`current`, `Run.add`). A run writes nothing of its own: its measurement is
-stated in the run record of the node it is, and a command that is no node, such as the verifier
-or the reproduction, states its seconds in the document it writes.
+A run measures one command on one edition (`Run`): when it started, the host's 1-minute load and
+memory at its start and at its end (`host_load`, `host_memory`), its seconds, whether it
+completed, the seconds of each phase and any setting its owner names as bearing on its time,
+such as the count of narration processes. `run` opens it; the code that does the work names a
+phase with `phase`, wherever it runs, and outside a run a phase measures nothing. Work on
+another thread adds its seconds to the run it was given (`current`, `Run.add`). A run writes
+nothing of its own: its measurement is stated in the run record of the node it is, and a command
+that is no node, such as the verifier or the reproduction, states its seconds in the document it
+writes.
 
 A run of a command that names a node of the table opens that node's run. The opening states the
 inputs of the run's way, each hashed only where its size or time differs from the node's last
@@ -43,6 +44,7 @@ import contextlib
 import contextvars
 import functools
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -60,8 +62,12 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
-# The key of the host's 1-minute load average at a command's two ends.
-LOAD, ENDS = "load_1m", ("start", "end")
+# The keys of the host's 1-minute load average and of its memory at a command's two ends.
+LOAD, MEMORY, ENDS = "load_1m", "host_memory", ("start", "end")
+# The sysctl program and the readings host rule 9 takes of the host's memory.
+SYSCTL = ("/usr/sbin/sysctl", "-n")
+SWAP_USED = re.compile(r"\bused\s*=\s*(\d+(?:\.\d+)?)([KMG])\b")
+SWAP_UNIT_MB = {"K": 1 / 1024, "M": 1.0, "G": 1024.0}
 
 
 def host_load() -> float | None:
@@ -73,6 +79,36 @@ def host_load() -> float | None:
         return None
 
 
+def sysctl(name: str) -> str | None:
+    """What `sysctl -n <name>` prints, stripped, or None where the program is absent, fails or
+    overruns five seconds."""
+    try:
+        done = subprocess.run(
+            (*SYSCTL, name), capture_output=True, text=True, timeout=5, check=False
+        )
+    except OSError, subprocess.SubprocessError:
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def swap_used_mb(text: str) -> float | None:
+    """Swap in use in MB to two decimals from `sysctl vm.swapusage`, None where absent."""
+    found = SWAP_USED.search(text)
+    if found is None:
+        return None
+    return round(float(found.group(1)) * SWAP_UNIT_MB[found.group(2)], 2)
+
+
+def host_memory() -> dict[str, float | int] | None:
+    """The host's swap in use in MB and its memory pressure level, the two readings host rule 9
+    takes, or None on a host that states neither or only one of them; a reading cannot raise."""
+    used = swap_used_mb(sysctl("vm.swapusage") or "")
+    level = sysctl("kern.memorystatus_vm_pressure_level")
+    if used is None or level is None or not level.isdecimal():
+        return None
+    return {"swap_used_mb": used, "pressure_level": int(level)}
+
+
 class Run:
     """One command's run on one edition: when it started, the host's load then, the seconds of
     its phases, and the settings its owner names as bearing on its time."""
@@ -81,6 +117,7 @@ class Run:
         self.code, self.command = code, command
         self.started_at = datetime.now(UTC)
         self.load_at_start = host_load()
+        self.memory_at_start = host_memory()
         self.phases: dict[str, float] = {}
         self.settings: dict[str, object] = {}
         self.failed = False
@@ -108,7 +145,7 @@ class Run:
 
     def measured(self, *, completed: bool) -> dict:
         """The run as its node's record states it, its start and its seconds to the millisecond,
-        with the host's load at its start and at this moment, its end."""
+        with the host's load and memory at its start and at this moment, its end."""
         with self._lock:
             phases = {name: round(seconds, 3) for name, seconds in self.phases.items()}
             settings = dict(self.settings)
@@ -118,6 +155,7 @@ class Run:
             "started_at": self.started_at.isoformat(timespec="milliseconds"),
             "seconds": round(time.monotonic() - self._started, 3),
             LOAD: dict(zip(ENDS, (self.load_at_start, host_load()), strict=True)),
+            MEMORY: dict(zip(ENDS, (self.memory_at_start, host_memory()), strict=True)),
             "completed": completed,
             "phases": phases,
             "settings": settings,

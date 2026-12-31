@@ -5,6 +5,7 @@ no other record of its duration (design decision 10)."""
 import contextlib
 import json
 import os
+import subprocess
 import threading
 from pathlib import Path
 
@@ -31,6 +32,12 @@ def loads(monkeypatch, *readings):
     monkeypatch.setattr(os, "getloadavg", getloadavg, raising=False)
 
 
+def memories(monkeypatch, *readings):
+    """Have the host state these memory readings, one for each time it is asked."""
+    asked = iter(readings)
+    monkeypatch.setattr(runs, "host_memory", lambda: next(asked))
+
+
 def read():
     return records.read(records.place("stand", "zh"))
 
@@ -55,6 +62,11 @@ def test_a_run_is_recorded_with_its_seconds_load_phases_and_settings(
     one_node, monkeypatch, block, outcome, line
 ):
     loads(monkeypatch, 6.5234, 33.8049)
+    memories(
+        monkeypatch,
+        {"swap_used_mb": 1458.5, "pressure_level": 1},
+        {"swap_used_mb": 2400.0, "pressure_level": 2},
+    )
     with pytest.raises((SystemExit, RuntimeError)) if line else contextlib.nullcontext():
         stand_ins.run_stand(one_node, block)
     record = read()
@@ -64,6 +76,10 @@ def test_a_run_is_recorded_with_its_seconds_load_phases_and_settings(
     assert record.outputs["out"].sha256 == records.digest(one_node / "out.txt")
     # The load is the host's, not the verdict's: a refused or failed run states it as well.
     assert record.load_1m == {"start": 6.52, "end": 33.8}
+    assert record.host_memory == {
+        "start": {"swap_used_mb": 1458.5, "pressure_level": 1},
+        "end": {"swap_used_mb": 2400.0, "pressure_level": 2},
+    }
     assert (record.settings, [*record.phases]) == ({"count": 2}, ["work"])
     assert record.seconds >= record.phases["work"] >= 0
     assert len(record.started_at) == len("2026-11-17T01:00:00.000+00:00")
@@ -134,6 +150,76 @@ def test_a_host_that_states_no_load_average_is_recorded_all_the_same(one_node, m
     record = read()
     assert record.load_1m == {"start": None, "end": None}
     assert (record.outcome, [*record.phases]) == ("pass", ["gates"])
+
+
+def test_a_host_that_states_no_memory_is_recorded_all_the_same(one_node, monkeypatch):
+    memories(monkeypatch, None, None)
+    with runs.run("zh", "stand"), runs.phase("gates"):
+        pass
+    record = read()
+    assert record.host_memory == {"start": None, "end": None}
+    assert (record.outcome, [*record.phases]) == ("pass", ["gates"])
+
+
+@pytest.mark.parametrize(
+    ("swap", "expected"),
+    [
+        ("total = 3072.00M  used = 1458.50M  free = 1613.50M  (encrypted)", 1458.5),
+        ("total = 4.00G  used = 2.00G  free = 2.00G  (encrypted)", 2048.0),
+        ("total = 1.00M  used = 512.00K  free = 512.00K  (encrypted)", 0.5),
+        ("total = 3072.00M  free = 1613.50M", None),
+        ("total = 3072.00M  unused = 8.00M  used = 12.00M", 12.0),
+        ("used = .M", None),
+        ("used = 1.2.3M", None),
+        ("", None),
+    ],
+)
+def test_swap_in_use_is_read_in_megabytes(swap, expected):
+    assert runs.swap_used_mb(swap) == expected
+
+
+@pytest.mark.parametrize(
+    ("swap", "level", "expected"),
+    [
+        ("used = 1458.50M", "1", {"swap_used_mb": 1458.5, "pressure_level": 1}),
+        ("used = 1458.50M", "2", {"swap_used_mb": 1458.5, "pressure_level": 2}),
+        ("", "1", None),
+        ("used = 1458.50M", None, None),
+        ("used = 1458.50M", "normal", None),
+        ("used = 1458.50M", "\u00b2", None),
+        ("used = .M", "1", None),
+    ],
+)
+def test_host_memory_reads_swap_in_use_and_the_pressure_level(monkeypatch, swap, level, expected):
+    said = {"vm.swapusage": swap, "kern.memorystatus_vm_pressure_level": level}
+    monkeypatch.setattr(runs, "sysctl", lambda name: said.get(name))
+    assert runs.host_memory() == expected
+
+
+@pytest.mark.parametrize(
+    ("outcome", "expected"),
+    [
+        ({"stdout": " 1\n", "returncode": 0}, "1"),
+        ({"stdout": "", "returncode": 1}, None),
+        (OSError("no sysctl on this host"), None),
+        (subprocess.TimeoutExpired(("sysctl", "-n"), 5), None),
+    ],
+)
+def test_sysctl_states_what_it_prints_or_none(monkeypatch, outcome, expected):
+    def answer(*args, **options):
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return subprocess.CompletedProcess(args[0], outcome["returncode"], stdout=outcome["stdout"])
+
+    monkeypatch.setattr(runs.subprocess, "run", answer)
+    assert runs.sysctl("kern.memorystatus_vm_pressure_level") == expected
+
+
+def test_a_run_on_a_host_without_sysctl_states_null_memory(one_node, monkeypatch):
+    monkeypatch.setattr(runs, "sysctl", lambda name: None)
+    with runs.run("zh", "stand"), runs.phase("gates"):
+        pass
+    assert read().host_memory == {"start": None, "end": None}
 
 
 def test_a_command_that_names_no_node_is_measured_and_writes_nothing(one_node):

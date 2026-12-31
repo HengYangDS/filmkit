@@ -642,8 +642,8 @@ def said(code: str, record: dict) -> str:
 
 def stamp(code: str, record: dict, measured: dict) -> None:
     """Write the record the run ended with again, stating the run's measurement: its start, its
-    seconds, the load at both ends, its phases and whether it completed."""
-    kept = ("started_at", "seconds", seam.LOAD, "completed", "phases")
+    seconds, the load and memory at both ends, its phases and whether it completed."""
+    kept = ("started_at", "seconds", seam.LOAD, seam.MEMORY, "completed", "phases")
     record = {**record, MEASURED: {key: measured[key] for key in kept}}
     repository.write(Edition(code).ear_first / RECORD, record)
 

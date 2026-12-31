@@ -56,6 +56,17 @@ def run_record(root) -> records.RunRecord:
     )
 
 
+def test_a_record_of_an_earlier_engine_states_no_host_memory(root):
+    record = run_record(root)
+    assert record.host_memory is None
+    records.write(record)
+    path = records.place("check-sound", "zh")
+    stated = json.loads(path.read_text())
+    stated.pop("host_memory")
+    path.write_text(json.dumps(stated))
+    assert records.read(path).host_memory is None
+
+
 def test_a_film_wide_node_s_record_is_written_and_read_back_at_its_place(root):
     record = run_record(root).model_copy(update={"node": "check", "edition": None})
     records.write(record)

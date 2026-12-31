@@ -6,10 +6,11 @@ SHA-256, a folder by the digest of the members its pattern names, a named part o
 top-level table of the film's declaration among them, by the digest of its canonical JSON
 (`Part`); the engine that ran, its `released.json` digest and the node's pins (model snapshots
 and encoders); the outcome and the line the command ended with; the run's start, seconds,
-phases, settings and 1-minute load at both ends, as the seam measured them
-(`filmkit.graph.runs.Run`); and the host class as measured (`filmkit.graph.host`). A partial
-record states a run of part of a node: its outputs as they stand after it, its outcome and its
-time, and no inputs, so it accounts for what it wrote and never makes its node fresh.
+phases, settings, 1-minute load and memory at both ends, as the seam measured them
+(`filmkit.graph.runs.Run`), the memory null in a record of an earlier engine; and the host class
+as measured (`filmkit.graph.host`). A partial record states a run of part of a node: its outputs
+as they stand after it, its outcome and its time, and no inputs, so it accounts for what it wrote
+and never makes its node fresh.
 
 A record is written whole through `repository.write`, an edition's node's at
 build/evidence/records/editions/<code>/<node>.json and a film-wide node's, whose record names no
@@ -51,7 +52,7 @@ Outcome = Literal["pass", "refuse", "error"]
 # A node's host class as host rule 3 measures it, and the plan's word for one never measured.
 HostClass = Literal["light", "heavy", "gpu"]
 # The fields a run record takes from the seam's measurement of the run (`runs.Run.measured`).
-MEASURED = ("started_at", "seconds", "load_1m", "phases", "settings")
+MEASURED = ("started_at", "seconds", "load_1m", "host_memory", "phases", "settings")
 
 
 class Unreadable(ValueError):
@@ -125,6 +126,7 @@ class Common(Stated):
     started_at: str
     seconds: float
     load_1m: dict[str, float | None]
+    host_memory: dict[str, dict[str, float | int] | None] | None = None
     phases: dict[str, float]
     settings: dict[str, object]
     measured: Measured

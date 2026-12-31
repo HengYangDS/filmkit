@@ -114,6 +114,7 @@ def test_filmkit_narrate_narrates_a_node_the_plan_calls_stale_though_no_take_is_
     assert (studio.loads, narrated) == (0, ["en"])
     assert [path.read_bytes() for path in sources] == held
     assert measured_of()["completed"] is True
+    assert sorted(measured_of()["host_memory"]) == ["end", "start"]
 
 
 def test_an_edition_left_unsettled_records_that_its_convergence_did_not_complete(studio, voiced):

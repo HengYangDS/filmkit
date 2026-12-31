@@ -4,6 +4,14 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **A run record states the host's memory at both ends.** Beside the 1-minute load, each run
+  record states under `host_memory` the swap in use in MB and the memory pressure level, the two
+  readings host rule 9 takes, at the run's start and at its end, each null on a host that states
+  none or only one of them; a record of an earlier engine states no field and reads as before.
+  Nothing gates on it and `filmkit plan` prints as before.
+
 ### Changed
 
 - **`CONTRIBUTING.md` names the checks to run before a Change is archived and the places a
