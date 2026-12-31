@@ -4,6 +4,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- **`CONTRIBUTING.md` names the checks to run before a Change is archived and the places a
+  drawing-library module is entered.** A committed candidate head runs `mise run check` (its
+  readiness tier is the proof's first tier) and JavaScript files are formatted with Prettier at
+  100 columns, which `mise run fix` does not cover; a new module under
+  `src/filmkit/picture/library/` is entered in the `LIBRARY` table of
+  `tests/picture/test_library.py`, in the browser-globals list of
+  `.config/checks/eslint/policy.toml` where it reads `window` or `document`, and in a Node test's
+  import through the test entry so the behavior gate's coverage claims it.
+
 ## [0.60.0] - 2026-12-31
 
 ### Added

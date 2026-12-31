@@ -33,7 +33,10 @@ Every change is an OpenSpec Change, worked in its own ETHOS Work Lane:
 2. Start a Work Lane with `ethos lane start`, then create the Change in it with OpenSpec. Its `proposal.md` says why and what changes, `design.md` how, and `tasks.md` lists the work in order; `tasks.md` is the only progress record.
 3. Before you edit a tracked file, obtain `ethos lane prewrite` admission for its exact path.
 4. Show a defect or a new behaviour with a test that fails first, then change the code. Generated output belongs under the ignored `build/`; the tracked tree holds sources only.
-5. Write a step that can only follow the archive — the full proof, land, closeout, release and publication — as a plain bullet under `## Workflow follow-up` in `tasks.md`, not as a numbered task; the archive refuses an open task. When the tasks are done, archive the Change, prove the archived head once, then land it and close out as `ethos status` directs.
+5. Before you archive, commit the candidate head and run `mise run check` on it: its readiness tier is the same one the proof runs first and catches a drifted source format, a static finding and a failed table test before a proof ticket is spent. Format JavaScript files the way the source-format gate expects (`prettier --no-config --no-editorconfig --print-width 100 --write <files>`); `mise run fix` covers Python and Markdown only.
+6. Write a step that can only follow the archive — the full proof, land, closeout, release and publication — as a plain bullet under `## Workflow follow-up` in `tasks.md`, not as a numbered task; the archive refuses an open task. When the tasks are done, archive the Change, prove the archived head once, then land it and close out as `ethos status` directs.
+
+A new module under `src/filmkit/picture/library/` is entered in three places, and a missing one shows only at the proof: its exports in the `LIBRARY` table of `tests/picture/test_library.py`; the browser-globals list of `.config/checks/eslint/policy.toml` where it reads `window` or `document`; and an import of it in a Node test through the test entry (`openModules`), since the behavior gate's coverage claims only a module a test loads itself and leaves a module loaded only through a composed bundle unclaimed.
 
 ## Verify a change
 
