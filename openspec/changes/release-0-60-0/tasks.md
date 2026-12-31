@@ -7,8 +7,8 @@
 
 ## Workflow follow-up
 
-- The independent review of the whole change runs before the full ETHOS proof on the archived head;
-  the proof runs under one host ticket, then the Change lands and closes out; `ethos land --release`
+- The full ETHOS proof runs on the archived head under one host ticket, then the Change lands and
+  closes out; `ethos land --release`
   cuts the signed tag v0.60.0 after the release's gate durations are read against their budget,
   `ethos publish` sends the branches and the tag to GitHub, and the GitHub Release page and the
   hosted runs on the tagged head follow.
