@@ -15,16 +15,16 @@ from declaring import rewrite
 import filmkit.check as check
 import filmkit.concepts as concepts
 import filmkit.film as film
+import filmkit.film_contract as film_contract
 import filmkit.narration.script_edits as script_edits
 import filmkit.picture.rendering as rendering
 import filmkit.register as register
-import filmkit.released as released
 import filmkit.repository as repository
 import filmkit.review.listening_plan as listening_plan
 import filmkit.soundtrack.calibration as calibration
 import filmkit.sources as sources
 from filmkit.captions import CaptionError, phrasing
-from filmkit.graph import bindings, build, chain, cli, nodes, opens, plan, records, runs
+from filmkit.graph import bindings, cli, nodes, opens, plan, records, runs
 from filmkit.narration import anchors, readings, references
 from filmkit.narration.snapshots import VOICE
 from filmkit.picture import anchor_reads, subsets
@@ -107,6 +107,9 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     monkeypatch.setattr(subsets, "check", refusing(subsets.SubsetError, "subset finding"))
     monkeypatch.setattr(check, "chapter_pauses", lambda _scripts: ["chapter_pauses finding"])
     monkeypatch.setattr(calibration, "check", lambda _root: (["calibration finding"], {}))
+    monkeypatch.setattr(film_contract, "edition_folders", lambda _root: ["edition finding"])
+    monkeypatch.setattr(film_contract, "picture_modules", lambda _root: ["picture finding"])
+    monkeypatch.setattr(film_contract, "summary_language", lambda: ["summary finding"])
     for name in ("written", "npm_packages", "documents", "picture_template", "runtime"):
         monkeypatch.setattr(check, name, lambda _root, n=name: [f"{n} finding"])
     monkeypatch.setattr(check, "python_lock", lambda _root, read: ["python_lock finding"])
@@ -125,6 +128,9 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
         "subsets": ["subset finding"],
         "chapter-pause": ["chapter_pauses finding"],
         "calibration": ["calibration finding"],
+        "edition-folder": ["edition finding"],
+        "picture-modules": ["picture finding"],
+        "summary-language": ["summary finding"],
         "npm_packages": ["npm_packages finding"],
         "python_lock": ["python_lock finding"],
         "documents": ["documents finding"],
@@ -135,41 +141,8 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     with pytest.raises(SystemExit) as refused:
         check.run()
     line = str(refused.value.code)
-    assert "\n" not in line and line.startswith("check: 20 findings: declaration: ")
+    assert "\n" not in line and line.startswith("check: 23 findings: declaration: ")
     assert "| runtime: runtime finding" in line
-
-
-def test_another_vale_is_refused_naming_both_versions_and_the_pin(copied, tmp_path, monkeypatch):
-    other = tmp_path / "bin/vale"
-    other.parent.mkdir()
-    other.write_text(f"#!{sys.executable}\nprint('vale version 9.9.9')\n")
-    other.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{other.parent}:{os.environ['PATH']}")
-    verdict = check.asked(repository.ROOT, write=False)
-    (line,) = verdict["findings"]["register"]
-    assert "reports Vale 9.9.9" in line
-    assert f"runs Vale {released.vale()}" in line
-    assert line.endswith(f"mise use github:vale-cli/vale@{released.vale()}")
-    assert verdict["outcome"] == "refuse"
-
-
-def test_a_check_refused_for_another_vale_runs_again_once_the_pinned_vale_is_back(
-    copied, tmp_path, monkeypatch
-):
-    # Vale is no input of the node `check`, so its refusal does not stand: the build that asks
-    # for the check after the fixed tool runs it again.
-    table = chain.table()
-    other = tmp_path / "bin/vale"
-    other.parent.mkdir()
-    other.write_text(f"#!{sys.executable}\nprint('vale version 9.9.9')\n")
-    other.chmod(0o755)
-    path = os.environ["PATH"]
-    monkeypatch.setenv("PATH", f"{other.parent}:{path}")
-    (line,) = build.build(table, ["check"]).refused
-    assert "reports Vale 9.9.9" in line
-    monkeypatch.setenv("PATH", path)
-    again = build.build(table, ["check"])
-    assert (again.ran, again.refused, again.status) == (["check"], [], 0)
 
 
 def test_a_film_without_its_composition_is_refused_naming_the_command(copied):

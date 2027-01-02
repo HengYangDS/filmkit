@@ -10,6 +10,13 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   `listening_plan`.** `filmkit/picture/testing.mjs` adds `openEdition`, `registerFilmHooks`,
   `scenesThatPaint`, `emptySpeech`, `LIBRARY` and `PLAYBACK`, so a film's tests can import the
   shared assertions and hooks instead of carrying their own; `filmkit.api` gains `listening_plan`.
+- **`filmkit check` asks three questions of the film contract.** `edition-folder` names each
+  entry of an edition's folder that is none of its places; `picture-modules`, where
+  `[release] sources` is not empty, names each `picture/film/` module one of the release and the
+  imports from the composition's entry reaches and the other does not, and each relative import
+  that leaves the picture or names no module under `picture/film/`; `summary-language` names
+  each edition whose summary holds a script its language does not read or is not written in the
+  edition's language.
 
 ### Changed
 

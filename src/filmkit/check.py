@@ -48,6 +48,13 @@ It asks, in one run and whatever an earlier question found:
 - `chapter-pause`: each edition with more than one chapter whose declared designed chapter pause
   is shorter than the least pause that affords the film's declared `chapter_hold`
   (`chapter_pauses`).
+- `edition-folder`: each entry in an edition's folder `content/<code>/` that is none of the
+  edition's places (`filmkit.places.places`).
+- `picture-modules`: where the film declares `[release] sources`, the `picture/film/**/*.js`
+  modules it lists are exactly the modules reachable from `picture/film/playback.js` by relative
+  imports (`filmkit.picture.composition.ENTRY`).
+- `summary-language`: each edition whose summary is written in no script its language writes, or
+  in a language its language reads a script in (`filmkit.languages.written_in`).
 - `calibration`: each place where the sound gate and the record of a recording the film keeps in
   `assets/audio/calibration/` differ (`filmkit.soundtrack.calibration`). A film that keeps none is
   named as not judged (`calibrated`).
@@ -87,6 +94,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import filmkit.film as film
+import filmkit.film_contract as film_contract
 import filmkit.released as released
 import filmkit.repository as repository
 from filmkit.graph import places as place_rule
@@ -111,6 +119,9 @@ QUESTIONS = (
     "subsets",
     "chapter-pause",
     "calibration",
+    "edition-folder",
+    "picture-modules",
+    "summary-language",
     "npm_packages",
     "python_lock",
     "documents",
@@ -501,8 +512,8 @@ def words(
     and `concepts` pass: the commit, and how many documents, section names and quotations. Where
     the loader names an edition's script, missing or not the JSON object it holds, the questions
     that read the scripts are not asked and find nothing, the loader's finding refusing the run,
-    and `references` and `written`, which read no script, are asked (design decision 3 of
-    declare-the-sources-the-engine-writes)."""
+    and `references`, `written` and the film contract's questions, which read no script, are asked
+    (design decision 3 of declare-the-sources-the-engine-writes)."""
     from filmkit.declared_sources import unreadable
     from filmkit.narration import references
     from filmkit.production import CODES, Edition
@@ -521,7 +532,11 @@ def words(
     script_paths = [Edition(code).script for code in CODES]
     if any(not (root / path).is_file() or unreadable(root, path) for path in script_paths):
         unasked = dict.fromkeys(QUESTIONS[1 : QUESTIONS.index("npm_packages")], [])
-        reading_no_script = {"references": referenced(), "written": written(root)}
+        reading_no_script = {
+            "references": referenced(),
+            "written": written(root),
+            **film_contract.questions(root),
+        }
         return unasked | reading_no_script, SCRIPTS_UNREAD, None
     # The modules of the questions that read the scripts load here, after the scripts are known to
     # read: `filmkit.specification`, which several of them import, reads every script as it loads.
@@ -562,7 +577,7 @@ def words(
             reads = anchor_reads.check(rules=False)
     except anchors.AnchorError as error:
         found["picture_reads"], reads = str(error).splitlines(), "refuse"
-    return found, reads, read
+    return found | film_contract.questions(root), reads, read
 
 
 def chapter_pauses(scripts: dict) -> list[str]:
