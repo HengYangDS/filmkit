@@ -31,22 +31,23 @@ def test_the_engine_page_carries_the_edition_language_title_frame_and_faces(code
         (faces.latin, ""),
         (faces.latinBold, "700 "),
     ):
-        assert f"document.fonts.load('{weight}30px {face}')" in page
+        assert f'document.fonts.load("{weight}30px {face}")' in page
     assert picture_template.MARKER not in page
     for linked in picture_template.INLINED:
         assert linked not in page
 
 
-def test_the_page_escapes_the_title_and_every_face():
+def test_the_page_escapes_the_title_and_writes_each_face_as_a_script_string():
     page = picture_template.page(
         "A & B <film>",
         "en",
         60,
         1920,
         1080,
-        {"latin": "L & <1>", "cjk": "C<", "latinBold": "LB", "cjkBold": "CB"},
+        {"latin": "L & <1>", "cjk": "C<", "latinBold": r"Bad\Name", "cjkBold": "CB"},
     )
     assert "<title>A &amp; B &lt;film&gt;</title>" in page
     assert '<div class="font-probe">A &amp; B &lt;film&gt;</div>' in page
-    assert "document.fonts.load('30px L &amp; &lt;1&gt;')" in page
-    assert "document.fonts.load('30px C&lt;')" in page
+    assert 'document.fonts.load("30px L & \\u003c1>")' in page
+    assert 'document.fonts.load("30px C\\u003c")' in page
+    assert 'document.fonts.load("700 30px Bad\\\\Name")' in page

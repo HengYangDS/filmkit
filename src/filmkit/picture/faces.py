@@ -76,12 +76,14 @@ def rules(stylesheet: str) -> list[tuple[str, str]]:
     return faces
 
 
-def held(stylesheet: str, fonts: list[str]) -> list[dict]:
+def held(stylesheet: str, fonts: list[str], named: dict[str, str] | None = None) -> list[dict]:
     """The faces of a stylesheet bound to a film's declared fonts: each family with the font it
     names, `font`, and that font's place in a stage, `path` (fonts/<file name>).
 
     Refused unless every rule names a declared font by fonts/<file name> and every declared
     font is named by a rule: a stage holds exactly the declared fonts, and each is drawn with.
+    Given the film's declared faces (`named`, each role's family), also refused unless each
+    declared name is a distinct family the stylesheet declares and every family is one of them.
     """
     declared = {f"fonts/{PurePosixPath(font).name}": font for font in fonts}
     faces = []
@@ -97,4 +99,37 @@ def held(stylesheet: str, fonts: list[str]) -> list[dict]:
     if unnamed:
         msg = f"No face rule names the declared font {', '.join(unnamed)}"
         raise PictureError(msg)
+    if named is not None:
+        roles = named_families([face["family"] for face in faces], named)
+        del roles
     return faces
+
+
+def named_families(families: list[str], named: dict[str, str]) -> None:
+    """Refuse unless the declared faces name the stylesheet's families one for one: each role
+    one distinct family, each declared and each family named."""
+    by_family: dict[str, str] = {}
+    for role, family in named.items():
+        held = by_family.setdefault(family.casefold(), role)
+        if held != role:
+            msg = (
+                f"picture.faces.{role} and picture.faces.{held} both name {family}; each role "
+                "draws in its own family"
+            )
+            raise PictureError(msg)
+    held = {family.casefold() for family in families}
+    for role, family in named.items():
+        if family.casefold() not in held:
+            msg = (
+                f"picture.faces.{role} names {family}, which no face rule declares "
+                f"({', '.join(families)})"
+            )
+            raise PictureError(msg)
+    by_family = {family.casefold(): role for role, family in named.items()}
+    for family in families:
+        if family.casefold() not in by_family:
+            msg = (
+                f"The face rule declares the family {family}, which is none of the film's "
+                f"declared faces ({', '.join(named.values())})"
+            )
+            raise PictureError(msg)

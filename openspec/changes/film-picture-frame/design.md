@@ -81,12 +81,11 @@ this Change's proof are drawn by the declared values, which equal the palette va
 ## Risks / Trade-offs
 
 - `geometry-check.mjs` reads the page's global `P` through `page.evaluate("P")`; a bundled module
-  may rename its local binding. The audit reads `film.picture.palette` from the page instead, or
-  the page sets `window.P`? The implementation confirms the page's global `P` still stands or moves
-  the audit to `window.FILM.picture.palette`, and states which.
+  may rename its local binding. The composed script bundles the library's `palette.js` as a
+  top-level `var P`, so the page's global `P` still stands and the audit reads it unchanged.
 - A film whose stylesheet declares a family other than its four declared faces would draw in a
-  fallback font; `faces.held` already binds each CSS family to a declared font, and the declared
-  faces are checked against the stylesheet's families name by name.
+  fallback font; `faces.held` takes the declared faces and refuses unless each role names one
+  distinct family the stylesheet declares and every declared family is one of them.
 
 ## Delivery
 

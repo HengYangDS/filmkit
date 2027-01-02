@@ -212,7 +212,7 @@ def checked(edition: None) -> Places:
     the identity recording where the film holds it (`declared_sources.holds_identity`) and it
     stands at its place, which `references` compares (`filmkit.narration.references`), the
     recordings the film keeps to hold its sound gate to (`filmkit.soundtrack.calibration`), the
-    picture's sources with its template, the entry page and the review prompt, each declared font
+    picture's sources and the entry page and the review prompt, each declared font
     subset among the picture's fonts, and the film's npm and Python manifests and locks."""
     del edition
     found = checked_words(None) | {"declaration": root(repository.DECLARATION)}
@@ -305,8 +305,7 @@ def composition_output(edition: None) -> Places:
 
 
 def staging(edition: Edition) -> Places:
-    """What a stage is made from: the stage record's inputs, the composition, the template and
-    the faces."""
+    """What a stage is made from: the stage record's inputs, the composition and the faces."""
     found = Places({name: root(path) for name, path in rendering.stage_places(edition).items()})
     found |= scripted(edition)
     found |= {"composition": root(rendering.COMPOSITION_SCRIPT)}

@@ -1,7 +1,8 @@
 /* Sample reel: how a film is rebuilt from its sources, in four scenes over three chapters. */
 import { film, word } from "filmkit/timeline.js";
 import { ramp } from "filmkit/timing/easing.js";
-import { beginFrame, ctx, enterScene, frameTexts, resolution, text } from "./drawing.js";
+import { beginFrame, ctx, enterScene, frameTexts, text } from "./drawing.js";
+import { resolution } from "filmkit/canvas.js";
 import { P } from "filmkit/palette.js";
 import { CARD_GONE, FADE, LEAD } from "./values.js";
 import { scenes } from "./scenes.js";

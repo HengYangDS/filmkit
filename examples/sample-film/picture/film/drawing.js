@@ -6,7 +6,6 @@ import { NOTE, TAG } from "./values.js";
 
 const canvas = document.getElementById("picture");
 export const ctx = canvas.getContext("2d", { alpha: false });
-export const resolution = Number(document.getElementById("film").dataset.width) / 1920;
 
 /* What the frame shows, published for the checks: one record per painted text, in paint order. */
 let layout = { texts: [] };

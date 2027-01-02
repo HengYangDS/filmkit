@@ -298,8 +298,9 @@ class Picture(Declared):
 
     `title` is the picture page's title; `palette` the film's colours by role, stating the roles
     the library reads (`ROLES`); `faces` the family names the picture draws in; `camera` the scenes
-    the camera moves; `head_ink` the running head's ink as a share of the muted colour; `label` and
-    `type` the label scale the library draws by. All of them reach the page as `film.picture`.
+    the camera moves; `head_ink` the running head's ink as an alpha over the muted colour; `label`
+    and `type` the label scale and type scale the library draws by. All of them reach the page as
+    `film.picture`.
 
     `qualified_edition` names the edition whose captioned stage the renderer's qualification
     renders again (`filmkit.picture.qualification`), once a build: every engine release qualifies

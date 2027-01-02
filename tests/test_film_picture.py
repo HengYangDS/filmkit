@@ -353,12 +353,17 @@ def test_palette_faces_camera_and_scales_are_declared_and_default(declared):
         ('ground = "#0F1519"\n', "", "palette names no ground"),
         ('ground = "#0F1519"', 'ground = "red"', "picture.palette.ground"),
         ("label = 38\n", "label = 0\n", "picture.label"),
+        ("label = 38\n", "label = 38.5\n", "picture.label"),
         ("label = 38\n", "label = 38\ntype = 0\n", "picture.type"),
+        ("label = 38\n", "label = 38\nhead_ink = 0\n", "picture.head_ink"),
         ("label = 38\n", "label = 38\nhead_ink = 1.5\n", "picture.head_ink"),
-        (
-            "[picture.spacing]\n",
-            '[picture.camera]\nreveal = ["99"]\n\n[picture.spacing]\n',
-            "scene 99",
+        *(
+            (
+                "[picture.spacing]\n",
+                f'[picture.camera]\n{kind} = ["99"]\n\n[picture.spacing]\n',
+                "scene 99",
+            )
+            for kind in ("push", "reveal", "drift")
         ),
     ],
 )
@@ -366,6 +371,11 @@ def test_a_picture_value_refuses_naming_its_fault(declared, old, new, refusal):
     rewrite(declared, old, new)
     with pytest.raises(FilmError, match=re.escape(refusal)):
         film.load(declared)
+
+
+def test_label_defaults_to_26_and_is_declared_in_picture(declared):
+    rewrite(declared, "label = 38\n", "")
+    assert film.load(declared).picture.label == 26
 
 
 @pytest.mark.parametrize(

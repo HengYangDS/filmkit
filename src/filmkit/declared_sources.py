@@ -513,8 +513,8 @@ REMOVED = {
     "remove it",
     "picture/film/canvas.js": "the library's filmkit/canvas.js exports the resolution; import it "
     "and remove the copy",
-    "picture/film/palette.js": "declare the palette, faces, camera, ink and title under [picture] "
-    "and import filmkit/palette.js; remove the module",
+    "picture/film/palette.js": "declare the palette, faces, camera, title, label and type under "
+    "[picture] and import filmkit/palette.js; remove the module",
 }
 NARRATION_COPY = "narration.md"
 

@@ -495,6 +495,16 @@ def test_rendering_refuses_a_stale_stage_before_running(staged, root, tmp_path, 
     assert not edition.render_receipt.exists()
 
 
+def test_rendering_refuses_a_stage_whose_declared_title_changed(staged, tmp_path, monkeypatch):
+    edition = staged
+    changed = FILM.picture.model_copy(update={"title": "Another Title"})
+    monkeypatch.setattr(picture_rendering, "FILM", FILM.model_copy(update={"picture": changed}))
+    fake = renderer(tmp_path, "open(__file__ + '.ran', 'w').close()")
+    with pytest.raises(PictureError, match="staged document differs"):
+        render(monkeypatch, edition, fake, 60)
+    assert not Path(f"{fake}.ran").exists()
+
+
 def test_rendering_stops_the_whole_process_group_at_its_deadline(staged, tmp_path, monkeypatch):
     # The renderer ignores SIGTERM and its worker obeys it: the group is sent SIGTERM at
     # the deadline and SIGKILL after the grace, and neither process outlives the render.

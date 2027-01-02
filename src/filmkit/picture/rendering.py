@@ -181,10 +181,11 @@ def language(edition: Edition) -> str:
 
 
 def declared_faces() -> list[dict]:
-    """The faces the film's stylesheet declares from its declared fonts
-    (`filmkit.picture.faces.held`): what the audits measure and the renderer registers."""
+    """The faces the film's stylesheet declares from its declared fonts, matched to the film's
+    declared faces (`filmkit.picture.faces.held`): what the audits measure and the renderer
+    registers."""
     style = (repository.ROOT / STYLE).read_text(encoding="utf-8")
-    return faces.held(style, list(FILM.picture.fonts))
+    return faces.held(style, list(FILM.picture.fonts), FILM.picture.faces.model_dump())
 
 
 def picture_html(

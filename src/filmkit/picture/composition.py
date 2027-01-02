@@ -3,7 +3,8 @@ into one script at `PLACE` below the film root, the output of the film-wide node
 
 The engine installs esbuild at `PINNED` and composes with it; any other installed version is
 refused, as the renderer refuses another canvas. Library modules resolve as `filmkit/<path>` and
-read the film's values only through `film/palette.js`.
+read the film's declared values through `filmkit/palette.js`, which reads the page's
+`window.FILM.picture`.
 """
 
 from __future__ import annotations

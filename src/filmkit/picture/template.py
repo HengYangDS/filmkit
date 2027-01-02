@@ -9,6 +9,7 @@ the link and the tag with the edition's data, stylesheet and composed script
 
 from __future__ import annotations
 
+import json
 from html import escape
 
 # The stylesheet and the script staging inlines, as the page names them.
@@ -17,6 +18,11 @@ SCRIPT = "film.js"
 INLINED = (f'<link rel="stylesheet" href="{STYLESHEET}">', f'<script src="{SCRIPT}"></script>')
 # The marker staging replaces with the edition's data.
 MARKER = "/* FILM_DATA */"
+
+
+def script_string(text: str) -> str:
+    """A script's string literal: JSON's quoting with `<` escaped so no text closes the script."""
+    return json.dumps(text, ensure_ascii=False).replace("<", "\\u003c")
 
 
 def page(
@@ -29,8 +35,6 @@ def page(
 ) -> str:
     """The picture page of an edition: its title, language, frame, duration and declared faces."""
     shown = escape(title)
-    cjk, cjk_bold = escape(faces["cjk"]), escape(faces["cjkBold"])
-    latin, latin_bold = escape(faces["latin"]), escape(faces["latinBold"])
     return (
         "<!doctype html>\n"
         f'<html lang="{escape(language)}">\n'
@@ -51,8 +55,10 @@ def page(
         f"  {INLINED[1]}\n"
         "  <script>\n"
         "    window.__filmReady = Promise.all([\n"
-        f"      document.fonts.load('30px {cjk}'), document.fonts.load('700 30px {cjk_bold}'),\n"
-        f"      document.fonts.load('30px {latin}'), document.fonts.load('700 30px {latin_bold}')\n"
+        f"      document.fonts.load({script_string('30px ' + faces['cjk'])}),\n"
+        f"      document.fonts.load({script_string('700 30px ' + faces['cjkBold'])}),\n"
+        f"      document.fonts.load({script_string('30px ' + faces['latin'])}),\n"
+        f"      document.fonts.load({script_string('700 30px ' + faces['latinBold'])})\n"
         "    ]).then(() => document.fonts.ready).then(() => window.renderFrame(0));\n"
         "  </script>\n"
         "</body>\n"

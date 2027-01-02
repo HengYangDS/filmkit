@@ -26,8 +26,9 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
   reads and any its own modules read), its four face families (`[picture.faces]`), the scenes
   the camera moves (`[picture.camera]`, each a segment of the film) and the label scale
   (`head_ink`, `label`, `type`) under `[picture]`, and they reach the page as `film.picture`.
-  `filmkit/palette.js` exports `P`, `FACES`, `CAMERA`, `HEAD_INK`, `LABEL`, `TYPE`, `FRAME` and
-  `MEASURING_FONT`; `filmkit/canvas.js` exports `resolution`. A film no longer holds
+  `filmkit/palette.js` exports `P`, `FACES`, `CAMERA`, `HEAD_INK`, `LABEL`, `TYPE`, `FRAME`,
+  `FRAME_WIDTH`, `FRAME_HEIGHT`, `FRAME_AXIS`, `FRAME_CY` and `MEASURING_FONT`;
+  `filmkit/canvas.js` exports `resolution`. A film no longer holds
   `picture/index.html`, `picture/film/canvas.js` or `picture/film/palette.js`: the loader names
   each as removed, `filmkit check` asks no `template` question, and staging records no
   `template_sha256`.
