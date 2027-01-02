@@ -32,6 +32,7 @@ artifacts:
       - **Risks / Trade-offs**: Known limitations and mitigations.
 
       A planning draft declares no specs and no tasks. Implementation admission compiles
-      acceptance from the artifacts this schema declares.
+      acceptance from the artifacts this schema declares done, and only when the change's
+      .openspec.yaml declares `skip_specs: true`.
     requires:
       - proposal

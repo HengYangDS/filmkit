@@ -45,6 +45,6 @@ runtime and records the rollback digest.
 
 - A new release can change behaviour the suite relies on -> the Change lands only after
   `mise run check`, readiness and the full proof pass on the lane head.
-- A schema that declared no specs could be read as spec-free without the declaration -> the
-  templates and the draft switch keep `skip_specs: true`, and ETHOS compiles a schema without a
-  specs artifact only when it is declared.
+- A schema that declared no specs could be read as spec-free without the declaration -> each
+  draft's `.openspec.yaml` carries `skip_specs: true`, which OpenSpec's zero-delta validation
+  requires, and ETHOS compiles a schema without a specs artifact only when it is declared.

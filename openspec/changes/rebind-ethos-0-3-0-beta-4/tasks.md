@@ -30,8 +30,8 @@
 ## 3. Verification
 
 - [x] 3.1 Check the repository on 0.3.0-beta.4; done when `mise run check` passes and
-      `ethos prove --readiness --execute` passes. (2027-01-02 on `ad9ed5a7`: `mise run check` passed
-      in 420 s with all 8 activities complete; its readiness tier passed.)
+      `ethos prove --readiness --execute` passes. (2027-01-02 on `ad9ed5a7`: `mise run check` exited 0
+      in 420 s; the readiness gate record for `ad9ed5a7` lists every gate pass.)
 
 Workflow follow-up, not tasks: independent review, archive, one full proof of the archive head,
 landing on `dev`, and the Lane's retirement.
