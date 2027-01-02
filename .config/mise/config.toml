@@ -106,4 +106,4 @@ uv = "0.14.0"
 
 # ETHOS, the governance release, through the one pin its distribution names: an install checks
 # each archive against the release's GitHub artifact attestation as well as its SHA256SUMS digest.
-"github:HengYangDS/ethos" = "0.3.0-beta.3"
+"github:HengYangDS/ethos" = "0.3.0-beta.4"

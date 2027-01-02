@@ -4,6 +4,12 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Lock ETHOS `0.3.0-beta.4` instead of `0.3.0-beta.3`, rebind the hook runtime to it, and add
+  the `planning-draft` OpenSpec schema with its proposal and design artifacts. No specification
+  requirement changes (`skip_specs`).
+
 ## [0.61.0] - 2026-12-31
 
 ### Added
