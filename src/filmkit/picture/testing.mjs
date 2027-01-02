@@ -15,7 +15,16 @@
  * read the timeline of the page they load in, so a process opens one edition.
  *
  * derivedTimeline(code) is `filmkit.api.derived_timeline(code)`, run by the film's Python, so that the timeline has one
- * source. */
+ * source.
+ *
+ * openEdition(code) opens the film's modules from PLAYBACK on the derived timeline. registerFilmHooks(root) registers
+ * the same `filmkit/` and `film/` resolution for a test that imports a film module directly; LIBRARY is the library
+ * folder it resolves `filmkit/<path>` to.
+ *
+ * scenesThatPaint(composition, film) is the scenes that paint a word while each segment's voice runs, sampled at
+ * 0.15, 0.5, 0.85 and 1 of the voice window; a text whose bounds are not finite is refused. emptySpeech(composition,
+ * film) is each run of speech longer than 0.5 s over a frame with no firm mark or word of a scene, as
+ * `<segment>@<start>`. */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -57,8 +66,10 @@ function editionOf(code, timeline) {
 }
 
 /* The engine's drawing library, which a film's modules import as filmkit/<path>, and the composer that runs it. */
-const LIBRARY = fileURLToPath(new URL("./library/", import.meta.url));
+export const LIBRARY = fileURLToPath(new URL("./library/", import.meta.url));
 const COMPOSER = fileURLToPath(new URL("./compose.mjs", import.meta.url));
+/* The picture module a film's modules open by: picture/film/playback.js. */
+export const PLAYBACK = "picture/film/playback.js";
 const KIWI = /^@lume\/kiwi$/;
 // A source checkout's packages; an installed engine has none, and its films carry their own.
 const ENGINE_MODULES = join(LIBRARY, "..", "..", "..", "..", "node_modules");
@@ -82,17 +93,8 @@ export function openComposition(code, timeline) {
   return openHeadless(editionOf(code, timeline), { faces: readTextMetrics(), source });
 }
 
-export async function openModules(code, timeline, entry) {
-  let onPaint = null;
-  const context = canvasStandIn((paint) => {
-    if (!onPaint) return;
-    onPaint(recordPaint(paint, globalThis.window));
-  });
-  const elements = { picture: { getContext: () => context }, film: { dataset: { width: "1920" } } };
-  globalThis.window = { FILM: editionOf(code, timeline) };
-  globalThis.document = { getElementById: (id) => elements[id] };
-  const root = process.cwd();
-  const hooks = registerHooks({
+export function registerFilmHooks(root = process.cwd()) {
+  return registerHooks({
     resolve(specifier, context, nextResolve) {
       const library = /^filmkit\/(.+)$/.exec(specifier);
       if (library)
@@ -108,6 +110,23 @@ export async function openModules(code, timeline, entry) {
       return nextResolve(specifier, context);
     },
   });
+}
+
+export async function openEdition(code) {
+  return openModules(code, derivedTimeline(code), PLAYBACK);
+}
+
+export async function openModules(code, timeline, entry) {
+  let onPaint = null;
+  const context = canvasStandIn((paint) => {
+    if (!onPaint) return;
+    onPaint(recordPaint(paint, globalThis.window));
+  });
+  const elements = { picture: { getContext: () => context }, film: { dataset: { width: "1920" } } };
+  globalThis.window = { FILM: editionOf(code, timeline) };
+  globalThis.document = { getElementById: (id) => elements[id] };
+  const root = process.cwd();
+  const hooks = registerFilmHooks(root);
   try {
     await import(pathToFileURL(resolve(entry)).href);
   } finally {
@@ -124,4 +143,50 @@ export async function openModules(code, timeline, entry) {
       return globalThis.window.__filmLayout;
     },
   };
+}
+
+/** The scenes that paint a word while their voice runs, sampled through each segment; every text painted there has
+ * finite bounds. */
+export function scenesThatPaint(composition, film) {
+  const painted = new Set();
+  for (const segment of film.segments) {
+    for (const q of [0.15, 0.5, 0.85, 1]) {
+      const at = segment.voice_start + q * (segment.voice_end - segment.voice_start);
+      const { texts } = composition.render(at);
+      for (const v of texts) {
+        if (!v.bounds.every(Number.isFinite)) throw new Error(`${segment.id}: unplaced ${v.text}`);
+        if (v.scene) painted.add(v.scene);
+      }
+    }
+  }
+  return painted;
+}
+
+/** Every run of speech longer than half a second over a frame with no firm mark or word of a scene. A firm stroke or
+ * fill counts for the scene that paints it, as the film publishes while it draws, so the film's own cuts and camera
+ * apply. */
+export function emptySpeech(composition, film) {
+  let marks = 0;
+  const count = (paint) => {
+    if (paint.scene && paint.kind !== "text" && paint.alpha > 0.35) marks++;
+  };
+  const runs = [];
+  for (const segment of film.segments) {
+    let run = null;
+    for (let t = segment.voice_start; t < segment.voice_end; t += 0.1) {
+      marks = 0;
+      const { texts } = composition.render(t, count);
+      const empty = !marks && !texts.some((v) => v.scene && v.alpha > 0.35);
+      if (empty) run ??= { segment: segment.id, start: t, end: t };
+      if (empty) run.end = t + 0.1;
+      if (!empty && run) {
+        runs.push(run);
+        run = null;
+      }
+    }
+    if (run) runs.push(run);
+  }
+  return runs
+    .filter((run) => run.end - run.start > 0.5)
+    .map((run) => `${run.segment}@${run.start.toFixed(1)}`);
 }

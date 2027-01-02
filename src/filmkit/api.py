@@ -26,6 +26,7 @@ from filmkit.narration import anchors as _anchors
 from filmkit.picture import composition as _composition
 from filmkit.production import CODES as _CODES
 from filmkit.production import Edition
+from filmkit.review.listening_plan import listening_plan
 
 __all__ = [
     "ROOT",
@@ -38,6 +39,7 @@ __all__ = [
     "composition",
     "release",
     "changed_sources",
+    "listening_plan",
     "TEST_ENTRY",
 ]
 

@@ -10,7 +10,7 @@ relations:
 
 # A film's tests and the sample film
 
-A film's tests import only `filmkit.api` and one Node module, `filmkit.api.TEST_ENTRY` (`filmkit/picture/testing.mjs`), which opens the composition and the film's own modules headlessly.
+A film's tests import only `filmkit.api` and one Node module, `filmkit.api.TEST_ENTRY` (`filmkit/picture/testing.mjs`), which opens the composition and the film's own modules headlessly and exports the picture test kit a film's tests share: `derivedTimeline`, `openComposition`, `openModules`, `openEdition`, `registerFilmHooks`, `scenesThatPaint`, `emptySpeech`, `LIBRARY` and `PLAYBACK`. `filmkit.api` exports the film's declaration and editions, the derived timeline and anchors, the typesetter, the composition path, the release record and its changed sources, the listening plan and `TEST_ENTRY`.
 
 ## The sample film
 

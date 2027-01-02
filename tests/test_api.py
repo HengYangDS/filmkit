@@ -24,6 +24,7 @@ NAMES = [
     "composition",
     "release",
     "changed_sources",
+    "listening_plan",
     "TEST_ENTRY",
 ]
 
@@ -68,3 +69,13 @@ def test_the_release_record_and_its_changed_sources():
         api.release()
     stated = Release.model_construct(sources={"content/zh/film-script.json": "0" * 64})
     assert api.changed_sources(stated) == ["content/zh/film-script.json"]
+
+
+def test_the_listening_plan_the_engine_derives(tmp_path):
+    from filmkit.review.listening_plan import listening_plan
+
+    assert api.listening_plan is listening_plan
+    out = tmp_path / "listening-plan.json"
+    summary = api.listening_plan(out)
+    assert set(summary) == {"output", "occurrences", "stress_targets"}
+    assert json.loads(out.read_text())["status"] == "planned-not-listened"

@@ -6,10 +6,16 @@ import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { SAMPLE, scratchFolder } from "./sample-film.mjs";
+import { pathToFileURL } from "node:url";
 import {
+  LIBRARY,
+  PLAYBACK,
   derivedTimeline,
+  emptySpeech,
   openComposition,
   openModules,
+  registerFilmHooks,
+  scenesThatPaint,
 } from "../../src/filmkit/picture/testing.mjs";
 
 /* The sample's derived timeline as filmkit.api gives it to Python. */
@@ -111,4 +117,57 @@ test("the sample's own modules render through openModules as the page loads them
   );
   assert.ok(texts.length > 0);
   assert.ok(Array.isArray(layout.texts));
+});
+
+test("the entry states the library and the playback entry", () => {
+  assert.ok(LIBRARY.endsWith("/library/"));
+  assert.equal(PLAYBACK, "picture/film/playback.js");
+});
+
+test("registerFilmHooks resolves filmkit/ and film/ for a direct import", async () => {
+  const folder = await scratchFolder();
+  await mkdir(join(folder, "picture/film"), { recursive: true });
+  await writeFile(
+    join(folder, "picture/film/palette.js"),
+    'export const P = { ink: "#123456" };\n',
+  );
+  const target = join(folder, "picture/film/entry.js");
+  await writeFile(
+    target,
+    'import { word } from "filmkit/timeline.js";\n' +
+      'import { P } from "film/palette.js";\n' +
+      'export const seen = [word("sources.script"), P.ink];\n',
+  );
+  const hooks = registerFilmHooks(folder);
+  try {
+    const module = await import(pathToFileURL(target).href);
+    assert.deepEqual(module.seen, ["脚本", "#123456"]);
+  } finally {
+    hooks.deregister();
+  }
+});
+
+test("scenesThatPaint returns the scenes painting during voice and refuses unplaced text", () => {
+  const film = { segments: [{ id: "s1", voice_start: 0, voice_end: 2 }] };
+  const placed = {
+    render: () => ({ texts: [{ scene: "f01", text: "x", bounds: [0, 0, 1, 1] }] }),
+  };
+  assert.deepEqual([...scenesThatPaint(placed, film)], ["f01"]);
+  const unplaced = {
+    render: () => ({ texts: [{ scene: "f01", text: "x", bounds: [Number.NaN, 0, 1, 1] }] }),
+  };
+  assert.throws(() => scenesThatPaint(unplaced, film), /s1: unplaced x/);
+});
+
+test("emptySpeech names each long run of speech over an empty frame", () => {
+  const film = { segments: [{ id: "s1", voice_start: 0, voice_end: 1.2 }] };
+  const blank = { render: () => ({ texts: [] }) };
+  assert.deepEqual(emptySpeech(blank, film), ["s1@0.0"]);
+  const marked = {
+    render: (...args) => {
+      args[1]?.({ scene: "f01", kind: "fill", alpha: 1 });
+      return { texts: [] };
+    },
+  };
+  assert.deepEqual(emptySpeech(marked, film), []);
 });
