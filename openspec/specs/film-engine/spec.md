@@ -1189,3 +1189,26 @@ When a film declares `[text_review] required = true`, the record at `content/rev
 
 - **WHEN** an entry holds a key other than `script_sha256` and `verdict`, or a verdict other than `pass` and `fail`
 - **THEN** the engine refuses the record, naming the record and the entry
+
+### Requirement: The test entry exports the shared picture test kit
+
+The Node entry SHALL also export `openEdition`, `registerFilmHooks`, `scenesThatPaint`, `emptySpeech`, `LIBRARY` and `PLAYBACK`. `openEdition(code)` SHALL open the film's modules from `PLAYBACK` on the code's derived timeline; `registerFilmHooks(root)` SHALL resolve `filmkit/` and `film/` for a direct import; the two picture assertions SHALL behave as the scenarios state.
+
+#### Scenario: The picture assertions both films share
+
+- **WHEN** a film's test calls `scenesThatPaint(composition, film)` and `emptySpeech(composition, film)` on an opened edition
+- **THEN** `scenesThatPaint` returns the scenes drawn while each segment's voice runs and `emptySpeech` returns each run of speech longer than 0.5 s over an empty frame as `<segment>@<start>`
+
+#### Scenario: An edition opened and a module imported directly
+
+- **WHEN** a film's test calls `openEdition("zh")`, or calls `registerFilmHooks()` before importing a film module
+- **THEN** the modules resolve `filmkit/` to `LIBRARY` and `film/` to `picture/film/`, and `openEdition` opens them from `PLAYBACK`
+
+### Requirement: The film interface exports the listening plan
+
+`filmkit.api` SHALL export `listening_plan`, the function `filmkit.review.listening_plan.listening_plan` gives: it writes the plan to the path it is given and returns the summary.
+
+#### Scenario: The listening plan through the interface
+
+- **WHEN** a film calls `filmkit.api.listening_plan(path)`
+- **THEN** the plan is written to the path and the call returns its summary
