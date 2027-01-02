@@ -8,8 +8,8 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 - **The engine's test entry exports the shared picture test kit and `filmkit.api` exports
   `listening_plan`.** `filmkit/picture/testing.mjs` adds `openEdition`, `registerFilmHooks`,
-  `scenesThatPaint`, `emptySpeech`, `LIBRARY` and `PLAYBACK`, so a film's Node tests no longer
-  carry their own copies; `filmkit.api` gains `listening_plan`.
+  `scenesThatPaint`, `emptySpeech`, `LIBRARY` and `PLAYBACK`, so a film's tests can import the
+  shared assertions and hooks instead of carrying their own; `filmkit.api` gains `listening_plan`.
 
 ### Changed
 

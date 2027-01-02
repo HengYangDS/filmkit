@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { SAMPLE, scratchFolder } from "./sample-film.mjs";
-import { pathToFileURL } from "node:url";
 import {
   LIBRARY,
   PLAYBACK,

@@ -112,8 +112,11 @@ export function registerFilmHooks(root = process.cwd()) {
   });
 }
 
+const TIMELINES = new Map();
+
 export async function openEdition(code) {
-  return openModules(code, derivedTimeline(code), PLAYBACK);
+  if (!TIMELINES.has(code)) TIMELINES.set(code, derivedTimeline(code));
+  return openModules(code, TIMELINES.get(code), PLAYBACK);
 }
 
 export async function openModules(code, timeline, entry) {
