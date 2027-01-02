@@ -20,9 +20,9 @@ A film's picture SHALL be tracked as modules under `picture/film/` with the entr
 - **WHEN** the engine composes a film with no `picture/film/playback.js`
 - **THEN** it refuses, naming the entry
 
-### Requirement: A film imports the library as filmkit and reads its own values as film/palette.js
+### Requirement: A film imports the library as filmkit and reads its declared values through filmkit/palette.js
 
-A film's modules SHALL import a library module as `filmkit/<path>` and SHALL read the values that belong to the film from `film/palette.js`, the film's `picture/film/palette.js`. The library SHALL read a film-specific value only through `film/palette.js`. The engine SHALL refuse an import of `filmkit/<path>` that the library does not hold, naming the import and the library's place.
+A film's modules SHALL import a library module as `filmkit/<path>` and SHALL read the values that belong to the film from `filmkit/palette.js`, the engine library's palette module, which reads them from `film.picture`. The engine SHALL refuse an import of `filmkit/<path>` that the library does not hold, naming the import and the library's place.
 
 #### Scenario: An import the library holds
 
@@ -57,14 +57,19 @@ The library under `src/filmkit/picture/library/` SHALL hold, as its first functi
 - **WHEN** the library's `timing/easing.js` is read
 - **THEN** it exports `clamp`, `mix`, `ease`, `ramp`, `soon` and `standard`, and no other name
 
-### Requirement: The library reads a film's values through film/palette.js
+### Requirement: The library reads a film's values through filmkit/palette.js
 
-A library module SHALL read the frame width, a face name, the move tables and the measuring face from the film's `film/palette.js`, and SHALL read no other value of a film.
+A library module SHALL read the frame width, a face name, the move tables, the ink and the measuring face from `filmkit/palette.js`, and SHALL read no other value of a film. `filmkit/palette.js` SHALL export the frame constants `FRAME_WIDTH` 1920, `FRAME_HEIGHT` 1080, `FRAME_AXIS` and `FRAME_CY`, the label scale `LABEL` and `TYPE`, and the film's declared `P`, `FACES`, `CAMERA`, `HEAD_INK` and `MEASURING_FONT` from `film.picture`.
 
 #### Scenario: The film's values reach the library
 
 - **WHEN** a library module reads the frame width, a face name, the move tables or the measuring face
-- **THEN** it reads it from `film/palette.js`
+- **THEN** it reads it from `filmkit/palette.js`
+
+#### Scenario: The film's declared values on the page
+
+- **WHEN** the page sets `film.picture` from the film's `[picture]` declaration
+- **THEN** `filmkit/palette.js` exports the declared palette, faces, camera, ink, label and type, and `MEASURING_FONT` as `30px` and the cjk face
 
 ### Requirement: The composition is the output of the node compose-picture
 
@@ -161,3 +166,12 @@ card begins to leave.
   `chapter_hold = 1.0`
 - **THEN** `opening(s)` is `voice_start − 0.75`, and the card begins to leave at
   `opening(s) − 0.1`, 0.1 s before the scene begins
+
+### Requirement: The library's canvas module exports the resolution
+
+The library's `filmkit/canvas.js` SHALL export `resolution`, the page's film width over `FRAME_WIDTH`, beside the drawing state it holds, so that a film's module reads it from the library and carries no canvas module of its own.
+
+#### Scenario: A film reads the resolution
+
+- **WHEN** a film's module imports `resolution` from `filmkit/canvas.js` on a page 1920 wide
+- **THEN** it receives 1

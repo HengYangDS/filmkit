@@ -158,12 +158,12 @@ The sample film's build SHALL be `filmkit check`, `filmkit narrate --edition all
 
 ### Requirement: The sample film's picture is modules over the library
 
-The sample film SHALL track its picture as modules under `examples/sample-film/picture/film/`, with an entry `playback.js` and its own palette, importing the engine's library where its laws agree and keeping its own functions elsewhere, and SHALL track no hand-written `picture/film.js`. Its build SHALL compose the picture through the engine's `compose-picture` node and pass its picture gate and verification over the composed script.
+The sample film SHALL track its picture as modules under `examples/sample-film/picture/film/`, with entry `playback.js`, declaring its title, label, palette and faces in `[picture]` with camera and ink at their defaults and importing the library where its laws agree and its own functions else, and SHALL track no `picture/film.js`, `picture/index.html` or `picture/film/palette.js`. Its build SHALL compose it through `compose-picture` and pass its picture gate and verification over that script.
 
 #### Scenario: The sample film's picture sources
 
 - **WHEN** the sample film's tracked picture is listed
-- **THEN** it holds `picture/film/playback.js` and its modules, and no tracked `picture/film.js`
+- **THEN** it holds `picture/film/playback.js` and its modules, and no tracked `picture/film.js`, `picture/index.html` or `picture/film/palette.js`
 
 #### Scenario: The sample build composes its picture
 
