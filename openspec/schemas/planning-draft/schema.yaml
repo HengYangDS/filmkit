@@ -1,0 +1,37 @@
+name: planning-draft
+version: 1
+description: Planning draft - a proposal and a design that record intent before implementation is admitted
+artifacts:
+  - id: proposal
+    generates: proposal.md
+    description: Initial proposal document outlining the change
+    template: proposal.md
+    instruction: |
+      Create the proposal document that establishes WHY this change is needed.
+
+      Sections:
+      - **Why**: 1-2 sentences on the problem or opportunity. What problem does this solve? Why now?
+      - **What Changes**: Bullet list of changes. Be specific about new capabilities, modifications, or removals. Mark breaking changes with **BREAKING**.
+      - **Capabilities**: Name the capabilities the change will create or modify, or state that none change and record why in the proposal.
+      - **Impact**: Affected code, APIs, dependencies, or systems.
+
+      This is the foundation the design builds on.
+    requires: []
+
+  - id: design
+    generates: design.md
+    description: Technical design document with decisions and their rationale
+    template: design.md
+    instruction: |
+      Create the design document that explains HOW the change will be built.
+
+      Sections:
+      - **Context**: Only the current state and constraints needed to explain the approach.
+      - **Goals / Non-Goals**: What this design achieves and explicitly excludes.
+      - **Decisions**: Key technical choices with rationale and alternatives considered.
+      - **Risks / Trade-offs**: Known limitations and mitigations.
+
+      A planning draft declares no specs and no tasks. Implementation admission compiles
+      acceptance from the artifacts this schema declares.
+    requires:
+      - proposal
