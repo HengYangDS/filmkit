@@ -31,4 +31,4 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run `mise run check` and `ethos prove --readiness --execute`; done when both pass.
+- [x] 4.1 Run `mise run check` and `ethos prove --readiness --execute`; done when both pass.
