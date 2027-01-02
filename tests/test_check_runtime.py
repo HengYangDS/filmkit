@@ -123,8 +123,9 @@ def former(root: Path) -> None:
     text = text[:start] + text[end:]
     text = re.sub(r"(?:^#.*\n)*^clarity_minimum_db = .*\n", "", text, flags=re.M)
     text = text.replace(
-        "[picture]\ndrafts = true\n",
-        '[picture]\ndrafts = true\ncapture = "software"\nnative_uncaptioned = ["zh"]\n',
+        "drafts = true\n",
+        'drafts = true\ncapture = "software"\nnative_uncaptioned = ["zh"]\n',
+        1,
     )
     text = text.replace(
         "overall_minimum = 95\ndimension_minimum = 95\n",

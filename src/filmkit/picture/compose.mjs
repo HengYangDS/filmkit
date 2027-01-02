@@ -1,8 +1,8 @@
 /** Compose a film's picture: bundle its picture/film/ modules with the engine's drawing library
  * into one classic script. Library modules resolve as filmkit/<path> into their own namespace,
  * so each library module's comment names filmkit:<path> and the bundle's bytes depend on neither
- * the engine's nor the film's folder. The film's values reach the library only through
- * film/palette.js, which resolves to the film's picture/film/palette.js. */
+ * the engine's nor the film's folder. The film's declared values reach the library through the
+ * page's window.FILM.picture, which filmkit/palette.js reads. */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

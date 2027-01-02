@@ -15,9 +15,9 @@ pytestmark = pytest.mark.voice_tokenizer
 # The sample's picture modules the composition reaches from its entry.
 PICTURE_MODULES = [
     "picture/film/drawing.js",
-    "picture/film/palette.js",
     "picture/film/playback.js",
     "picture/film/scenes.js",
+    "picture/film/values.js",
 ]
 
 
