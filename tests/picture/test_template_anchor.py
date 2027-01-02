@@ -1,26 +1,52 @@
-"""The picture template's language anchor, `<html lang="und">`, which staging replaces with the
-edition's language tag, as it replaced the former anchor `<html lang="zh-CN">`."""
+"""The picture page the engine renders from the film's declaration: its language tag, title,
+frame, duration and the font loads of the four declared faces."""
 
 import pytest
+import staged_inputs
 
 import filmkit.picture.rendering as picture_rendering
 import filmkit.picture.template as picture_template
-import filmkit.repository as repository
+from filmkit.film import FILM
 from filmkit.production import Edition
 
 RUNTIME = 1477
+root = pytest.fixture(autouse=True)(staged_inputs.root)
 
 
 @pytest.mark.parametrize("code", ["zh", "en"])
-def test_the_template_anchored_on_und_stages_the_page_the_former_anchor_staged(
-    code, film_root, monkeypatch
-):
+def test_the_engine_page_carries_the_edition_language_title_frame_and_faces(code):
     edition = Edition(code)
-    page = repository.ROOT / picture_rendering.COMPOSITION / "index.html"
-    staged = picture_rendering.picture_html(edition, RUNTIME, 3840, 2160, 0)
-    assert '<html lang="und">' in page.read_text()
-    page.write_text(page.read_text().replace('<html lang="und">', '<html lang="zh-CN">'))
-    former = (('<html lang="zh-CN">', 1), *picture_template.ANCHORS[1:])
-    monkeypatch.setattr(picture_template, "ANCHORS", former)
-    assert picture_rendering.picture_html(edition, RUNTIME, 3840, 2160, 0) == staged
-    assert f'<html lang="{edition.declaration.tag}">' in staged
+    page = picture_rendering.picture_html(edition, RUNTIME, 3840, 2160, 0)
+    faces = FILM.picture.faces
+    assert f'<html lang="{edition.declaration.tag}">' in page
+    assert f"<title>{FILM.picture.title}</title>" in page
+    frame = (
+        '<div style="width:3840px;height:2160px" id="film" data-width="3840" '
+        f'data-height="2160" data-duration="{RUNTIME}">'
+    )
+    assert frame in page
+    for face, weight in (
+        (faces.cjk, ""),
+        (faces.cjkBold, "700 "),
+        (faces.latin, ""),
+        (faces.latinBold, "700 "),
+    ):
+        assert f"document.fonts.load('{weight}30px {face}')" in page
+    assert picture_template.MARKER not in page
+    for linked in picture_template.INLINED:
+        assert linked not in page
+
+
+def test_the_page_escapes_the_title_and_every_face():
+    page = picture_template.page(
+        "A & B <film>",
+        "en",
+        60,
+        1920,
+        1080,
+        {"latin": "L & <1>", "cjk": "C<", "latinBold": "LB", "cjkBold": "CB"},
+    )
+    assert "<title>A &amp; B &lt;film&gt;</title>" in page
+    assert '<div class="font-probe">A &amp; B &lt;film&gt;</div>' in page
+    assert "document.fonts.load('30px L &amp; &lt;1&gt;')" in page
+    assert "document.fonts.load('30px C&lt;')" in page

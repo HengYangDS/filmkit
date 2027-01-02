@@ -110,7 +110,7 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
     monkeypatch.setattr(film_contract, "edition_folders", lambda _root: ["edition finding"])
     monkeypatch.setattr(film_contract, "picture_modules", lambda _root: ["picture finding"])
     monkeypatch.setattr(film_contract, "summary_language", lambda: ["summary finding"])
-    for name in ("written", "npm_packages", "documents", "picture_template", "runtime"):
+    for name in ("written", "npm_packages", "documents", "runtime"):
         monkeypatch.setattr(check, name, lambda _root, n=name: [f"{n} finding"])
     monkeypatch.setattr(check, "python_lock", lambda _root, read: ["python_lock finding"])
     verdict = check.asked(repository.ROOT, write=False)
@@ -134,14 +134,13 @@ def test_one_run_names_a_finding_of_every_question(copied, monkeypatch):
         "npm_packages": ["npm_packages finding"],
         "python_lock": ["python_lock finding"],
         "documents": ["documents finding"],
-        "template": ["picture_template finding"],
         "runtime": ["runtime finding"],
     }
     assert verdict["outcome"] == "refuse"
     with pytest.raises(SystemExit) as refused:
         check.run()
     line = str(refused.value.code)
-    assert "\n" not in line and line.startswith("check: 23 findings: declaration: ")
+    assert "\n" not in line and line.startswith("check: 22 findings: declaration: ")
     assert "| runtime: runtime finding" in line
 
 
@@ -249,7 +248,7 @@ def test_a_read_only_check_writes_no_file_whether_it_passes_or_refuses(copied, c
     cli.main(["check", "--read-only"])
     assert capsys.readouterr().out.splitlines()[0] == "filmkit check: pass"
     assert listing(copied) == before
-    (copied / "picture/index.html").unlink()
+    (copied / "content/en/player.html").write_text("<html></html>\n", encoding="utf-8")
     before = listing(copied)
     with pytest.raises(SystemExit) as refused:
         cli.main(["check", "--read-only"])
@@ -259,7 +258,7 @@ def test_a_read_only_check_writes_no_file_whether_it_passes_or_refuses(copied, c
     said = capsys.readouterr()
     assert said.out == ""
     assert said.err.splitlines()[0] == "filmkit check: refused"
-    assert "template: no " in " ".join(said.err.split())
+    assert "edition-folder: en: content/en/player.html" in " ".join(said.err.split())
     assert listing(copied) == before
 
 

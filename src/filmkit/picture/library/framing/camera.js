@@ -5,7 +5,7 @@ import { scenes } from "../scenes/registry.js";
 import { film } from "../timeline.js";
 import { clamp, ease, mix } from "../timing/easing.js";
 import { voiceTime } from "../timing/pauses.js";
-import { CAMERA } from "film/palette.js";
+import { CAMERA } from "../palette.js";
 
 /* Film-level framing: a flat ground with no radial darkening or glow. Each scene has one slow camera move chosen
  * for its content: a push toward the object it argues with, a pull back that reveals a structure as it is built,

@@ -75,6 +75,10 @@ clarity_minimum_db = 16.0
 # pictures, so the pre-render check asks for that scan; a film that relies on check-picture's
 # audits of every frame declares no drafts.
 [picture]
+# The picture page's title, which the engine renders; the probe text is the same.
+title = "Sample Reel · From Sources to Film"
+# The label size the library draws by; the sample's own labels read at 38.
+label = 38
 drafts = true
 # The sample's own chapter card (picture/film/playback.js) is not the library's; it declares the
 # hold its 2.0 s English chapter pause affords.
@@ -85,6 +89,24 @@ fonts = [
   "assets/fonts/ibm-plex-sans-regular.ttf",
   "assets/fonts/ibm-plex-sans-bold.ttf",
 ]
+
+# The film's colours by role: the roles the library reads and the sample's own accent and done.
+[picture.palette]
+ground = "#0F1519"
+row = "#1E2932"
+line = "#63758B"
+ink = "#ECE8DF"
+muted = "#9BA8B1"
+evidence = "#7DB7D8"
+accent = "#7DB7D8"
+done = "#9CCB8F"
+
+# The family names the picture draws in, each bound to a declared font by picture/film.css.
+[picture.faces]
+latin = "SampleLatin"
+latinBold = "SampleLatinBold"
+cjk = "Sample"
+cjkBold = "SampleBold"
 
 # The space the frame audit reads around a label at rest. The sample declares the four floors that
 # decision 11 of read-the-space-around-a-label proposes from the faults one film's readers found,

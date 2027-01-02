@@ -20,19 +20,18 @@ const P = {
   muted: "#9BA8B1",
   evidence: "#7DB7D8",
 };
-const PALETTE = `
-export const P = ${JSON.stringify(P)};
-export const FACES = { latin: "Latin", latinBold: "Latin Bold", cjk: "CJK", cjkBold: "CJK Bold" };
-export const FRAME_WIDTH = 1920;
-export const LABEL = 38;
-export const TYPE = 1;
-export const HEAD_INK = 0.8;
-export const CAMERA = { push: [], reveal: [], drift: [] };
-export const MEASURING_FONT = "30px measuring";
-`;
+const FACES = { latin: "Latin", latinBold: "Latin Bold", cjk: "CJK", cjkBold: "CJK Bold" };
+const PICTURE = {
+  palette: P,
+  faces: FACES,
+  camera: { push: [], reveal: [], drift: [] },
+  head_ink: 0.8,
+  label: 38,
+  type: 1,
+};
 const ENTRY = `
 import * as canvas from "filmkit/canvas.js";
-import * as palette from "film/palette.js";
+import * as palette from "filmkit/palette.js";
 import * as strokes from "filmkit/drawing/strokes.js";
 import * as place from "filmkit/layout/place.js";
 import * as kinds from "filmkit/layout/kinds.js";
@@ -60,11 +59,10 @@ let lib;
 before(async () => {
   const folder = await scratchFolder();
   await mkdir(join(folder, "picture/film"), { recursive: true });
-  await writeFile(join(folder, "picture/film/palette.js"), PALETTE);
   await writeFile(join(folder, "picture/film/entry.js"), ENTRY);
   process.chdir(folder);
   try {
-    lib = await openModules("zh", { edition: "zh" }, "picture/film/entry.js");
+    lib = await openModules("zh", { edition: "zh", picture: PICTURE }, "picture/film/entry.js");
   } finally {
     process.chdir(SAMPLE);
   }
@@ -386,7 +384,6 @@ test("a declared scene places for the context that draws it, takes the scene alp
 test("a composed film runs a declared scene in the headless composition, the constraint solver placing it", async () => {
   const folder = await scratchFolder();
   await mkdir(join(folder, "picture/film"), { recursive: true });
-  await writeFile(join(folder, "picture/film/palette.js"), PALETTE);
   await writeFile(
     join(folder, "picture/film/playback.js"),
     `
@@ -416,7 +413,10 @@ window.renderFrame = (t) => {
     root: folder,
     library: fileURLToPath(new URL("../../src/filmkit/picture/library/", import.meta.url)),
   });
-  const composition = openComposition({ edition: "zh", segments: [] }, { source });
+  const composition = openComposition(
+    { edition: "zh", segments: [], picture: PICTURE },
+    { source },
+  );
   const record = composition.render(0.5);
   const texts = [...record.texts];
   assert.deepEqual(

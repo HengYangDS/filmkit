@@ -1,6 +1,6 @@
 /* Colour arithmetic: contrast against the ground and blends. From ddwg-film v1.0.0 (c4e8aac), picture/film.js. */
 
-import { P } from "film/palette.js";
+import { P } from "../palette.js";
 import { clamp, mix } from "../timing/easing.js";
 
 const groundLuminance = (() => {

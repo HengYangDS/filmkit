@@ -14,7 +14,7 @@ segment's words.
 An anchor's `units` are its first unit's index among the units of the segment's text and the index
 after its last; units are the text's Han characters, Latin letters and digits, the units the
 aligner covers (`filmkit.narration.spoken_units`). "Anchor" here is not the template's
-substitution point (`filmkit.picture.template.ANCHORS`) nor a text's anchor point in the
+substitution point (`filmkit.picture.template.page`) nor a text's anchor point in the
 typography audits.
 
 `require` holds every rule: each command that reads a script's anchors calls it before it writes

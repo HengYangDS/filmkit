@@ -13,7 +13,7 @@
  * travel, the way's points and the dots it drew, so the audit can read which marks ride it. */
 import { ctx, layout } from "../canvas.js";
 import { voiceTime } from "../timing/pauses.js";
-import { FRAME_WIDTH, P } from "film/palette.js";
+import { FRAME_WIDTH, P } from "../palette.js";
 import { along, dot } from "./strokes.js";
 import { ease } from "../timing/easing.js";
 

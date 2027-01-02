@@ -63,7 +63,6 @@ It asks, in one run and whatever an earlier question found:
 - `documents`: each version the film's `NOTICE`, `README.md` and `CONTRIBUTING.md` state for a
   package its npm manifest or Python lock holds at another version, named with the document,
   line, package and both versions.
-- `template`: what staging would refuse in the film's picture template (`filmkit.picture.template`).
 - `runtime`: each line of the review prompt that cites the runtime's field and does not say "This
   edition", since each prompt fills it with its own edition's runtime, read as text.
 
@@ -125,7 +124,6 @@ QUESTIONS = (
     "npm_packages",
     "python_lock",
     "documents",
-    "template",
     "runtime",
 )
 # What a question says that the declaration's fields keep it from asking.
@@ -464,19 +462,6 @@ def documents(root: Path) -> list[str]:
     return found
 
 
-def picture_template(root: Path) -> list[str]:
-    """What staging would refuse in the film's picture template, all of it."""
-    from filmkit.picture import template
-
-    path = root / template.TEMPLATE
-    if not path.is_file():
-        return [f"no {template.TEMPLATE}"]
-    try:
-        return template.problems(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        return [f"{path.name} cannot be read: {error}"]
-
-
 def loaded(root: Path) -> list[str]:
     """Every problem of the declaration at a root; the film it reads is the engine's film for this
     process (`filmkit.film.FILM`), so that the other questions are asked of it, problems and all,
@@ -635,14 +620,13 @@ def calibrated(root: Path, not_read: list[str]) -> tuple[list[str], dict | None]
 def tracked(root: Path, not_read: list[str]) -> dict[str, list[str]]:
     """The questions of the film's tracked files that no loaded declaration answers, each with
     its findings: the npm packages, the Python lock and the engine's pin, the versions its
-    documents state, the picture template and the runtime's citation in the review prompt. A
+    documents state and the runtime's citation in the review prompt. A
     file that cannot be read as what it is, is its question's finding; what was not compared is
     added to `not_read`."""
     others = {
         "npm_packages": lambda: npm_packages(root),
         "python_lock": lambda: python_lock(root, not_read),
         "documents": lambda: documents(root),
-        "template": lambda: picture_template(root),
         "runtime": lambda: runtime(root),
     }
     found = {}

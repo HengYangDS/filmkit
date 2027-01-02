@@ -21,17 +21,8 @@ root = pytest.fixture(autouse=True)(staged_inputs.root)
 staged = pytest.fixture(staged_inputs.staged)
 
 
-# The template patterns that the renderer document replaces.
-PLACEHOLDERS = (
-    "/* FILM_DATA */",
-    '<link rel="stylesheet" href="film.css">',
-    '<script src="film.js"></script>',
-    'data-duration="1200"',
-    'data-width="1920"',
-    'data-height="1080"',
-    'content="width=1920, height=1080"',
-    'width="1920" height="1080"',
-)
+# The page's placed stylesheet link, data marker and script tag, which staging replaces.
+REPLACED = ("/* FILM_DATA */", '<link rel="stylesheet" href="film.css">', '<script src="film.js">')
 
 
 @pytest.mark.parametrize("code", ["zh", "en"])
@@ -44,10 +35,8 @@ def test_staging_twice_writes_the_same_complete_document(code):
         written.append(((stage / "index.html").read_bytes(), (stage / "stage.json").read_bytes()))
     assert written[0] == written[1]
     document = written[0][0].decode()
-    template = (COMPOSITION / "index.html").read_text()
-    for placeholder in PLACEHOLDERS:
-        assert placeholder in template
-        assert placeholder not in document
+    for replaced in REPLACED:
+        assert replaced not in document
     assert f'<html lang="{"en" if code == "en" else "zh-CN"}">' in document
     assert 'data-duration="1477"' in document
     assert '<div style="width:3840px;height:2160px" id="film"' in document
@@ -70,6 +59,26 @@ def test_staging_twice_writes_the_same_complete_document(code):
             "illustrative": {"zh": "示意", "en": "Illustrative"}[code],
             "chapter_size": {"zh": 60, "en": 54}[code],
             "chapter_hold": 0.6,
+            "palette": {
+                "ground": "#0F1519",
+                "row": "#1E2932",
+                "line": "#63758B",
+                "ink": "#ECE8DF",
+                "muted": "#9BA8B1",
+                "evidence": "#7DB7D8",
+                "accent": "#7DB7D8",
+                "done": "#9CCB8F",
+            },
+            "faces": {
+                "latin": "SampleLatin",
+                "latinBold": "SampleLatinBold",
+                "cjk": "Sample",
+                "cjkBold": "SampleBold",
+            },
+            "camera": {"push": [], "reveal": [], "drift": []},
+            "head_ink": 0.8,
+            "label": 38,
+            "type": 1.12,
         },
     }
     assert [(member["path"], member["source"]) for member in binding["members"]] == [
@@ -141,18 +150,15 @@ def test_staging_refuses_other_frames_durations_and_places(root):
     assert not edition.picture_stage.exists()
 
 
-def test_the_document_refuses_a_template_pattern_it_does_not_find_exactly(root):
-    edition = Edition("zh")
-    template = root / picture_rendering.COMPOSITION / "index.html"
-    text = template.read_text()
+def test_the_document_refuses_a_template_pattern_it_does_not_find_exactly():
     for changed, pattern in (
-        (text.replace('data-width="1920"', 'data-width="1600"'), 'data-width="1920"'),
-        (text.replace("</body>", '<div id="film"></div></body>'), '<div id="film"'),
-        (text.replace(' data-duration="1200"', ""), 'data-duration="1200"'),
+        ('<div data-width="1600"></div>', 'data-width="1920"'),
+        ('<div id="player"></div>', '<div id="film"'),
+        ('<div data-duration="1600"></div>', 'data-duration="1200"'),
+        ('<div data-width="1920"></div><div data-width="1920"></div>', 'data-width="1920"'),
     ):
-        template.write_text(changed)
         with pytest.raises(PictureError, match=re.escape(repr(pattern))):
-            picture_rendering.picture_html(edition, RUNTIME, 3840, 2160, 0)
+            picture_rendering.substitute(changed, pattern, "changed")
 
 
 def test_a_stage_spans_the_runtime_its_edition_s_timeline_states(staged):

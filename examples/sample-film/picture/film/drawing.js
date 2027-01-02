@@ -1,7 +1,8 @@
 /* The sample film's own drawing helpers: a painted text that records its bounds for the checks, a
  * card with its outline, a straight line, and a name shown as the narration names it. */
 import { ramp } from "filmkit/timing/easing.js";
-import { NOTE, P, TAG } from "./palette.js";
+import { P } from "filmkit/palette.js";
+import { NOTE, TAG } from "./values.js";
 
 const canvas = document.getElementById("picture");
 export const ctx = canvas.getContext("2d", { alpha: false });
@@ -68,7 +69,7 @@ export function text(
 export function card(x, y, width, height, alpha, outline = P.line) {
   if (alpha <= 0) return;
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = P.panel;
+  ctx.fillStyle = P.row;
   ctx.beginPath();
   ctx.roundRect(x, y, width, height, 12);
   ctx.fill();

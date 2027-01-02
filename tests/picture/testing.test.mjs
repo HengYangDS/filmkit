@@ -61,10 +61,11 @@ test("openComposition composes the film's current picture/film/ modules", async 
   process.chdir(folder);
   try {
     assert.equal(openComposition("zh", timeline).palette.muted, "#9BA8B1");
-    const palette = join(folder, "picture/film/palette.js");
-    await writeFile(palette, (await readFile(palette, "utf8")).replace("#9BA8B1", "#FF0000"));
+    for (const name of ["drawing.js", "scenes.js"]) {
+      const module = join(folder, "picture/film", name);
+      await writeFile(module, (await readFile(module, "utf8")).replaceAll("P.muted", '"#FF0000"'));
+    }
     const edited = openComposition("zh", timeline);
-    assert.equal(edited.palette.muted, "#FF0000");
     const colours = [];
     edited.render(timeline.segments[0].voice_start + 0.5, (paint) => {
       if (paint.kind === "text") colours.push(paint.color);
@@ -80,16 +81,12 @@ test("openModules resolves filmkit/ and film/ as the bundle does", async () => {
   const folder = await scratchFolder();
   await mkdir(join(folder, "picture/film"), { recursive: true });
   await writeFile(
-    join(folder, "picture/film/palette.js"),
-    'export const P = { ink: "#123456" };\n',
-  );
-  await writeFile(
     join(folder, "picture/film/entry.js"),
     'import { word } from "filmkit/timeline.js";\n' +
-      'import { P } from "film/palette.js";\n' +
+      'import { P } from "filmkit/palette.js";\n' +
       'const ctx = document.getElementById("picture").getContext("2d");\n' +
       "window.renderFrame = (t) => {\n" +
-      "  ctx.fillStyle = P.ink;\n" +
+      "  ctx.fillStyle = P.muted;\n" +
       '  ctx.fillText(word("sources.script"), 10, 20);\n' +
       "  window.__filmLayout = { time: t, texts: [] };\n" +
       "};\n",
@@ -102,7 +99,7 @@ test("openModules resolves filmkit/ and film/ as the bundle does", async () => {
     assert.equal(layout.time, 1.5);
     assert.equal(paints.length, 1);
     assert.equal(paints[0].text, "脚本");
-    assert.equal(paints[0].color, "#123456");
+    assert.equal(paints[0].color, "#9BA8B1");
   } finally {
     process.chdir(SAMPLE);
   }
@@ -127,21 +124,18 @@ test("the entry states the library and the playback entry", () => {
 test("registerFilmHooks resolves filmkit/ and film/ for a direct import", async () => {
   const folder = await scratchFolder();
   await mkdir(join(folder, "picture/film"), { recursive: true });
-  await writeFile(
-    join(folder, "picture/film/palette.js"),
-    'export const P = { ink: "#123456" };\n',
-  );
   const target = join(folder, "picture/film/entry.js");
   await writeFile(
     target,
     'import { word } from "filmkit/timeline.js";\n' +
-      'import { P } from "film/palette.js";\n' +
-      'export const seen = [word("sources.script"), P.ink];\n',
+      'import { P } from "filmkit/palette.js";\n' +
+      'export const seen = [word("sources.script"), P.muted];\n',
   );
+  globalThis.window = { FILM: derivedTimeline("zh") };
   const hooks = registerFilmHooks(folder);
   try {
     const module = await import(pathToFileURL(target).href);
-    assert.deepEqual(module.seen, ["脚本", "#123456"]);
+    assert.deepEqual(module.seen, ["脚本", "#9BA8B1"]);
   } finally {
     hooks.deregister();
   }

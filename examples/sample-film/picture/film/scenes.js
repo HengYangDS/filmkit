@@ -2,7 +2,8 @@
  * check of the films. */
 import { word } from "filmkit/timeline.js";
 import { cue, card, line, outline, shown, tag, text } from "./drawing.js";
-import { LABEL, NOTE, P } from "./palette.js";
+import { LABEL, P } from "filmkit/palette.js";
+import { NOTE } from "./values.js";
 
 /* The middle source stands with the scene and the two beside it arrive together on a word of the film's first
  * sentence, so the row opens from its centre and stays centred, and the picture moves under that sentence: three

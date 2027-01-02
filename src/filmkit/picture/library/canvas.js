@@ -1,4 +1,7 @@
-/* The canvas the film draws on and the drawing state of the frame being drawn, which the playback sets. */
+/* The canvas the film draws on, the drawing state of the frame being drawn, which the playback sets, and the
+ * resolution: the page's film width over the frame's width, which the film's module reads from filmkit/canvas.js. */
+
+import { FRAME_WIDTH } from "./palette.js";
 
 const canvas = document.getElementById("picture");
 /* The drawing context; the search for a scene's first legible label swaps in a measuring context while it surveys the opening. */
@@ -18,3 +21,6 @@ export function setDrawing(next) {
   if ("wordFade" in next) wordFade = next.wordFade;
   if ("measuring" in next) measuring = next.measuring;
 }
+/* The page's film width over FRAME_WIDTH. */
+export const resolution =
+  Number(document.getElementById("film")?.dataset.width ?? FRAME_WIDTH) / FRAME_WIDTH;

@@ -509,6 +509,12 @@ REMOVED = {
     f"{withdrawn.PLACE.pronunciation} and the declaration's [pronunciation], then remove it",
     "content/review/readings.json": "move each edition's analyst readings into "
     f"{withdrawn.PLACE.readings}, then remove it",
+    "picture/index.html": "the engine renders the picture page from the film's declaration; "
+    "remove it",
+    "picture/film/canvas.js": "the library's filmkit/canvas.js exports the resolution; import it "
+    "and remove the copy",
+    "picture/film/palette.js": "declare the palette, faces, camera, ink and title under [picture] "
+    "and import filmkit/palette.js; remove the module",
 }
 NARRATION_COPY = "narration.md"
 

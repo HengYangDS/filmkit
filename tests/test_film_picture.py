@@ -330,3 +330,49 @@ def test_a_chapter_hold_outside_its_range_is_refused_naming_its_field(declared, 
     rewrite(declared, "chapter_hold = 0.6\n", f"chapter_hold = {value}\n")
     with pytest.raises(FilmError, match="chapter_hold"):
         film.load(declared)
+
+
+def test_palette_faces_camera_and_scales_are_declared_and_default(declared):
+    picture = film.FILM.picture
+    assert (picture.head_ink, picture.label, picture.type) == (0.8, 38, 1.12)
+    assert picture.palette["accent"] == "#7DB7D8"
+    assert picture.faces.cjk == "Sample"
+    assert picture.camera == film_picture.Camera()
+    rewrite(
+        declared, "[picture.spacing]\n", '[picture.camera]\npush = ["01"]\n\n[picture.spacing]\n'
+    )
+    rewrite(declared, "label = 38\n", "label = 30\nhead_ink = 0.5\ntype = 1.2\n")
+    loaded = film.load(declared).picture
+    assert (loaded.head_ink, loaded.label, loaded.type) == (0.5, 30, 1.2)
+    assert loaded.camera.push == ("01",)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "refusal"),
+    [
+        ('ground = "#0F1519"\n', "", "palette names no ground"),
+        ('ground = "#0F1519"', 'ground = "red"', "picture.palette.ground"),
+        ("label = 38\n", "label = 0\n", "picture.label"),
+        ("label = 38\n", "label = 38\ntype = 0\n", "picture.type"),
+        ("label = 38\n", "label = 38\nhead_ink = 1.5\n", "picture.head_ink"),
+        (
+            "[picture.spacing]\n",
+            '[picture.camera]\nreveal = ["99"]\n\n[picture.spacing]\n',
+            "scene 99",
+        ),
+    ],
+)
+def test_a_picture_value_refuses_naming_its_fault(declared, old, new, refusal):
+    rewrite(declared, old, new)
+    with pytest.raises(FilmError, match=re.escape(refusal)):
+        film.load(declared)
+
+
+@pytest.mark.parametrize(
+    "path", ["picture/index.html", "picture/film/canvas.js", "picture/film/palette.js"]
+)
+def test_a_picture_file_this_release_removes_is_named_with_what_to_do(declared, path):
+    (declared / path).parent.mkdir(parents=True, exist_ok=True)
+    (declared / path).write_text("x")
+    problems = film.problems(declared)
+    assert sum(line.startswith(f"{path}: this release removes it; ") for line in problems) == 1

@@ -157,15 +157,16 @@ def test_a_completed_render_binds_only_the_current_stage(staged):
     picture_rendering.validate_picture_binding(edition, receipt)
 
 
-def test_a_changed_template_or_copied_member_refuses_the_stage(staged, root):
+def test_a_changed_document_or_copied_member_refuses_the_stage(staged):
     edition = staged
     receipt = completed_receipt(edition)
-    template = root / picture_rendering.COMPOSITION / "index.html"
-    original = template.read_text()
-    template.write_text(original.replace("<title>", "<title>Changed "))
-    with pytest.raises(PictureError, match="template_sha256"):
-        picture_rendering.validate_picture_binding(edition, receipt)
-    template.write_text(original)
+    document = edition.rendered().page
+    original = document.read_text()
+    document.write_text(original.replace("<title>", "<title>Changed "))
+    edited = {**receipt, "source_sha256": repository.sha(document)}
+    with pytest.raises(PictureError, match="staged document differs"):
+        picture_rendering.validate_picture_binding(edition, edited)
+    document.write_text(original)
     staged_font = f"fonts/{Path(FILM.picture.fonts[-1]).name}"
     (edition.picture_stage / staged_font).write_text("another font")
     with pytest.raises(PictureError, match=re.escape(staged_font)):
@@ -485,10 +486,10 @@ def test_rendering_refuses_a_composition_changed_after_its_check(
 
 def test_rendering_refuses_a_stale_stage_before_running(staged, root, tmp_path, monkeypatch):
     edition = staged
-    template = root / picture_rendering.COMPOSITION / "index.html"
-    template.write_text(template.read_text().replace("<title>", "<title>Changed "))
+    values = root / edition.places.picture
+    put(values, {**json.loads(values.read_text()), "caption_size": 37})
     fake = renderer(tmp_path, "open(__file__ + '.ran', 'w').close()")
-    with pytest.raises(PictureError, match="template_sha256"):
+    with pytest.raises(PictureError, match="binds another picture_values_sha256"):
         render(monkeypatch, edition, fake, 60)
     assert not Path(f"{fake}.ran").exists()
     assert not edition.render_receipt.exists()

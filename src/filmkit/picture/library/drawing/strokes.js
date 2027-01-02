@@ -1,7 +1,7 @@
 /* Drawing primitives: text, strokes, fills and the basic shapes every mark is drawn from. From ddwg-film v1.0.0 (c4e8aac), picture/film.js. */
 
 import { ctx, layout, sceneFade, wordFade } from "../canvas.js";
-import { FACES, FRAME_WIDTH, LABEL, P, TYPE } from "film/palette.js";
+import { FACES, FRAME_WIDTH, LABEL, P, TYPE } from "../palette.js";
 import { clamp } from "../timing/easing.js";
 
 const resolution = Number(document.getElementById("film").dataset.width) / FRAME_WIDTH;

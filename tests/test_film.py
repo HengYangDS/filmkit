@@ -287,7 +287,11 @@ def test_each_edition_declares_the_words_and_colours_of_its_player():
 @pytest.mark.parametrize(
     ("old", "new", "field"),
     [
-        ('accent = "#7DB7D8"', 'accent = "blue"', "player.accent"),
+        (
+            'line = "#34424E"\naccent = "#7DB7D8"',
+            'line = "#34424E"\naccent = "blue"',
+            "player.accent",
+        ),
         ('background = "#0F1519"\n', "", "player.background"),
         ('summary = "这部', 'summary = " "\n# "这部', "editions.zh.summary"),
         ('summary = "A one-minute', '# summary = "A one-minute', "editions.en.summary"),

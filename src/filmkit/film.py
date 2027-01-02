@@ -638,6 +638,13 @@ class Film(Declared):
             for code in dict.fromkeys(codes)
             if code not in self.editions
         ]
+        camera = self.picture.camera
+        problems += [
+            f"picture.camera names the scene {scene}, which is no segment of the film"
+            for kind in ("push", "reveal", "drift")
+            for scene in getattr(camera, kind)
+            if scene not in self.segments
+        ]
         problems += hearings.refusals(self.narration, self.author)
         floored = [c for c, edition in self.editions.items() if edition.clarity_minimum_db]
         problems += [

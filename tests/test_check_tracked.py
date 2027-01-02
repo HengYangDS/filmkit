@@ -1,5 +1,5 @@
 """`filmkit check`'s questions of a film's tracked files, listed at once: its npm packages, its
-Python lock and pin of the engine, the versions its documents state, its picture template and
+Python lock and pin of the engine, the versions its documents state and
 the review prompt's runtime, each against the engine's record of what it was released on
 (`filmkit.check.tracked`)."""
 
@@ -19,19 +19,19 @@ import filmkit.repository as repository
 from filmkit.picture import renderer
 
 ENGINE = Path(__file__).resolve().parents[1]
-QUESTIONS = ("npm_packages", "python_lock", "documents", "template", "runtime")
+QUESTIONS = ("npm_packages", "python_lock", "documents", "runtime")
 
 
 @pytest.fixture
 def project(tmp_path):
     """A film that holds what this release asks: the sample film's declaration, the files it
-    names and its picture template, with the engine's own manifests and locks and a pin of this
+    names, with the engine's own manifests and locks and a pin of this
     release."""
     for _field, path in declared_sources.named_files(film.FILM):
         target = tmp_path / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(repository.ROOT / path, target)
-    for path in (film.DECLARATION, "picture/index.html"):
+    for path in (film.DECLARATION,):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(repository.ROOT / path, tmp_path / path)
     for name in ("package.json", "package-lock.json", "uv.lock"):
@@ -92,11 +92,6 @@ def test_the_sample_film_has_no_finding():
 def test_every_finding_of_every_question_is_listed_in_one_run(project):
     rewrite(project / "package.json", declared(renderer.RENDERER_NAME), '"gsap": "3.15.1"')
     held = older(project / "uv.lock", "transformers")
-    rewrite(
-        project / "picture/index.html",
-        "</head>",
-        '<script src="node_modules/gsap/dist/gsap.min.js"></script></head>',
-    )
     prompt = project / "content/review/prompt.md"
     rewrite(prompt, "This edition: exactly {duration} s", "Each edition: exactly {duration} s")
     (project / "NOTICE").write_text(f"- {DRIVER} 0.0.1, from npm\n")
@@ -106,7 +101,6 @@ def test_every_finding_of_every_question_is_listed_in_one_run(project):
     asked = f"{renderer.RENDERER_NAME} {renderer.RENDERER_VERSION}"
     assert asked in " ".join(findings["npm_packages"])
     assert f"transformers 0.0.1 (the engine: {held})" in " ".join(findings["python_lock"])
-    assert "node_modules/gsap/dist/gsap.min.js" in " ".join(findings["template"])
     assert f"NOTICE:1 names {DRIVER} 0.0.1" in " ".join(findings["documents"])
 
 
@@ -155,26 +149,6 @@ def test_a_pin_of_another_engine_release_is_a_finding(project):
     assert "pins filmkit v0.0.0" in finding and f"v{version('filmkit')}" in finding
 
 
-def test_the_template_is_asked_for_every_anchor_at_once(project):
-    template = project / "picture/index.html"
-    rewrite(
-        template, 'data-duration="1200"', 'data-duration="1200" data-held="x" data-duration="1200"'
-    )
-    rewrite(template, "/* FILM_DATA */", "")
-    text = " ".join(found(project)["template"])
-    assert "data-duration" in text and "2 times" in text
-    assert "FILM_DATA" in text and "0 times" in text
-
-
-def test_a_template_whose_root_names_one_language_is_named_with_the_anchor_to_write(project):
-    # A film's template written before this release opens with its Chinese edition's tag.
-    rewrite(project / "picture/index.html", '<html lang="und">', '<html lang="zh-CN">')
-    assert found(project)["template"] == [
-        'The picture template opens with <html lang="zh-CN">, one language\'s tag; staging gives '
-        'each edition its own, in place of <html lang="und">, which the template holds once'
-    ]
-
-
 def test_a_film_outside_any_repository_is_asked_at_its_root_alone(tmp_path, project):
     film_root = tmp_path / "nogit" / "film"
     shutil.copytree(project, film_root, ignore=shutil.ignore_patterns("nogit"))
@@ -201,23 +175,6 @@ def test_a_file_that_cannot_be_read_is_a_finding_of_its_question(project, path, 
     (finding,) = findings[question]
     assert Path(path).name in finding
     assert all(findings[name] == [] for name in QUESTIONS if name != question), findings
-
-
-def test_the_template_names_scripts_and_stylesheets_as_a_browser_reads_them(project):
-    template = project / "picture/index.html"
-    rewrite(
-        template,
-        "</head>",
-        "<script src=bare.js></script>"
-        '<link rel="alternate stylesheet" href="other.css">'
-        '<link href="more.css" rel="stylesheet preload">'
-        '<!-- <script src="old.js"></script> -->'
-        '<script data-src="lazy.js"></script>'
-        '<link rel="icon" href="icon.png"></head>',
-    )
-    (finding,) = found(project)["template"]
-    assert "bare.js, more.css, other.css;" in finding
-    assert "old.js" not in finding and "lazy.js" not in finding and "icon.png" not in finding
 
 
 def test_a_pin_that_is_no_tag_is_named_as_not_compared(project):
@@ -259,16 +216,6 @@ def test_a_file_of_another_shape_is_a_finding_of_its_question(project, path, tex
     (project / path).write_text(text)
     findings = found(project)
     assert any(Path(path).name in finding for finding in findings[question]), findings
-
-
-def test_a_second_naming_of_the_inlined_stylesheet_is_a_finding(project):
-    rewrite(
-        project / "picture/index.html",
-        "</head>",
-        '<link rel="stylesheet" href="film.css" media="print"></head>',
-    )
-    (finding,) = found(project)["template"]
-    assert "loads film.css" in finding
 
 
 def test_a_lock_of_another_engine_release_is_a_finding_when_the_pin_is_this_one(project):

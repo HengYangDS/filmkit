@@ -20,6 +20,17 @@ All notable changes to filmkit are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
+- **Breaking: the engine renders the picture page from the film's declaration, and the library
+  reads a film's picture values through `filmkit/palette.js`.** A film declares its picture
+  page's `title`, its colours by role (`[picture.palette]`, stating the six roles the library
+  reads and any its own modules read), its four face families (`[picture.faces]`), the scenes
+  the camera moves (`[picture.camera]`, each a segment of the film) and the label scale
+  (`head_ink`, `label`, `type`) under `[picture]`, and they reach the page as `film.picture`.
+  `filmkit/palette.js` exports `P`, `FACES`, `CAMERA`, `HEAD_INK`, `LABEL`, `TYPE`, `FRAME` and
+  `MEASURING_FONT`; `filmkit/canvas.js` exports `resolution`. A film no longer holds
+  `picture/index.html`, `picture/film/canvas.js` or `picture/film/palette.js`: the loader names
+  each as removed, `filmkit check` asks no `template` question, and staging records no
+  `template_sha256`.
 - Lock ETHOS `0.3.0-beta.4` instead of `0.3.0-beta.3`, rebind the hook runtime to it, and add
   the `planning-draft` OpenSpec schema with its proposal and design artifacts. No specification
   requirement changes (`skip_specs`).

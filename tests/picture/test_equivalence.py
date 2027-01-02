@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 import filmkit.picture.equivalence as equivalence
+import filmkit.picture.rendering as picture_rendering
 import filmkit.repository as repository
 from filmkit.picture.rendering import COMPOSITION_SCRIPT, PictureError
 from filmkit.production import Edition
@@ -258,13 +259,9 @@ def test_the_proof_runs_first_and_binds_its_sources(pictures):
     # edition's picture values in FILMKIT_PICTURE, the file holding what the page reads as
     # film.picture.
     picture = Path(environment["FILMKIT_PICTURE"])
-    assert json.loads(picture.read_text()) == {
-        "words": {"title": "标题"},
-        "caption_size": 26,
-        "illustrative": "示意",
-        "chapter_size": 60,
-        "chapter_hold": 0.6,
-    }
+    values = picture_rendering.picture_values(edition)
+    assert (values["words"], values["caption_size"]) == ({"title": "标题"}, 26)
+    assert json.loads(picture.read_text()) == values
     assert record["picture_values_sha256"] == repository.sha(edition.places.picture)
     assert (record["verdict"], record["findings"]) == ("pass", [])
     assert record["composition"]["band"] == BAND

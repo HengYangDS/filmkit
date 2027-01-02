@@ -3,7 +3,7 @@
 
 import { ctx, measuring } from "../canvas.js";
 import { font, line, measure, text } from "../drawing/strokes.js";
-import { FRAME_WIDTH, HEAD_INK, P, TYPE } from "film/palette.js";
+import { FRAME_WIDTH, HEAD_INK, P, TYPE } from "../palette.js";
 import { film } from "../timeline.js";
 import { ramp } from "../timing/easing.js";
 

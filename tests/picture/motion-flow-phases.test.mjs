@@ -17,20 +17,28 @@ const AUDIT_MOTION = fileURLToPath(
 const COMPOSER = fileURLToPath(new URL("../../src/filmkit/picture/compose.mjs", import.meta.url));
 const LIBRARY = fileURLToPath(new URL("../../src/filmkit/picture/library/", import.meta.url));
 
-const PALETTE = `
-export const P = { ground: "#0F1519", row: "#1E2932", line: "#63758B", ink: "#ECE8DF", muted: "#9BA8B1", evidence: "#7DB7D8" };
-export const FACES = { latin: "Latin", latinBold: "Latin Bold", cjk: "CJK", cjkBold: "CJK Bold" };
-export const FRAME_WIDTH = 1920;
-export const LABEL = 38;
-export const TYPE = 1;
-export const HEAD_INK = 0.8;
-`;
+const P = {
+  ground: "#0F1519",
+  row: "#1E2932",
+  line: "#63758B",
+  ink: "#ECE8DF",
+  muted: "#9BA8B1",
+  evidence: "#7DB7D8",
+};
+const PICTURE = {
+  palette: P,
+  faces: { latin: "Latin", latinBold: "Latin Bold", cjk: "CJK", cjkBold: "CJK Bold" },
+  camera: { push: [], reveal: [], drift: [] },
+  head_ink: 0.8,
+  label: 38,
+  type: 1,
+};
 
 /* The playback of a film whose one scene draws with the shared flow primitive: its ground, and `body` in scene "01". */
 const playback = (body) => `
 import { ctx, layout, setDrawing } from "filmkit/canvas.js";
 import { flowAlong, flowClock } from "filmkit/drawing/flows.js";
-import { P } from "film/palette.js";
+import { P } from "filmkit/palette.js";
 
 window.renderFrame = (t) => {
   setDrawing({ ctx, layout: { texts: [], scene: "01" }, sceneFade: 1, wordFade: 1, measuring: false });
@@ -91,7 +99,7 @@ const NEIGHBOURS_GLIDE_NOW = neighbours(60, false);
 const TWO_SCENES = `
 import { ctx, layout, setDrawing } from "filmkit/canvas.js";
 import { flowAlong, flowClock } from "filmkit/drawing/flows.js";
-import { P } from "film/palette.js";
+import { P } from "filmkit/palette.js";
 
 const GLIDES = { "01": [0.6, 1.2], "02": [2.8, 3.4] };
 window.renderFrame = (t) => {
@@ -116,6 +124,7 @@ function timeline(segments = [{ id: "01", start: 0, end: 3.5, voice_start: 0.5, 
     duration: 4,
     credits_duration: 0.5,
     captions: [],
+    picture: PICTURE,
     segments: segments.map((s) => {
       const words = Array.from(
         { length: Math.floor((s.voice_end - s.voice_start) / 0.2) },
@@ -133,7 +142,6 @@ function timeline(segments = [{ id: "01", start: 0, end: 3.5, voice_start: 0.5, 
 async function audit(source, authored = timeline()) {
   const root = await scratchFolder();
   await mkdir(join(root, "picture/film"), { recursive: true });
-  await writeFile(join(root, "picture/film/palette.js"), PALETTE);
   await writeFile(join(root, "picture/film/playback.js"), source);
   const bundle = execFileSync(process.execPath, [COMPOSER, root, LIBRARY], {
     cwd: root,
@@ -416,7 +424,6 @@ window.renderFrame = (t) => {
 test("flows.js sets dots along a way on the flow clock and publishes the flow", async () => {
   const folder = await scratchFolder();
   await mkdir(join(folder, "picture/film"), { recursive: true });
-  await writeFile(join(folder, "picture/film/palette.js"), PALETTE);
   await writeFile(join(folder, "picture/film/entry.js"), MODULE_ENTRY);
   process.chdir(folder);
   let render;

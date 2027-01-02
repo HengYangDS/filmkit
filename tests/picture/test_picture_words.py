@@ -81,12 +81,19 @@ def test_a_third_language_draws_its_own_picture_words_with_no_engine_code_change
     monkeypatch.setattr(repository, "ROOT", declared)
     monkeypatch.setattr(production, "CODES", (*production.CODES, "xa"))
     values = picture_rendering.picture_values(Edition("xa"))
+    film_picture = film.FILM.picture
     assert values == {
         "words": json.loads((declared / "content/xa/picture.json").read_text())["words"],
         "caption_size": 40,
         "illustrative": xa.picture.illustrative,
         "chapter_size": 58,
-        "chapter_hold": 0.6,
+        "chapter_hold": film_picture.chapter_hold,
+        "palette": dict(film_picture.palette),
+        "faces": film_picture.faces.model_dump(),
+        "camera": film_picture.camera.model_dump(mode="json"),
+        "head_ink": film_picture.head_ink,
+        "label": film_picture.label,
+        "type": film_picture.type,
     }
     zh = picture_rendering.picture_values(Edition("zh"))
     assert (zh["words"], zh["caption_size"], zh["illustrative"]) == (

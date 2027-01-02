@@ -2,7 +2,7 @@
  * draw. A kind's measure states the mark's intrinsic box given the text measurer and the widest line it may take;
  * its draw paints the mark into the box the layout gave it, never at a coordinate of its own. */
 
-import { LABEL, P } from "film/palette.js";
+import { LABEL, P } from "../palette.js";
 import {
   box as drawBox,
   dot as drawDot,

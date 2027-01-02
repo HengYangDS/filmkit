@@ -1,5 +1,5 @@
 """The library holds the functions both films share in law: each module's exports are the table's,
-and each module imports the film's values only through film/palette.js."""
+and each module reads the film's values only through the library's palette module."""
 
 import json
 import subprocess
@@ -9,7 +9,29 @@ import pytest
 from filmkit.picture import composition
 
 LIBRARY = {
-    "canvas.js": {"ctx", "layout", "sceneFade", "wordFade", "measuring", "setDrawing"},
+    "canvas.js": {
+        "ctx",
+        "layout",
+        "sceneFade",
+        "wordFade",
+        "measuring",
+        "setDrawing",
+        "resolution",
+    },
+    "palette.js": {
+        "FRAME",
+        "FRAME_WIDTH",
+        "FRAME_HEIGHT",
+        "FRAME_AXIS",
+        "FRAME_CY",
+        "P",
+        "LABEL",
+        "TYPE",
+        "FACES",
+        "CAMERA",
+        "HEAD_INK",
+        "MEASURING_FONT",
+    },
     "timeline.js": {"film", "word"},
     "scenes/registry.js": {"scenes"},
     "timing/easing.js": {"clamp", "mix", "ease", "ramp", "soon", "standard"},
@@ -73,7 +95,7 @@ LIBRARY = {
     "layout/kiwi.js": {"kiwiPlace"},
     "layout/declared.js": {"declareScene"},
 }
-PALETTE = "film/palette.js"
+PALETTE = "../palette.js"
 # The npm package the placer runs on, imported whole by the layout module that places with it.
 PACKAGES = ("@lume/kiwi",)
 

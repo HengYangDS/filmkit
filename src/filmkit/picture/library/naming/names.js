@@ -1,7 +1,7 @@
 /* Names: the gap every name keeps, the sizes a key term's qualifier keeps, and the hang of a closing mark. */
 
 import { labelSize } from "../drawing/strokes.js";
-import { LABEL } from "film/palette.js";
+import { LABEL } from "../palette.js";
 
 export const NAME_GAP = 22;
 /* A key term's qualifier is set at this size. */

@@ -14,6 +14,13 @@ from pydantic import Field, StringConstraints, field_validator, model_validator
 from filmkit.declared import Declared, Pin, ThoughtName
 from filmkit.languages import Code, Stated
 
+# A colour of the film's palette, as the stylesheet and the library write one.
+Colour = Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")]
+# The palette roles the library reads; a film states each and may state any its own modules read.
+ROLES = ("ground", "row", "line", "ink", "muted", "evidence")
+# A role a film's palette may name.
+Role = Annotated[str, StringConstraints(pattern=r"^[a-z][A-Za-z0-9]*$")]
+
 # A share of the widest line of one size in a wrapped label.
 Share = Annotated[float, Field(gt=0, le=1)]
 # A word a line of a language may not end on.
@@ -255,6 +262,25 @@ class Subset(Declared):
     whole: Pin
 
 
+class Faces(Declared):
+    """The family names the picture's text is drawn in, by role: the stylesheet binds each to a
+    declared font (`filmkit.picture.faces`), and the page loads each at its weight."""
+
+    latin: Stated
+    latinBold: Stated
+    cjk: Stated
+    cjkBold: Stated
+
+
+class Camera(Declared):
+    """The scenes the camera moves, by segment id: a slow push toward the scene's object, a reveal
+    back from it, or a drift; a scene of none of the three stands still."""
+
+    push: tuple[Stated, ...] = ()
+    reveal: tuple[Stated, ...] = ()
+    drift: tuple[Stated, ...] = ()
+
+
 class Picture(Declared):
     """The font files the picture stages below fonts/, in their order, how its wrapped labels
     break, the motion and the detail findings it keeps, the space it keeps around a label, how far
@@ -269,6 +295,11 @@ class Picture(Declared):
     `drafts` says whether the film renders a 10 fps draft of each edition and scans it for still
     pictures (`filmkit.picture.draft`): every render waits for that scan only in a film that
     declares them, since `check-picture` audits every frame.
+
+    `title` is the picture page's title; `palette` the film's colours by role, stating the roles
+    the library reads (`ROLES`); `faces` the family names the picture draws in; `camera` the scenes
+    the camera moves; `head_ink` the running head's ink as a share of the muted colour; `label` and
+    `type` the label scale the library draws by. All of them reach the page as `film.picture`.
 
     `qualified_edition` names the edition whose captioned stage the renderer's qualification
     renders again (`filmkit.picture.qualification`), once a build: every engine release qualifies
@@ -294,6 +325,26 @@ class Picture(Declared):
     timeline_read: Literal["window", "whole"] = "whole"
     reading_lead: float = Field(default=0, ge=0)
     chapter_hold: float = Field(default=1.0, ge=0.2, le=5.0)
+    title: Stated
+    palette: dict[Role, Colour]
+    faces: Faces
+    camera: Camera = Field(default_factory=Camera)
+    head_ink: Annotated[float, Field(gt=0, le=1)] = 0.8
+    label: Annotated[int, Field(gt=0)] = 26
+    type: Annotated[float, Field(gt=0)] = 1.12
+
+    @field_validator("palette")
+    @classmethod
+    def roles(cls, palette: dict[str, str]) -> dict[str, str]:
+        """Refuse a palette that names no role the library reads, naming each role missing."""
+        missing = [role for role in ROLES if role not in palette]
+        if missing:
+            message = (
+                f"palette names no {', '.join(missing)}; it states each role the library reads "
+                f"({', '.join(ROLES)})"
+            )
+            raise ValueError(message)
+        return palette
 
     @field_validator("fonts")
     @classmethod

@@ -17,16 +17,8 @@ const P = {
   muted: "#9BA8B1",
   evidence: "#7DB7D8",
 };
-const PALETTE = `
-export const P = ${JSON.stringify(P)};
-export const FACES = { latin: "Latin", latinBold: "Latin Bold", cjk: "CJK", cjkBold: "CJK Bold" };
-export const FRAME_WIDTH = 1920;
-export const LABEL = 38;
-export const TYPE = 1;
-export const HEAD_INK = 0.8;
-export const CAMERA = { push: ["s1"], reveal: ["s2"], drift: ["drift"] };
-export const MEASURING_FONT = "30px measuring";
-`;
+const FACES = { latin: "Latin", latinBold: "Latin Bold", cjk: "CJK", cjkBold: "CJK Bold" };
+const CAMERA = { push: ["s1"], reveal: ["s2"], drift: ["drift"] };
 
 // The film's timeline as staging hands it to the page: two chapters, each with its own thought.
 const TIMELINE = {
@@ -66,6 +58,12 @@ const TIMELINE = {
     chapter_hold: 1.0,
     illustrative: "示意",
     words: { title: "证据" },
+    palette: P,
+    faces: FACES,
+    camera: CAMERA,
+    head_ink: 0.8,
+    label: 38,
+    type: 1,
   },
 };
 
@@ -113,7 +111,6 @@ let modules, lib, context;
 before(async () => {
   const folder = await scratchFolder();
   await mkdir(join(folder, "picture/film"), { recursive: true });
-  await writeFile(join(folder, "picture/film/palette.js"), PALETTE);
   await writeFile(join(folder, "picture/film/entry.js"), ENTRY);
   process.chdir(folder);
   try {

@@ -2,7 +2,7 @@
 
 A stage is one ignored workspace: the picture's data (film.json: the edition's timeline with its
 render offset and edition), the composition's script and style, the declared fonts, and the document
-that inlines the same data, script and style into the composition's template for the checks that
+that inlines the same data, script and style into the engine's page for the checks that
 paint it in a browser; stage.json binds it to the current inputs. A render draws the complete UHD
 stage with the engine's renderer (`filmkit.picture.renderer`), a native canvas with no browser, and
 records a receipt; validation binds the picture to that receipt, the stage and the current inputs,
@@ -42,8 +42,7 @@ COMPOSITION = Path("picture")
 # The composed script that draws the picture, the output of the node `compose-picture`, whose
 # SHA-256 the packages and reviews record.
 COMPOSITION_SCRIPT = composition.PLACE
-# The renderer document's template and the style it inlines.
-TEMPLATE = Path(template.TEMPLATE)
+# The style the page inlines.
 STYLE = COMPOSITION / template.STYLESHEET
 SOURCE_MANIFEST = sources.MANIFEST
 # The picture is rendered at the UHD master's frame; a stage may take either film's frame.
@@ -200,29 +199,25 @@ def picture_html(
 ) -> str:
     """Derive the exact picture document from current authored inputs.
 
-    The template's language, duration and frame are set before the data, style and script are
-    inlined, so no substitution reaches inlined text. The uncaptioned picture's document, with
-    `captions` False, inlines the timeline with no captions.
+    The page is the engine's, rendered from the film's declaration and the edition's faces; its
+    marker, stylesheet link and script tag are replaced by the data, style and script in that
+    order. The uncaptioned picture's document, with `captions` False, inlines the timeline with no
+    captions.
     """
     data = film_data(edition, start, timeline=timeline, captions=captions)
     style = (repository.ROOT / STYLE).read_text(encoding="utf-8")
     script = composition.place().read_text(encoding="utf-8")
-    html = (repository.ROOT / TEMPLATE).read_text(encoding="utf-8")
-    # One text for each anchor of the template, in the anchors' order (`template.ANCHORS`).
-    texts = (
-        f'<html lang="{language(edition)}">',
-        f'data-duration="{duration}"',
-        f'data-width="{width}"',
-        f'data-height="{height}"',
-        f'content="width={width}, height={height}"',
-        f'width="{width}" height="{height}"',
-        f'<div style="width:{width}px;height:{height}px" id="film"',
-        "window.FILM=" + data + ";",
-        "<style>" + style + "</style>",
-        "<script>" + script + "</script>",
+    html = template.page(
+        FILM.picture.title,
+        language(edition),
+        duration,
+        width,
+        height,
+        FILM.picture.faces.model_dump(),
     )
-    for (old, count), new in zip(template.ANCHORS, texts, strict=True):
-        html = substitute(html, old, new, count)
+    html = substitute(html, template.MARKER, "window.FILM=" + data + ";")
+    html = substitute(html, template.INLINED[0], "<style>" + style + "</style>")
+    html = substitute(html, template.INLINED[1], "<script>" + script + "</script>")
     return html
 
 
@@ -314,7 +309,6 @@ def stage_picture(
             "faces": drawn_with,
             "picture": rendered.name,
             "script_sha256": inputs["script"]["sha256"],
-            "template_sha256": sha(TEMPLATE),
             "timeline_sha256": inputs["timeline"]["sha256"],
             "inputs": inputs,
             "members": members,
@@ -345,7 +339,7 @@ def require_staged_members(members: object, stage: Path) -> None:
 def require_current_stage(edition: Edition, stage: Path, *, captions: bool = True) -> dict:
     """The stage's record, refused unless the stage holds the complete current UHD picture.
 
-    The record must bind the current inputs, template, edition and picture, captioned or with
+    The record must bind the current inputs, edition and picture, captioned or with
     `captions` False uncaptioned, over the runtime its bound timeline states at the UHD frame;
     the staged document
     and data must be the ones those sources derive now, and every copied member must match its
@@ -368,7 +362,6 @@ def require_current_stage(edition: Edition, stage: Path, *, captions: bool = Tru
         "language": language(edition),
         "faces": staged_faces(),
         "script_sha256": inputs["script"]["sha256"],
-        "template_sha256": sha(TEMPLATE),
         "timeline_sha256": inputs["timeline"]["sha256"],
         "inputs": inputs,
     }
@@ -559,7 +552,6 @@ def group_build(record: dict) -> dict:
     operating system."""
     return {
         "script_sha256": record.get("script_sha256"),
-        "template_sha256": record.get("template_sha256"),
         "faces": [[face.get("family"), face.get("path")] for face in record.get("faces", [])],
         "members": [
             [member.get("path"), member.get("sha256")] for member in record.get("members", [])

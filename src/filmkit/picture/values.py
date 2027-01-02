@@ -1,6 +1,7 @@
 """The values the page reads under `film.picture`: an edition's picture words and caption size from
 `content/<code>/picture.json`, its language's `illustrative` word and `chapter_size`
-(`filmkit.languages`), and the film's declared `chapter_hold` (`filmkit.film_picture`). One reader
+(`filmkit.languages`), and the film's declared palette, faces, camera, ink, label scale, title's
+`label` and `type` and `chapter_hold` (`filmkit.film_picture`). One reader
 serves the stage's film data (`filmkit.picture.rendering`), the timeline the checks before
 narration draw (`filmkit.narration.anchors`), and the headless picture tools, which open the
 assembled timeline, which holds no `picture`, and read the file `FILMKIT_PICTURE` names."""
@@ -45,12 +46,19 @@ def picture_values(edition: Edition) -> dict:
         )
         raise PictureError(msg)
     language = edition.declaration.picture
+    picture = FILM.picture
     return {
         "words": words,
         "caption_size": caption,
         "illustrative": language.illustrative,
         "chapter_size": language.chapter_size,
-        "chapter_hold": FILM.picture.chapter_hold,
+        "chapter_hold": picture.chapter_hold,
+        "palette": dict(picture.palette),
+        "faces": picture.faces.model_dump(),
+        "camera": picture.camera.model_dump(mode="json"),
+        "head_ink": picture.head_ink,
+        "label": picture.label,
+        "type": picture.type,
     }
 
 

@@ -309,10 +309,7 @@ def staging(edition: Edition) -> Places:
     the faces."""
     found = Places({name: root(path) for name, path in rendering.stage_places(edition).items()})
     found |= scripted(edition)
-    found |= {
-        "composition": root(rendering.COMPOSITION_SCRIPT),
-        "template": root(rendering.TEMPLATE),
-    }
+    found |= {"composition": root(rendering.COMPOSITION_SCRIPT)}
     return pictured(edition) | found | faces()
 
 

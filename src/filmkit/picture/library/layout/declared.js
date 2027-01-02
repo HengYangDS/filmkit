@@ -3,7 +3,7 @@
  * accepts the function this returns as it accepts a hand-written scene, so the playback, the gates and the proofs
  * do not tell them apart. */
 
-import * as palette from "film/palette.js";
+import * as palette from "../palette.js";
 import { ctx as drawingContext, layout as frameLayout } from "../canvas.js";
 import { measure } from "../drawing/strokes.js";
 import { stageIn, stageOut } from "../timing/stages.js";

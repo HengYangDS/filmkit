@@ -9,12 +9,9 @@ from filmkit.child_processes import MissingToolError
 from filmkit.picture import composition
 from filmkit.picture.errors import PictureError
 
-PALETTE = "export const P = { ink: '#111111' };\n"
 LIBRARY_MODULE = "export const half = (n) => n / 2;\n"
 PLAYBACK = (
-    'import { half } from "filmkit/drawing/shapes.js";\n'
-    'import { P } from "film/palette.js";\n'
-    "export const drawn = () => [half(4), P.ink];\n"
+    'import { half } from "filmkit/drawing/shapes.js";\nexport const drawn = () => [half(4), 1];\n'
 )
 
 
@@ -28,7 +25,6 @@ def put(path, data):
 def film(root, playback=PLAYBACK, version="0.28.2"):
     """A film root with its modules and an installed esbuild of the named version."""
     put(root / "picture/film/playback.js", playback)
-    put(root / "picture/film/palette.js", PALETTE)
     put(root / "node_modules/esbuild/package.json", {"version": version})
     return root
 
@@ -44,7 +40,6 @@ def test_composing_names_library_modules_in_their_namespace_and_the_films_own_by
     root = film(tmp_path / "film")
     text = composition.compose_text(root, library=library(tmp_path / "library"))
     assert "// filmkit:drawing/shapes.js" in text
-    assert "// picture/film/palette.js" in text
     assert "// picture/film/playback.js" in text
     assert "half(4)" in text
 
@@ -119,7 +114,6 @@ def test_esbuild_at_another_version_is_refused_naming_both_versions(tmp_path):
 def test_an_absent_esbuild_is_refused_naming_the_pinned_version(tmp_path):
     root = tmp_path / "film"
     put(root / "picture/film/playback.js", PLAYBACK)
-    put(root / "picture/film/palette.js", PALETTE)
     with pytest.raises(MissingToolError, match="no esbuild") as refused:
         composition.compose_text(root, library=library(tmp_path / "library"))
     assert "0.28.2" in refused.value.args[0]

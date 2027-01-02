@@ -1,7 +1,7 @@
 /* The measuring context that finds a scene's first legible label without drawing. From ddwg-film v1.0.0 (c4e8aac), picture/film.js. */
 
 import { contrastOf } from "../drawing/colour.js";
-import { MEASURING_FONT } from "film/palette.js";
+import { MEASURING_FONT } from "../palette.js";
 
 /* Records painted extents in logical screen coordinates without drawing. Text uses a fixed width estimate rather than
  * loaded fonts, so every renderer computes the same framing; the estimate errs wide, so a framed label keeps its
